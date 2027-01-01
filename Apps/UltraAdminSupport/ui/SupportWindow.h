@@ -49,7 +49,9 @@ public:
     void Show();
 
 private:
-    enum class View { Waiting, Mine, Help, Errors, Wishes, Inquiries, Reports, People, Orders, Found };
+    enum class View { Waiting, New, Mine, Help, Errors, Wishes, Inquiries, Everything, Reports, People, Orders, Found, Replies, Products, Numbers };
+    // A page over the whole width: it has no list, and nothing opens beside it.
+    static bool IsPage(View view) { return view == View::Replies || view == View::Products || view == View::Numbers; }
 
     // What is open at the right, and where it was opened from: a person's
     // page keeps it, and so does what is done there.
@@ -90,7 +92,10 @@ private:
     void ShowView(View view);
     void Reload();
     void FillFilter();
+    void FillEverythingFilter();         // the kinds, the apps, the states and the order, and words to look for
+    void LookForWords(const std::string& words);
     void ClearList(const std::string& info);
+    void ListFailed(const Error& error);
     void ListFilled(int shown = 0, int total = 0);   // the list is as it is read: where it stood, and "Show more"
     void ShowWaiting();
     void LoadConversations();
@@ -143,6 +148,16 @@ private:
     void GotOrder(const Order& order);   // after something was done to it
     std::vector<Act> OrderActs(const Order& order, const Source& from);
 
+    // (SupportService.cpp: the pages of the feedback service)
+    void LoadPage();
+    UltraCanvas::UltraCanvasContainer& StartPage(const std::string& intro = {}, std::function<void()> add = nullptr);
+    void PageFilled();
+    void ShowReplies();
+    void ShowProducts();
+    void ShowNumbers(const UltraFeedback::Stats& stats);
+    void EditReply(const UltraFeedback::StandardReply& reply, bool isNew);
+    void EditProduct(const UltraFeedback::Product& product, bool isNew);
+
     // (SupportReports.cpp)
     void LoadReport(int64_t id);
     void ShowReport(const Report& report);
@@ -160,6 +175,9 @@ private:
     View view_ = View::Waiting;
     std::string found_;                          // what was searched for
     std::map<View, std::string> chosen_;         // the filter of each list
+    UltraFeedback::Listing everything_;          // and the one over all conversations
+    int new_ = 0;                                // how many nobody has looked at
+    bool about_ = false;                         // whether what is open has something beside it
     std::vector<std::pair<std::string, std::string>> orderStates_;
     Waiting waiting_;
     std::set<std::string> told_;                 // what waited already
@@ -189,7 +207,7 @@ private:
     Container side_;
     std::vector<std::pair<View, std::shared_ptr<UltraCanvas::UltraCanvasButton>>> navs_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> notice_, listInfo_;
-    Container listHead_, list_, detailPane_, aboutPane_;
+    Container listSide_, listHead_, list_, detailPane_, aboutPane_, page_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> filter_;
     UltraAdmin::TriageBox triage_;
     UltraAdmin::AnswerBox answer_;

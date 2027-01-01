@@ -107,7 +107,7 @@ Quick pointers:
   `admin` group) are outside the standard build: a pull request that changes
   one gets the label `ci:<app>` (`ci:UltraFIBU`, `ci:UltraClaude`,
   `ci:admin`), or CI never builds it. The admin tools (UltraStoreAdmin,
-  UltraAdminSupport, UltraFeedback Admin, ULTRA OS News Admin, UltraCloud
+  UltraAdminSupport, ULTRA OS News Admin, UltraCloud
   Admin, UltraAI ServerAdmin) are never in a public package; a new admin app
   joins that group
   - see *Building and testing* in `AGENTS.md`

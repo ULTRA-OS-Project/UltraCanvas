@@ -215,7 +215,7 @@ private:
 };
 
 // ===========================================================================
-// The team's side (UltraFeedback Admin)
+// The team's side (UltraAdminSupport)
 // ===========================================================================
 // The priorities an item can have, the lowest first; "" is none set.
 const std::vector<std::string>& Priorities();
@@ -225,14 +225,6 @@ const std::vector<std::string>& StatusesOf(const std::string& kind);
 const std::vector<std::string>& AllStatuses();
 // Whether nothing more happens to an item in that status.
 bool IsClosed(const std::string& status);
-
-// Who the bearer is: the service's static token is "The ULTRA OS team" as
-// admin, an operator's session the account and its role.
-struct Staff {
-    std::string id, name, role;              // the role in words: "support", "support, finance"
-    std::vector<std::string> permissions;    // "feedback.answer", ...; empty from a service that does not say
-    bool MayWrite() const;
-};
 
 // What the sign-in at the operator accounts' service answers.
 struct StaffSession {
@@ -269,8 +261,9 @@ struct StandardReply {
     std::string title;                 // what the team picks it by
     std::string body;                  // what the sender reads
     std::string status;                // the status set with it, or empty: left as it is
-    std::vector<std::string> kinds;    // the kinds of item it is for; empty: every kind
+    std::vector<std::string> kinds;    // the kinds of item it is for; empty: every kind but the questions to the team
     int position = 0;
+    bool shown = false;                // offered to a person whose question has its words, before they send it
     std::map<std::string, std::string> texts;   // the body in other languages, by language tag; `body` is the English
     bool For(const std::string& kind) const;
     // The language the text for `language` is in: that one, its base
@@ -320,7 +313,6 @@ public:
     static Result<bool> SignOut(const std::string& signInUrl, const std::string& token,
                                 const HttpCall& call = UltraAccount::UltraNetCall());
 
-    Result<Staff> Me() const;
     Result<ItemPage> Items(const AdminListing& listing) const;
     Result<Item> GetItem(int64_t id) const;
     Result<Item> Update(int64_t id, const ItemChange& change) const;
@@ -349,7 +341,8 @@ public:
     // Every product, the internal and the retired ones too.
     Result<std::vector<Product>> Products() const;
     Result<Product> PutProduct(const Product& product) const;
-    Result<Stats> GetStats() const;
+    // `help`: the questions to the team are counted too.
+    Result<Stats> GetStats(bool help = false) const;
     // A file a sender attached.
     Result<std::vector<uint8_t>> GetAttachment(int64_t id, int64_t attachmentId) const;
 
@@ -361,20 +354,17 @@ private:
 };
 
 // What one of the team's applications keeps between runs, in its data folder
-// (<data>/UltraFeedbackAdmin/settings.json, the user's alone: the token acts
+// (<data>/UltraAdminSupport/settings.json, the user's alone: the token acts
 // for the team).
 struct AdminSettings {
     std::string url = kDefaultServiceUrl;                              // the feedback service
     std::string signInUrl = "https://store.ultraos.eu";                // the portal's root: where an operator's account signs in
-    std::string token;                                                 // an operator's session, or the service's static staff token
+    std::string token;                                                 // an operator's session
     std::string email;                                                 // the account last signed in with, to fill the form
-    bool Complete() const { return !url.empty() && !token.empty(); }
 
-    static std::string DefaultPath(const std::string& application = "UltraFeedbackAdmin");
-    static AdminSettings Load(const std::string& pathUtf8 = DefaultPath());
-    bool Save(const std::string& pathUtf8 = DefaultPath()) const;
-    // The environment over the file: ULTRAFEEDBACK_ADMIN_URL, _SIGNIN_URL, _TOKEN.
-    AdminSettings WithEnvironment() const;
+    static std::string DefaultPath(const std::string& application);
+    static AdminSettings Load(const std::string& pathUtf8);
+    bool Save(const std::string& pathUtf8) const;
 };
 
 // ----- the product list a form starts with -----

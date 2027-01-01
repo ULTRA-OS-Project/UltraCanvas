@@ -48,10 +48,9 @@ int main(int argc, char* argv[]) {
 
     // What this window shares with the other applications is in their
     // catalogues: the conversation and the sign-in (UltraAdminShared), the
-    // kinds and statuses (UltraFeedback), the dialogs of the triage.
+    // kinds and statuses (UltraFeedback).
     UltraCanvas::UltraLocalisation::AddSet("UltraAdminShared");
     UltraCanvas::UltraLocalisation::AddSet("UltraFeedback");
-    UltraCanvas::UltraLocalisation::AddSet("UltraFeedbackAdmin");
     UltraCanvas::UltraCanvasApplication app;
     if (!app.Initialize("UltraAdminSupport")) {
         std::cerr << "Failed to initialize UltraCanvas application\n";

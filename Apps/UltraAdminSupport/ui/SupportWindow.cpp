@@ -17,7 +17,9 @@
 
 using namespace UltraCanvas;
 using UltraFeedback::AdminClient;
+using UltraFeedback::AdminListing;
 using UltraFeedback::AdminSettings;
+using UltraFeedback::ItemPage;
 using UltraFeedback::Product;
 
 namespace UltraAdminSupport {
@@ -41,7 +43,9 @@ SupportWindow::SupportWindow(UltraCanvasApplication& app, AdminSettings settings
                    window_->RaiseAndFocus();
                    ShowView(View::Waiting);
                }),
-      async_(app) {}
+      async_(app) {
+    everything_.sort = "new";
+}
 
 SupportWindow::~SupportWindow() {
     if (timer_) app_.StopTimer(timer_);
@@ -77,17 +81,17 @@ bool SupportWindow::Create() {
     side_ = BuildSidebar();
     body->AddChild(side_);
 
-    auto middle = CreateContainer("suListSide", 0, 0, kListWidth, 0);
-    middle->layout.SetFlexColumn().SetFlexGap(Ui::kInnerGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    middle->layoutItem.SetFlexGrow(0).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(kListWidth));
+    listSide_ = CreateContainer("suListSide", 0, 0, kListWidth, 0);
+    listSide_->layout.SetFlexColumn().SetFlexGap(Ui::kInnerGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    listSide_->layoutItem.SetFlexGrow(0).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(kListWidth));
     listHead_ = Ui::MakeColumn("suListHead", 6);
     listHead_->SetVisible(false);
-    middle->AddChild(listHead_);
+    listSide_->AddChild(listHead_);
     listInfo_ = Ui::MakeWrapped("suListInfo", "", Ui::SizeSmall(), LabelVariant::Muted);
-    middle->AddChild(listInfo_);
+    listSide_->AddChild(listInfo_);
     list_ = Ui::MakeScrollColumn("suList");
-    middle->AddChild(list_);
-    body->AddChild(middle);
+    listSide_->AddChild(list_);
+    body->AddChild(listSide_);
 
     detailPane_ = Ui::MakeScrollColumn("suDetail", Ui::kGap);
     detailPane_->layoutItem.SetFlexGrow(1).SetFlexShrink(0).SetFlexBasis(CSSLayout::Dimension::Px(kDetailWidth));
@@ -96,6 +100,9 @@ bool SupportWindow::Create() {
     aboutPane_->layoutItem.SetFlexGrow(0).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(kAboutWidth));
     aboutPane_->SetVisible(false);
     body->AddChild(aboutPane_);
+    page_ = Ui::MakeScrollColumn("suPage", Ui::kGap);
+    page_->SetVisible(false);
+    body->AddChild(page_);
     window->AddChild(body);
 
     window->onWindowClosing = [this]() {
@@ -156,9 +163,8 @@ Container SupportWindow::BuildTopBar() {
 }
 
 Container SupportWindow::BuildSidebar() {
-    auto side = CreateContainer("suSide", 0, 0, kSidebarWidth, 0);
-    side->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    side->layoutItem.SetFlexShrink(0);
+    auto side = Ui::MakeScrollColumn("suSide", 4);   // an admin has more parts than a low window has room for
+    side->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetFlexBasis(CSSLayout::Dimension::Px(kSidebarWidth));
     return side;
 }
 
@@ -194,6 +200,7 @@ void SupportWindow::UpdateAccount() {
 
 // The parts the roles open, with what waits in them.
 void SupportWindow::UpdateNav() {
+    const int place = side_->GetVerticalScrollPosition();
     side_->ClearChildren();
     navs_.clear();
     if (!SignedIn() || me_.id.empty()) return;
@@ -208,19 +215,32 @@ void SupportWindow::UpdateNav() {
         const auto at = counts.find(kind);
         return at == counts.end() || at->second == 0 ? text : TrF("{0} ({1})", text, at->second);
     };
+    auto heading = [this](const std::string& id, const std::string& text) {
+        auto head = Ui::MakeWrapped(id, text, Ui::SizeSmall(), LabelVariant::Muted, FontWeight::Bold);
+        head->SetPadding(8, 0, 0, 0);   // it belongs to what is under it
+        side_->AddChild(head);
+    };
     AddNav(side_, View::Waiting, all > 0 ? TrF("{0} ({1})", Tr("Waiting"), all) : Tr("Waiting"));
     if (me_.Opens("feedback")) {
         AddNav(side_, View::Mine, Tr("Assigned to me"));
-        side_->AddChild(Ui::MakeWrapped("suTalkHead", Tr("Conversations"), Ui::SizeSmall(), LabelVariant::Muted, FontWeight::Bold));
+        heading("suTalkHead", Tr("Conversations"));
+        AddNav(side_, View::New, new_ > 0 ? TrF("{0} ({1})", TrC("conversations nobody has looked at", "New"), new_) : TrC("conversations nobody has looked at", "New"));
         AddNav(side_, View::Help, counted(UltraFeedback::KindPlural(UltraFeedback::kHelp), "help"));
         AddNav(side_, View::Errors, UltraFeedback::KindPlural("error"));
         AddNav(side_, View::Wishes, Tr("Wishes and proposals"));
         AddNav(side_, View::Inquiries, UltraFeedback::KindPlural("inquiry"));
+        AddNav(side_, View::Everything, Tr("Everything"));
     }
-    side_->AddChild(Ui::MakeWrapped("suAreaHead", Tr("Look up and decide"), Ui::SizeSmall(), LabelVariant::Muted, FontWeight::Bold));
+    if (me_.Opens("reports") || me_.Opens("people") || me_.Opens("orders")) heading("suAreaHead", Tr("Look up and decide"));
     if (me_.Opens("reports")) AddNav(side_, View::Reports, counted(Tr("Reports"), "reports"));
     if (me_.Opens("people")) AddNav(side_, View::People, counted(Tr("People"), "factors"));
     if (me_.Opens("orders")) AddNav(side_, View::Orders, counted(Tr("Orders"), "refunds"));
+    if (me_.Opens("feedback")) {
+        heading("suServiceHead", Tr("The feedback service"));
+        AddNav(side_, View::Replies, Tr("Standard replies"));
+        AddNav(side_, View::Products, Tr("Apps and libraries"));
+        AddNav(side_, View::Numbers, Tr("Numbers"));
+    }
     side_->AddStretchSpacer(1);
     auto portal = CreateButton("suPortal", 0, 0, 0, Ui::kControlHeight + 4, Tr("Operator pages..."));
     portal->SetTextAlign(TextAlignment::Left);
@@ -230,6 +250,7 @@ void SupportWindow::UpdateNav() {
     portal->SetTooltip(Tr("What is decided on the store's own pages - apps, ads, affiliates, payouts - opens in the browser"));
     portal->onClick = [this]() { OpenURL(waiting_.url.empty() ? settings_.signInUrl : waiting_.url); };
     side_->AddChild(portal);
+    if (place > 0) side_->ScrollToVertical(place);
 }
 
 // ===========================================================================
@@ -268,6 +289,10 @@ void SupportWindow::Forget() {
     toldKnown_ = false;
     factors_.clear();
     found_.clear();
+    everything_ = UltraFeedback::Listing{};
+    everything_.sort = "new";
+    new_ = 0;
+    replies_.clear();
     trail_.clear();
     pages_ = 1;
     ++listTurn_;
@@ -278,6 +303,10 @@ void SupportWindow::Forget() {
     ClearList("");
     ShowNothing("");
     open_ = Opened{};
+    page_->ClearChildren();
+    page_->SetVisible(false);
+    listSide_->SetVisible(true);
+    detailPane_->SetVisible(true);
     view_ = View::Waiting;
     search_->SetText("");
     UpdateAccount();
@@ -339,7 +368,9 @@ void SupportWindow::Connect() {
     });
     async_.Run([talk = Talk()]() { return talk.Products(); },
                [this, token = settings_.token](const Result<std::vector<Product>>& products) {
-                   if (token == settings_.token && products && !products.Value().empty()) products_ = products.Value();
+                   if (token != settings_.token || !products || products.Value().empty()) return;
+                   products_ = products.Value();
+                   if (view_ == View::Everything) FillFilter();
                });
 }
 
@@ -354,6 +385,17 @@ void SupportWindow::Refresh() {
 
 void SupportWindow::RefreshWaiting() {
     if (!SignedIn()) return;
+    if (me_.Opens("feedback")) {
+        AdminListing asked;
+        asked.help = true;
+        asked.listing.status = "new";
+        asked.listing.limit = 1;
+        async_.Run([talk = Talk(), asked]() { return talk.Items(asked); },
+                   [this, token = settings_.token](const Result<ItemPage>& page) {
+                       if (token != settings_.token || !page || std::exchange(new_, page.Value().total) == page.Value().total) return;
+                       UpdateNav();
+                   });
+    }
     async_.Run([store = Store()]() { return store.GetWaiting(); },
                [this, token = settings_.token](const Result<Waiting>& waiting) {
                    if (token != settings_.token) return;   // somebody else's list by now

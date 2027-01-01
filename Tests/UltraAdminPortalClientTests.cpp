@@ -324,7 +324,7 @@ static void TestWhereASignInGoes() {
     portal.reply = {200, R"({"id": "5"})", ""};
     for (const char* unsafe : {"http://store.ultraos.example", "http://127.0.0.1.evil.example", "http://localhost.evil.example", "ftp://store.ultraos.example", "store.ultraos.example", ""}) {
         const auto me = Portal(unsafe, "secret", portal.Call()).Me();
-        const auto items = UltraFeedback::AdminClient(unsafe, "secret", portal.Call()).Me();
+        const auto items = UltraFeedback::AdminClient(unsafe, "secret", portal.Call()).Products();
         const auto mine = UltraFeedback::Client(unsafe, portal.Call()).AddComment("secret", 5, "Hello");
         const auto in = UltraFeedback::AdminClient::SignIn(unsafe, "sam@example.org", "a password", {}, portal.Call());
         Check(!me && me.error.code == "address" && !items && items.error.code == "address" && !mine && mine.error.code == "address" && !in && in.error.code == "address",
@@ -363,6 +363,41 @@ static void TestWhoHasIt() {
     Check(Has(portal.Last().body, R"("assignee_was":"Sue")") && Has(portal.Last().body, R"("assignee":"Sam P")"), "taken from whom it was read of");
 }
 
+// The standard replies and the numbers of the feedback service, with the questions to the team.
+static void TestTheFeedbackService() {
+    FakePortal portal;
+    UltraFeedback::AdminClient talk(kPortal + "/feedback", "secret", portal.Call());
+    portal.reply = {200, R"({"replies": [
+        {"id": "accepted", "title": "Accepted", "body": "Thank you, {name}", "status": "accepted", "kinds": [], "position": 0, "texts": {"de": "Danke, {name}"}, "shown": false},
+        {"id": "help-password", "title": "Help: password", "body": "Choose Forgotten password.", "status": "solved", "kinds": ["support"], "position": 1000, "texts": {}, "shown": true}]})", ""};
+    const auto replies = talk.Replies(true);
+    Check(portal.Asked("GET", "/feedback/v1/admin/replies?help=1") && replies && replies.Value().size() == 2, "the replies, Help's too");
+    if (!replies || replies.Value().size() != 2) return;
+    const UltraFeedback::StandardReply &accepted = replies.Value()[0], &password = replies.Value()[1];
+    Check(!accepted.shown && password.shown, "which of them is offered before a question is sent");
+    Check(accepted.For("error") && accepted.For("inquiry") && !accepted.For(UltraFeedback::kHelp), "one for every kind is not one for Help, whose statuses are its own");
+    Check(password.For(UltraFeedback::kHelp) && !password.For("error"), "one for Help is for nothing else");
+
+    portal.reply = {200, R"({"id": "help-password", "shown": true})", ""};
+    talk.PutReply(password);
+    Check(Has(portal.Last().body, R"("shown":true)") && Has(portal.Last().body, R"("kinds":["support"])"), "it is still offered when its text was changed");
+    talk.PutReply(accepted);
+    Check(Has(portal.Last().body, R"("shown":false)"), "and the other one is not");
+
+    portal.reply = {200, R"({"items": 9, "open": 4, "unassigned": 2, "new_week": 3, "by_kind": {"error": 5, "support": 4}, "open_by_kind": {"error": 1, "support": 3},
+                          "by_status": {"new": 4, "solved": 1, "shipped": 4}, "by_product": [{"product": "app.texter", "open": 1}]})", ""};
+    const auto numbers = talk.GetStats(true);
+    Check(portal.Asked("GET", "/feedback/v1/admin/stats?help=1") && numbers && numbers.Value().open == 4 && numbers.Value().newThisWeek == 3, "the numbers, with Help in them");
+    if (!numbers) return;
+    int open = 0, byStatus = 0;
+    for (const auto& kind : numbers.Value().openByKind) open += kind.second;
+    for (const auto& status : numbers.Value().byStatus) byStatus += status.second;
+    Check(numbers.Value().openByKind.front().first == UltraFeedback::kHelp && open == 4, "the open ones of every kind are all that are open");
+    Check(byStatus == 9, "every status is counted, Solved too");
+    talk.GetStats();
+    Check(portal.Asked("GET", "/feedback/v1/admin/stats"), "and without it when it is not asked for");
+}
+
 int main() {
     TestWhoHasIt();
     TestWhereASignInGoes();
@@ -372,6 +407,7 @@ int main() {
     TestReports();
     TestTheConversations();
     TestAskingTheTeam();
+    TestTheFeedbackService();
     std::printf("%d checks, %d failed\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

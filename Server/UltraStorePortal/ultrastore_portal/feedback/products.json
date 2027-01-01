@@ -425,15 +425,6 @@
    "components": []
   },
   {
-   "id": "app.ultrafeedbackadmin",
-   "name": "UltraFeedback Admin",
-   "kind": "app",
-   "description": "Feedback administration",
-   "icon": "",
-   "internal": true,
-   "components": []
-  },
-  {
    "id": "lib.ultracanvas",
    "name": "UltraCanvas (framework)",
    "kind": "library",

@@ -51,13 +51,14 @@ struct Filled {
 
 } // namespace
 
-void Ask(UltraCanvasWindowBase* parent, Async& async, const Action& action, std::function<Error(const Values&)> work, std::function<void()> done) {
+// ===========================================================================
+// A dialog and its foot
+// ===========================================================================
+std::shared_ptr<UltraCanvasModalDialog> MakeDialog(const std::string& title, int width, int height) {
     DialogConfig config;
-    config.title = action.title;
-    config.width = kWidth;
-    int height = 128 + LinesOf(action.intro) * 20;
-    for (const Field& field : action.fields) height += field.kind == FieldKind::Area ? 104 : 38;
-    config.height = height + 44;   // two lines for a refusal
+    config.title = title;
+    config.width = width;
+    config.height = height;
     config.dialogType = DialogType::Custom;
     config.buttons = DialogButtons::NoButtons;
     config.showIcon = false;
@@ -65,7 +66,97 @@ void Ask(UltraCanvasWindowBase* parent, Async& async, const Action& action, std:
     dialog->layout.SetFlexColumn().SetFlexGap(Ui::kGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     dialog->SetPadding(18);
     dialog->SetFollowTheme(true);
-    auto* dlg = dialog.get();
+    return dialog;
+}
+
+DialogFoot::DialogFoot(const std::shared_ptr<UltraCanvasModalDialog>& dialog, Async& async, const std::string& id) : dialog_(dialog), async_(async) {
+    auto error = Ui::MakeWrapped(id + "Error", "", Ui::SizeBody());
+    error->SetTextColor(Ui::Roles().danger);
+    error_ = error.get();
+    dialog->AddChild(error);
+    auto spacer = CreateContainer(id + "Space", 0, 0, 0, 0);
+    spacer->layoutItem.SetFlexGrow(1);
+    dialog->AddChild(spacer);
+
+    auto row = Ui::MakeRow(id + "Buttons", Ui::kControlHeight + 4);
+    auto group = [&row](const std::string& name) {
+        auto side = Ui::MakeRow(name);
+        side->size.width = CSSLayout::Dimension::Auto();
+        row->AddChild(side);
+        return side.get();
+    };
+    left_ = group(id + "Left");
+    row->AddStretchSpacer(1);
+    right_ = group(id + "Right");
+    auto cancel = Ui::MakePill(id + "Cancel", Tr("Cancel"), 90);
+    cancel->onClick = [dlg = dialog.get()]() { dlg->CloseDialog(DialogResult::Cancel); };
+    buttons_.push_back(cancel.get());
+    right_->AddChild(cancel);
+    dialog->AddChild(row);
+}
+
+std::shared_ptr<UltraCanvasButton> DialogFoot::Add(const std::string& id, const std::string& text, ButtonVariant variant, Begin begin, bool left) {
+    auto button = Ui::MakePill(id, text, 110, variant);
+    button->onClick = [self = shared_from_this(), begin = std::move(begin)]() { self->Run(begin); };
+    buttons_.push_back(button.get());
+    (left ? left_ : right_)->AddChild(button);
+    return button;
+}
+
+void DialogFoot::AddLink(const std::string& id, const std::string& text, const std::string& url) {
+    auto link = Ui::MakePill(id, text, 120, ButtonVariant::Ghost);
+    link->SetTextColors(Ui::Roles().accent, Ui::Roles().accentHover);   // the accent: it reads as a link
+    link->onClick = [url]() { OpenURL(url); };
+    left_->AddChild(link);
+}
+
+void DialogFoot::Say(const std::string& text) { error_->SetText(text); }
+
+void DialogFoot::SetRunning(bool running) {
+    running_ = running;
+    for (UltraCanvasButton* button : buttons_) button->SetDisabled(running);
+}
+
+void DialogFoot::Run(const Begin& begin) {
+    if (running_) return;   // asked already
+    std::string missing;
+    Work work = begin(missing);
+    Say(missing);
+    if (!work) return;
+    SetRunning(true);
+    async_.Run(std::move(work),
+               [self = shared_from_this()](const Error& refused) {
+                   self->SetRunning(false);
+                   if (!refused.code.empty()) self->Say(refused.message);
+                   else if (const auto dialog = self->dialog_.lock()) dialog->CloseDialog(DialogResult::OK);
+               },
+               open_);
+}
+
+void DialogFoot::Show(UltraCanvasWindowBase* parent, UltraCanvasUIElement* first, std::function<void()> done) {
+    const auto dialog = dialog_.lock();
+    if (!dialog) return;
+    dialog->onWindowClosing = [self = shared_from_this()]() {
+        if (self->running_) self->Say(Tr("It is on its way: wait a moment, and you read what became of it."));
+        return !self->running_;
+    };
+    UltraCanvasDialogManager::ShowDialog(
+        dialog,
+        [open = open_, done = std::move(done)](DialogResult answer) {
+            *open = false;
+            if (answer == DialogResult::OK && done) done();
+        },
+        parent);
+    dialog->SetFocusedElement(first ? first : buttons_.back());
+}
+
+// ===========================================================================
+// A dialog of fields
+// ===========================================================================
+void Ask(UltraCanvasWindowBase* parent, Async& async, const Action& action, std::function<Error(const Values&)> work, std::function<void()> done) {
+    int height = 128 + LinesOf(action.intro) * 20;
+    for (const Field& field : action.fields) height += field.kind == FieldKind::Area ? 104 : 38;
+    auto dialog = MakeDialog(action.title, kWidth, height + 44);   // two lines for a refusal
     const std::string id = action.id;
     if (!action.intro.empty()) dialog->AddChild(Ui::MakeWrapped(id + "Intro", action.intro, Ui::SizeBody(), LabelVariant::Muted));
 
@@ -137,72 +228,24 @@ void Ask(UltraCanvasWindowBase* parent, Async& async, const Action& action, std:
     }
     if (!action.fields.empty()) dialog->AddChild(grid);
 
-    auto error = Ui::MakeWrapped(id + "Error", "", Ui::SizeBody());
-    error->SetTextColor(Ui::Roles().danger);
-    dialog->AddChild(error);
-    auto spacer = CreateContainer(id + "Space", 0, 0, 0, 0);
-    spacer->layoutItem.SetFlexGrow(1);
-    dialog->AddChild(spacer);
-
-    auto buttons = Ui::MakeRow(id + "Buttons", Ui::kControlHeight + 4);
-    if (!action.helpUrl.empty()) {
-        auto help = Ui::MakePill(id + "Help", action.helpText, 120, ButtonVariant::Ghost);
-        help->SetTextColors(Ui::Roles().accent, Ui::Roles().accentHover);   // the accent: it reads as a link
-        help->onClick = [url = action.helpUrl]() { OpenURL(url); };
-        buttons->AddChild(help);
-    }
-    buttons->AddStretchSpacer(1);
-    auto cancel = Ui::MakePill(id + "Cancel", Tr("Cancel"), 90);
-    cancel->onClick = [dlg]() { dlg->CloseDialog(DialogResult::Cancel); };
-    buttons->AddChild(cancel);
-    auto go = Ui::MakePill(id + "Go", action.button, 110, action.dangerous ? ButtonVariant::Standard : ButtonVariant::Primary);
+    auto foot = std::make_shared<DialogFoot>(dialog, async, id);
+    if (!action.helpUrl.empty()) foot->AddLink(id + "Help", action.helpText, action.helpUrl);
+    auto go = foot->Add(id + "Go", action.button, action.dangerous ? ButtonVariant::Standard : ButtonVariant::Primary,
+                        [fields, work = std::move(work)](std::string& missing) -> DialogFoot::Work {
+                            Values values;
+                            for (const Filled& field : *fields) {
+                                values[field.name] = field.read();
+                                if (values[field.name].empty() && !field.missing.empty()) {
+                                    missing = field.missing;
+                                    return nullptr;
+                                }
+                            }
+                            return [work, values]() { return work(values); };
+                        });
     if (action.dangerous) go->SetStyle(UltraCanvasModalDialog::DestructiveOutlineStyle(UltraCanvasTheme::Current(), go->GetStyle()));
-    buttons->AddChild(go);
-    dialog->AddChild(buttons);
-
-    auto open = std::make_shared<bool>(true);   // off when the dialog is gone: an answer still on its way is dropped
-    auto running = std::make_shared<bool>(false);
-    dialog->onWindowClosing = [running, errorOut = error.get()]() {
-        if (*running) errorOut->SetText(Tr("It is on its way: wait a moment, and you read what became of it."));
-        return !*running;
-    };
-    UltraCanvasLabel* errorOut = error.get();
-    UltraCanvasButton* goIn = go.get();
-    UltraCanvasButton* cancelIn = cancel.get();
     // The dialog's own elements hold `attempt`, so it holds nothing that holds them.
-    *attempt = [dlg, fields, open, running, &async, work = std::move(work), errorOut, goIn, cancelIn]() {
-        if (goIn->IsDisabled()) return;   // asked already
-        Values values;
-        for (const Filled& field : *fields) {
-            values[field.name] = field.read();
-            if (values[field.name].empty() && !field.missing.empty()) {
-                errorOut->SetText(field.missing);
-                return;
-            }
-        }
-        errorOut->SetText("");
-        *running = true;
-        goIn->SetDisabled(true);
-        cancelIn->SetDisabled(true);
-        async.Run([work, values]() { return work(values); },
-                  [dlg, running, errorOut, goIn, cancelIn](const Error& refused) {
-                      *running = false;
-                      goIn->SetDisabled(false);
-                      cancelIn->SetDisabled(false);
-                      if (!refused.code.empty()) errorOut->SetText(refused.message);
-                      else dlg->CloseDialog(DialogResult::OK);
-                  },
-                  open);
-    };
-    go->onClick = [attempt]() { (*attempt)(); };
-    UltraCanvasDialogManager::ShowDialog(
-        dialog,
-        [open, done = std::move(done)](DialogResult answer) {
-            *open = false;
-            if (answer == DialogResult::OK && done) done();
-        },
-        parent);
-    dlg->SetFocusedElement(first ? first : go.get());
+    *attempt = [button = go.get()]() { button->onClick(); };
+    foot->Show(parent, first, std::move(done));
 }
 
 } // namespace UltraAdmin

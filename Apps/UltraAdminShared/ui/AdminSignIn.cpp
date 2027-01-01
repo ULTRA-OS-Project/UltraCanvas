@@ -43,12 +43,8 @@ void SignIn(UltraCanvasWindowBase* parent, Async& async, const SignInFor& applic
         {"email", Tr("Email"), FieldKind::Email, settings.email, {}, {}, {}},
         {"password", Tr("Password"), FieldKind::Password, {}, {}, {}, {}},
         {"code", Tr("Code"), FieldKind::Line, {}, Tr("From your authenticator app, or a recovery code"), {}, {}},
-        {"store", application.ownService ? Tr("Sign-in service") : Tr("Store"), FieldKind::Line, settings.signInUrl, {}, Tr("Name the address of the store."), {}},
+        {"store", Tr("Store"), FieldKind::Line, settings.signInUrl, {}, Tr("Name the address of the store."), {}},
     };
-    if (application.ownService) {
-        action.fields.push_back({"url", Tr("Feedback service"), FieldKind::Line, settings.url, {}, Tr("Name the feedback service."), {}});
-        action.fields.push_back({"token", Tr("Staff token"), FieldKind::Password, {}, Tr("Instead of an account: the service's staff token"), {}, {}});
-    }
     if (!application.helpUrl.empty()) {
         action.helpText = Tr("Help with signing in");
         action.helpUrl = application.helpUrl;
@@ -57,31 +53,21 @@ void SignIn(UltraCanvasWindowBase* parent, Async& async, const SignInFor& applic
         parent, async, action,
         [settings](const Values& values) {
             using R = Result<AdminSettings>;
-            auto value = [&values](const char* name) {
-                const auto at = values.find(name);
-                return at == values.end() ? std::string() : at->second;
-            };
             AdminSettings next = settings;
-            next.signInUrl = UltraFeedback::FullAddress(value("store"));
-            next.url = value("url").empty() ? Portal::FeedbackUrl(next.signInUrl) : UltraFeedback::FullAddress(value("url"));
-            next.token = value("token");
-            if (next.token.empty()) {
-                next.email = value("email");
-                if (next.email.empty() || value("password").empty())
-                    return R::Fail(Error{"missing", Tr("Enter the email and the password of your operator account."), 0});
-                const auto session = AdminClient::SignIn(next.signInUrl, next.email, value("password"), value("code"));
-                if (!session) {
-                    Error error = session.error;
-                    if (error.code == "two_factor_required")
-                        error.message = Tr("This account has two-factor sign-in: enter the code from your authenticator.");
-                    if (error.code == "two_factor_missing")
-                        error.message = Tr("Every operator needs two-factor sign-in, and the time without it is over. Set it up on your account's page in a browser, then sign in here.");
-                    return R::Fail(error);
-                }
-                next.token = session.Value().token;
-            } else if (const auto me = AdminClient(next.url, next.token).Me(); !me) {   // the feedback service has the last word on its token
-                return R::Fail(me.error);
+            next.signInUrl = UltraFeedback::FullAddress(values.at("store"));
+            next.url = Portal::FeedbackUrl(next.signInUrl);
+            next.email = values.at("email");
+            if (next.email.empty() || values.at("password").empty())
+                return R::Fail(Error{"missing", Tr("Enter the email and the password of your operator account."), 0});
+            const auto session = AdminClient::SignIn(next.signInUrl, next.email, values.at("password"), values.at("code"));
+            if (!session) {
+                Error error = session.error;
+                if (error.code == "two_factor_required") error.message = Tr("This account has two-factor sign-in: enter the code from your authenticator.");
+                if (error.code == "two_factor_missing")
+                    error.message = Tr("Every operator needs two-factor sign-in, and the time without it is over. Set it up on your account's page in a browser, then sign in here.");
+                return R::Fail(error);
             }
+            next.token = session.Value().token;
             return R::Succeed(next);
         },
         std::move(onSignedIn));

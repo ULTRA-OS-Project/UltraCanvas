@@ -1,23 +1,24 @@
 # Apps/UltraAdminSupport/CMakeLists.txt
 # UltraAdminSupport - where the team helps people: what waits for a decision,
-# the conversations, a person's page, orders and refunds, reports. On
-# UltraAdminShared (Apps/UltraAdminShared: the calls, the sign-in, the
-# conversation and its triage), with the dialogs of an item's triage that
-# UltraFeedback Admin has (Apps/UltraFeedbackAdmin/ui/AdminDialogs).
+# the conversations, a person's page, orders and refunds, reports, and what
+# the feedback service offers: the standard replies, the apps and libraries,
+# its numbers. On UltraAdminShared (Apps/UltraAdminShared: the calls, the
+# sign-in, the conversation and its triage).
 # Author: UltraCanvas Framework / ULTRA OS
 
 add_executable(UltraAdminSupport
     main.cpp
     ui/SupportConversation.cpp
+    ui/SupportDialogs.cpp
     ui/SupportLists.cpp
     ui/SupportOrders.cpp
     ui/SupportPeople.cpp
     ui/SupportReports.cpp
+    ui/SupportService.cpp
     ui/SupportUi.cpp
     ui/SupportWindow.cpp
     ${ULTRAADMIN_UI_SOURCES}
     ${CMAKE_SOURCE_DIR}/Apps/UltraFeedback/ui/DesktopNotices.cpp
-    ${CMAKE_SOURCE_DIR}/Apps/UltraFeedbackAdmin/ui/AdminDialogs.cpp
 )
 set_target_properties(UltraAdminSupport PROPERTIES ENABLE_EXPORTS ON)
 

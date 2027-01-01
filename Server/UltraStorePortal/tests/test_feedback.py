@@ -52,7 +52,7 @@ class Service(TestCase):
         return {"Authorization": "Bearer " + provider.issue_tokens(grant)["access_token"]}
 
     def operator(self, user, password: str) -> dict:
-        """The header of UltraFeedback Admin after this operator signed in at the portal."""
+        """The header of UltraAdminSupport after this operator signed in at the portal."""
         answer = self.client.post("/v1/operators/signin", json.dumps({"email": user.email, "password": password}), content_type="application/json")
         self.assertEqual(answer.status_code, 200, answer.content)
         return {"Authorization": "Bearer " + answer.json()["token"]}
@@ -110,7 +110,7 @@ class FeedbackCase(Service):
         ids = [p["id"] for p in data["products"]]
         self.assertIn("app.texter", ids)
         self.assertIn("lib.ultranet", ids)
-        for internal in ("app.demoapp", "app.csslayouttests", "app.ultrastoreadmin", "app.ultrafeedbackadmin", "app.ultramessagecli"):
+        for internal in ("app.demoapp", "app.csslayouttests", "app.ultrastoreadmin", "app.ultraadminsupport", "app.ultramessagecli"):
             self.assertNotIn(internal, ids)
         kinds = [p["kind"] for p in data["products"]]
         self.assertEqual(kinds, sorted(kinds), "the apps, then the libraries")

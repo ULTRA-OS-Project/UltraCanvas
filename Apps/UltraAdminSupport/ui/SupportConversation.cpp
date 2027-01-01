@@ -2,9 +2,8 @@
 // A conversation: what was asked and written, the answer, and beside it who
 // is talking and what it is about.
 // Author: UltraCanvas Framework / ULTRA OS
+#include "SupportDialogs.h"
 #include "SupportWindow.h"
-
-#include "../../UltraFeedbackAdmin/ui/AdminDialogs.h"
 
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -18,7 +17,6 @@ using UltraFeedback::Item;
 using UltraFeedback::ItemChange;
 using UltraFeedback::kHelp;
 using UltraFeedback::StandardReply;
-namespace AdminDialogs = UltraFeedback::AdminDialogs;
 
 namespace UltraAdminSupport {
 
@@ -65,14 +63,14 @@ void SupportWindow::ShowConversation(const Item& item, const std::string& alsoOp
     triage_.Build(pane, item, products_, me_.AssigneeName(), write,
                   {[this]() { SaveTriage(); },
                    [this]() {
-                       AdminDialogs::Merge(window_.get(), async_, Talk(), item_, products_, [this](const Item& into) {
+                       Dialogs::Merge(window_.get(), async_, Talk(), item_, products_, [this](const Item& into) {
                            Reload();
                            Open({Opened::Kind::Conversation, std::to_string(into.id), {}});
                            SetNotice(TrF("Merged into item {0}, \"{1}\".", into.id, into.title));
                        });
                    },
                    [this]() {
-                       AdminDialogs::Forward(window_.get(), Talk(), item_, [this](const Item& forwarded) {
+                       Dialogs::Forward(window_.get(), async_, Talk(), item_, [this](const Item& forwarded) {
                            SetNotice(TrF("Item {0} was forwarded by email.", forwarded.id));
                            Reload();
                            Open(open_, true);

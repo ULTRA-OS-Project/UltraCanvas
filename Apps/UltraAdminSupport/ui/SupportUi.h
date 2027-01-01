@@ -60,7 +60,7 @@ struct Act {
     UltraCanvas::ButtonVariant variant = UltraCanvas::ButtonVariant::Standard;
 };
 void AddActs(const Container& box, const std::string& id, const std::vector<Act>& acts);
-// An entry of a list.
+// An entry of a list; without `open` one to read.
 std::shared_ptr<UltraCanvas::UltraCanvasCard> MakeEntry(const std::string& id, const std::string& title, const std::string& line,
                                                        std::function<void()> open);
 // What was decided and done, the latest first.

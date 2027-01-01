@@ -95,7 +95,8 @@ for exe in ./build/*.exe ./build/bin/*.exe ./build/*.com ./build/bin/*.com; do
         # The team's back-office tools (the `admin` group of
         # .github/ci-apps.json, built on a pull request labelled ci:admin)
         # are never in a public package, whatever the build tree holds.
-        # A new admin app adds its program here too.
+        # A new admin app adds its program here too; a retired one
+        # (UltraFeedbackAdmin) stays, for the build tree that still has it.
         ultrastoreadmin.exe|ultrastoreadmin.com|UltraFeedbackAdmin.exe|UltraFeedbackAdmin.com|\
         UltraAdminSupport.exe|UltraAdminSupport.com|\
         UltraNewsAdmin.exe|UltraNewsAdmin.com|UltraCloudAdmin.exe|UltraCloudAdmin.com|ultraai-serveradmin.exe|ultraai-serveradmin.com)

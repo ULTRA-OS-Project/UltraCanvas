@@ -449,8 +449,8 @@ const std::vector<std::string>& StatusesOf(const std::string& kind) {
 
 const std::vector<std::string>& AllStatuses() {
     static const std::vector<std::string> statuses = {"new", "accepted", "clarifying", "confirmed", "under_review", "quoted", "planned",
-                                                      "in_progress", "in_work", "shipped", "delivered", "declined", "forwarded",
-                                                      "duplicate"};
+                                                      "in_progress", "in_work", "shipped", "delivered", "solved", "declined",
+                                                      "forwarded", "duplicate"};
     return statuses;
 }
 
@@ -549,22 +549,6 @@ Result<bool> AdminClient::SignOut(const std::string& signInUrl, const std::strin
         return R::Fail(error);
     }
     return R::Succeed(v && v->Get("signed_out").GetBoolean(false));
-}
-
-Result<Staff> AdminClient::Me() const {
-    return Map<Staff>(Ask("GET", "/v1/admin/me"), [](const JSONValue& v) {
-        Staff staff{v.Get("id").GetString(), v.Get("name").GetString(), v.Get("role").GetString(), {}};
-        if (v.Get("permissions").IsArray())
-            for (const JSONValue& p : v.Get("permissions").GetElements()) staff.permissions.push_back(p.GetString());
-        return staff;
-    });
-}
-
-// What the service says the roles allow; a service from before there could
-// be several of them names the one role.
-bool Staff::MayWrite() const {
-    if (permissions.empty()) return role == "admin" || role == "support" || role == "reviewer";
-    return std::find(permissions.begin(), permissions.end(), "feedback.answer") != permissions.end();
 }
 
 Result<ItemPage> AdminClient::Items(const AdminListing& asked) const {
@@ -678,6 +662,7 @@ StandardReply ReplyOf(const JSONValue& v) {
     r.body = v.Get("body").GetString();
     r.status = v.Get("status").GetString();
     r.position = static_cast<int>(v.Get("position").GetInteger(0));
+    r.shown = v.Get("shown").GetBoolean(false);
     if (v.Get("kinds").IsArray())
         for (const JSONValue& k : v.Get("kinds").GetElements()) r.kinds.push_back(k.GetString());
     if (v.Get("texts").IsObject())
@@ -688,7 +673,7 @@ StandardReply ReplyOf(const JSONValue& v) {
 } // namespace
 
 bool StandardReply::For(const std::string& kind) const {
-    if (kinds.empty()) return true;
+    if (kinds.empty()) return kind != kHelp;   // whose statuses are its own
     for (const std::string& k : kinds)
         if (k == kind) return true;
     return false;
@@ -746,6 +731,7 @@ Result<StandardReply> AdminClient::PutReply(const StandardReply& reply) const {
     JSONValue texts = JSONValue::MakeObject();
     for (const auto& text : reply.texts) texts.Set(text.first, JSONValue(text.second));
     body.Set("texts", std::move(texts));
+    body.Set("shown", JSONValue(reply.shown));
     return Map<StandardReply>(Ask("PUT", "/v1/admin/replies/" + Escaped(reply.id), Serialize(body)), ReplyOf);
 }
 
@@ -753,14 +739,16 @@ Result<Done> AdminClient::DeleteReply(const std::string& id) const {
     return Nothing(Ask("DELETE", "/v1/admin/replies/" + Escaped(id)));
 }
 
-Result<Stats> AdminClient::GetStats() const {
-    return Map<Stats>(Ask("GET", "/v1/admin/stats"), [](const JSONValue& v) {
+Result<Stats> AdminClient::GetStats(bool help) const {
+    return Map<Stats>(Ask("GET", help ? "/v1/admin/stats?help=1" : "/v1/admin/stats"), [help](const JSONValue& v) {
         Stats stats;
         stats.items = static_cast<int>(v.Get("items").GetInteger(0));
         stats.open = static_cast<int>(v.Get("open").GetInteger(0));
         stats.unassigned = static_cast<int>(v.Get("unassigned").GetInteger(0));
         stats.newThisWeek = static_cast<int>(v.Get("new_week").GetInteger(0));
-        for (const std::string& kind : Kinds()) {
+        std::vector<std::string> kinds = Kinds();
+        if (help) kinds.insert(kinds.begin(), kHelp);
+        for (const std::string& kind : kinds) {
             stats.byKind.emplace_back(kind, static_cast<int>(v.Get("by_kind").Get(kind).GetInteger(0)));
             stats.openByKind.emplace_back(kind, static_cast<int>(v.Get("open_by_kind").Get(kind).GetInteger(0)));
         }
@@ -813,17 +801,6 @@ bool AdminSettings::Save(const std::string& pathUtf8) const {
     }
     fs::rename(temporary, file, ec);
     return !ec;
-}
-
-AdminSettings AdminSettings::WithEnvironment() const {
-    AdminSettings s = *this;
-    const std::string url = UltraCanvas::GetEnvUtf8("ULTRAFEEDBACK_ADMIN_URL");
-    const std::string signIn = UltraCanvas::GetEnvUtf8("ULTRAFEEDBACK_ADMIN_SIGNIN_URL");
-    const std::string token = UltraCanvas::GetEnvUtf8("ULTRAFEEDBACK_ADMIN_TOKEN");
-    if (!url.empty()) s.url = TrimSlash(url);
-    if (!signIn.empty()) s.signInUrl = TrimSlash(signIn);
-    if (!token.empty()) s.token = token;
-    return s;
 }
 
 // ===========================================================================

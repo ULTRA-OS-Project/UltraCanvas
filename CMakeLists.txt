@@ -1238,32 +1238,21 @@ endif()
 
 # ===== THE TEAM'S APPLICATIONS =====
 # UltraAdminSupport: where the team helps people - what waits for a decision,
-# the conversations, a person's page, orders and refunds, reports. What it
-# shares with UltraFeedback Admin (the calls, the sign-in, the conversation)
-# is Apps/UltraAdminShared, on UltraFeedback's core; the service is the
-# UltraStore portal's (Server/UltraStorePortal, under /v1/operators,
-# /v1/support and /feedback).
+# the conversations and the team's side of UltraFeedback, a person's page,
+# orders and refunds, reports. What the team's applications share (the calls,
+# the sign-in, the conversation) is Apps/UltraAdminShared, on UltraFeedback's
+# core; the service is the UltraStore portal's (Server/UltraStorePortal, under
+# /v1/operators, /v1/support and /feedback).
 option(BUILD_ULTRAADMINSUPPORT "Build the UltraAdminSupport application" ON)
-option(BUILD_ULTRAFEEDBACKADMIN "Build the UltraFeedback Admin application" ON)
-if((BUILD_ULTRAADMINSUPPORT OR BUILD_ULTRAFEEDBACKADMIN) AND TARGET UltraFeedbackCore)
+if(BUILD_ULTRAADMINSUPPORT AND TARGET UltraFeedbackCore)
     add_subdirectory(Apps/UltraAdminShared)
-    if(BUILD_ULTRAADMINSUPPORT)
-        add_subdirectory(Apps/UltraAdminSupport)
-    endif()
-endif()
-
-# ===== ULTRAFEEDBACK ADMIN =====
-# The team's side of UltraFeedback: the inbox, an item's triage and its
-# conversation, duplicates merged, the numbers, the list of apps and
-# libraries. On UltraFeedback's core, so it is built where that is.
-if(BUILD_ULTRAFEEDBACKADMIN AND BUILD_ULTRAFEEDBACK AND BUILD_ULTRAACCOUNT)
-    add_subdirectory(Apps/UltraFeedbackAdmin)
+    add_subdirectory(Apps/UltraAdminSupport)
 endif()
 
 # ===== ULTRA OS NEWS ADMIN =====
 # Where the team writes the posts of ULTRA OS News (the desktop's widget):
-# through the UltraStore portal's /news/v1/admin/, signed in as UltraFeedback
-# Admin is. On UltraFeedback's core, so it is built where that is.
+# through the UltraStore portal's /news/v1/admin/, signed in with an
+# operator's account. On UltraFeedback's core, so it is built where that is.
 option(BUILD_ULTRANEWSADMIN "Build the ULTRA OS News Admin application" ON)
 if(BUILD_ULTRANEWSADMIN AND BUILD_ULTRAFEEDBACK AND BUILD_ULTRAACCOUNT)
     add_subdirectory(Apps/UltraNewsAdmin)
@@ -3959,7 +3948,7 @@ if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")
             UltraCanvasDemo Texter UltraFiler UltraViewer UltraPaint ArtCreator
             UCFileManager UltraAIApp EmailCleaner UltraSocial UOSSettings
             UltraClipboard UltraNotifications UltraSnip UltraAuthenticator UltraPassword UltraVideo
-            UltraDBAdmin FontFinder UltraCharMap QRreader UltraNewsAdmin UltraCloudAdmin UltraFeedback UltraFeedbackAdmin UltraAdminSupport
+            UltraDBAdmin FontFinder UltraCharMap QRreader UltraNewsAdmin UltraCloudAdmin UltraFeedback UltraAdminSupport
             UltraAccount UltraAffiliates UltraVerify UltraAlbum UltraOffice UltraToDo UltraWinManager UOSLocalisation ChatCube)
         if(TARGET ${_uc_gui_app})
             ultracanvas_windows_gui_app(${_uc_gui_app})

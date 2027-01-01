@@ -21,7 +21,6 @@ std::string RolesText(const std::vector<std::string>& roles);        // "Support
 struct SignInFor {
     std::string application;      // "UltraAdminSupport"
     std::string intro;            // what the roles decide there
-    bool ownService = false;      // UltraFeedback Admin: a feedback service under an address of its own, and its staff token
     std::string helpUrl;          // the guide's part on signing in
 };
 

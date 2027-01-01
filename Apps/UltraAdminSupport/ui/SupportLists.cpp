@@ -1,6 +1,6 @@
 // Apps/UltraAdminSupport/ui/SupportLists.cpp
-// The list in the middle: what waits, the conversations by kind, the
-// reports, the orders, the lost second factors, and what was found.
+// The list in the middle: what waits, the conversations by kind and all of
+// them, the reports, the orders, the lost second factors, and what was found.
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SupportWindow.h"
 
@@ -56,6 +56,12 @@ void SupportWindow::ShowView(View view) {
     pages_ = 1;
     SetNotice("");
     for (const auto& nav : navs_) nav.second->SetThemeVariant(nav.first == view_ ? ButtonVariant::Selected : ButtonVariant::Ghost);
+    // What is open stays open behind a page.
+    const bool page = IsPage(view_);
+    listSide_->SetVisible(!page);
+    detailPane_->SetVisible(!page);
+    aboutPane_->SetVisible(!page && about_);
+    page_->SetVisible(page);
     FillFilter();
     Reload();
 }
@@ -89,6 +95,7 @@ void SupportWindow::FillFilter() {
             listHead_->AddChild(open);
             break;
         }
+        case View::Everything: FillEverythingFilter(); break;
         default: break;
     }
     if (!choices.empty()) {
@@ -115,7 +122,71 @@ void SupportWindow::FillFilter() {
         shared->onClick = [this]() { StopShared(); };
         listHead_->AddChild(shared);
     }
-    listHead_->SetVisible(view_ == View::People || !choices.empty());
+    listHead_->SetVisible(view_ == View::People || view_ == View::Everything || !choices.empty());
+}
+
+void SupportWindow::FillEverythingFilter() {
+    auto words = CreateTextInput("suWords", 0, 0, 0, Ui::kControlHeight);
+    words->SetPlaceholder(Tr("Words in a conversation, the private ones too"));
+    words->SetText(everything_.query);
+    words->onEnterPressed = [this](const std::string& text) {
+        app_.PostToUIThread([this, text]() { LookForWords(Trimmed(text)); });
+        return true;
+    };
+    listHead_->AddChild(words);
+
+    using Choices = std::vector<std::pair<std::string, std::string>>;   // the value and the text; no text: a line between two groups
+    auto add = [this](const Container& row, const std::string& id, std::string UltraFeedback::Listing::* field, const Choices& choices) {
+        auto filter = MakeFilter(id);
+        int index = 0;
+        for (const auto& choice : choices) {
+            if (choice.second.empty()) {
+                filter->AddSeparator();
+                continue;
+            }
+            if (choice.first == everything_.*field) index = filter->GetItemCount();
+            filter->AddItem(choice.second, choice.first);
+        }
+        filter->SetSelectedIndex(index, false);
+        filter->onSelectionChanged = [this, field](int, const DropdownItem& item) {
+            everything_.*field = item.value;
+            newList_ = true;
+            pages_ = 1;
+            Reload();
+        };
+        row->AddChild(filter);
+    };
+    Choices kinds = {{"", Tr("Every kind")}, {kHelp, UltraFeedback::KindPlural(kHelp)}};
+    for (const std::string& kind : UltraFeedback::Kinds()) kinds.emplace_back(kind, UltraFeedback::KindPlural(kind));
+    Choices products = {{"", Tr("Every app and library")}};
+    for (const char* kind : {"app", "library"}) {
+        products.emplace_back();
+        for (const UltraFeedback::Product& product : products_)
+            if (product.kind == kind) products.emplace_back(product.id, product.name);
+    }
+    products.emplace_back();
+    products.emplace_back(UltraFeedback::kOtherProduct, Tr("Other"));
+    Choices states = {{"", Tr("Every status")}, {"open", TrC("feedback items", "Open")}};
+    for (const std::string& status : UltraFeedback::AllStatuses()) states.emplace_back(status, UltraFeedback::StatusLabel(status));
+    auto first = Ui::MakeRow("suFilterRow1");
+    add(first, "suKind", &UltraFeedback::Listing::kind, kinds);
+    add(first, "suProduct", &UltraFeedback::Listing::product, products);
+    auto second = Ui::MakeRow("suFilterRow2");
+    add(second, "suStatus", &UltraFeedback::Listing::status, states);
+    add(second, "suSort", &UltraFeedback::Listing::sort,
+        {{"new", Tr("Newest first")}, {"old", Tr("Oldest first")}, {"active", Tr("Latest activity first")}, {"top", Tr("Most votes first")}});
+    listHead_->AddChild(first);
+    listHead_->AddChild(second);
+}
+
+// The conversations with those words in them, whatever was chosen over the list before.
+void SupportWindow::LookForWords(const std::string& words) {
+    if (view_ != View::Everything) {
+        everything_ = UltraFeedback::Listing{};
+        everything_.sort = "new";
+    }
+    everything_.query = words;
+    ShowView(View::Everything);
 }
 
 void SupportWindow::Reload() {
@@ -126,11 +197,16 @@ void SupportWindow::Reload() {
             ShowWaiting();
             RefreshWaiting();
             return;
+        case View::New:
         case View::Mine:
         case View::Help:
         case View::Errors:
         case View::Wishes:
-        case View::Inquiries: LoadConversations(); return;
+        case View::Inquiries:
+        case View::Everything: LoadConversations(); return;
+        case View::Replies:
+        case View::Products:
+        case View::Numbers: LoadPage(); return;
         case View::Reports:
             listInfo_->SetText(Tr("Loading…"));
             async_.Run([store = Store(), state = chosen_[view_], pages = pages_]() {
@@ -139,7 +215,7 @@ void SupportWindow::Reload() {
                        [this, turn](const Result<Page<ReportRow>>& page) {
                            if (turn != listTurn_) return;
                            if (page) ShowReports(page.Value());
-                           else Failed(page.error);
+                           else ListFailed(page.error);
                        });
             return;
         case View::Orders:
@@ -151,8 +227,8 @@ void SupportWindow::Reload() {
                 },
                 [this, turn](const std::pair<Result<std::vector<RefundRequest>>, Result<OrderPage>>& got) {
                     if (turn != listTurn_) return;
-                    if (!got.first) Failed(got.first.error);
-                    else if (!got.second) Failed(got.second.error);
+                    if (!got.first) ListFailed(got.first.error);
+                    else if (!got.second) ListFailed(got.second.error);
                     else ShowOrders(got.first.Value(), got.second.Value());
                 });
             return;
@@ -162,7 +238,7 @@ void SupportWindow::Reload() {
                        [this, turn](const Result<std::vector<FactorRemoval>>& factors) {
                            if (turn != listTurn_) return;
                            if (factors) ShowPeople(factors.Value());
-                           else Failed(factors.error);
+                           else ListFailed(factors.error);
                        });
             return;
         case View::Found:
@@ -171,7 +247,7 @@ void SupportWindow::Reload() {
                        [this, turn](const Result<Found>& found) {
                            if (turn != listTurn_) return;
                            if (found) ShowFound(found.Value());
-                           else Failed(found.error);
+                           else ListFailed(found.error);
                        });
             return;
     }
@@ -186,6 +262,11 @@ void SupportWindow::ClearList(const std::string& info) {
     cards_.clear();
     waitingShown_.clear();
     listInfo_->SetText(info);
+}
+
+void SupportWindow::ListFailed(const Error& error) {
+    listInfo_->SetText("");
+    Failed(error);
 }
 
 void SupportWindow::ListFilled(int shown, int total) {
@@ -296,7 +377,7 @@ void SupportWindow::ShowWaiting() {
 void SupportWindow::LoadConversations() {
     const int turn = ++listTurn_;
     listInfo_->SetText(Tr("Loading…"));
-    const std::string chosen = view_ == View::Mine ? "open" : chosen_[view_];
+    const std::string chosen = view_ == View::Mine ? "open" : view_ == View::New ? "new" : chosen_[view_];
     std::vector<std::string> kinds;
     switch (view_) {
         case View::Help: kinds = {kHelp}; break;
@@ -314,6 +395,11 @@ void SupportWindow::LoadConversations() {
     asked.byAssignee = view_ == View::Mine || chosen == "ours";
     asked.assignee = asked.byAssignee ? me_.AssigneeName() : std::string();
     asked.orNobody = chosen == "ours";
+    if (view_ == View::Everything) {
+        asked.listing = everything_;
+        asked.listing.limit = kPage;
+        kinds = {everything_.kind};
+    }
     async_.Run(
         [talk = Talk(), asked, kinds, pages = pages_]() mutable {
             ItemPage all;
@@ -329,6 +415,7 @@ void SupportWindow::LoadConversations() {
                 }
                 all.total += total;
             }
+            if (kinds.size() == 1) return Result<ItemPage>::Succeed(std::move(all));   // in the service's order
             const bool old = asked.listing.sort == "old";
             std::stable_sort(all.items.begin(), all.items.end(),
                              [old](const Item& a, const Item& b) { return old ? a.createdAt < b.createdAt : a.createdAt > b.createdAt; });
@@ -339,27 +426,34 @@ void SupportWindow::LoadConversations() {
         [this, turn](const Result<ItemPage>& page) {
             if (turn != listTurn_) return;
             if (page) ShowConversations(page.Value().items, page.Value().total);
-            else Failed(page.error);
+            else ListFailed(page.error);
         });
 }
 
 void SupportWindow::ShowConversations(const std::vector<Item>& items, int total) {
+    if (view_ == View::New && std::exchange(new_, total) != total) UpdateNav();
     ClearList("");
     for (const Item& item : items) {
         std::string line = item.kind == kHelp ? item.authorName : UltraFeedback::KindLabel(item.kind) + "  ·  " + item.authorName;
         const std::string product = UltraFeedback::ProductText(products_, item);
         if (!product.empty()) line += "  ·  " + product;
         if (item.help && !item.help->aboutTitle.empty()) line += "  ·  " + item.help->aboutTitle;
+        if (item.votes > 1) line += "  ·  " + TrN("{n} vote", "{n} votes", item.votes);   // the first is the sender's own
         line += "  ·  " + AgeText(item.help && !item.help->waitingSince.empty() ? item.help->waitingSince : item.createdAt);
         if (!item.assignee.empty()) line += "  ·  " + TrF("with {0}", item.assignee);
         if (item.help && !item.help->openedBy.empty()) line += "  ·  " + TrF("{0} has it open", item.help->openedBy);
+        // What the list is not already about: the priority when it is pressing, else the status.
         const bool pressing = item.priority == "urgent" || item.priority == "high";
         AddRow({Opened::Kind::Conversation, std::to_string(item.id), {}}, item.title, line,
-               pressing ? PriorityLabel(item.priority) : UltraFeedback::StatusLabel(item, true),
+               pressing ? PriorityLabel(item.priority) : view_ == View::New ? std::string() : UltraFeedback::StatusLabel(item, true),
                pressing ? PriorityVariant(item.priority) : UltraFeedback::StatusVariant(item.status));
     }
     ListFilled(static_cast<int>(items.size()), total);
-    if (items.empty()) listInfo_->SetText(view_ == View::Mine ? Tr("No open conversation is assigned to you.") : Tr("Nothing here."));
+    if (items.empty())
+        listInfo_->SetText(view_ == View::Mine ? Tr("No open conversation is assigned to you.")
+                           : view_ == View::New ? Tr("Nothing new. Everything that came in has been looked at.")
+                           : view_ == View::Everything ? Tr("Nothing matches.")
+                                                       : Tr("Nothing here."));
     else if (total > static_cast<int>(items.size())) listInfo_->SetText(TrF("The first {0} of {1}.", items.size(), total));
     else listInfo_->SetText(TrN("{n} conversation", "{n} conversations", static_cast<long long>(items.size())));
 }
@@ -417,6 +511,14 @@ void SupportWindow::ShowFound(const Found& found) {
     for (const ConversationRow& row : found.conversations) AddConversationRow(row);
     if (!found.reports.empty()) AddGroup("suFoundReports", Tr("Reports"));
     for (const ReportRow& row : found.reports) AddReportRow(row);
+    if (me_.Opens("feedback")) {
+        auto row = Ui::MakeRow("suWordsRow");
+        auto words = Ui::MakePill("suLookForWords", Tr("Look for these words in the conversations"), 160);
+        words->onClick = [this]() { app_.PostToUIThread([this]() { LookForWords(found_); }); };
+        row->AddChild(words);
+        row->AddStretchSpacer(1);
+        list_->AddChild(row);
+    }
 }
 
 // ===========================================================================
@@ -491,7 +593,8 @@ UltraCanvasContainer& SupportWindow::StartDetail(bool withAbout) {
     item_ = Item{};
     detailPane_->ClearChildren();
     aboutPane_->ClearChildren();
-    aboutPane_->SetVisible(withAbout);
+    about_ = withAbout;
+    aboutPane_->SetVisible(about_ && !IsPage(view_));
     if (!trail_.empty()) {
         auto row = Ui::MakeRow("suBackRow");
         auto back = Ui::MakePill("suBack", "‹ " + NameOf(trail_.back()), 120, ButtonVariant::Ghost);

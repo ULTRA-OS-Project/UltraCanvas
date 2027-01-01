@@ -258,9 +258,10 @@ std::shared_ptr<UltraCanvasCard> MakeEntry(const std::string& id, const std::str
     auto card = CreateCard(id, title, line);
     card->layoutItem.SetFlexShrink(0);
     Ui::QuietCard(card);
-    card->onClick = [run = std::move(open)]() {
-        if (auto* app = UltraCanvasApplication::GetInstance()) app->PostToUIThread(run);
-    };
+    if (open)
+        card->onClick = [run = std::move(open)]() {
+            if (auto* app = UltraCanvasApplication::GetInstance()) app->PostToUIThread(run);
+        };
     return card;
 }
 
