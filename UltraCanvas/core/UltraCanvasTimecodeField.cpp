@@ -5,6 +5,7 @@
 // ui-reuse-exempt: UltraCanvasTimecodeField is the timecode input itself - four segments, no caret.
 // Author: UltraCanvas Framework
 #include "UltraCanvasTimecodeField.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasEvent.h"
 #include "UltraCanvasClipboard.h"
 #include "UltraCanvasVideoTimelineModel.h"   // TimelineFramesToTimecode, TimelineTimecodeToFrames
@@ -249,14 +250,13 @@ void UltraCanvasTimecodeField::Render(IRenderContext* ctx, const Rect2Df& /*dirt
     const bool focused = IsFocused() && !readout;
 
     if (!readout) {
-        ctx->SetFillPaint(style.background);
-        ctx->FillRoundedRectangle(Rect2Dd(b.x, b.y, b.width, b.height), style.cornerRadius);
-        const Color borderColor = invalid ? style.borderInvalid : focused ? style.borderFocused : style.border;
-        ctx->SetStrokePaint(borderColor);
-        ctx->SetStrokeWidth(invalid || focused ? 2.0f : 1.0f);
-        const double inset = invalid || focused ? 1.0 : 0.5;
-        ctx->DrawRoundedRectangle(Rect2Dd(b.x + inset, b.y + inset, b.width - 2.0 * inset, b.height - 2.0 * inset),
-                                  style.cornerRadius);
+        ControlFrame frame;
+        frame.face = style.background;
+        frame.border = style.border;
+        frame.radius = style.cornerRadius;
+        frame.focused = invalid || focused;   // an entry that is no time is as strong as the focus
+        frame.focusColor = invalid ? style.borderInvalid : style.borderFocused;
+        DrawControlFrame(ctx, Rect2Dd(b.x, b.y, b.width, b.height), frame);
     }
 
     const float size = readout ? style.readoutSize : style.fontSize;

@@ -4301,7 +4301,7 @@ namespace UltraCanvas {
             listStyle.selectionBackgroundColor = theme.roles.accentSoft;
             listStyle.hoverBackgroundColor = theme.roles.hover;
             autoCompleteList->SetStyle(listStyle);
-            autoCompleteList->SetBorders(1, theme.roles.lineStrong);
+            autoCompleteList->SetOpenedLook(1, theme.roles.lineStrong);
             autoCompleteList->onItemClicked = [this](int row) { AcceptAutoCompleteRow(row); };
             autoCompleteList->onItemActivated = [this](int row) { AcceptAutoCompleteRow(row); };
             autoCompleteList->onPopupClosed = [this](ClosePopupReason) { autoCompleteOpen = false; };
@@ -4319,8 +4319,9 @@ namespace UltraCanvas {
         size_t longest = 0;
         for (const std::string& suggestion : suggestions) longest = std::max(longest, suggestion.size());
         const int rowHeight = autoCompleteList->GetStyle().rowHeight;
-        const int width = std::clamp(static_cast<int>(longest * style.fontStyle.fontSize * 0.62f) + 24, 160, 420);
-        const int height = static_cast<int>(std::min<size_t>(suggestions.size(), 10)) * rowHeight + 2;
+        const int width = std::clamp(static_cast<int>(longest * style.fontStyle.fontSize * 0.62f) + 32, 160, 420);
+        const int height = static_cast<int>(std::min<size_t>(suggestions.size(), 10)) * rowHeight +
+                           static_cast<int>(UltraCanvasListView::OpenedFrame(1));
         autoCompleteList->SetElementSize(Size2Df(static_cast<float>(width), static_cast<float>(height)));
         const Rect2Di caret = LineColumnToCursorPos(cursorPosition);
         const Point2Df origin = GetPositionInWindow();

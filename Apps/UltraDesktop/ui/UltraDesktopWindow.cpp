@@ -2337,7 +2337,7 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildOrganiserGroup(bool
         if (!desktopsApart) {
             ButtonStyle style = button->GetStyle();
             style.fontSize = kDesktopNumberSize;
-            style.cornerRadius = 6;
+            style.cornerRadius = ThemeRadius::Control;
             button->SetStyle(style);
             const float across = static_cast<float>(kBarButton);
             const float along = static_cast<float>(kDesktopButtonShort);

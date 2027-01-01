@@ -20,7 +20,7 @@ constexpr float kButtonWidth  = 200.0f;
 constexpr float kButtonHeight = 34.0f;
 constexpr float kButtonFont   = 11.0f;
 constexpr int   kButtonIcon   = 16;
-constexpr float kButtonRadius = 6.0f;
+constexpr float kButtonRadius = UltraCanvas::ThemeRadius::Control;
 constexpr float kSettingsSide = 32.0f;   // the square gear button, top right
 
 // The networks the add-account wizard offers, in its order.

@@ -154,14 +154,6 @@ Support for UltraAdminSupport: people, orders and reports under /v1/support/, re
 ## Server/UltraStorePortal/ultrastore_portal/store/migrations/0014_day_counts.py
 The day a subscription is cancelled and why, and downloads by the day
 
-## Apps/UltraFeedbackAdmin/ui/AdminWindow.cpp
-## Apps/UltraFeedbackAdmin/ui/AdminWindow.h
-## Apps/UltraFeedbackAdmin/ui/AdminDialogs.cpp
-## Apps/UltraFeedbackAdmin/ui/AdminDialogs.h
-## Apps/UltraFeedbackAdmin/CMakeLists.txt
-## Apps/UltraFeedbackAdmin/main.cpp
-the sign-in, the conversation with its answer and the triage come from Apps/UltraAdminShared, which UltraAdminSupport uses too
-
 ## Apps/UltraFeedback/main.cpp
 ## Apps/UltraFeedback/core/FeedbackClient.cpp
 ## Apps/UltraFeedback/core/FeedbackClient.h
@@ -261,10 +253,6 @@ Long lists go on with Show more and keep their place; the waiting list is rebuil
 ## Apps/UltraAdminSupport/main.cpp
 A refund whose answer was lost is not made twice; the licence's fate is read before the decision; clearer buttons
 
-## Apps/UltraFeedbackAdmin/ui/AdminWindow.cpp
-## Apps/UltraFeedbackAdmin/ui/AdminWindow.h
-An answer that was not sent stays with its item, and is not sent twice
-
 ## Tests/UltraAdminPortalClientTests.cpp
 Where a sign-in may go, whose an item is, what becomes of a licence
 
@@ -275,7 +263,6 @@ MakeCheck: a tick whose text wraps; cut off, a translation said the opposite
 ## Apps/UltraAdminShared/ui/ActionDialog.cpp
 ## Apps/UltraAdminShared/ui/Conversation.cpp
 ## Apps/UltraAdminShared/ui/Triage.cpp
-## Apps/UltraFeedbackAdmin/ui/AdminDialogs.cpp
 Ticks with a sentence wrap it (MakeCheck)
 
 ## Apps/UltraAdminSupport/ui/SupportUi.cpp

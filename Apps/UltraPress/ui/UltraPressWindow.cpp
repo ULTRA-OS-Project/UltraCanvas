@@ -91,7 +91,6 @@ std::shared_ptr<UltraCanvasButton> SideButton(const std::string& id, const std::
     button->SetColors(active ? side.active : Colors::Transparent, side.hover);
     button->SetTextColors(active ? side.inkStrong : side.ink, side.inkStrong);
     button->SetBorder(0, Colors::Transparent);
-    button->SetCornerRadius(6);
     button->SetTextAlign(TextAlignment::Left);
     button->SetPadding(0, 8);
     button->SetElementSize(CSSLayout::Dimension::Pct(100), CSSLayout::Dimension::Px(30));
@@ -106,7 +105,6 @@ std::shared_ptr<UltraCanvasButton> SmallButton(const std::string& id, const std:
     button->SetColors(Colors::Transparent, side.hover);
     button->SetTextColors(side.ink, side.inkStrong);
     button->SetBorder(0, Colors::Transparent);
-    button->SetCornerRadius(4);
     button->SetPadding(0, 4);
     button->SetElementSize(CSSLayout::Dimension::Px(28), CSSLayout::Dimension::Px(26));
     button->layoutItem.SetFlexShrink(0);
@@ -698,7 +696,6 @@ void EditorWindow::BeginTextEdit(int binding) {
         done->SetColors(kAccent, Color(130, 5, 5, 255));
         done->SetTextColors(kPaper);
         done->SetBorder(0, Colors::Transparent);
-        done->SetCornerRadius(6);
         done->SetElementSize(CSSLayout::Dimension::Px(90), CSSLayout::Dimension::Px(30));
         done->onClick = [this]() { Later([this]() { CommitTextEdit(); }); };
         auto cancel = CreateButton("EditRichCancel", 0, 0, 90, 30, Tr("Cancel"));
@@ -706,7 +703,6 @@ void EditorWindow::BeginTextEdit(int binding) {
         cancel->SetColors(kPaperSoft, kRule);
         cancel->SetTextColors(kInk);
         cancel->SetBorder(1, kRule);
-        cancel->SetCornerRadius(6);
         cancel->SetElementSize(CSSLayout::Dimension::Px(90), CSSLayout::Dimension::Px(30));
         cancel->onClick = [this]() { Later([this]() { CancelTextEdit(); }); };
         editButtons->AddChild(done);
@@ -842,7 +838,6 @@ void EditorWindow::RebuildSide() {
     auto save = CreateButton("Save", 0, 0, 0, 32, Tr("Save site"));
     save->SetFont(kFont, 14, FontWeight::Bold);
     save->SetBorder(0, Colors::Transparent);
-    save->SetCornerRadius(6);
     save->SetElementSize(CSSLayout::Dimension::Pct(100), CSSLayout::Dimension::Px(32));
     FollowTheme(save, ButtonVariant::Primary);
     save->onClick = [this]() { Save(); };
@@ -853,7 +848,6 @@ void EditorWindow::RebuildSide() {
     publish->SetColors(look.active, look.strong);
     publish->SetTextColors(look.inkStrong);
     publish->SetBorder(0, Colors::Transparent);
-    publish->SetCornerRadius(6);
     publish->SetElementSize(CSSLayout::Dimension::Pct(100), CSSLayout::Dimension::Px(32));
     publish->onClick = [this]() { Later([this]() { Publish(); }); };
     side->AddChild(publish);
@@ -1122,7 +1116,6 @@ void EditorWindow::RebuildProperties() {
                 auto pick = CreateButton(id + "Pick", 0, 0, 70, 32, Tr("Pick\xE2\x80\xA6"));
                 pick->SetFont(kFont, 13);
                 pick->SetBorder(1, kRule);
-                pick->SetCornerRadius(6);
                 FollowTheme(pick, ButtonVariant::Standard);
                 pick->SetElementSize(CSSLayout::Dimension::Px(70), CSSLayout::Dimension::Px(32));
                 pick->layoutItem.SetFlexShrink(0);

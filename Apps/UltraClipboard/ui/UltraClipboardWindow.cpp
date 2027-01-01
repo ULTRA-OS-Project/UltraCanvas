@@ -107,7 +107,7 @@ void StyleIconButton(UltraCanvasButton& button) {
     style.hoverColor = r.hover;
     style.pressedColor = r.pressed;
     style.borderColor = Colors::Transparent;
-    style.cornerRadius = 6;
+    style.cornerRadius = ThemeRadius::Control;
     style.useIconAsMask = true;
     // A mask icon takes the text colour.
     style.normalTextColor = r.inkMuted;
@@ -535,7 +535,7 @@ std::shared_ptr<UltraCanvasContainer> UltraClipboardWindow::BuildToolbar() {
     search_->SetPlaceholder(Tr("Search clipboard history   (Ctrl+F)"));
     search_->SetShowPlaceholderAlways(true);
     TextInputStyle searchStyle = search_->GetStyle();
-    searchStyle.borderRadius = 6;
+    searchStyle.borderRadius = static_cast<int>(ThemeRadius::Control);
     searchStyle.paddingLeft = 10;
     search_->SetStyle(searchStyle);
     search_->SetFollowTheme(true);   // the theme's colours over this shape, now and on a change
@@ -601,7 +601,7 @@ void UltraClipboardWindow::StyleUndo() {
     undoStyle.hoverTextColor = r.accent;
     undoStyle.pressedTextColor = r.accent;
     undoStyle.borderColor = Colors::Transparent;
-    undoStyle.cornerRadius = 5;
+    undoStyle.cornerRadius = ThemeRadius::Control;
     undoStyle.fontSize = 9;
     undo_->SetStyle(undoStyle);
 }

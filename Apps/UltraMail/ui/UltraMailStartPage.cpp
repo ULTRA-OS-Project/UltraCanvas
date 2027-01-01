@@ -22,7 +22,7 @@ constexpr float kButtonWidth  = 200.0f;
 constexpr float kButtonHeight = 34.0f;
 constexpr float kButtonFont   = 11.0f;
 constexpr int   kButtonIcon   = 16;
-constexpr float kButtonRadius = 6.0f;
+constexpr float kButtonRadius = UltraCanvas::ThemeRadius::Control;
 constexpr float kCornerInset  = 10.0f;   // the gear's distance from the top-right corner
 } // namespace
 

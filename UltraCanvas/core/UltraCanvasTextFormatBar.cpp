@@ -131,7 +131,6 @@ void UltraCanvasTextFormatBar::Build(float height) {
     fontBox = CreateFontPicker(GetIdentifier() + "-font", 0, 0, 210, kField);
     FontPickerStyle fontStyle = fontBox->GetStyle();
     fontStyle.maxVisibleRows = 18;
-    fontStyle.rowHeight = 26.0f;
     fontStyle.fontSize = 12.0f;
     fontBox->SetStyle(fontStyle);
     // A toolbar's list: the keyboard stays with the text being typed (the
@@ -192,7 +191,6 @@ void UltraCanvasTextFormatBar::Build(float height) {
         b->SetCanToggled(true);
         b->SetTooltip(tooltip);
         ButtonStyle st = b->GetStyle();
-        st.cornerRadius = 6.0f;
         b->SetStyle(st);
         b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         b->onToggle = [this, set = std::move(set), attribute](bool on) {
@@ -217,7 +215,6 @@ void UltraCanvasTextFormatBar::Build(float height) {
     // ----- Alignment -----
     alignSwitch = CreateSegmentedControl(GetIdentifier() + "-align", 0, 0, 108, kButton);
     SegmentedControlStyle alignStyle = alignSwitch->GetStyle();
-    alignStyle.cornerRadius = 6.0f;
     alignStyle.iconAsMask = true;
     alignStyle.iconSize = 20;
     alignSwitch->SetStyle(alignStyle);
@@ -479,7 +476,6 @@ void UltraCanvasTextFormatBar::ApplyTheme(const UltraCanvasTheme& theme) {
         if (!b) continue;
         ButtonStyle st = ButtonStyle::FromTheme(theme, b->GetStyle(), ButtonVariant::Standard);
         st.useIconAsMask = true;
-        st.cornerRadius = 6.0f;
         b->SetStyle(st);
     }
     for (auto* s : { sizeBox.get(), lineSpacingBox.get(), letterSpacingBox.get() }) {

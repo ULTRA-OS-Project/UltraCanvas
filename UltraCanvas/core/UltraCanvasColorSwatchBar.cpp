@@ -355,11 +355,11 @@ void UltraCanvasColorSwatchBar::DrawAutoSwatch(IRenderContext* ctx,
     const Rect2Dd whole(r.x, r.y, r.width, r.height);
     ctx->PushState();
     ctx->ClipRect(Rect2Dd(r.x, r.y, half, r.height));
-    ctx->DrawFilledRectangle(whole, style_.autoLight, 0.0f, Colors::Transparent, style_.cornerRadius);
+    ctx->DrawFilledRectangle(whole, style_.autoLight, 0.0f, Colors::Transparent, ThemeCorners(style_.cornerRadius, r.width, r.height));
     ctx->PopState();
     ctx->PushState();
     ctx->ClipRect(Rect2Dd(r.x + half, r.y, r.width - half, r.height));
-    ctx->DrawFilledRectangle(whole, style_.autoDark, 0.0f, Colors::Transparent, style_.cornerRadius);
+    ctx->DrawFilledRectangle(whole, style_.autoDark, 0.0f, Colors::Transparent, ThemeCorners(style_.cornerRadius, r.width, r.height));
     ctx->PopState();
 }
 
@@ -397,7 +397,7 @@ void UltraCanvasColorSwatchBar::Render(IRenderContext* ctx,
             ctx->DrawFilledRectangle(Rect2Dd(r.x, r.y, r.width, r.height),
                                      colors_[static_cast<size_t>(colorIndex)],
                                      0.0f, Colors::Transparent,
-                                     style_.cornerRadius);
+                                     ThemeCorners(style_.cornerRadius, r.width, r.height));
         }
 
         // The border carries the state: the accent colour marks the chosen
@@ -410,7 +410,7 @@ void UltraCanvasColorSwatchBar::Render(IRenderContext* ctx,
         if (borderWidth > 0.0f && borderColor.a > 0) {
             ctx->DrawFilledRectangle(Rect2Dd(r.x, r.y, r.width, r.height),
                                      Colors::Transparent, borderWidth,
-                                     borderColor, style_.cornerRadius);
+                                     borderColor, ThemeCorners(style_.cornerRadius, r.width, r.height));
         }
     }
     ctx->PopState();

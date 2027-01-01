@@ -5552,18 +5552,26 @@ bool HistoryIsHereAllowedOn(Person& asker, const std::vector<Person*>& givers, i
     }, seconds);
 }
 
-// One more device of the owner's, which asks for the history in small pages
-// and gives a link up, and tries it again, soon.
-bool LinkedInSmallPages(Person& main, Person& fresh, const std::string& name, const fs::path& base,
-                        const std::string& relayUrl, int page, int64_t recentMs = 0, int64_t pauseMs = 0) {
-    if (!LinkByCode(main, fresh, name, base, relayUrl)) return false;
+// A device that asks for the history in small pages, and gives a link up, and
+// tries it again, soon. `recentFrom`: when its "last days" begin.
+ProviderTimings SmallPages(int page, int64_t pauseMs = 0, int64_t recentFrom = 0) {
     ProviderTimings t = LinkTimings();
     t.historyPage = page;
     t.historyAskMs = 3000;
     t.linkRetryMs = 2500;
     t.historyPauseMs = pauseMs;     // slow enough to be stopped in between
-    if (recentMs > 0) t.historyRecentMs = recentMs;
-    fresh.provider->SetTimings(t);
+    // As on a slow disk: the next page is not asked for before this one is written down. (Asked for then, the same
+    // page came twice, and the chat ended there: the device had its last messages, and said that was all.)
+    t.historyTakeMs = 40;
+    if (recentFrom > 0) t.historyRecentMs = NowMs() - recentFrom;
+    return t;
+}
+
+// One more device of the owner's, which does.
+bool LinkedInSmallPages(Person& main, Person& fresh, const std::string& name, const fs::path& base,
+                        const std::string& relayUrl, int page, int64_t pauseMs = 0) {
+    if (!LinkByCode(main, fresh, name, base, relayUrl)) return false;
+    fresh.provider->SetTimings(SmallPages(page, pauseMs));
     return true;
 }
 
@@ -5616,7 +5624,6 @@ void TestTheHistoryComesAlong(const std::string& relayUrl, const fs::path& base)
     CHECK(WaitConversation([&](UltraIMConversationCallback cb) { eve.provider->AddContact(alice.id, cb); }, asking));
     CHECK(Say(eve, alice.id, "may I write to you?"));
     CHECK(WaitUntil([&]() { return Has(alice, eve.id, "may I write to you?") && ChatOf(alice, eve.id).isRequest; }));
-    const int64_t oldUntil = NowMs();
     const int inBobs = HowMany(alice, bob.id);
     CHECK(inBobs == 13);
 
@@ -5679,13 +5686,15 @@ void TestTheHistoryComesAlong(const std::string& relayUrl, const fs::path& base)
     CHECK(Whole(phone, bob.id).back().text == "after the history" && Said(phone, bob.id) == Said(alice, bob.id));
 
     // ---- the last days, and then the rest -------------------------------------------
-    // (Here "the last days" are the last eight seconds: what was written above is older.)
-    while (NowMs() - oldUntil < 8500) Nap(200);
+    // (Here "the last days" begin now, however long the linking takes: what was written above is older.)
+    Nap(50);
+    const int64_t recentFrom = NowMs();
     CHECK(Say(alice, bob.id, "recent 1") && Say(alice, carol.id, "recent 2"));
     CHECK(WaitUntil([&]() { return Has(phone, bob.id, "recent 1") && Has(phone, carol.id, "recent 2"); }));
     Person tablet;
-    CHECK(LinkedInSmallPages(alice, tablet, "HistTablet", base, relayUrl, 4, 8000));
+    CHECK(LinkedInSmallPages(alice, tablet, "HistTablet", base, relayUrl, 4));
     CHECK(WaitUntil([&]() { return IsContactAt(tablet, bob.id) && IsContactAt(tablet, carol.id); }));
+    tablet.provider->SetTimings(SmallPages(4, 0, recentFrom));
     CHECK(AskHistory(tablet, UltraIMHistoryScope::Recent));
     CHECK(HistoryIsHere(tablet));
     CHECK(tablet.provider->GetHistoryState().scope == UltraIMHistoryScope::Recent);
@@ -5704,7 +5713,7 @@ void TestTheHistoryComesAlong(const std::string& relayUrl, const fs::path& base)
 
     // ---- it stops, and goes on - from another device when the first is gone -----------
     Person laptop;
-    CHECK(LinkedInSmallPages(alice, laptop, "HistLaptop", base, relayUrl, 2, 0, 600));
+    CHECK(LinkedInSmallPages(alice, laptop, "HistLaptop", base, relayUrl, 2, 600));
     CHECK(WaitUntil([&]() { return IsContactAt(laptop, bob.id) && DevicesOfOwner(laptop).size() == 4; }));
     laptop.events.Clear();
     CHECK(AskHistory(laptop, UltraIMHistoryScope::Everything));
@@ -5803,7 +5812,7 @@ void TestTheHistoryComesAlong(const std::string& relayUrl, const fs::path& base)
 
     // ---- a device the owner had logged out is given nothing -------------------------------
     Person stolen;
-    CHECK(LinkedInSmallPages(alice, stolen, "HistStolen", base, relayUrl, 1, 0, 1000));
+    CHECK(LinkedInSmallPages(alice, stolen, "HistStolen", base, relayUrl, 1, 1000));
     const std::string taken = stolen.provider->GetDeviceId();
     CHECK(WaitUntil([&]() { return IsContactAt(stolen, bob.id) && DevicesOfOwner(stolen).size() == 6; }));
     UltraIMResult r;
@@ -5837,6 +5846,40 @@ void TestTheHistoryComesAlong(const std::string& relayUrl, const fs::path& base)
     CHECK(Said(stolen, bob.id) == Said(alice, bob.id) && Said(stolen, group) == Said(alice, group));
 
     for (Person* p : {&alice, &bob, &carol, &eve, &phone, &tablet, &laptop, &watch, &stolen}) p->provider->Shutdown();
+}
+
+// The last days asked for, and everything right after, while the answer to the first is on its way: that there is no
+// more of the last days in a chat does not say that there is no more of it. (Taken for that, the device said that
+// all was there, and a chat stood empty.)
+void TestEverythingAskedForRightAfterTheLastDays(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  the history: everything, asked for while the last days are on their way\n");
+    Person alice, bob, tablet;
+    CHECK(JoinWithEmail(alice, "WiderAlice", "wider-alice@example.org", relayUrl, base));
+    CHECK(bob.Join("WiderBob", relayUrl, base, Quick()) && Befriend(alice, bob) && ListSettled(alice, 1));
+    for (const char* text : {"one", "two", "three"}) {
+        CHECK(Say(alice, bob.id, text) && WaitUntil([&]() { return Has(bob, alice.id, text); }));
+    }
+    Nap(50);
+    const int64_t written = NowMs();
+    CHECK(LinkedInSmallPages(alice, tablet, "WiderTablet", base, relayUrl, 2));
+    CHECK(WaitUntil([&]() { return IsContactAt(tablet, bob.id); }));
+    // ("The last days" begin after all that was written, and before the tablet was linked.)
+    tablet.provider->SetTimings(SmallPages(2, 0, written));
+    std::atomic<bool> answering{false};
+    alice.provider->SetHistoryAnswerFilter([&](UltraCanvas::JSONValue& answer) {
+        if (answer["what"].GetString() != "messages" || answering.exchange(true)) return;
+        CHECK(answer["messages"].GetElements().empty());        // (nothing in the last days)
+        Nap(700);
+    });
+    CHECK(AskHistory(tablet, UltraIMHistoryScope::Recent));
+    CHECK(WaitUntil([&]() { return answering.load(); }));
+    CHECK(AskHistory(tablet, UltraIMHistoryScope::Everything));
+    CHECK(HistoryIsHere(tablet));
+    CHECK(Said(tablet, bob.id) == ">one >two >three " && Said(tablet, bob.id) == Said(alice, bob.id));
+    CHECK(tablet.provider->GetHistoryState().scope == UltraIMHistoryScope::Everything &&
+          tablet.provider->GetHistoryState().messages == 3);
+    alice.provider->SetHistoryAnswerFilter(nullptr);
+    for (Person* p : {&alice, &bob, &tablet}) p->provider->Shutdown();
 }
 
 // ============================================================================
@@ -7116,7 +7159,7 @@ int main(int argc, char** argv) {
     static const std::vector<std::pair<std::string, std::vector<std::string>>> goes = {
         {"go:devices", {"units", "relay", "link", "own", "ask", "three", "rogue", "out", "logout", "spare", "state"}},
         {"go:links", {"links", "home", "calls", "groups", "code", "largefiles", "ownlink"}},
-        {"go:history", {"history", "nohistory", "oddhistory", "approval", "back", "late"}},
+        {"go:history", {"history", "widerhistory", "nohistory", "oddhistory", "approval", "back", "late"}},
         {"go:files", {"files", "nofiles", "catchup"}},
         {"go:twin", {"twin"}},
         {"go:end", {"end"}},
@@ -7187,7 +7230,7 @@ int main(int argc, char** argv) {
     // (The parts with a relay, each by its name, for running one alone.)
     const std::vector<std::string> withRelay = {"relay", "link", "own", "ask", "three", "rogue",
                                                 "out", "logout", "back", "late", "spare", "state", "links", "home", "calls",
-                                                "groups", "code", "largefiles", "ownlink", "history", "nohistory", "oddhistory",
+                                                "groups", "code", "largefiles", "ownlink", "history", "widerhistory", "nohistory", "oddhistory",
                                                 "approval",
                                                 "files", "nofiles", "catchup", "end"};
     bool anyWithRelay = false;
@@ -7240,6 +7283,7 @@ int main(int argc, char** argv) {
             }
             if (wanted("ownlink")) TestOwnDevicesLinkThroughTheRelay(relay.url, base);
             if (wanted("history")) TestTheHistoryComesAlong(relay.url, base);
+            if (wanted("widerhistory")) TestEverythingAskedForRightAfterTheLastDays(relay.url, base);
             if (wanted("nohistory")) TestNoHistoryFromADeviceLoggedOut(relay.url, base);
             if (wanted("oddhistory")) TestADeviceThatAnswersWrongly(relay.url, base);
             if (wanted("approval")) TestTheHistoryIsTheOwnersToGive(relay.url, base);

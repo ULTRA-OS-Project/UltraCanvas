@@ -44,7 +44,7 @@ namespace UltraCanvas {
         // handle, or just enough to wrap the icon group when containsIcons is set.
         int axisLength = 0;
         // Corner radius for SplitterHandleShape::RoundedSquare.
-        float cornerRadius = 4.0f;
+        float cornerRadius = ThemeRadius::Control;   // or a number of pixels
         // Position along the split line, 0 = start, 0.5 = centred, 1 = end.
         float position = 0.5f;
 
@@ -101,7 +101,7 @@ namespace UltraCanvas {
         float position = 0.5f;
 
         int   hoverPadding      = 2;     // hover/press background grows the icon box by this
-        float hoverCornerRadius = 3.0f;
+        float hoverCornerRadius = ThemeRadius::Mark;   // or a number of pixels
 
         bool  useIconAsMask = true;      // tint monochrome icons with the colors below
         Color iconColor         = Color(70, 70, 70, 255);
@@ -236,7 +236,7 @@ namespace UltraCanvas {
         const SplitterHandleStyle& GetSplitterHandleStyle() const { return splitStyle.handle; }
         // Shorthand for the common case: pick a shape and its across-the-line size.
         void SetSplitterHandleShape(SplitterHandleShape shape, int crossSize = 16,
-                                    int axisLength = 0, float cornerRadius = 4.0f);
+                                    int axisLength = 0, float cornerRadius = ThemeRadius::Control);
         // Shorthand for an image handle (SplitterHandleShape::Image). Pass an
         // asset sized for the orientation - tall for a Horizontal split pane,
         // wide for a Vertical one.

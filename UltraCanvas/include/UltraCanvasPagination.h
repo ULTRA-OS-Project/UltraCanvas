@@ -55,7 +55,7 @@ namespace UltraCanvas {
         // Metrics
         float cellSize      = 32.0f;   // square nav/number cell
         float cellSpacing   = 4.0f;
-        float cornerRadius  = 4.0f;
+        float cornerRadius  = ThemeRadius::Control;   // or a number of pixels
         float borderWidth   = 1.0f;
         float glyphSize     = 8.0f;
         float textPaddingH  = 10.0f;   // horizontal padding inside info / text cells

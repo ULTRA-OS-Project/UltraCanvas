@@ -216,7 +216,7 @@ std::shared_ptr<UltraCanvasContainer> MakeCard(const std::string& id) {
     card->SetPadding(10, 12, 10, 12);
     const auto look = [](UltraCanvasUIElement& e) {
         e.SetBackgroundColor(NoteBackground());
-        e.SetBorders(1.0f, Rule(), 8.0f);
+        e.SetBorders(1.0f, Rule(), ThemeRadius::Surface);
     };
     look(*card);
     FollowKitLook(card, look);
@@ -233,7 +233,6 @@ std::shared_ptr<UltraCanvasButton> MakeButton(const std::string& id, const std::
                                               std::function<void()> onClick, const std::string& iconFile) {
     auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, width, 28, label);
     b->SetFontSize(TextFontSize());
-    b->SetCornerRadius(4.0f);
     b->SetColors(ButtonFace(), ButtonHover());
     b->SetTextColors(TextColor());
     b->SetBorder(1.0f, Rule());
@@ -391,7 +390,6 @@ std::shared_ptr<UltraCanvasContainer> MakeSliderRow(const std::string& id, const
 std::shared_ptr<UltraCanvasButton> MakeColorBox(const std::string& id, const Color& color, const std::string& tooltip,
                                                 std::function<void()> onClick) {
     auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, 56, 24, "");
-    b->SetCornerRadius(3.0f);
     // Same colour in every state: a colour box that changes shade under the
     // pointer no longer shows the colour it stands for.
     b->SetColors(color, color, color, color);

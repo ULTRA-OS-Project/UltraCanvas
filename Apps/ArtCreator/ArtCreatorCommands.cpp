@@ -684,7 +684,7 @@ void ArtCreatorWindow::StyleBarButtons(UltraCanvasToolbar& bar) {
         if (auto b = std::dynamic_pointer_cast<UltraCanvasButton>(item)) {
             const UltraCanvasTheme& look = UltraCanvasTheme::Current();
             ButtonStyle flat = b->GetStyle();
-            flat.cornerRadius = 6.0f;
+            flat.cornerRadius = ThemeRadius::Control;
             flat.pressedColor = look.dark ? Color(255, 255, 255, 40) : Color(0, 0, 0, 30);
             b->SetStyle(flat);
             // The icons are drawn dark grey: under a dark look, in the ink.
@@ -710,7 +710,7 @@ void ArtCreatorWindow::ApplyPaletteLayout() {
         ButtonStyle flat = b->GetStyle();
         flat.normalColor = Colors::Transparent;
         flat.borderWidth = 0;
-        flat.cornerRadius = 6.0f;
+        flat.cornerRadius = ThemeRadius::Control;
         flat.hoverColor = look.dark ? Color(255, 255, 255, 24) : Color(0, 0, 0, 18);
         flat.pressedColor = look.roles.accent.WithAlpha(look.dark ? 70 : 46);   // the accent, as a wash
         b->SetStyle(flat);

@@ -306,6 +306,16 @@ def git(*args, check=True):
     return r.stdout.strip() if r.returncode == 0 else None
 
 
+def source_at(ref, path):
+    """The text of a source file in a commit; None when it is not there or is
+    not UTF-8, as read() has it for the file on disk."""
+    r = subprocess.run(["git", "show", f"{ref}:{path}"], capture_output=True)
+    try:
+        return r.stdout.decode("utf-8") if r.returncode == 0 else None
+    except UnicodeDecodeError:
+        return None
+
+
 def branch_file():
     """The pending file of the branch checked out."""
     branch = git("rev-parse", "--abbrev-ref", "HEAD") or "change"
@@ -408,7 +418,7 @@ def check(base, head):
                         problems.append(f"{path}: written on main only - put the note into "
                                         f"{PENDING}/<change>.md")
                     continue
-                text = None if status == "D" else git("show", f"{head}:{path}", check=False)
+                text = None if status == "D" or prefix_of(path) is None else source_at(head, path)
                 if text and split_head(path, text)[0] != text:
                     problems.append(f"{path}: a Version: or Last Modified: line in its head - run "
                                     "`python3 scripts/file_history.py take`, which moves it")

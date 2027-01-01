@@ -19,7 +19,7 @@ namespace UltraCanvas {
         constexpr float kFoldOutBorder = 1.0f;
         constexpr float kFoldOutPadding = 4.0f;
         constexpr float kFoldOutGap = 2.0f;
-        constexpr float kFoldOutRadius = 6.0f;
+        constexpr float kFoldOutRadius = ThemeRadius::Surface;
 
         bool IsRow(ToolGroupFoldOutSide side) {
             return side == ToolGroupFoldOutSide::Right || side == ToolGroupFoldOutSide::Left;
@@ -83,7 +83,7 @@ namespace UltraCanvas {
             shadow.color = shadowColor;
             shadow.blur = 12;
             shadow.offset = Point2Di(0, 3);
-            shadow.cornerRadius = kFoldOutRadius;
+            shadow.cornerRadius = ThemeCorners(kFoldOutRadius);
             return shadow;
         }
 

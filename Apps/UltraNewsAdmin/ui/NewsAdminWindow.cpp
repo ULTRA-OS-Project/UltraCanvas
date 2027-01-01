@@ -673,7 +673,7 @@ void NewsAdminWindow::ShowPreview() {
     pane.AddChild(Ui::MakeLine("napDesktopCaption", Tr("On the desktop"), Ui::SizeSmall(), LabelVariant::Muted, FontWeight::Bold));
     auto widget = Ui::MakeColumn("napWidget", 4);
     widget->SetBackgroundColor(roles.panel);
-    widget->SetBorders(1, roles.line, 8);
+    widget->SetBorders(1, roles.line, ThemeRadius::Surface);
     widget->SetPadding(10);
     widget->AddChild(Ui::MakeLine("napWidgetTitle", "ULTRA OS News", Ui::SizeBody(), LabelVariant::Body, FontWeight::Bold));
     widget->AddChild(Ui::MakeLine("napWidgetFrom", Tr("From the ULTRA OS team"), Ui::SizeSmall(), LabelVariant::Muted));
@@ -705,7 +705,7 @@ void NewsAdminWindow::ShowPreview() {
     pane.AddChild(Ui::MakeLine("napPageCaption", Tr("On the news page"), Ui::SizeSmall(), LabelVariant::Muted, FontWeight::Bold));
     auto page = Ui::MakeColumn("napPage", 8);
     page->SetBackgroundColor(roles.well);
-    page->SetBorders(1, roles.line, 8);
+    page->SetBorders(1, roles.line, ThemeRadius::Surface);
     page->SetPadding(12);
     std::string line = CategoryLabel(post.category) + "  ·  " + day;
     if (post.pinned) line = Tr("Pinned") + "  ·  " + line;

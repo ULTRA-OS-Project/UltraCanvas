@@ -4491,6 +4491,73 @@ int main(int argc, char** argv) {
         }
     }
 
+    // ===== A drawn outline's arc (a:arcTo) of an angle no drawing needs =====
+    // Each quarter turn is a curve, and the angle - 60000ths of a degree, as
+    // many digits as the file likes - had no limit: a file of 1 KB filled the
+    // memory, or asked for more curves than an int counts.
+    {
+        // The outline of a shape with one arc of `swing`, then a line.
+        auto outline = [&](const std::string& swing) {
+            UCZipPackageWriter zip;
+            CHECK(zip.Open(TmpPath("arc.docx")));
+            zip.AddEntry("[Content_Types].xml", std::string("<?xml version=\"1.0\"?>"
+                "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+                "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+                "<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+                "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument."
+                "wordprocessingml.document.main+xml\"/></Types>"));
+            zip.AddEntry("_rels/.rels", std::string("<?xml version=\"1.0\"?>"
+                "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+                "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
+                "officeDocument\" Target=\"word/document.xml\"/></Relationships>"));
+            zip.AddEntry("word/document.xml", std::string("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""
+                " xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\""
+                " xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\""
+                " xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\">"
+                "<w:body><w:p><w:r><w:drawing><wp:inline><wp:extent cx=\"1800000\" cy=\"1800000\"/><wp:docPr id=\"1\" name=\"Arc\"/>"
+                "<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp>"
+                "<wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"1800000\" cy=\"1800000\"/></a:xfrm>"
+                "<a:custGeom><a:pathLst><a:path w=\"1800000\" h=\"1800000\"><a:moveTo><a:pt x=\"1800000\" y=\"900000\"/></a:moveTo>"
+                "<a:arcTo wR=\"900000\" hR=\"900000\" stAng=\"0\" swAng=\"") + swing + "\"/><a:lnTo><a:pt x=\"900000\" y=\"900000\"/></a:lnTo>"
+                "<a:close/></a:path></a:pathLst></a:custGeom><a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill></wps:spPr>"
+                "<wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p></w:body></w:document>");
+            CHECK(zip.Finalize());
+            UCRichDocument drawn;
+            std::string err;
+            CHECK_MSG(UCWordDocumentIO::Load(TmpPath("arc.docx"), drawn, err), err);
+            return !drawn.frames.empty() && !drawn.frames[0].shapes.empty() ? drawn.frames[0].shapes[0].path
+                                                                            : std::vector<RichShape::PathPoint>();
+        };
+        using Op = RichShape::PathPoint::Op;
+        // How many curves the arc has (-1: the line after it is missing), and where it ends.
+        auto arc = [&](const std::string& swing, float& x, float& y) {
+            const std::vector<RichShape::PathPoint> path = outline(swing);
+            int curves = 0;
+            bool line = false;
+            for (const RichShape::PathPoint& point : path) {
+                if (point.op == Op::Curve) { ++curves; x = point.x; y = point.y; }
+                line = line || (point.op == Op::Line && std::abs(point.x - 0.5f) < 0.001f && std::abs(point.y - 0.5f) < 0.001f);
+            }
+            return line ? curves : -1;
+        };
+        auto check = [&](const std::string& swing, int curves, const std::string& sameEndAs) {
+            float x = -1.0f, y = -1.0f, endX = -2.0f, endY = -2.0f;
+            const int drawn = arc(swing, x, y);
+            arc(sameEndAs, endX, endY);
+            CHECK_MSG(drawn == curves, "docx: an arc of " + swing + ": " + std::to_string(drawn) + " curves, not " + std::to_string(curves));
+            CHECK_MSG(std::abs(x - endX) < 0.001f && std::abs(y - endY) < 0.001f,
+                      "docx: an arc of " + swing + " ends at " + std::to_string(x) + ", " + std::to_string(y) + ", where "
+                      + sameEndAs + " ends at " + std::to_string(endX) + ", " + std::to_string(endY));
+        };
+        check("5400000", 1, "5400000");               // 90 degrees: one quarter turn
+        check("-16200000", 3, "-16200000");           // 270 back
+        check("24000000", 5, "2400000");              // 400: as the file says
+        check("5400005400000", 5, "5400000");         // 250000 turns and 90 degrees: once round, and 90
+        check("-5400005400000", 5, "-5400000");       // and the other way round
+        check("9000000000000000000", 7, "14400000");  // more quarter turns than an int counts, and 240 degrees
+    }
+
     if (failures == 0) {
         std::cout << "ALL TESTS PASSED\n";
         return 0;

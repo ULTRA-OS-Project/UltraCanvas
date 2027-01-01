@@ -54,9 +54,9 @@ namespace UltraCanvas {
         const auto& base = visualStyle.base;
         Point2Df center(indicatorRect.x + indicatorRect.width / 2.0f,
                         indicatorRect.y + indicatorRect.height / 2.0f);
-        float radius = indicatorRect.width / 2.0f + base.focusRingWidth;
+        float radius = indicatorRect.width / 2.0f + base.FocusRingWidth();
         ctx->DrawFilledCircle(center, radius, Colors::Transparent,
-                              base.focusRingColor, base.focusRingWidth);
+                              base.focusRingColor, base.FocusRingWidth());
     }
 
     std::shared_ptr<UltraCanvasRadio> UltraCanvasRadio::Create(

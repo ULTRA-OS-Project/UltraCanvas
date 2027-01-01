@@ -9,6 +9,7 @@
 
 #include "UltraCanvasApplication.h"     // StartTimer, GetFontSetGeneration
 #include "UltraCanvasConfig.h"          // GetResourcesDir
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasFontCoverage.h"    // FontFamilySubstitute
 #include "UltraCanvasImage.h"
 #include "UltraCanvasListDelegate.h"
@@ -100,7 +101,7 @@ public:
     void RenderItem(IRenderContext* ctx, const IListModel*, int row, int, const ListItemStyleOption& option) override {
         picker->RenderRow(ctx, row, option.rect, option.isSelected || option.isHovered);
     }
-    int GetRowHeight(const IListModel*, int) const override { return static_cast<int>(picker->style.rowHeight); }
+    int GetRowHeight(const IListModel*, int) const override { return static_cast<int>(picker->style.RowHeight()); }
 
 private:
     UltraCanvasFontPicker* picker;
@@ -130,13 +131,17 @@ public:
     void RenderItem(IRenderContext* ctx, const IListModel*, int row, int, const ListItemStyleOption& option) override {
         picker->RenderStyleRow(ctx, row, option.rect);
     }
-    int GetRowHeight(const IListModel*, int) const override { return static_cast<int>(picker->style.rowHeight); }
+    int GetRowHeight(const IListModel*, int) const override { return static_cast<int>(picker->style.RowHeight()); }
 
 private:
     UltraCanvasFontPicker* picker;
 };
 
 // ===== STYLE =====
+
+float FontPickerStyle::RowHeight() const {
+    return rowHeight > 0.0f ? rowHeight : static_cast<float>(UltraCanvasTheme::Current().RowHeight());
+}
 
 FontPickerStyle FontPickerStyle::FromTheme(const UltraCanvasTheme& theme, const FontPickerStyle& base) {
     FontPickerStyle s = base;
@@ -199,7 +204,7 @@ void UltraCanvasFontPicker::StyleChanged() {
     if (listView) {
         ListViewStyle lv;
         lv.backgroundColor = style.listBackgroundColor;
-        lv.rowHeight = static_cast<int>(style.rowHeight);
+        lv.rowHeight = static_cast<int>(style.RowHeight());
         lv.showHeader = false;
         lv.showGridLines = false;
         lv.alternateRowColors = false;
@@ -209,7 +214,7 @@ void UltraCanvasFontPicker::StyleChanged() {
         for (auto* view : {listView.get(), stylesView.get()}) {
             if (!view) continue;
             view->SetStyle(lv);
-            view->SetBorders(static_cast<int>(style.borderWidth), style.listBorderColor);
+            view->SetOpenedLook(style.borderWidth, style.listBorderColor);
         }
     }
     RequestRedraw();
@@ -537,14 +542,14 @@ void UltraCanvasFontPicker::ForgetDestroyedWindow() {
 
 int UltraCanvasFontPicker::VisibleRowCount() const {
     if (!listView) return 1;
-    return std::max(1, static_cast<int>(listView->GetHeight() / std::max(1.0f, style.rowHeight)));
+    return std::max(1, static_cast<int>(listView->GetHeight() / std::max(1.0f, style.RowHeight())));
 }
 
 void UltraCanvasFontPicker::PlaceList() {
     const float width = std::max(style.listWidth, GetWidth());
     const int count = static_cast<int>(rows.size());
     const int visible = std::min(count, std::max(1, style.maxVisibleRows));
-    float height = visible * style.rowHeight + style.borderWidth * 2;
+    float height = visible * style.RowHeight() + UltraCanvasListView::OpenedFrame(style.borderWidth);
     const Point2Df at = GetPositionInWindow();
     const float windowWidth = window ? static_cast<float>(window->GetWidth()) : 9999.0f;
     const float windowHeight = window ? static_cast<float>(window->GetHeight()) : 9999.0f;
@@ -556,7 +561,7 @@ void UltraCanvasFontPicker::PlaceList() {
             height = std::min(height, above);
             y = at.y - height;
         } else {
-            height = std::max(style.rowHeight + 2, below);
+            height = std::max(style.RowHeight() + UltraCanvasListView::OpenedFrame(style.borderWidth), below);
         }
     }
     float x = at.x;
@@ -694,7 +699,7 @@ bool UltraCanvasFontPicker::OpenStyles(int row) {
     width = std::min(width, 420.0f);
     const int count = static_cast<int>(stylesShown.size());
     const int visible = std::min(count, std::max(1, style.maxVisibleRows));
-    float height = visible * style.rowHeight + style.borderWidth * 2;
+    float height = visible * style.RowHeight() + UltraCanvasListView::OpenedFrame(style.borderWidth);
     const Rect2Di cell = listView->GetCellRect(row, 0);
     const float windowWidth = static_cast<float>(window->GetWidth());
     const float windowHeight = static_cast<float>(window->GetHeight());
@@ -918,7 +923,8 @@ ITextLayout* UltraCanvasFontPicker::NameLayout(IRenderContext* ctx, const std::s
     key.font.fontFamily = family;
     key.font.fontSize = size;
     key.ellipsize = EllipsizeMode::EllipsizeEnd;
-    key.width = std::max(40.0f, std::max(style.listWidth, GetWidth()) - kTextLeft - kArrowRoom - 6);
+    key.width = std::max(40.0f, std::max(style.listWidth, GetWidth()) -
+                                      UltraCanvasListView::OpenedFrame(style.borderWidth) - kTextLeft - kArrowRoom - 6);
     return nameLayouts[family].Get(ctx, key);
 }
 
@@ -930,7 +936,8 @@ ITextLayout* UltraCanvasFontPicker::PlainLayout(IRenderContext* ctx, const std::
     key.font.fontSize = size;
     key.font.fontSlant = italic ? FontSlant::Italic : FontSlant::Normal;
     key.ellipsize = EllipsizeMode::EllipsizeEnd;
-    key.width = std::max(40.0f, std::max(style.listWidth, GetWidth()) - kTextLeft - kArrowRoom - 6);
+    key.width = std::max(40.0f, std::max(style.listWidth, GetWidth()) -
+                                      UltraCanvasListView::OpenedFrame(style.borderWidth) - kTextLeft - kArrowRoom - 6);
     const std::string slot = (italic ? "i|" : "n|") + key.font.fontFamily + "|" +
                              std::to_string(static_cast<int>(std::lround(size * 10))) + "|" + text;
     return plainLayouts[slot].Get(ctx, key);
@@ -1099,8 +1106,14 @@ void UltraCanvasFontPicker::RenderBox(IRenderContext* ctx) {
     } else if (IsHovered()) {
         background = style.hoverColor;
     }
-    const bool focused = IsFocused() && !listOpen;
-    ctx->DrawFilledRectangle(box, background, style.borderWidth, focused ? style.focusBorderColor : style.borderColor);
+    ControlFrame frame;
+    frame.face = background;
+    frame.border = style.borderColor;
+    frame.borderWidth = style.borderWidth;
+    frame.radius = style.cornerRadius;
+    frame.focused = IsFocused() && !listOpen;
+    frame.focusColor = style.focusBorderColor;
+    DrawControlFrame(ctx, box, frame);
     const int arrowSpace = static_cast<int>(style.arrowSize * 2 + 2);
     if (!mixed) {
         // The current family in its own font; a missing one in grey
@@ -1136,10 +1149,6 @@ void UltraCanvasFontPicker::RenderBox(IRenderContext* ctx) {
         }
     }
     RenderArrow(ctx, Rect2Di(box.x + box.width - arrowSpace, box.y, arrowSpace, box.height), true, ink);
-    if (focused) {
-        ctx->DrawFilledRectangle(Rect2Di(box.x + 1, box.y + 1, box.width - 2, box.height - 2), Colors::Transparent, 1.0,
-                                 style.focusBorderColor);
-    }
 }
 
 void UltraCanvasFontPicker::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {

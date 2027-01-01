@@ -1748,8 +1748,8 @@ namespace UltraCanvas {
         constexpr int kFileDialogLabelHeight = 18;
         constexpr int kFileDialogLabelGap = 4;
         constexpr int kFileDialogPadding = 20;
-        constexpr float kFileDialogCornerRadius = 4.0f;
-        constexpr float kFileDialogFrameRadius = 8.0f;
+        constexpr float kFileDialogCornerRadius = ThemeRadius::Control;
+        constexpr float kFileDialogFrameRadius = ThemeRadius::Surface;
         constexpr int kFileDialogMaxColumn = 2000;
 
         // The name the running application registered with

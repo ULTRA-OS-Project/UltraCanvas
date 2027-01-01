@@ -150,7 +150,7 @@ struct AutoCompleteStyle {
 
     // Dimensions
     float borderWidth     = 1.0f;
-    float itemHeight      = 24.0f;
+    float itemHeight      = 0.0f;   // 0: UltraCanvasTheme::RowHeight(); RowHeight() is the height either way
     int   maxVisibleItems = 8;
     int   maxPopupWidth   = 400;
     int   minPopupWidth   = 100;        // however narrow the field is
