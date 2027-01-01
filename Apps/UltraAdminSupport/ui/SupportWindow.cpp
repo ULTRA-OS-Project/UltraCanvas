@@ -27,6 +27,7 @@ constexpr unsigned kTickMs = 60000;       // what waits follows the portal once 
 constexpr float kSidebarWidth = 190.0f;
 constexpr float kListWidth = 350.0f;
 constexpr float kAboutWidth = 300.0f;
+constexpr float kDetailWidth = 380.0f;     // at least, before the two columns beside it give way
 // The identity the desktop knows this application's notifications by.
 const char* const kAppId = "org.ultraos.ultraadminsupport";
 } // namespace
@@ -57,7 +58,7 @@ bool SupportWindow::Create() {
     config.title = "UltraAdminSupport " ULTRAADMINSUPPORT_VERSION;
     config.width = 1380;
     config.height = 860;
-    config.minWidth = 1060;
+    config.minWidth = 1120;
     config.minHeight = 600;
     window_ = CreateWindow(config);
     if (!window_) return false;
@@ -78,7 +79,7 @@ bool SupportWindow::Create() {
 
     auto middle = CreateContainer("suListSide", 0, 0, kListWidth, 0);
     middle->layout.SetFlexColumn().SetFlexGap(Ui::kInnerGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    middle->layoutItem.SetFlexShrink(0);
+    middle->layoutItem.SetFlexGrow(0).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(kListWidth));
     listHead_ = Ui::MakeColumn("suListHead", 6);
     listHead_->SetVisible(false);
     middle->AddChild(listHead_);
@@ -89,9 +90,10 @@ bool SupportWindow::Create() {
     body->AddChild(middle);
 
     detailPane_ = Ui::MakeScrollColumn("suDetail", Ui::kGap);
+    detailPane_->layoutItem.SetFlexGrow(1).SetFlexShrink(0).SetFlexBasis(CSSLayout::Dimension::Px(kDetailWidth));
     body->AddChild(detailPane_);
     aboutPane_ = Ui::MakeScrollColumn("suAbout", Ui::kGap);
-    aboutPane_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetFlexBasis(CSSLayout::Dimension::Px(kAboutWidth));
+    aboutPane_->layoutItem.SetFlexGrow(0).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(kAboutWidth));
     aboutPane_->SetVisible(false);
     body->AddChild(aboutPane_);
     window->AddChild(body);

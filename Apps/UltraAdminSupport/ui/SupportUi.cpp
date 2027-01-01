@@ -217,14 +217,20 @@ Container MakeFacts(const std::string& id) {
     return facts;
 }
 
+// An address or a number is read whole, in a narrow window too.
+static std::shared_ptr<UltraCanvasUIElement> Breaking(const std::shared_ptr<UltraCanvasUIElement>& label) {
+    if (auto text = std::dynamic_pointer_cast<UltraCanvasLabel>(label)) text->SetWrap(TextWrap::WrapWordChar);
+    return label;
+}
+
 void AddFact(const Container& facts, const std::string& id, const std::string& caption, const std::string& text) {
     if (text.empty()) return;
     auto name = Ui::MakeWrapped(id + "Caption", caption, Ui::SizeSmall(), LabelVariant::Muted);
-    AddFormRow(facts, std::static_pointer_cast<UltraCanvasLabel>(name), Ui::MakeWrapped(id, text, Ui::SizeSmall()));
+    AddFormRow(facts, std::static_pointer_cast<UltraCanvasLabel>(name), Breaking(Ui::MakeWrapped(id, text, Ui::SizeSmall())));
 }
 
 void AddText(const Container& box, const std::string& id, const std::string& text, LabelVariant variant) {
-    if (!text.empty()) box->AddChild(Ui::MakeWrapped(id, text, Ui::SizeSmall(), variant));
+    if (!text.empty()) box->AddChild(Breaking(Ui::MakeWrapped(id, text, Ui::SizeSmall(), variant)));
 }
 
 void AddActs(const Container& box, const std::string& id, const std::vector<Act>& acts) {
