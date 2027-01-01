@@ -5,10 +5,13 @@
 #include "UltraDesktopEdgeBar.h"
 
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasDesktopShell.h"
 #include "UltraCanvasWindow.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <type_traits>
 
 namespace UltraDesktop {
 
@@ -22,6 +25,13 @@ constexpr float kHideSeconds = 0.20f;
 // only brushes it - and the bar stays this long after the pointer left it.
 constexpr std::chrono::milliseconds kCallAfter{120};
 constexpr std::chrono::milliseconds kHideAfter{450};
+
+// The window as the desktop shell names it: a number on X11, a pointer elsewhere.
+template <typename Handle>
+uint64_t NativeHandleId(Handle handle) {
+    if constexpr (std::is_pointer_v<Handle>) return reinterpret_cast<uintptr_t>(handle);
+    else return static_cast<uint64_t>(handle);
+}
 
 } // namespace
 
@@ -85,19 +95,21 @@ void UltraDesktopEdgeBar::SetWindow(UltraCanvasWindowBase* window) {
         return;
     }
     if (before) before->UnInstallWindowEventFilter(filter);
+    // Every event of the desktop's window, and so those over the bar's: the
+    // pointer on the wallpaper beside it is coming towards it. Before what it
+    // holds has the window: a toolbar's filter keeps a right press to itself.
+    if (window) {
+        window->InstallEventFilter(filter, [this](const UCEvent& event) {
+            OnPointer(event);
+            return false;
+        }, {UCEventType::MouseEnter, UCEventType::MouseMove, UCEventType::MouseDown, UCEventType::MouseUp,
+            UCEventType::MouseLeave});
+    }
     UltraCanvasContainer::SetWindow(window);
     if (!window) {
         StopStepping();
         desktop_ = nullptr;
-        return;
     }
-    // Every event of the desktop's window, and so those over the bar's: the
-    // pointer on the wallpaper beside it is coming towards it.
-    window->InstallEventFilter(filter, [this](const UCEvent& event) {
-        OnPointer(event);
-        return false;
-    }, {UCEventType::MouseEnter, UCEventType::MouseMove, UCEventType::MouseDown, UCEventType::MouseUp,
-        UCEventType::MouseLeave});
 }
 
 void UltraDesktopEdgeBar::Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) {
@@ -154,8 +166,13 @@ void UltraDesktopEdgeBar::OnPointer(const UCEvent& event) {
         if (event.type == UCEventType::MouseDown && over) {
             pressed_ = true;
             // A menu follows, whose keys come to the desktop's window: the
-            // bar's own never takes the focus from the program in use.
-            if (event.button == UCMouseButton::Right) desktop_->RaiseAndFocus();
+            // bar's own never takes the focus from the program in use. Asked
+            // for as a taskbar asks for it: a window that raises itself over
+            // the program in use is refused by some window managers (openbox).
+            if (event.button == UCMouseButton::Right) {
+                desktop_->RaiseAndFocus();
+                UltraCanvasDesktopShell::ActivateWindow(NativeHandleId(desktop_->GetNativeHandle()));
+            }
         }
         if (event.type == UCEventType::MouseUp) pressed_ = false;
     }

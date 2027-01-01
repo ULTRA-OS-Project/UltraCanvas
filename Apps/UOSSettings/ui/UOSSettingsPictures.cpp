@@ -132,6 +132,32 @@ double Recency(int age) {
 
 // ===== DESKTOP > TASKBAR =====
 
+std::string TaskbarShown(const std::string& show) {
+    constexpr int kBar = 18;
+    constexpr double kTop = kHeight - kBar;
+    Art art;
+    const std::string accent = AccentHex();
+    if (show == "dodge") {
+        // The window over the bar's place, and the bar on its way out.
+        art.Window(14, 8, 104, kHeight - 8, accent, 8);
+        art.Line("M0 " + N(kTop) + "H" + N(kWidth), "#17181b", 1.5, "stroke-dasharray=\"3 2.600\"");
+        art.Line("M66 32v15", "#17181b", 2.4);
+        ArrowHead(art, 66, 57, 0, 1, 9, "#17181b");
+    } else if (show == "hide") {
+        // Out of sight, called up by the pointer at the edge.
+        art.Window(30, 8, 72, 34, accent, 8);
+        art.Line("M0 " + N(kTop) + "H" + N(kWidth), "#ffffff", 1.5, "stroke-dasharray=\"3 2.600\"");
+        Pointer(art, 88, 65);
+        art.Line("M66 76v-10", "#ffffff", 2.2);
+        ArrowHead(art, 66, 58, 0, -1, 8, "#ffffff");
+    } else {
+        art.Window(14, 8, 104, kTop - 12, accent, 8);
+        art.Box(0, kTop, kWidth, kBar, kTaskbar);
+        for (int i = 0; i < 4; ++i) art.Box(8 + 15 * i, kTop + 4, 10, 10, i == 1 ? accent : kIcon, 2.5);
+    }
+    return Drawing(art, kWidth, kHeight, true);
+}
+
 std::string AppsShown(bool ownScreenOnly) {
     Art art;
     const std::string accent = AccentHex();

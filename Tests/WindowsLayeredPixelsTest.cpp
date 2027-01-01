@@ -1,0 +1,200 @@
+// Tests/WindowsLayeredPixelsTest.cpp
+// A window shown with its pixels' own transparency on Windows
+// (OS/MSWindows/UltraCanvasWindowsLayeredPixels.h): what a dock's soft edges
+// are made with.
+//
+// A layered window over a window of one colour, in this process, read back
+// from the screen:
+//
+// - a transparent part shows the window behind, a half transparent one the
+//   two mixed, an opaque one itself;
+// - the pointer: a part that is to have it although nothing is seen there
+//   takes it, one that is seen and is not to have it does not, and elsewhere
+//   it goes to the window behind;
+// - a larger picture makes the window larger;
+// - a window that is not a layered one is refused, which the caller is told.
+//
+// Win32 alone, no framework: one file to build,
+//   g++ -std=c++20 -I UltraCanvas/OS/MSWindows Tests/WindowsLayeredPixelsTest.cpp -lgdi32 -luser32
+// Author: UltraCanvas Framework
+
+#include "UltraCanvasWindowsLayeredPixels.h"
+
+#include <windowsx.h>
+
+#include <cmath>
+#include <cstdint>
+#include <iostream>
+#include <string>
+#include <vector>
+
+using UltraCanvas::WindowsLayeredPixels;
+
+namespace {
+
+int g_failures = 0;
+
+void Check(bool condition, const std::string& what) {
+    std::cout << (condition ? "  ok   " : "  FAIL ") << what << std::endl;
+    if (!condition) ++g_failures;
+}
+
+constexpr COLORREF kBehind = RGB(200, 100, 40);
+constexpr int kLeft = 100, kTop = 100;          // of the layered window on the screen
+constexpr int kPart = 40, kHeight = 40;         // one part of the picture
+
+WindowsLayeredPixels g_pixels;
+
+LRESULT CALLBACK BehindProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    if (message == WM_PAINT) {
+        PAINTSTRUCT paint;
+        HDC dc = BeginPaint(window, &paint);
+        HBRUSH brush = CreateSolidBrush(kBehind);
+        RECT all;
+        GetClientRect(window, &all);
+        FillRect(dc, &all, brush);
+        DeleteObject(brush);
+        EndPaint(window, &paint);
+        return 0;
+    }
+    return DefWindowProcW(window, message, wParam, lParam);
+}
+
+// As UltraCanvasWindowsWindow answers it
+LRESULT CALLBACK LayeredProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    if (message == WM_NCHITTEST) {
+        POINT at = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+        ScreenToClient(window, &at);
+        return g_pixels.TakesPointerAt(at.x, at.y) ? HTCLIENT : HTTRANSPARENT;
+    }
+    return DefWindowProcW(window, message, wParam, lParam);
+}
+
+HWND Open(const wchar_t* name, WNDPROC proc, DWORD exStyle, int x, int y, int width, int height) {
+    WNDCLASSW windowClass = {};
+    windowClass.lpfnWndProc = proc;
+    windowClass.hInstance = GetModuleHandleW(nullptr);
+    windowClass.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
+    windowClass.lpszClassName = name;
+    RegisterClassW(&windowClass);
+    return CreateWindowExW(exStyle | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, name, name, WS_POPUP, x, y,
+                           width, height, nullptr, nullptr, windowClass.hInstance, nullptr);
+}
+
+void Turn(DWORD milliseconds) {
+    const DWORD until = GetTickCount() + milliseconds;
+    do {
+        MSG message;
+        while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+        Sleep(10);
+    } while (static_cast<LONG>(until - GetTickCount()) > 0);
+}
+
+COLORREF ScreenPixel(int x, int y) {
+    HDC screen = GetDC(nullptr);
+    const COLORREF colour = GetPixel(screen, x, y);
+    ReleaseDC(nullptr, screen);
+    return colour;
+}
+
+bool Near(COLORREF a, COLORREF b, int by) {
+    return std::abs(GetRValue(a) - GetRValue(b)) <= by && std::abs(GetGValue(a) - GetGValue(b)) <= by &&
+           std::abs(GetBValue(a) - GetBValue(b)) <= by;
+}
+
+// The screen's pixel once it is what it should be, or what it is after two
+// seconds: the desktop is put together a moment later.
+bool Shows(int x, int y, COLORREF wanted, int by, const std::string& what) {
+    COLORREF now = CLR_INVALID;
+    for (int i = 0; i < 40; ++i) {
+        now = ScreenPixel(x, y);
+        if (now != CLR_INVALID && Near(now, wanted, by)) break;
+        Turn(50);
+    }
+    const bool right = now != CLR_INVALID && Near(now, wanted, by);
+    Check(right, what + (right ? "" : ": " + std::to_string(GetRValue(now)) + "," + std::to_string(GetGValue(now)) +
+                                              "," + std::to_string(GetBValue(now))));
+    return right;
+}
+
+uint32_t Pixel(int alpha, int red, int green, int blue) {
+    const auto by = [alpha](int value) { return static_cast<uint32_t>((value * alpha + 127) / 255); };
+    return static_cast<uint32_t>(alpha) << 24 | by(red) << 16 | by(green) << 8 | by(blue);
+}
+
+} // namespace
+
+int main() {
+    std::cout << "=== Windows layered pixels test ===" << std::endl;
+    HWND behind = Open(L"UltraCanvasTestBehind", BehindProc, 0, kLeft - 40, kTop - 40, 400, 200);
+    HWND window = Open(L"UltraCanvasTestLayered", LayeredProc, WS_EX_LAYERED, kLeft, kTop, 5 * kPart, kHeight);
+    if (!behind || !window) {
+        std::cout << "skipped: no window could be made" << std::endl;
+        return 0;
+    }
+    ShowWindow(behind, SW_SHOWNOACTIVATE);
+    UpdateWindow(behind);
+    SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+
+    // Five parts side by side; rows with room at their end, as Cairo's may have
+    enum Part { Clear, ClearForThePointer, Half, Opaque, OpaqueNotForThePointer };
+    constexpr int kWide = 5 * kPart, kRow = kWide + 3;
+    std::vector<uint32_t> picture(static_cast<size_t>(kRow * kHeight), 0xFF00FF00u);
+    const auto fill = [&picture](int part, uint32_t pixel) {
+        for (int y = 0; y < kHeight; ++y) {
+            for (int x = part * kPart; x < (part + 1) * kPart; ++x) picture[static_cast<size_t>(y * kRow + x)] = pixel;
+        }
+    };
+    fill(Clear, 0);
+    fill(ClearForThePointer, 0);
+    fill(Half, Pixel(128, 255, 255, 255));
+    fill(Opaque, Pixel(255, 20, 40, 220));
+    fill(OpaqueNotForThePointer, Pixel(255, 30, 160, 60));
+    g_pixels.SetPointerParts({{ClearForThePointer * kPart, 0, (Opaque + 1) * kPart, kHeight}});
+    const auto show = [&](int width, int height) {
+        return g_pixels.Show(window, reinterpret_cast<const unsigned char*>(picture.data()),
+                             kRow * static_cast<int>(sizeof(uint32_t)), width, height);
+    };
+    Check(show(kWide, kHeight), "Windows takes the picture");
+    ShowWindow(window, SW_SHOWNOACTIVATE);
+    Turn(200);
+
+    const auto at = [](int part) { return kLeft + part * kPart + kPart / 2; };
+    const int y = kTop + kHeight / 2;
+    std::cout << "On the screen" << std::endl;
+    if (!Shows(kLeft - 20, y, kBehind, 2, "the window behind")) {
+        // No screen to read (a service's session): the rest would say nothing
+        std::cout << "  (the screen's pixels cannot be read here)" << std::endl;
+    }
+    Shows(at(Clear), y, kBehind, 2, "a transparent part shows the window behind it");
+    Shows(at(ClearForThePointer), y, kBehind, 2, "so does one that takes the pointer");
+    Shows(at(Half), y, RGB(228, 178, 148), 4, "a half transparent one the two mixed");
+    Shows(at(Opaque), y, RGB(20, 40, 220), 2, "an opaque one itself");
+
+    std::cout << "The pointer" << std::endl;
+    const auto under = [y](int x) { return WindowFromPoint(POINT{x, y}); };
+    Check(under(at(Half)) == window && under(at(Opaque)) == window, "is the window's where it is seen");
+    Check(under(at(ClearForThePointer)) == window, "and where nothing is seen of a part that takes it");
+    Check(under(at(OpaqueNotForThePointer)) == behind, "and not on a part that is only to be seen");
+    Check(under(at(Clear)) == behind, "nor on a transparent one");
+
+    std::cout << "Another size" << std::endl;
+    RECT place;
+    Check(show(3 * kPart, kHeight / 2) && GetWindowRect(window, &place) && place.left == kLeft && place.top == kTop &&
+              place.right - place.left == 3 * kPart && place.bottom - place.top == kHeight / 2,
+          "the window takes the picture's, in its place");
+    Shows(at(Opaque), y, kBehind, 2, "and nothing stays of what it was");
+
+    Check(!g_pixels.Show(behind, reinterpret_cast<const unsigned char*>(picture.data()),
+                         kRow * static_cast<int>(sizeof(uint32_t)), kPart, kHeight) &&
+              !show(0, 0),
+          "a window without WS_EX_LAYERED is refused, and a picture without a size");
+
+    DestroyWindow(window);
+    DestroyWindow(behind);
+    std::cout << (g_failures ? "FAILED" : "all passed") << std::endl;
+    return g_failures ? 1 : 0;
+}

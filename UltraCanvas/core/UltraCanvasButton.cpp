@@ -1007,7 +1007,9 @@ namespace UltraCanvas {
 
         ctx->SetTextPaint(textColor);
         ctx->SetFontFace(style.fontFamily, style.fontWeight, FontSlant::Normal);
-        ctx->SetFontSize(style.fontSize);
+        // Text in place of an icon grows as the icon would (SetIconScale)
+        const float fontSize = HasIcon() ? style.fontSize : style.fontSize * iconScale;
+        ctx->SetFontSize(fontSize);
         // Underlining one character needs markup. Labels without a mnemonic stay
         // on the literal path so text containing & or < renders as typed.
         const bool useMarkup = HasMnemonic();
@@ -1045,7 +1047,7 @@ namespace UltraCanvas {
             key.text = drawnText;
             key.markup = useMarkup;
             key.font.fontFamily = style.fontFamily;
-            key.font.fontSize = style.fontSize;
+            key.font.fontSize = fontSize;
             key.font.fontWeight = style.fontWeight;
             key.wrap = TextWrap::WrapNone;
             key.align = style.textAlign;
@@ -1063,7 +1065,7 @@ namespace UltraCanvas {
         if (!useMarkup && style.textAlign == TextAlignment::Center && IsSingleCharacterText(text)) {
             FontStyle font;
             font.fontFamily = style.fontFamily;
-            font.fontSize = style.fontSize;
+            font.fontSize = fontSize;
             font.fontWeight = style.fontWeight;
             if (DrawTextCentredOnInk(ctx, shortenedLayout, text, font, rect)) return;
         }

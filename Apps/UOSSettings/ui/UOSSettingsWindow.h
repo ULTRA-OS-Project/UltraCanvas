@@ -270,6 +270,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> toolbarPart_;      // hidden where one panel holds both bars
 
     // ----- Desktop > Taskbar -----
+    std::shared_ptr<PictureChoice> taskbarShow_;          // always / dodge / hide
     std::shared_ptr<PictureChoice> appsShown_;            // all / the taskbar's own screen's
     std::shared_ptr<PictureChoice> toolApps_;             // toolAppsOnTaskbar
     std::shared_ptr<PictureChoice> appOrder_;             // automatic / manual

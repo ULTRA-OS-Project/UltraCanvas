@@ -48,10 +48,14 @@ void TestPictures() {
     CheckChoice("placing", {Pictures::PlacingHorizontal(false), Pictures::PlacingHorizontal(true),
                             Pictures::PlacingVertical(false), Pictures::PlacingVertical(true)});
     CheckChoice("tool applications", {Pictures::ToolApps(false), Pictures::ToolApps(true)});
-    std::vector<std::string> shown, sizes, magnified;
-    for (const char* show : UltraDesktop::kDockShows) shown.push_back(Pictures::DockShown(show));
+    std::vector<std::string> taskbar, shown, sizes, magnified;
+    for (const char* show : UltraDesktop::kBarShows) {
+        taskbar.push_back(Pictures::TaskbarShown(show));
+        shown.push_back(Pictures::DockShown(show));
+    }
     for (const char* size : UltraDesktop::kDockSizes) sizes.push_back(Pictures::DockSize(size));
     for (const int percent : UltraDesktop::kDockMagnify) magnified.push_back(Pictures::DockMagnified(percent));
+    CheckChoice("when the taskbar is seen", taskbar);
     CheckChoice("when the dock is seen", shown);
     CheckChoice("the dock's icons", sizes);
     CheckChoice("the dock's icons under the pointer", magnified);

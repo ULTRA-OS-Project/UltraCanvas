@@ -196,7 +196,7 @@ void SetIconSize(int width, int height);   // the size the icon is drawn at
 // The icon at `scale` times that size, without a new layout of what is around
 // the button: for an item that grows and shrinks (a dock's). `largest` is the
 // scale it goes up to - the picture is made once for it, so it stays sharp
-// and is not read again at every step.
+// and is not read again at every step. Without an icon the text grows.
 void SetIconScale(float scale, float largest = 1.0f);
 float GetIconScale() const;
 void SetCornerRadius(float radius);

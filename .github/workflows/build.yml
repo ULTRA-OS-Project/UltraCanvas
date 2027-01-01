@@ -2790,6 +2790,8 @@ jobs:
       # CrashReporterTest: a copy of itself per way a program can crash -
       # abort(), an exception nothing catches, a corrupted heap, a stack
       # overflow - each of which has to leave one dump and a report.
+      # WindowsLayeredPixelsTest: a window with soft edges, as a dock has,
+      # read back from the screen, and where it takes the pointer.
       - name: Run DesktopShellTest (Windows)
         if: runner.os == 'Windows'
         working-directory: build
@@ -2798,6 +2800,7 @@ jobs:
           ctest --output-on-failure --no-tests=error -R "^DesktopShellTest$"
           ctest --output-on-failure --no-tests=error -R "^ConsoleCompanionTest$"
           ctest --output-on-failure --no-tests=error -R "^CrashReporterTest$"
+          ctest --output-on-failure --no-tests=error -R "^WindowsLayeredPixelsTest$"
 
       # EmailCleaner's and UltraMail's engine suites on Windows. Both were
       # built here (see the note above "Run UltraNet tests") but only Linux

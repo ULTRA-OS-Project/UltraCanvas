@@ -155,8 +155,15 @@ Apple's emoji whatever the setting says.
 
 ### Desktop > Taskbar
 
-Which running applications the desktop's taskbars show, and in which order.
+When the desktop's taskbars are in sight, which running applications they show,
+and in which order.
 
+- **Visibility** (`taskbarShow`), for the layout *Taskbar and toolbar*: *Always
+  visible* (`always`, the default), *Hide when a window needs the space*
+  (`dodge`) or *Hide until the pointer is at the edge* (`hide`) - the dock's
+  three, from `kBarShows` in `UltraDesktopSettings.h`, for the taskbar on any
+  edge of any screen. See
+  [A taskbar that hides](../UltraDesktop/README.md#a-taskbar-that-hides).
 - **App order** (`appOrder`): *Automatic* (the default) - the application
   used last comes first - or *Manual* - the order the icons are dragged into.
 - Where the one used last goes, for *Automatic*, in two groups beside each
@@ -177,7 +184,7 @@ Which running applications the desktop's taskbars show, and in which order.
 
 The dock of the layout *Top strip and dock* (`dock` in the desktop's settings
 file), the same on every screen that has one. Each choice is a picture; the
-choices themselves come from `kDockShows`, `kDockSizes` and `kDockMagnify` in
+choices themselves come from `kBarShows`, `kDockSizes` and `kDockMagnify` in
 `UltraDesktopSettings.h`, so the page and the desktop's **Dock** menu offer
 the same. See [The dock](../UltraDesktop/README.md#the-dock).
 

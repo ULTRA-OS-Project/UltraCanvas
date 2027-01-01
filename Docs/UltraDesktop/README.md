@@ -180,8 +180,9 @@ plugged in again. A screen `screens` does not name shows the wallpaper alone.
   primary monitor. Alt+Tab, the Super key and Super+V open on the monitor the
   mouse pointer is on (on Wayland, which does not say where that is, the
   primary one).
-- **Desktop layout** and **Taskbar position** on the right-click menus of a
-  bar or the wallpaper change the screen they were opened on.
+- **Desktop layout** and the edge under **Taskbar** on the right-click menus of
+  a bar or the wallpaper change the screen they were opened on; whether the
+  taskbar hides is the same on all.
 - Beside Explorer (Windows) a screen without bars keeps Explorer's desktop;
   one that is given bars is covered by UltraDesktop.
 
@@ -560,9 +561,9 @@ already.
   arandr and lxrandr. Where there is none the entry is left out.
 - **The bars** (right click on a group, where the button under the pointer
   has no menu of its own - between buttons, the Applications button, a
-  virtual desktop, a service icon): the taskbar's edge, the theme and
-  *Desktop settings...*. The ⚙ button's menu has *Taskbar position* and
-  *Theme* as submenus.
+  virtual desktop, a service icon): the taskbar's edge, when it is seen
+  ([A taskbar that hides](#a-taskbar-that-hides)), the theme and *Desktop
+  settings...*. The ⚙ button's menu has *Taskbar* and *Theme* as submenus.
 
 **The background** is a picture file (`wallpaper`) or the *live Earth*
 (`liveEarth`): the newest picture of one of the Earth widget's ten views,
@@ -1029,12 +1030,12 @@ and panels are the ones described above - only where they sit differs.
 
 In `dock` and `panel`, and on a toolbar along the top or the bottom, the clock
 lies: a dial has the name of the day and the date beside it, figures have them
-in one line under the time (`ClockPlace`). **Taskbar position** is
+in one line under the time (`ClockPlace`). **Taskbar** is
 there in `bars` only; `dock` keeps `taskbarEdge` for the return, and `panel`
 reads *right* from it. `RoomOfBars` says how much room each layout's bars
 take - the strip's 52 px at the top and the dock's own height at the bottom
 (`DockSettings::Reserves`: 44 px with small icons, nothing where the dock
-hides), the panel's 264 px - which `ReserveBarEdges` reserves, so maximised windows stop short of them, and
+hides), nothing for a taskbar that hides, the panel's 264 px - which `ReserveBarEdges` reserves, so maximised windows stop short of them, and
 `PlaceNotifications` keeps the toasts clear of.
 
 ### The dock
@@ -1042,8 +1043,17 @@ hides), the panel's 264 px - which `ReserveBarEdges` reserves, so maximised wind
 `UltraDesktopDock` (`ui/UltraDesktopDock.h`) is the dock of the `dock` layout,
 in a window of its own above the programs' windows: a standing popup of the
 desktop's window (`PopupElementSettings::standing`). It is as long as what it
-holds and stays centred; when it would be wider than the screen the running
-band takes what is left and scrolls, and its icons keep their size then.
+holds and stays centred.
+
+**Many programs.** A dock that would be wider than the screen takes less for
+each icon, in this order: the icons stand closer together (6 px apart, down to
+2), then the room around each goes, then the icons themselves get smaller, down
+to 16 px. The dock keeps its height, and an icon under the pointer grows to the
+size it always grows to. On a screen 1000 px wide small icons keep their 24 px
+with 22 programs, and are 18 px with 30 and 16 px with 34. Only where that is not enough
+does the running band take what is left and scroll; its icons grow under the
+pointer then too. The room the icons need to grow in is part of the sum, so the
+outermost ones never leave the screen.
 
 What a person can choose is `DesktopSettings::dock` (`DockSettings`), the same
 on every screen with a dock - in *UOS-Settings > Desktop > Dock*, and under
@@ -1077,6 +1087,44 @@ A program with the whole screen (a film, a game) has the dock hidden. The
 icons stay as they are while a menu or the window pictures opened from the
 dock are open. With the system's *reduce motion* on, everything changes at
 once rather than gradually.
+
+### A taskbar that hides
+
+`taskbarShow` - UOS-Settings, *Desktop > Taskbar > Visibility*, and under
+**Taskbar** in the right-click menu of the bars, of the wallpaper and of the ⚙
+button - gives the taskbar of the `bars` layout the choices the dock has, the
+same on every screen with a taskbar and on each of the four edges:
+
+| `taskbarShow` | What it does |
+|---|---|
+| `always` (the default) | The windows end at the taskbar. It is part of the desktop's window. |
+| `dodge` | It goes out of sight while a window is where it would be. |
+| `hide` | It is seen while the pointer is on it or something it opened is open. |
+
+In the last two the windows have the whole screen but for the toolbar, and the
+taskbar is a window of its own above them (`UltraDesktopHidingBar`,
+`ui/UltraDesktopHidingBar.h`), a standing popup as the dock is. What the two
+have in common - the window, the strip at the screen's edge that calls it, what
+is in front of it, sliding out and in - is their base `UltraDesktopEdgeBar`
+(`ui/UltraDesktopEdgeBar.h`); `DeskScreen::EdgeBar` is the one a screen has.
+
+- **Calling it.** The pointer resting at the taskbar's edge of the screen for
+  0.12 s, anywhere along the edge; it goes 0.45 s after the pointer left.
+- **Toolbar on the same edge.** The taskbar lies beside the toolbar, never over
+  it, and comes out from behind it. The pointer at the edge calls it there too.
+- **While a menu, a panel or the window pictures it opened are open** it stays.
+- **Desktop icons, notes and boards** keep clear of the place with `dodge`,
+  where the bar lies over the wallpaper whenever no window is there
+  (`RoomOverWorkArea`, `FreeWorkArea`).
+- A program with the whole screen has it hidden, and the pointer at the edge
+  does not call it there.
+- Without a compositing manager on X11 a hidden taskbar leaves a 2 px line in
+  sight. Where popups have no window of their own (Android) it does not hide.
+
+**On Windows** the dock's and the hiding taskbar's window is a layered one
+(`WS_EX_LAYERED`): its pixels have their own transparency, so the dock's corners
+and the names over its icons have soft edges over whatever is behind them. Only
+if Windows refuses that is the window cut to an outline.
 
 The pictures UOS-Settings shows are `media/images/desktop/layout-bars.svg`,
 `layout-dock.svg` and `layout-panel.svg`, named by
@@ -1144,6 +1192,7 @@ earlier versions kept under `~/.config` is moved on the first start):
 {
   "taskbarEdge": "left",
   "taskbarShown": true,
+  "taskbarShow": "always",
   "toolbarEdge": "right",
   "toolbarShown": true,
   "layout": "bars",

@@ -1627,9 +1627,10 @@ endif()
 # ===== ULTRADESKTOP DOCK TEST =====
 # UltraDesktop's dock in its window of its own: the height the windows leave
 # it, its icons and their names under the pointer, lying down for a window,
-# hiding and coming back, more applications than fit. Skips without a display,
-# and fails there with ULTRACANVAS_TEST_DISPLAY_REQUIRED=1 (build.yml).
-if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
+# hiding and coming back, more applications than fit, and the taskbar that
+# hides. Skips without a display, and fails there with
+# ULTRACANVAS_TEST_DISPLAY_REQUIRED=1 (build.yml).
+if(TARGET UltraCanvas AND (WIN32 OR (UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)))
     message(STATUS "  Building UltraDesktopDockTest...")
     add_executable(UltraDesktopDockTest
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopDockTest.cpp
@@ -1650,7 +1651,7 @@ if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     message(STATUS "    Test registered: UltraDesktopDockTest")
 else()
-    message(STATUS "  UltraDesktopDockTest skipped (UltraCanvas target not present, or not a Linux desktop)")
+    message(STATUS "  UltraDesktopDockTest skipped (UltraCanvas target not present, or neither a Linux desktop nor Windows)")
 endif()
 
 # ===== KEY SHORTCUT TEST =====

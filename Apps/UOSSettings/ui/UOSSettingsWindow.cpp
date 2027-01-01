@@ -1091,8 +1091,22 @@ void UOSSettingsWindow::RefreshScreensPage() {
 
 void UOSSettingsWindow::BuildTaskbarPage() {
     auto page = MakeScrollPage("uos-page-handling", Tr("Taskbar"),
-            Tr("The icons of the running applications: in what order they stand, and which ones a taskbar shows."));
+            Tr("When a taskbar is in sight, in what order the icons of the running applications stand, and which "
+               "ones it shows."));
 
+    {
+        auto card = AddGroup(*page, "uos-hd-show-group", Tr("Visibility"));
+        taskbarShow_ = std::make_shared<PictureChoice>("uos-hd-show", kThirdTile);
+        std::vector<PictureOption> options;
+        for (const char* show : UltraDesktop::kBarShows) {
+            options.push_back({show, UltraDesktop::BarShowLabel(show), [show] { return Pictures::TaskbarShown(show); }, ""});
+        }
+        taskbarShow_->SetOptions(std::move(options));
+        taskbarShow_->onChosen = [this](const std::string& value) {
+            ChangeDesktop(kPageTaskbar, [&value](UltraDesktop::DesktopSettings& s) { s.taskbarShow = value; });
+        };
+        card->AddChild(taskbarShow_);
+    }
     {
         auto card = AddGroup(*page, "uos-hd-order-group", Tr("App order"));
         appOrder_ = std::make_shared<PictureChoice>("uos-hd-order");
@@ -1159,6 +1173,9 @@ void UOSSettingsWindow::BuildTaskbarPage() {
 
     AddStatus(page, kPageTaskbar);
     AddNotes(page, "uos-hd-note", {
+            Tr("Always visible: windows end at the taskbar. With the other two, windows have the whole screen, and "
+               "the pointer at the taskbar's edge of the screen brings it back. This is for the layout Taskbar and "
+               "toolbar; the dock has a choice of its own."),
             Tr("Automatic: the application you used last moves to the end of the bar chosen "
                "here. The icons keep their places while the pointer is on them. Manual: an "
                "icon stays where you drag it, and new applications join at the end."),
@@ -1177,6 +1194,7 @@ void UOSSettingsWindow::ShowPlacingUse(const std::string& order) {
 
 void UOSSettingsWindow::RefreshTaskbarPage() {
     const UltraDesktop::DesktopSettings settings = ReadDesktop(kPageTaskbar);
+    taskbarShow_->SetValue(settings.taskbarShow);
     appsShown_->SetValue(settings.appsShown);
     toolApps_->SetValue(settings.toolAppsOnTaskbar ? "taskbar" : "group");
     appOrder_->SetValue(settings.appOrder);
@@ -1195,8 +1213,8 @@ void UOSSettingsWindow::BuildDockPage() {
         auto card = AddGroup(*page, "uos-dk-show-group", Tr("Visibility"));
         dockShow_ = std::make_shared<PictureChoice>("uos-dk-show", kThirdTile);
         std::vector<PictureOption> options;
-        for (const char* show : UltraDesktop::kDockShows) {
-            options.push_back({show, UltraDesktop::DockShowLabel(show), [show] { return Pictures::DockShown(show); }, ""});
+        for (const char* show : UltraDesktop::kBarShows) {
+            options.push_back({show, UltraDesktop::BarShowLabel(show), [show] { return Pictures::DockShown(show); }, ""});
         }
         dockShow_->SetOptions(std::move(options));
         dockShow_->onChosen = [this](const std::string& value) {

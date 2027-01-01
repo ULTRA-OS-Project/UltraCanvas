@@ -314,7 +314,9 @@ namespace UltraCanvas {
         // animation - a dock's, under the pointer - many times a second. In
         // between, the icon is one picture made for `largest` and drawn
         // smaller, rather than one made for every size on the way; at 1 it
-        // is the icon made for its own size, as sharp as ever.
+        // is the icon made for its own size, as sharp as ever. A button
+        // without an icon has its text grow instead: the letter that stands
+        // for a program's missing icon.
         void SetIconScale(float scale, float largest = 1.0f);
         float GetIconScale() const { return iconScale; }
         int GetIconWidth() const { return iconWidth; }

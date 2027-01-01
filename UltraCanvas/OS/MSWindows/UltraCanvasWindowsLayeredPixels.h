@@ -9,7 +9,9 @@
 // have the pointer although nothing is seen there (the strip at the screen's
 // edge that calls a hidden dock) is made transparent but for 1 / 255, which
 // nobody sees. The other way round - seen, and not for the pointer - is the
-// window's WM_NCHITTEST (TakesPointerAt).
+// window's WM_NCHITTEST (TakesPointerAt): HTTRANSPARENT hands the pointer to
+// the windows of the same program behind it; over another program's it is then
+// nobody's.
 //
 // Plain Win32, nothing of the framework: Tests/WindowsLayeredPixelsTest.cpp
 // builds from this header alone.

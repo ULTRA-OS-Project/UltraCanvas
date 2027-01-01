@@ -31,6 +31,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -732,6 +733,26 @@ void TestDockSettings() {
     Check(older.FromJson(R"({"layout":"dock"})") && older.dock == DockSettings(), "an older file has the dock as it comes");
 }
 
+// When the taskbar is seen: the dock's three ways, and always as it comes.
+void TestTaskbarShow() {
+    std::cout << "\nWhen the taskbar is seen\n";
+    Check(DesktopSettings().taskbarShow == "always", "a new desktop: always");
+    bool kept = true;
+    std::set<std::string> labels;
+    for (const char* show : kBarShows) {
+        DesktopSettings settings, loaded;
+        settings.taskbarShow = show;
+        kept = kept && IsBarShow(show) && loaded.FromJson(settings.ToJson()) && loaded.taskbarShow == show &&
+               loaded.dock.show == "always";
+        labels.insert(BarShowLabel(show));
+    }
+    Check(kept, "each way survives a save, and the dock keeps its own");
+    Check(labels.size() == std::size(kBarShows), "each has a name of its own");
+    DesktopSettings odd;
+    Check(odd.FromJson(R"({"taskbarShow":"never"})") && odd.taskbarShow == "always", "one that is not known is left out");
+    Check(odd.FromJson(R"({"taskbarEdge":"top"})") && odd.taskbarShow == "always", "a file without it has it always");
+}
+
 void TestLayout() {
     std::cout << "\nThe desktop's layout\n";
     DesktopSettings settings;
@@ -1278,6 +1299,7 @@ int main() {
     TestStartupDefaults();
     TestLayout();
     TestDockSettings();
+    TestTaskbarShow();
     TestChooseLayoutIn();
     TestAppOrder();
     TestScreenBars();

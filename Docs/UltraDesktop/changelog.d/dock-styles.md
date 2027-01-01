@@ -14,5 +14,15 @@
   edge. In the right-click menu of the dock and of the wallpaper under *Dock*,
   and in UOS-Settings on *Desktop > Dock*. One setting for every screen with a
   dock (`dock` in the settings file).
-- On X11 without a compositing manager the dock is cut to its outline, without
-  soft edges, and a hidden one leaves a thin line to be called by.
+- **A dock with many programs shows them all.** Where they would not fit, the
+  icons stand closer together and then get smaller, down to 16 px, and grow
+  under the pointer to the size they always grow to. Only a dock that is full
+  with 16 px icons scrolls.
+- **The taskbar can hide too**, on any edge: out of the way when a window needs
+  the space, or until the pointer is at its edge of the screen. The windows have
+  the whole screen then, but for the toolbar. In the right-click menu of the bars
+  and of the wallpaper under *Taskbar*, which held the edge alone, and in
+  UOS-Settings on *Desktop > Taskbar* (`taskbarShow` in the settings file).
+- The dock has soft edges over whatever is behind it, on Windows too. Only on
+  X11 without a compositing manager it is cut to its outline, and a hidden dock
+  or taskbar leaves a thin line there to be called by.

@@ -294,7 +294,9 @@ void TestOtherContents(Bench& b) {
 void TestShrinking(Bench& b) {
     std::cout << "Many applications" << std::endl;
     const DockSettings settings;
+    b.MoveTo(500, 50);   // off the dock: what it measures is at rest
     b.Fill(settings, 3);
+    Check(b.Until([&] { return !b.dock->IsGrown(); }), "with the pointer elsewhere the icons are at rest");
     const Rect2Df few = b.Item(b.running, 1);
     const UltraDesktopDock::ItemSize full = b.dock->Items();
     Check(full.icon == settings.Measures().icon && full.button == settings.Measures().button && full.spacing == 6,

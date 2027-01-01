@@ -22,6 +22,9 @@ inline constexpr int kWidth = 132;
 inline constexpr int kHeight = 82;
 
 // ----- Desktop > Taskbar -----
+// When it is seen (DesktopSettings::taskbarShow): always, with the window
+// above it; going out of a window's way; coming up for the pointer.
+std::string TaskbarShown(const std::string& show);
 // The running applications' icons: every one on each of two screens' bars, or
 // on each its own screen's.
 std::string AppsShown(bool ownScreenOnly);

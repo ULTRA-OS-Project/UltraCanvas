@@ -87,3 +87,30 @@ the icons shrink where there are too many for the screen; its window and its hid
 
 ## Tests/UltraDesktopDockTest.cpp
 icons that shrink; the taskbar that hides
+
+## Apps/UOSSettings/ui/UOSSettingsPictures.h
+## Apps/UOSSettings/ui/UOSSettingsPictures.cpp
+TaskbarShown: when the taskbar is seen
+
+## Apps/UOSSettings/ui/UOSSettingsWindow.h
+## Apps/UOSSettings/ui/UOSSettingsWindow.cpp
+Desktop > Taskbar: Visibility (taskbarShow), the dock's three choices for the taskbar
+
+## Tests/UOSSettingsPicturesTest.cpp
+the pictures of the dock's settings and of when the taskbar is seen
+
+## Tests/UltraDesktopAppCategoriesTest.cpp
+when the taskbar is seen (taskbarShow) across a save
+
+## Tests/DesktopShellTests.cmake
+WindowsLayeredPixelsTest
+
+## Apps/UltraDesktop/UltraDesktopSources.cmake
+the dock and the taskbar that hides (UltraDesktopDock, UltraDesktopEdgeBar, UltraDesktopHidingBar)
+
+## Tests/ButtonIconPixelTest.cpp
+SetIconScale: a larger icon, and a larger letter where there is none
+
+## UltraCanvas/core/UltraCanvasButton.cpp
+## UltraCanvas/include/UltraCanvasButton.h
+SetIconScale: without an icon the text grows
