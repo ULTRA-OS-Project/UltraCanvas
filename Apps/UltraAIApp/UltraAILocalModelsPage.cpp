@@ -1,5 +1,6 @@
 // Apps/UltraAIApp/UltraAILocalModelsPage.cpp
 // The settings window's "Local models" page (UltraAILocalModelsPage.h).
+// Version: 0.3.1 - picture models; what of a model is here already
 // Version: 0.3.0 - the disk limit can be set
 // Version: 0.2.2 - the dark look: the theme's colours, followed on a theme change
 // Version: 0.2.1 - the settings window scrolls its pages, so the page no longer squeezes itself into
@@ -9,7 +10,7 @@
 //                  catalogue sources, search and filters; Hugging Face search
 // Version: 0.1.1 - speech-to-text models: labelled, added as a whisper .bin
 // Version: 0.1.0
-// Last Modified: 2026-12-31
+// Last Modified: 2027-01-01
 // Author: UltraAI Module
 
 #include "UltraAILocalModelsPage.h"
@@ -176,6 +177,7 @@ void UltraAILocalModelsPage::BuildFilterRow(UltraCanvasContainer& body) {
     serviceDropdown_->AddItem(CapabilityLabel("textllm"), "textllm");
     serviceDropdown_->AddItem(CapabilityLabel("embeddings"), "embeddings");
     serviceDropdown_->AddItem(CapabilityLabel("speechtotext"), "speechtotext");
+    serviceDropdown_->AddItem(CapabilityLabel("imagegen"), "imagegen");
     serviceDropdown_->SetSelectedIndex(0, false);
     serviceDropdown_->onSelectionChanged = [this](int, const DropdownItem& item) {
         filterService_ = item.value;
@@ -638,8 +640,10 @@ void UltraAILocalModelsPage::ApplyFilter() {
         item.tooltip = description.empty() ? m.displayName : description;
         // The whole name too: the column is narrower than a gallery's names.
         item.SetCellTooltip(0, m.displayName + "\n" + about + (description.empty() ? "" : "\n" + description));
-        item.SetCellTooltip(2, m.sizeBytes ? Bytes(m.sizeBytes)
-                                           : Tr("Its catalogue names no size; it is asked of the host when the row is selected"));
+        item.SetCellTooltip(2, m.sharedBytes ? TrF("{0}, of which {1} are here already with another model",
+                                                   Bytes(m.sizeBytes), Bytes(m.sharedBytes))
+                               : m.sizeBytes ? Bytes(m.sizeBytes)
+                                             : Tr("Its catalogue names no size; it is asked of the host when the row is selected"));
         item.SetCellTooltip(3, FitTooltip(m.fit));
         if (m.installed) item.SetCellTooltip(4, m.installedPath);
         items.push_back(std::move(item));

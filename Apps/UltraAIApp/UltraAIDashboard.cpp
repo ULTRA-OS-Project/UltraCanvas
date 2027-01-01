@@ -1,14 +1,16 @@
 // Apps/UltraAIApp/UltraAIDashboard.cpp
+// Version: 0.3.2 - Image Generation opens a window of its own
 // Version: 0.3.1 - the tiles, their tooltips, the header and Settings go through Tr
 // Version: 0.3.0 - the Agents tile; six tiles a row
 // Version: 0.2.0
-// Last Modified: 2026-12-14
+// Last Modified: 2027-01-01
 
 #include "UltraAIDashboard.h"
 #include "UltraAIDialogs.h"
 #include "UltraAIAgentDialog.h"
 #include "UltraAIChatDialog.h"
 #include "UltraAIEndpoints.h"        // CapabilityTitle
+#include "UltraAIImageDialog.h"
 #include "UltraAILocalModelDialog.h"
 #include "UltraAITranslatorDialog.h"
 #include "UltraAISettingsWindow.h"
@@ -211,7 +213,9 @@ void UltraAIDashboard::OpenTextToSpeechDialog() {
     ShowServiceDialog<TextToSpeechDialog>(window_.get());
 }
 void UltraAIDashboard::OpenImageGenDialog() {
-    ShowServiceDialog<ImageGenDialog>(window_.get());
+    auto dlg = std::make_shared<UltraAIImageDialog>();
+    dlg->CreateImageDialog();
+    dlg->ShowModal(window_.get());
 }
 void UltraAIDashboard::OpenVisionDialog() {
     ShowServiceDialog<VisionDialog>(window_.get());

@@ -1,9 +1,12 @@
 // UltraAI/ui/src/LocalModelDialog.cpp
 // The "Get a local model" dialog (UltraAILocalModelDialog.h).
+// Version: 0.2.2 - a picture model's title; what of a model is here already;
+//                  the buttons are no longer cut off at the bottom, nor a
+//                  failure's reason
 // Version: 0.2.1 - a speech-to-text model's title
 // Version: 0.2.0 - in the module's UI library, for every application
 // Version: 0.1.0
-// Last Modified: 2026-11-10
+// Last Modified: 2027-01-01
 // Author: UltraAI Module
 
 #include "UltraAILocalRuntime.h"
@@ -22,12 +25,12 @@ using namespace UltraCanvas;
 namespace {
 
 constexpr long kWidth   = 540;
-constexpr long kHeight  = 352;
+constexpr long kHeight  = 372;
 constexpr long kMargin  = 20;
 // The modal keeps a margin of its own inside the window, and the bottom
-// ~80 px are its button bar: the content stays clear of both.
+// ~90 px are its button bar: the content stays clear of both.
 constexpr long kInner   = kWidth - 2 * kMargin - 24;
-constexpr long kButtonY = kHeight - 112;
+constexpr long kButtonY = kHeight - 132;
 constexpr float kFont   = 10.0f;
 
 // The one open dialog, kept alive until it closes; the modal keeps the
@@ -130,6 +133,7 @@ void UltraAILocalModelDialog::CreateLocalModelDialog() {
                       serviceName_ + " needs " +
                           (capability_ == "embeddings"     ? "an embedding"
                            : capability_ == "speechtotext" ? "a speech-to-text"
+                           : capability_ == "imagegen"     ? "a picture"
                                                            : "a language") +
                           " model on this computer.", false);
     title->SetFontWeight(FontWeight::Bold);
@@ -223,6 +227,7 @@ void UltraAILocalModelDialog::OnChoiceChanged() {
     if (LocalRuntime::Instance().ChooseBundle(m.engineId, bundle) && !bundle.installed) {
         engine = " Also downloads the " + m.engineId + " engine (" + Bytes(bundle.sizeBytes) + ").";
     }
+    if (m.sharedBytes) engine += " " + Bytes(m.sharedBytes) + " of the model is here already, from another one.";
     details_->SetText((m.license.empty() ? "" : "Licence: " + m.license + ". ") +
                       (m.description.empty() ? "" : m.description + " ") + engine);
     details_->RequestRedraw();
@@ -267,6 +272,7 @@ void UltraAILocalModelDialog::OnDownload() {
         s.policy = DownloadPolicy::Automatic;
         rt.SetSettings(s);
     }
+    OnChoiceChanged();   // the model's text again, after a failure's
     if (downloadButton_) { downloadButton_->SetDisabled(true); downloadButton_->SetText("Downloading..."); }
     if (notNowButton_) notNowButton_->SetText("Cancel");
     if (picker_) picker_->SetDisabled(true);
@@ -285,10 +291,12 @@ void UltraAILocalModelDialog::OnDownload() {
                 case InstallProgress::State::Failed:
                     activeJobId_.clear();
                     if (progressLabel_) {
-                        progressLabel_->SetText("Failed: " + p.error);
+                        progressLabel_->SetText("The download failed.");
                         progressLabel_->SetVisible(true);
                         progressLabel_->RequestRedraw();
                     }
+                    // Why, where there is room for an address and a reason.
+                    if (details_) { details_->SetText(p.error); details_->RequestRedraw(); }
                     if (progressBar_) progressBar_->SetVisible(false);
                     if (downloadButton_) { downloadButton_->SetDisabled(false); downloadButton_->SetText("Try again"); }
                     if (notNowButton_) notNowButton_->SetText("Not now");

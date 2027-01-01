@@ -441,6 +441,8 @@ private:
     EngineEndpoint endpoint_;
 };
 
+constexpr uint64_t kMemoryForWholePictures = 20ull * 1000 * 1000 * 1000;
+
 class LocalImageGen : public IImageGen, public LocalBase<IImageGen, ImageGenConfig> {
 public:
     LocalImageGen(ImageGenConfig config, LocalRuntime* runtime, std::shared_ptr<ITransport> transport)
@@ -533,6 +535,15 @@ private:
         LocalModelInfo model;
         if (runtime_->FindModel(modelId, model) && !model.displayName.empty()) {
             request.options["model_name"] = model.displayName;      // named in the picture's note
+        }
+        // Where the model and a whole megapixel's decoding (10 GB together)
+        // leave the computer nothing, that step goes in tiles.
+        const HardwareProfile& hardware = runtime_->Hardware();
+        const uint64_t gpu = hardware.LargestGpuMemoryBytes();
+        const uint64_t memory = gpu ? gpu : hardware.memoryBytes;
+        if (memory && memory < kMemoryForWholePictures && !request.options.count("tiles_above") &&
+            !config_.providerOptions.count("tiles_above")) {
+            request.options["tiles_above"] = int64_t{768 * 768};
         }
         return inner;
     }

@@ -48,6 +48,10 @@ constexpr int32_t kSmallestSide   = 64;
 constexpr int64_t kMostPixels     = 4LL * 1024 * 1024;
 constexpr int32_t kUsualSide      = 1024;
 constexpr int32_t kMostPictures   = 8;
+// The last step, from the model's picture to pixels, takes memory with the
+// pixels: 4 GB for a megapixel. Larger pictures go through it in tiles, which
+// needs next to none and some more time.
+constexpr int     kMostPixelsWhole = 1024 * 1024;
 
 // The general default of a minute is no time for a picture on a CPU.
 constexpr int kPictureTimeoutMs   = 30 * 60 * 1000;
@@ -120,7 +124,9 @@ int32_t OnGrid(double side) {
 
 // How far the whole work is, 0..1, from the engine's account of its stage.
 // Sampling is the long part; the rest is given the share it takes on a CPU.
-double Fraction(const json& progress, int32_t pictures) {
+// `sampled` says whether that is behind: tiles come before it (a picture read)
+// and after it (the picture written).
+double Fraction(const json& progress, int32_t pictures, bool sampled) {
     const std::string stage = Text(progress, "stage");
     const double total = Number(progress, "total");
     const double part  = total > 0 ? std::min(1.0, Number(progress, "completed") / total) : 0.0;
@@ -133,6 +139,7 @@ double Fraction(const json& progress, int32_t pictures) {
         return 0.15 + 0.70 * std::min(1.0, done / std::max(1, pictures));
     }
     if (stage == "vae_decode")   return 0.86;
+    if (stage == "tiling")       return sampled ? 0.86 + 0.11 * part : 0.10;
     if (stage == "encoding")     return 0.97;
     return 0.0;
 }
@@ -189,6 +196,7 @@ ImageGenResponse Run(const Work& work, const std::function<bool()>& isCancelled,
     json    finished;
     double  shown = 0.0;
     int32_t shownStep = 0, shownPass = 0, shownPreview = 0;
+    bool    sampled = false;
     int     lostAnswers = 0;
     const auto poll = [&](Error* outError) {
         Error gone;
@@ -226,7 +234,8 @@ ImageGenResponse Run(const Work& work, const std::function<bool()>& isCancelled,
         const bool sampling = Text(progress, "stage") == "sampling";
         const int32_t step  = sampling ? Number(progress, "completed") : 0;
         const int32_t pass  = sampling ? Number(progress, "pass") : 0;
-        const double  now   = Fraction(progress, work.pictures);
+        sampled = sampled || sampling;
+        const double  now   = Fraction(progress, work.pictures, sampled);
         if (now > shown || (sampling && (step != shownStep || pass != shownPass))) {
             shown = std::max(shown, now);
             if (sampling) { shownStep = step; shownPass = pass; }
@@ -475,6 +484,8 @@ private:
         body["batch_count"]   = work.pictures;
         body["output_format"] = request.outputFormat == ImageFormat::Jpeg ? "jpeg" : "png";
         if (request.outputFormat == ImageFormat::Jpeg) body["output_compression"] = 92;
+        const int whole = IntOption(FindOption(request.options, config_.providerOptions, "tiles_above"), kMostPixelsWhole);
+        if (static_cast<int64_t>(width) * height > whole) body["vae_tiling_params"]["enabled"] = true;
         // The engine's own note holds the prompt and this computer's paths.
         body["embed_image_metadata"] = false;
 
