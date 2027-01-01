@@ -13,7 +13,7 @@
 // it again. Without a server it SKIPs as the others do, and also where that
 // connection may not make a login, as on CI's Linux PostgreSQL - there the
 // tunnel tests sign in with a password.
-// Version: 0.1.0
+// Version: 0.1.1
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "test_mssql.h"
@@ -127,7 +127,11 @@ TEST(mysql_signs_in_with_a_password) {
         REQUIRE(!rs.Row(0)["Value"].AsString().empty());
         // A certificate no authority signed is refused when it is to be
         // verified. (MariaDB proves its own one through the password.)
+        // Connector/C 3.4 verifies none of a server at exactly "127.0.0.1"
+        // or "::1": the same machine is reached by another spelling.
         if (!mariaDb) {
+            if (cfg.host == "127.0.0.1" || cfg.host == "::1" || cfg.host == "localhost") cfg.host = "127.1";
+            REQUIRE(SignIn(cfg, kPassword).success);
             cfg.tls = UltraDbTls::VerifyFull;
             REQUIRE(!SignIn(cfg, kPassword).success);
         }
@@ -141,7 +145,8 @@ TEST(mysql_signs_in_with_a_password) {
 
 // PARSEC, MariaDB's newest way to sign in (11.6): the client keeps it in a
 // plug-in file beside the library, which a package has to bring along. Ubuntu's
-// client is older than it, so CI's Linux skips; MSYS2's and Debian 13's have it.
+// client is older than it, so CI's Linux skips; MSYS2's and Debian 13's have
+// it, and the macOS packages' library has it inside.
 TEST(mariadb_signs_in_with_parsec) {
     if (!ultradb_test::OpenMysqlTestConnection("signin_my_admin")) return;
     if (!ultradb_test::ServerIsMariaDb("signin_my_admin")) {
