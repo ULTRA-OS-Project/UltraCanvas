@@ -1,9 +1,5 @@
 // core/CSSLayout/Layout.cpp
 // Chainable setters on struct Layout and struct LayoutItem.
-// Version: 1.4.0 - a flex or grid setter on a hidden box keeps it hidden (it sets the kind Show() restores)
-// Version: 1.3.0 - SetGridJustifyItems
-// Version: 1.2.0 - SetTable / SetTableSpacing (display: table)
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #include "CSSLayout/CSSLayout.h"

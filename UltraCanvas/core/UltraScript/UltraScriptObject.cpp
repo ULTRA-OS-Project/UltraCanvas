@@ -1,8 +1,6 @@
 // core/UltraScript/UltraScriptObject.cpp
 // UltraScript classes, the environment and the dictionary: see
 // UltraScriptObject.h.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraScript/UltraScriptObject.h"

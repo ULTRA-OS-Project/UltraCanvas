@@ -1,8 +1,5 @@
 // Apps/UltraPaint/UltraPaintAdjustments.cpp
 // The stack of adjustments behind the Adjust panel. See UltraPaintAdjustments.h.
-// Version: 1.1.0 - Tint
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraPaintAdjustments.h"

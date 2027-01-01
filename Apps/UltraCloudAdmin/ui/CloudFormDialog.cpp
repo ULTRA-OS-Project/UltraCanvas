@@ -1,7 +1,6 @@
 // Apps/UltraCloudAdmin/ui/CloudFormDialog.cpp
 // The dialog the pages change things with.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "CloudFormDialog.h"
 

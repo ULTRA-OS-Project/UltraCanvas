@@ -19,8 +19,6 @@
 // Registration order would otherwise decide it silently, last registration
 // winning.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 #pragma once
 

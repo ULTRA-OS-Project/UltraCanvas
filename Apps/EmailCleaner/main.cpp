@@ -4,13 +4,6 @@
 // main window (sender map, timetable, messages) and runs the main loop. One
 // EmailCleaner per user: a second start brings the running one forward and
 // quits (UltraCanvasSingleInstance.h).
-// Version: 0.2.1 - the data folders come from the framework's rule
-//                  (UltraCanvasDataFolder.h): Application Support on macOS,
-//                  %APPDATA% on Windows, read as UTF-8; an analysis folder an
-//                  earlier version left elsewhere is moved into place once
-// Version: 0.2.0 - one EmailCleaner per user: a second start brings the first
-//                  one's window forward instead of opening another copy
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ui/EmailCleanerApp.h"
 

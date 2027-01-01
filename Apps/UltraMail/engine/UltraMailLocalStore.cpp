@@ -1,17 +1,5 @@
 // Apps/UltraMail/engine/UltraMailLocalStore.cpp
 // LocalStore implementation on top of UltraDatabase.
-// Version: 0.8.0 - schema 14 (folder_download): SetAccountFolderDownload
-// Version: 0.7.1 - the INBOX folder row always has the inbox role: SetFolderUidState
-//                  no longer re-creates it without one (after ClearAccountMail),
-//                  and Open repairs a store where it lost it (the account bar
-//                  counted 0 unread, 0 today, 0 waiting for that account)
-// Version: 0.7.0 - schema 13 (security_method, security_sign, security_encrypt, pgp_key): SetAccountSecurity
-// Version: 0.6.0 - schema 12 (incoming_protocol: IMAP or JMAP)
-// Version: 0.5.0 - schema 11 (findings: the codes of a verdict's findings)
-// Version: 0.4.0 - schema 10 (verified_domain, verified_by); ListStaleVerdicts
-// Version: 0.3.0 - WeighSentRecipients (recent mail weighs more)
-// Version: 0.2.0 - schema 8: the account's signature (SetAccountSignature)
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailLocalStore.h"
 

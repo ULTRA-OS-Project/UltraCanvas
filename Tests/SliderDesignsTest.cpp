@@ -10,9 +10,6 @@
 //
 // Runs headless: the slider is driven with events and laid out in a
 // container, no window.
-// Version: 1.1.0 - sizing: GetMinimumSize, grow to fit, intrinsic size
-// Version: 1.0.0
-// Last Modified: 2026-11-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSlider.h"

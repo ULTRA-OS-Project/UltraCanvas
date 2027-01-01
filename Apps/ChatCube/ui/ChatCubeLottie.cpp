@@ -1,7 +1,5 @@
 // Apps/ChatCube/ui/ChatCubeLottie.cpp
 // Lottie animations in the chat, through rlottie (see ChatCubeLottie.h).
-// Version: 0.1.0
-// Last Modified: 2026-12-13
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeLottie.h"

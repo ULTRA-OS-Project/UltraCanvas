@@ -19,8 +19,6 @@
 // Every event goes through the application's own dispatch, as the backend
 // delivers it. Opens a real window, so it runs under Xvfb (xvfb-run -a) and
 // skips itself without a DISPLAY.
-// Version: 1.1.0 - no tile and no alpha digits in the hex field while the alpha channel is hidden
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

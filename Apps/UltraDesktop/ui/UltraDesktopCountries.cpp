@@ -1,6 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopCountries.cpp
 // The countries and their names. See the header.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopCountries.h"

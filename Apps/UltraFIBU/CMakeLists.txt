@@ -4,7 +4,6 @@
 # command-line front end on top of it; phase A2 adds the documents, the journal,
 # Storno, Festschreibung and the hash chain over the journal. The German UI
 # follows on UltraCanvasListView with its sorting proxy.
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT TARGET UltraDatabase)

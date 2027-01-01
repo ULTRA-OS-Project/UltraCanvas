@@ -1,6 +1,4 @@
 // Apps/UltraMail/engine/UltraMailComposer.cpp
-// Version: 0.2.0 - a reply or forward of encrypted mail starts encrypted
-// Version: 0.1.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailComposer.h"
 

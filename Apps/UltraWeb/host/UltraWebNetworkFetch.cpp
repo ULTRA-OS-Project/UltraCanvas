@@ -2,8 +2,6 @@
 // An app's fetch sent through UltraNet (MakeNetworkFetch in
 // UltraWebFetch.h). Apart from the rules in UltraWebFetch.cpp so that a
 // build without UltraNet - the browser runtime - can take the rules alone.
-// Version: 0.2.1 - moved out of UltraWebFetch.cpp
-// Last Modified: 2026-10-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebFetch.h"

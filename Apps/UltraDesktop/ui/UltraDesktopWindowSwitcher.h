@@ -14,8 +14,6 @@
 // (UltraDesktopWindow::SwitchWindows), whose further presses arrive through
 // Step. Alt+Tab is what it comes with: with another combination
 // (SetShortcut) that one's key and modifiers do what Tab and Alt do here.
-// Version: 0.2.0 - SetShortcut: a combination other than Alt+Tab
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

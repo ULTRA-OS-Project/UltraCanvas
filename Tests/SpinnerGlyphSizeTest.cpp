@@ -10,8 +10,6 @@
 //
 // Usage: SpinnerGlyphSizeTest
 // Exit code is the number of failed checks.
-// Version: 1.0.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpinner.h"

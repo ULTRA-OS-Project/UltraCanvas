@@ -5,10 +5,6 @@
 # UltraNet HTTP and FTP) and, when the UltraCanvas UI library
 # is available, the UltraCloudUI library with the shared dialogs (add account,
 # pick a file / insert a link).
-# Version: 0.4.0 - the provider for Cloudflare R2
-# Version: 0.3.0 - links UltraLocalisation
-# Version: 0.2.0
-# Last Modified: 2026-12-27
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT TARGET UltraDatabase)

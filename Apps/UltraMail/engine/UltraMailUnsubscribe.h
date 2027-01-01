@@ -6,9 +6,6 @@
 //
 // Headless: only parsing lives here. The app decides what to do with the
 // result (POST it, open the page, or pre-fill a message) after asking the user.
-// Version: 0.3.0 - ParseMailto: to / cc / bcc recipient lists
-// Version: 0.2.0 - ParseMailto (also for mailto: links in a message)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

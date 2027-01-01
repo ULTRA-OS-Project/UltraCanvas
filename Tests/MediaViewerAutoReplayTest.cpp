@@ -10,8 +10,6 @@
 // Runs headless: the end of a clip and the slideshow interval are played by
 // calling AdvanceAfterEntryFinished, as the players and the timer do; the
 // entries are text files, which load without any media backend.
-// Version: 1.0.0
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMediaViewer.h"

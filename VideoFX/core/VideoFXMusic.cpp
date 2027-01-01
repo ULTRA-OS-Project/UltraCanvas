@@ -1,7 +1,5 @@
 // VideoFX/core/VideoFXMusic.cpp
 // Background music arithmetic: envelope, ducking, slideshow length.
-// Version: 0.13.0
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework
 
 #include "VideoFXMusic.h"

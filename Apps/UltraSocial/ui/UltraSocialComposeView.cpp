@@ -1,13 +1,4 @@
 // Apps/UltraSocial/ui/UltraSocialComposeView.cpp
-// Version: 0.4.1 - the tooltip of Add image: any picture
-// Version: 0.4.0 - a dark look: the counters, the status pills, the media
-//                  chips and every text take their colours from the look in
-//                  force, and again when it changes
-// Version: 0.3.0 - a gear in the toolbar opens Settings, as on the start page
-// Version: 0.2.0 - UltraMail's look: toolbar, cards, network avatars, a
-//                  flex layout that follows the window
-// Version: 0.1.0 (Phase 1)
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialComposeView.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8

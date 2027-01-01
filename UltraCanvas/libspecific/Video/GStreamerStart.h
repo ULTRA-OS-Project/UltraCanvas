@@ -3,8 +3,6 @@
 // the framework's own, beside the core library: see GStreamerStart.cpp. And how
 // a pipeline that reads a file to its end is started and waited for, so that a
 // damaged file does not hold the application up.
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 

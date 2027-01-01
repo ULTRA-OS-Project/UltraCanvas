@@ -1,8 +1,6 @@
 // UltraCanvas/core/DataFormats/UltraCanvasVectorGeometry.cpp
 // Polygon booleans and offsetting over the vector model's path data.
 // See the header for the approach.
-// Version: 1.0.0
-// Last Modified: 2026-09-19
 // Author: UltraCanvas Framework
 
 #include "DataFormats/UltraCanvasVectorGeometry.h"

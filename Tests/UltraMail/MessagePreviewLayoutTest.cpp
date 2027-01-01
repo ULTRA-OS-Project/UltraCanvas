@@ -22,17 +22,6 @@
 // (message-preview-selection.ppm, -code.ppm, -code-bar.ppm), the links of a
 // plain-text mail (-plain-links.ppm), a phishing mail (-phishing.ppm) and the
 // question a click on its link asks (-link-question.ppm).
-// Version: 1.6.0 - a link of a message the warning strip warns of asks before it opens; a
-//                  click (press and release without a frame between) on a link of a line
-//                  the caret was not on opens it
-// Version: 1.5.0 - a plain-text mail's links are drawn in the accent colour, a long one
-//                  wrapped over several lines too
-// Version: 1.4.0 - Copy link over a linked picture (a newsletter's button)
-// Version: 1.3.0 - Copy link: a right-click on a link of the HTML or plain-text body
-// Version: 1.2.0 - the sender's menu: a right-click on the sender's name or badge
-// Version: 1.1.0 - text selection and the one-time code's copy button
-// Version: 1.0.1 - the temp folder is named by a clock stamp (no getpid on Windows)
-// Last Modified: 2026-10-24
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasApplication.h"

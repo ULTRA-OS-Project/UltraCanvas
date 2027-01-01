@@ -1,11 +1,6 @@
 // OS/Linux/UltraCanvasNativeDialogsLinux.cpp
 // Linux implementation of native OS dialogs using GTK+
 // Uses unified DialogType, DialogButtons, DialogResult from UltraCanvasModalDialog.h
-// Version: 2.4.0 - the dialogs take the application's look, light or dark: a GTK theme that has it is
-//                  chosen (the desktop's, its -dark sibling, or the built-in Adwaita) and its dark half asked for
-// Version: 2.3.0 - builds without X11 (the Wayland backend): no dialog parenting there
-// Version: 2.2.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasNativeDialogs.h"

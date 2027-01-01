@@ -1,8 +1,6 @@
 // core/UltraCanvasProxySettings.cpp
 // Proxy.conf, the remembered password, UltraNet following both, and the
 // connection check. See UltraCanvasProxySettings.h.
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasProxySettings.h"

@@ -6,8 +6,6 @@
 // from the settings' music, the markers and the work area -
 // and ApplyChange turns a change the element reports into edits of the
 // document. The element never sees a VideoFX type.
-// Version: 0.3.0
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework
 #pragma once
 

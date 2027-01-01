@@ -15,9 +15,6 @@
 // With ULTRACANVAS_SCREENSHOT_DIR set, each case is also written there as a
 // PNG for a person to look at.
 //
-// Version: 1.1.0 - the outermost in-plot rules: bands turn inward, never over the margin
-// Version: 1.0.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/UltraCanvasChartEngineElement.h"

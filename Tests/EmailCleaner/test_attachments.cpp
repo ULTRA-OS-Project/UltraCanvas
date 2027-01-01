@@ -1,7 +1,6 @@
 // Tests/EmailCleaner/test_attachments.cpp
 // Getting an attachment back out of the mail cache — and, mostly, refusing to.
 // Driven over real RFC 5322 messages written to a temporary tree; no network.
-// Version: 0.3.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

@@ -17,8 +17,6 @@
 //
 // XML is parsed with tinyxml2, as the SVG, DOCX and XLSX code already does.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 
 #include "Models/COLLADA/UltraCanvasColladaConverter.h"

@@ -1,7 +1,5 @@
 // core/AudioFX/AudioFXDelay.cpp
 // AudioFX: the echo and the reverb.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "AudioFXInternal.h"

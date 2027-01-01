@@ -1,10 +1,4 @@
 // Apps/UltraMail/engine/UltraMailContactCollector.cpp
-// Version: 0.6.0 - incoming mail never adds a no-reply address; CollectedNoReply
-// Version: 0.5.0 - a service only with its domain proven; NeverWrittenTo
-// Version: 0.4.0 - incoming mail adds only known services, and never a
-//                  blocked or forgotten address; Collect reads "Name <address>"
-// Version: 0.3.0 - CollectSenders: a batch in one read and one transaction
-// Version: 0.2.0 - known services are collected as business contacts
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailContactCollector.h"
 

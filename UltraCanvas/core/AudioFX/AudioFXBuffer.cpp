@@ -1,8 +1,6 @@
 // core/AudioFX/AudioFXBuffer.cpp
 // AudioFX: the peak and the waveform envelope of a buffer, and the chain that
 // runs several effects.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "AudioFXInternal.h"

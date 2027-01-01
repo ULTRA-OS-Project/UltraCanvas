@@ -1,10 +1,5 @@
 // include/Plugins/Charts/UltraCanvasWaterfallChart.h
 // Waterfall chart element with cumulative flow visualization and customizable styling
-// Version: 1.1.0 - LoadFromArray(ChartDataPoint) and LoadFromCSV load steps; the
-//                  running totals are worked out once per change, not per read;
-//                  SetShowValueLabels is the base class's
-// Version: 1.0.0
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 #pragma once
 

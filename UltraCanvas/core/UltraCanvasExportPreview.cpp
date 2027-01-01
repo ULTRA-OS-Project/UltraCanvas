@@ -9,12 +9,10 @@
 // it: an encoder cannot be stopped, but its result is dropped and nothing more
 // of that Job starts. Each stage is taken in turn, so a slider dragged through
 // ten values never has ten encoders running.
-// Version: 1.0.1 - a BMP with Keep transparency is shown see-through, as it is written
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasExportPreview.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasDebug.h"
 #include "UltraCanvasDropdown.h"
@@ -893,9 +891,7 @@ namespace UltraCanvas {
         }
         ctx->SetImageSmoothing(smoothBefore);
         if (IsFocused()) {
-            ctx->SetStrokePaint(i.focus);
-            ctx->SetStrokeWidth(2.0);
-            ctx->DrawRectangle(Rect2Dd(zoomBounds.x + 1, zoomBounds.y + 1, zoomBounds.width - 2, zoomBounds.height - 2));
+            DrawFocusLine(ctx, Rect2Dd(zoomBounds.x, zoomBounds.y, zoomBounds.width, zoomBounds.height), i.focus, 0.0f);
         }
     }
 

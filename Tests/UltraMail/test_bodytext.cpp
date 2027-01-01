@@ -1,6 +1,5 @@
 // Tests/UltraMail/test_bodytext.cpp
 // The text of a message the search field looks in (UltraMailBodyText.h).
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "test_framework.h"

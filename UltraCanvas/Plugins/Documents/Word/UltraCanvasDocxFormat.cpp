@@ -2,49 +2,6 @@
 // Word 2007+ (.docx, OOXML WordprocessingML) reader and writer for
 // UCRichDocument. DOCX is an OPC ZIP package: [Content_Types].xml, _rels
 // relationship parts, word/document.xml plus styles/numbering/media parts.
-// Version: 1.23.0 - an SVG picture: written with a PNG copy the blip names, which Word draws where it draws
-//                   no SVG, and the SVG in the blip's extension (asvg:svgBlip); read back as its SVG
-// Version: 1.22.0 - a table over the whole text column is written as one (w:tblW 100 %), its grid as wide as the
-//                   page's text, not 6.25 in; the header row of a table with lines of its own is as its cells say
-// Version: 1.21.0 - a regular word in a heading (notBold) is written as w:b w:val="0" and read back so
-// Version: 1.20.2 - a cell shaded in a table on the view's own grid keeps its fill (w:shd)
-// Version: 1.20.1 - a picture alone in its paragraph keeps the paragraph's indents, alignment and spacing,
-//                   read and written
-// Version: 1.20.0 - a Word template (.dotx) is written as one: its main part's template content type
-// Version: 1.19.0 - the theme and font table are kept from the file read and written back (UCRichDocument::keptParts)
-// Version: 1.18.1 - a chart part is written by UltraCanvasDrawingML (WriteDrawingMLChart) too
-// Version: 1.18.0 - a chart part and a DrawingML colour are read by UltraCanvasDrawingML (core, shared
-//                   with the PowerPoint reader)
-// Version: 1.17.0 - charts: radar, bubble and stock charts; smoothed lines (c:smooth)
-// Version: 1.16.0 - the chart's drawn shapes are made by UCRichDocument::ChartAsShapes (shared with ODT)
-// Version: 1.15.0 - a chart's data is read into RichTextFrame::chart and written back as a chart part (word/charts)
-// Version: 1.14.0 - charts: a scatter chart's points over a value axis of their own
-// Version: 1.13.1 - charts: pies, bars lying down, stacked and per-cent columns
-// Version: 1.13.0 - charts (c:chartSpace) drawn as shapes; nil paragraph borders; numbering levels without
-//                   number or bullet; a font named with its alternatives
-// Version: 1.12.1 - a cell paragraph's own line multiple read and written
-// Version: 1.12.0 - w:tblLayout (autofit or fixed) read and written
-// Version: 1.11.0 - tables nested in cells, column breaks, a cell's line height and multiple, negative w:tblInd,
-//                   a cell's lines written as paragraphs, shapes and turned pictures in the line
-// Version: 1.10.0 - theme fonts (asciiTheme / hAnsiTheme), capitals (w:caps) from a run or its paragraph's
-//                   style, a turned picture (a:xfrm rot) read and written, round2SameRect's outline
-// Version: 1.9.0 - paragraph spacing in cells read and written; w:kern as the document's kerning
-// Version: 1.8.0 - a section's own header, footer and page margins; row heights (w:trHeight) read and written, a cell's empty paragraphs kept as empty
-//                  lines, negative float offsets
-// Version: 1.7.0 - The main document part is the one the package's relationships name
-//                  (word/document2.xml, say), with its own folder and
-//                  relationships; parts that bind the OOXML namespaces to other prefixes
-//                  (ns0:p, a default namespace) read as the w:/r:/a: ones they are
-// Version: 1.6.0 - Pattern fills (a:pattFill) and picture fills (a:blipFill) read and written
-// Version: 1.5.0 - Gradient fills read and written (a:gradFill, VML v:fill); VML pictures
-//                  (v:imagedata) as pictures in the line or floating
-// Version: 1.4.0 - Drawn shapes: wps shapes (preset and custom outlines, theme colours), wpg
-//                  groups with pictures and text, VML shapes and groups; a header's own
-//                  relationships, so its pictures load
-// Version: 1.3.0 - w:spacing in w:rPr: a run's (and a character style's) letter spacing, read
-//                  and written
-// Version: 1.2.0
-// Last Modified: 2026-11-15
 // Author: UltraCanvas Framework
 
 #include "Plugins/Documents/Word/UltraCanvasWordDocumentIO.h"
@@ -1757,7 +1714,16 @@ private:
                     const double hR = static_cast<double>(ParseEmu(Attr(step, "hR")));
                     constexpr double kRad = 3.14159265358979323846 / 180.0 / 60000.0;
                     double start = static_cast<double>(ParseEmu(Attr(step, "stAng"))) * kRad;
-                    const double sweep = static_cast<double>(ParseEmu(Attr(step, "swAng"))) * kRad;
+                    // Up to two turns the angle is drawn as it stands; of a
+                    // longer one, one whole turn and what is left over, which
+                    // covers the same ellipse and ends at the same place. The
+                    // file's number has no limit, and each quarter turn is a
+                    // curve: a few digits could ask for more than an int counts.
+                    constexpr long long kTurn = 360LL * 60000;
+                    long long swing = ParseEmu(Attr(step, "swAng"));
+                    if (swing > 2 * kTurn) swing = kTurn + swing % kTurn;
+                    else if (swing < -2 * kTurn) swing = -kTurn + swing % kTurn;
+                    const double sweep = static_cast<double>(swing) * kRad;
                     const double cx = curX - wR * std::cos(start), cy = curY - hR * std::sin(start);
                     const int pieces = std::max(1, static_cast<int>(std::ceil(std::abs(sweep) / (3.14159265358979323846 / 2.0))));
                     const double piece = sweep / pieces;

@@ -17,8 +17,6 @@
 // and, run, the second table equal to the first.
 // SQLite in temporary folders; PostgreSQL where the tests of UltraDatabase
 // find one (ULTRAFIBU_TEST_PG_*; REQUIRED makes a missing server a failure).
-// Version: 0.2.0 - the monitor; completion; data compare
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminCompare.h"
 #include "DbAdminCompletion.h"

@@ -1,13 +1,5 @@
 // Plugins/UltraIM/xmpp/XmppProvider.cpp
 // XMPP - chats, rooms and the roster of an XMPP account as UltraIM conversations
-// Version: 0.3.3 - the words with a file as they are when it is up (UltraIM_WordsToSend)
-// Version: 0.3.2 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
-// Version: 0.3.1 - reactions (XEP-0444): each person's set on a message, live (a carbon of one's own too) and
-//                  in the archive's pages, counted per emoji; a MessageUpdate when they change
-// Version: 0.3.0 - TCP: a silent server pinged (XEP-0199), no answer a dropped connection
-// Last Modified: 2026-12-28
-// Version: 0.2.0 - TCP (STARTTLS, direct TLS), the endpoint found by SRV / host-meta / 5222 and kept
-// Version: 0.1.0
 // Author: UltraCanvas Framework
 
 #include "XmppProvider.h"

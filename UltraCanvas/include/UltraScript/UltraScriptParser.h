@@ -15,9 +15,6 @@
 // line is a statement. One reader takes both: they differ in how a script is
 // written (UltraScriptWriter.h) - Natural says of what in every sentence,
 // Classic in tell blocks.
-// Version: 1.1.0 - Natural and Classic; the comments of a script; SyntaxOf
-// Version: 1.0.0 - the Modern syntax
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,8 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopPanelRow.cpp
 // The Wi-Fi and Bluetooth panels' rows and status line. See the header.
-// Version: 0.3.0 - The signal's bar has five sections
-// Version: 0.2.0 - A signal's strength as a bar of four sections under a row's button
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopPanelRow.h"
@@ -41,7 +38,7 @@ PanelRow MakePanelRow(const std::string& id, const std::string& name, const std:
     made.row->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(kPanelRowHeight));
     made.row->layoutItem.SetFlexShrink(0.0f);
     made.row->SetBackgroundColor(highlighted ? PanelColors().rowHighlighted : PanelColors().row);
-    made.row->SetBorders(0, Colors::Transparent, 6);
+    made.row->SetBorders(0, Colors::Transparent, ThemeRadius::Control);
     made.row->SetPadding(kRowPadding, 8);
 
     // The name, which gives way to the buttons beside it...

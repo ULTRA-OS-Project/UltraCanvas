@@ -10,8 +10,6 @@
 //   - links: [label](url) opens only http, https and www.; a bare address is
 //     a link, except in code; \ keeps a mark as it is.
 // Opens no window.
-// Version: 1.0.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "ChatCubeMarkdown.h"

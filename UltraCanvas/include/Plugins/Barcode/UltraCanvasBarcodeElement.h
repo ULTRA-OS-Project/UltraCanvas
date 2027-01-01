@@ -3,12 +3,7 @@
 // renders bars + human-readable interpretation via the existing Cairo
 // render context. Encoders are pure-C++20, no external dependencies.
 //
-// Version: 1.1.0
-// Last Modified: 2026-06-07
 // Author: UltraCanvas Framework
-// V1.1.0: Migrated to the CSS Measure/Arrange layout API — replaced the old
-//   GetPreferredWidth/Height overrides with MeasureOwnContent/ComputeIntrinsicSizes
-//   (Image-element pattern) and fixed the Render/RenderError signatures to Rect2Df.
 
 #pragma once
 

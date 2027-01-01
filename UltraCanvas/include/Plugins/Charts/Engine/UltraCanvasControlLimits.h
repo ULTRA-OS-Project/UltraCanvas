@@ -22,11 +22,6 @@
 // ShowControlChart (UltraCanvasEngineLineChart.h) draws a result on a line
 // chart. Docs: Docs/UltraCanvas/UltraCanvasControlLimits.md.
 //
-// Version: 1.1.0 - X-bar-S (unequal subgroups too), p, np, c and u; the Nelson
-//   rules, rules on the dispersion pane; stages, excluded points, baselines;
-//   specification limits and capability; notes
-// Version: 1.0.0
-// Last Modified: 2026-11-06
 // Author: UltraCanvas Framework
 #pragma once
 

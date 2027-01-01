@@ -7,9 +7,6 @@
 // The catalogue's texts are English: the undo label and the comparisons use
 // them. What a person reads comes from DisplayName() / DisplayCategory() /
 // DisplayTitle(), in their language, made when it is shown.
-// Version: 1.1.0 - the shown texts in the person's language (DisplayName, DisplayCategory, DisplayTitle)
-// Version: 1.0.0
-// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 #pragma once
 

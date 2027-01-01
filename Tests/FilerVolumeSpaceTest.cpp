@@ -3,8 +3,6 @@
 // (Apps/UltraFiler/UltraFilerVolumeSpace.h): the used bytes and the used
 // share the pie chart is cut by. A card that says a full disk is 0% used
 // defeats showing a number at all.
-// Version: 1.1.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #include "UltraFilerVolumeSpace.h"
 

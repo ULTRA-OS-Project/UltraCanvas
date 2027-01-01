@@ -2,8 +2,6 @@
 // C++ convenience layer over the UltraMsg_* API: an RAII endpoint whose
 // subscriptions die with it, plus typed helpers for the well-known topics so
 // no application builds the feed's JSON by hand.
-// Version: 0.1.1 - SystemNotification::appIcon: the application's own icon, apart from the picture
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

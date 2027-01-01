@@ -19,7 +19,6 @@
 // an error - so a multi-page job printed its first page and nothing else,
 // successfully. That is what this writer did until the sync word was made
 // its own call.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

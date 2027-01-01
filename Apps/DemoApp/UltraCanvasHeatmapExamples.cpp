@@ -4,11 +4,6 @@
 // dropdowns / checkboxes / sliders that exercises every option, the spectrogram,
 // calendar and hexbin variants, plus a "Job Gains & Losses" tab that recreates a
 // NYT-style dot-density chart purely with the heatmap API.
-// Version: 2.1.0 - the shared page look (UltraCanvasDemoPageKit): the tabs in a card
-//                  that fills the page area, the charts as wide as their tab, the
-//                  option panel and every description sized to its text
-// Version: 2.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

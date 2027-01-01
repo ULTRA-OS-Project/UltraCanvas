@@ -15,7 +15,6 @@
 // handshake, "334"/"535" on AUTH, "-ERR" on PASS, MAIL FROM / RCPT / DATA), are
 // kept.
 //
-// Version: 0.2.0 - PASS and IMAP LOGIN are redacted too
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

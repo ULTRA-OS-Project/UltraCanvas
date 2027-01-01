@@ -12,7 +12,6 @@
 //   only kBatteryRearm percent above it.
 // No UI here: UltraDesktopWindow shows the warning, and takes it away when
 // Raised() has fallen.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

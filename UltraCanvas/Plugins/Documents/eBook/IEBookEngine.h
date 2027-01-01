@@ -6,8 +6,6 @@
 // is NOT the engine's job: the viewer feeds chapter XHTML into
 // HTML::ElementBuilder, which produces native UltraCanvas elements laid out
 // by the CSSLayout engine.
-// Version: 2.0.0
-// Last Modified: 2026-07-02
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -12,8 +12,6 @@
 // handed in, not read here: reading it means a hardware-information capture
 // and a pass over the mounted discs, which the window does on a worker
 // thread before opening the dialog, so the UI thread never waits on either.
-// Version: 1.2.0 - no size asked for a disc that has none (RamDiskDialogFacts::hasOwnSize)
-// Version: 1.1.0 - the facts about the machine come from the caller
 // Author: UltraCanvas Framework
 #pragma once
 

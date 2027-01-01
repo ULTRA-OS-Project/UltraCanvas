@@ -1,7 +1,5 @@
 // Plugins/UltraIM/xmpp/XmppScram.cpp
 // XMPP - SCRAM-SHA-256 and SCRAM-SHA-1, the client's half (RFC 5802)
-// Version: 0.1.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework
 
 #include "XmppScram.h"

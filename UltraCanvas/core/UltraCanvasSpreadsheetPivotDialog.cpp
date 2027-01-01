@@ -5,11 +5,6 @@
 // into a value; the field list panel (UltraCanvasSpreadsheetPivotPanel.h)
 // and the dialog around it (ShowSpreadsheetPivotDialog), built from the
 // framework's own elements.
-// Version: 1.0.1 - the field list one above the other: the four add buttons two by two, and Remove,
-//                  Move up and Move down each as wide as its name, so a narrow panel (UltraOffice's
-//                  Pivot table tool panel) shows them whole
-// Version: 1.0.0
-// Last Modified: 2026-11-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheet.h"

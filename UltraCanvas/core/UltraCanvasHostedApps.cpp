@@ -1,8 +1,5 @@
 // core/UltraCanvasHostedApps.cpp
 // The registry of applications that run inside their host program.
-// Version: 1.1.0 - IdForProgram
-// Version: 1.0.0
-// Last Modified: 2026-11-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHostedApps.h"

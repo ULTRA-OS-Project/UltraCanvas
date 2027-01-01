@@ -11,11 +11,6 @@
 // else - is shown as a free point: a ring in its direction across the grid,
 // kept inside the frame (SetFreePoint).
 //
-// Version: 1.2.0 - ReferencePointPickerStyle::FromTheme, ApplyTheme: the picker follows the theme; a SetStyle by
-//                  hand stops the following
-// Version: 1.1.0 - SetFreePoint: a point off the nine, drawn as a ring kept inside the frame
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -54,7 +49,7 @@ namespace UltraCanvas {
         Color focusColor        = Color(0, 120, 215);
         Color disabledColor     = Color(200, 200, 204);
         float frameWidth        = 1.0f;
-        float cornerRadius      = 2.0f;
+        float cornerRadius      = ThemeRadius::Mark;   // or a number of pixels
         float pointSize         = 5.0f;    // side of a point's square
         float selectedPointSize = 7.0f;
 

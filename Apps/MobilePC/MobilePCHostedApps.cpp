@@ -7,15 +7,6 @@
 // (HostedAppInfo::programs), so UltraDesktop's taskbar button that starts
 // "UltraFiler", and UltraFiler's double-click that starts "UltraViewer" with a
 // picture, start the hosted one.
-// Version: 0.6.0 - UltraViewer logs a sound it was handed too (ShownSoundLength)
-// Version: 0.5.0 - Texter and UltraViewer log what they were handed too (LineCountOf;
-//                  ShownImageSize, polled while the viewer loads)
-// Version: 0.4.0 - UltraPaint and UltraFiler log what they were handed, read or not
-//                  (ImageSizeOf, EntryCountOf), as ArtCreator does
-// Version: 0.3.0 - ArtCreator logs each file it was handed, read or not (ObjectCountOf)
-// Version: 0.2.0 - UltraFiler; every application answers its program's name
-// Version: 0.1.0
-// Last Modified: 2026-11-24
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "MobilePCHostedApps.h"

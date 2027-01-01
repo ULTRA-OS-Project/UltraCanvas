@@ -1,10 +1,5 @@
 // Apps/DemoApp/UltraCanvasDemoExamples.cpp
 // Implementation of all component example creators
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the placeholder
-//                  pages as cards of bullets, the document screens (module docs,
-//                  ULTRA OS, Markdown) in a card filling the page area
-// Version: 1.0.1
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

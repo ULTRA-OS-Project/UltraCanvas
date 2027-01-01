@@ -2,8 +2,6 @@
 // A plugin DSO that refuses to load (a missing backend, say). The loader must
 // skip it with a recorded error and register nothing.
 //
-// Version: 1.0.0
-// Last Modified: 2026-08-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasElementPlugins.h"

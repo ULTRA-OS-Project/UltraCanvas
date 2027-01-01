@@ -4,9 +4,6 @@
 // comma - is matched against the address book. Picking a suggestion replaces
 // that part with "Name <address>, " and leaves the recipients before it.
 // Headless: the compose window feeds it the field text and the contacts.
-// Version: 0.3.0 - no-reply addresses are never suggested; RecipientAddress; leaveOut
-// Version: 0.2.0 - ranked by how often - and how lately - each address is written to
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

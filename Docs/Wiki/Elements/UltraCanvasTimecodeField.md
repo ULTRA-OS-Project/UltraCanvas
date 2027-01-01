@@ -107,7 +107,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `fontFamily` | `std::string fontFamily = "Ubuntu Mono"` | tabular figures, so the digits never jitter |
 | `fontSize` | `float fontSize = 12.0f` | pixels; the field |
 | `readoutSize` | `float readoutSize = 18.0f` | pixels; the readout variant |
-| `cornerRadius` | `float cornerRadius = 4.0f` |  |
+| `cornerRadius` | `float cornerRadius = ThemeRadius::Control` | or a number of pixels |
 | `paddingX` | `float paddingX = 8.0f` |  |
 
 Methods: `LightPalette`, `DarkPalette`, `FromTheme`

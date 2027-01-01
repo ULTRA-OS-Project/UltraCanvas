@@ -2,8 +2,6 @@
 // The desktop-font parsers without a desktop: the GTK / Pango font name,
 // the kdeglobals entry, and the .ini reader the Linux backend reads
 // settings.ini and kdeglobals with.
-// Version: 1.0.0
-// Last Modified: 2026-11-02
 // Author: UltraCanvas Framework
 #include "UltraCanvasSystemFont.h"
 

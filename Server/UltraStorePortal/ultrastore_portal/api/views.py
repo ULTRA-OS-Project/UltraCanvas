@@ -15,8 +15,6 @@ reads:
 
 Errors are {"error", "error_description"} with a 4xx status. Everything a
 GET answers is public, so any origin may read it.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

@@ -3,68 +3,6 @@
 // the main window, and wires the start page, the account bar, the mail view
 // (inbox table + message details) and the account-setup wizard together.
 // Texter-style app-composition class.
-// Version: 0.20.0 - RunMailboxAction and RunMessagesAction take the whole failure sentence
-// Version: 0.19.0 - AskFolderDownload: once an account just added is connected, whether its other
-//                  folders are downloaded in the background too (ContinueFolders);
-//                  StopDownloads for the program's end
-// Version: 0.18.0 - PrefetchBodies: the messages around the one being read are downloaded before
-//                  they are opened; ContinueHistory: a folder's older mail in the background,
-//                  beside the checks for new mail
-// Version: 0.17.0 - messages kept instead of sent (drafts.db): KeepDraft, EditLocalDraft,
-//                  DeleteLocalDrafts; the compose window's spelling settings
-// Version: 0.16.0 - RunMailboxAction's onStart / onFailure and RunMessagesAction's eachDone: a
-//                  deletion shows in the list from its start and row by row as it is done
-// Version: 0.15.0 - RunMessagesAction and the Handle...Messages of a selection of several
-// Version: 0.14.0 - ApplyLook and the theme change handler: every open window follows a
-//                  change of the desktop's look
-// Version: 0.13.0 - the stored mail is encrypted at rest with the storage key in the
-//                  vault (UltraMailStorage.h); the vault opens first (OpenVault / UnlockVault): with a
-//                  Primary Password it is asked for before any stored mail is read;
-//                  Settings > Privacy > Primary Password sets, changes and removes it
-// Version: 0.12.10 - SwitchToAccount with a filter: the account bar's counters
-// Version: 0.12.9 - CollectServices / CollectServiceOf: a known service collected
-//                  once a later-downloaded body proves its domain
-// Version: 0.12.8 - OpenFromActivation: a notification's click that reaches
-//                   UltraMail outside the bus (a Windows toast clicked after the
-//                   broker host quit, or with UltraMail not running) opens the
-//                   mail its launch string names; a click arriving both ways
-//                   opens it once (OpenNotificationTarget)
-// Version: 0.12.7 - GuardQuitDuringTransfers: the last window asks before it
-//                   ends a cloud upload or download
-// Version: 0.12.6 - the cloud stores and service are shared (shared_ptr), so
-//                   the cloud link picker's uploads and sign-ins can hold them
-// Version: 0.12.5 - after the computer was switched on (the last connection to
-//                   a mail server more than ten minutes old), alerts about
-//                   failed background checks wait (SwitchOnQuiet, Settings >
-//                   Mail > Connection); the last connection is remembered in
-//                   the data folder (RememberConnected)
-// Version: 0.12.4 - HandleAddFolder / HandleDeleteFolder (the folder tree's
-//                   menu), the tree's content (Settings > Display > Treeview),
-//                   LoadAccounts / HandleReorderAccounts (the account order the
-//                   tiles were dragged into)
-// Version: 0.12.3 - HandleSenderListChange, ApplySenderLists: the sender menu's
-//                   trusted and blocked senders saved, and their mail judged again
-// Version: 0.12.2 - FinishStartup: the window and the stored mail first, the
-//                   plug-ins, the vault and the first check after it is shown
-// Version: 0.12.1 - the timing trace: the stages of the start and of an
-//                   account switch, and the frames that follow, with their
-//                   times (TraceFrame, UltraMailTrace.h)
-// Version: 0.12.0 - new mail on screen: a notification through UltraMessage
-//                   after a sync brings mail (BeginNewMail / AnnounceNewMail),
-//                   and its click opens the mail (OpenFromNotification)
-// Version: 0.11.0 - SwitchToAccount (the account's stored mail at once, its
-//                   inbox refreshed in the background); FetchMissingBody;
-//                   ForgetDownloadedMail on a change of incoming server
-// Version: 0.10.3 - ApplyLinkDisplay: a link's address in the status line or as a
-//                   tooltip (Settings > Display > Links)
-// Version: 0.10.2 - the links segment of the status line (ShowMessageLinks /
-//                   ShowHoveredLink)
-// Version: 0.10.1 - Edit / Delete wait for a running send (WhenOutboxIdle)
-// Version: 0.10.0 - the Outbox window (OpenOutbox), outbox work in one queue
-//                   (RunOutboxJob)
-// Version: 0.9.0 - server settings per account (provider table, autoconfig
-//                  lookup, manual page with a login check); stored on the account.
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -2,7 +2,6 @@
 // The login check behind the server settings page: session options from the
 // settings, and the plug-in's answer passed through unchanged - for an IMAP
 // and for a JMAP incoming server.
-// Version: 0.2.0 - LoginCheck::Incoming (was Imap); a JMAP server
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

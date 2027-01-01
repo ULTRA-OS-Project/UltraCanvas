@@ -4,18 +4,6 @@
 // correctly: folder sync, envelope sync with needs-answer computation,
 // incremental fetch, raw-body caching (parseable by MimeCodec) and two-sided
 // flag changes.
-// Version: 0.8.0 - the ~x escapes from the UCD's NFC quick check (Indic vowel
-//                  signs, Hangul jamo; precomposed Greek no longer escaped)
-// Version: 0.7.0 - trailing dot / space, Windows device names, the Unicode forms
-//                  of a name (macOS); MigrateBodyCache from the third layout
-// Version: 0.6.0 - letters outside ASCII in the case mask ("Über" / "über")
-// Version: 0.5.0 - "a/b" and "a_b" get directories of their own; the escapes;
-//                  MigrateBodyCache from both earlier layouts
-// Version: 0.4.0 - case twins get body directories of their own (CacheDirectoryOf);
-//                  MigrateBodyCache
-// Version: 0.3.0 - a folder's bodies go without its case twin's
-// Version: 0.2.0 - a server's inbox listed as "Inbox" is stored as INBOX
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

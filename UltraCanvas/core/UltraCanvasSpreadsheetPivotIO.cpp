@@ -25,8 +25,6 @@
 // workbook - leaves the pivot with its cells as the file has them and the
 // reason in SpreadsheetPivotTable::unsupportedReason.
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetPivot.h"

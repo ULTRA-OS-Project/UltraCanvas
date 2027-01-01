@@ -6,11 +6,6 @@
 //
 // Build: produces libultranet_webdav.{so,dylib,dll}.
 // Entry point: UltraNet_PluginInit (v2; core functions via the host table).
-// Version: 0.1.3 - every entry point is guarded (UltraNetPluginGuard.h): an
-//                  exception becomes a PluginError result or an invalid
-//                  handle, never ends the process
-// Version: 0.1.2
-// Last Modified: 2026-07-05
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include <UltraNet/UltraNetCore.h>

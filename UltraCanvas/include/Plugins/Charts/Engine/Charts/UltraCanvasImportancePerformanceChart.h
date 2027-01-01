@@ -16,8 +16,6 @@
 // Design: Docs/UltraCanvas/UltraCanvasImportancePerformanceChartProposal.md
 // Guide:  Docs/UltraCanvas/UltraCanvasImportancePerformanceChart.md
 //
-// Version: 1.0.0
-// Last Modified: 2026-10-24
 // Author: UltraCanvas Framework
 #pragma once
 

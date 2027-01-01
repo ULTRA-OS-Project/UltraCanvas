@@ -2,8 +2,6 @@
 // Working with an AI assistant: is Claude Code installed, what to ask it
 // first, and the checklist for the no-local-compiler workflow of
 // Docs/GettingStarted-Cloud.md.
-// Version: 0.2.0 - every assistant: detection, install and guidance notes
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

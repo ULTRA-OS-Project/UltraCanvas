@@ -36,15 +36,6 @@
 // The directory is a UTF-8 path on every platform (UltraCanvasPathUtf8.h): a
 // profile folder named in Thai or Cyrillic opens the same as an ASCII one.
 //
-// Version: 0.6.0 - Holds: whether an account has a secret, without opening the
-//                  file (and deriving its key) every time it is asked
-// Version: 0.5.0 - UseWithPassphrase: Use() for a vault behind a Primary Password
-// Version: 0.4.0 - ChangePassphrase, NeedsPassphrase, ForgetDeviceKey: a Primary Password
-// Version: 0.3.0 - several vaults in one process, from any thread: one lock,
-//                  the store's owner remembered, a vault re-opens its own file
-//                  before every access
-// Version: 0.2.0 - GetLastUnlockStatus / DescribeUnlockStatus: why the vault
-//                  stayed closed; UTF-8 paths throughout
 // Previous: 0.1.0 - moved here from UltraMail's CredentialVault 0.6.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once

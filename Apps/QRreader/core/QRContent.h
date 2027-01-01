@@ -12,7 +12,6 @@
 // is text to read and copy.
 //
 // No window and no network: Tests/QRreaderTests.cpp runs it as it is.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

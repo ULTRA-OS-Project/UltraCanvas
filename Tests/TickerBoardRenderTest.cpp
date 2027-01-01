@@ -6,8 +6,6 @@
 //
 // There is no application here, so no timer runs and the board rests at
 // offset 0: the first item's label starts at the left edge.
-// Version: 1.0.0
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasTickerBoard.h"

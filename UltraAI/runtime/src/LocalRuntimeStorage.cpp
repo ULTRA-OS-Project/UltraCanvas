@@ -1,12 +1,6 @@
 // UltraAI/runtime/src/LocalRuntimeStorage.cpp
 // The runtime's folders and files, hashing (UltraCrypt), unpacking
 // (VirtualFS), and the processes it starts and stops.
-// Version: 0.2.2 - an engine another process started and that has ended is dead, not "alive"
-//                  until that process collects it
-// Version: 0.2.1 - catalogues/ and file-facts.json
-// Version: 0.2.0 - VerifyDocumentSignature
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraAI Module
 
 #include "LocalRuntimeInternal.h"

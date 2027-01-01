@@ -23,8 +23,6 @@
 // (ULTRACANVAS_LAUNCH_SCREEN), with the time: a program of someone else's
 // passes its environment on to what it starts much later, and an old monitor
 // is not meant for that.
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 

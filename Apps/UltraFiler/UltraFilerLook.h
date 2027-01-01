@@ -11,8 +11,6 @@
 //   const FilerLook look = Look();
 //   row->SetBackgroundColor(look.ground);
 //
-// Version: 1.1.0 - statusQuiet, the status line's quieter grey per theme
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework
 #pragma once
 

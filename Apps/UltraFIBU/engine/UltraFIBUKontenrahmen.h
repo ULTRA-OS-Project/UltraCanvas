@@ -12,7 +12,6 @@
 // so this stays linkable without the UI). Columns are addressed *by name* from
 // the header line, so adding a column to a data file never shifts the meaning
 // of the others.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

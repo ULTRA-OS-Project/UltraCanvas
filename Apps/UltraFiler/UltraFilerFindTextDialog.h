@@ -3,7 +3,6 @@
 // files of the shown folder and its sub folders: the text, which files to
 // read (a file-name pattern such as "*.cpp; *.h") and whether the case of
 // letters has to match. Also the pattern helpers the search worker uses.
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -11,11 +11,6 @@
 // --yes. One UltraCleaner window per user: a second start brings the running
 // one forward and quits (UltraCanvasSingleInstance.h); the headless modes do
 // not take part.
-// Version: 0.3.0 - --registry / --fix / --registry-restore: the Windows
-//                  registry cleaner, headless
-// Version: 0.2.0 - one UltraCleaner per user: a second start brings the first
-//                  one's window forward instead of opening another copy
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ui/UltraCleanerWindow.h"
 

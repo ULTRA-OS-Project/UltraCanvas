@@ -14,16 +14,6 @@
 // Both are self-rendered (no child widgets) and follow the standard element
 // conventions.
 //
-// Version: 1.1.0 - ChipStyle::RowHeight, CornerRadiusFor: a chip is as tall as its text needs, so it grows with
-//                  the desktop's font size and text scale; `height` is the least
-// Version: 1.1.0 - ChipStyle::FromTheme, TagInputStyle::FromTheme, ApplyTheme: the chip and the tag input follow
-//                  the theme; a SetStyle by hand stops the following
-// Version: 1.0.3 - CreateTagInput: no height given, the field starts as tall as
-//                  one row of chips (OneRowHeight), so it does not grow on the
-//                  first frame
-// Version: 1.0.2 - TagInput: autoHeight grows the field inside a layout
-// Version: 1.0.1
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -65,7 +55,7 @@ namespace UltraCanvas {
         Color closeHoverBg      = Color(0, 0, 0, 30);
 
         float height        = 28.0f;     // the least: a chip is as tall as its text needs (RowHeight)
-        float cornerRadius  = 14.0f;     // pill; set < height/2 for rounded-rect
+        float cornerRadius  = 14.0f;     // own corners: a pill; < height/2 is a rounded rectangle
         float paddingH      = 10.0f;
         float iconSize      = 18.0f;
         float closeSize     = 16.0f;
@@ -184,7 +174,7 @@ namespace UltraCanvas {
         ChipStyle chipStyle;
 
         float borderWidth   = 1.0f;
-        float cornerRadius  = 4.0f;
+        float cornerRadius  = ThemeRadius::Control;   // or a number of pixels
         float padding       = 6.0f;
         float chipSpacing   = 6.0f;
         float rowSpacing    = 6.0f;

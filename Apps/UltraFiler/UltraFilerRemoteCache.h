@@ -20,12 +20,6 @@
 // to start a record of its own. Anything that does not parse drops the
 // listing it belongs to, not the file: a cache is an optimisation, and a bad
 // line in it is a reason to ask the server again, never a reason to fail.
-// Version: 1.4.0 - kRemoteListingFreshFor, RemoteListingOutdated: a listing
-//                  older than two minutes is asked for again when opened
-// Version: 1.3.0 - StaleRemotePreviewPartials: a partial preview copy is kept a day,
-//                  256 MB of them at most
-// Version: 1.2.0 - kRemoteRateLimitMaxWaitSeconds
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #pragma once
 

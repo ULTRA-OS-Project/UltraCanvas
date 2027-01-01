@@ -2,9 +2,6 @@
 // Implementation of the ten per-capability service dialogs. Each one
 // builds its own input form (headed by the shared provider picker) and
 // runs the selected — or default-routed — UltraAI provider on "Run".
-// Version: 0.2.1 - the service names (the dialogs' titles and headers) go through Tr
-// Version: 0.2.0
-// Last Modified: 2026-12-14
 
 #include "UltraAIDialogs.h"
 #include "UltraLocalisation/UltraLocalisation.h"

@@ -21,9 +21,6 @@
 // The first look at a device opens a session and waits for its catalog. On an
 // iPhone that needs the phone unlocked and "Trust This Computer" accepted;
 // until then the session does not open, and the error says so.
-// Version: 1.0.1 - the messages go through Tr (UltraLocalisation)
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPortableDevices.h"

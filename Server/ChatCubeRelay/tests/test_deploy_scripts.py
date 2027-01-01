@@ -4,8 +4,6 @@
 # without a copy of the database, and a relay that is really running is
 # updated, moved to PostgreSQL and put back - with a stand-in for systemd
 # alone (the ones on a server: conftest.py).
-# Version: 0.2.0
-# Last Modified: 2026-12-31
 # Author: UltraCanvas Framework / ULTRA OS
 import json
 import os

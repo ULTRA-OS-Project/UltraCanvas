@@ -5,11 +5,6 @@
 // automations and the network. Nothing here touches
 // real hardware. The full application on the same module is SmartHome
 // Center (Apps/SmartHomeCenter).
-// Version: 1.2.0 - the shared page look (UltraCanvasDemoPageKit): the panel in
-//                  a card that fills the page area, title and description sized
-//                  to their text
-// Version: 1.1.0 - the panel's own toolbar picks the view
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 // The module's headers first: the demo's own pull in X11, whose `None`

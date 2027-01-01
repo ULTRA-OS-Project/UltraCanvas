@@ -12,8 +12,6 @@
 // staged the same way, and its AVIF export no longer crashes libvips.
 // (Which extension a save dialog gives the name is FileDialogTest's.)
 // No display needed.
-// Version: 1.0.0
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"

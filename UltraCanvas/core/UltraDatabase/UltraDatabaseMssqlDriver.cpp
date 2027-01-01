@@ -34,9 +34,6 @@
 //
 // Built only when the build found ODBC (ULTRADATABASE_HAS_MSSQL); without it
 // the driver is not registered, and a "sqlserver" connection says so.
-// Version: 0.2.1 - a failed call with only 01000 records reports them (unixODBC's "Can't open lib")
-// Version: 0.2.0 - row locks: UltraDb_RowLockSuffix is " FOR UPDATE", turned into table hints
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDatabase/UltraDatabaseCore.h"

@@ -9,9 +9,6 @@
 // bulk, but a message whose links lie about where they go is called a scam
 // even if the address book knows the sender — an address book entry is not
 // evidence that *this* message is genuinely from them.
-// Version: 0.2.0 - SenderIdentity::findings: a contact's mail is not called spam for
-//                  what only counts from strangers (FindingOnlyFromStrangers)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

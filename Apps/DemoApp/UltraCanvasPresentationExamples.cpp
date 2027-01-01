@@ -11,9 +11,6 @@
 // deck, each file read by its own reader.
 // A shape's text is not edited here: that is the host's in-place editor
 // (UltraOffice's presentation tab).
-// Version: 1.0.2 - the note: the sample .ppt's shapes are whole (LibreOffice's own shapes)
-// Version: 1.0.1 - the note: the .ppt's chart is drawn; its damaged shapes said as they are
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

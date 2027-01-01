@@ -10,15 +10,6 @@
 // asked of Windows by the poster's process, which the broker saw on the
 // connection - and nothing is written under HKEY_CURRENT_USER, where a
 // packaged program's writes stay in the package anyway.
-// Version: 0.3.2 - the application's icon registered is its own (appIcon), not the picture of the
-//                 first notification - ChatCube's took the portrait of the first person to write
-// Version: 0.3.1 - the apartment is left only on the thread that entered it
-// Version: 0.3.0 - from an MSIX package: under the poster's package
-//                 AppUserModelID, nothing registered
-// Version: 0.2.0 - the activations carry the notification's id and launch
-//                 (UltraCanvasNotificationActivation.h), for the application's
-//                 own activator; the ID is listed for the uninstaller
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #ifndef WIN32_LEAN_AND_MEAN

@@ -1,7 +1,5 @@
 // Tests/UltraMail/test_workers.cpp
 // The counted threads: the program's end waits for them, but not for ever.
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

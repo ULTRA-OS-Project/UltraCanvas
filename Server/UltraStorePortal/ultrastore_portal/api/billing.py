@@ -14,9 +14,6 @@ Purchase.cpp; the catalog's payment_url is the store's root):
 
 A provider's address answers as long as that provider's settings are there,
 whichever one the store sells through: a subscription goes on where it began.
-
-Version: 0.2.0 - the reports of any provider (billing/providers/): Stripe's
-Version: 0.1.0
 """
 
 from __future__ import annotations

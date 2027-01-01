@@ -1,8 +1,5 @@
 // core/UltraCanvasCaret.cpp
 // Application-wide text caret: blinking and painting for the focused widget
-// Version: 1.1.0 - Composite with an offset: the caret of a popup shown in its own window
-// Version: 1.0.0
-// Last Modified: 2026-11-09
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCaret.h"

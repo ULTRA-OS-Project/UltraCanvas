@@ -6,8 +6,6 @@
 // Free of UI dependencies - results are value-space numbers the content maps
 // through its axes and the projection, so they unit test without a window.
 //
-// Version: 1.0.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 #pragma once
 

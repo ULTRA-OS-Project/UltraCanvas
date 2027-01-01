@@ -3,7 +3,6 @@
 // campaign and product brought, the commissions), the payouts with their
 // statements, and the affiliates brought in.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "AffiliateWindow.h"
 

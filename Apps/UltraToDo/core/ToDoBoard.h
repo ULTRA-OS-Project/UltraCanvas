@@ -9,7 +9,6 @@
 // The desktop knows the board among the windows by its title, kBoardTitle -
 // the window's carries the version too - with the count of overdue tasks
 // in front ("(2) UltraToDo").
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -6,8 +6,6 @@
 // pipeline can be unit tested without a window. The rendering elements
 // (UltraCanvasContourChart, UltraCanvasContourSurface3D) build on top of this.
 //
-// Version: 1.0.0
-// Last Modified: 2026-07-29
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -16,11 +16,6 @@
 //                       the document on one line.
 // A cell is CellText (engine/DbAdminFormat.h): NULL is not an empty string, a
 // blob says how big it is. Its tooltip is the longer text.
-// Version: 0.5.0 - DocumentModel
-// Version: 0.4.0 - RoutineModel
-// Version: 0.3.0 - staged new rows shown after the rows read
-// Version: 0.2.0 - LogModel, SearchHitModel
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

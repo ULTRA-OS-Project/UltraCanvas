@@ -1,6 +1,5 @@
 // UltraCanvas/core/UltraCanvasAppSettings.cpp
 // See include/UltraCanvasAppSettings.h.
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #include "UltraCanvasAppSettings.h"
 

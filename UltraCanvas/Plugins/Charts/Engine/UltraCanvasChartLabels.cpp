@@ -1,8 +1,5 @@
 // Plugins/Charts/Engine/UltraCanvasChartLabels.cpp
 // Chart label policy, broker and solved plan
-// Version: 1.1.0 - pinned labels (ChartLabelRequest::pinned)
-// Version: 1.0.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/UltraCanvasChartLabels.h"

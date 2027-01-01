@@ -1,10 +1,5 @@
 // core/UltraCanvasEBookViewer.cpp
 // eBook reading widget: engine chapters → HTML::ElementBuilder → CSSLayout.
-// Version: 2.3.1 - zoom to width counts the scrollbar the content really has
-// Version: 2.3.0 - the open contents button in the theme's accent
-// Version: 2.2.2 - Prev, Next and Theme show flat icons, not "◀" "▶" "☾"
-// Version: 2.2.1 - the system font size (pt) is converted to the builder's CSS px
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasEBookViewer.h"

@@ -1,69 +1,12 @@
 // UltraCanvasTextInput.cpp
 // Advanced text input component with validation, formatting, and feedback systems
-// Version: 1.17.1 - a key with Super, Ctrl or Alt held types nothing (Super+Space typed a space)
-// Version: 1.17.0 - spell checking (UltraCanvasTextInput_SpellCheck.cpp): its marks, the
-//                  completed word, the menu and its key, an undone correction
-// Version: 1.16.0 - GetTextPositionBounds
-// Version: 1.15.0 - SetCompletionHint, SetTextMarks, onRightClick
-// Version: 1.14.0 - a right press opens the edit menu (HandleEditMenuPress) and no longer acts as a
-//                  click; a finger's press on the selection keeps it, its tremor selects nothing
-// Version: 1.13.0 - IAccessibleText (AccessibleText): the text, caret, selection and character
-//                  boxes in characters; AnnounceAccessibility from UpdateScrollOffset tells the
-//                  bridges of a text change, then of the caret or selection moving
-// Version: 1.12.0 - the text and the placeholder are shaped once and kept
-// Version: 1.11.1 - OnEvent's switch says the events it ignores (default; -Wswitch)
-// Version: 1.11.0 - SetClearButtonText: a clear button with a word on it;
-//                  SetInputType(Search) shows the clear button
-// Version: 1.10.0 - TextInputStyle::FromTheme
-// Version: 1.9.0
-// Last Modified: 2026-12-31
-// V1.9.0: An input method's composition is drawn in the line at the caret,
-//   underlined, with the caret inside it; the scroll keeps that caret in view.
-//   Composing over a selection replaces the selection; committed text, an
-//   empty composition or losing the focus ends it. The composition never
-//   enters the text, the change callbacks or the undo stack.
-// V1.8.1: The caret and the selection cover the glyphs' last row. The line
-//   box was GetTextLineHeight("H") tall - whole pixels, the fraction cut off -
-//   so it ended up to a pixel above the descenders and the bottoms of
-//   parentheses; it is the font's line height in fractional pixels now
-//   (GetLineBoxHeight), and the caret covers every pixel row the box touches.
-// V1.8.0: A double-click selects the word under the pointer (all of a password
-//   field) and is taken, as a release over the field is: neither climbs to the
-//   elements around the input.
-// V1.7.0: The field describes itself to screen readers: its placeholder names
-//   it, its text is its value (never in password mode) and can be replaced.
-// V1.6.0: One key press is one undo step: typed characters, Space, typing over
-//   a selection, Backspace/Delete on a selection and a paste each saved two or
-//   three states, and a key press the length limit refused saved one with no
-//   change. Losing the focus validates (validateOnBlur was never read), so a
-//   required field tabbed through shows its error. SetInputType replaces the
-//   rules the previous type added instead of stacking them; SetFormatter fills
-//   an empty placeholder and keeps one the caller set (it did the reverse).
-//   A new input type also drops the formatter (and its placeholder) the old
-//   one chose. Backspace/Delete of one character validate like every other
-//   edit and report the change once; on a selection they reported it twice,
-//   and at the start or end of the field they reported a change that was
-//   not one. Email, Phone, Numeric, Range and Pattern accept an empty field.
-// V1.5.1: SetFontSize / SetStyle re-clamp the scroll, invalidate the layout
-//   and redraw (FontChanged), as the Label and Button font setters do.
-// V1.5.0: Every byte offset the field keeps is now a character boundary. Caret
-//   movement, Backspace and Delete step a whole character, hit testing snaps to
-//   one, the password mask draws one '*' per character, the length limit counts
-//   characters, and text arriving from outside is repaired to valid UTF-8 -
-//   typing "Fröhling" used to leave half an "ö" in the buffer, which the text
-//   renderer rejects as invalid UTF-8.
-// V1.4.0: Password fields gained an optional in-field reveal ("eye") button that
-//   flips the mask off, plus SetPasswordRevealed() so an external
-//   "Show password" control can drive the same state.
-// V1.3.3: Typed UTF-8 input is inserted instead of dropped — the printable
-//   filter on event.text kept only ASCII 32..126, so any multi-byte character
-//   (umlauts, accents, CJK, ...) typed into a text field vanished.
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasCaret.h"
 #include "UltraCanvasClipboard.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasEditMenu.h"
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasUtilsUtf8.h"
@@ -618,15 +561,18 @@ namespace UltraCanvas {
         Rect2Di bounds = GetLocalBounds();
 
         // Draw background and frame. The frame shows the state: the lighter
-        // disabled border, the focus colour while the field has the keyboard
-        // (as the dropdown, spinner, pickers and chip do - it used to stay
-        // in the normal colour, so a focused field looked like any other),
-        // else the normal border. Validation draws its own coloured border
-        // over this one (RenderValidationFeedback).
-        const Color frameColor = IsDisabled() ? style.disabledBorderColor
-                               : IsFocused()  ? style.focusBorderColor
-                                              : style.borderColor;
-        ctx->DrawFilledRectangle(bounds, backgroundColor, style.borderWidth, frameColor);
+        // disabled border, the focus line while the field has the keyboard,
+        // else the normal border. A field without a border has none to show
+        // the focus with: the element it sits in draws it. Validation draws
+        // its own coloured border over this one (RenderValidationFeedback).
+        ControlFrame frame;
+        frame.face = backgroundColor;
+        frame.border = IsDisabled() ? style.disabledBorderColor : style.borderColor;
+        frame.borderWidth = static_cast<float>(style.borderWidth);
+        frame.radius = static_cast<float>(style.borderRadius);
+        frame.focused = IsFocused() && !IsDisabled() && style.borderWidth > 0;
+        frame.focusColor = style.focusBorderColor;
+        DrawControlFrame(ctx, bounds, frame);
 
         // Get text area (excluding padding)
         Rect2Dd textArea = GetTextArea();
@@ -1196,10 +1142,11 @@ namespace UltraCanvas {
                 return;
         }
 
-        // Draw validation border
-        ctx->SetStrokePaint(feedbackColor);
-        ctx->SetStrokeWidth(2.0f);
-        ctx->DrawRectangle(bounds);
+        // The validation border, as wide as the focus line and along the
+        // same corners. A valid field in the border's own colour has nothing
+        // to say: the focus line under it would be painted over.
+        if (lastValidationResult.state != ValidationState::Valid || (!IsFocused() && feedbackColor != style.borderColor))
+            DrawFocusLine(ctx, bounds, feedbackColor, static_cast<float>(style.borderRadius));
 
         // Draw validation icon (simplified) — element-local coordinates (the ctx is
         // already translated to our origin, so use bounds, not finalBounds.x/y).

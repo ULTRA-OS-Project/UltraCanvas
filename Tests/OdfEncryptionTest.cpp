@@ -16,9 +16,6 @@
 //   * a byte changed past the checksummed kilobyte (damaged), Blowfish
 //     refused by name, an Argon2id cost past the limit refused, missing
 //     parameters damaged.
-// Version: 1.1.0 - ODF 1.4: the whole package, AES-GCM, Argon2id (odf14-encrypted.*)
-// Version: 1.0.0
-// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"

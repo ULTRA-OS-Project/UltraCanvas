@@ -1,6 +1,5 @@
 // Apps/AnchorPoint/cli/main.cpp
 // AnchorPoint CLI - headless send/receive for testing the M1 transfer core.
-// Version: 0.1.0
 // Author: AnchorPoint
 //
 // Usage:

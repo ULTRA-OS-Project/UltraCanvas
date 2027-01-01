@@ -4,7 +4,6 @@
 // syncs, a cache reset), its wording, and - on Linux, on a private bus with
 // no D-Bus session, so nothing reaches a real screen - the notification
 // FeedPublisher::Notify posts and the click that comes back.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

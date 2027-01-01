@@ -4,7 +4,6 @@
 // menus - one editor for both; this header keeps the old name compiling. Its
 // onApply / onSave now carry a CommandLayoutSet, whose `menus` is the
 // MenuLayoutSet they carried before.
-// Version: 2.0.0 - an alias of UltraCanvasCommandConfigWidget
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -6,8 +6,6 @@
 // plan and the clipping discipline come from UltraCanvasChartEngineElement.
 // The data lives in the unit-tested ParallelAxisModel.
 //
-// Version: 1.0.0
-// Last Modified: 2026-08-01
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -2,14 +2,10 @@
 // The interactive curve editor element. The curve model it edits lives in
 // core/UltraCanvasToneCurve.cpp.
 // See include/UltraCanvasCurveEditor.h for the API and the interaction rules.
-// Version: 1.1.0 - SetHistograms (UltraCanvasHistogramModel)
-// Version: 1.0.1 - a press of a button other than left or right leaves the
-//                  focus where it is and goes on to the elements around
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCurveEditor.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasApplication.h"
 #include <algorithm>
 #include <cmath>
@@ -174,9 +170,12 @@ void UltraCanvasCurveEditor::Render(IRenderContext* ctx, const Rect2Df& dirtyRec
     DrawCurve(ctx, plot);
     DrawPoints(ctx, plot);
 
-    ctx->SetStrokePaint(IsFocused() ? style.focusColor : style.borderColor);
-    ctx->SetStrokeWidth(1.0);
-    ctx->DrawRectangle(bounds);
+    ControlFrame frame;
+    frame.border = style.borderColor;
+    frame.radius = 0.0f;   // the plot fills it to the corners
+    frame.focused = IsFocused();
+    frame.focusColor = style.focusColor;
+    DrawControlFrame(ctx, Rect2Dd(bounds.x, bounds.y, bounds.width, bounds.height), frame);
 
     ctx->PopState();
 }

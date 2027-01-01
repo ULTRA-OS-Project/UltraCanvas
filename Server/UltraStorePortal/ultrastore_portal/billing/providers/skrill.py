@@ -24,11 +24,6 @@ network in a test.
 
 Carried over from the earlier payment service (Server/UltraStorePay,
 skrill.py 0.2.0; removed 2026-12-04); like there, it is written to Skrill's guides and first meets Skrill itself in a sandbox run.
-
-Version: 0.3.0 - one of several providers (SkrillProvider, `read`); a Skrill
-                 that does not answer is an error the caller can show
-Version: 0.2.0 - send money (the affiliates' payouts through Skrill)
-Version: 0.1.0
 """
 
 from __future__ import annotations

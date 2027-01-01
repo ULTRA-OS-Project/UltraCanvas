@@ -12,8 +12,6 @@
 // Only what fontconfig itself allocated is left out. A context, a layout or a
 // font a reader forgets is Pango's, cairo's or the framework's memory, and is
 // still reported.
-// Version: 1.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 extern "C" const char* __lsan_default_suppressions();

@@ -10,8 +10,6 @@
 // SVG, ... keep cubic paths) and opened again, and a plain polygon read from
 // any file can be rounded too. Header-only, so the test reaches it without
 // the window.
-// Version: 1.0.0 - RoundedPolygonPath, ReadPolygonPath, CornerShapeOf, MaxCornerRadius, CornerTangents
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 #pragma once
 

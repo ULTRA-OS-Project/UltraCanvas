@@ -1,8 +1,6 @@
 // core/UltraCanvasToolPanelStack.cpp
 // The column of tool panels, its order, context panels, the rail and its
 // flyouts (UltraCanvasToolPanelStack.h).
-// Version: 1.0.0
-// Last Modified: 2026-11-27
 // Author: UltraCanvas Framework
 #include "UltraCanvasToolPanelStack.h"
 #include "UltraCanvasApplication.h"
@@ -198,7 +196,7 @@ namespace UltraCanvas {
             shadow.color = stack->GetStyle().flyoutShadowColor;
             shadow.blur = 14;
             shadow.offset = Point2Di(0, 3);
-            shadow.cornerRadius = stack->GetStyle().cornerRadius;
+            shadow.cornerRadius = ThemeCorners(stack->GetStyle().cornerRadius);
             return shadow;
         }
 
@@ -328,7 +326,6 @@ namespace UltraCanvas {
         if (!panel.railButton) return;
         const ButtonVariant variant = selected ? ButtonVariant::Selected : ButtonVariant::Ghost;
         ButtonStyle base = panel.railButton->GetStyle();
-        base.cornerRadius = 5.0f;
         base.borderWidth = 0.0f;
         base.useIconAsMask = true;
         panel.railButton->SetThemeVariant(variant);
@@ -1133,7 +1130,8 @@ namespace UltraCanvas {
         // The panel being dragged, veiled: it is leaving its place.
         const Rect2Df b = dragged->box->GetBounds();
         ctx->SetFillPaint(style.draggedPanelVeil);
-        ctx->FillRoundedRectangle(Rect2Dd(b.x, b.y - scroll, b.width, b.height), style.cornerRadius);
+        ctx->FillRoundedRectangle(Rect2Dd(b.x, b.y - scroll, b.width, b.height),
+                                  ThemeCorners(style.cornerRadius, b.width, b.height));
         // The line where it goes, with a dot at each end.
         const float y = DropIndicatorY();
         if (y < 0.0f) return;

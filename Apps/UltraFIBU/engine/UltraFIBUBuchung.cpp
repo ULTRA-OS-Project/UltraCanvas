@@ -1,6 +1,5 @@
 // Apps/UltraFIBU/engine/UltraFIBUBuchung.cpp
 // Enumeration text, the canonical form of a posting, and the chain step.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUBuchung.h"
 

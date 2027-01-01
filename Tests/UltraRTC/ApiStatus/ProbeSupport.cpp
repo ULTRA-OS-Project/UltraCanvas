@@ -1,8 +1,6 @@
 // Tests/UltraRTC/ApiStatus/ProbeSupport.cpp
 // UltraRtcApiStatus: the peer pairs the probes share, and the tone and the
 // pictures they send through them.
-// Version: 0.1.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraRtcApiStatus.h"

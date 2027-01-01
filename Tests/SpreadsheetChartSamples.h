@@ -5,8 +5,6 @@
 // there instead), a column of words where a series holds words (a Sankey
 // diagram's targets), numbers in the rest. Shared by the spreadsheet chart
 // tests.
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #pragma once
 

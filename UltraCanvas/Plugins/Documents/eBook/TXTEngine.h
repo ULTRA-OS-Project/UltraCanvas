@@ -2,8 +2,6 @@
 // Plain-text engine: blank-line separated paragraphs become simple HTML,
 // form feeds (\f) split chapters. The simplest IEBookEngine implementation
 // and the reference for writing new engines.
-// Version: 1.0.0
-// Last Modified: 2026-07-02
 // Author: UltraCanvas Framework
 #pragma once
 

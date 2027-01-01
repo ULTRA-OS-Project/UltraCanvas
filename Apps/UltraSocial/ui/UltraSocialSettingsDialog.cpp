@@ -1,11 +1,4 @@
 // Apps/UltraSocial/ui/UltraSocialSettingsDialog.cpp
-// Version: 0.4.0 - every text goes through Tr
-// Version: 0.3.0 - a dark look: the headings, the captions, the fields and
-//                  the hint box take their colours from the look in force,
-//                  and again when Theme is changed here
-// Version: 0.2.0 - Display > Theme: System, Light or Dark for UltraSocial alone
-// Version: 0.1.0 - sign-in settings set as standard, editable here
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialSettingsDialog.h"
 #include "UltraSocialTheme.h"

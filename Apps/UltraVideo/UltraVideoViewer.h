@@ -6,13 +6,6 @@
 // end, the large timecode readout over the project length, the volume.
 // Playback itself is the window's: it moves the playhead and the viewer
 // shows what the engine renders for it.
-// Version: 0.3.0 - FrameSurface::PictureRect and onDoubleClick; GetSurface / GetPanel: a title
-//                  typed on the frame lies over the picture
-// Version: 0.2.2 - SetProjectSize
-// Version: 0.2.1 - SetFit
-// Version: 0.2.0 - DraftPlay returns bool
-// Version: 0.1.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 #pragma once
 

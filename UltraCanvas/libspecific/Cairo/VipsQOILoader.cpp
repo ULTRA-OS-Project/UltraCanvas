@@ -2,9 +2,6 @@
 // libvips foreign loader and saver for QOI (Quite OK Image) format -
 // Implementation. Both go through the bundled codec (qoi.cpp), so a .qoi
 // file is read and written without ImageMagick.
-// Version: 1.1.0 - qoisave: the saver, registered for ".qoi"
-// Version: 1.0.0
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework
 
 #include <vips/vips.h>

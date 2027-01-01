@@ -47,8 +47,6 @@
 // Call from the UI thread: making the font available in this program
 // changes the text stack's global state, as RegisterFontFile does.
 //
-// Version: 1.0.0 - install, uninstall and list the user's own fonts
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -3,11 +3,6 @@
 // the texts per language, the pictures, the releases with their packages.
 // The form edits a draft; Save writes it whole (AdminDatabase::PutComponent,
 // which reads it back the way the store does before storing it).
-// Version: 0.1.4 - the form's lengths in the design's unit (AdminTheme.h 0.5.0, Px)
-// Version: 0.1.3 - the description's text area at the theme's body size (AdminTheme.h 0.4.0)
-// Version: 0.1.2 - the editors inside the form take the look in force (a dark look)
-// Version: 0.1.1 - categories from the store's fixed list only (UltraStore::StoreCategories)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "AdminWindow.h"
 

@@ -1,8 +1,6 @@
 // OS/Linux/UltraCanvasLinuxHostAppearanceWatch.cpp
 // The config folders the desktops write their look to, watched
 // (UltraCanvasLinuxHostAppearanceWatch.h).
-// Version: 1.0.0
-// Last Modified: 2026-11-06
 // Author: UltraCanvas Framework
 #include "UltraCanvasLinuxHostAppearanceWatch.h"
 #include "UltraCanvasLinuxDesktop.h"

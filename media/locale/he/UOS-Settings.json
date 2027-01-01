@@ -184,7 +184,7 @@
   "Screens": "מסכים",
   "Screens and layout": "מסכים ופריסה",
   "Scrollbars": "פסי גלילה",
-  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners shape the scrollbars' ends for now; buttons and fields keep theirs.": "פסי גלילה שמוצגים רק בהצבעה מופיעים כשהמצביע נמצא מעל תצוגה ובזמן שהיא נגללת; \"מערכת\" פועלת כמו המחשב הזה. לעת עתה הפינות קובעות את צורת הקצוות של פסי הגלילה; לחצנים ושדות שומרים על הפינות שלהם.",
+  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners are those of buttons, fields, lists and menus, and of the scrollbars' ends.": "פסי גלילה שמוצגים רק בהצבעה מופיעים כשהמצביע נמצא מעל תצוגה ובזמן שהיא נגללת; \"מערכת\" פועלת כמו המחשב הזה. הפינות חלות על לחצנים, שדות, רשימות ותפריטים, ועל הקצוות של פסי הגלילה.",
   "Search first, then choose the place here": "יש לחפש תחילה, ואז לבחור כאן את המיקום",
   "Searching...": "מחפש...",
   "Second battery warning": "אזהרת סוללה שנייה",

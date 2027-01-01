@@ -15,10 +15,6 @@
 // JAVA_TOOL_OPTIONS in the daemon's environment, after what that variable
 // already holds, so the setting wins over a proxy named there. See
 // DaemonProxy below.
-// Version: 0.2.0 - DaemonProxy: the shared proxy setting as the Java options signal-cli reads;
-//                  Start takes variables for the child's environment; JvmTookOptions, SignalCliTakesProxy
-// Version: 0.1.0
-// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 #pragma once
 

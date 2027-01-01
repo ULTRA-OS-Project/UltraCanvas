@@ -4,8 +4,6 @@
 // this handshake (RFC 6455 4.2.2 - the hash is the protocol's, not a choice,
 // and nothing is protected by it). Internal; not part of the public surface,
 // and not a digest to use for anything else.
-// Version: 1.0.0
-// Last Modified: 2026-11-20
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

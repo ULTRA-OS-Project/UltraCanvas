@@ -10,7 +10,6 @@
 //
 // A picture is kept as it was copied when it is a PNG, a JPEG, a GIF or a
 // WebP, and written as PNG otherwise.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -8,9 +8,6 @@
 // With ULTRACANVAS_SCREENSHOT_DIR set, each case is also written there as a
 // PNG for a person to look at.
 //
-// Version: 1.1.0 - All (four channels), SetCompact (the plot alone), SetClipEndPeaks
-// Version: 1.0.0
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasHistogramChart.h"

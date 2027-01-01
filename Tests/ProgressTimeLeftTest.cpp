@@ -14,8 +14,6 @@
 //     after the first 5 % the estimate is never more than 50 % off the time
 //     that was really left, and never shows hours.
 // Headless.
-// Version: 1.0.0
-// Last Modified: 2026-11-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasProgressDialog.h"

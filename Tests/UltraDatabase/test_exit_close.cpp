@@ -7,7 +7,6 @@
 // (ChatCube, on every quit). Its own program: the fault is in the exit.
 // ctest runs it with glibc's strict heap checks, which turn the write into
 // an abort; a clean exit with status 0 is the pass.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDatabase/UltraDatabaseConnection.h"
 

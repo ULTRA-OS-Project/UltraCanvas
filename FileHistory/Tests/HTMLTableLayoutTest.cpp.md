@@ -1,0 +1,23 @@
+# Tests/HTMLTableLayoutTest.cpp
+
+- **1.19.0** (2026-10-10) a cell ignores min-height / max-height (Stripe's spacer cells); an inline element's line-height sets its line's height
+- **1.18.0** LinkedIn's mail: a height-only <img> takes the picture's shape, width and height keep theirs when shrunk, the picture is stretched only into the author's shape; a width="50%" cell's row fits its content; height="100%" in a cell without a height is auto
+- **1.17.0** the hovered link is reported (onLinkHovered)
+- **1.16.0** merged with main's 1.2.0-1.3.0
+- **1.15.0** letter-spacing
+- **1.14.0** mail tables: placement, unstretched cell children, overflow, line-height, cell margins, cell percentage heights
+- **1.13.0** percentage heights on blocks; content-box percentage width
+- **1.12.0** percentage min / max sizes; border-box percentage max-width
+- **1.11.0** <img> min / max sizes keep the picture's shape; max-width in %
+- **1.10.0** min-width, min-height, max-height
+- **1.9.0** width / height of a block are its content's (box-sizing)
+- **1.8.0** per-side inline image borders, collapsed table borders, mitred corners
+- **1.7.0** vertical-align on a shared image line
+- **1.6.0** images in a block without text share a line
+- **1.5.0** <img> border, background, padding, margins, border-radius
+- **1.4.0** object-fit, object-position
+- **1.3.0** background-repeat
+- **1.2.0** background-position
+- **1.2.0** display:block cells stack (mail columns on a narrow screen); align=center places a max-width block; a px width is the content box unless box-sizing: border-box; floats
+- **1.3.0** content flows around floats; clear; a table without a width is shrink-to-fit; a list marker starts the item's first block; vertical-align: top on side-by-side boxes
+- **1.1.0** background pictures, margin: auto, @media width

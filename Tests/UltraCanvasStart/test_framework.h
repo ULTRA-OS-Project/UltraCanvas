@@ -1,7 +1,6 @@
 // Tests/UltraCanvasStart/test_framework.h
 // Tiny zero-dependency test framework for the UltraCanvasStart engine suite,
 // matching the one the UltraCleaner suite uses.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

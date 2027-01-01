@@ -1,6 +1,4 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterDemo.cpp
-// Version: 0.3.0 - the demo home in the reader's language: its devices, rooms, scenes and automations
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SmartHomeCenterDemo.h"
 

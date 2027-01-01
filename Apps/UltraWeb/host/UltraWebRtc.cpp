@@ -1,9 +1,6 @@
 // Apps/UltraWeb/host/UltraWebRtc.cpp
 // An app's peer connections: the rules (UltraWebRtc.h). The UltraRTC service
 // is in UltraWebNetworkRtc.cpp, so the browser runtime builds the rules alone.
-// Version: 0.2.0 - VideoConfig
-// Version: 0.1.0
-// Last Modified: 2026-11-12
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebRtc.h"

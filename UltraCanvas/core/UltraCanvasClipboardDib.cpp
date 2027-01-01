@@ -1,7 +1,5 @@
 // core/UltraCanvasClipboardDib.cpp
 // Device-independent bitmaps (CF_DIB / CF_DIBV5) to and from PNG.
-// Version: 1.0.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasClipboardDib.h"

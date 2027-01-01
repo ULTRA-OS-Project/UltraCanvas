@@ -1,7 +1,5 @@
 // core/UltraCanvasVideoTile.cpp
 // A live picture fed frame by frame from any thread
-// Version: 0.1.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVideoTile.h"

@@ -29,13 +29,6 @@
 // offered, and served through libcurl, only where the libcurl loaded has
 // RTMP; a URL without credentials support beyond what its query carries.
 //
-// Version: 0.2.0 - an RTMP client of its own for rtmp://, through the proxy
-//                  setting; libcurl only for the other schemes where it has RTMP
-// Version: 0.1.2 - every entry point is guarded (UltraNetPluginGuard.h): an
-//                  exception becomes a PluginError result or an invalid
-//                  handle, never ends the process
-// Version: 0.1.1
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include <UltraNet/UltraNetCore.h>

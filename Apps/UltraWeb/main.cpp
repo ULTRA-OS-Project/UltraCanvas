@@ -11,9 +11,6 @@
 //                               title, address, charset, warnings and text
 //   UltraWeb --version | --help
 //
-// Version: 0.3.0 - web pages; --page
-// Version: 0.2.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "host/UltraWebCookies.h"

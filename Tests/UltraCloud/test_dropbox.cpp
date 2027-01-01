@@ -1,7 +1,6 @@
 // Tests/UltraCloud/test_dropbox.cpp
 // Dropbox provider against a fake HTTP function: paths, paged listing, the
 // upload arg header, share links incl. the "already exists" fallback.
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "test_request_body.h"

@@ -31,10 +31,7 @@
      confirmation link again, a new password, signing in) asks, when it is sent, whether
      this network has to solve a puzzle first (accounts/shield.py), solves it
      (shield.js) and sends the form with the solution. Mostly there is none,
-     and the form goes as it would without the script.
-
-   Version: 0.5.0 - the account's doors: the puzzle solved before the form goes
-   Version: 0.4.0 - the detail view of the pictures, the gallery */
+     and the form goes as it would without the script. */
 (function () {
   "use strict";
 

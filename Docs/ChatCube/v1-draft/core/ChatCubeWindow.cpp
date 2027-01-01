@@ -1,8 +1,6 @@
 // ChatCube/core/ChatCubeWindow.cpp
 // Main ChatCube application window implementation.
 // Uses UltraCanvas layout managers exclusively — no manual coordinates.
-// Version: 1.0.0
-// Last Modified: 2026-04-13
 // Author: UltraCanvas Framework
 
 #include "ChatCubeWindow.h"

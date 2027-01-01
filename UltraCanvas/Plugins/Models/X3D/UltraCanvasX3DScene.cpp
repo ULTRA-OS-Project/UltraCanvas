@@ -30,8 +30,6 @@
 // through double and back is both slower and lossy, and nothing here needs
 // their value.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-11
 // Author: UltraCanvas Framework
 
 #include "Models/X3D/UltraCanvasX3DScene.h"

@@ -24,8 +24,6 @@ The pass is a JWT signed with the key of the identity tokens (RS256, GET
 The account vouches for whichever ID its owner names - the relay takes a pass
 only from that ID's own device, lets one account stand for one ID at a time,
 and counts the codes by `sub`. Nothing is kept here.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

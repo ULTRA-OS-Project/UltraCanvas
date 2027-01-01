@@ -3,14 +3,6 @@
 // one per AI capability. Clicking an icon opens a modal dialog
 // driven by the matching in-process mock adapter — no network or
 // external models required.
-// Version: 0.1.7 - --pool-background: sharing without a window, while UltraAI is closed
-// Version: 0.1.6 - Ultra AI Pool: sharing goes on where it was; --settings pool, pool-map
-// Version: 0.1.5 - --settings colibri
-// Version: 0.1.4 - --agents opens the Agents dialog at start
-// Version: 0.1.3 - one UltraAI per user: a second start brings the running
-//                  dashboard forward instead of opening another copy
-// Version: 0.1.2
-// Last Modified: 2026-12-26
 // Author: UltraAI Module
 
 #include "UltraAIDashboard.h"

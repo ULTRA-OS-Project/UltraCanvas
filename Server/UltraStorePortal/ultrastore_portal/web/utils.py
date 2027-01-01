@@ -1,7 +1,4 @@
 """Small things the pages share.
-
-Version: 0.2.0 - the operator's pages hold to the role (operator_required(to=...), may, refuse_role)
-Version: 0.1.0
 """
 
 from __future__ import annotations

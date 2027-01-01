@@ -9,8 +9,6 @@
 // handshake ends: UltraNet calls onOpen on the connecting thread before its
 // receiver starts, and the router recognises the socket that thread is
 // connecting - so no message can arrive for a handle it has not seen.
-// Version: 0.1.0
-// Last Modified: 2026-11-11
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebSocket.h"

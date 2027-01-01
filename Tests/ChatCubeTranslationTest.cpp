@@ -13,9 +13,6 @@
 // Languages would come from an address where nobody listens, into a folder of
 // the test's own. With ULTRAAI_TEST_MARIAN_MODELS naming a folder with real
 // models a message is translated too. Opens no window.
-// Version: 1.0.1 - English is always here, with nothing to download
-// Version: 1.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "ChatCubeTranslation.h"

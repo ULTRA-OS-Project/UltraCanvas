@@ -40,12 +40,6 @@
 // The same questions bring a device that was away for longer than the relay
 // keeps a message what it missed (CATCHING UP, below): a round of its own,
 // begun by the device itself.
-// Version: 0.3.0 - who is given how much: what was written before a device was linked is given unasked only by
-//                  the main device, to one it linked a moment ago - else the owner is asked first
-//                  (MayGiveHistory, AnswerHistoryAsk, HandleHistoryWait; "history-wait")
-// Version: 0.2.0 - a large file's message says where the file is stored
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -56,8 +50,10 @@
 #include "UltraIM/UltraIMCore.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <set>
+#include <thread>
 #include <utility>
 
 namespace UltraIMDirect {
@@ -153,6 +149,9 @@ void DirectProvider::RequestHistory(UltraIMHistoryScope scope, UltraIMResultCall
                                            "This ChatCube ID is on no other device that could give its chats"));
     const int64_t since =
         scope == UltraIMHistoryScope::Recent ? std::max<int64_t>(1, NowMs() - timings_.historyRecentMs) : 0;
+    // (As one step: an answer that is just being taken in writes down where
+    // the round it was asked for stands before this, or not at all.)
+    std::unique_lock<std::mutex> place(historyPlaceMutex_);
     const bool begun = !store_.GetSetting(K(round, kScope)).empty();
     const int64_t was = Number(store_.GetSetting(K(round, kSince)));
     if (!begun) {
@@ -175,6 +174,7 @@ void DirectProvider::RequestHistory(UltraIMHistoryScope scope, UltraIMResultCall
         // allowed everything was shown only the chats of what it asked for.)
         store_.SetSetting(K(round, kListed), std::string());
     } else if (begun && store_.GetSetting(K(round, kFinished)) == "1") {
+        place.unlock();
         return finish(UltraIMResult::Ok());         // it is all here
     }
     // (What is on its way is not made less: asked for the last days while
@@ -182,8 +182,10 @@ void DirectProvider::RequestHistory(UltraIMHistoryScope scope, UltraIMResultCall
     store_.SetSetting(K(round, kScope), Number(store_.GetSetting(K(round, kSince))) == 0 ? "all" : "recent");
     store_.SetSetting(K(round, kFinished), std::string());
     // Asked by the owner, now: under a new word - a no that was said to an
-    // earlier one on another device does not hold for this.
+    // earlier one on another device does not hold for this, and an answer to
+    // what was asked before does not say how far this has got.
     store_.SetSetting(K(round, kWord), UltraIM_NewClientMessageId());
+    place.unlock();
     {
         std::lock_guard<std::mutex> lock(historyMutex_);
         historyRefusedBy_.clear();
@@ -261,6 +263,7 @@ void DirectProvider::TellHistory(const std::string& conversationId) {
 void DirectProvider::BeginCatchUp(int64_t since) {
     if (!identity_.IsKnown() || !store_.IsOpen() || GetOwnDevices().devices.size() < 2) return;
     const std::string round = kCatchUp;
+    std::unique_lock<std::mutex> place(historyPlaceMutex_);
     // (Away again before the last time was made up for: from the earlier of the two.)
     const int64_t was = Number(store_.GetSetting(K(round, kSince)));
     if (!store_.GetSetting(K(round, kScope)).empty() && was > 0) since = std::min(since, was);
@@ -276,6 +279,7 @@ void DirectProvider::BeginCatchUp(int64_t since) {
     store_.SetSetting(K(round, kCount), "0");
     store_.SetSetting(K(round, kSince), std::to_string(std::max<int64_t>(1, since)));
     store_.SetSetting(K(round, kScope), "since");
+    place.unlock();
     historyWanted_ = 1;
     TellHistory();
     Wake();
@@ -399,6 +403,26 @@ void DirectProvider::TendHistory(int64_t nowMs) {
     SetHistoryWaiting(false);
     if (timings_.historyPauseMs > 0 && nowMs - historyAnsweredMs_ < timings_.historyPauseMs) return;
     const std::string address = DeviceAddress(identity_.userId, source);
+    {
+        std::lock_guard<std::mutex> lock(historyMutex_);
+        // An answer is just being taken in: where its chat goes on is not
+        // written down yet. Asked now, the same page would come twice - and
+        // the second, which does not get on, would end the chat there, with
+        // everything before it missing. The answer wakes this again.
+        if (historyTaking_) return;
+        if (!historyAsk_.id.empty()) {
+            // Its answer is on its way - or was lost, and it is asked again.
+            if (historyAsk_.address == address && historyAsk_.round == round &&
+                nowMs - historyAsk_.sentMs < timings_.historyAskMs)
+                return;
+            historyAsk_ = HistoryAsk();
+        }
+        // (Asked again, a device that asks its owner: when it does not
+        // answer either, not before the next time.)
+        const auto waits = historyWaitsOn_.find(source);
+        if (waits != historyWaitsOn_.end()) waits->second = nowMs;
+    }
+    // (From here on no answer is taken in until the next question is out.)
     const std::string from = store_.GetSetting(K(round, kFrom));
     if (from != source) {
         // Another device than before. It lists its chats in its own order,
@@ -417,25 +441,12 @@ void DirectProvider::TendHistory(int64_t nowMs) {
         store_.SetSetting(K(round, kFrom), source);
         TellHistory();
     }
-    {
-        std::lock_guard<std::mutex> lock(historyMutex_);
-        if (!historyAsk_.id.empty()) {
-            // Its answer is on its way - or was lost, and it is asked again.
-            if (historyAsk_.address == address && historyAsk_.round == round &&
-                nowMs - historyAsk_.sentMs < timings_.historyAskMs)
-                return;
-            historyAsk_ = HistoryAsk();
-        }
-        // (Asked again, a device that asks its owner: when it does not
-        // answer either, not before the next time.)
-        const auto waits = historyWaitsOn_.find(source);
-        if (waits != historyWaitsOn_.end()) waits->second = nowMs;
-    }
     // What to ask for next: the list of chats first, then each chat on it.
     HistoryAsk ask;
     ask.id = UltraIM_NewClientMessageId();
     ask.round = round;
     ask.address = address;
+    ask.word = word;
     ask.sentMs = nowMs;
     JSONValue request = JSONValue::MakeObject();
     request.Set("type", JSONValue("history-request"));
@@ -450,6 +461,8 @@ void DirectProvider::TendHistory(int64_t nowMs) {
         if (next >= chats.size()) {
             // Every chat is done: all that was asked for is here - said of
             // what the owner asked for; what was missed is simply there.
+            std::unique_lock<std::mutex> place(historyPlaceMutex_);
+            if (store_.GetSetting(K(round, kWord)) != word) return;     // (more is wanted, just now)
             if (round == kAsked) {
                 store_.SetSetting(K(round, kFinished), "1");
             } else {
@@ -457,6 +470,7 @@ void DirectProvider::TendHistory(int64_t nowMs) {
                 store_.SetSetting(K(round, kChats), std::string());
                 store_.SetSetting(K(round, kScope), std::string());
             }
+            place.unlock();
             historyWanted_ = -1;        // (the other round, if there is one)
             TellHistory();
             Wake();
@@ -465,7 +479,8 @@ void DirectProvider::TendHistory(int64_t nowMs) {
         ask.what = "messages";
         ask.chat = chats[next];
         request.Set("chat", JSONValue(ask.chat));
-        request.Set("before", JSONValue(Number(store_.GetSetting(AtKey(round, ask.chat)))));
+        ask.before = Number(store_.GetSetting(AtKey(round, ask.chat)));
+        request.Set("before", JSONValue(ask.before));
         request.Set("since", JSONValue(Number(store_.GetSetting(K(round, kSince)))));
         request.Set("limit", JSONValue(static_cast<int64_t>(timings_.historyPage)));
     }
@@ -473,7 +488,7 @@ void DirectProvider::TendHistory(int64_t nowMs) {
     // How far back this round reaches, its word, and that an answer which
     // says "not now" is understood (HandleHistoryWait).
     request.Set("since", JSONValue(Number(store_.GetSetting(K(round, kSince)))));
-    request.Set("ask", JSONValue(store_.GetSetting(K(round, kWord))));
+    request.Set("ask", JSONValue(word));
     request.Set("waits", JSONValue(true));
     {
         std::lock_guard<std::mutex> lock(historyMutex_);
@@ -517,11 +532,33 @@ void DirectProvider::HandleHistoryAnswer(const Envelope& envelope, const JSONVal
             return;
         asked = historyAsk_;
         historyAsk_ = HistoryAsk();
+        historyTaking_ = true;              // (no next question before this is written down: TendHistory)
         historyWaitsOn_.clear();            // (it gives: nobody's word is waited for)
         historyApprovalFrom_.clear();
     }
+    struct Taken {
+        DirectProvider& provider;
+        bool next = false;
+        ~Taken() {
+            {
+                std::lock_guard<std::mutex> lock(provider.historyMutex_);
+                provider.historyTaking_ = false;
+            }
+            if (next) provider.Wake();      // the next question at once
+        }
+    } taken{*this};
+    if (timings_.historyTakeMs > 0) {
+        // (Tests: the disk is slow, and something else wakes the worker meanwhile.)
+        Wake();
+        std::this_thread::sleep_for(std::chrono::milliseconds(timings_.historyTakeMs));
+    }
     const std::string& round = asked.round;
     const int64_t next = body["next"].GetInteger(0);
+    // Where the round stands is written down for what was asked, and only
+    // while that is what is wanted (historyPlaceMutex_). Everything may be
+    // wanted since, and this be the answer to the last days: a chat that has
+    // no more of those has more of everything. It is asked again, then.
+    const auto stillAsked = [&]() { return store_.GetSetting(K(round, kWord)) == asked.word; };
     if (asked.what == "chats") {
         std::vector<std::string> chats = ChatsOf(store_.GetSetting(K(round, kChats)));
         for (const auto& item : body["chats"].GetElements()) {
@@ -545,10 +582,13 @@ void DirectProvider::HandleHistoryAnswer(const Envelope& envelope, const JSONVal
             }
             chats.push_back(chat.conversationId);
         }
-        store_.SetSetting(K(round, kChats), ChatsText(chats));
-        // The list goes on after what was asked for, or it is whole.
-        const int64_t on = HistoryListGoesOn(Number(store_.GetSetting(K(round, kListed))), next);
-        store_.SetSetting(K(round, kListed), on > 0 ? std::to_string(on) : std::string("done"));
+        std::lock_guard<std::mutex> place(historyPlaceMutex_);
+        if (stillAsked()) {
+            store_.SetSetting(K(round, kChats), ChatsText(chats));
+            // The list goes on after what was asked for, or it is whole.
+            const int64_t on = HistoryListGoesOn(Number(store_.GetSetting(K(round, kListed))), next);
+            store_.SetSetting(K(round, kListed), on > 0 ? std::to_string(on) : std::string("done"));
+        }
     } else {
         if (body["chat"].GetString() != asked.chat) return;
         std::vector<HistoryRecord> records;
@@ -564,14 +604,18 @@ void DirectProvider::HandleHistoryAnswer(const Envelope& envelope, const JSONVal
         }
         const int added = store_.ImportHistory(asked.chat, records);
         // The chat goes on before where this page ended - or it is done.
-        const int64_t on = HistoryGoesOn(Number(store_.GetSetting(AtKey(round, asked.chat))), next);
-        if (on > 0) {
+        const int64_t on = HistoryGoesOn(asked.before, next);
+        std::unique_lock<std::mutex> place(historyPlaceMutex_);
+        if (!stillAsked()) {
+            // (Its messages are kept - they are wanted either way.)
+        } else if (on > 0) {
             store_.SetSetting(AtKey(round, asked.chat), std::to_string(on));
         } else {
             const std::vector<std::string> chats = ChatsOf(store_.GetSetting(K(round, kChats)));
             const size_t done = static_cast<size_t>(std::max<int64_t>(0, Number(store_.GetSetting(K(round, kNext)))));
             if (done < chats.size() && chats[done] == asked.chat) store_.SetSetting(K(round, kNext), std::to_string(done + 1));
         }
+        place.unlock();
         if (added > 0) {
             store_.SetSetting(K(round, kCount), std::to_string(Number(store_.GetSetting(K(round, kCount))) + added));
             UltraIMConversation now;
@@ -587,7 +631,7 @@ void DirectProvider::HandleHistoryAnswer(const Envelope& envelope, const JSONVal
     }
     historyAnsweredMs_ = NowMs();
     TellHistory();
-    Wake();                 // the next question at once
+    taken.next = true;
 }
 
 // ============================================================================

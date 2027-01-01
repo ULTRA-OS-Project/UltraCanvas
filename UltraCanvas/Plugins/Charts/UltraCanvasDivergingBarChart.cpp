@@ -1,7 +1,5 @@
 // UltraCanvasDivergingBarChart.cpp
 // Diverging bar chart component for multi-valued categorical data (population pyramid, likert scales, etc.)
-// Version: 1.1.0
-// Last Modified: 2025-09-23
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasDivergingBarChart.h"
 #include "Plugins/Charts/UltraCanvasChartNumber.h"

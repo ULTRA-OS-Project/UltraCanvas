@@ -1,7 +1,5 @@
 // Plugins/UltraIM/xmpp/XmppModule.cpp
 // The module's entry point: ultraim_xmpp.so registers the XMPP provider.
-// Version: 0.1.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework
 #include "XmppProvider.h"
 

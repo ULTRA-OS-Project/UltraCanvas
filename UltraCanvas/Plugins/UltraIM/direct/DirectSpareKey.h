@@ -28,8 +28,6 @@
 // A cost beyond what a copy of ours ever has is refused unread, so that a
 // forged copy cannot make a device work for an hour.
 //
-// Version: 0.1.0
-// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 #pragma once
 

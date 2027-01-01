@@ -5,7 +5,6 @@
 // image stack the rest of UltraCanvas draws with - the same font selection,
 // the same shaping, the same scaling filters - rather than a second one
 // written for printing.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "IODeviceManager/UltraCanvasIODevicePrinterRasterTarget.h"

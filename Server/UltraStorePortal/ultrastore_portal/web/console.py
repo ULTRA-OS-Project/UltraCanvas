@@ -9,14 +9,6 @@ X-Requested-With: XMLHttpRequest). Such a request is answered with JSON:
 draw again, {"ok": false, "error" | "errors": {field: [...]}} what was wrong.
 The same address sent by a browser without the script answers with a
 redirect and a message, as every other form here does.
-
-Version: 0.9.0 - Sales shows the tax and the payouts; a payout's statement;
-                 the owner says where the share is paid
-Version: 0.7.0 - Sales shows each payment's split and the publisher's share
-Version: 0.3.0 - pictures uploaded where they are chosen and packages added,
-                 edited and removed without leaving the page; no release
-                 before the listing has what a review needs
-Version: 0.1.0
 """
 
 from __future__ import annotations

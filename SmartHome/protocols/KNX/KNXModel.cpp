@@ -1,7 +1,5 @@
 // KNXModel.cpp
 // Which group addresses make up which device, and what each one does.
-// Version: 1.0.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "KNXProtocol.h"

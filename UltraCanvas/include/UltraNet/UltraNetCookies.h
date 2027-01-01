@@ -1,7 +1,6 @@
 // include/UltraNet/UltraNetCookies.h
 // Session API — persistent cookies + connection reuse + default headers.
 // Backed by libcurl's CURLSH share interface plus the cookie engine.
-// Version: 0.2.0 (Stage 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

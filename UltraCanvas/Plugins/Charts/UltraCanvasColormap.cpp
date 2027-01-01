@@ -1,7 +1,5 @@
 // Plugins/Charts/UltraCanvasColormap.cpp
 // Colour-map utilities for heatmap-style charts (UI-free).
-// Version: 1.0.0
-// Last Modified: 2026-06-18
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasColormap.h"
 #include <algorithm>

@@ -262,6 +262,15 @@ Later, found by CI runs of pull requests:
   which is negative for a text that short (an uncaught `std::length_error`).
   The function is the core's: encoded e-mail subjects and messengers' data go
   through it too. `corpus/odg/picture-cut-short.fodg` is that case.
+- **ODG: an arc of 1e14 degrees** in a custom shape's path was more quarter
+  turns than an `int` holds (undefined), and one of 1e10 degrees filled the
+  memory with curves. `BoundedSweep` draws once round and what is left over
+  (`arc-sweep-past-int-from-ci.fodg`, found by the run on `main`, and
+  `arc-sweep-of-many-turns.fodg`); one of 1e308 degrees, infinite in radians,
+  is left out (`arc-sweep-past-double.fodg`). Reading the reader for other
+  numbers that became an `int` unchecked turned up the tiles of a picture
+  fill and the lines of a hatch (`picture-fill-tiny-tiles.fodg`,
+  `hatch-past-double.fodg`).
 
 The third round - archives, the stream decompressors, EMF+ on its own, and
 the Xara record reader made safe by construction:

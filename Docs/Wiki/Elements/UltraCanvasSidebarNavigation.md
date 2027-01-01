@@ -149,7 +149,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `iconSize` | `float iconSize = 18.0f` |  |
 | `iconGap` | `float iconGap = 10.0f` |  |
 | `iconsAsMask` | `bool iconsAsMask = false` | Icons drawn as a mask in the item's text colour, not as pictures: for a set of black line icons, which would not show on a dark look |
-| `cornerRadius` | `float cornerRadius = 6.0f` |  |
+| `cornerRadius` | `float cornerRadius = ThemeRadius::Mark` | of a row's highlight, or a number of pixels |
 | `indicatorWidth` | `float indicatorWidth = 3.0f` |  |
 | `badgeHeight` | `float badgeHeight = 18.0f` |  |
 | `badgeMinWidth` | `float badgeMinWidth = 18.0f` |  |

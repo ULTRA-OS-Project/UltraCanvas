@@ -7,8 +7,6 @@
 // sentence (set fill of sun to "red"); Classic puts what goes to one object
 // into a tell block. What a syntax has no words for - i++ inside an
 // expression, in Natural - is refused with the line.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 

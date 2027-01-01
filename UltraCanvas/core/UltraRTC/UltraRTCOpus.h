@@ -1,7 +1,5 @@
 // core/UltraRTC/UltraRTCOpus.h
 // UltraRTC - the Opus codec for call audio (internal; libopus, linked privately)
-// Version: 0.1.0
-// Last Modified: 2026-10-21
 // Author: UltraCanvas Framework
 #pragma once
 

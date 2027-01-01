@@ -1,8 +1,5 @@
 // Plugins/Models/STL/UltraCanvasSTLElement.cpp
 // Implementation of the STL viewer element (GL viewer + non-GL fallback)
-// Version: 1.1.0 - Android: OpenGL ES 3 headers and GLSL ES 3.00 shaders
-// Version: 1.0.0
-// Last Modified: 2026-10-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSTLElement.h"

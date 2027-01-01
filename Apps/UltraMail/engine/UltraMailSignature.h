@@ -8,7 +8,6 @@
 //     which makes the message a formatted one: a plain-text draft becomes a
 //     rich document first, its "> " quotes turned into quote levels.
 // Pure logic, no UI.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -1,7 +1,5 @@
 // core/UltraCanvasStrokePreview.cpp
 // A sample of a line as it will be drawn. See the header.
-// Version: 1.0.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasStrokePreview.h"

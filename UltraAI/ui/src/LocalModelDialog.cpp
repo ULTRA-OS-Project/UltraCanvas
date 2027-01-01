@@ -1,9 +1,5 @@
 // UltraAI/ui/src/LocalModelDialog.cpp
 // The "Get a local model" dialog (UltraAILocalModelDialog.h).
-// Version: 0.2.1 - a speech-to-text model's title
-// Version: 0.2.0 - in the module's UI library, for every application
-// Version: 0.1.0
-// Last Modified: 2026-11-10
 // Author: UltraAI Module
 
 #include "UltraAILocalRuntime.h"

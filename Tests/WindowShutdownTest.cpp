@@ -35,11 +35,6 @@
 // X11 only (it asks the X server about windows the framework has dropped);
 // runs headless under Xvfb. Skips - rather than fails - without a display,
 // unless ULTRACANVAS_TEST_DISPLAY_REQUIRED says a display was to be there.
-// Version: 1.1.0 - the elements forget the window before it releases them: one destroyed with it
-//                  finds no window on its way out, one kept alive elsewhere names none, nor does
-//                  a kept date picker's calendar, which is not among its children
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

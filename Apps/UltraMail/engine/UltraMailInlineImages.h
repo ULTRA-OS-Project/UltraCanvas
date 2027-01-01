@@ -7,7 +7,6 @@
 //     and from where the message was read (a tracking pixel is exactly
 //     that), so the reading pane asks first.
 // Headless: parsing only; the reading pane does the fetching and the asking.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

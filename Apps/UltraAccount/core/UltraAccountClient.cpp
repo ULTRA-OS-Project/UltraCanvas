@@ -1,6 +1,4 @@
 // Apps/UltraAccount/core/UltraAccountClient.cpp
-// Version: 0.2.0 - the UltraStore portal's account (UltraAccountClient.h)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraAccountClient.h"
 

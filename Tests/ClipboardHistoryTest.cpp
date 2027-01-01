@@ -13,8 +13,6 @@
 //
 // Runs headless: a fake backend stands in for the platform clipboard, playing
 // both this process and "another program owns the clipboard".
-// Version: 1.0.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasClipboard.h"

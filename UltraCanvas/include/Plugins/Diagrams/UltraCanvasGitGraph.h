@@ -10,8 +10,6 @@
 //
 // Namespace: UltraCanvas
 // Base class: UltraCanvasUIElement
-// Version: 1.0.0
-// Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 
 #pragma once

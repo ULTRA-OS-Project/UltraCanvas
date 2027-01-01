@@ -5,7 +5,6 @@
 // record types (MX / TXT / SRV / NS / CNAME / SOA) the platform's DNS library
 // (libresolv, dnsapi). A lookup can name the servers it asks, for that call
 // only (UltraNetDnsOptions::servers).
-// Version: 0.3.3 - a worker pool for threaded lookups; UltraNet_DnsReverseNameToAddress
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

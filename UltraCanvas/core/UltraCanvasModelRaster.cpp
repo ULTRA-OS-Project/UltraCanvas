@@ -8,10 +8,6 @@
 // posed still (perspective, matching the GL viewer exactly) differ in nothing
 // but their camera.
 //
-// Version: 2.1.0 - RenderMeshFramed; the viewer's camera is a type of its own (PoseCamera)
-// Version: 2.0.1 - its error messages, which the Import 3D model dialog shows, through Tr
-// Version: 2.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasModelRaster.h"

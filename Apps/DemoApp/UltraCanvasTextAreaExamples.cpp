@@ -1,10 +1,5 @@
 // Apps/DemoApp/UltraCanvasTextAreaExamples.cpp
 // Implementation of all component example creators
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                  editor, the editors as wide as the page, the controls in a
-//                  card, buttons sized to their text
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

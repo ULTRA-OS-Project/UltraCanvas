@@ -9,13 +9,6 @@
 // variants (Neutral / Primary / Success / Warning / Danger / Info). The badge
 // auto-sizes to its content and, when anchored, follows its anchor.
 //
-// Version: 1.4.0 - a one-character text is centred on its ink: a "+" sat 1.5 px low and right in a round badge
-// Version: 1.3.0 - SetGrowInward: an anchored pill wider than it is tall grows
-//                 away from its corner, so "100" stays inside a bar's edge
-// Version: 1.2.0 - BadgeStyle::FromTheme, ApplyTheme: the badge follows the theme (BadgeStyle::primaryColor is the
-//                  Primary fill); a SetStyle by hand stops the following
-// Version: 1.1.0 - BadgeStyle::cornerRadius: pill (default) or rounded box.
-// Last Modified: 2026-11-14
 // Author: UltraCanvas Framework
 #pragma once
 

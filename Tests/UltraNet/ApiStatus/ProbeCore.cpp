@@ -2,7 +2,6 @@
 // Probes for UltraNet/UltraNetCore.h — lifecycle, configuration, version and
 // backend reporting, proxy helpers, cancellation/stats, transfer callbacks.
 // Probe order follows the header.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ApiStatus.h"

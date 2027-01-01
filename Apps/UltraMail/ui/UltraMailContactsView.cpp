@@ -1,22 +1,4 @@
 // Apps/UltraMail/ui/UltraMailContactsView.cpp
-// Version: 0.9.1 - the filter ignores capitals in every script; an accent may be left out
-// Version: 0.9.0 - every text goes through Tr; captions as wide as their widest word
-// Version: 0.8.0 - the list, the sidebar's rows and the avatars follow a change of the look
-// Version: 0.7.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
-// Version: 0.6.0 - Services' menu: "Remove no-reply contacts…" (what the
-//                  collector filed for no-reply senders, one per message for
-//                  some services)
-// Version: 0.5.1 - Add contact, Add group and the editor's Save carry icons
-// Version: 0.5.0 - Other's menu: "Remove collected contacts…" (the
-//                  strangers the old collector added); a deleted contact's addresses are forgotten (not collected
-//                  again); EditContact edits the address it is opened for (a
-//                  recipient suggestion, a message's sender), not always
-//                  the primary one
-// Version: 0.4.0 - groups of the user's own, a filter, and the contact list
-//                  as a virtualised UltraCanvasListView with a delete icon per
-//                  row; section changes restyle the sidebar instead of
-//                  rebuilding it under the click that asked for it.
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailContactsView.h"
 
@@ -304,7 +286,7 @@ std::shared_ptr<UltraCanvasContainer> ContactsView::Build() {
     d->binIcon  = NormalizePath(GetResourcesDir() + "media/icons/delete.svg");
     delegate_ = d;
     list_->SetDelegate(delegate_);
-    Theme::SetFrame(list_, 1.0f, Theme::CardBorder, 8.0f);
+    Theme::SetFrame(list_, 1.0f, Theme::CardBorder, ThemeRadius::Surface);
 
     list_->onItemDoubleClicked = [this](int row) {
         if (row >= 0 && row < static_cast<int>(shown_.size()))

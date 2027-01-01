@@ -16,8 +16,6 @@
 // A width wider than the field is drawn as wide as the field, and the field
 // says so with a small "+" at its right end. It takes no events and no
 // focus.
-// Version: 1.0.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -8,8 +8,6 @@
 // It is the migration seam — code keeps taking a Mesh3D while readers and
 // writers move over to ModelDocument one format at a time.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 #pragma once
 

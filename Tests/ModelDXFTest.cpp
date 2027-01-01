@@ -11,8 +11,6 @@
 // argv[1] is the 3D .dxf, argv[2] the .3ds of the same model, argv[3] a 2D
 // drawing .dxf. Each is optional.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 
 #include "Models/DXF/UltraCanvasDXFModelConverter.h"

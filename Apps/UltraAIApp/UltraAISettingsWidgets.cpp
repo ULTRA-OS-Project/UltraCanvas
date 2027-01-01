@@ -1,9 +1,5 @@
 // Apps/UltraAIApp/UltraAISettingsWidgets.cpp
 // The settings pages' shared parts (UltraAISettingsWidgets.h).
-// Version: 0.2.1 - FrameWithRule
-// Version: 0.2.0 - the theme's roles, followed on a theme change (FollowKitLook)
-// Version: 0.1.0
-// Last Modified: 2026-12-13
 // Author: UltraAI Module
 
 #include "UltraAISettingsWidgets.h"
@@ -143,7 +139,6 @@ std::shared_ptr<UltraCanvasButton> MakeButton(const std::string& id,
                                               std::function<void()> onClick) {
     auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, width, 28, label);
     b->SetFontSize(kTextFontSize);
-    b->SetCornerRadius(4.0f);
     ApplyButtonLook(*b);
     FollowKitLook(b, [](UltraCanvasUIElement& e) {
         ApplyButtonLook(static_cast<UltraCanvasButton&>(e));

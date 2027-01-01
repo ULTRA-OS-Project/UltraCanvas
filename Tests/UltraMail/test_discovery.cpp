@@ -2,14 +2,6 @@
 // Account auto-discovery: provider presets, Mozilla-autoconfig XML parsing,
 // username placeholder resolution and server-URL construction. All pure — no
 // network.
-// Version: 0.5.0 - the JMAP discovery step: SRV answers, the well-known
-//                  probe's verdict, the settings it yields
-// Version: 0.4.0 - the JMAP incoming server: its URL, connection, port and
-//                  stored form; a protocol change is another mailbox
-// Version: 0.3.0 - the iCloud setup guide: which addresses offer it, and its
-//                  servers are the preset's
-// Version: 0.2.0 - ServerNameProblem
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

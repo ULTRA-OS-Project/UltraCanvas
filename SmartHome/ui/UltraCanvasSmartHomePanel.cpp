@@ -17,8 +17,6 @@
 // there and applies it in Poll(), on the UI thread, from an application
 // timer: elements are not to be added or removed from another thread.
 //
-// Version: 2.0.1 - the device count is as wide as its text (124 px at least)
-// Version: 2.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSmartHomePanel.h"

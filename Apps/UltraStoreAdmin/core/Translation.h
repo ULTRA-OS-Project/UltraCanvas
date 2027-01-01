@@ -11,7 +11,6 @@
 // The translator is an interface here, so a test hands in a fake and
 // nothing in a test reaches a model; the UltraAI one is built when the
 // UltraAI module is (ULTRASTOREADMIN_HAVE_ULTRAAI).
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

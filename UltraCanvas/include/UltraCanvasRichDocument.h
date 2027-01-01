@@ -6,42 +6,6 @@
 // The model is deliberately UI-free: only std types, no framework headers.
 // FromHTML reads Word's list paragraphs as list items.
 // ConcatenateRunText counts the first run's line break.
-// Version: 1.24.0 - RichTextRun::notBold: a regular word in a paragraph that is bold of its own (a heading)
-// Version: 1.23.1 - RichTabStop::positionPt: from the column's right edge in a right-to-left paragraph
-// Version: 1.23.0 - ParagraphStyleOf: what a paragraph takes from its style where it states nothing;
-//                   a cell's fill is drawn and written whether or not its table's lines are the document's
-// Version: 1.22.0 - RichPageSetup::furnitureSpacingPt: the room between a header or footer and the text
-// Version: 1.21.0 - RichPageSetup and RichTabStop compare (operator==), for the page setup and
-//                   paragraph dialogs' undo steps
-// Version: 1.20.0 - RichChart: every chart of the framework a table can feed (Waterfall, Histogram, Funnel,
-//                   Sankey, Gantt, Heatmap, Ternary ... - RichChart::Kind); RichChartSeries::labels, RichChart::bins
-// Version: 1.19.0 - UCRichDocument::keptParts: package parts written back unchanged (a .docx theme and font table)
-// Version: 1.18.0 - RichShape::ApplyPreset: connectors, double and notched arrows, more stars and polygons,
-//                   snipped and rounded rectangles, callouts, more flowchart shapes
-// Version: 1.17.0 - RichChart: Radar, Bubble and Stock; RichChartSeries::sizes, smooth; RichChart::filled
-// Version: 1.16.0 - UCRichDocument::ChartAsShapes; RichChart's stated axis ranges
-// Version: 1.15.0 - RichChart: a chart's data in its frame (RichTextFrame::chart)
-// Version: 1.14.0 - RichTextRun::lineSpacing: a cell paragraph's own line multiple
-// Version: 1.13.0 - RichDocBlock::tableAutoFit; UCRichDocument::breakAfterSlash
-// Version: 1.12.0 - RichDocBlock::columnBreakBefore; RichTextFrame::nestedTable; RichTableCell::lineHeightPt,
-//                   lineHeightAtLeast, lineSpacing; imageRotationDeg for a picture in the line too
-// Version: 1.11.0 - RichDocumentHTMLOptions::headingId and codeBlock: anchors and highlighted code for a web page
-// Version: 1.10.0 - RichTextRun::imageRotationDeg: a floating picture turned about its centre
-// Version: 1.9.0 - RichTextRun::emptyLineHeightPt; UCRichDocument::letterKerning, fontLineGap, paragraphSpacingInCells
-// Version: 1.8.0 - Pattern fills (RichShape::fillPattern, patternBackColor, PatternBit)
-// Version: 1.7.0 - Gradient fills (RichShape::gradientStops), a drawing's own size
-//                  (RichTextFrame::drawingWidthPt / drawingHeightPt)
-// Version: 1.8.0 - a section's own header and footer (RichSectionSetup::furniture,
-//                  UCRichDocument::sectionFurniture, FurnitureFor, AllFurniture) and its pages' margins
-// Version: 1.7.0 - RichTableRow::heightPt / heightExact: a table row's height as the document sets it
-// Version: 1.6.0 - Drawn shapes (RichShape, RichTextFrame::shapes)
-// Version: 1.5.0 - Text frames (RichTextRun::frameIndex, UCRichDocument::frames)
-//                  and floats placed from the page or its margins
-//                  (floatHorizontalFrom / floatVerticalFrom / floatVerticalAlign)
-// Version: 1.4.0 - RichTextRun::letterSpacingPt: a run's own room between its letters;
-//                  RichStyleCharacter::letterSpacingPt: a character style's
-// Version: 1.3.3
-// Last Modified: 2026-11-27
 // Author: UltraCanvas Framework
 #pragma once
 

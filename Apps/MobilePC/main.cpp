@@ -21,11 +21,6 @@
 //                   working folder of its own
 //   --debug         the framework's diagnostics, to logcat
 //
-// Version: 0.4.0 - --open <id> <file>
-// Version: 0.3.0 - the Vector plug-in registered: ArtCreator opens and saves drawings
-// Version: 0.2.0 - UltraFiler: its catalogue, its teardown after the loop
-// Version: 0.1.0
-// Last Modified: 2026-11-26
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "MobilePCControlPad.h"

@@ -13,9 +13,6 @@
 // The text a reply quotes is neither checked nor corrected: it is someone
 // else's, and often in another language than the answer. Nor is the subject it
 // answers, "Re:" and "Fwd:" included.
-// Version: 0.3.0 - the subject line is checked and corrected too (CheckSubject)
-// Version: 0.2.0 - Correct Spelling as You Type, Replacement List
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

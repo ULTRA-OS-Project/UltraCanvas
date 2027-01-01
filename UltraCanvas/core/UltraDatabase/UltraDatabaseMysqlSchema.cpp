@@ -16,7 +16,6 @@
 //
 // Plain SQL over the connection interface, every name bound, so this file
 // compiles - and stays compiled - in a build without libmariadb.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDatabaseInternal.h"
 

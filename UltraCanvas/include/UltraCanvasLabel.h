@@ -4,42 +4,6 @@
 // MeasureOwnContent (constraint-aware content sizing) and ComputeIntrinsicSizes
 // (constraint-free max/min-content) so the engine can place the label
 // without the widget mutating finalBounds itself.
-// Version: 2.22.0 - what the text measures is kept while its layout is the same (TextMeasures)
-// Version: 2.21.0 - LabelStyle::minFontSize / SetMinFontSize: a single line too wide for its box is drawn
-//                  smaller, down to this size, before it is cut; GetShownFontSize: the size drawn.
-//                  SetSize / SetBounds by hand re-wrap the text
-// Version: 2.20.0 - LabelStyle::insertHyphens / SetInsertHyphens: false, and a word broken across lines
-//                  gets no hyphen the text does not have (a file name under a picture)
-// Version: 2.19.0 - a one-character text, centred both ways, is centred on its ink (a "+", an "x")
-// Version: 2.18.0 - one string is the identifier, as on every element: UltraCanvasLabel(identifier),
-//                  CreateLabel(identifier). It was the text; ("", text) is a label with text and no name
-// Version: 2.17.0 - a font size or family set by hand (SetFontSize, SetFont) survives ApplyTheme: the
-//                  colours follow the theme, the label keeps its size
-// Version: 2.16.0 - FromTheme sets the body size, a heading the heading size; the SetStyle rule and
-//                  the constructor tail of an element that follows by default
-// Version: 2.15.0 - GetNaturalTextWidth: the width the text takes, for placing
-//                  something right after it
-// Version: 2.14.0 - the layout is an UltraCanvasTextLayoutCache: rebuilt when its inputs change, not reset by every setter
-// Version: 2.13.0 - LabelVariant (Body, Muted, Faint, Heading): FromTheme maps the theme's
-//                  ink onto a label's part; SetThemeVariant on the element
-// Version: 2.12.0 - LabelStyle::FromTheme, ApplyTheme
-// Version: 2.11.0 - LabelTextLink::quiet: a link with no tooltip or hover report
-// Version: 2.10.0 - LabelTextBox / SetTextBoxes: backgrounds and borders around
-//                  byte ranges of the text (CSS inline boxes), a piece per line
-// Version: 2.9.0 - selectable text: SetSelectable / SetTextSelection, a drag
-//                 selects, a double-click a word, a triple-click all of it,
-//                 Ctrl+C copies (UltraCanvasTextSelection.h)
-// Version: 2.8.0 - a label to screen readers, named by its text
-// Version: 2.6.0 - onLinkHovered: the link under the pointer (a status line shows
-//                 where it goes)
-// Version: 2.5.0 - NaturalTextWidth: the width the text fits on its lines at
-// Version: 2.4.0 - LabelStyle::lineHeightPx (CSS line-height)
-// Version: 2.3.0 - an inline image's border per side (LabelInlineImageBorder)
-// Version: 2.2.0 - an inline image has a frame: margin, border, padding,
-//                 background, rounded corners (LabelInlineImageFrame)
-// Version: 2.1.0 - an inline image has a fit mode and position (object-fit /
-//                 object-position)
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 

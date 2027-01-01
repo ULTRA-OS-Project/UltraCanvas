@@ -7,7 +7,6 @@
 // with --enable-websockets). When it is missing, UltraNet_WebSocketConnect
 // says so through onError and every probe here reports NOT IMPLEMENTED with
 // that reason rather than pretending the surface is merely unverified.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ApiStatus.h"

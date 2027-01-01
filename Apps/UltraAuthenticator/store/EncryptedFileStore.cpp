@@ -46,9 +46,6 @@
 // seeds through it would scatter plaintext copies across the heap
 // (UltraAuthenticator-Investigation.md §3.2).
 //
-// Version: 0.3.0 - its messages are whole sentences in the person's language
-// Version: 0.2.0 - container version 2: the data key, the password slot, the recovery slot
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EncryptedFileStore.h"
 

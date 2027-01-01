@@ -1,7 +1,4 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterCli.cpp
-// Version: 0.3.0 - its words through Tr; what scripts read (--csv headers, attribute and option names,
-//                  mode values) stays as it is
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SmartHomeCenterCli.h"
 #include "SmartHomeCenterDemo.h"

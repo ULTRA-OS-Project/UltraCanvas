@@ -68,9 +68,6 @@
 // their own fonts, bold or italic words, alignment and spacing - what
 // UltraVideo saves - are drawn by UltraCanvas's text engine as UltraVideo
 // draws them (VideoFXUltraCanvasText.h); built on its own, as plain text.
-// Version: 0.14.0 - titles drawn by UltraCanvas when built with it (VIDEOFX_WITH_ULTRACANVAS_TEXT)
-// Version: 0.13.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 
 #include <VideoFX/VideoFX.h>

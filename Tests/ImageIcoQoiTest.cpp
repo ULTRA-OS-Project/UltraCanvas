@@ -14,8 +14,6 @@
 //   - UCRasterDocument::SaveToFile writes both through them.
 //
 // Headless; needs libvips (reports SKIP without it).
-// Version: 1.0.0
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasImage.h"

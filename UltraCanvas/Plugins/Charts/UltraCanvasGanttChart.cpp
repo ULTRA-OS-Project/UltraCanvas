@@ -2,10 +2,6 @@
 // Gantt chart element: project schedule visualization with a task table,
 // timeline grid, hierarchy, dependencies, milestones, progress tracking,
 // critical path analysis, and a preset-based design/palette system.
-// Version: 1.1.0 - selection, hover and viewport in the theme's accent where the style keeps the stock blue
-// Version: 1.0.1 - a click off the rows (deselect, pan) is the chart's
-// Version: 1.0.0
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasGanttChart.h"

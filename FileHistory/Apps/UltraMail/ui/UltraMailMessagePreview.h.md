@@ -1,0 +1,21 @@
+# Apps/UltraMail/ui/UltraMailMessagePreview.h
+
+- **0.22.0** (2026-12-28) Prefetch: messages near the one being read made ready off the UI thread
+- **0.21.0** a draft kept on this computer (SetDraftStore): shown from the drafts database, with Edit and Delete as its actions
+- **0.20.0** copiedButton_ / copySerial_: the copy button that is green from the last copy
+- **0.19.0** a link of a message the warning strip warns of asks first: "Do you really want to open the link?" with the strip's reasons (LinkNeedsConfirmation, LinkCautionText)
+- **0.18.0** onAddContact (the warning strip's "Add to contacts"); SetContacts shows the message again when its sender joined the address book
+- **0.17.0** SetWarningStrip: the warning strip's kinds (Settings > Display > Email warnings)
+- **0.16.0** signed and encrypted mail: decrypted and its signatures checked off the UI thread (SetSecureKeys), shown as [S/MIME] / [OpenPGP] and [Encrypted] pills that say what was found
+- **0.15.0** "Copy link" in the body's right-click menu over a link
+- **0.14.0** SetAttachmentsRight: the attachments in a column at the right of the body (Settings > Reading > Attachments)
+- **0.13.0** senderMenuItems: a right-click on the sender's name or badge opens the sender's menu
+- **0.12.0** the message's text can be selected and copied: the HTML body (one selection across all of it), the header (subject, from, to, date), and a right-click menu with Copy and Select All over both bodies; a one-time code (a sign-in code, in any language) gets a copy button where it stands, or in a bar above the body
+- **0.11.0** the sender checks as bordered labels in the header: [DMARC] [DKIM] [SPF] (and [S/MIME] / [OpenPGP]), details as tooltips
+- **0.10.0** the sender badge asks for its icon when it has none (SetIconRequester) and shows it on arrival (IconCached)
+- **0.9.0** onBodyMissing / BodyArrived: a message shown before its body was downloaded fetches it now and shows it when it arrives
+- **0.8.0** onComposeTo: a clicked mail address (mailto:) is written to in UltraMail, from the shown message's account
+- **0.7.0** linkTooltips: a link's address as a tooltip (Settings > Display > Links), or only through onLinkHovered
+- **0.6.0** onLinksShown / onLinkHovered (the links of the shown body, and the one under the pointer, for the status line)
+- **0.5.0** Settings: HTML or plain-text view, body text size, and pictures hosted on trusted websites load by themselves.
+- **0.4.0** the sender badge replaces the initial avatar, and a warning strip above the body says why a message looks like a scam.

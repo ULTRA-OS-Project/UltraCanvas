@@ -9,7 +9,6 @@
 // Scanning and cleaning both block on the disk, so both run on a worker
 // thread; results and progress come back through a queue the UI timer
 // drains, which is the same shape UltraSocial uses for its network work.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

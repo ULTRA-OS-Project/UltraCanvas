@@ -1,7 +1,5 @@
 // VirtualFS/include/VirtualFS.h
 // Main public header for VirtualFS module
-// Version: 1.0.0
-// Last Modified: 2026-01-10
 // Author: ULTRA OS Framework
 #pragma once
 

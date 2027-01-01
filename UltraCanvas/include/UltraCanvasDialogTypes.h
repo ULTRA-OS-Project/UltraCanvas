@@ -7,8 +7,6 @@
 // button roles) includes this one, so it does not pull in the whole dialog
 // system - and UltraCanvasModalDialog.h, which includes the Filer for the
 // file dialog's listing, does not include itself back through it.
-// Version: 1.0.0
-// Last Modified: 2026-11-09
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -4,8 +4,6 @@
 // dependencies so the layout core (UltraCanvasGitGraphLayout) can be built and
 // unit-tested without a UI stack.
 //
-// Version: 1.0.0
-// Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 
 #pragma once

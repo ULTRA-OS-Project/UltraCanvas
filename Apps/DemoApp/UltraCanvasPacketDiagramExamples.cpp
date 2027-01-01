@@ -8,10 +8,6 @@
 //
 // Each tab's second description line states what the mouse does there.
 //
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the tabs in a
-//                  card that fills the page area, the info lines sized to their text
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

@@ -2,8 +2,6 @@
 // No-op video backend. Built when ULTRACANVAS_ENABLE_VIDEO is OFF or when no
 // platform backend is available. Sessions open-but-do-nothing so app code can
 // compile and run unchanged; UltraCanvasVideoDevices::IsAvailable() returns false.
-// Version: 0.1.0
-// Last Modified: 2026-06-15
 // Author: UltraCanvas Framework
 
 #include "IVideoBackend.h"

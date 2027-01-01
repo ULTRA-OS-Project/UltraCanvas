@@ -1,9 +1,5 @@
 // Plugins/Charts/Engine/Charts/UltraCanvasHistogramChart.cpp
 // An image histogram on the chart engine.
-// Version: 1.1.0 - HistogramDisplay::All, SetCompact, SetClipEndPeaks; a five-digit count reads "10,000"
-//                  (it read "1,0,000")
-// Version: 1.0.0
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasHistogramChart.h"

@@ -2,7 +2,6 @@
 // The document archive. See the header for why files are copied in rather than
 // pointed at, and why the name is the hash.
 //
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUBelegArchiv.h"
 

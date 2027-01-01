@@ -4,13 +4,6 @@
 // scrolling list of the selected one's contacts. Add with the button, edit by
 // double-clicking a row, delete with the row's bin icon; the row's right-click
 // menu also moves it to another section or group. Backed by ContactStore.
-// Version: 0.5.0 - Services' "Remove no-reply contacts…"
-// Version: 0.4.0 - Other's "Remove collected contacts…" (writtenTo);
-//                  EditContact takes the address to edit
-// Version: 0.3.0 - groups of the user's own, filter, virtualised list (a
-//                  thousand contacts no longer build a thousand elements),
-//                  delete icon, "Move to group".
-// Last Modified: 2026-09-28
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -9,8 +9,6 @@
 // becomes rich text. Attachment URLs are rewritten to the site's media
 // folder and listed for fetching (Docs/Research/UltraPressDesignProposal.md
 // §7.1).
-// Version: 0.4.0
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

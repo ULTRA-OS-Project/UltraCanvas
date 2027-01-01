@@ -1,14 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopDevicePanel.cpp
 // The device panel. See the header.
-// Version: 0.4.0 - a row with a button keeps its detail on a line of its own,
-//   under the name and the button (beside the button it was cut off where
-//   the button began); the status line grows with its text; an entry's
-//   action that failed says so in a warning dialog, also after the panel
-//   has closed
-// Version: 0.3.1 - the buttons grow to their text (the width guessed from bytes was too wide)
-// Version: 0.3.0 - SetLiveRefresh
-// Version: 0.2.0 - an entry's own button, headings, the message line
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopDevicePanel.h"
@@ -248,7 +239,7 @@ void UltraDesktopDevicePanel::Apply(const DevicePanelContent& content) {
             row->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(height));
             row->layoutItem.SetFlexShrink(0.0f);
             row->SetBackgroundColor(entry.highlighted ? PanelColors().rowHighlighted : PanelColors().row);
-            row->SetBorders(0, Colors::Transparent, 6);
+            row->SetBorders(0, Colors::Transparent, ThemeRadius::Control);
             row->SetPadding(4, 8);
             auto texts = std::make_shared<UltraCanvasContainer>(id + ".texts");
             texts->layout.SetFlexColumn().SetFlexGap(1).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);

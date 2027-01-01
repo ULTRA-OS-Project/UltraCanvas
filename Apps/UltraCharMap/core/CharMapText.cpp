@@ -1,6 +1,5 @@
 // Apps/UltraCharMap/core/CharMapText.cpp
 // See CharMapText.h.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "CharMapText.h"
 

@@ -3,13 +3,6 @@
 // tested on their own: the gallery and catalogue formats, the hardware fit,
 // the storage layout, files, hashing, archives and processes. The facade in
 // LocalRuntime.cpp composes them.
-// Version: 0.5.0 - catalogue sources: the LocalAI gallery reader, the YAML
-//                  subset it needs, the Hugging Face search and file lists
-// Version: 0.4.0 - whisper-server's command line
-// Version: 0.3.0 - gallery signatures
-// Version: 0.2.0 - topics
-// Version: 0.1.0
-// Last Modified: 2026-11-15
 // Author: UltraAI Module
 #pragma once
 
@@ -115,8 +108,9 @@ bool ParseCatalogueSourceDocument(const std::string& text, const CatalogueSource
                                   std::string& outError);
 // The engine arguments a third party's catalogue may set: --ctx-size N,
 // --pooling <word>, --embeddings, --jinja, --parallel N, --batch-size N,
-// --ubatch-size N, --reasoning-format <word> and --reasoning <word>
-// (on / off / auto: a model's thinking step). Everything else is
+// --ubatch-size N, --reasoning-format <word>, --reasoning <word>
+// (on / off / auto: a model's thinking step) and --reasoning-effort <word>
+// (low / medium / high ...: how long it thinks). Everything else is
 // dropped: an engine also takes arguments that name files to read and
 // write.
 std::vector<std::string> SafeEngineArgs(const std::vector<std::string>& args);

@@ -4,8 +4,6 @@
 // lines while it runs, Stop, a file opened from outside, the draft, and the
 // syntax chosen. ArtCreatorScriptTest has it with a real application's
 // scripts. Runs headless under Xvfb; skips when there is no display.
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "DisplayRequired.h"

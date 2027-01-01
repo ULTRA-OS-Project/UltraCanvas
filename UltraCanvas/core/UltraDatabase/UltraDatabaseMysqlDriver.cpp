@@ -29,8 +29,6 @@
 // Built only when libmariadb is present (ULTRADATABASE_HAS_MYSQL); without it
 // the driver is not registered, and opening a "mysql" connection says the
 // driver is missing.
-// Version: 0.2.0 - through an SSH tunnel (VerifyFull refused there: Connector/C checks the address)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDatabase/UltraDatabaseCore.h"

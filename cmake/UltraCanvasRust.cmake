@@ -2,8 +2,6 @@
 # Rust crates in the build through Corrosion: the toolchain pick on Windows,
 # the target on macOS and Corrosion itself, fetched once. Used by the Vectorizer plugin (VTracer)
 # and the Matrix provider's Olm shim (vodozemac).
-# Version: 0.2.0
-# Last Modified: 2026-12-12
 # Author: UltraCanvas Framework
 include_guard(GLOBAL)
 

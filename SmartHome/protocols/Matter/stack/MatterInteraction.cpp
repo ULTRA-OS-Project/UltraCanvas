@@ -1,6 +1,4 @@
 // MatterInteraction.cpp
-// Version: 1.1.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #include "MatterInteraction.h"

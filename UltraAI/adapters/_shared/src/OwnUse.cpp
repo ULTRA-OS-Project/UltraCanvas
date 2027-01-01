@@ -2,8 +2,6 @@
 // See the header. flock() on Linux, the BSDs, macOS and Android, LockFileEx
 // on Windows; both lock per open file, so two of them in one process see
 // each other as well. In a browser there is one process and no file.
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraAI Module
 
 #include "UltraAIOwnUse.h"

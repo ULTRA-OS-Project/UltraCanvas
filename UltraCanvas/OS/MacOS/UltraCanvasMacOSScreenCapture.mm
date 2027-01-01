@@ -40,12 +40,6 @@
 // ScreenCaptureKit answers on a queue of its own; the call waits for it
 // (at most ten seconds), so it may be made from the UI thread. A frame of
 // the stream is returned without waiting.
-// Version: 1.2.0 - CaptureScreenArea asked repeatedly (a recording) reads a stream of
-//                  the area alone instead of a screenshot of the whole display a frame
-// Version: 1.1.0 - the display the mouse pointer is on, not always the main one;
-//                  DesktopScreenImage::scale; CaptureScreenArea on any display
-// Version: 1.0.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"

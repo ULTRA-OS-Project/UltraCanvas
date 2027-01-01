@@ -17,8 +17,6 @@ decides which addresses exist on it.
 
 Everything here is read from the settings when asked, not once at import, so
 a test can run the same code as one host and as two.
-
-Version: 0.4.0
 """
 
 from __future__ import annotations

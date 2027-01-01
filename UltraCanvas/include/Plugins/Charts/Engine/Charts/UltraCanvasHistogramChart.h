@@ -14,10 +14,6 @@
 // Axis indices: 0 = counts, 1 = levels.
 // Guide: Docs/UltraCanvas/UltraCanvasHistogramChart.md
 //
-// Version: 1.1.0 - HistogramDisplay::All (luminosity behind red, green and blue); SetCompact (the plot
-//                  alone, for a tool panel); SetClipEndPeaks (level 0 and 255 no longer set the scale)
-// Version: 1.0.0
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 #pragma once
 

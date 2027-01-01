@@ -6,12 +6,6 @@
 // Checks the format gate, the extractors against the repository's own sample
 // documents and against EPS files written here, and that what comes out
 // really is a decodable image.
-// Version: 1.3.1 - the Xara and CorelDRAW samples from media/vector/, where they are; a
-//                  missing sample folder fails instead of skipping
-// Version: 1.3.0 - OpenDocument drawings (.odg / .otg)
-// Version: 1.2.0 - UltraCanvas Documents (*.ucd): the thumbnail after the header
-// Version: 1.1.0
-// Last Modified: 2026-10-16
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasEmbeddedPreview.h"

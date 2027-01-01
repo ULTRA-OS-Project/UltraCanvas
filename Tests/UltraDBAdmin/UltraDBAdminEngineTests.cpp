@@ -28,12 +28,6 @@
 // session beside an import's transaction: at once, and Busy - which the
 // window answers by asking again behind the import - once the transaction
 // holds the SQLite file.
-// Version: 0.6.0 - the tree's reads on Browse's session beside an open transaction, and when it holds the file
-// Version: 0.5.0 - Search's own session (SearchName, RegisterSearch), a table's query cancelled
-// Version: 0.4.0 - Browse's own session (BrowseName), its pages through UltraDb_RunAsync
-// Version: 0.3.0 - SSH tunnels; the server monitor
-// Version: 0.2.0 - filters, blobs, rows as text
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminBlob.h"
 #include "DbAdminConnections.h"

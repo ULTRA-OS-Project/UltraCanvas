@@ -3,8 +3,6 @@
 // inline, the mark from media/ with a dark variant, the landing page in
 // it, the join and retired pages too, the marks copied beside the pages
 // when the framework's media folder has them.
-// Version: 0.1.1 - the join and retired pages
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "admin_helpers.h"
 

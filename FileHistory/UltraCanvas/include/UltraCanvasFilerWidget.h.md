@@ -1,0 +1,52 @@
+# UltraCanvas/include/UltraCanvasFilerWidget.h
+
+- **1.77.0** (2026-12-30) the scrollbars are the theme's (FilerStyle::scrollbarStyle for the three scrollbar colours): as wide as the person chose, stronger under the pointer, a click on the track turns a page
+- **1.76.0** SetPreviewDownloadLimit, FetchForPreview: a thumbnail or text page of a file iCloud has not put on the device downloads it first, up to a size (iOS)
+- **1.75.0** FetchEntriesThen, EntryNeedsFetching; FileOpItemCredit::failure: why a copy stopped when no error code says it (a file iCloud could not deliver)
+- **1.74.0** SelectPaths: several entries as the selection
+- **1.73.0** OnWheelTravel: a wheel event's measured travel scrolls the files
+- **1.72.0** FilerEntry::unavailable: a file list's entry whose drive is away stays on display, greyed out (UnavailableEntry, onUnavailableUsed)
+- **1.71.0** UpdateFileList / StatEntryForPath: a file list read on a worker thread put on display without looking its entries up again, the scroll position, the selection and the thumbnails kept; ActivateSelectedEntry
+- **1.70.1** FileOperationCaption takes a FileOperationVerb, not an English word
+- **1.70.0** every file question in the delete question's look: BuildOperationHead (the entry's icon, the question, the places as breadcrumbs), BuildOperationFigures (the strip, a wrapped reason), OperationPlace / OperationFigure; the summary takes places instead of a Markdown line
+- **1.69.0** ReadForDisplay: an entry handed in by its path alone, read as the display lists it (type, icon, date) before an operation dialog lists it
+- **1.68.0** the delete question in the progress window's look (BuildDeleteSummary): the entry's icon, the question and where, a strip of figures, the note in a tinted box (OperationDialogSpec::noteTone)
+- **1.67.0** FilerEntry::notDownloaded: an iCloud file not on the device, fetched before it opens
+- **1.66.0** onFolderActivated: a host can take a double-click / Enter on a folder over (UltraFiler's folder preview hands the step to the display beside it)
+- **1.65.0** New Folder on a remote drive puts the folder up for renaming once the server has made it; a paste, a move and a rename carry the thumbnails along (ThumbnailDiskCache::CarryOver); RevealWhenListed, IsEntryOnScreen; Refresh waits for a rename being typed (IsRenaming, FinishRename)
+- **1.64.0** NewDocumentIconPath, NewFolderIconPath: the menu icons of New's entries; New > and Open with > carry an icon on every entry
+- **1.63.0** onClipboardSet: entries went to the clipboard (Copy / Cut), for a confirmation
+- **1.62.0** CountTree, CountPasteTotals, DropFromPasteTotals: a copy of several entries counts them up front, so its window shows "done / total" and a time left
+- **1.61.1** DetailsColumnTitle: the Details headings in the language shown
+- **1.61.0** openMenuProvider: a host's entries right after "Open with" in a file's context menu (UltraFiler's "Edit in UltraPaint" / "Edit in ArtCreator")
+- **1.60.0** SetFavoriteHighlight (FilerFavoriteHighlight: Fill, Border, Shade) and SetFavoriteHeartShown: how a favorite stands out beyond the heart
+- **1.59.1** a rescan of the folder shown keeps the thumbnails, text pages, folder peeks and picture proportions of the files that did not change (PruneThumbnailCache)
+- **1.59.0** IsDragInProgress; letting a selection rectangle go fires onSelectionChanged once more, so a host that waited for the drag to end sees the final selection
+- **1.58.0** folderIconIsLineArt: a one-colour folder icon drawn in the view's text colour, so a black line icon reads on a dark theme
+- **1.57.0** Run in background: onBackgroundProgress, HasBackgroundOperation, BringOperationToFront - a long operation's window gives way to the host's status bar
+- **1.56.0** the progress window's figures: FileOperation and ArchiveJob count what is done (items, bytes) and take totals only from the counting the work does anyway; the route and Pause (FileOperation::paused, ArchiveJob::paused; ArchiveJobLook)
+- **1.55.0** PendingExtract::existingChoice, kept and targetFolder (the Extract dialog's folder, asked about when it exists); DecideExistingFile; ExtractExistingChoice: what Extract into existing does with a file that is there already
+- **1.54.1** BuildOperationEntryList: the summary's reason column takes the list's width
+- **1.54.0** PasteReplaceCondition::IfOlder (bring an earlier version back); PasteConflictAction::KeepBothUnlessIdentical (no duplicate of a file that is there)
+- **1.53.0** PasteReplaceCondition: Replace in the name-conflict question can replace only a file that is newer, bigger or different, chosen in a foldable options panel; the summary's "Copy skipped items again" has the same panel (ask, keep both, replace ...) and no longer re-skips everything under a standing Skip
+- **1.52.0** RenderFileThumbnail: a word-processing document (odt, docx, doc) is its first page as laid out, not a page of its text lines
+- **1.51.0** FilerStyle: toolGlyphColor / toolHoverColor / toolPressedColor (the hidden-items notice's gear) and scrollbarTrackColor / scrollbarThumbColor / scrollbarThumbHeldColor, from the theme in FromTheme
+- **1.50.0** SetTransferDialogStyle: the move / copy question as a summary with the entry's icon and breadcrumb paths (the default) or as two cards, source and destination
+- **1.49.1** a text file's preview page is paper in either look: its text dark ink, not the theme's
+- **1.49.0** FilerStyle::FromTheme, ApplyTheme: the widget follows the theme; a SetStyle by hand stops the following
+- **1.48.0** the context menu's Refresh, and onRefreshRequested for a host that answers for remote folders from a cache
+- **1.47.1** Includes UltraCanvasDialogTypes.h, not UltraCanvasModalDialog.h: the two headers no longer include each other
+- **1.47.0** onFolderChangedOnDisk: the folder watch's re-listings, for a host's folder tree
+- **1.46.3** Refresh() moves up to the nearest existing folder when the shown one was deleted (not when its volume went)
+- **1.46.2** a delete, a move and a folder rename hold folder watches off the folders they change (UltraCanvasFolderWatchHold); a read-only folder on Windows is deleted without asking
+- **1.46.1** RemoveTreeWithProgress removes through UltraCanvasFileRemoval and says why a removal failed (FileRemovalProblem): "in use" is no longer taken for a permission problem
+- **1.46.0** RenderFileThumbnail: a file's content as a picture, for any caller (the thumbnail workers' switch, shared), with a page of first lines for text documents
+- **1.45.0** FilerTarSettings (SetTarSettings): how Compress packs a TAR - each compressor's level, threads, zstd long mode, the header format, what of a file is kept, links, exclusions; every Compress menu entry's tooltip names the parameters it packs with (DescribeCompressParameters)
+- **1.44.0** Details column splitters push the following columns (FilerColumnResizeMode::PushFollowing, the new default; SetDetailsColumnResizeMode) and the table scrolls sideways when it outgrows the view; the last column gets a splitter.
+- **1.43.0** SetCaptionMaxLines / GetCaptionMaxLines, and FilerStyle::captionMaxLines 0 = no limit: a tile caption shows the full name over as many lines as it needs.
+- **1.42.0** FormatSizeText: the display's own size formatting for a host's status bar; the hidden-items notice sits on the file area's background (no grey strip), its count beside the blue "Show hidden files" button, plus a gear for the host's settings (onHiddenNoticeSettings). GetSelectionInfo / onSelectionInfoChanged / SetInfoBarMenuItemVisible: a host can show the info bar's line in its own status bar instead.
+- **1.41.1** the hover icon menu's Copy / Cut buttons flash green with a checkmark once done (FilerStyle::iconMenuDoneColor); its Cut is greyed out and inert on a drive, matching the context menu (IconMenuActionEnabled); both menus grey Rename / Delete on a drive whose host did not wire remoteRename / remoteDelete (CanRenameHere, CanDeleteHere)
+- **1.41.0** a remote folder being fetched or updated: a thin blue bar at the foot of the file area (FilerStyle::loadingBarColor) in place of the "Loading folder" notice over it; the status line for the host (GetListingPendingStatus, onListingPendingChanged); remoteListingStatus is asked for a listing with entries too
+- **1.40.1** TextPreviewLines reads a PowerPoint deck's slide text
+- **1.40.0** RequestBackgroundStop / BackgroundStopped: a host can let the workers end before it destroys the widget
+- **1.39.2**

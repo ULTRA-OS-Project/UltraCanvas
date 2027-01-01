@@ -3,7 +3,6 @@
 // must never place a file outside the save folder; and a transfer stops when
 // asked, telling the peer, whether it is between chunks or blocked on the
 // network.
-// Version: 0.1.0
 // Author: AnchorPoint
 #include "Protocol.h"
 // Relative, so every target that compiles this file finds it (the tests

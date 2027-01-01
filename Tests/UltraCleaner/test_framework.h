@@ -1,7 +1,6 @@
 // Tests/UltraCleaner/test_framework.h
 // Tiny zero-dependency test framework for the UltraCleaner engine suite,
 // matching the one the UltraSocial and UltraMail suites use.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -24,8 +24,6 @@
 // Where none of these answers - another platform, no bus, no session - nothing
 // is reported and IsWatchingSessionLock() is false: a caller that must not
 // depend on it keeps an idle timeout of its own.
-// Version: 1.0.0
-// Last Modified: 2026-10-19
 // Author: UltraCanvas Framework
 #pragma once
 

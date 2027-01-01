@@ -1,0 +1,54 @@
+# Apps/UltraDesktop/ui/UltraDesktopSettings.h
+
+- **0.48.0** WidgetSettings::FindPlace, LeastHeight, BoardBottom: where a new card goes among the others
+- **0.47.0** ChooseLayoutIn: a layout put into a settings file without opening the desktop
+- **0.46.0** shortcuts: the key combinations that work from any program (ShortcutActions), and HoldShortcuts, which lets them go while UOS-Settings waits for a new one
+- **0.45.0** DesktopWidget::period: how far back an Earth card looks
+- **0.44.0** ShippedWallpapers, WallpaperFile: a picture that came with ULTRA OS is kept by its name
+- **0.43.0** IsToDoBoard
+- **0.42.0** ClockSettings: the toolbar clock's design, seconds, 12 or 24 hours, the date and the name of the day, in place of clockStyle (an older file's is taken over); a clock card has the framework's designs (GaugeClockDesign), with or without the seconds
+- **0.41.0** widget kind "radio" (DesktopWidget::station, stationName, stationId, country, language, search, volume)
+- **0.40.0** WidgetSettings::firstBoard, LayOutFirstBoard, UsualHeight, kCardGrid, kCardWidth; a weather card's own place (DesktopWidget::ownPlace); DesktopWidget::display of a clock
+- **0.39.0** widget kind "currencies" (DesktopWidget::base, amount)
+- **0.38.0** DesktopWidget::display of a news card, and the Earth card's "europe-globe"
+- **0.37.0** wallpaperFit; the live Earth as the background: liveEarth, liveEarthMinutes, liveEarthHighResolution
+- **0.36.0** widget kinds "commodities", "earth" and "co2"; what a card shows by its kind (DefaultDisplay)
+- **0.35.0** widget kind "indexes": stock indexes as values or as graphs (DesktopWidget::display)
+- **0.34.0** trafficMinutes, trafficIconColors removed with the upload and download icons
+- **0.33.0** appsShown: every running application on every taskbar, or on each its own screen's
+- **0.32.0** appOrder, appOrderVertical, appOrderHorizontal: the running applications ordered by last use; ScreenBars, screens: each screen's own layout, taskbar and toolbar, shown or not and on which edge (toolbarEdge, TaskbarEdge::Right)
+- **0.31.0** widget kind "memory": what the memory is used for
+- **0.30.0** widget kind "ultranews": ULTRA OS News, on the first board
+- **0.29.0** toolOrder, toolUses: the organiser's tools ordered by how often they are used
+- **0.28.0** DesktopWidget::x, y, width, height: a widget card moved and sized by hand
+- **0.27.0** the Apps window: hiddenApps, addedApps, appStartOptions
+- **0.26.0** appsCardStyle, appsCardHeadingSize: the cards' look
+- **0.25.0** appsDisplay: cards is the default
+- **0.24.0** trayOnBar: the other programs' tray icons that have a place of their own on the info bar
+- **0.23.0** appsIconPlate: the Apps window's icons on a plate, or (the default) without one
+- **0.22.0** appsDisplay: the Apps window as group boxes (the default), cards or a tree
+- **0.21.0** widget kinds "system" (processor, memory, disk, network) and "air" (air quality at the weather's place)
+- **0.20.1** InfoItemTitle: an info-bar icon's short name, the title of its menu
+- **0.20.0** widgets: stocksSource, stocksKeyStamp, the Finnhub key in a device-key vault (LoadStocksKey / SaveStocksKey), kWidgetRefreshChoices
+- **0.19.0** widgets: the weather on the bars and the widget board
+- **0.18.0** appsView is gone: the Apps window has one view
+- **0.17.0** trafficIconColors
+- **0.16.0** trafficMinutes: the span of the traffic panel's graph
+- **0.15.0** layout: the desktop's arrangement ("bars", "dock" or "panel")
+- **0.14.0** theme follows the system look (Appearance.conf); lookMigrated: the desktop's earlier choice handed to it once
+- **0.13.0** hiddenInfoItems, InfoItems: each icon of the info bar on or off
+- **0.14.0** idleDimMinutes, idleSuspendBatteryMinutes, idleSuspendMainsMinutes: what the desktop does while nobody is at the computer
+- **0.13.0** batteryLowPercent, batteryCriticalPercent: the two battery warnings
+- **0.12.0** batteryPercent: the battery's percentage badge, on or off
+- **0.11.0** ramDiscPath "ultrafiler" (kRamDiscFromFiler, the default everywhere): the button asks UltraFiler for its RAM disc
+- **0.10.0** UltraSnip starts with the desktop by default (startupDefaults 2)
+- **0.9.0** UltraNotifications starts with the desktop by default (startupDefaults: added once to a settings file older than that, so unticking it afterwards holds)
+- **0.8.0** where files dropped on the wallpaper go (dropFilesOn) and the desktop icons' places (desktopIcons)
+- **0.7.0** the bars' theme (theme: "dark" or "light")
+- **0.6.0** the Sticker board's card display and hover preview size
+- **0.5.0** StartupProgram::arguments and ::builtIn: UltraClipboard and UltraNotifications start in the background (--background), the Sticker board is made ready unseen
+- **0.4.0** the Apps window's view, split threshold, Recent count and history (appsView, appsSplitAbove, recentAppsShown, recentApps); the applications dragged to another category (appMoves)
+- **0.3.0** the programs that start with the desktop (startWithDesktop, StartupPrograms)
+- **0.2.0** the pinned applications (pinnedApps)
+- **0.1.1** no RAM disc by default on Windows
+- **0.1.0**

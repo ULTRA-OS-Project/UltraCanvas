@@ -3,39 +3,6 @@
 // the current theme, and the styles the timeline and the timecode field
 // take from a theme - shared roles mapped, element roles honoured, the
 // palette's colour where a theme is silent.
-// Version: 1.26.0 - the strength meter's text inside the element: under the bar, beside it, or left out
-// Version: 1.25.0 - the password checklist and strength meter: readable on the panel in every preset, following by default
-// Version: 1.24.0 - the coloured button presets' disabled state under Light and Dark
-// Version: 1.23.0 - UltraCanvasThemeFollow: a colour set by hand is set again on a theme change, per element and slot
-// Version: 1.22.0 - a dropdown's, a spinner's and a checkbox's size set by hand (SetFontSize) through ApplyTheme
-// Version: 1.21.0 - Accented and the presets that wore the fixed blue follow the accent; the plain tree checked under Light and Dark
-// Version: 1.20.0 - the dark selection tint shows on the panel for dark accents; the Selected button label
-// Version: 1.19.0 - the rich text page the lighter of well and panel, the desk darker (rich-text.desk)
-// Version: 1.18.0 - DeriveAccent: white text on Windows blue and the mid-tone accents
-// Version: 1.17.0 - ForDarkLook / ForThisLook; the gauge's dark look
-// Version: 1.16.0 - the dialog's destructive outline answer and the Filer's operation list under a
-//                  dark theme; a dialog given type sizes keeps following the theme and its sizes
-// Version: 1.15.0 - the dark split pane handle, section card, clipboard rows and scrollbar thumb; the button's
-//                   derived states for the look; a size set by hand through ApplyTheme; a late delegate
-// Version: 1.14.0 - TakeHostFonts: the host's fonts onto an own theme
-// Version: 1.13.0 - the media elements and the viewers: the players and recorders, the video tile, the slideshow,
-//                   the font viewer and the curve editor
-// Version: 1.12.0 - the badge, card, chip and tag input, collapsible panel, sidebar, busy indicator, auto-complete,
-//                   new-document dialog and reference point picker; the spell-check style
-// Version: 1.11.0 - the containers and pickers: container, group box, breadcrumb, pagination, the colour picker, swatch bar
-//                   and palette manager, the rich text edit
-// Version: 1.10.0 - the list elements: the scrollbar, list view, tree view, columns tree view and filer widget
-// Version: 1.9.0 - the input elements: checkbox, radio, segmented control, spinner, stepper, rating, the date and time pickers
-// Version: 1.8.0 - following by default (SetFollowThemeByDefault), the SetStyle rule, fonts by role in the readers
-// Version: 1.7.0 - fonts and text roles, the high-contrast presets, DeriveAccent and FromHost
-// Version: 1.6.0 - the contrast the presets keep
-// Version: 1.5.0 - the modal dialog style
-// Version: 1.4.0 - the label variants
-// Version: 1.3.0 - the button variants
-// Version: 1.2.0 - the slider's and the switch's element roles
-// Version: 1.1.0 - every FromTheme, the change handlers, elements that
-//                  follow the theme through a container
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasHostAppearance.h"
@@ -319,7 +286,7 @@ int main() {
         CHECK(Same(cb.boxColor, r.well) && Same(cb.boxBorderColor, r.lineStrong) && Same(cb.boxHoverColor, r.hover) && Same(cb.boxPressedColor, r.pressed)
               && Same(cb.boxDisabledColor, r.panel) && Same(cb.boxBorderDisabledColor, r.line), "checkbox: the well with the control border, hover, pressed, the panel disabled");
         CHECK(Same(cb.checkmarkColor, r.accent) && Same(cb.checkmarkHoverColor, r.accent) && Same(cb.checkmarkDisabledColor, r.inkFaint)
-              && Same(cb.base.textColor, r.ink) && Same(cb.base.textDisabledColor, r.inkFaint) && Same(cb.base.focusRingColor, r.focus.WithAlpha(128)),
+              && Same(cb.base.textColor, r.ink) && Same(cb.base.textDisabledColor, r.inkFaint) && Same(cb.base.focusRingColor, r.focus),
               "checkbox: the mark in the accent, the label in ink, the focus ring");
         CHECK(cb.base.fontFamily == own.fonts.ui.fontFamily && Near(cb.base.fontSize, bodySize, 1e-6) && cb.boxSize == 20 && cb.base.textSpacing == 9,
               "checkbox: the body font; the base's box size and spacing stay");
@@ -640,6 +607,8 @@ int main() {
           Same(menu.shortcutColor, r.inkMuted) && Same(menu.disabledTextColor, r.inkFaint) && Same(menu.selectedColor, r.accentSoft),
           "menu: the raised panel, hairlines, hover, ink, shortcuts, disabled, selected");
     CHECK(menu.itemHeight == MenuStyle::Default().itemHeight && menu.borderRadius == MenuStyle::Default().borderRadius, "menu: Default's shape");
+    CHECK(menu.itemHeight == 0 && menu.borderRadius == static_cast<int>(ThemeRadius::Surface) &&
+          menu.itemCornerRadius == static_cast<int>(ThemeRadius::Mark), "menu: rows and corners the theme's");
     const TooltipStyle tip = TooltipStyle::FromTheme(own);
     CHECK(tip.backgroundColor.r == r.raised.r && tip.backgroundColor.a == TooltipStyle::Dark().backgroundColor.a && Same(tip.textColor, r.ink) &&
           Same(tip.secondaryTextColor, r.inkMuted) && Same(tip.borderColor, r.line), "tooltip: the raised panel at Dark's translucency, ink, muted ink");

@@ -1,8 +1,6 @@
 // include/UltraCanvasAudioFXBridge.h
 // UltraCanvasAudioFXBridge - the framework's sound (UCAudio, FileLoader) as
 // buffers the AudioFX module works on, and back.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

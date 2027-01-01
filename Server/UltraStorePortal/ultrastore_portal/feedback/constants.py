@@ -3,8 +3,6 @@ each goes through, and what the service starts with - the product list
 (products.json, which the UltraFeedback application is built with as its
 offline copy) and the standard replies (their other languages in
 reply_texts.json).
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

@@ -286,3 +286,25 @@ jobs:
         run: |
           gh workflow run build.yml --repo "${{ github.repository }}" --ref main \
             -f release=true -f sha=${{ steps.push.outputs.sha }}
+
+      # The notes on single source files (FileHistory/pending) are numbered and
+      # filed here, like a changelog's entries: a file's history is written on
+      # main only, so that no two branches write the same line. A commit of its
+      # own after the version's, so that it can neither hold back a release nor
+      # change what the release is built from.
+      - name: File the notes on source files (file_history.py)
+        if: steps.fold.outputs.versions != ''
+        continue-on-error: true
+        run: |
+          for try in 1 2 3 4 5; do
+            python3 scripts/file_history.py fold
+            git diff --cached --quiet && { echo "no notes"; exit 0; }
+            git commit -q -m "File histories: number and file the pending notes" \
+                          -m "Filed from FileHistory/pending by changelog-fold.yml."
+            git push origin HEAD:main && exit 0
+            # A merge landed meanwhile. Filing once more on what main is now
+            # cannot conflict, as a rebase of this commit would.
+            git fetch --no-tags origin main
+            git reset -q --hard FETCH_HEAD
+          done
+          exit 1

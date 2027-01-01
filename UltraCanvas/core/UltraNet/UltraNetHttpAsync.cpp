@@ -18,10 +18,6 @@
 //     wants the transfer's connection to exist, so a wish made before the
 //     connect is kept and applied on a later turn). The stall check is
 //     switched off while paused.
-// Version: 0.4.1 - a body named by file (bodyFilePath) is streamed from it on the
-//                  multi worker, as on the synchronous path
-// Version: 0.4.0 - a body named by file (bodyFilePath) is read and sent
-// Version: 0.3.0 (Stage 2)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNet/UltraNetCore.h"

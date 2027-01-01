@@ -16,10 +16,6 @@
 // To make a font file usable for actual text rendering (a FontStyle naming
 // its family), register it with the application instead:
 // UltraCanvasApplicationBase::RegisterFontFile().
-// Version: 1.1.0 - FontCoverageRange::label: the range's name in the person's language (a Unicode
-//          block's name is translated; `name` stays English for code that compares it)
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASFONTFILE_H

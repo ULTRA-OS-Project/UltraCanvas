@@ -11,9 +11,6 @@
 // And in a package whose programs a script starts (package-linux.sh,
 // UltraStore) the entry has to start the script, or the program does not find
 // its libraries at sign-in.
-// Version: 1.1.0 - a package's launcher script, a runtime of UltraStore's
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLaunchAtLogin.h"

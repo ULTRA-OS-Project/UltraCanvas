@@ -12,8 +12,6 @@
 // makes it PlayAndRecord, sounding from the speaker rather than the earpiece.
 // When the last one is released the session is deactivated, and the audio of
 // other apps that it interrupted resumes.
-// Version: 1.0.0
-// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework
 
 #pragma once

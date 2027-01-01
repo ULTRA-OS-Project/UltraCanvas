@@ -5,11 +5,6 @@
 // double-click opens the attachment straight away; a right-click raises the
 // same menu at the pointer. The actual viewing is delegated via callbacks so
 // the strip stays presentation-only.
-// Version: 0.4.0 - SetVertical: the chips one under the other, for a column
-//                  at the right of the window (Settings > Reading > Attachments)
-// Version: 0.3.0 - the paperclip instead of a type emoji (fonts without
-//                  colour emoji drew a box); one click opens the menu
-// Version: 0.1.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

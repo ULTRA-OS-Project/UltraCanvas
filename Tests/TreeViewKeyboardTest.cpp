@@ -23,17 +23,6 @@
 // Runs headless: keys are sent to the element as the application sends them
 // to the focused element. The ring check opens a real window and skips
 // itself without a DISPLAY.
-// Version: 1.2.1 - RowShows / RingSides moved to DisplayTestSupport.h, for the list view's test
-// Version: 1.2.0 - the ring is looked for along the row's edges, on all four
-//                  sides: a white pixel anywhere in the row also matched the
-//                  label, white on the selection, so the ring never seemed to
-//                  go; ULTRACANVAS_TEST_DISPLAY_REQUIRED=1 makes a skip fail
-// Version: 1.1.1 - the selection is looked for as an area of its colour, so the
-//                  coloured fringes subpixel antialiasing leaves on black text
-//                  no longer make the plain row look selected
-// Version: 1.1.0 - the focus ring, on real pixels
-// Version: 1.0.0
-// Last Modified: 2026-11-15
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

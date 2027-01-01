@@ -7,9 +7,6 @@
 //
 // The bridge sees only this interface, so the browser runtime (Emscripten,
 // no UltraRTC) builds it, and the bridge's tests can hand in a fake peer.
-// Version: 0.2.0 - calls: audio and video tracks, the devices, pictures to a sink
-// Version: 0.1.0
-// Last Modified: 2026-11-12
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

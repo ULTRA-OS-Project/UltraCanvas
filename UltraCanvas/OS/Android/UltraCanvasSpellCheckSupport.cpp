@@ -1,7 +1,5 @@
 // OS/Android/UltraCanvasSpellCheckSupport.cpp
 // Android spell check backend - delegates to the portable Hunspell backend
-// Version: 1.0.0
-// Last Modified: 2026-08-24
 // Author: UltraCanvas Framework
 //
 // Android exposes no system spell service. Returning nullptr here makes

@@ -16,10 +16,6 @@ web store) that draws its own pages:
 request to decide that carries an Authorization header is refused, so that
 no client sends its session along by habit, and nothing here reads a
 session or a cookie. The answer depends on the page alone.
-
-Version: 0.27.0 - skip: the apps a short list shows already
-Version: 0.8.0 - direct ads, for a client that says it draws them
-Version: 0.5.0
 """
 
 from __future__ import annotations

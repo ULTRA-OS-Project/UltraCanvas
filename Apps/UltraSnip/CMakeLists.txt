@@ -7,9 +7,6 @@
 # one. VideoFX built without FFmpeg: the pictures still work and a recording
 # says why not. No VideoFX at all (ULTRACANVAS_USE_VIDEOFX=OFF): UltraSnip is
 # skipped, as the other applications skip what they cannot build.
-# Version: 0.1.2 - skipped, not a configure error, when VideoFX is not built
-# Version: 0.1.1 - the overlay is the framework's (UltraCanvasScreenAreaPicker), not built here
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT ULTRACANVAS_LIBRARY)

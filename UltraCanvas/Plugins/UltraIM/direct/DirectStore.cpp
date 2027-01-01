@@ -1,30 +1,5 @@
 // Plugins/UltraIM/direct/DirectStore.cpp
 // ChatCube Direct - the device's own record (SQLite via UltraDatabase)
-// Version: 0.7.2 - LetIn, AddRequest
-// Version: 0.7.1 - ImportHistory: where a message's large file is stored; UpdateCloudFile: none is kept without its
-//                  message
-// Version: 0.7.0 - schema 11: outbox.list_seq, outbox.list_upto (NoteLeft, LateCopies); a chat that is deleted
-//                  takes along what was kept of it for each of the person's devices (RemoveConversation)
-// Version: 0.6.1 - copies held back for a device that is logged out as far as is known (WithheldUsers ...)
-// Version: 0.6.0 - schema 10: cloud_files
-// Version: 0.5.1 - FirstMissingPart
-// Version: 0.5.0 - a message's place in its conversation (schema 9, FillPlaces); HistoryPage, ImportHistory
-// Version: 0.4.4 - MarkReadElsewhere, NewestIncomingMs; a message that was read elsewhere before it got here is
-//                  added as read (AddMessage)
-// Version: 0.4.3 - DropDevice, DropOutbox
-// Version: 0.4.2 - CountKeptOutbox
-// Version: 0.4.1 - an outbox row's recipient is a device's address ("<user>/<device>"): DropDirectOutbox and
-//                  HasOutbox take a person's rows by any of their devices; DropSessions
-// Version: 0.4.0 - schema 8: contacts.verified_ms; a conversation says whether its person was verified
-// Version: 0.3.0 - schema 7: prekeys, sessions, message keys, sent copies; PRAGMA secure_delete
-// Version: 0.2.0 - the file encrypted; StartFile; schema 6: contacts' states, requests, the parts by sender,
-//                  when a message was edited, a file's hash, the groups' verified member lists
-// Version: 0.1.4 - RewriteAttachmentPaths
-// Version: 0.1.3 - HasOutbox
-// Version: 0.1.2 - RemoveMessage, IsReadReported, NoteDeleted / IsDeleted; schema 4: the deleted table
-// Version: 0.1.1 - Search; schema 3: the links table (message ids only) and messages by type
-// Version: 0.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "DirectStore.h"

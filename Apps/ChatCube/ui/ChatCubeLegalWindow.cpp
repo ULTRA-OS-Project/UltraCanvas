@@ -1,7 +1,5 @@
 // Apps/ChatCube/ui/ChatCubeLegalWindow.cpp
 // The terms and the privacy declaration, to read - see the header.
-// Version: 0.1.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeLegalWindow.h"

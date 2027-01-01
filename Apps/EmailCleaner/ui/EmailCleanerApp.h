@@ -8,9 +8,6 @@
 // "Accounts…" are EmailCleaner's own: their own list, vault and body cache
 // under EmailCleaner's data directory, fetched by the same UltraMail
 // SyncEngine (EmailCleanerAccounts.h). Both land in the one analysis database.
-// Version: 0.5.0 - UltraMail's mail read with its storage key (encrypted at rest)
-// Version: 0.4.0 - the Contacts page: the address book against the mail sent
-// Version: 0.3.0 - own accounts beside UltraMail's
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

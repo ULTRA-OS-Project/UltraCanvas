@@ -1,9 +1,5 @@
 // Apps/DemoApp/UltraCanvasSunburstChartExamples.cpp
 // Comprehensive sunburst chart demonstration with all features
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the controls in a
-//                  card above the charts, one card per chart, checkboxes sized to their text
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

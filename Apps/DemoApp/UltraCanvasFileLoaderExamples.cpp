@@ -16,12 +16,6 @@
 //                 and dropped onto the display area; the family dropdown switches
 //                 automatically when the dropped file belongs to another family.
 //                 The Save dialog defaults to the loaded file's name.
-// Version: 1.4.0 - the shared page look (UltraCanvasDemoPageKit): title and
-//                  description above the tabs, which fill the rest of the area
-//                  in a card; the playground's title, toolbar and status line
-//                  sized to their text, the toolbar wraps
-// Version: 1.3.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

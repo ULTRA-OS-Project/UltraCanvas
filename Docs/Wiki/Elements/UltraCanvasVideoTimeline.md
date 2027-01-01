@@ -199,7 +199,7 @@ Colours, sizes and fonts. The defaults are the light palette of the UltraVideo d
 | `playheadWidth` | `float playheadWidth = 2.0f` |  |
 | `snapTolerancePx` | `float snapTolerancePx = 8.0f` |  |
 | `minTransitionPx` | `float minTransitionPx = 22.0f` |  |
-| `cornerRadius` | `float cornerRadius = 4.0f` |  |
+| `cornerRadius` | `float cornerRadius = 4.0f` | own corners: a clip's |
 | `fontFamily` | `std::string fontFamily = "Ubuntu"` | fonts; sizes in pixels, as the sizes above |
 | `monoFamily` | `std::string monoFamily = "Ubuntu Mono"` |  |
 | `labelSize` | `float labelSize = 12.0f` |  |

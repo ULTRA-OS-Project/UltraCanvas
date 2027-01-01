@@ -2,12 +2,6 @@
 // The `local` provider: the runtime supplies an engine endpoint for the
 // model, the OpenAI adapter speaks to it. Resolution is lazy and per
 // model: a request naming another installed model gets its own engine.
-// Version: 0.4.0 - an engine that was ended meanwhile is started again; the owner's
-//                  requests end what was started for others (UltraAIOwnUse.h)
-// Version: 0.3.0 - speech to text on whisper-server
-// Version: 0.2.0 - providerOptions["topic"]: the model the user set for a topic
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraAI Module
 
 #include "UltraAILocal.h"

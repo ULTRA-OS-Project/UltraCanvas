@@ -2,8 +2,6 @@
 // The per-user cache folder (Windows): %LOCALAPPDATA% - local, not roaming,
 // so proxies are never copied around with the user's profile. Read as
 // UTF-8 through the wide environment (GetEnvUtf8).
-// Version: 0.11.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 
 #include "VideoFXPlatform.h"

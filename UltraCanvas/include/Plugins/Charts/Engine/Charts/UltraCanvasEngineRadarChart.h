@@ -14,8 +14,6 @@
 // spoke shares one range the radial rule is labelled in it, otherwise the rule
 // reads 0-100% of each spoke's range and the tooltips give the actual values.
 //
-// Version: 1.0.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 #pragma once
 

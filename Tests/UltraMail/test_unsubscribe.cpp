@@ -1,8 +1,5 @@
 // Tests/UltraMail/test_unsubscribe.cpp
 // List-Unsubscribe / List-Unsubscribe-Post parsing (RFC 2369, RFC 8058).
-// Version: 0.3.0 - ParseMailto: to / cc / bcc
-// Version: 0.2.0 - ParseMailto
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "test_framework.h"

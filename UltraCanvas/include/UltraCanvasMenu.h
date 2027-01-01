@@ -1,36 +1,5 @@
 // include/UltraCanvasMenu.h
 // Interactive menu component with styling options and submenu support
-// Version: 1.25.0 - the scrollbar in the theme's shape
-// Version: 1.24.2 - a click on a row with a submenu and an action of its own runs the action
-// Version: 1.24.1 - the scroll bar of a menu too long for the screen answers with a submenu open beside it
-// Version: 1.24.0 - a context menu opened by a key: IsContextMenuKey, ContextMenuEventAt,
-//                  HighlightFirstItem / HighlightFirstItemOf
-// Version: 1.23.0 - MenuItemData::HeaderSwitch: a header row with an on/off switch at its right end,
-//                  green when on, red when off; toggling it leaves the menu open (MenuStyle::switch*)
-// Version: 1.22.0 - MenuItemData::closesMenu: a Checkbox or Radio entry that closes the menu once
-//                  toggled, like an Action - for a tick that is the only choice the menu offers
-// Version: 1.21.0 - HasScrollbar: whether the open menu scrolls
-// Version: 1.20.0 - MenuStyle::headerBackgroundColor: a header row on a darker band; the header text dark grey
-// Version: 1.19.0 - FromTheme sets the entries' font at the body size; the SetStyle rule and the constructor tail
-// Version: 1.18.1 - the kept layout and width are one slot per entry, moved with the entries
-// Version: 1.18.0 - an entry's width is measured once and kept with what it was measured from
-// Version: 1.17.0 - the labels are shaped once and kept (UltraCanvasTextLayoutCache)
-// Version: 1.16.0 - MenuStyle::FromTheme, ApplyTheme
-// Version: 1.15.0 - OpenMenuAnchored: a menu opens below a widget, or above it when it
-//                  does not fit below, without the caller sizing it; menubar drop-downs
-//                  flip above their item; MenuStyle::iconTint paints symbolic (grey)
-//                  icons in the entry's text colour, so they follow the theme;
-//                  tintIcons is iconTint's AllIcons, and Dark() leaves it off
-// Version: 1.14.0 - MenuStyle::tintIcons: icons drawn in the label's colour (on in Dark())
-// Version: 1.13.0 - a current-desktop look for popups and submenus (Windows 11, macOS,
-//                  GNOME): rounded panel with a soft drop shadow, inner padding, rounded
-//                  highlights inset from the edges, neutral hover, muted shortcuts;
-//                  MenuStyle::itemInset / itemCornerRadius
-// Version: 1.12.0 - a menu to screen readers
-// Version: 1.10.0 - enableAnimations fades the entries in when a popup opens; the
-//                  MenuItemData::Input() declarations, never defined, are gone
-// Version: 1.9.0 - round Checkbox indicators, aligned check and icon columns
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -283,14 +252,18 @@ namespace UltraCanvas {
         // the row, rounded by itemCornerRadius, and its contents start
         // paddingLeft inside it and end paddingRight before its right end.
         // A menubar has no panel padding or inset: its items run edge to edge.
-        int itemHeight = 28;
+        // itemHeight 0: UltraCanvasTheme::RowHeight, one height for every menu
+        // and list, growing with the text; RowHeight() is the height either
+        // way. The two radii are the theme's too, or a number of pixels.
+        int itemHeight = 0;
+        int RowHeight() const { return itemHeight > 0 ? itemHeight : UltraCanvasTheme::Current().RowHeight(); }
         int iconSize = 16;
         int paddingLeft = 10;
         int paddingRight = 12;
         int paddingTop = 4;
         int paddingBottom = 4;
         int itemInset = 4;          // Gap between the panel's border and a row's highlight
-        int itemCornerRadius = 4;   // Rounding of a row's highlight
+        int itemCornerRadius = static_cast<int>(ThemeRadius::Mark);   // Rounding of a row's highlight
         int iconSpacing = 10;
         // Every icon drawn in the label's colour, as a mask - coloured ones
         // too: the same as iconTint = MenuIconTint::AllIcons. Off (the
@@ -300,7 +273,7 @@ namespace UltraCanvas {
         int shortcutSpacing = 24;
         int separatorHeight = 9;
         int borderWidth = 1;
-        int borderRadius = 8;       // Rounding of the popup / submenu panel
+        int borderRadius = static_cast<int>(ThemeRadius::Surface);    // Rounding of the popup / submenu panel
         int minWidth = 0;       // Minimum menu width (0 = no minimum)
         int maxWidth = 0;       // Maximum menu width (0 = no maximum, items ellipsize when exceeded)
         MenuRadioShape radioShape = MenuRadioShape::Round;   // Outline of a Radio item's indicator
@@ -619,7 +592,7 @@ namespace UltraCanvas {
         int GetContentTop() const { return style.borderWidth + style.paddingTop; }
         // Height of a row: separators have their own.
         int GetRowHeight(const MenuItemData& item) const {
-            return item.type == MenuItemType::Separator ? style.separatorHeight : style.itemHeight;
+            return item.type == MenuItemType::Separator ? style.separatorHeight : style.RowHeight();
         }
 
         // ===== UTILITY METHODS =====
@@ -788,8 +761,8 @@ namespace UltraCanvas {
     // low-contrast border, a few pixels of padding inside it, rows whose
     // highlight is a rounded rectangle inset from the panel's edges in a
     // neutral shade, shortcuts in a muted secondary colour and separators as
-    // faint hairlines. Sizes follow Windows 11's mouse metrics (8 px panel
-    // radius, 4 px padding and inset, 4 px highlight radius).
+    // faint hairlines. The corners and the height of a row are the theme's
+    // (ThemeRadius, UltraCanvasTheme::RowHeight), 4 px the padding and inset.
     inline MenuStyle MenuStyle::Default() {
         MenuStyle style;
         style.backgroundColor = Color(249, 249, 249, 255);
@@ -804,13 +777,11 @@ namespace UltraCanvas {
         style.headerTextColor = Color(64, 64, 64, 255);
         style.headerBackgroundColor = Color(0, 0, 0, 22);
 
-        style.itemHeight = 28;
         style.paddingTop = 4;
         style.paddingBottom = 4;
         style.paddingLeft = 10;
         style.paddingRight = 12;
         style.itemInset = 4;
-        style.itemCornerRadius = 4;
 
         style.iconSize = 16;
         style.iconSpacing = 10;
@@ -820,7 +791,6 @@ namespace UltraCanvas {
         // the neighbouring items and reads as a hairline rather than a divider.
         style.separatorHeight = 9;
         style.borderWidth = 1;
-        style.borderRadius = 8;
         style.font.fontSize = 11.0f;
 
         style.showShadow = true;

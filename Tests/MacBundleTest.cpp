@@ -8,8 +8,6 @@
 // the icon — and reads it back. Nothing here needs macOS: that is the point,
 // since a Mac disk mounted on ULTRA OS, Linux or Windows has to show its
 // applications with their real names and icons too.
-// Version: 1.0.0
-// Last Modified: 2026-09-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMacBundle.h"

@@ -173,7 +173,7 @@ The stack's look: a column on the panel background, white panels with a light gr
 | `railIconSize` | `float railIconSize = 20.0f` |  |
 | `padding` | `float padding = 6.0f` | around the panels |
 | `panelGap` | `float panelGap = 6.0f` | between them |
-| `cornerRadius` | `float cornerRadius = 6.0f` |  |
+| `cornerRadius` | `float cornerRadius = ThemeRadius::Control` | or a number of pixels |
 | `contentPadding` | `float contentPadding = 8.0f` | inside a panel, around its content |
 | `flyoutWidth` | `float flyoutWidth = 286.0f` |  |
 | `titleFont` | `FontStyle titleFont` | bold, the body size |

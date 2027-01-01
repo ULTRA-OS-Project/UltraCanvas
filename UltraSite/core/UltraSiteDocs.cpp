@@ -4,8 +4,6 @@
 // README.md as the folder's page, the sidebar after the folders - with
 // every link between the files turned into the pages' addresses, and the
 // same tree in other languages joined page by page.
-// Version: 0.1.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSite/UltraSite.h"
 #include "UltraSite/UltraSiteMarkdown.h"

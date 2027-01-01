@@ -1,7 +1,5 @@
 // Plugins/Charts/Engine/Charts/UltraCanvasSpiralModel.cpp
 // The UI-free model of a spiral plot.
-// Version: 1.0.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasSpiralModel.h"

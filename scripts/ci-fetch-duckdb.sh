@@ -19,7 +19,6 @@
 #
 # To move the pin: the new version and the checksums of its five archives,
 # below. Nothing is written into the checkout or installed.
-# Version: 1.0.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 set -euo pipefail

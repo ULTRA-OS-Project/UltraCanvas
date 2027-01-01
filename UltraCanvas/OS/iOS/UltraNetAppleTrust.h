@@ -8,8 +8,6 @@
 //
 // Part of the UltraNet library, not of the core: the platform glob leaves
 // OS/<Platform>/UltraNet* files to ULTRANET_SOURCES (UltraCanvas/CMakeLists.txt).
-// Version: 0.1.0
-// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

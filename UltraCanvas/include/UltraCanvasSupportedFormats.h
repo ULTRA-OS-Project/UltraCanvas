@@ -6,10 +6,6 @@
 // runtime probes (libvips saver/loader lookup, the graphics plugin registry,
 // the eBook engine registry), so the answer always reflects what THIS build
 // on THIS system can actually do — not what the framework aspires to support.
-// Version: 1.2.0 - GetAllButAudio: the inventory without the question to the system's decoder
-// Version: 1.1.0 - LayeredImage: images that keep their layers and text (ucd, ucraster)
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 

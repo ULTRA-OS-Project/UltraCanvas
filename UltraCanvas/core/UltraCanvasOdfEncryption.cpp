@@ -1,9 +1,5 @@
 // core/UltraCanvasOdfEncryption.cpp
 // Password-protected OpenDocument packages - see UltraCanvasOdfEncryption.h.
-// Version: 1.1.0 - ODF 1.4: AES-GCM (IV in front, tag at the end), Argon2id with its lanes, and
-//                  the whole package in one encrypted entry
-// Version: 1.0.0
-// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 #include "UltraCanvasOdfEncryption.h"
 #include "UltraCanvasPathUtf8.h"

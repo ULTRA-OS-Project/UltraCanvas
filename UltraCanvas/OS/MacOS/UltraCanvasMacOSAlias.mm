@@ -5,8 +5,6 @@
 // find the target again after it has been moved or renamed, which is exactly
 // what makes an alias different from a symlink. Only macOS can follow them,
 // so this is the only implementation and everywhere else reports false.
-// Version: 1.0.0
-// Last Modified: 2026-09-05
 // Author: UltraCanvas Framework
 #import <Foundation/Foundation.h>
 

@@ -1,8 +1,5 @@
 // Apps/UltraWeb/host/UltraWebCookies.cpp
 // UltraWeb's shared cookie jar (UltraWebCookies.h).
-// Version: 0.2.0 - the rules moved to UltraNetCookieJar
-// Version: 0.1.0
-// Last Modified: 2026-10-22
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebCookies.h"

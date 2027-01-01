@@ -1,7 +1,5 @@
 // include/Plugins/Diagrams/UltraCanvasUMLModel.h
 // UML static-structure model: classifiers, members and relationships
-// Version: 1.0.0
-// Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 //
 // This is the semantic model behind the class-diagram feature described in

@@ -10,9 +10,6 @@
 //   UOS-Localisation                       the last language set, first application
 //   UOS-Localisation --app UltraFiler --lang de
 //
-// Version: 0.2.0 - a Theme row under the editor: System, Light or Dark for UOS-Localisation alone
-// Version: 0.1.0
-// Last Modified: 2026-12-11
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasApplication.h"
