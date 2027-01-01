@@ -50,10 +50,10 @@ NotifyDisplayLost: onDisplayLost once, for the backend whose connection is gone
 SetHostView: a display type the host draws
 
 ## UltraCanvas/core/UltraCanvasRasterDocument.cpp
-a *.ucd written in a hurry (ExportUCDQuickly)
+TakeUCDCopy: a *.ucd of the image as it is now, for another thread to write
 
 ## UltraCanvas/core/UltraCanvasUCDContainer.cpp
-Writer::SetQuick
+pixels (BMAP) are packed as fast as deflate can; a file is flushed to the disk before it takes its name
 
 ## UltraCanvas/include/UltraCanvasApplication.h
 RequestExitFromSignal wakes a loop that waits, and a second signal ends a program that no longer reacts
@@ -65,13 +65,30 @@ onDisplayLost: the last call before a program ends because its display server is
 SetHostView: a display type the host draws; OpenContextMenuAt
 
 ## UltraCanvas/include/UltraCanvasRasterDocument.h
-ExportUCDQuickly: a layered copy written in a hurry
+TakeUCDCopy: a copy of the image as it is now, written as a *.ucd by another thread
 
 ## UltraCanvas/include/UltraCanvasUCDContainer.h
-Writer::SetQuick: the sections packed fast rather than small
+DeflateZlib's fast: pixels (BMAP) are packed fast rather than small
 
 ## Tests/ExitFromSignalTest.cpp
 the display server closes the connection (onDisplayLost)
 
 ## UltraCanvas/OS/Linux/Wayland/UltraCanvasWaylandApplication.h
 ConnectionLost: the one way the loop ends when the compositor is gone
+
+## Apps/UltraPaint/UltraPaintWindow.cpp
+## Apps/UltraPaint/UltraPaintWindow.h
+StartTimedCopies: every few minutes a copy of each image changed since its last one, written by a thread of its own
+
+## Apps/UltraPaint/main.cpp
+the timed copies of unsaved images run from the first window to the end of the main loop
+
+## Tests/RasterEditingTest.cpp
+TestTakeUCDCopy: an image taken for another thread to write
+
+## Tests/UCDContainerTest.cpp
+pixels are packed fast, anything else small
+
+## Apps/UltraPaint/UltraPaintRecovery.cpp
+## Apps/UltraPaint/UltraPaintRecovery.h
+Take and Write: a copy of an image as it is now, written by another thread

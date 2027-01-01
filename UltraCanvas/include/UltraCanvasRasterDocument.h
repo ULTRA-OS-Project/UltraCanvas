@@ -41,6 +41,8 @@ class UltraCryptSecureBuffer;   // UltraCrypt/UltraCryptCore.h
 
 namespace UltraCanvas {
 
+namespace UCD { class Writer; }   // UltraCanvasUCDContainer.h
+
 // How ScaleImage works out the new pixels. Interpolation cannot add detail
 // that is not there: enlarged, the smooth methods look soft, Nearest looks
 // blocky. Pick by the picture.
@@ -277,11 +279,16 @@ public:
     // unsaved changes, so the next save writes there and not over the copy.
     bool ExportToFile(const std::string& path, std::string& error,
                       const UCImageSave::ImageExportOptions* options = nullptr) const;
-    // A copy as a *.ucd in a hurry - what a program that has to end at once
-    // keeps of an unsaved image: everything SaveUCD keeps, the password
-    // protection too, but packed fast rather than small and without the
-    // thumbnail. A 24-megapixel photo takes about a second instead of ten.
-    bool ExportUCDQuickly(const std::string& path, std::string& error) const { return WriteUCD(path, error, true); }
+    // A copy of the image as it is now, to be written as a *.ucd by another
+    // thread while the document goes on changing: this takes the pixels,
+    // which is quick and needs the memory of one more image; the packing and
+    // writing is the writer's WriteToFile. Everything SaveUCD keeps, the
+    // password protection too, but no thumbnail; the document's file and its
+    // unsaved changes stay as they are. `stack`, when not empty, is written
+    // in place of the document's layers (canvas-sized, bottom first). Null
+    // with `error` filled when there is no such file of this image.
+    std::shared_ptr<const UCD::Writer> TakeUCDCopy(std::string& error,
+                                                   const std::vector<std::shared_ptr<UCRasterLayer>>& stack = {}) const;
     // Layered project file (*.ucraster): a ZIP holding document.json and one
     // PNG per layer. Keeps layers, names, opacity, blend modes - and a text
     // layer's text (its box and default font in document.json, the rich
@@ -405,7 +412,9 @@ private:
 
     // What SaveProject and SaveUCD write, the document unchanged.
     bool WriteProject(const std::string& path, std::string& error) const;
-    bool WriteUCD(const std::string& path, std::string& error, bool quick = false) const;
+    bool WriteUCD(const std::string& path, std::string& error) const;
+    std::shared_ptr<UCD::Writer> PrepareUCD(const std::vector<std::shared_ptr<UCRasterLayer>>& stack,
+                                            bool withThumbnail, std::string& error) const;
     // `path` is the document's file from now on, holding all its changes.
     bool TakeFile(const std::string& path);
 

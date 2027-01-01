@@ -99,6 +99,9 @@ static void HandleFatalError(const std::string& error, const std::string& logTex
     std::exit(EXIT_FAILURE);
 }
 
+// How much of the work a crash can cost.
+static constexpr unsigned int kTimedCopiesEveryMs = 3 * 60 * 1000;
+
 #ifdef __linux__
 static void SignalHandler(int) {
     UltraCanvasApplicationBase::RequestExitFromSignal();
@@ -208,6 +211,8 @@ int main(int argc, char* argv[]) {
         // Not held on to: a window closed is gone, with its images.
         if (const auto window = UltraPaintWindow::OpenWindow(pathsToOpen)) {
             window->OfferKeptImages();
+            // And for a crash or a power cut, which ask nobody either.
+            UltraPaintWindow::StartTimedCopies(kTimedCopiesEveryMs);
         } else {
             HandleFatalError(Tr("Failed to create main window"), "Failed to create main window");
             return EXIT_FAILURE;
@@ -215,6 +220,7 @@ int main(int argc, char* argv[]) {
 
         debugOutput << "=== UltraPaint Ready ===" << std::endl;
         app.Run();
+        UltraPaintWindow::StopTimedCopies();
         instance.Close();   // no request reaches a window once they start to go
     } catch (const std::exception& e) {
         HandleFatalError(TrF("Unhandled exception: {0}", e.what()), std::string("Unhandled exception: ") + e.what());

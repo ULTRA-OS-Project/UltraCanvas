@@ -1,5 +1,5 @@
 // Apps/UltraPaint/UltraPaintRecovery.cpp
-// The copies kept of unsaved images when UltraPaint has to quit. See the header.
+// The copies kept of unsaved images. See the header.
 // Author: UltraCanvas Framework
 
 #include "UltraPaintRecovery.h"
@@ -7,12 +7,14 @@
 #include "DataFormats/UltraCanvasJSON.h"
 #include "UltraCanvasDataFolder.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasUCDContainer.h"
 #include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <exception>
 #include <system_error>
 
 namespace fs = std::filesystem;
@@ -60,6 +62,15 @@ fs::path PaintRecovery::Folder() {
 
 bool PaintRecovery::Keep(const UCRasterDocument& doc, int untitledNumber, std::string& copyPath, std::string& error) {
     copyPath.clear();
+    PaintRecoveryWork work;
+    if (!Take(doc, untitledNumber, {}, work, error) || !Write(work, error)) return false;
+    copyPath = work.path;
+    return true;
+}
+
+bool PaintRecovery::Take(const UCRasterDocument& doc, int untitledNumber,
+                         const std::vector<std::shared_ptr<UCRasterLayer>>& stack,
+                         PaintRecoveryWork& work, std::string& error) {
     const fs::path folder = Folder();
     if (folder.empty()) { error = "there is no data folder"; return false; }
     std::error_code ec;
@@ -73,15 +84,30 @@ bool PaintRecovery::Keep(const UCRasterDocument& doc, int untitledNumber, std::s
     note.Set("image", JSONValue(doc.GetFilePath()));
     note.Set("untitled", JSONValue(static_cast<int64_t>(untitledNumber)));
     note.Set("kept", JSONValue(static_cast<int64_t>(std::time(nullptr))));
-    // The note first: a copy, which appears whole or not at all, has one.
+    try {
+        work.contents = doc.TakeUCDCopy(error, stack);
+    } catch (const std::exception& e) { error = e.what(); }   // not enough memory for it
+    if (!work.contents) return false;
+    // The note first: a copy, which appears whole or not at all, has one. Its
+    // time is the pixels' (List), however long the copy takes.
     const std::string notePath = PathToUtf8(NoteOf(copy));
     if (!JSON::SerializeToFile(notePath, note)) { error = "could not write " + notePath; return false; }
-    if (!doc.ExportUCDQuickly(PathToUtf8(copy), error)) {
-        fs::remove(NoteOf(copy), ec);
-        return false;
-    }
-    copyPath = PathToUtf8(copy);
+    work.path = PathToUtf8(copy);
     return true;
+}
+
+bool PaintRecovery::Write(const PaintRecoveryWork& work, std::string& error) {
+    try {
+        if (work.contents->WriteToFile(work.path, error)) return true;
+    } catch (const std::exception& e) { error = e.what(); }
+    std::error_code ec;
+    fs::remove(NoteOf(PathFromUtf8(work.path)), ec);
+    return false;
+}
+
+bool PaintRecovery::IsThere(const std::string& copyPath) {
+    std::error_code ec;
+    return !copyPath.empty() && fs::exists(PathFromUtf8(copyPath), ec);
 }
 
 std::vector<PaintRecoveryCopy> PaintRecovery::List() {
@@ -108,10 +134,10 @@ std::vector<PaintRecoveryCopy> PaintRecovery::List() {
         copy.untitledNumber = static_cast<int>(note.Get("untitled").GetInteger());
         copy.keptAt = static_cast<std::time_t>(note.Get("kept").GetInteger());
         if (!copy.imagePath.empty()) {
-            std::error_code imageEc, copyEc;
+            std::error_code imageEc, noteEc;
             const auto imageTime = fs::last_write_time(PathFromUtf8(copy.imagePath), imageEc);
-            const auto copyTime = fs::last_write_time(file, copyEc);
-            copy.imageChangedSince = !imageEc && !copyEc && imageTime > copyTime;
+            const auto taken = fs::last_write_time(NoteOf(file), noteEc);
+            copy.imageChangedSince = !imageEc && !noteEc && imageTime > taken;
         }
         copies.push_back(std::move(copy));
     }

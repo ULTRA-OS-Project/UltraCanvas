@@ -2,7 +2,8 @@
 // The copies UltraPaint keeps of unsaved images when it has to quit without
 // asking (Apps/UltraPaint/UltraPaintRecovery.h): an image comes back with its
 // layers, its file and its unsaved changes, and the image a copy was made of
-// stays as it was.
+// stays as it was. A copy can be taken at once and written by another thread
+// while the image goes on changing: the copies kept every few minutes.
 //
 // A password-protected image is protected in its copy too. A file written
 // since the copy was made is not put at risk: the image comes back without
@@ -18,6 +19,7 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasUCDContainer.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
@@ -25,6 +27,7 @@
 #include <iostream>
 #include <iterator>
 #include <string>
+#include <thread>
 
 using namespace UltraCanvas;
 namespace fs = std::filesystem;
@@ -124,6 +127,28 @@ int main() {
         const auto older = PaintRecovery::Open(copies[0], "", error);
         TEST("a file written since is left alone: the image comes back without it",
              copies[0].imageChangedSince && older && older->GetFilePath().empty() && IsThatImage(*older));
+    }
+
+    {
+        // Taken, then painted on and saved before the copy was written.
+        const fs::path file = scratch / "sketch.png";
+        const auto doc = MakeImage(PathToUtf8(file));
+        PaintRecoveryWork work;
+        TEST("a copy is taken", PaintRecovery::Take(*doc, 0, {}, work, error) && !PaintRecovery::IsThere(work.path));
+        doc->GetLayer(1)->SetPixel(7, 5, RasterPixel(9, 9, 9, 255));
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        WriteText(file, "the newer image");
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        bool written = false;
+        std::thread([&]() { written = PaintRecovery::Write(work, error); }).join();
+        TEST("and written by another thread", written && PaintRecovery::IsThere(work.path));
+        copies = PaintRecovery::List();
+        const auto found = std::find_if(copies.begin(), copies.end(), [&](const auto& c) { return c.path == work.path; });
+        TEST("it holds the image as it was taken",
+             found != copies.end() && IsThatImage(*PaintRecovery::Open(*found, "", error)));
+        TEST("and is no newer than that", found != copies.end() && found->imageChangedSince);
+        PaintRecovery::Remove(work.path);
+        TEST("once removed it is not there", !PaintRecovery::IsThere(work.path) && !PaintRecovery::IsThere(""));
     }
 
     if (UCD::EncryptionAvailable()) {

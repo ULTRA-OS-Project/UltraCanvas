@@ -1,6 +1,7 @@
 // Apps/UltraPaint/UltraPaintRecovery.h
-// The copies UltraPaint keeps of images with unsaved changes when it has to
-// quit and nobody can answer "Save?": the system tells it to (a logout), a
+// The copies UltraPaint keeps of images with unsaved changes: every few
+// minutes while it runs, against a crash or a power cut, and when it has to
+// quit and nobody can answer "Save?" - the system tells it to (a logout), a
 // newer UltraPaint takes over, or the display is gone. The next start offers
 // them (UltraPaintWindow::OfferKeptImages).
 //
@@ -30,10 +31,16 @@ struct PaintRecoveryCopy {
     std::string imagePath;            // the file the image belongs to; empty for an untitled one
     int untitledNumber = 0;           // of an untitled one: "Untitled 2"
     std::time_t keptAt = 0;           // 0: not known
-    bool imageChangedSince = false;   // that file was written after the copy was
+    bool imageChangedSince = false;   // that file was written after the copy was taken
 
     // What the person calls the image: "photo.jpg", "Untitled 2".
     std::string Name() const;
+};
+
+// A copy taken of an image and not written yet.
+struct PaintRecoveryWork {
+    std::string path;                            // where it goes
+    std::shared_ptr<const UCD::Writer> contents;
 };
 
 class PaintRecovery {
@@ -45,6 +52,18 @@ public:
     // are. `copyPath` receives the copy's path; false with `error` filled when
     // it could not be written - a copy is there whole or not at all.
     static bool Keep(const UCRasterDocument& doc, int untitledNumber, std::string& copyPath, std::string& error);
+
+    // Keep in two steps, for a program that goes on meanwhile. Take is quick
+    // and for the document's thread: the image as it is now - with `stack`,
+    // when it is not empty, in place of its layers - and the note of whose
+    // copy it is. Write then packs and writes it, on any thread.
+    static bool Take(const UCRasterDocument& doc, int untitledNumber,
+                     const std::vector<std::shared_ptr<UCRasterLayer>>& stack,
+                     PaintRecoveryWork& work, std::string& error);
+    static bool Write(const PaintRecoveryWork& work, std::string& error);
+
+    // Whether a copy is there: somebody may have emptied the folder.
+    static bool IsThere(const std::string& copyPath);
 
     // Every copy, the one kept first at the front. For the one running
     // UltraPaint: what a start cut off while writing left behind is removed.
