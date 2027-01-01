@@ -3,6 +3,12 @@
 // provider to wait for, a relay of their own on this computer
 // (Server/ChatCubeRelay, started with the python3 it finds), people signed in
 // at it. One test program includes it once.
+// Version: 0.2.6 - FreePort can hold the port against the other test programs: two that ran at once started their
+//                  relays on one port, and the second took the first one's relay for its own (Relay::Start)
+// Version: 0.2.5 - the test relay texts four recovery links a day (DirectProviderTests asks for a third)
+// Version: 0.2.4 - the test relay asks a puzzle for every new ID (UltraShield), so the tests' IDs solve one
+// Version: 0.2.3 - PlanPortal, PlanPassFor: the test relay takes the passes of Server/ChatCubeRelay/tests/plan_passes.py
+// Version: 0.2.2 - a relay that lets nobody chat before their e-mail address is confirmed (requireEmail)
 // Version: 0.2.1 - OutboxLink, MailsTo: a line the relay is still writing is no mail yet; OutboxLinkTo: a mail's
 //                  link by what it leads to
 // Version: 0.2.4 - WaitUntil, Nap: on Windows too (DirectLinkTests.cpp)
@@ -11,7 +17,7 @@
 // Version: 0.2.1 - OutboxLink, OpenLink, SendLinkForm: the links the relay e-mails, from DirectProviderTests.cpp
 // Version: 0.2.0 - Sql, SqlText, Say, Befriend, ChatOf, History, Quick: from DirectSecurityTests.cpp
 // Version: 0.1.0 - from DirectProviderTests.cpp, for DirectSecurityTests.cpp too
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -51,6 +57,7 @@
 #include <process.h>
 #else
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <signal.h>
 #include <sys/socket.h>
@@ -262,7 +269,11 @@ inline void Nap(int ms) { std::this_thread::sleep_for(std::chrono::milliseconds(
 // alone chose the port before, and a build's test rows run several suites
 // at once: another process held the port now and then, the relay's bind
 // failed, and the end-to-end part failed with it.
-inline int FreePort(int from) {
+// `held` keeps it from the other test programs until it is closed: a server
+// started on the port takes a while to bind it, and a second program that
+// finds it free in between starts its own there. A UDP socket on the same
+// number says so - the server itself needs the TCP port alone.
+inline int FreePort(int from, int* held = nullptr) {
     for (int port = from; port < from + 100; ++port) {
         const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
         if (fd < 0) return port;
@@ -272,7 +283,16 @@ inline int FreePort(int from) {
         addr.sin_port = htons(static_cast<uint16_t>(port));
         const bool isFree = ::bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof addr) == 0;
         ::close(fd);
-        if (isFree) return port;
+        if (!isFree) continue;
+        if (!held) return port;
+        const int hold = ::socket(AF_INET, SOCK_DGRAM, 0);
+        if (hold < 0) return port;
+        if (::bind(hold, reinterpret_cast<sockaddr*>(&addr), sizeof addr) == 0) {
+            ::fcntl(hold, F_SETFD, FD_CLOEXEC);     // this program's, not its server's
+            *held = hold;
+            return port;
+        }
+        ::close(hold);
     }
     return from;
 }
@@ -315,20 +335,56 @@ inline std::string WebSocketProblem(int port) {
     return problem;
 }
 
+// What the store's portal is to the test relay (relay 1.19: a phone number is
+// confirmed only for an ID with a paid plan, which a pass of the portal says):
+// Server/ChatCubeRelay/tests/plan_passes.py, with a key of its own kept in the
+// relay's data folder. `what` is "keys" (the key is made; its JWKS document)
+// or "pass" (a pass for the ChatCube ID `userId`). "" when it did not work.
+inline std::string PlanPortal(const fs::path& relayData, const std::string& what, const std::string& userId = "") {
+    const std::string command = std::string("cd '") + ULTRAIM_RELAY_DIR + "' && python3 tests/plan_passes.py " + what +
+                                " '" + UltraCanvas::PathToUtf8(relayData / "plan_key.pem") + "' " + userId +
+                                " 2>/dev/null";
+    std::string out;
+    if (FILE* pipe = popen(command.c_str(), "r")) {
+        char buffer[4096];
+        while (size_t n = std::fread(buffer, 1, sizeof(buffer), pipe)) out.append(buffer, n);
+        pclose(pipe);
+    }
+    while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) out.pop_back();
+    return out;
+}
+
+// A pass saying that the owner of the ChatCube ID `userId` pays for a plan.
+inline std::string PlanPassFor(const fs::path& relayData, const std::string& userId) {
+    return PlanPortal(relayData, "pass", userId);
+}
+
 struct Relay {
     pid_t pid = -1;
+    int heldPort = -1;     // FreePort: no other test program starts its relay on this one's port
     std::string url;
     std::string problem;   // why Start failed, for the one line that reports it
+    // An ID chats once its e-mail address is confirmed. Off for the suites
+    // that are about something else: their people give no address.
+    bool requireEmail = false;
 
     bool Start(const fs::path& dataDir) {
         if (std::system("python3 -c 'import fastapi, uvicorn, cryptography' >/dev/null 2>&1") != 0) {
             problem = "no python3 with fastapi, uvicorn, cryptography";
             return false;
         }
+        std::error_code made;
+        fs::create_directories(dataDir, made);
+        const std::string planKeys = PlanPortal(dataDir, "keys");
+        if (planKeys.empty()) {
+            problem = "the test portal's key could not be made (Server/ChatCubeRelay/tests/plan_passes.py)";
+            return false;
+        }
         // Three tries: the port is probed free, but another process can
-        // still take it between the probe and the relay's bind.
+        // still take it between the probe and the relay's bind. (Another
+        // test program cannot: its relay would answer in this one's place.)
         for (int attempt = 0; attempt < 3; ++attempt) {
-            const int port = FreePort(20000 + static_cast<int>(::getpid() % 20000) + attempt * 101);
+            const int port = FreePort(20000 + static_cast<int>(::getpid() % 20000) + attempt * 101, &heldPort);
             url = "http://127.0.0.1:" + std::to_string(port);
             pid = fork();
             if (pid == 0) {
@@ -341,9 +397,25 @@ struct Relay {
                 // Account recovery: its codes go to a file the test reads.
                 setenv("CHATCUBE_RELAY_OUTBOX", UltraCanvas::PathToUtf8(dataDir / "outbox.jsonl").c_str(), 1);
                 setenv("CHATCUBE_RELAY_RECOVERY_KEY", "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=", 1);
+                // What an SMS costs: whose plans count (PlanPortal), and an
+                // ID recovered by its phone number handed over after four
+                // seconds, not a day.
+                setenv("CHATCUBE_RELAY_PLAN_ISSUER", "https://account.example.org", 1);
+                setenv("CHATCUBE_RELAY_PLAN_KEYS", planKeys.c_str(), 1);
+                setenv("CHATCUBE_RELAY_PHONE_RECOVERY_WAIT", "4", 1);
+                // (The tests text one number three times in a run.)
+                setenv("CHATCUBE_RELAY_RECOVERY_TEXTS_PER_DAY", "4", 1);
+                // UltraShield: every ID these tests make costs a puzzle, a
+                // small one (4096 tries) - and a run makes more of them from
+                // this one address than a network may in an hour.
+                setenv("CHATCUBE_RELAY_REGISTER_PUZZLE", "always", 1);
+                setenv("CHATCUBE_RELAY_PUZZLE_BITS", "12", 1);
+                setenv("CHATCUBE_RELAY_PUZZLE_MAX_BITS", "12", 1);
+                setenv("CHATCUBE_RELAY_REGISTER_MOST_PER_HOUR", "100000", 1);
                 // Every test's devices pair from this one address: more in a
                 // run than one client may begin in an hour (30).
                 setenv("CHATCUBE_RELAY_LINK_STARTS_PER_CLIENT", "1000", 1);
+                setenv("CHATCUBE_RELAY_REQUIRE_EMAIL", requireEmail ? "1" : "0", 1);
                 execlp("python3", "python3", "-m", "chatcube_relay", static_cast<char*>(nullptr));
                 _exit(127);
             }
@@ -373,6 +445,8 @@ struct Relay {
             waitpid(pid, nullptr, 0);
             pid = -1;
         }
+        if (heldPort >= 0) ::close(heldPort);
+        heldPort = -1;
     }
 };
 

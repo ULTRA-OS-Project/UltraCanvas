@@ -229,7 +229,114 @@ container installed still benefits from.
 
 ---
 
-## 8. Open questions
+## 8. Banking and payments
+
+Banking, payment and money-transfer apps are the class of Android app users
+most want on a desktop, and the class UltraAndroid can least promise. This
+section says why, and what ULTRA OS offers instead.
+
+### 8.1 Why banking apps mostly do not run here
+
+Most banking and payment apps ask Google's **Play Integrity** service (the
+successor of SafetyNet) whether they run on a certified, unmodified device, and
+refuse to start, to sign in or to register the device for payment approval when
+the answer is no. Every UltraAndroid tier answers no:
+
+- the system image is not Google-certified, and §5.4 rules out bundling GMS;
+- with GApps or microG added by the user, the device still fails the
+  *device integrity* verdict, because a container or VM is not a certified
+  device;
+- root-hiding and verdict-spoofing tools are an arms race that banks watch
+  for, and can get the user's account flagged.
+
+So the honest product position is: **banking apps are not a supported use of
+UltraAndroid.** Travel, shopping and most messenger apps do not check device
+integrity and are unaffected.
+
+`UltraAndroid_QueryCompatibility` should say so before the user tries: an APK
+whose code references the Play Integrity or SafetyNet client libraries
+(`com.google.android.play.core.integrity`, `com.google.android.gms.safetynet`)
+is reported as *likely to refuse to run on this device*. This is a heuristic:
+a reference found makes refusal likely, but obfuscation can hide one, so a
+reference not found proves nothing.
+
+### 8.2 The desktop route: Open Banking, confirmed by the bank
+
+For reading accounts and making payments from ULTRA OS, the route is the
+PSD2 Open Banking interface every EU bank must provide, not the bank's app.
+Access goes through a licensed account-information and payment-initiation
+provider (an AISP/PISP aggregator, for example Tink, TrueLayer, Salt Edge,
+Yapily or Enable Banking), or directly with an AISP/PISP licence of our own and
+the eIDAS certificates the banks' interfaces require.
+
+The question this route raises is how a payment is confirmed. PSD2 requires
+**strong customer authentication (SCA)** — two of something the user knows,
+has and is — and in Open Banking SCA is always performed **by the bank**. The
+aggregator and ULTRA OS never see the user's banking credentials. The bank
+chooses one of three approaches:
+
+| Approach | What the user sees | Where the confirmation happens |
+|---|---|---|
+| **Redirect** (most common) | ULTRA OS opens the bank's own login page in a browser; the user signs in and confirms there, then returns | Whatever the bank's web login asks for: banking app on the phone, QR code, chipTAN reader, SMS |
+| **Decoupled** | The user starts the payment on the desktop; a "confirm this payment?" prompt appears in the banking app on their phone | The banking app on the phone |
+| **Embedded** (rare) | The app collects the login and a one-time code and passes them to the bank | A code from SMS or a TAN generator |
+
+The banking app therefore **runs on the user's own phone, never inside
+UltraAndroid**. This is the same arrangement as online banking in a browser on
+any PC: the device that starts the payment is not trusted, and the bank
+confirms on a second, trusted one. PSD2's *dynamic linking* rule makes the
+arrangement safe: the confirmation shows the amount and the payee, so a
+compromised desktop cannot silently change either.
+
+Many banks also offer confirmation without a smartphone app: chipTAN or
+photoTAN readers (common in Germany), SMS codes (being phased out at many
+banks), hardware tokens, and at a growing number, FIDO2 security keys and
+passkeys. App-only banks generally offer none of these.
+
+### 8.3 How often the user confirms
+
+From the regulatory technical standards on SCA (Delegated Regulation (EU)
+2018/389, amended by 2022/2360):
+
+- **Reading balances and transactions:** SCA once when the account is
+  connected, then a renewal **every 180 days**. Since July 2023 the bank may
+  not require SCA for each access by the aggregator in between. A desktop
+  finance view is practical on this basis.
+- **Payments:** SCA for **every payment** in principle. The bank *may* exempt:
+  - transfers between the user's own accounts at the same bank;
+  - payees the user has added to a trusted-beneficiary list at their bank
+    (adding one requires SCA);
+  - a recurring payment of the same amount to the same payee, after the first;
+  - low-value payments (up to €30, with a cumulative limit of €100 or five
+    payments since the last SCA);
+  - payments the bank's own risk analysis rates as low-risk.
+
+  The exemptions are the bank's choice, not the aggregator's or ours, so the
+  user interface must always be ready for a confirmation step.
+
+The planned replacement of PSD2 (PSD3 and the Payment Services Regulation)
+revises these rules; recheck this section when it is adopted.
+
+### 8.4 The limit that remains: an ULTRA OS phone
+
+Everything above assumes the user has a phone that runs their bank's app.
+If ULTRA OS ships its own Android build for phones, that build is not
+Google-certified, and §8.1 applies to it in full: banking apps that check
+device integrity will not run on it, and neither will Google Wallet. A user
+whose **only** phone runs ULTRA OS is left with whatever non-app confirmation
+their bank offers (§8.2), and with nothing at an app-only bank.
+
+This is a decision for the ULTRA OS mobile plan, not for UltraAndroid. The
+precedent to study is GrapheneOS, which passes only the basic Play Integrity
+verdict, keeps a community list of banking apps that work on it, and asks app
+developers to check Android's hardware-backed key attestation (with its
+signing keys allow-listed) instead of Google certification. If ULTRA OS mobile
+is meant to be someone's only phone, banking-app compatibility belongs on its
+list of launch requirements.
+
+---
+
+## 9. Open questions
 
 - **Image provenance.** Does ULTRA OS build and sign its own system image
   (control, size, maintenance) or consume a LineageOS-derived one (free, but a

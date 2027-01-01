@@ -1,1 +1,0 @@
-- **A release in the catalog says the moment it came out** (`published`) beside its day, so the newer of two of one day is known; the portal writes it.

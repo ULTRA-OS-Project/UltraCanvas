@@ -1,4 +1,5 @@
 // UltraCloud/core/UltraCloudService.cpp
+// Version: 0.11.0 - GetPlanPass
 // Version: 0.10.3 - an R2 account without a name is called by its bucket
 // Version: 0.10.2 - a failure's reason in the person's language too (Result::localMessage)
 // Version: 0.10.1 - a token renewed by one thread at a time, and during an upload that
@@ -257,6 +258,16 @@ Result CloudService::GetUsage(const std::string& accountId, StorageUsage& out) {
                                  LocalisedText(p.DisplayName() + " cannot say how much storage is used",
                                                TrF("{0} does not say how much is used", p.DisplayName())));
         return usage->GetUsage(a, c, out);
+    });
+}
+
+Result CloudService::GetPlanPass(const std::string& accountId, const std::string& subject, std::string& pass) {
+    pass.clear();
+    return Run(accountId, [&](const Account& a, const Credentials& c, ICloudProvider& p) {
+        auto* passes = dynamic_cast<IPlanPassProvider*>(&p);
+        if (!passes)
+            return Result::Error(ResultCode::Unsupported, p.DisplayName() + " gives no pass for a paid plan");
+        return passes->GetPlanPass(a, c, subject, pass);
     });
 }
 

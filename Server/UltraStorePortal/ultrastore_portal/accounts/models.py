@@ -188,3 +188,21 @@ class OperatorSession(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user} since {self.created:%Y-%m-%d %H:%M}"
+
+
+class Counted(models.Model):
+    """One thing that happened and is counted: a request at one of the
+    account's doors for a network, a mail to an address, a puzzle handed out
+    (shield.py). In the database, so that every worker and every address
+    counts the same; the network and the address as keyed digests, never as
+    themselves; a row goes after two days."""
+
+    what = models.CharField(max_length=24)
+    key = models.CharField(max_length=64)
+    at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["what", "key", "at"])]
+
+    def __str__(self) -> str:
+        return f"{self.what} at {self.at:%Y-%m-%d %H:%M}"

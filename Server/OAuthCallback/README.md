@@ -42,7 +42,7 @@ status, in the shape of an OAuth2 token error.
 | `GET /v1/sessions/{id}?wait=N` | the application | Collect the answer, waiting up to N seconds (30 at most) for the browser. `{"status": "pending", "expires_in": 412}`, `{"status": "ready", "code": "..."}` or `{"status": "error", "error": "access_denied", "error_description": "..."}`. A ready or error answer is delivered once; afterwards, and after the sign-in expired, the session is 404 `unknown_session`. |
 | `POST /v1/token` | the application | The provider's token endpoint with the registration added. Form: `provider`, `grant_type=authorization_code` with `code` and `code_verifier`, or `grant_type=refresh_token` with `refresh_token`. The provider's answer comes back verbatim, with the provider's status code (`access_token`, `refresh_token`, `expires_in`, or `error` / `error_description`). |
 | `GET /v1/providers` | anyone | `{"providers": "google microsoft yahoo"}` - the providers this instance has a registration for. |
-| `GET /healthz` | monitoring | `{"status": "ok", "version": "1.0.0", "providers": "...", "sessions": 3}` |
+| `GET /healthz` | monitoring | `{"status": "ok", "version": "1.0.1", "providers": "...", "sessions": 3}` |
 
 The `state` in the consent URL and the `session_id` are two different random
 values: the browser sees the state, only the application knows the session

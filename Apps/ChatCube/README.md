@@ -243,10 +243,31 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    which is why ChatCube draws the words and takes none of your own.
    Recovery by your relay (below) is the other way back; both can be on.
 
+   **Your e-mail address comes first.** A ChatCube ID chats once its e-mail
+   address is confirmed: open the link in the e-mail your relay sent you.
+   Until then ChatCube says so over the chats, with *Send again* for a new
+   link and *Edit profile* to correct the address - and nothing is written,
+   called, added or joined on ChatCube's own network. The other messengers
+   work, what others send you arrives, and what you typed stays in the field.
+   ChatCube goes on by itself the moment the link is opened, on this device
+   or any other. It is the same after you change the address: the new one is
+   to be confirmed too. (Relay 1.20.0, and only one that can send e-mail.)
+
    **Getting your ID back.** Your relay confirms the e-mail address by the
    link it e-mails there (under the field in Edit profile: *Check* once you
    have opened it, *Send again* for a new one) and, if it can send SMS, the
-   phone number by a code it texts - type it under that field. An e-mail
+   phone number by a code it texts - type it under that field. **A phone
+   number is confirmed only with a paid ULTRA OS Cloud plan** (relay 1.19.0):
+   an SMS costs whoever runs the relay money, and a relay that texts a code
+   to anybody is paid for by its operator to whoever asks often enough. Sign
+   in to your ULTRA OS Cloud account in *Settings > Networks > Cloud storage*
+   (on a computer; a phone cannot yet) and ChatCube shows the relay, each
+   time Edit profile opens, a pass your account signs - that it pays for a
+   plan, for this ChatCube ID, and nothing else about it. Until then the row
+   under the number says what is missing, with *See the plans* when your
+   account has none. One account stands for one ChatCube ID at a time, a
+   plan that ends takes a confirmed number away from nobody, and the relay
+   texts ten codes a month for one account at most. An e-mail
    or an SMS the relay could not send is said there, and in the status line
    after signing in: check the address or the number, or *Send again* later.
    With the
@@ -267,6 +288,35 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    no password and no authenticator on the new computer: those are each
    computer's to choose.
 
+   **Making an ID may take a moment.** A relay that was asked for many IDs
+   from your network (a school, or somebody making them by the thousand)
+   makes one only for a computer that solves a puzzle first - a third of a
+   second of computing as a rule, more the more IDs the network asked for.
+   ChatCube does it by itself while the sign-in page says it is connecting
+   (relay 1.19.0, [*UltraShield*](../../Server/ChatCubeRelay/README.md)). It
+   is not a test of you: no pictures, nothing to type.
+
+   **Without the mailbox: your phone number.** If you cannot read the address
+   any more, type your ID's confirmed phone number into *Recover my ChatCube
+   ID* instead (with `+` and the country's code): the relay texts the link.
+   A phone number can come into other hands - a carrier gives it to whoever
+   asks convincingly, and to its next customer - so confirming that link
+   does not hand the ID over at once. The relay waits a day. Meanwhile every
+   device signed in to the ID asks *Stop the recovery?*, and the ID's e-mail
+   address gets a link that stops it; the computer that asked says when the
+   ID arrives and signs in by itself then, also when ChatCube was closed in
+   between. If you are asked and it was not you, stop it and take the number
+   out of your profile: somebody else reads its SMS (relay 1.19.0,
+   [*By the phone number*](../../Server/ChatCubeRelay/README.md)).
+
+   You need not keep the page open for that day. Where there are other
+   messengers, *Close and keep waiting*, Escape or the window's x takes you
+   back to them and the recovery goes on: the notice over the chats says when
+   the ID arrives, and *Recover my ChatCube ID* there opens the window again
+   where it stood. *Cancel the recovery* gives it up - the ID does not come to
+   this computer then, and asking again starts another day. Should you find
+   your main device meanwhile, *Link this device* takes its place.
+
    **Your ID on a computer that is none of its devices.** An ID that was on
    two computers before devices had keys of their own (a copied data folder,
    an earlier recovery) has one of them as its main device: the one that
@@ -281,8 +331,21 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    another main device before, that one has the key too, so this works once
    none of your devices was connected for seven days; and if you have a
    logout confirmed by an authenticator, the page asks for its code. The chats on this computer, its
-   password and authenticator, and the messages that waited to be sent stay;
-   *Back to the chats* leaves it as it was.
+   password and authenticator, and the messages that waited to be sent stay.
+
+   Both open in a window of their own, beside the chats: the other messengers
+   stay in use while you wait for the link or type the pairing code. *Cancel*,
+   Escape or the window's x ends it at any step and leaves everything as it
+   was - but for a recovery by the phone number, which goes on without the
+   window (above). (On a phone the page takes the screen, with *Back to the
+   chats*.)
+
+   **No ChatCube ID on this computer, and other messengers on it** - the ID
+   was removed on your main device, say. Your other messengers' chats stay,
+   and sign in at the next start as well. The notice over them has the ways
+   to have an ID here again: *Link this device*, *Recover my ChatCube ID*, or
+   *Make a new ChatCube ID instead*, which is made on the first page, with
+   *Back to the chats* on it.
 3. **Copy** your ID and send it to the people who should reach you; paste
    theirs into *Contact's ChatCube ID* and press **Add**. People on your
    network are listed under *On this network* - **Add** takes them over
@@ -718,7 +781,10 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
 7. **Call** rings the open contact, **Video** makes it a video call (1:1;
    the buttons are off for groups and while not connected). A bar across
    the top shows the call: *Accept* / *Decline* when it rings here, *Mute*,
-   *Camera off* (video) and *Hang up* during it, with its duration. It
+   *Camera off* (video) and *Hang up* during it, with its duration. In a
+   narrow window its buttons are icons alone, *Hang up* the last to give up
+   its word; the tooltip says it, and a crossed-out microphone or camera is
+   one that is off. It
    rings on both sides until it is answered or over: the one called hears
    the ring and sees ChatCube come to the front, the caller hears the
    calling tone (*Settings > Calls and sounds*, below: the devices, the
@@ -1041,6 +1107,11 @@ build/chatcube-peer --data /tmp/bob --add <your ChatCube ID> --echo 600
 # PNG or WebP of at most 32 KB) and sends it to his contacts
 build/chatcube-peer --data /tmp/bob --picture bob.jpg --echo 600
 ```
+
+A relay that can send e-mail lets Bob chat once his address is confirmed: give
+it with `--email bob@example.org` beside `--create` and open the link - with
+`CHATCUBE_RELAY_OUTBOX` it is in that file - or start the relay with
+`CHATCUBE_RELAY_REQUIRE_EMAIL=0`. The relay above sends none and asks for none.
 
 Then add Bob's ID in ChatCube and write to him. He accepts whoever asks;
 with `--no-accept` he leaves them waiting. Added by him first, he is the one

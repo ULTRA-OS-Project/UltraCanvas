@@ -1,5 +1,5 @@
 - **UltraIM: the history from another device is the owner's to give**
-  (plug-in interface 29). `UltraIMHistoryState::asks` lists the account's
+  (plug-in interface 32). `UltraIMHistoryState::asks` lists the account's
   devices that ask this one for the messages from before they were linked
   and wait (`UltraIMHistoryAsk`), `UltraIM_AnswerHistoryAsk` is the owner's
   answer, and on the device that asked `awaitsApproval`, `approvalDeviceId`

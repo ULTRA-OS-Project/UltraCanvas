@@ -1,10 +1,11 @@
 // libspecific/Cairo/RenderContextCairo.h
 // Cairo support implementation for UltraCanvas Framework
+// Version: 1.5.0 - GetOrCreateDocumentTextLayout: a document's layout out of the layout cache
 // Version: 1.4.0 - SetLightTextBoost: light text drawn a second time, so it keeps its weight on a dark ground
 // Version: 1.3.0 - CompositeToSurfaceWithOpacity (an OVER composite at an opacity)
 // Version: 1.2.0 - FlushToSurfaceWithOpacity (a flush mixed with the destination)
 // Version: 1.1.0 - blend modes, groups, masks, hit testing, conic / mesh / pixmap patterns, text outlines
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 //
 
@@ -297,6 +298,7 @@ namespace UltraCanvas {
         std::unique_ptr<ITextLayout> MakeTextLayout(const std::string& text, bool isMarkup) override;
         std::unique_ptr<ITextLayout> MakeDocumentTextLayout(const std::string& text) override;
         std::shared_ptr<ITextLayout> GetOrCreateTextLayout(const std::string& text, const Size2Di& sz, bool isMarkup) override;
+        std::shared_ptr<ITextLayout> GetOrCreateDocumentTextLayout(const std::string& text) override;
 
         void DrawTextLayout(ITextLayout &layout, const Point2Dd &pos) override;
         void DrawText(const std::string &text, const Point2Dd &pos) override;

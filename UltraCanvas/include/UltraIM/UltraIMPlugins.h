@@ -1,6 +1,10 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
-// Version: 0.1.32 - ABI 29: AnswerHistoryAsk - the history given later than at linking is the owner's to allow
+// Version: 0.1.37 - ABI 32: AnswerHistoryAsk - the history given later than at linking is the owner's to allow
+// Version: 0.1.36 - ABI 31: UltraIMAccountProfile::waitsForEmail
+// Version: 0.1.35 - ABI 30: CancelRecovery: a recovery given up by the computer that asked for it
+// Version: 0.1.34 - ABI 29: ShowPlanPass, StopRecovery, GetPendingRecovery; the profile's paid plan and waiting
+//                   recovery, a recovery by the phone number (UltraIMRecoveryChallenge::byPhone)
 // Version: 0.1.31 - ABI 28: the service's terms accepted (AcceptTerms), the account deleted (CanDeleteAccount,
 //                   DeleteAccount)
 // Version: 0.1.30 - ABI 27: GetEditSupport (UltraIMEditSupport), the MessageEditFailed event: changing a message
@@ -49,7 +53,7 @@
 // Version: 0.1.2 - GetAuthResendHint / ResendAuthCode: a sign-in code sent another way
 // Version: 0.1.1 - FetchSharedCredentials: what a provider's service keeps for another provider
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -432,6 +436,26 @@ public:
         (void)answer;
         if (onResult) onResult(Unsupported("account recovery"));
     }
+    // What an SMS costs (UltraIMAccountProfile::paidPlan). ShowPlanPass hands
+    // the service the pass the owner's paying account gave for this account -
+    // the application fetches it, a provider only carries it. StopRecovery
+    // stops a recovery by the phone number that waits to be handed over
+    // (recoveryWaitingUntil). GetPendingRecovery: the recovery by the phone
+    // this computer asked for and has not got yet; false for none.
+    virtual void ShowPlanPass(const std::string& pass, UltraIMResultCallback onResult) {
+        (void)pass;
+        if (onResult) onResult(Unsupported("a paid plan"));
+    }
+    virtual void StopRecovery(UltraIMResultCallback onResult) {
+        if (onResult) onResult(Unsupported("account recovery"));
+    }
+    virtual bool GetPendingRecovery(UltraIMPendingRecovery& outRecovery) {
+        (void)outRecovery;
+        return false;
+    }
+    // The other side of StopRecovery: this computer gives up the recovery it
+    // asked for, by either way. Nothing of it is kept, nothing comes.
+    virtual void CancelRecovery() {}
 
     // ---- The account's devices ----------------------------------------------------
     // (HasDeviceLinking.) FetchDevices lists the devices the account is on;
@@ -802,12 +826,21 @@ protected:
 // (AcceptTerms, CanDeleteAccount, DeleteAccount; UltraIMAccountProfile::
 // acceptedTerms, UltraIMProviderInfo::accountDeletion,
 // UltraIMDeviceSafety::isDeletedAtService).
-// Version 29 (2026-12): the history given later than at linking is the
+// Version 29 (2026-12): a phone number confirmed only with a paid plan
+// (ShowPlanPass; UltraIMAccountProfile::paidPlan, paidUntil), an account back
+// by a link texted to it (UltraIMRecoveryChallenge::byPhone, waitSeconds;
+// GetPendingRecovery), which its owner can stop (StopRecovery;
+// phoneRecoveryAvailable, recoveryWaitingUntil).
+// Version 30 (2026-12): a recovery given up by the computer that asked for it
+// (CancelRecovery).
+// Version 31 (2026-12): an account that cannot chat before its e-mail address
+// is confirmed (UltraIMAccountProfile::waitsForEmail).
+// Version 32 (2026-12): the history given later than at linking is the
 // owner's to allow (AnswerHistoryAsk; UltraIMHistoryAsk, UltraIMHistoryState::
 // awaitsApproval, refused, approvalDeviceId, asks).
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 29;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 32;
 
 struct UltraIMPluginHost {
     int abiVersion;
