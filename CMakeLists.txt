@@ -2394,6 +2394,11 @@ if (BUILD_TEXTER_APP)
             ${ULTRACANVAS_LIBRARY}
     )
     target_link_libraries(Texter PRIVATE fmt::fmt)
+    # The format plugins: a drawing or a 3D model as a picture in a document.
+    if(TARGET UltraCanvasAllFormats)
+        target_link_libraries(Texter PRIVATE
+                ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)
+    endif()
     # Edit > Translate Selection... translates through UltraAI, local models
     # first, and offers the download through the module's dialog. Only in a
     # build that has the module and its UI library.
@@ -3032,6 +3037,13 @@ if(BUILD_ULTRAAI_APP AND TARGET UltraAI_Core)
     )
     if(TARGET UltraAI_UI)
         target_link_libraries(UltraAIApp PRIVATE UltraAI_UI)
+    endif()
+    # Every format plugin of this build, registered before main() with no
+    # code here: the picture attached to a chat may be a drawing or a 3D model
+    # (UltraCanvasFileLoader::LoadPictureAs).
+    if(TARGET UltraCanvasAllFormats)
+        target_link_libraries(UltraAIApp PRIVATE
+                ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)
     endif()
 
     if(TARGET fmt::fmt)

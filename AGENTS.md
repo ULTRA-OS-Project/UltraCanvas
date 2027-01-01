@@ -222,7 +222,13 @@ before adding cross-module code. A one-page summary of the modules is
   a plugin registered once is offered everywhere - and the conversions
   between them: a drawing saved as a bitmap is
   `SaveVectorDocument(document, path, size, ...)` with the types from
-  `AddVectorDocumentSaveTypes`, drawn at the size the Settings give. A
+  `AddVectorDocumentSaveTypes`, drawn at the size the Settings give; a place
+  that shows one picture (a desktop's background, a card) takes bitmaps,
+  drawings and 3D models alike - `AddPictureLoadTypes(opts)` in its dialog,
+  `LoadPicture(path, request, error)` for the pixels in its exact size - not
+  the Bitmap category alone - and a picture sent out as a file (a mail, a
+  website, a post) takes them, too: `LoadPictureAs(path, formats, picture,
+  error)` converts to a type the receiver shows. A
   dialog's file types are `AddLoadTypes(opts, label, {categories})` and
   `AddSaveTypes(opts, category)` (`AddImageSaveTypes`,
   `AddTextDocumentLoadTypes` / `AddTextDocumentSaveTypes`); a codec the

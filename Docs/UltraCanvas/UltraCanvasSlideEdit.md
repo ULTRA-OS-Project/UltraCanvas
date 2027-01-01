@@ -242,9 +242,10 @@ if (IsOfficePictureFile(path) && LoadOfficePicture(path, OfficePictureUse::Slide
 
 | Function | What it does |
 |---|---|
-| `IsOfficePictureFile(path)` | whether the name is a picture's: the types kept as they are, and every bitmap type `UltraCanvasFileLoader` reads |
+| `IsOfficePictureFile(path)` | whether the name is a picture's: the types kept as they are, and every bitmap, layered image, drawing and 3D model `UltraCanvasFileLoader` reads - not a PDF, which is a document to open |
 | `MakeOfficePicture(bytes, hint, use, picture)` | the bytes as a picture: PNG, JPEG, GIF, BMP, TIFF, SVG, EMF and WMF kept as they are (WebP too in a document; a deck gets it as PNG, which PowerPoint reads), anything else this build decodes stored as PNG, no larger than `kOfficePictureMaxSide` (4096) pixels; `false` for bytes that are no picture. `hint` is a file name (its stem becomes `title`) or a clipboard format |
-| `LoadOfficePicture(path, use, picture)` | the same from a file (a UTF-8 path) |
+| `LoadOfficePicture(path, use, picture)` | the same from a file (a UTF-8 path), and a drawing, a PDF's first page, a 3D model or a camera's raw file as well: made a PNG, or a JPEG where the PNG would be large (`UltraCanvasFileLoader::LoadPictureAs`), drawn `kOfficePictureDrawnSide` (2048) pixels on the longer side with nothing painted behind it |
+| `LoadOfficePictureInBackground(path, use, onRead)` | the same on a worker thread, then `onRead(read, picture)` on the UI thread - for an *Insert picture*, since a large 3D model takes seconds |
 | `GetClipboardPictures(use, pictures)` | what a paste takes as pictures: copied picture files, else the clipboard's image when no text is beside it |
 
 ```cpp

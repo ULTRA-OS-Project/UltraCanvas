@@ -8165,6 +8165,7 @@ if(TARGET UltraCanvas)
     target_include_directories(OfficeClipboardTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
     target_compile_features(OfficeClipboardTest PRIVATE cxx_std_20)
     target_link_libraries(OfficeClipboardTest PRIVATE UltraCanvas)
+    target_compile_definitions(OfficeClipboardTest PRIVATE UC_MEDIA_DIR="${ULTRACANVAS_ROOT}/media")
     set_target_properties(OfficeClipboardTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )
@@ -11606,6 +11607,46 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: FileLoaderConvertTest")
 else()
     message(STATUS "  FileLoaderConvertTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== ANY FILE AS A PICTURE FOR A PLACE =====
+# UltraCanvasFileLoader::LoadPicture, a desktop's background from whatever the
+# person picked: a photo, drawings, a PDF page, a layered image, 3D models, at
+# exactly the size asked for; the Open dialog's types for it. Headless. By
+# hand, `FileLoaderPictureTest <file> <width> <height> <out.png>` writes one.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building FileLoaderPictureTest...")
+    add_executable(FileLoaderPictureTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/FileLoaderPictureTest.cpp
+    )
+    target_include_directories(FileLoaderPictureTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(FileLoaderPictureTest PRIVATE cxx_std_20)
+    if(TARGET UltraCanvasAllFormats)
+        target_link_libraries(FileLoaderPictureTest PRIVATE
+            ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)
+        # Its cases of the plugins' formats, where every plugin is built
+        set(_uc_picture_plugins TRUE)
+        foreach(_uc_plugin Vector Models CDR XAR EPS)
+            if(NOT TARGET UltraCanvas${_uc_plugin}Plugin)
+                set(_uc_picture_plugins FALSE)
+            endif()
+        endforeach()
+        if(_uc_picture_plugins)
+            target_compile_definitions(FileLoaderPictureTest PRIVATE UC_ALL_FORMATS=1)
+        endif()
+    endif()
+    target_link_libraries(FileLoaderPictureTest PRIVATE UltraCanvas)
+    target_compile_definitions(FileLoaderPictureTest PRIVATE
+        UC_MEDIA_DIR="${ULTRACANVAS_ROOT}/media"
+        UC_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+    set_target_properties(FileLoaderPictureTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME FileLoaderPictureTest COMMAND FileLoaderPictureTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: FileLoaderPictureTest")
+else()
+    message(STATUS "  FileLoaderPictureTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== NODE DIAGRAM: NO OVERLAPS, CARD NODES =====

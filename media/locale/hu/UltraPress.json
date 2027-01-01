@@ -41,6 +41,7 @@
   "block kept as rich text: {0}": "formázott szövegként megtartott blokk: {0}",
   "BLOCKS OF {0}": "BLOKKOK: {0}",
   "Blocks side by side; each child is one column.": "Egymás melletti blokkok; minden gyermekelem egy oszlop.",
+  "Browsers do not show {0} in a page. Make a picture of it for the pages? With No it is added as it is, for a download.": "A böngészők nem jelenítik meg oldalon ezt: {0}. Készüljön belőle kép az oldalakhoz? A Nem választásával változatlanul kerül be, letöltéshez.",
   "Buttons": "Gombok",
   "Buttons: title, url or page, primary": "Gombok: title, url vagy page, primary",
   "cannot copy media: {0}": "a média nem másolható: {0}",

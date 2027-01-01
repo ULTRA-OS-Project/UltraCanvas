@@ -222,6 +222,10 @@ if(ULTRACANVAS_PLUGIN_TARGETS)
             ${ULTRACANVAS_PLUGIN_TARGETS}
     )
 endif()
+# Insert > Image: any drawing or 3D model a format plugin reads
+if(TARGET UltraCanvasAllFormats)
+    target_link_libraries(UltraTexter PRIVATE UltraCanvasAllFormats)
+endif()
 
 # Compile features
 target_compile_features(UltraTexter PRIVATE cxx_std_20)

@@ -1,0 +1,1 @@
+- **Any picture, drawing or 3D model in a message.** The picture tool of the compose window and of the signature editor offered PNG, JPEG and GIF only. It now offers everything FileLoader makes a picture of - a camera's HEIC, a TIFF, a drawing, a PDF's first page, a 3D model - and what mail programs do not show goes into the message as a PNG or JPEG.

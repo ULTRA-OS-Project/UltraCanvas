@@ -1,0 +1,1 @@
+- **Any picture, drawing or 3D model in the chat.** *Attach* offered six picture types, one of which (BMP) the services refuse. It now offers everything FileLoader makes a picture of, and what the models do not read is sent as a PNG or JPEG made of it. PDFs and texts are still sent as documents.

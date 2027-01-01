@@ -1,0 +1,1 @@
+- **Any picture, drawing or 3D model for a page.** *Add file...* offered seven picture types. It now offers everything FileLoader makes a picture of, and a type browsers do not show (TIFF, HEIC, PSD, DXF, CorelDRAW, STL ...) comes into the media folder as a PNG or JPEG made of it. Outside *Pick...*, where the file may be meant for the downloads, UltraPress asks first.
