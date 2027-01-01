@@ -1626,6 +1626,33 @@ else()
     message(STATUS "  UltraDesktopAppCategoriesTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== ULTRADESKTOP DOCK TEST =====
+# UltraDesktop's dock in its window of its own: the height the windows leave
+# it, its icons and their names under the pointer, lying down for a window,
+# hiding and coming back, more applications than fit. Skips without a display,
+# and fails there with ULTRACANVAS_TEST_DISPLAY_REQUIRED=1 (build.yml).
+if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
+    message(STATUS "  Building UltraDesktopDockTest...")
+    add_executable(UltraDesktopDockTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopDockTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopDock.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
+    )
+    target_include_directories(UltraDesktopDockTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(UltraDesktopDockTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraDesktopDockTest PRIVATE UltraCanvas)
+    set_target_properties(UltraDesktopDockTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraDesktopDockTest COMMAND UltraDesktopDockTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraDesktopDockTest")
+else()
+    message(STATUS "  UltraDesktopDockTest skipped (UltraCanvas target not present, or not a Linux desktop)")
+endif()
+
 # ===== KEY SHORTCUT TEST =====
 # Key combinations as text and from key events (KeyShortcut), the field that
 # takes one by its being pressed (UltraCanvasShortcutInput, no window), and
@@ -10509,6 +10536,28 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: ToolbarThicknessTest")
 else()
     message(STATUS "  ToolbarThicknessTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== TOOLBAR MAGNIFICATION TEST =====
+# The items of a dock grow under the pointer (ItemMagnification,
+# UltraCanvasToolbar::Magnify): the one pointed at in its place, the others
+# pushed out, each standing on the bar's edge, and back at rest afterwards.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ToolbarMagnificationTest...")
+    add_executable(ToolbarMagnificationTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ToolbarMagnificationTest.cpp
+    )
+    target_include_directories(ToolbarMagnificationTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ToolbarMagnificationTest PRIVATE cxx_std_20)
+    target_link_libraries(ToolbarMagnificationTest PRIVATE UltraCanvas)
+    set_target_properties(ToolbarMagnificationTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ToolbarMagnificationTest COMMAND ToolbarMagnificationTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ToolbarMagnificationTest")
+else()
+    message(STATUS "  ToolbarMagnificationTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== TOOLBAR THEME TEST =====

@@ -14,6 +14,7 @@
 // suite's the suite's, each application once.
 // The names of a German Windows 11 Start menu are each checked against the
 // category a person would look for them in.
+// Version: 1.13.0 - the dock's settings (DockSettings) across a save, and the height it is left
 // Version: 1.12.0 - a layout put into a settings file (ChooseLayoutIn)
 // Version: 1.11.0 - UltraToDo's board told from its window (IsToDoBoard)
 // Version: 1.10.0 - no upload and download items on the info bar; the traffic panel's checks went with it
@@ -30,7 +31,7 @@
 // Version: 1.2.0 - appsIconPlate: off by default, kept across a save
 // Version: 1.1.0 - the Pinned and ULTRA OS app suite groups; appsDisplay
 // Version: 1.0.0
-// Last Modified: 2026-12-12
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraDesktopAppCategories.h"
@@ -709,6 +710,46 @@ void TestPinnedAndSuite() {
 
 // The desktop's layout: kept across a save, "bars" when the file has none or
 // names one this version does not know, and each layout with its picture.
+// The dock of the "dock" layout: what it has as the desktop comes, kept
+// across a save, and nothing but what it can be taken from a file. What the
+// windows leave free for it is its own height - the gap around it was taken
+// from them as well - and nothing where it hides.
+void TestDockSettings() {
+    std::cout << "The dock's settings" << std::endl;
+    const DesktopSettings fresh;
+    Check(fresh.dock == DockSettings() && fresh.dock.size == "small" && fresh.dock.magnify == 200 && fresh.dock.names &&
+          fresh.dock.show == "always", "a new desktop: small icons that grow and say their names, always visible");
+    Check(fresh.dock.Reserves() == 44, "the windows leave it 44 px");
+    int before = 0;
+    bool larger = true;
+    for (const char* size : kDockSizes) {
+        DockSettings dock;
+        dock.size = size;
+        const DockMeasures measures = dock.Measures();
+        larger = larger && measures.icon > before && measures.button > measures.icon &&
+                 dock.Reserves() == measures.button + 2 * measures.pad;
+        before = measures.icon;
+        for (const char* show : {"dodge", "hide"}) {
+            dock.show = show;
+            larger = larger && dock.Reserves() == 0;
+        }
+    }
+    Check(larger, "each size larger than the one before, each its own height, and nothing where it hides");
+
+    DesktopSettings settings, loaded;
+    settings.dock.size = "large";
+    settings.dock.magnify = 150;
+    settings.dock.names = false;
+    settings.dock.show = "dodge";
+    Check(loaded.FromJson(settings.ToJson()) && loaded.dock == settings.dock, "a choice survives a save");
+    DesktopSettings odd;
+    Check(odd.FromJson(R"({"dock":{"size":"huge","magnify":900,"names":false,"show":"never"}})") &&
+          odd.dock.size == "small" && odd.dock.magnify == 200 && !odd.dock.names && odd.dock.show == "always",
+          "what a dock cannot be is left out, the rest taken");
+    DesktopSettings older;
+    Check(older.FromJson(R"({"layout":"dock"})") && older.dock == DockSettings(), "an older file has the dock as it comes");
+}
+
 void TestLayout() {
     std::cout << "\nThe desktop's layout\n";
     DesktopSettings settings;
@@ -1254,6 +1295,7 @@ int main() {
     TestPinnedAndSuite();
     TestStartupDefaults();
     TestLayout();
+    TestDockSettings();
     TestChooseLayoutIn();
     TestAppOrder();
     TestScreenBars();

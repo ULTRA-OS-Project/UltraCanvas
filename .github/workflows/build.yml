@@ -3231,7 +3231,7 @@ jobs:
             TimecodeFieldElementTest ToolGroupButtonTest
             ToolPanelStackElementTest TooltipOwnWindowTest TouchHoldTest TouchScrollTest
             VideoTimelineElementTest WindowCurrentDesktopTest WindowExposeTest WindowPositionX11Test
-            WindowPlacementTest
+            WindowPlacementTest UltraDesktopDockTest
             UltraOfficeTemplateWindowTest UltraOfficeSettingsWindowTest
             UltraOfficeToolTableTest UltraOfficePanelsWindowTest
             SpreadsheetEntryWindowTest

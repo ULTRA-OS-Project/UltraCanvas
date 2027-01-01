@@ -1564,14 +1564,12 @@ namespace UltraCanvas {
                                                  cairo_image_surface_get_stride(image),
                                                  physicalWidth, physicalHeight);
         cairo_surface_destroy(image);
-        // Opaque all over: no outline of its own. Nothing opaque (a popup
-        // not drawn yet): the whole window too, rather than none of it.
-        if (rects.empty() ||
-            (rects.size() == 1 && rects[0] == Rect2Di(0, 0, physicalWidth, physicalHeight))) {
-            rects.clear();
-        }
-        // A dock that is out of sight for now shows nothing at all
+        // Nothing opaque (a popup not drawn yet): the whole window, rather
+        // than none of it - but a dock that is out of sight for now is seen
+        // by a pixel only, not as a black box.
         if (rects.empty() && pe.settings.standing) rects.emplace_back(0, 0, 1, 1);
+        // Opaque all over: no outline of its own.
+        if (rects.size() == 1 && rects[0] == Rect2Di(0, 0, physicalWidth, physicalHeight)) rects.clear();
         pe.hostCut = !rects.empty();
         host->SetNativeWindowShape(rects);
 #endif
