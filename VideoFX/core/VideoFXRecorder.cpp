@@ -2,9 +2,11 @@
 // VideoFXFrameRecorder: a live source's frames, pushed one by one with their
 // time, encoded into a file as they arrive. The encoder is chosen and set up
 // as an export's is (the same quality, preset and hardware rules); the frame
-// clock is the caller's, mapped onto the file's rate.
+// clock is the caller's, mapped onto the file's rate. The sound track, where
+// one is asked for, is the caller's samples laid on the same clock.
+// Version: 0.20.0 - PushAudio: a sound track on the same clock, gaps silent, as long as the picture
 // Version: 0.17.0
-// Last Modified: 2026-11-01
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "VideoFX/VideoFX.h"
@@ -12,7 +14,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <string>
+#include <vector>
 
 namespace VideoFX {
 
@@ -53,6 +57,28 @@ std::vector<VideoFXVideoCodec> RecorderDefaultCodecs(const std::string& muxer) {
     return {VideoFXVideoCodec::H264, VideoFXVideoCodec::MPEG4};
 }
 
+const char* RecorderAudioCodecName(VideoFXAudioCodec c) {
+    switch (c) {
+        case VideoFXAudioCodec::AAC:    return "AAC";
+        case VideoFXAudioCodec::MP3:    return "MP3";
+        case VideoFXAudioCodec::Opus:   return "Opus";
+        case VideoFXAudioCodec::Vorbis: return "Vorbis";
+        case VideoFXAudioCodec::FLAC:   return "FLAC";
+        case VideoFXAudioCodec::PCM16:  return "PCM";
+        default:                        return "audio";
+    }
+}
+
+std::vector<VideoFXAudioCodec> RecorderDefaultAudioCodecs(const std::string& muxer) {
+    if (muxer == "webm") return {VideoFXAudioCodec::Opus, VideoFXAudioCodec::Vorbis};
+    if (muxer == "avi")  return {VideoFXAudioCodec::MP3, VideoFXAudioCodec::PCM16};
+    if (muxer == "matroska") return {VideoFXAudioCodec::AAC, VideoFXAudioCodec::Opus, VideoFXAudioCodec::Vorbis};
+    return {VideoFXAudioCodec::AAC};
+}
+
+// One sample of the caller's float sound in the encoder's format
+int16_t ToS16(float v) { return static_cast<int16_t>(std::lround(std::clamp(v, -1.0f, 1.0f) * 32767.0f)); }
+
 int EvenDown(int v) { return std::max(2, v & ~1); }
 
 } // namespace
@@ -83,10 +109,26 @@ struct VideoFXFrameRecorder::Impl {
     int64_t lastPts = -1;
     int64_t frames = 0;
 
+    // ---- sound ----
+    bool audio = false;             // the settings ask for a sound track
+    const AVCodec* acodec = nullptr;
+    CodecContextPtr aenc;
+    AVStream* ast = nullptr;
+    AVSampleFormat sampleFmt = AV_SAMPLE_FMT_FLTP;
+    int audioFrameSize = 1024;
+    std::vector<float> audioQueue;  // interleaved, not yet encoded
+    int64_t audioTaken = 0;         // samples a channel taken, silence included: where the next one goes
+    int64_t audioEncoded = 0;
+
     VideoFXResult PlanOutput();
     VideoFXResult OpenEncoder(int srcWidth, int srcHeight);
-    VideoFXResult WritePackets();
+    VideoFXResult PlanAudio();
+    VideoFXResult OpenAudioEncoder();
+    VideoFXResult WritePackets(AVCodecContext* enc, AVStream* stream);
     VideoFXResult Encode(AVFrame* f);
+    VideoFXResult PushSound(const float* interleaved, size_t count, double seconds);
+    VideoFXResult QueueSilence(int64_t samples);
+    VideoFXResult EncodeQueue(bool final);
     VideoFXResult Push(const uint8_t* pixels, int w, int h, int stride, double seconds, VideoFXPixelLayout layout);
     VideoFXResult Finish();
     void Release();
@@ -127,6 +169,72 @@ VideoFXResult VideoFXFrameRecorder::Impl::PlanOutput() {
     }
     if (avformat_query_codec(ofmt, vcodec->id, FF_COMPLIANCE_NORMAL) == 0)
         return Fail(VideoFXResult::UnsupportedFormat, std::string(vcodec->name) + " cannot be stored in " + muxer);
+    return audio ? PlanAudio() : VideoFXResult::Ok;
+}
+
+VideoFXResult VideoFXFrameRecorder::Impl::PlanAudio() {
+    if (settings.audioCodec == VideoFXAudioCodec::Disabled)
+        return Fail(VideoFXResult::InvalidArgument, "A recording with sound needs an audio codec");
+    if (settings.audioChannels != 1 && settings.audioChannels != 2)
+        return Fail(VideoFXResult::InvalidArgument, "A recording's sound has one channel or two");
+    std::vector<VideoFXAudioCodec> candidates;
+    if (settings.audioCodec == VideoFXAudioCodec::Auto) candidates = RecorderDefaultAudioCodecs(muxer);
+    else candidates = {settings.audioCodec};
+    for (VideoFXAudioCodec c : candidates) {
+        if ((acodec = FindAudioEncoder(c))) break;
+    }
+    if (!acodec)
+        return Fail(VideoFXResult::EncoderNotAvailable,
+                    std::string("No ") + RecorderAudioCodecName(candidates.front()) + " encoder in this build");
+    if (avformat_query_codec(ofmt, acodec->id, FF_COMPLIANCE_NORMAL) == 0)
+        return Fail(VideoFXResult::UnsupportedFormat, std::string(acodec->name) + " cannot be stored in " + muxer);
+    if (const int* rates = SupportedSampleRates(acodec)) {
+        bool found = false;
+        for (const int* r = rates; *r; ++r) found = found || *r == settings.audioSampleRate;
+        if (!found)
+            return Fail(VideoFXResult::InvalidArgument,
+                        std::string(acodec->name) + " takes no sound at " + std::to_string(settings.audioSampleRate) + " Hz");
+    }
+    // A format the samples are turned into here, float first
+    const AVSampleFormat wanted[] = {AV_SAMPLE_FMT_FLTP, AV_SAMPLE_FMT_FLT, AV_SAMPLE_FMT_S16, AV_SAMPLE_FMT_S16P};
+    const AVSampleFormat* fmts = SupportedSampleFormats(acodec);
+    sampleFmt = AV_SAMPLE_FMT_NONE;
+    for (AVSampleFormat w : wanted) {
+        bool takes = fmts == nullptr;
+        for (const AVSampleFormat* f = fmts; f && *f != AV_SAMPLE_FMT_NONE; ++f) takes = takes || *f == w;
+        if (takes) { sampleFmt = w; break; }
+    }
+    if (sampleFmt == AV_SAMPLE_FMT_NONE)
+        return Fail(VideoFXResult::UnsupportedFormat, std::string(acodec->name) + " takes no sample format written here");
+    return VideoFXResult::Ok;
+}
+
+// As the exporter opens one
+VideoFXResult VideoFXFrameRecorder::Impl::OpenAudioEncoder() {
+    aenc.reset(avcodec_alloc_context3(acodec));
+    if (!aenc) return Fail(VideoFXResult::EncodeError, "Out of memory");
+    AVCodecContext* c = aenc.get();
+    const std::string name = acodec->name;
+    const bool mono = settings.audioChannels == 1;
+    c->sample_fmt = sampleFmt;
+    c->sample_rate = settings.audioSampleRate;
+    SetEncoderChannels(c, settings.audioChannels);
+    c->time_base = AVRational{1, settings.audioSampleRate};
+    if (settings.audioBitRate > 0) c->bit_rate = settings.audioBitRate;
+    else if (name == "aac" || name == "aac_at" || name == "libfdk_aac") c->bit_rate = mono ? 96000 : 192000;
+    else if (name == "libmp3lame" || name == "mp3_mf") c->bit_rate = mono ? 128000 : 192000;
+    else if (name == "libopus" || name == "opus") c->bit_rate = mono ? 64000 : 128000;
+    else if (name == "libvorbis" || name == "vorbis") c->bit_rate = mono ? 96000 : 160000;
+    if (ofmt->flags & AVFMT_GLOBALHEADER) c->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
+    int err = avcodec_open2(c, acodec, nullptr);
+    if (err < 0) return Fail(VideoFXResult::EncodeError, std::string("Cannot open the ") + name + " encoder", err);
+    audioFrameSize = (c->frame_size > 0 && !(acodec->capabilities & AV_CODEC_CAP_VARIABLE_FRAME_SIZE))
+                         ? c->frame_size : 1024;
+    ast = avformat_new_stream(oc, nullptr);
+    if (!ast) return Fail(VideoFXResult::EncodeError, "Out of memory");
+    err = avcodec_parameters_from_context(ast->codecpar, c);
+    if (err < 0) return Fail(VideoFXResult::EncodeError, "Cannot set up the audio stream", err);
+    ast->time_base = c->time_base;
     return VideoFXResult::Ok;
 }
 
@@ -243,6 +351,11 @@ VideoFXResult VideoFXFrameRecorder::Impl::OpenEncoder(int srcWidth, int srcHeigh
     vst->time_base = c->time_base;
     vst->avg_frame_rate = frameRate;
 
+    if (audio) {
+        VideoFXResult r = OpenAudioEncoder();
+        if (r != VideoFXResult::Ok) return r;
+    }
+
     frame = MakeFrame();
     if (!frame) return Fail(VideoFXResult::EncodeError, "Out of memory");
     frame->format = pixFmt;
@@ -270,14 +383,14 @@ VideoFXResult VideoFXFrameRecorder::Impl::OpenEncoder(int srcWidth, int srcHeigh
     return VideoFXResult::Ok;
 }
 
-VideoFXResult VideoFXFrameRecorder::Impl::WritePackets() {
+VideoFXResult VideoFXFrameRecorder::Impl::WritePackets(AVCodecContext* enc, AVStream* stream) {
     PacketPtr pkt = MakePacket();
     while (true) {
-        int err = avcodec_receive_packet(venc.get(), pkt.get());
+        int err = avcodec_receive_packet(enc, pkt.get());
         if (err == AVERROR(EAGAIN) || err == AVERROR_EOF) return VideoFXResult::Ok;
         if (err < 0) return Fail(VideoFXResult::EncodeError, "Encoding failed", err);
-        av_packet_rescale_ts(pkt.get(), venc->time_base, vst->time_base);
-        pkt->stream_index = vst->index;
+        av_packet_rescale_ts(pkt.get(), enc->time_base, stream->time_base);
+        pkt->stream_index = stream->index;
         err = av_interleaved_write_frame(oc, pkt.get());
         if (err < 0) return Fail(VideoFXResult::WriteError, "Cannot write " + outputPath, err);
     }
@@ -294,7 +407,105 @@ VideoFXResult VideoFXFrameRecorder::Impl::Encode(AVFrame* f) {
     }
     int err = avcodec_send_frame(venc.get(), f);
     if (err < 0 && err != AVERROR_EOF) return Fail(VideoFXResult::EncodeError, "Video encoding failed", err);
-    return WritePackets();
+    return WritePackets(venc.get(), vst);
+}
+
+// ---- sound ----
+
+// Whole encoder frames from the queue; with `final` the rest as well, and the
+// encoder flushed. Nothing before the file is open: a recording whose size is
+// its first frame's takes sound before that, and keeps it until then.
+VideoFXResult VideoFXFrameRecorder::Impl::EncodeQueue(bool final) {
+    if (!encoderOpen) return VideoFXResult::Ok;
+    const size_t channels = static_cast<size_t>(settings.audioChannels);
+    size_t done = 0;                // samples a channel used from the queue's front
+    const size_t queued = audioQueue.size() / channels;
+    while (queued - done >= static_cast<size_t>(audioFrameSize) || (final && queued > done)) {
+        const size_t n = std::min(queued - done, static_cast<size_t>(audioFrameSize));
+        FramePtr f = MakeFrame();
+        if (!f) return Fail(VideoFXResult::EncodeError, "Out of memory");
+        f->nb_samples = static_cast<int>(n);
+        f->format = sampleFmt;
+        f->sample_rate = settings.audioSampleRate;
+        SetFrameChannels(f.get(), aenc.get());
+        int err = av_frame_get_buffer(f.get(), 0);
+        if (err < 0) return Fail(VideoFXResult::EncodeError, "Out of memory", err);
+        const float* in = audioQueue.data() + done * channels;
+        switch (sampleFmt) {
+            case AV_SAMPLE_FMT_FLT:
+                std::memcpy(f->extended_data[0], in, n * channels * sizeof(float));
+                break;
+            case AV_SAMPLE_FMT_S16: {
+                auto* to = reinterpret_cast<int16_t*>(f->extended_data[0]);
+                for (size_t i = 0; i < n * channels; ++i) to[i] = ToS16(in[i]);
+                break;
+            }
+            case AV_SAMPLE_FMT_S16P:
+                for (size_t c = 0; c < channels; ++c) {
+                    auto* to = reinterpret_cast<int16_t*>(f->extended_data[c]);
+                    for (size_t i = 0; i < n; ++i) to[i] = ToS16(in[i * channels + c]);
+                }
+                break;
+            default:                // AV_SAMPLE_FMT_FLTP (PlanAudio allows no other)
+                for (size_t c = 0; c < channels; ++c) {
+                    auto* to = reinterpret_cast<float*>(f->extended_data[c]);
+                    for (size_t i = 0; i < n; ++i) to[i] = in[i * channels + c];
+                }
+                break;
+        }
+        f->pts = audioEncoded;
+        audioEncoded += static_cast<int64_t>(n);
+        done += n;
+        err = avcodec_send_frame(aenc.get(), f.get());
+        if (err < 0) return Fail(VideoFXResult::EncodeError, "Audio encoding failed", err);
+        VideoFXResult r = WritePackets(aenc.get(), ast);
+        if (r != VideoFXResult::Ok) return r;
+    }
+    if (done > 0) audioQueue.erase(audioQueue.begin(), audioQueue.begin() + static_cast<std::ptrdiff_t>(done * channels));
+    if (!final) return VideoFXResult::Ok;
+    const int err = avcodec_send_frame(aenc.get(), nullptr);
+    if (err < 0 && err != AVERROR_EOF) return Fail(VideoFXResult::EncodeError, "Audio encoding failed", err);
+    return WritePackets(aenc.get(), ast);
+}
+
+VideoFXResult VideoFXFrameRecorder::Impl::QueueSilence(int64_t samples) {
+    while (samples > 0) {
+        // A second at a time, so a long gap is never a large block
+        const int64_t n = std::min<int64_t>(samples, settings.audioSampleRate);
+        audioQueue.resize(audioQueue.size() + static_cast<size_t>(n * settings.audioChannels), 0.0f);
+        audioTaken += n;
+        samples -= n;
+        VideoFXResult r = EncodeQueue(false);
+        if (r != VideoFXResult::Ok) return r;
+    }
+    return VideoFXResult::Ok;
+}
+
+VideoFXResult VideoFXFrameRecorder::Impl::PushSound(const float* interleaved, size_t count, double seconds) {
+    if (!open) return Fail(VideoFXResult::InvalidArgument, "The recorder is not open");
+    if (!audio) return Fail(VideoFXResult::InvalidArgument, "The recording was opened without sound");
+    if (count == 0) return VideoFXResult::Ok;
+    if (!interleaved) return Fail(VideoFXResult::InvalidArgument, "No samples");
+    if (!(seconds >= 0.0)) seconds = 0.0;
+    if (seconds > 30.0 * 24 * 3600)     // a wrong clock, not a recording: no month of silence
+        return Fail(VideoFXResult::InvalidArgument, "The sound's time is not on the recording's clock");
+    // Where the block belongs against where the track ends. What lies within
+    // a fiftieth of a second is the capture's jitter and is joined on.
+    const int64_t at = static_cast<int64_t>(std::llround(seconds * settings.audioSampleRate));
+    const int64_t off = at - audioTaken;
+    const int64_t jitter = settings.audioSampleRate / 50;
+    if (off > jitter) {
+        VideoFXResult r = QueueSilence(off);
+        if (r != VideoFXResult::Ok) return r;
+    } else if (off < -jitter) {
+        const size_t skip = static_cast<size_t>(-off);
+        if (skip >= count) return VideoFXResult::Ok;
+        interleaved += skip * static_cast<size_t>(settings.audioChannels);
+        count -= skip;
+    }
+    audioQueue.insert(audioQueue.end(), interleaved, interleaved + count * static_cast<size_t>(settings.audioChannels));
+    audioTaken += static_cast<int64_t>(count);
+    return EncodeQueue(false);
 }
 
 VideoFXResult VideoFXFrameRecorder::Impl::Push(const uint8_t* pixels, int w, int h, int stride, double seconds,
@@ -336,6 +547,13 @@ VideoFXResult VideoFXFrameRecorder::Impl::Finish() {
     if (!encoderOpen) return VideoFXResult::Ok;
     VideoFXResult r = Encode(nullptr);
     if (r != VideoFXResult::Ok) return r;
+    if (audio) {
+        // As long as the picture, so the last of it does not play on its own
+        const double picture = static_cast<double>(lastPts + 1) * av_q2d(av_inv_q(frameRate));
+        r = QueueSilence(static_cast<int64_t>(std::llround(picture * settings.audioSampleRate)) - audioTaken);
+        if (r == VideoFXResult::Ok) r = EncodeQueue(true);
+        if (r != VideoFXResult::Ok) return r;
+    }
     int err = av_write_trailer(oc);
     if (err < 0) return Fail(VideoFXResult::WriteError, "Cannot finish " + outputPath, err);
     if (ioOpened) {
@@ -353,6 +571,7 @@ void VideoFXFrameRecorder::Impl::Release() {
     hwFrames.reset();
     hwDevice.reset();
     venc.reset();
+    aenc.reset();
     if (oc) {
         if (ioOpened) avio_closep(&oc->pb);
         avformat_free_context(oc);
@@ -362,7 +581,11 @@ void VideoFXFrameRecorder::Impl::Release() {
     encoderOpen = false;
     open = false;
     vst = nullptr;
+    ast = nullptr;
     vcodec = nullptr;
+    acodec = nullptr;
+    audio = false;
+    audioQueue.clear();
     ofmt = nullptr;
     hwFormat = AV_PIX_FMT_NONE;
     swsSrcW = swsSrcH = 0;
@@ -384,6 +607,8 @@ VideoFXResult VideoFXFrameRecorder::Open(const std::string& outputPath, const Vi
     impl->lastPts = -1;
     impl->frames = 0;
     impl->width = impl->height = 0;
+    impl->audio = settings.audioSampleRate > 0;
+    impl->audioTaken = impl->audioEncoded = 0;
     VideoFXResult r = impl->PlanOutput();
     if (r != VideoFXResult::Ok) { impl->Release(); return r; }
     impl->open = true;
@@ -405,6 +630,10 @@ VideoFXResult VideoFXFrameRecorder::PushFrame(const VideoFXFrame& frame) {
                       VideoFXPixelLayout::RGBA);
 }
 
+VideoFXResult VideoFXFrameRecorder::PushAudio(const float* interleaved, size_t frames, double seconds) {
+    return impl->PushSound(interleaved, frames, seconds);
+}
+
 VideoFXResult VideoFXFrameRecorder::Close() {
     if (!impl->open) return VideoFXResult::Ok;
     VideoFXResult r = impl->Finish();
@@ -416,6 +645,10 @@ bool VideoFXFrameRecorder::IsOpen() const { return impl->open; }
 int64_t VideoFXFrameRecorder::GetFrameCount() const { return impl->frames; }
 double VideoFXFrameRecorder::GetDuration() const {
     return impl->lastPts < 0 ? 0.0 : static_cast<double>(impl->lastPts + 1) * av_q2d(av_inv_q(impl->frameRate));
+}
+bool VideoFXFrameRecorder::HasAudio() const { return impl->open && impl->audio; }
+double VideoFXFrameRecorder::GetAudioDuration() const {
+    return impl->settings.audioSampleRate > 0 ? static_cast<double>(impl->audioTaken) / impl->settings.audioSampleRate : 0.0;
 }
 int VideoFXFrameRecorder::GetWidth() const { return impl->width; }
 int VideoFXFrameRecorder::GetHeight() const { return impl->height; }
