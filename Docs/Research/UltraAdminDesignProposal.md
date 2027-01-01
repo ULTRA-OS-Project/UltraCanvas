@@ -2,7 +2,8 @@
 
 **Date:** 2027-01-01
 **Status:** Phase 1 is built (2027-01-01, portal 0.37.0 and
-[UltraAdminSupport](../UltraAdminSupport/README.md)); phases 2 to 4 are
+[UltraAdminSupport](../UltraAdminSupport/README.md)), and of phase 2 the part
+that retires UltraFeedback Admin; the rest of phase 2 and phases 3 and 4 are
 proposed. The owner accepted every recommended answer of §11. How it works and
 is set up: the portal's
 [README, *The operator's staff*](../../Server/UltraStorePortal/README.md).
@@ -186,7 +187,7 @@ people like: it is quick, and it is on the phone.
   pull request carries `ci:admin`, and never in a public package.
 - **UltraFeedback Admin becomes the *Conversations* area.** Its window is moved,
   not written again, and the application is retired when the area can do all of
-  it.
+  it. (Done on 2027-01-01.)
 - **UltraCloud Admin becomes UltraAdminAnalytics** in the same way.
 - **The operator's web pages stay** as the way in from a machine without the
   application. They get the same roles, because the check is in the server.
@@ -449,7 +450,7 @@ request.
 | Phase | Contents | What it is good for |
 |---|---|---|
 | **1. Roles and conversations** | The areas and roles of §6 in the portal, web pages included; second factor for every operator; the Staff page. UltraAdminSupport with *Waiting*, *Conversations*, *People*, *Orders* and *Reports*. *Help* in UltraFeedback; the help page | One place for support; everybody sees their part. Other kinds of waiting work are listed and open in the browser |
-| **2. Everything else that is decided** | *Store*, *Programmes*, *Money*, *Verification* and *Audit log* in the app; the mailboxes. UltraFeedback Admin is retired | The browser is no longer needed |
+| **2. Everything else that is decided** | *Store*, *Programmes*, *Money*, *Verification* and *Audit log* in the app; the mailboxes. UltraFeedback Admin is retired (**done**; the rest is open) | The browser is no longer needed |
 | **3. UltraAdminAnalytics** | The pages of §8.2; the days somebody cancelled or downloaded are counted from here on. UltraCloud Admin is retired | Plans can be judged by more than today's state |
 | **4. ChatCube** | Reports and blocking in the app; the official contact, the bridge, the code | The second door, and no command line for reports |
 
@@ -551,7 +552,8 @@ request.
 What was decided while building, where this document said nothing or something
 else:
 
-- **One sign-in on a machine** holds for UltraAdminSupport and UltraFeedback Admin.
+- **One sign-in on a machine** holds for UltraAdminSupport, which took UltraFeedback
+  Admin's place.
   UltraCloud Admin, ULTRA OS News Admin and UltraStoreAdmin keep their own until their
   phases. The account, its roles and its second factor are the same in all of them, and
   the Django site asks for the second factor too.
@@ -575,6 +577,11 @@ else:
 - **Downloads by the day are those of the store's pages.** The UltraStore application
   fetches the packages of free apps past the portal, so they are missing; §8.2 needs the
   web server's log for them.
+
+- **The standard replies, the product list and the numbers** are three pages of their
+  own in UltraAdminSupport, under *The feedback service*, open to the roles that answer
+  conversations. Merging and forwarding stay with the feedback; a question of somebody
+  who needs help is not merged and not forwarded.
 
 **Still to be seen:** how many questions come, and whether 50 euros, 72 hours and 30
 days are right. The refund limit, the days to set the second factor up and how long a

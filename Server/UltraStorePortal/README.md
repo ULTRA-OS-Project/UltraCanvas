@@ -1900,7 +1900,7 @@ often (only a client that sends `seen` is).
 and services, and the **inquiries about programming work**, about any
 ULTRA OS app, the framework or one of its libraries. The
 [UltraFeedback](../../Docs/UltraFeedback/README.md) app is its window for a
-person, [UltraFeedback Admin](../../Docs/UltraFeedbackAdmin/README.md) the
+person, [UltraAdminSupport](../../Docs/UltraAdminSupport/README.md) the
 team's; both speak to the JSON service under **`<root>/feedback/`**
 (`api/feedback.py`, which lists every call; `feedback/` holds the records
 and the rules). It keeps:
@@ -2763,14 +2763,14 @@ never changed for somebody: it would hand the account to whoever convinces the
 team.
 
 **The team's applications.** A desktop application of the team's -
-UltraFeedback Admin - holds no browser session. It signs an operator in
+UltraAdminSupport - holds no browser session. It signs an operator in
 with the email and the password, and the second factor when the account
 has one:
 
 | | |
 |---|---|
 | `POST /v1/operators/signin` | `{email, password, totp?, recovery_code?}` → `{token, hours, operator}`. 401 `bad_credentials` (also an address that is not confirmed or an account that is closed); 403 `forbidden` for an account that is not an operator's; 401 `two_factor_required` when the code is missing or wrong; 403 `two_factor_missing` when the operator has none and the days without one are over; 429 `too_many` after ten tries in a quarter of an hour |
-| `POST /v1/operators/signout` | `Authorization: Bearer <token>` → `{signed_out}`: the session is over on every machine; `false` for a token that is no session or one already over. UltraFeedback Admin's *Sign out* calls it |
+| `POST /v1/operators/signout` | `Authorization: Bearer <token>` → `{signed_out}`: the session is over on every machine; `false` for a token that is no session or one already over. UltraAdminSupport's *Sign out* calls it |
 | `GET /v1/operators/me` | `Authorization: Bearer <token>` → `{id, email, name, shown_name, role, roles, permissions, areas, two_factor, two_factor_due}`; `role` is the roles in words, for an application from before there could be several |
 | `GET /v1/operators/waiting` | `Authorization: Bearer <token>` → `{count, url, groups: [{kind, name, area, count, oldest, yours, url, items: [{id, title, by, since, url, target}]}], notices: [{kind, text, url}]}` (*What waits for the operator*) |
 
@@ -3150,7 +3150,7 @@ In the order the store needs it:
    subscription on the account for the paid services beside cloud storage.
 8. **The operator's work, what is left**
    ([the design](../../Docs/Research/UltraAdminDesignProposal.md)):
-   UltraFeedback Admin's last pages in UltraAdminSupport, UltraAdminAnalytics
+   what still opens in the browser from UltraAdminSupport, UltraAdminAnalytics
    for the figures and the plans, and the questions people ask in ChatCube.
 9. **More people per publisher** - the membership table has the roles
    (Owner, Developer, and advertising's Marketing, Billing, Analyst, which

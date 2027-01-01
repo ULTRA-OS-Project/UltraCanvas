@@ -62,7 +62,7 @@ date beside each.
 | [UltraAffiliates](#ultraaffiliates) | Earning with what a person recommends from the store: links, QR codes, numbers, payouts | 0.1.0 | UltraAccount core, Charts |
 | [UltraVerify](#ultraverify) | Who somebody is, how old they are and whom they act for, proven once; a code to show and to check | 0.1.0 | UltraAccount core, UltraCrypt, QRCode, CameraCapture |
 | [UltraStoreAdmin](#ultrastoreadmin) | The store's admin backend: apps and settings, packages, the signing key, translations, the signed catalog | 0.1.0 | UltraStore core, UltraDatabase, UltraCrypt, UltraAI |
-| [UltraFeedback Admin](#ultrafeedback-admin) | The team's side of UltraFeedback (internal) | 0.1.3 | UltraFeedback core |
+| [UltraAdminSupport](#ultraadminsupport) | Where the team helps people (internal) | 0.1.0 | UltraFeedback and UltraAccount cores |
 | [UltraNewsAdmin](#ultranewsadmin) | Writes ULTRA OS News (internal) | 0.1.0 | UltraAccount core |
 | [UltraCloudAdmin](#ultracloudadmin) | What ULTRA OS Cloud earns and costs (internal) | 0.1.0 | UltraFeedback, UltraAffiliates and UltraAccount cores |
 | [UltraAI ServerAdmin](#ultraai-serveradmin) | Which models an UltraAI model server offers (internal) | 0.1.4 | UltraNet, UltraCrypt |
@@ -759,14 +759,16 @@ a document there.
 the UltraStore portal (`/v1/verify`).
 **Version:** 0.1.0 (2027-01-01).
 
-### UltraFeedback Admin
+### UltraAdminSupport
 
-**Purpose:** the team's side of UltraFeedback: what people sent is looked
-at, assigned, answered, merged and moved through its statuses. An internal
-tool, never in a public package.
+**Purpose:** where the team helps people: what waits for a decision, the
+questions and the feedback people sent, and beside a conversation the
+account, the purchase or the report it is about, with what can be done. An
+internal tool, never in a public package. It replaced UltraFeedback Admin.
 
-**Built on:** UltraFeedback core; the UltraStore portal's feedback service.
-**Version:** 0.1.3 (2026-12-16).
+**Built on:** UltraFeedback and UltraAccount cores; the UltraStore portal
+(`/v1/operators`, `/v1/support` and its feedback service).
+**Version:** 0.1.0 (2027-01-01).
 
 ### UltraNewsAdmin
 

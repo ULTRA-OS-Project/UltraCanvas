@@ -47,7 +47,7 @@ TEAM_NAME = "The ULTRA OS team"
 # kind but Help, whose statuses are its own. {name} is the sender's name, {title} the item's, {product} what it is
 # about. `body` is the English text; `texts` the same in other languages, by
 # language tag - the team's app fills in the one in the sender's language.
-# The team changes, adds and removes them in UltraFeedback Admin.
+# The team changes, adds and removes them in UltraAdminSupport.
 SEED_REPLIES: tuple[dict, ...] = (
     {"id": "accepted", "title": "Accepted", "status": "accepted", "kinds": [],
      "body": "Thanks for your feedback entry. We have accepted it and will look into it."},

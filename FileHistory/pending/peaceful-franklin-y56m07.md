@@ -299,3 +299,47 @@ too_many counts in the database (accounts/shield.py), not in one worker's memory
 ## Server/UltraStorePortal/ultrastore_portal/api/support.py
 ## Server/UltraStorePortal/ultrastore_portal/accounts/operators.py
 a wrong second-factor code is refused like everything else: its count stays (accounts/shield.py)
+
+## Apps/UltraAdminSupport/ui/SupportDialogs.h
+## Apps/UltraAdminSupport/ui/SupportDialogs.cpp
+merging, forwarding, a product and a standard reply, from UltraFeedback Admin's AdminDialogs: nothing waits in the window, a reply can be for Help and be offered before a question is sent, Remove asks twice
+
+## Apps/UltraAdminSupport/ui/SupportService.cpp
+the pages of the feedback service: standard replies, apps and libraries, numbers
+
+## Apps/UltraAdminSupport/ui/SupportWindow.h
+## Apps/UltraAdminSupport/ui/SupportWindow.cpp
+## Apps/UltraAdminSupport/ui/SupportLists.cpp
+the lists New and Everything with its search for words, and the pages of the feedback service
+
+## Apps/UltraAdminSupport/ui/SupportUi.h
+## Apps/UltraAdminSupport/ui/SupportUi.cpp
+an entry without something to open is only read
+
+## Apps/UltraAdminSupport/ui/SupportConversation.cpp
+## Apps/UltraAdminSupport/CMakeLists.txt
+## Apps/UltraAdminSupport/main.cpp
+the dialogs are the application's own; UltraFeedback Admin is retired
+
+## Apps/UltraAdminShared/ui/ActionDialog.h
+## Apps/UltraAdminShared/ui/ActionDialog.cpp
+MakeDialog and DialogFoot: the buttons of a dialog whose work runs beside the window
+
+## Apps/UltraAdminShared/ui/AdminSignIn.h
+## Apps/UltraAdminShared/ui/AdminSignIn.cpp
+no feedback service of its own and no staff token any more
+
+## Apps/UltraFeedback/core/FeedbackClient.h
+## Apps/UltraFeedback/core/FeedbackClient.cpp
+a standard reply knows whether it is offered before a question is sent; one for every kind is not one for Help; the numbers with Help; Me and the settings of UltraFeedback Admin are gone
+
+## Apps/UltraDesktop/ui/UltraDesktopAppCategories.h
+## Tests/UltraDesktopAppCategoriesTest.cpp
+the example of an admin tool is UltraStoreAdmin
+
+## Tests/UltraAdminPortalClientTests.cpp
+the calls of the feedback service's pages
+
+## CMakeLists.txt
+## cmake/UltraCanvasVersion.cmake
+UltraFeedback Admin is retired

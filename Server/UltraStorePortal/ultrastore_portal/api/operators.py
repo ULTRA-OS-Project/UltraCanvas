@@ -1,5 +1,5 @@
 """The team's applications signing an operator in, under <root>/v1/operators/
-(accounts/operators.py) - what UltraFeedback Admin asks before it speaks to
+(accounts/operators.py) - what UltraAdminSupport asks before it speaks to
 the feedback service (Apps/UltraFeedback/core/FeedbackClient.cpp,
 AdminClient::SignIn).
 

@@ -6,8 +6,12 @@
   the actions the operator's roles open.
 - **Conversations**: the questions to the team (*Help*), error reports, wishes
   and inquiries, with standard replies, notes for the team, the files and the
-  triage UltraFeedback Admin has. Who has a conversation open is said, and an
-  answer written while a colleague answered is not sent unread.
+  triage. Who has a conversation open is said, and an answer written while a
+  colleague answered is not sent unread. *New* is what nobody has looked at;
+  *Everything* is searched for words.
+- **It replaces UltraFeedback Admin**, which is retired: the standard replies, the
+  list of apps and libraries and the numbers are here too. A standard reply can
+  be for *Help*, and offered to people before they send their question.
 - **A person's page**, opened from a conversation, an order or a report, or
   with a reason the audit log keeps: the account, purchases, cloud storage,
   conversations and what was done. From there: signed out everywhere, storage

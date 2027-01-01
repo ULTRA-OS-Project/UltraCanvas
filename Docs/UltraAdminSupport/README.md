@@ -38,10 +38,11 @@ side bar, and the portal refuses it as well:
 | Part | Roles that open it |
 |---|---|
 | Waiting | every role, each with what is theirs |
-| Assigned to me, Help, Error reports, Wishes and proposals, Inquiries | admin, support, moderator, reviewer, programmes; auditor reads |
+| Assigned to me, New, Help, Error reports, Wishes and proposals, Inquiries, Everything | admin, support, moderator, reviewer, programmes; auditor reads |
 | Reports | admin, support, moderator, reviewer; auditor reads |
 | People | admin, support; auditor reads |
 | Orders | admin, support, finance; auditor reads |
+| Standard replies, Apps and libraries, Numbers | admin, support, moderator, reviewer, programmes; auditor reads |
 
 Who is an operator, and in which roles, is said on the portal's *Staff* page.
 
@@ -55,10 +56,18 @@ At the left the parts, in the middle what is in one, at the right what is open.
   products, publishers, ads, affiliates, UltraVerify's checks. Those open in the
   browser. The list follows the portal once a minute, and what is new in it is a
   notification on the desktop.
-- **The conversations** by kind, with a filter for their state.
+- **The conversations** by kind, with a filter for their state. *New* is what nobody
+  has looked at, of every kind, the oldest first, with its count beside the entry;
+  saving another status takes one out of it. *Everything* has the solved and the
+  declined ones too, with filters for kind, app or library and status, an order, and
+  a search for **words** in a conversation, the private ones included.
 - **The search** at the top finds *exactly* an email address, an order, a
   receipt, a licence, a payment provider's transaction, a report or a
   conversation. It is no list of people, and it finds nothing that is only alike.
+  *Look for these words in the conversations*, under what it found, takes what was
+  typed to *Everything*.
+- **The feedback service**: the standard replies, the list of apps and libraries,
+  and the numbers; see below.
 
 ### A conversation
 
@@ -86,9 +95,24 @@ read that.
 application runs: when you open another one, when the list is read anew, and when
 the sign-in ended and you sign in again.
 
-Error reports, wishes and inquiries have the same triage as UltraFeedback
-Admin: status, priority, who has it, the release, merging and forwarding by
-mail.
+**Every conversation has its triage**: the status (the statuses of its kind), the
+priority, who has it (*Take it* puts your name in), the release it is meant for
+(the public roadmap shows it), its kind, what it is about - every app and library,
+the internal tools too - the part, and *Private*. *Save* sends what changed. A kind
+that changes starts again at *New*; an inquiry is always private. Files the person
+attached open in the window - nothing of a file is run - and can be saved.
+
+- **Merge into another** offers the conversations of the same kind whose titles
+  share words with this one, or takes a number. The votes and followers move there
+  and this one is closed as a duplicate. An inquiry is not merged, nor a private one
+  into a public one.
+- **Forward by email** sends it, with everything its sender wrote, to a colleague
+  outside the team, with a line for them. Their answer goes to the sender; the
+  conversation becomes *Forwarded to email*, and a note in it says where it went. It
+  needs the portal's mail server (`ULTRASTORE_PORTAL_SMTP_URL`), as the mails to the
+  senders do.
+- Both are for error reports, wishes, proposals and inquiries: a question of
+  somebody who needs help stays in one conversation with the team.
 
 ### A person
 
@@ -138,25 +162,67 @@ and *Dismiss...* take a line that the reporter reads. From here an app is suspen
 or reinstated, a review removed or restored, and - over the list - a shared file
 stopped by its link.
 
+### Standard replies
+
+The texts that fill an answer in with one click, each with the status that goes with
+it. A reply has a name the team picks it by, the kinds it is for, the status it sets
+(or none) and its text. In the text `{name}` becomes the sender's name, `{title}` the
+conversation's title and `{product}` what it is about.
+
+- **Kinds.** With none ticked it is offered for everything but *Help*, whose
+  statuses are its own; a reply for questions has *Help* ticked.
+- **Languages.** *Language* in its dialog switches between English, which every
+  reply has, and the languages the applications speak; the line under the text names
+  those written so far. A sender whose language is `de-AT` gets the `de` text, one
+  whose language has no text the English one.
+- ***Offer it to people whose question has the same words, before they send it***
+  shows a reply for *Help* in UltraFeedback and on the help page while somebody
+  types, so that some questions need not be sent. Such a text has nothing to fill in.
+- The service starts with replies in all the languages of the applications. One the
+  team removed does not come back with the next start, and a text the team wrote
+  itself is never replaced by a shipped one.
+
+### Apps and libraries
+
+What the feedback form's *About* list offers. Each entry has a kind (app, or
+framework and library), a short name (its id is `app.<name>` or `lib.<name>` and does
+not change), the name people know it by, a description, the parts a report can name, a
+maintainer, and two marks: *internal tool* (not offered in the form) and *retired*
+(kept for its old items, not offered for new ones). An app added here appears in
+UltraFeedback's form at its next start, without a new build.
+
+### Numbers
+
+What is open and what of it is assigned to nobody, what came in the last seven days,
+and the total; what is open by kind, everything by status, and the apps and libraries
+with the most open items.
+
 ## For developers
 
 - `Apps/UltraAdminShared` holds what the team's applications share and links no
   application: `UltraAdminCore` (`core/AdminPortal.h`, the client of
   `/v1/operators/…` and `/v1/support/…`) and the parts of the window
   (`ui/AdminSignIn`, `ui/Conversation`, `ui/Triage`, `ui/ActionDialog`).
-  UltraFeedback Admin is built on them too. Its texts are the catalogue
-  `UltraAdminShared`, which an application adds with `AddSet`.
-- The conversations are `UltraFeedback::AdminClient`'s
-  (`Apps/UltraFeedback/core`).
+  Its texts are the catalogue `UltraAdminShared`, which an application adds with
+  `AddSet`.
+- The conversations, the standard replies, the products and the numbers are
+  `UltraFeedback::AdminClient`'s (`Apps/UltraFeedback/core`).
+- A script signs in to the feedback service without an account: with its staff token
+  (`ULTRASTORE_PORTAL_FEEDBACK_STAFF_TOKEN`, when the portal has one set), as "The
+  ULTRA OS team". The application does not take it.
 - `UltraAdminPortalClientTests` (`Tests/UltraAdminPortalClientTests.cpp`) asks
   the client against the portal's recorded answers; it is built with the
   application.
 
 ## Not in this version
 
-The standard replies, the product list and the numbers are still UltraFeedback
-Admin's; that application is retired when they are here. The figures of the
-store, of ULTRA OS Cloud and the plans become an application of their own,
-UltraAdminAnalytics; until then UltraCloud Admin has the cloud's. ULTRA OS News
-Admin, UltraStoreAdmin and UltraAI ServerAdmin stay as they are. Questions
-people ask in ChatCube are not here yet.
+What is decided about releases, ads, affiliates, payouts and UltraVerify's checks
+still opens in the browser, and so does the audit log. The figures of the store, of
+ULTRA OS Cloud and the plans become an application of their own, UltraAdminAnalytics;
+until then UltraCloud Admin has the cloud's. ULTRA OS News Admin, UltraStoreAdmin and
+UltraAI ServerAdmin stay as they are. Questions people ask in ChatCube are not here
+yet.
+
+UltraFeedback Admin, which had the conversations before, is retired. What it kept on a
+machine - `UltraFeedbackAdmin/settings.json` with the address and a session of twelve
+hours - is not read any more and can be deleted.

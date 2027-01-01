@@ -1,5 +1,5 @@
 """The feedback board as a JSON service, under <root>/feedback/ - what the
-UltraFeedback application and UltraFeedback Admin ask
+UltraFeedback application and UltraAdminSupport ask
 (Apps/UltraFeedback/core/FeedbackClient.cpp; their default address is
 https://store.ultraos.eu/feedback).
 

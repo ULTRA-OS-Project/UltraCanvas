@@ -1,6 +1,6 @@
 """The team's applications signing an operator in.
 
-A desktop application of the team's - UltraFeedback Admin - holds no
+A desktop application of the team's - UltraAdminSupport - holds no
 browser session: it sends the operator's email and password (and the second
 factor, when the account has one) to `POST /v1/operators/signin`
 (api/operators.py) and gets a token, which it sends as its bearer from then

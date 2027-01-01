@@ -159,4 +159,4 @@ UltraFeedback target, so building one of them alone builds it too.
 
 Drafts kept while offline, and a notification while UltraFeedback is not
 running (the email covers that). The team's side is
-[UltraFeedback Admin](../UltraFeedbackAdmin/README.md).
+[UltraAdminSupport](../UltraAdminSupport/README.md).

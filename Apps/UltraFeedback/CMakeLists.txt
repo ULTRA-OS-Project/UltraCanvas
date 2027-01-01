@@ -7,8 +7,8 @@
 #                      (the UltraStore portal, Server/UltraStorePortal,
 #                      under /feedback/) and the product list a form
 #                      starts with. Linked by the UltraFeedback app and by
-#                      the team's UltraFeedback Admin
-#                      (Apps/UltraFeedbackAdmin), whose client
+#                      the team's UltraAdminSupport
+#                      (Apps/UltraAdminSupport), whose client
 #                      (AdminClient) and settings are in it too.
 #   UltraFeedback      the window.
 # Author: UltraCanvas Framework / ULTRA OS

@@ -70,7 +70,7 @@ def atom(request):
 #
 # The ULTRA OS News Admin application (Apps/UltraNewsAdmin) writes the posts
 # through these, with an operator's session from POST <root>/v1/operators/signin
-# (api/operators.py) as its bearer - the same session UltraFeedback Admin
+# (api/operators.py) as its bearer - the same session UltraAdminSupport
 # uses. Every operator reads; writing is the role's news.post. What is
 # done is audited as on the operator's pages (news/services.py).
 #

@@ -4,7 +4,7 @@
 // services, inquiries about programming work. The service is part of the
 // UltraStore portal (Server/UltraStorePortal, its README's "Feedback", under
 // <store root>/feedback/); this is what the UltraFeedback app and
-// UltraFeedback Admin both speak to it with.
+// UltraAdminSupport both speak to it with.
 //
 // The public board is read by anyone: every call that only reads takes a
 // token that may be empty. Writing, voting and commenting take the token of
