@@ -3,6 +3,8 @@
 // backend. Applications include UltraCanvasDesktopShell.h instead; this
 // header exists so OS/<Platform>/UltraCanvas*DesktopShell.cpp and the shared
 // core agree on one set of entry points.
+// Version: 1.19.0 - CaptureScreenArea's withPointer, CanCapturePointer, DrawPointerImage; the
+//                  microphones' and the cameras' switches
 // Version: 1.18.0 - AudioOutputHints, DescribeAudioOutput: a headset or a loudspeaker, by Bluetooth or not
 // Version: 1.17.0 - MonitorSizeFromEdid, SetMonitorSize
 // Version: 1.16.0 - MonitorModelFromEdid, MonitorModelFromMakeAndModel, IsBuiltInConnection
@@ -26,7 +28,7 @@
 // Version: 1.4.0 - DesktopReplacement::Instead, the tray host, EndSession
 // Version: 1.3.0 - the Windows backend; ListNativeApplications;
 //                  in place of the system's desktop
-// Last Modified: 2026-12-29
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASDESKTOPSHELLBACKEND_H
@@ -163,8 +165,18 @@ namespace DesktopShellBackend {
     bool CaptureScreenImage(DesktopScreenImage& out, std::string& error);
     // One rectangle of the screen, in the pixels of ListScreens, clipped to
     // the screen by the backend; false (with the reason) when nothing of it
-    // is on the screen. `out.x` / `out.y` say what was captured.
-    bool CaptureScreenArea(int x, int y, int width, int height, DesktopScreenImage& out, std::string& error);
+    // is on the screen. `out.x` / `out.y` say what was captured. With
+    // `withPointer` the mouse pointer is in the picture where
+    // CanCapturePointer() says it can be.
+    bool CaptureScreenArea(int x, int y, int width, int height, DesktopScreenImage& out, std::string& error,
+                           bool withPointer);
+    bool CanCapturePointer();
+    // The pointer's own picture over a captured one: `width` x `height`
+    // pixels of premultiplied 0xAARRGGBB, `stride` pixels from row to row,
+    // its top-left corner at `x`, `y` on the screen (the units of
+    // DesktopScreenImage::x). Clipped to the image.
+    void DrawPointerImage(DesktopScreenImage& image, int x, int y, int width, int height, const uint32_t* pixels,
+                          int stride);
     // One window at its own size (the core scales it down); false (with the
     // reason) for a minimized or vanished window.
     bool CaptureWindowImage(uint64_t id, DesktopScreenImage& out, std::string& error);
@@ -245,6 +257,13 @@ namespace DesktopShellBackend {
     void DescribeAudioOutput(DesktopAudioOutput& out, const AudioOutputHints& hints);
     bool SetAudioOutputVolume(int percent, std::string& error);
     bool SetAudioOutputMuted(bool muted, std::string& error);
+
+    // Every microphone together, and every camera (DesktopAudioInput,
+    // DesktopCameras).
+    DesktopAudioInput ReadAudioInput();
+    bool SetAudioInputsMuted(bool muted, std::string& error);
+    DesktopCameras ReadCameras();
+    bool SetCamerasOff(bool off, std::string& error);
 
     // The parts of the device activity only the platform can read: audio
     // and video capture in use, playback running, the battery, the keyboard

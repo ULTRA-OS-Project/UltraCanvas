@@ -56,6 +56,9 @@
 //     (UltraCanvasWindowsTrayHost.cpp).
 //   - The end of the session: ExitWindowsEx; the lock: LockWorkStation.
 //   - The loudspeaker: the default render endpoint's IAudioEndpointVolume.
+// Version: 1.20.0 - CaptureScreenArea with the mouse pointer (DrawIconEx); ReadAudioInput and
+//                  SetAudioInputsMuted: every microphone off and on; ReadCameras and SetCamerasOff:
+//                  the person's privacy setting for cameras
 // Version: 1.19.0 - ReadAudioOutput says whether it is a headset (the endpoint's form factor) and whether
 //                  it is connected by Bluetooth (the sound card behind it)
 // Version: 1.18.0 - ListScreens says how large a monitor is: its EDID, which Windows keeps in the registry
@@ -103,7 +106,7 @@
 // Version: 1.2.0 - DesktopReplacement::Instead, EndSession, LaunchShortcut;
 //                  our own Shell_TrayWnd is not Explorer's taskbar
 // Version: 1.1.0 - ReplaceSystemDesktop / RestoreSystemDesktop
-// Last Modified: 2026-12-29
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 // IVirtualDesktopManager, DWMWA_CLOAKED and the cloaking events are declared
@@ -135,6 +138,7 @@
 
 #include <windows.h>
 #include <audiopolicy.h>
+#include <cfgmgr32.h>   // the cameras
 #include <dwmapi.h>
 #include <devicetopology.h>
 #include <endpointvolume.h>
@@ -1882,10 +1886,27 @@ bool ReserveScreenEdges(uint64_t id, int left, int right, int top, int bottom) {
     return all;
 }
 
+// The mouse pointer where it is, drawn into a picture of the screen whose
+// top-left corner is at `left`, `top`. Nothing while it is hidden (a game, a
+// film, a touch screen).
+void DrawPointer(HDC picture, int left, int top) {
+    CURSORINFO pointer = {};
+    pointer.cbSize = sizeof(pointer);
+    if (!GetCursorInfo(&pointer) || !(pointer.flags & CURSOR_SHOWING) || !pointer.hCursor) return;
+    ICONINFO shape = {};
+    if (!GetIconInfo(pointer.hCursor, &shape)) return;      // where its tip is
+    if (shape.hbmMask) DeleteObject(shape.hbmMask);
+    if (shape.hbmColor) DeleteObject(shape.hbmColor);
+    // At its own size: a text cursor inverts what it lies on, as on the screen
+    DrawIconEx(picture, pointer.ptScreenPos.x - static_cast<int>(shape.xHotspot) - left,
+               pointer.ptScreenPos.y - static_cast<int>(shape.yHotspot) - top, pointer.hCursor, 0, 0, 0, nullptr,
+               DI_NORMAL);
+}
+
 // `area` nullptr: the whole virtual screen, every monitor, as X11's root
 // window is; else that rectangle of it (screen coordinates, as ListScreens
 // gives them), clipped to the virtual screen.
-bool CaptureScreenPixels(DesktopScreenImage& out, std::string& error, const int* area) {
+bool CaptureScreenPixels(DesktopScreenImage& out, std::string& error, const int* area, bool withPointer = false) {
     out = DesktopScreenImage();
     const int screenLeft = GetSystemMetrics(SM_XVIRTUALSCREEN);
     const int screenTop = GetSystemMetrics(SM_YVIRTUALSCREEN);
@@ -1937,6 +1958,7 @@ bool CaptureScreenPixels(DesktopScreenImage& out, std::string& error, const int*
             error = Tr("Windows refused to hand over the screen contents (the screen is locked, or a secure "
                        "desktop is showing).");
         } else {
+            if (withPointer) DrawPointer(memory, left, top);
             GdiFlush();
             const int stride = width * 4;   // 32-bit DIB rows have no padding
             try {
@@ -1965,10 +1987,13 @@ bool CaptureScreenImage(DesktopScreenImage& out, std::string& error) {
     return CaptureScreenPixels(out, error, nullptr);
 }
 
-bool CaptureScreenArea(int x, int y, int width, int height, DesktopScreenImage& out, std::string& error) {
+bool CaptureScreenArea(int x, int y, int width, int height, DesktopScreenImage& out, std::string& error,
+                       bool withPointer) {
     const int area[4] = {x, y, width, height};
-    return CaptureScreenPixels(out, error, area);
+    return CaptureScreenPixels(out, error, area, withPointer);
 }
+
+bool CanCapturePointer() { return true; }
 
 // DWM draws the source into the destination itself, live: what Explorer's
 // taskbar thumbnails are. A minimized window shows as it last looked, which
@@ -2587,6 +2612,197 @@ bool SetAudioOutputMuted(bool muted, std::string& error) {
     if (!ok) error = Tr("The output could not be muted.");
     Release(volume);
     return ok;
+}
+
+// ===== THE MICROPHONES =====
+
+namespace {
+    // `visit` with the volume control of every microphone that is connected,
+    // the default one first. False with the reason when there is none.
+    bool ForEachMicrophone(std::string& error,
+                           const std::function<void(IMMDevice* device, IAudioEndpointVolume* volume)>& visit) {
+        IMMDeviceEnumerator* enumerator = nullptr;
+        if (FAILED(CoCreateInstance(kClsidMMDeviceEnumerator, nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator),
+                                    reinterpret_cast<void**>(&enumerator)))) {
+            error = Tr("Windows audio is not available.");
+            return false;
+        }
+        const auto idOf = [](IMMDevice* device) {
+            std::wstring id;
+            LPWSTR text = nullptr;
+            if (SUCCEEDED(device->GetId(&text)) && text) id = text;
+            if (text) CoTaskMemFree(text);
+            return id;
+        };
+        std::vector<IMMDevice*> devices;
+        std::wstring defaultId;
+        IMMDevice* first = nullptr;
+        if (SUCCEEDED(enumerator->GetDefaultAudioEndpoint(eCapture, eConsole, &first)) && first) {
+            defaultId = idOf(first);
+            devices.push_back(first);
+        }
+        IMMDeviceCollection* all = nullptr;
+        if (SUCCEEDED(enumerator->EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE, &all)) && all) {
+            UINT count = 0;
+            all->GetCount(&count);
+            for (UINT i = 0; i < count; ++i) {
+                IMMDevice* device = nullptr;
+                if (FAILED(all->Item(i, &device)) || !device) continue;
+                if (!defaultId.empty() && idOf(device) == defaultId) Release(device);
+                else devices.push_back(device);
+            }
+        }
+        Release(all);
+        Release(enumerator);
+        bool any = false;
+        for (IMMDevice* device : devices) {
+            IAudioEndpointVolume* volume = nullptr;
+            if (SUCCEEDED(device->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL, nullptr,
+                                           reinterpret_cast<void**>(&volume))) && volume) {
+                any = true;
+                visit(device, volume);
+            }
+            Release(volume);
+            Release(device);
+        }
+        if (!any) error = Tr("No microphone is connected.");
+        return any;
+    }
+
+    std::string EndpointName(IMMDevice* device) {
+        std::string name;
+        IPropertyStore* properties = nullptr;
+        if (SUCCEEDED(device->OpenPropertyStore(STGM_READ, &properties)) && properties) {
+            PROPVARIANT value;
+            PropVariantInit(&value);
+            if (SUCCEEDED(properties->GetValue(kKeyDeviceFriendlyName, &value)) && value.vt == VT_LPWSTR && value.pwszVal) {
+                name = Narrow(value.pwszVal);
+            }
+            PropVariantClear(&value);
+        }
+        Release(properties);
+        return name;
+    }
+} // namespace
+
+DesktopAudioInput ReadAudioInput() {
+    ComScope com;
+    DesktopAudioInput out;
+    bool allMuted = true;
+    int count = 0;
+    out.available = ForEachMicrophone(out.error, [&](IMMDevice* device, IAudioEndpointVolume* volume) {
+        if (count++ == 0) out.device = EndpointName(device);
+        BOOL muted = FALSE;
+        if (FAILED(volume->GetMute(&muted)) || !muted) allMuted = false;
+    });
+    out.count = count;
+    out.muted = out.available && allMuted;
+    return out;
+}
+
+bool SetAudioInputsMuted(bool muted, std::string& error) {
+    ComScope com;
+    // Every one is tried, also after one that refused: switching off, as few
+    // as possible stay on
+    bool all = true;
+    if (!ForEachMicrophone(error, [&](IMMDevice*, IAudioEndpointVolume* volume) {
+            if (FAILED(volume->SetMute(muted ? TRUE : FALSE, nullptr))) all = false;
+        })) {
+        return false;
+    }
+    if (!all) error = Tr("Windows refused to switch a microphone.");
+    return all;
+}
+
+// ===== THE CAMERAS =====
+// Settings > Privacy & security > Camera: "Let apps access your camera" and
+// the desktop applications' switch under it, which are this person's own;
+// "Camera access" above them is the administrator's, for the whole computer.
+
+namespace {
+    constexpr wchar_t kCameraConsentKey[] =
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\webcam";
+    constexpr wchar_t kCameraDesktopAppsKey[] =
+        L"Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\webcam\\NonPackaged";
+    // Kept while the cameras are off: desktop applications were not allowed
+    // to use them before either, and are not when they are on again
+    constexpr wchar_t kCameraDesktopAppsWereDenied[] = L"CameraDesktopAppsWereDenied";
+
+    bool ConsentDenied(HKEY root, const wchar_t* subKey) {
+        wchar_t value[32] = {};
+        DWORD size = sizeof(value);
+        return RegGetValueW(root, subKey, L"Value", RRF_RT_REG_SZ, nullptr, value, &size) == ERROR_SUCCESS &&
+               _wcsicmp(value, L"Deny") == 0;
+    }
+
+    bool WriteConsent(const wchar_t* subKey, bool allow) {
+        const std::wstring value = allow ? L"Allow" : L"Deny";
+        return WriteValue(subKey, L"Value", REG_SZ, value.c_str(),
+                          static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t)));
+    }
+
+    // The cameras that are connected (KSCATEGORY_VIDEO_CAMERA)
+    int CountCameras() {
+        GUID category = {0xE5323777, 0xF976, 0x4F5B, {0x9B, 0x55, 0xB9, 0x46, 0x99, 0xC4, 0x6E, 0x44}};
+        ULONG length = 0;
+        if (CM_Get_Device_Interface_List_SizeW(&length, &category, nullptr, CM_GET_DEVICE_INTERFACE_LIST_PRESENT) !=
+                CR_SUCCESS || length < 2) {
+            return 0;
+        }
+        std::vector<wchar_t> names(length, L'\0');
+        if (CM_Get_Device_Interface_ListW(&category, nullptr, names.data(), length,
+                                          CM_GET_DEVICE_INTERFACE_LIST_PRESENT) != CR_SUCCESS) {
+            return 0;
+        }
+        // One name after the other, each ended by a zero, an empty one last
+        int count = 0;
+        for (size_t at = 0; at < names.size() && names[at] != L'\0'; at += std::wcslen(&names[at]) + 1) ++count;
+        return count;
+    }
+} // namespace
+
+DesktopCameras ReadCameras() {
+    DesktopCameras out;
+    out.count = CountCameras();
+    if (out.count == 0) {
+        out.error = Tr("No camera is connected.");
+        return out;
+    }
+    if (ConsentDenied(HKEY_LOCAL_MACHINE, kCameraConsentKey)) {
+        out.off = true;
+        out.error = Tr("The cameras are switched off for the whole computer, which an administrator changes in "
+                       "Windows' privacy settings.");
+        return out;
+    }
+    out.off = ConsentDenied(HKEY_CURRENT_USER, kCameraConsentKey);
+    if (WindowsPackage::IsRunningFromPackage()) {
+        // An MSIX package's registry changes are its own; Windows never sees them
+        out.error = Tr("This copy runs from the Microsoft Store and can't switch the cameras. Windows' privacy "
+                       "settings can.");
+        return out;
+    }
+    out.switchable = true;
+    return out;
+}
+
+bool SetCamerasOff(bool off, std::string& error) {
+    const DesktopCameras state = ReadCameras();
+    if (!state.switchable) {
+        error = state.error;
+        return false;
+    }
+    if (state.off == off) return true;
+    if (off) {
+        const DWORD wereDenied = ConsentDenied(HKEY_CURRENT_USER, kCameraDesktopAppsKey) ? 1 : 0;
+        WriteValue(kShellStateKey, kCameraDesktopAppsWereDenied, REG_DWORD, &wereDenied, sizeof(wereDenied));
+    }
+    DWORD wereDenied = 0;
+    const bool keepDenied = !off && ReadDword(kShellStateKey, kCameraDesktopAppsWereDenied, wereDenied) && wereDenied != 0;
+    bool written = WriteConsent(kCameraConsentKey, !off);
+    if (!keepDenied) written = WriteConsent(kCameraDesktopAppsKey, !off) && written;
+    if (!off) RegDeleteKeyValueW(HKEY_CURRENT_USER, kShellStateKey, kCameraDesktopAppsWereDenied);
+    if (!written) error = Tr("The system refused to switch the camera.");
+    return written;
 }
 
 // ===== DEVICES =====

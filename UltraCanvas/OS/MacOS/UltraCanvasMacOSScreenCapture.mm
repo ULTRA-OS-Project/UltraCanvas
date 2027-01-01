@@ -7,7 +7,8 @@
 //     macOS the suite runs on). CGDisplayCreateImage and
 //     CGWindowListCreateImage are obsolete from the macOS 15 SDK on.
 //   - What: one display, whole, at its own pixels (a Retina display at
-//     twice its points), without the pointer. CaptureScreen and
+//     twice its points), without the pointer - CaptureScreenArea draws it
+//     where it is asked to, as a recording does. CaptureScreen and
 //     CaptureScreenImage take the display the mouse pointer is on - the
 //     main one, with the menu bar, where that cannot be told: each display
 //     has pixels of its own and a window cannot span two (Displays have
@@ -40,12 +41,13 @@
 // ScreenCaptureKit answers on a queue of its own; the call waits for it
 // (at most ten seconds), so it may be made from the UI thread. A frame of
 // the stream is returned without waiting.
+// Version: 1.3.0 - CaptureScreenArea with the mouse pointer (showsCursor)
 // Version: 1.2.0 - CaptureScreenArea asked repeatedly (a recording) reads a stream of
 //                  the area alone instead of a screenshot of the whole display a frame
 // Version: 1.1.0 - the display the mouse pointer is on, not always the main one;
 //                  DesktopScreenImage::scale; CaptureScreenArea on any display
 // Version: 1.0.0
-// Last Modified: 2026-12-12
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"
@@ -93,7 +95,8 @@ API_AVAILABLE(macos(14.0))
 - (instancetype)initWithDisplay:(CGDirectDisplayID)display
                          source:(CGRect)source
                           width:(int)width
-                         height:(int)height;
+                         height:(int)height
+                    withPointer:(bool)withPointer;
 // Returns at once; the frames come later, or -isOver turns true
 - (void)start;
 - (void)stop;
@@ -111,6 +114,7 @@ API_AVAILABLE(macos(14.0))
     CGRect _source;
     int _width;
     int _height;
+    bool _withPointer;
     dispatch_queue_t _queue;
     // Everything below is read and written under _lock: the frames arrive
     // on _queue, the callers are a recording's thread
@@ -126,13 +130,15 @@ API_AVAILABLE(macos(14.0))
 - (instancetype)initWithDisplay:(CGDirectDisplayID)display
                          source:(CGRect)source
                           width:(int)width
-                         height:(int)height {
+                         height:(int)height
+                    withPointer:(bool)withPointer {
     self = [super init];
     if (self) {
         _display = display;
         _source = source;
         _width = width;
         _height = height;
+        _withPointer = withPointer;
         _queue = dispatch_queue_create("eu.ultraos.ultracanvas.areastream", DISPATCH_QUEUE_SERIAL);
         _haveFrame = false;
         _over = false;
@@ -175,7 +181,7 @@ API_AVAILABLE(macos(14.0))
     // screenshot is converted to
     configuration.pixelFormat = kCVPixelFormatType_32BGRA;
     configuration.colorSpaceName = kCGColorSpaceSRGB;
-    configuration.showsCursor = NO;
+    configuration.showsCursor = _withPointer ? YES : NO;
     // A recording reads twenty frames a second; more are not made for it
     configuration.minimumFrameInterval = CMTimeMake(1, 30);
 
@@ -433,7 +439,7 @@ std::string Describe(NSError* error, const char* fallback) {
 #ifdef UC_HAVE_SCREENCAPTUREKIT
 API_AVAILABLE(macos(14.0))
 bool CaptureDisplay(CGDirectDisplayID wanted, DesktopScreenImage& out, std::string& error,
-                    CGDirectDisplayID& capturedDisplay) {
+                    CGDirectDisplayID& capturedDisplay, bool withPointer) {
     @autoreleasepool {
         // Asking first: without the permission ScreenCaptureKit fails with
         // a less helpful error, and this opens the system's request once
@@ -493,7 +499,7 @@ bool CaptureDisplay(CGDirectDisplayID wanted, DesktopScreenImage& out, std::stri
         SCStreamConfiguration* configuration = [[SCStreamConfiguration alloc] init];
         configuration.width = pixelWidth;
         configuration.height = pixelHeight;
-        configuration.showsCursor = NO;
+        configuration.showsCursor = withPointer ? YES : NO;
 
         __block CGImageRef captured = NULL;
         failure = nil;
@@ -532,12 +538,12 @@ bool CaptureDisplay(CGDirectDisplayID wanted, DesktopScreenImage& out, std::stri
 
 // One display, whole, and which it was; `out` empty and the reason when it fails
 bool CaptureOneDisplay(CGDirectDisplayID display, DesktopScreenImage& out, std::string& error,
-                       CGDirectDisplayID& captured) {
+                       CGDirectDisplayID& captured, bool withPointer = false) {
     out = DesktopScreenImage();
     captured = 0;
 #ifdef UC_HAVE_SCREENCAPTUREKIT
     if (@available(macOS 14.0, *)) {
-        if (CaptureDisplay(display, out, error, captured)) return true;
+        if (CaptureDisplay(display, out, error, captured, withPointer)) return true;
         out = DesktopScreenImage();
         return false;
     }
@@ -545,6 +551,7 @@ bool CaptureOneDisplay(CGDirectDisplayID display, DesktopScreenImage& out, std::
     return false;
 #else
     (void)display;
+    (void)withPointer;
     error = "This program was built without ScreenCaptureKit, so it cannot capture the screen.";
     return false;
 #endif
@@ -558,6 +565,7 @@ id g_areaStream = nil;                  // a UCAreaStream (macOS 14), or nil
 CGDirectDisplayID g_areaStreamDisplay = 0;
 Rect2Di g_areaStreamArea;
 float g_areaStreamScale = 1.0f;
+bool g_areaStreamPointer = false;
 bool g_areaAsked = false;               // the three below hold a call
 CGDirectDisplayID g_areaAskedDisplay = 0;
 Rect2Di g_areaAskedArea;
@@ -573,7 +581,7 @@ constexpr std::chrono::seconds kRetryAfter{30};
 // one runs and has a frame. Opens the stream when the same area is asked
 // for a second time; false means: take the screenshot.
 API_AVAILABLE(macos(14.0))
-bool FrameFromStream(const DisplayPixels& display, const Rect2Di& area, DesktopScreenImage& out) {
+bool FrameFromStream(const DisplayPixels& display, const Rect2Di& area, bool withPointer, DesktopScreenImage& out) {
     @autoreleasepool {
         const auto now = std::chrono::steady_clock::now();
         UCAreaStream* stream = nil;
@@ -583,12 +591,13 @@ bool FrameFromStream(const DisplayPixels& display, const Rect2Di& area, DesktopS
             UCAreaStream* current = (UCAreaStream*)g_areaStream;
             if (current) {
                 const bool same = g_areaStreamDisplay == display.id && g_areaStreamArea == area &&
-                                  g_areaStreamScale == display.scale;
+                                  g_areaStreamScale == display.scale && g_areaStreamPointer == withPointer;
                 if ([current isOver]) {
                     if ([current hasFailed]) g_areaNoStreamBefore = now + kRetryAfter;
                     g_areaStream = nil;
                 } else if (!same) {
-                    // Another rectangle, or the display changed its mode
+                    // Another rectangle, with the pointer or without it now,
+                    // or the display changed its mode
                     dropped = current;
                     g_areaStream = nil;
                 } else {
@@ -611,11 +620,13 @@ bool FrameFromStream(const DisplayPixels& display, const Rect2Di& area, DesktopS
                     UCAreaStream* opened = [[UCAreaStream alloc] initWithDisplay:display.id
                                                                          source:source
                                                                           width:area.width
-                                                                         height:area.height];
+                                                                         height:area.height
+                                                                    withPointer:withPointer];
                     g_areaStream = opened;
                     g_areaStreamDisplay = display.id;
                     g_areaStreamArea = area;
                     g_areaStreamScale = display.scale;
+                    g_areaStreamPointer = withPointer;
                     [opened start];
                 }
             }
@@ -642,7 +653,10 @@ bool CaptureScreenImage(DesktopScreenImage& out, std::string& error) {
     return true;
 }
 
-bool CaptureScreenArea(int x, int y, int width, int height, DesktopScreenImage& out, std::string& error) {
+bool CanCapturePointer() { return true; }
+
+bool CaptureScreenArea(int x, int y, int width, int height, DesktopScreenImage& out, std::string& error,
+                       bool withPointer) {
     out = DesktopScreenImage();
     DisplayPixels display;
     if (!DisplayOfArea(Rect2Di(x, y, width, height), display)) {
@@ -653,13 +667,13 @@ bool CaptureScreenArea(int x, int y, int width, int height, DesktopScreenImage& 
     if (@available(macOS 14.0, *)) {
         // A recording: the newest frame of the area's stream, once it runs
         const Rect2Di part = ScreenArea::ClipRect(Rect2Di(x, y, width, height), display.area);
-        if (part.width > 0 && part.height > 0 && FrameFromStream(display, part, out)) return true;
+        if (part.width > 0 && part.height > 0 && FrameFromStream(display, part, withPointer, out)) return true;
         out = DesktopScreenImage();
     }
 #endif
     DesktopScreenImage whole;
     CGDirectDisplayID captured = 0;
-    if (!CaptureOneDisplay(display.id, whole, error, captured)) return false;
+    if (!CaptureOneDisplay(display.id, whole, error, captured, withPointer)) return false;
     const Rect2Di area = ScreenArea::ClipRect(Rect2Di(x, y, width, height),
                                               Rect2Di(whole.x, whole.y, whole.width, whole.height));
     if (area.width <= 0 || area.height <= 0) {

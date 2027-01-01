@@ -24,6 +24,8 @@
 // The monitor keeps a second connection with PropertyChangeMask on the root
 // window and sleeps in poll() on it and on a wake pipe, so Stop() returns
 // promptly and nothing spins.
+// Version: 1.11.0 - CaptureScreenArea with the mouse pointer (XFixesGetCursorImage), where the
+//                  build and the server have XFixes
 // Version: 1.10.0 - a tap of the Super key under a window manager that holds the Super key itself
 //                  (GNOME, Cinnamon, Xfce): XInput 2.2 is asked for, whose raw events come during
 //                  another client's grab. With 2.0 Super+Space counted as the tap and the tap did
@@ -62,7 +64,7 @@
 //                  the tray, which on X11 is a protocol of its own)
 // Version: 1.1.2 - ListNativeApplications (none: desktop entries are the list);
 //                  ReplaceSystemDesktop (none: the session starts the desktop)
-// Last Modified: 2026-12-29
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"
@@ -98,6 +100,9 @@
 #include <X11/Xutil.h>
 #include <X11/extensions/Xrandr.h>
 #include <X11/extensions/XInput2.h>
+#ifdef ULTRACANVAS_HAS_XFIXES
+#include <X11/extensions/Xfixes.h>
+#endif
 #include <X11/keysym.h>
 #include <X11/XKBlib.h>
 #include <cairo/cairo.h>
@@ -665,6 +670,44 @@ bool ReserveScreenEdges(uint64_t id, int left, int right, int top, int bottom) {
     return true;
 }
 
+// The server answers XFixes requests on the query connection, asked once a
+// connection. Caller holds g_queryMutex.
+bool PointerImageAvailableLocked(Display* d) {
+#ifdef ULTRACANVAS_HAS_XFIXES
+    static Display* asked = nullptr;
+    static bool available = false;
+    if (d && asked != d) {
+        int event = 0, errorBase = 0, major = 4, minor = 0;
+        available = XFixesQueryExtension(d, &event, &errorBase) && XFixesQueryVersion(d, &major, &minor);
+        asked = d;
+    }
+    return d && available;
+#else
+    (void)d;
+    return false;
+#endif
+}
+
+// The mouse pointer over a captured picture: its picture as the server draws
+// it, at its place. Caller holds g_queryMutex.
+void DrawPointerLocked(Display* d, DesktopScreenImage& image) {
+#ifdef ULTRACANVAS_HAS_XFIXES
+    if (!PointerImageAvailableLocked(d)) return;
+    XFixesCursorImage* cursor = XFixesGetCursorImage(d);
+    if (!cursor) return;
+    // One pixel in an unsigned long each, 64 bits wide on a 64-bit build
+    const size_t count = static_cast<size_t>(cursor->width) * cursor->height;
+    std::vector<uint32_t> pixels(count);
+    for (size_t i = 0; i < count; ++i) pixels[i] = static_cast<uint32_t>(cursor->pixels[i]);
+    DrawPointerImage(image, cursor->x - cursor->xhot, cursor->y - cursor->yhot, cursor->width, cursor->height,
+                     pixels.data(), cursor->width);
+    XFree(cursor);
+#else
+    (void)d;
+    (void)image;
+#endif
+}
+
 // XGetImage on the root window into a BGRx buffer: the layout cairo's RGB24
 // surfaces use, and the one the QR scanner reads as BGRA32, so the same rows
 // serve the PNG writer and an in-memory consumer alike. Caller holds
@@ -760,10 +803,22 @@ bool CaptureScreenImage(DesktopScreenImage& out, std::string& error) {
     return CaptureScreenLocked(out, error);
 }
 
-bool CaptureScreenArea(int x, int y, int width, int height, DesktopScreenImage& out, std::string& error) {
+bool CaptureScreenArea(int x, int y, int width, int height, DesktopScreenImage& out, std::string& error,
+                       bool withPointer) {
     std::lock_guard<std::mutex> lock(g_queryMutex);
     const int area[4] = {x, y, width, height};
-    return CaptureScreenLocked(out, error, area);
+    if (!CaptureScreenLocked(out, error, area)) return false;
+    if (withPointer) {
+        ScopedErrorHandler guard;
+        DrawPointerLocked(QueryDisplay(), out);
+    }
+    return true;
+}
+
+bool CanCapturePointer() {
+    std::lock_guard<std::mutex> lock(g_queryMutex);
+    ScopedErrorHandler guard;
+    return PointerImageAvailableLocked(QueryDisplay());
 }
 
 // No compositor thumbnails here: the caller captures the window instead.
@@ -797,7 +852,7 @@ bool CaptureWindowImage(uint64_t id, DesktopScreenImage& out, std::string& error
         error = "The window is gone.";
         return false;
     }
-    return CaptureScreenArea(x, y, width, height, out, error);
+    return CaptureScreenArea(x, y, width, height, out, error, false);
 }
 
 bool CaptureScreen(const std::string& pngPath, std::string& error) {
