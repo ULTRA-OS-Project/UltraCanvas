@@ -107,6 +107,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `RegisterWindow` | `void RegisterWindow(const std::shared_ptr<UltraCanvasWindowBase>& window)` |  |
 | `UnregisterWindow` | `void UnregisterWindow(UltraCanvasWindowBase* window)` |  |
 | `HandleModalWindowEvents` | `bool HandleModalWindowEvents(const UCEvent& event, UltraCanvasWindow*& targetWindow)` | Modal window management True when the event is swallowed; a key aimed at a blocked window is redirected to the modal (targetWindow changed) and not swallowed |
+| `WindowDecoratedBy` | `virtual UltraCanvasWindowBase* WindowDecoratedBy(UltraCanvasWindowBase* window)` | The window `window` is the title bar of, where title bars are windows of their own (an embedded window manager's: UltraCanvasEmbeddedWindowFrame); nullptr for any other window. A modal window's title bar is part of it: presses on it are not blocked. The backend that makes the title bars answers. |
 | `RegisterModalWindow` | `void RegisterModalWindow(const std::shared_ptr<UltraCanvasWindowBase>& window)` |  |
 | `UnregisterModalWindow` | `void UnregisterModalWindow(UltraCanvasWindowBase* window)` |  |
 | `CloseChildWindows` | `void CloseChildWindows(UltraCanvasWindowBase* parent)` | Close every window whose config parentWindow is `parent` (recursively, via each child's own PerformClose). Called when a window closes so its transient children (dialogs, modal popups) cannot outlive it — an orphaned modal child would keep swallowing the whole application's input while its parent is already gone. |

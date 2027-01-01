@@ -366,10 +366,10 @@ else, closes it.
 panel opens the same window). On the left you see the clock as it will be on
 the bar, only larger; every change shows on the bar at once:
 
-- **Design** - eleven clocks to choose from, each running: a classic dial, a
+- **Design** - twelve clocks to choose from, each running: a classic dial, a
   station clock, a minimal one, Roman numerals, a pilot's watch, a Bauhaus
   dial, a sky with the sun by day and the moon by night, three rings, two
-  flaps, a clock radio's red digits, and plain figures.
+  flaps, a clock radio's red digits, an LCD watch, and plain figures.
 - **Seconds** - on or off. The dial with the Roman numerals never shows them.
 - **Hours** - as your region writes the time, or always 24 or 12 hours.
 - **Name of the day** - off, short (*Mo*) or in full (*Monday*).
@@ -484,7 +484,10 @@ The Task Manager icon at the foot of the info panel opens it.
 Right-click the **wallpaper** for the desktop's menu:
 
 - **Change wallpaper...** picks a picture; **Default wallpaper** goes back
-  to ULTRA OS's own picture.
+  to ULTRA OS's own picture. Any picture will do: a photo in every usual
+  format, a moving GIF, a drawing (SVG, PDF, DXF, CorelDRAW and more) or a 3D
+  model (STL, OBJ, STEP and more). A drawing or a model is made into a picture
+  as sharp as your screen, which can take a few seconds the first time.
 - **Live Earth** puts a picture of the Earth from space behind the desktop, and
   keeps it new. Choose the picture: the ones of the **Earth** widget (section
   4.14), or **Off**.
@@ -785,6 +788,7 @@ its name. The round green **+** is **Add widget**, then come **Refresh**,
   - **Digital** - the hour and the minute on two flaps, the seconds as a bar under
     them, with 12 or 24 hours as your region writes them;
   - **Clock radio** - red digits on black;
+  - **LCD watch** - dark digits on a grey-green display, as on a digital watch;
   - **Plain figures** - the time as large as it fits, and nothing else.
 
   **Show the seconds**, at the end of the list, turns them off.

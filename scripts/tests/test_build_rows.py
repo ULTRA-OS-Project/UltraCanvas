@@ -308,6 +308,15 @@ class Rows(unittest.TestCase):
         got = self.gate("schedule")
         self.assertEqual((got["os"], got["skipped"], got["sdk_linux"]), ([MACOS_INTEL], [], []))
 
+    def test_ultracanvasstart_names_the_release_the_linux_sdk_is_built_on(self):
+        """It warns on every other Linux, so a new runner without a new
+        constant would warn on the wrong ones."""
+        header = (WORKFLOW.parents[2] / "Apps/UltraCanvasStart/engine/StartSdk.h").read_text()
+        version = re.search(r'kSdkUbuntuVersion\s*=\s*"([^"]+)"', header).group(1)
+        codename = re.search(r'kSdkUbuntuCodename\s*=\s*"([^"]+)"', header).group(1)
+        self.assertEqual({LINUX, LINUX_ARM}, {f"ubuntu-{version}", f"ubuntu-{version}-arm"})
+        self.assertEqual(codename, {"22.04": "jammy", "24.04": "noble", "26.04": "resolute"}[version])
+
     def test_a_left_out_macos_row_names_its_label(self):
         run = self.jobs["build-skipped"]["steps"][0]["run"]
         for row in (MACOS, MACOS_INTEL):

@@ -259,6 +259,36 @@ RECOVERY_CODE_MINUTES = int(env("RECOVERY_CODE_MINUTES", "10"))
 RECOVERY_CODES_PER_DAY = int(env("RECOVERY_CODES_PER_DAY", "5"))
 if RECOVERY_CODE_MINUTES < 1 or RECOVERY_CODES_PER_DAY < 1:
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_RECOVERY_CODE_MINUTES and ULTRASTORE_PORTAL_RECOVERY_CODES_PER_DAY are at least 1")
+# UltraShield at the account's doors (accounts/shield.py): making an account,
+# the confirmation link again, a new password. So many mails to one address in
+# a day; so many requests free for one network in an hour, then a puzzle
+# ("auto"; "always": every request; "off": none) that starts at
+# ACCOUNT_PUZZLE_BITS and gets a bit harder each time the network's requests
+# double; and no more than ACCOUNT_REQUESTS_MOST_PER_HOUR for one network.
+ACCOUNT_PUZZLE = env("ACCOUNT_PUZZLE", "auto").strip().lower()
+ACCOUNT_MAILS_PER_ADDRESS_PER_DAY = int(env("ACCOUNT_MAILS_PER_ADDRESS_PER_DAY", "5"))
+ACCOUNT_REQUESTS_FREE_PER_HOUR = int(env("ACCOUNT_REQUESTS_FREE_PER_HOUR", "5"))
+ACCOUNT_REQUESTS_FREE_PER_HOUR_TOTAL = int(env("ACCOUNT_REQUESTS_FREE_PER_HOUR_TOTAL", "300"))
+ACCOUNT_REQUESTS_MOST_PER_HOUR = int(env("ACCOUNT_REQUESTS_MOST_PER_HOUR", "60"))
+ACCOUNT_PUZZLE_BITS = int(env("ACCOUNT_PUZZLE_BITS", "18"))
+ACCOUNT_PUZZLE_MAX_BITS = int(env("ACCOUNT_PUZZLE_MAX_BITS", "24"))
+# Signing in (accounts/shield.py): tries in a quarter of an hour for one network
+# at one account; wrong passwords an account may have had in an hour, from
+# anywhere, before every further try costs the puzzle; the same for one
+# network, whichever accounts; and where that network is refused for the hour.
+SIGNIN_TRIES = int(env("SIGNIN_TRIES", "10"))
+SIGNIN_FREE_FAILURES = int(env("SIGNIN_FREE_FAILURES", "5"))
+SIGNIN_NETWORK_FREE_FAILURES = int(env("SIGNIN_NETWORK_FREE_FAILURES", "20"))
+SIGNIN_NETWORK_MOST_FAILURES = int(env("SIGNIN_NETWORK_MOST_FAILURES", "200"))
+if SIGNIN_TRIES < 1 or SIGNIN_FREE_FAILURES < 1 or SIGNIN_NETWORK_FREE_FAILURES < 1 or SIGNIN_NETWORK_MOST_FAILURES < 1:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_SIGNIN_TRIES, _SIGNIN_FREE_FAILURES, _SIGNIN_NETWORK_FREE_FAILURES and "
+                               "_SIGNIN_NETWORK_MOST_FAILURES are at least 1")
+if ACCOUNT_PUZZLE not in ("auto", "always", "off"):
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_ACCOUNT_PUZZLE is auto, always or off")
+if (ACCOUNT_MAILS_PER_ADDRESS_PER_DAY < 1 or ACCOUNT_REQUESTS_MOST_PER_HOUR < 1 or ACCOUNT_REQUESTS_FREE_PER_HOUR < 0
+        or not 1 <= ACCOUNT_PUZZLE_BITS <= ACCOUNT_PUZZLE_MAX_BITS <= 32):
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_ACCOUNT_MAILS_PER_ADDRESS_PER_DAY and _ACCOUNT_REQUESTS_MOST_PER_HOUR are at least 1, "
+                               "_ACCOUNT_PUZZLE_BITS from 1 to _ACCOUNT_PUZZLE_MAX_BITS, which is 32 at most")
 
 LANGUAGE_CODE = "en"
 TIME_ZONE = "UTC"
@@ -532,6 +562,17 @@ BUDGETSMS_USERNAME = env("BUDGETSMS_USERNAME")
 BUDGETSMS_USERID = env("BUDGETSMS_USERID")
 BUDGETSMS_HANDLE = env("BUDGETSMS_HANDLE")
 BUDGETSMS_FROM = env("BUDGETSMS_FROM") or "UltraStore"
+# Every text is the operator's money (affiliates/services.py, _count_text):
+# so many to one number in a day whoever asks, so many for one affiliate in
+# thirty days, and all of 24 hours together - past which the store sends none
+# and tells TEXTS_ALERT_EMAIL, once a day. TEXTS_PER_DAY is the bill's upper
+# bound; 0 sends none.
+AFFILIATE_TEXTS_PER_NUMBER_PER_DAY = int(env("AFFILIATE_TEXTS_PER_NUMBER_PER_DAY", "3"))
+AFFILIATE_TEXTS_PER_MONTH = int(env("AFFILIATE_TEXTS_PER_MONTH", "10"))
+TEXTS_PER_DAY = int(env("TEXTS_PER_DAY", "100"))
+TEXTS_ALERT_EMAIL = env("TEXTS_ALERT_EMAIL")
+if AFFILIATE_TEXTS_PER_NUMBER_PER_DAY < 1 or AFFILIATE_TEXTS_PER_MONTH < 1 or TEXTS_PER_DAY < 0:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_AFFILIATE_TEXTS_PER_NUMBER_PER_DAY and _AFFILIATE_TEXTS_PER_MONTH are at least 1, _TEXTS_PER_DAY zero or more")
 if any((BUDGETSMS_USERNAME, BUDGETSMS_USERID, BUDGETSMS_HANDLE)) and not all((BUDGETSMS_USERNAME, BUDGETSMS_USERID, BUDGETSMS_HANDLE)):
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_BUDGETSMS_USERNAME, _USERID and _HANDLE belong together: set all three, or none")
 if not re.fullmatch(r"[A-Za-z0-9]{1,11}|[0-9]{1,16}", BUDGETSMS_FROM):

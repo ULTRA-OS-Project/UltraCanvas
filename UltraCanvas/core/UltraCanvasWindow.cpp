@@ -1,5 +1,8 @@
 // UltraCanvasWindowBase.cpp
 // Fixed implementation of cross-platform window management system
+// Version: 1.17.1 - a window that follows its content (autoResizeToContent) goes on doing so on X11: the late report
+//                  of the size before its own resize was taken for a person's drag, and its next, taller content
+//                  was cut off; a size the window manager refuses is asked for a few times, not at every frame
 // Version: 1.17.0 - the first window on the monitor the application was started from (OpenOnStartScreen);
 //                  MoveToScreenArea, MoveToScreenOfWindow, FollowRequestedScreen
 // Version: 1.16.0 - Create() centres a Standard or Dialog window that has a parentWindow and no
@@ -44,7 +47,7 @@
 // Version: 1.4.0 - popups composite at their opacity (SetPopupOpacity), mixed with
 //                  the window content beneath, so a popup can fade as a whole
 // Version: 1.3.3 - PerformClose() closes transient child windows so no orphaned modal survives its parent
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWindow.h"
@@ -693,7 +696,13 @@ namespace UltraCanvas {
     void UltraCanvasWindowBase::HandleResizeEvent(int width, int height) {
         // A resize we did not initiate that changes the size is a user/WM drag;
         // remember it so continuous fit-to-content stops overriding their choice.
-        if (!_expectProgrammaticResize && (width != config_.width || height != config_.height)) {
+        // Nor is a late report of our own resize one: X11 tells the size before
+        // once more after it, and only then the new size.
+        const Size2Di told(width, height);
+        const bool arrived = told == _fittedTo;
+        const bool late = _fitTries > 0 && told == _fittedFrom;
+        if (arrived) _fitTries = 0;
+        if (!_expectProgrammaticResize && !arrived && !late && (width != config_.width || height != config_.height)) {
             _userResized = true;
         }
         config_.width = width;
@@ -828,6 +837,17 @@ namespace UltraCanvas {
 
         if (newW == static_cast<int>(GetWidth()) && newH == static_cast<int>(GetHeight()))
             return false;
+
+        // Asked for again and again and never given: a window manager that
+        // keeps a size of its own. It is the one to have the say, then.
+        const Size2Di wanted(newW, newH);
+        _fitTries = wanted == _fittedTo ? _fitTries + 1 : 1;
+        _fittedTo = wanted;
+        _fittedFrom = Size2Di(config_.width, config_.height);
+        if (_fitTries > 4) {
+            _userResized = true;
+            return false;
+        }
 
         // Our own resize: flag it so the native resize event it provokes is not
         // mistaken for a user drag (see HandleResizeEvent).

@@ -1,4 +1,6 @@
 // Apps/UltraMail/ui/UltraMailFormatBar.cpp
+// Version: 0.9.0 - Insert picture takes every picture, drawing and 3D model (FileLoader's list);
+//                  what mail programs do not show goes in as PNG or JPEG
 // Version: 0.8.0 - every text goes through Tr; the size box as wide as its words
 // Version: 0.7.0 - the bar's face follows a change of the look
 // Version: 0.6.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
@@ -19,6 +21,7 @@
 
 #include "UltraMailTheme.h"
 
+#include "UltraCanvasApplication.h"   // PostToUIThread
 #include "UltraCanvasButton.h"
 #include "UltraCanvasConfig.h"   // GetResourcesDir
 #include "UltraCanvasColorSwatchBar.h"
@@ -34,6 +37,7 @@
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace UltraCanvas;
@@ -119,6 +123,36 @@ void OnEditor(const EditorLookup& editor, const std::function<void(UltraCanvasRi
     if (!e) return;
     action(*e);
     e->SetFocus(true);
+}
+
+// The picture file at the cursor, in a type every mail program shows: PNG,
+// JPEG and GIF go in as they are, any other - a camera's HEIC, a TIFF, a
+// drawing, a 3D model - as a PNG or JPEG made of it. Read on a worker thread:
+// a large model takes seconds. By then the window may be closed; the editor is
+// asked for again.
+void InsertPicture(const EditorLookup& editor, UltraCanvasWindowBase* parent, const std::string& path) {
+    std::thread([editor, parent, path]() {
+        FilePictureFormats mail;
+        mail.types = {"png", "jpg", "gif"};
+        mail.maxSide = 2048;
+        mail.drawnSide = 800;   // as wide as a message is read
+        FilePictureFile picture;
+        std::string reason;
+        const bool ok = UltraCanvasFileLoader::LoadPictureAs(path, mail, picture, reason);
+        auto* app = UltraCanvasApplicationBase::GetCurrent();
+        if (!app) return;
+        app->PostToUIThread([editor, parent, path, ok, picture = std::move(picture)]() {
+            UltraCanvasRichTextEdit* e = editor ? editor() : nullptr;
+            if (!e) return;
+            if (!ok) {
+                UltraCanvasDialogManager::ShowError(TrF("Could not read the picture {0}", path),
+                                                    Tr("Insert picture"), nullptr, parent);
+                return;
+            }
+            e->InsertInlineImageFromMemory(picture.name, picture.mimeType, picture.bytes);
+            e->SetFocus(true);
+        });
+    }).detach();
 }
 
 } // namespace
@@ -345,18 +379,10 @@ FormatBar FormatBar::Build(const Options& options) {
         FileDialogOptions dialog;
         dialog.title = Tr("Insert picture");
         dialog.parentWindow = parent;
-        dialog.AddFilter(Tr("Pictures"), std::vector<std::string>{"png", "jpg", "jpeg", "gif"});
+        UltraCanvasFileLoader::AddPictureLoadTypes(dialog);
         UltraCanvasFileLoader::OpenFileDialog(
             dialog, [editor, parent](DialogResult result, const std::string& path) {
-                if (result != DialogResult::OK || path.empty()) return;
-                UltraCanvasRichTextEdit* e = editor ? editor() : nullptr;
-                if (!e) return;
-                if (!e->InsertInlineImageFromFile(path)) {
-                    UltraCanvasDialogManager::ShowError(TrF("Could not read the picture {0}", path),
-                                                        Tr("Insert picture"), nullptr, parent);
-                    return;
-                }
-                e->SetFocus(true);
+                if (result == DialogResult::OK && !path.empty()) InsertPicture(editor, parent, path);
             });
     };
     paraRow->AddChild(picture);

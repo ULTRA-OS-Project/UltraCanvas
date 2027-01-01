@@ -41,6 +41,7 @@
   "block kept as rich text: {0}": "blocket behölls som formaterad text: {0}",
   "BLOCKS OF {0}": "BLOCK I {0}",
   "Blocks side by side; each child is one column.": "Block sida vid sida; varje underordnat block är en kolumn.",
+  "Browsers do not show {0} in a page. Make a picture of it for the pages? With No it is added as it is, for a download.": "Webbläsare visar inte {0} på en sida. Göra en bild av den till sidorna? Med Nej läggs den till som den är, för nedladdning.",
   "Buttons": "Knappar",
   "Buttons: title, url or page, primary": "Knappar: title, url eller page, primary",
   "cannot copy media: {0}": "kan inte kopiera media: {0}",

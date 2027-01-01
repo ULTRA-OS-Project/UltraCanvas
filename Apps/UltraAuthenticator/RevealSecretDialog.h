@@ -23,16 +23,14 @@
 // What this cannot do is stop someone photographing the screen. That is the
 // point of the operation, not a flaw in it.
 //
+// Version: 0.2.0 - a FormDialog: as tall as its texts are in the person's language
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef REVEALSECRETDIALOG_H
 #define REVEALSECRETDIALOG_H
 
-#include "UltraCanvasButton.h"
-#include "UltraCanvasLabel.h"
-#include "UltraCanvasModalDialog.h"
-#include "UltraCanvasTextInput.h"
+#include "FormDialog.h"
 
 #include <functional>
 #include <memory>
@@ -41,7 +39,7 @@
 namespace UltraCanvas {
 namespace Authenticator {
 
-class RevealSecretDialog : public UltraCanvasModalDialog {
+class RevealSecretDialog : public FormDialog {
 public:
     RevealSecretDialog() = default;
     ~RevealSecretDialog() override;
@@ -60,25 +58,21 @@ private:
     void ShowSecret(const std::string& uri);
     void WipeShownSecret();
 
-    // The password step's widgets. Held so the reveal step can take them away
-    // rather than drawing the secret on top of them.
-    std::shared_ptr<UltraCanvasLabel>     passwordCaption_;
+    // The password's field, whose place the setup key takes once the password
+    // is accepted.
+    std::shared_ptr<UltraCanvasContainer> step_;
     std::shared_ptr<UltraCanvasTextInput> passwordInput_;
     std::shared_ptr<UltraCanvasButton>    showButton_;
     std::shared_ptr<UltraCanvasLabel>     errorLabel_;
     std::shared_ptr<UltraCanvasLabel>     promptLabel_;
 
     // Built only once the password is accepted.
-    std::shared_ptr<UltraCanvasLabel>     secretCaption_;
     std::shared_ptr<UltraCanvasTextInput> secretField_;
-    std::shared_ptr<UltraCanvasLabel>     uriCaption_;
     std::shared_ptr<UltraCanvasTextInput> uriField_;
-    std::shared_ptr<UltraCanvasLabel>     handlingWarning_;
 
     bool revealed_ = false;
 
-    static constexpr long kDialogWidth  = 520;
-    static constexpr long kDialogHeight = 380;
+    static constexpr long kDialogWidth = 520;
 };
 
 } // namespace Authenticator

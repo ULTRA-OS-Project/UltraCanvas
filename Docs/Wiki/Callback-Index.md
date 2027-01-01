@@ -2,7 +2,7 @@
 
 # Callback index
 
-Every callback of every element - 907 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
+Every callback of every element - 908 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
 
 | Callback | Element | Signature |
 |---|---|---|
@@ -58,6 +58,7 @@ Every callback of every element - 907 in all - A-Z by name. A callback is a publ
 | `infoProvider` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<std::string(const FilerEntry&)> infoProvider` |
 | `InstallEventFilter` | [`UltraCanvasWindowBase`](Elements/UltraCanvasWindowBase.md) | `void InstallEventFilter(const std::string& uniqueFilterId, const std::function<bool(const UCEvent&)>& filterFunc, const std::vector<UCEventType>& interestedEvents)` |
 | `isRemotePath` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<bool(const std::string& path)> isRemotePath` |
+| `LoadInBackground` | [`UltraCanvasFileLoader`](Elements/UltraCanvasFileLoader.md) | `static void LoadInBackground(std::function<void()> load, std::function<void()> loaded)` |
 | `onAccepted` | [`UltraCanvasTimeClockView`](Elements/UltraCanvasTimeClockView.md) | `std::function<void(const UCTime&)> onAccepted` |
 | `onAccess` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<void(const std::vector<FilerEntry>&)> onAccess` |
 | `onAction` | [`UltraCanvasNotificationToast`](Elements/UltraCanvasNotificationToast.md) | `std::function<void(const std::string& actionId)> onAction` |

@@ -26,6 +26,7 @@
 // sessions go, and so do the chats when the entry said "erase". A relay
 // alone can lock a device out; it cannot make one forget anything.
 //
+// Version: 0.4.4 - NoteSkipped: what a device that is logged out was allowed of the earlier chats is forgotten
 // Version: 0.4.3 - RenewSession: an ID that was deleted (OnIdDeleted), or blocked by the operator of the relay
 // Version: 0.4.2 - GetDeviceSafety: isNotListedHere
 // Version: 0.4.1 - a link that could not be e-mailed is an error of its own (PluginError; relay 1.16.1)
@@ -450,7 +451,12 @@ void DirectProvider::NoteSkipped(const std::string& userId, const JSONValue& lis
         if (now.empty()) skipped_.erase(userId);
         else skipped_[userId] = std::move(now);
     }
-    // The owner's own: the list they look at says who is logged out.
+    // The owner's own: the list they look at says who is logged out - and
+    // what such a device was allowed of the earlier chats is forgotten: let
+    // back in, it asks anew.
+    if (userId == identity_.userId) {
+        for (const auto& device : list.GetElements()) ForgetHistoryGrant(device.GetString());
+    }
     if (changed && userId == identity_.userId) TellDevices();
 }
 
@@ -915,6 +921,8 @@ void DirectProvider::ForgetIdentityNow(bool erase, bool keepSpare) {
         codeAccepted_ = false;
         email_.clear();
         phone_.clear();
+        profileUnsent_ = 0;
+        profileRelay_.clear();
         logoutAddress_.clear();
         spareWords_.clear();
         spareFor_.clear();
@@ -922,6 +930,7 @@ void DirectProvider::ForgetIdentityNow(bool erase, bool keepSpare) {
     }
     logoutOffered_ = false;
     loggedOutHere_ = false;
+    waitsForEmail_ = false;
     mainElsewhere_ = false;
     for (const char* key : {"device_name", "device_name_sent", "spare_device", "spare_pending"})
         start_.Set(key, std::string());

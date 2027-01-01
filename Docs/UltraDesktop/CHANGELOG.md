@@ -1,3 +1,12 @@
+#### 2027-01-01 *0.4.69*
+- **The wallpaper can be any picture, drawing or 3D model**: *Change wallpaper...* offered only bitmap files. It now offers everything FileLoader makes a picture of - every bitmap format, layered images, drawings (SVG, DXF, DWG, CorelDRAW, Xara, Illustrator, EPS, EMF, WMF, ODG), PDFs and 3D models (STL, OBJ, STEP, 3DS, COLLADA and more).
+- A drawing or a model is made into a picture of exactly each screen's size and sharpness, by *Wallpaper size*, in the background: what the screen showed stays until it is there. It is made anew when the screen's size changes, and is there at once at the next start.
+- **The clock radio is readable on the bar.** At that size its red digits were
+  thin and dark; they are a lighter red now, sharp, without the unlit segments
+  behind them. With 12 hours a dot marks PM.
+- **A twelfth clock design, the LCD watch**: dark digits on a grey-green display,
+  for the bar's clock and the clock card.
+
 #### 2026-12-31 *0.4.68*
 - **The Windows installer asks which layout the desktop starts with**: *Taskbar
   and toolbar*, *Top strip and dock* or *One panel with labels*, each with its

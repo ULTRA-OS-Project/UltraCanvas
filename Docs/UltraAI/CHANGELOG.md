@@ -1,3 +1,18 @@
+#### 2027-01-01 *0.1.46*
+- **Any picture, drawing or 3D model in the chat.** *Attach* offered six picture types, one of which (BMP) the services refuse. It now offers everything FileLoader makes a picture of, and what the models do not read is sent as a PNG or JPEG made of it. PDFs and texts are still sent as documents.
+
+#### 2026-12-31 *0.1.45*
+- **Offline translation (`marian`) has Japanese and Chinese**: ja, zh-Hans and
+  zh-Hant, each to and from English and so to and from any other of the 30.
+  - The engine reads models with one vocabulary for reading and another for
+    writing.
+  - `GuessMarianLanguage` tells them apart by their characters, sentences end
+    at "。", and "19時" and "八点三刻" are read as times. An "am" or "p.m." that
+    only the model says is taken away.
+  - `MarianLanguageOf` gives the code of a language for a system's tag:
+    "zh-Hant" for `zh_TW`, "de" for `de-AT`.
+  - The files are in a new release, `translation-models-r3`.
+
 #### 2026-12-31 *0.1.44*
 - **Offline translation (`marian`) has 21 more languages**, 27 with English: ar,
   ca, cs, da, el, fi, he, hi, hu, id, it, ko, nb, nl, pl, ro, sv, th, tr, uk

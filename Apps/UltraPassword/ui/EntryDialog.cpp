@@ -1,4 +1,6 @@
 // Apps/UltraPassword/ui/EntryDialog.cpp
+// Version: 0.4.0 - every text goes through Tr; the rows are a form grid, whose caption column fits the language
+// Version: 0.3.0 - the colours follow the look
 // Version: 0.2.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (Theme.h)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -23,12 +25,10 @@ using namespace UltraCanvas;
 namespace UltraPassword {
 
 namespace {
-constexpr float kLabelWidth = 100.0f;
-
 // Every group as "Work / Cloud", in tree order, with the top level first.
 std::vector<std::pair<std::string, std::string>> GroupChoices(const PasswordVault& vault) {
     std::vector<std::pair<std::string, std::string>> out = {
-        {kRootGroupId, vault.GetName().empty() ? "(top level)" : vault.GetName() + " (top level)"}};
+        {kRootGroupId, vault.GetName().empty() ? Tr("Top level") : TrF("{0} (top level)", vault.GetName())}};
     std::function<void(const std::string&)> walk = [&](const std::string& parent) {
         for (const PasswordGroup* g : vault.ChildGroups(parent)) {
             out.emplace_back(g->id, vault.GroupPath(g->id));
@@ -51,8 +51,8 @@ std::string HostOf(const std::string& url) {
 }
 
 std::string MethodLine(SignInMethod m) {
-    const auto& info = GetSignInMethodInfo(m);
-    return std::string("Security: ") + SecurityLevelName(info.level) + ". " + info.description;
+    const auto info = GetSignInMethodInfo(m);
+    return TrF("Security: {0}. {1}", SecurityLevelName(info.level), info.description);
 }
 } // namespace
 
@@ -62,7 +62,7 @@ void EntryDialog::Show(UltraCanvasWindowBase* parent, const PasswordVault& vault
     const bool editing = !entry.id.empty();
 
     DialogConfig config;
-    config.title      = editing ? "Edit password" : "Add password";
+    config.title      = editing ? Tr("Edit password") : Tr("Add password");
     config.width      = 520;
     config.height     = 480;
     config.dialogType = DialogType::Custom;
@@ -75,76 +75,60 @@ void EntryDialog::Show(UltraCanvasWindowBase* parent, const PasswordVault& vault
                   .SetFlexGap(Theme::kGap)
                   .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     dialog->SetPadding(20);
-    dialog->SetBackgroundColor(Theme::CardBackground());
+    Theme::SetFill(dialog, Theme::CardBackground);
 
     auto content = CreateContainer("edForm", 0, 0, 0, 0);
     content->layout.SetFlexColumn()
                    .SetFlexGap(Theme::kInnerGap)
                    .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
 
-    auto addRow = [&content](const std::string& id, const std::string& labelText,
-                             const std::vector<std::shared_ptr<UltraCanvasUIElement>>& elements,
-                             float height = Theme::kControlHeight) {
-        auto row = CreateContainer(id + "Row", 0, 0, 0, height);
-        row->layout.SetFlexRow()
-                   .SetFlexGap(Theme::kInnerGap)
-                   .SetFlexAlignItems(CSSLayout::AlignItems::Center);
-        auto label = Theme::MakeLine(id + "Label", labelText, Theme::kControlHeight,
-                                     Theme::SizeBody(), Theme::TextSecondary());
-        label->SetElementSize(Size2Df(kLabelWidth, Theme::kControlHeight));
-        label->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Start);
-        row->AddChild(label);
-        for (size_t i = 0; i < elements.size(); ++i) {
-            row->AddChild(elements[i]);
-            if (i == 0) elements[i]->layoutItem.SetFlexGrow(1);
-        }
-        content->AddChild(row);
-        return row;
-    };
+    auto form = CreateFormGrid("edRows", Theme::kInnerGap, Theme::kGap);
+    content->AddChild(form);
 
     auto title = CreateTextInput("edTitle", 0, 0, 0, Theme::kControlHeight);
     title->SetPlaceholder("GitHub");
     title->SetText(entry.title);
     Theme::StyleInput(title);
-    addRow("edTitle", "Title", {title});
+    Theme::AddRow(form, "edTitleLabel", Tr("Title"), title);
 
     auto url = CreateTextInput("edUrl", 0, 0, 0, Theme::kControlHeight);
     url->SetPlaceholder("https://github.com/login");
     url->SetText(entry.url);
     Theme::StyleInput(url);
-    addRow("edUrl", "Website", {url});
+    Theme::AddRow(form, "edUrlLabel", Tr("Website"), url);
 
     auto user = CreateTextInput("edUser", 0, 0, 0, Theme::kControlHeight);
     user->SetPlaceholder(Tr("User name or e-mail address"));
     user->SetText(entry.username);
     Theme::StyleInput(user);
-    addRow("edUser", "User name", {user});
+    Theme::AddRow(form, "edUserLabel", Tr("User name"), user);
 
     // ----- sign-in method, with what it means -----
     auto method = CreateDropdown("edMethod", 0, 0, 0, Theme::kControlHeight);
     int selected = 0;
     const auto& methods = AllSignInMethods();
     for (size_t i = 0; i < methods.size(); ++i) {
-        const auto& info = GetSignInMethodInfo(methods[i]);
-        method->AddItem(std::string(info.name) + "  -  " + SecurityLevelName(info.level));
+        const auto info = GetSignInMethodInfo(methods[i]);
+        method->AddItem(info.name + "  -  " + SecurityLevelName(info.level));
         if (methods[i] == entry.method) selected = static_cast<int>(i);
     }
     method->SetSelectedIndex(selected, false);
     Theme::StyleDropdown(method);
-    addRow("edMethod", "Sign-in", {method});
+    Theme::AddRow(form, "edMethodLabel", Tr("Sign-in"), method);
 
     auto methodInfo = Theme::MakeLine("edMethodInfo", MethodLine(entry.method), 42,
-                                      Theme::SizeSmall(), Theme::TextSecondary());
+                                      Theme::SizeSmall(), Theme::TextSecondary);
     methodInfo->SetWrap(TextWrap::WrapWord);
-    methodInfo->SetTextColor(Theme::SecurityColor(GetSignInMethodInfo(entry.method).level));
-    content->AddChild(methodInfo);
+    Theme::SetInk(methodInfo, [level = GetSignInMethodInfo(entry.method).level]() { return Theme::SecurityColor(level); });
+    methodInfo->size.width = CSSLayout::Dimension::Auto();
+    methodInfo->size.height = CSSLayout::Dimension::Auto();   // as many lines as the language needs
+    AddFormWideRow(form, methodInfo);
 
     auto sso = CreateTextInput("edSso", 0, 0, 0, Theme::kControlHeight);
     sso->SetPlaceholder(Tr("Google, Apple, Microsoft, GitHub, ..."));
     sso->SetText(entry.ssoProvider);
     Theme::StyleInput(sso);
-    auto ssoRow = addRow("edSso", Tr("Signs in with"), {sso});
-    ssoRow->SetVisible(entry.method == SignInMethod::SingleSignOn);
+    auto ssoLabel = Theme::AddRow(form, "edSsoLabel", Tr("Signs in with"), sso);
 
     // ----- password + generator -----
     auto password = CreatePasswordInput("edPass", 0, 0, 0, Theme::kControlHeight);
@@ -158,31 +142,39 @@ void EntryDialog::Show(UltraCanvasWindowBase* parent, const PasswordVault& vault
         password->SetText(fresh);
         WipeString(fresh);
     };
-    auto passRow = addRow("edPass", "Password", {password, generate});
+    auto passRow = CreateFormCellRow("edPassRow", Theme::kInnerGap, static_cast<int>(Theme::kControlHeight));
+    password->layoutItem.SetFlexGrow(1);
+    passRow->AddChild(password);
+    passRow->AddChild(generate);
+    auto passLabel = Theme::AddRow(form, "edPassLabel", Tr("Password"), passRow);
 
-    auto meter = CreateBarStrengthMeter("edStrength", 0, 0, 0, 14);
+    auto meter = CreateBarStrengthMeter("edStrength", 0, 0, 0, 16);
     meter->LinkToInput(password.get());
-    auto meterRow = addRow("edStrength", "", {meter}, 16);
+    auto meterLabel = Theme::AddRow(form, "edStrengthLabel", "", meter);
 
-    const bool usesPassword = GetSignInMethodInfo(entry.method).usesPassword;
-    passRow->SetVisible(usesPassword || !entry.password.empty());
-    meterRow->SetVisible(usesPassword || !entry.password.empty());
+    // Raw pointers: the parts live in the dialog, as the callback below does.
+    const std::vector<UltraCanvasUIElement*> ssoParts = {ssoLabel.get(), sso.get()};
+    const std::vector<UltraCanvasUIElement*> passwordParts = {passLabel.get(), passRow.get(), meterLabel.get(), meter.get()};
+    const bool showPassword = GetSignInMethodInfo(entry.method).usesPassword || !entry.password.empty();
+    for (auto* part : ssoParts) part->SetVisible(entry.method == SignInMethod::SingleSignOn);
+    for (auto* part : passwordParts) part->SetVisible(showPassword);
 
     method->onSelectionChanged =
-        [methodInfo = methodInfo.get(), ssoRow = ssoRow.get(), passRow = passRow.get(),
-         meterRow = meterRow.get(), password = password.get()](int index, const DropdownItem&) {
+        [methodInfo = std::weak_ptr<UltraCanvasLabel>(methodInfo), ssoParts, passwordParts,
+         password = password.get()](int index, const DropdownItem&) {
             const auto& all = AllSignInMethods();
             if (index < 0 || static_cast<size_t>(index) >= all.size()) return;
             const SignInMethod m = all[static_cast<size_t>(index)];
-            const auto& info = GetSignInMethodInfo(m);
-            methodInfo->SetText(MethodLine(m));
-            methodInfo->SetTextColor(Theme::SecurityColor(info.level));
-            ssoRow->SetVisible(m == SignInMethod::SingleSignOn);
+            const auto info = GetSignInMethodInfo(m);
+            if (auto line = methodInfo.lock()) {
+                line->SetText(MethodLine(m));
+                Theme::SetInk(line, [level = info.level]() { return Theme::SecurityColor(level); });
+            }
+            for (auto* part : ssoParts) part->SetVisible(m == SignInMethod::SingleSignOn);
             // A passkey-only or SSO account has no password to store; keep the
             // row while one is filled in, so nothing typed vanishes unseen.
             const bool show = info.usesPassword || !password->GetText().empty();
-            passRow->SetVisible(show);
-            meterRow->SetVisible(show);
+            for (auto* part : passwordParts) part->SetVisible(show);
         };
 
     // ----- group -----
@@ -195,7 +187,7 @@ void EntryDialog::Show(UltraCanvasWindowBase* parent, const PasswordVault& vault
     }
     group->SetSelectedIndex(groupIndex, false);
     Theme::StyleDropdown(group);
-    addRow("edGroup", "Group", {group});
+    Theme::AddRow(form, "edGroupLabel", TrC("folder", "Group"), group);
 
     // ----- notes -----
     auto notes = std::make_shared<UltraCanvasTextArea>("edNotes", 0, 0, 0, 70);
@@ -205,12 +197,11 @@ void EntryDialog::Show(UltraCanvasWindowBase* parent, const PasswordVault& vault
     notes->SetText(entry.notes, false);
     notes->SetPlaceholder(Tr("Recovery codes, security questions, ..."));
     notes->SetFontSize(Theme::SizeBody() + 1.0f);
-    notes->GetStyle().borderColor     = Theme::CardBorder();
-    notes->GetStyle().backgroundColor = Theme::CardBackground();
-    notes->GetStyle().textPadding     = 6.0f;
-    addRow("edNotes", "Notes", {notes}, 70);
+    Theme::StyleTextArea(notes);
+    auto notesLabel = Theme::AddRow(form, "edNotesLabel", Tr("Notes"), notes);
+    notesLabel->layoutItem.SetGridAlignSelf(CSSLayout::AlignSelf::Start);
 
-    auto error = Theme::MakeLine("edError", "", 18, Theme::SizeBody(), Theme::Danger());
+    auto error = Theme::MakeLine("edError", "", 18, Theme::SizeBody(), Theme::Danger);
     content->AddChild(error);
 
     dialog->AddChild(content);
@@ -225,7 +216,7 @@ void EntryDialog::Show(UltraCanvasWindowBase* parent, const PasswordVault& vault
     auto cancelBtn = Theme::MakeButton("edCancel", Tr("Cancel"), 90);
     cancelBtn->onClick = [dlg]() { dlg->CloseDialog(DialogResult::Cancel); };
     buttonRow->AddChild(cancelBtn);
-    auto saveBtn = Theme::MakeButton("edSave", editing ? "Save" : "Add", 90, /*primary=*/true);
+    auto saveBtn = Theme::MakeButton("edSave", editing ? Tr("Save") : Tr("Add"), 90, /*primary=*/true);
     saveBtn->onClick = [dlg, title = title.get(), url = url.get(), error = error.get()]() {
         if (title->GetText().empty() && url->GetText().empty()) {
             error->SetText(Tr("Give the password a title or a website."));

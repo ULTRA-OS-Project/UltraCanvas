@@ -222,7 +222,13 @@ before adding cross-module code. A one-page summary of the modules is
   a plugin registered once is offered everywhere - and the conversions
   between them: a drawing saved as a bitmap is
   `SaveVectorDocument(document, path, size, ...)` with the types from
-  `AddVectorDocumentSaveTypes`, drawn at the size the Settings give. A
+  `AddVectorDocumentSaveTypes`, drawn at the size the Settings give; a place
+  that shows one picture (a desktop's background, a card) takes bitmaps,
+  drawings and 3D models alike - `AddPictureLoadTypes(opts)` in its dialog,
+  `LoadPicture(path, request, error)` for the pixels in its exact size - not
+  the Bitmap category alone - and a picture sent out as a file (a mail, a
+  website, a post) takes them, too: `LoadPictureAs(path, formats, picture,
+  error)` converts to a type the receiver shows. A
   dialog's file types are `AddLoadTypes(opts, label, {categories})` and
   `AddSaveTypes(opts, category)` (`AddImageSaveTypes`,
   `AddTextDocumentLoadTypes` / `AddTextDocumentSaveTypes`); a codec the
@@ -1403,6 +1409,16 @@ and never introduce a new literal copy of one:
    README, its mirror (`python3 scripts/generate_llms_txt.py`). Do **not**
    commit `llms.txt` / `llms-full.txt`: `main` regenerates them after the
    merge, and CI refuses a pull request that changes them.
+7. **A script under `scripts/` runs on Python 3.10**, the `python3` of the
+   `ubuntu-22.04` runners that the workflows run it on, even when your own
+   Python is newer. Use no syntax from 3.11 or later, such as a backslash or
+   the f-string's own quote inside an f-string's `{...}`, or `except*`.
+   Use no library added since 3.10, such as `tomllib` or `typing.Self`. On
+   2026-12-03 one such f-string in `generate_wiki.py` stopped
+   `llms-regenerate.yml` before it reached `llms.txt`. The source checks run
+   `scripts/tests/test_scripts_compile.py` on 3.10, which catches the syntax
+   but not a library call. Run a script you changed on 3.10 if you can
+   (`uv run --no-project --python 3.10 python scripts/<script>.py`).
 
 ## Reporting back (AI sessions)
 

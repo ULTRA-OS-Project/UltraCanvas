@@ -435,7 +435,8 @@ against it.
 - `UltraPressMedia.h` - the media library: `ListMedia` (kind, size,
   pixels, uses), `MediaReferences`, `ValidateMedia`, `ImportMedia` (a
   clean, unique name under `media/`: `CleanMediaName`, the importer's rule
-  too), `RemoveMedia` (never a used file), `PruneMedia`, `ImageDimensions`
+  too), `ImportPicture` (for a page: a type browsers do not show becomes a
+  PNG or JPEG), `ShownByBrowsers`, `RemoveMedia` (never a used file), `PruneMedia`, `ImageDimensions`
   (from the header, no decoding), `MediaKind`, `HumanSize`.
 - `UltraPressDeploy.h` - `DeployFolder`: the published folder onto a host
   through an `Uploader` (two functions: make a folder, put a file), the
@@ -506,7 +507,10 @@ the properties pane.
 picture block's `src`) has **Pick…** beside its path. It opens the media
 library: every file under `media/` with a thumbnail, its kind, pixels,
 size and how many places use it; **Add file…** opens the file dialog and
-copies the chosen file into `media/` under a clean name; **Remove** deletes
+copies the chosen file into `media/` under a clean name - any picture, drawing
+or 3D model: a type browsers do not show in a page (a TIFF, a camera's HEIC, a
+DXF, an STL) comes in as a PNG or JPEG made of it, and outside **Pick…**, where
+the file may be meant for the downloads, UltraPress asks first; **Remove** deletes
 a file nothing uses, **Remove unused** every such file; **Choose** puts the
 path into the property and the preview shows the picture in its own shape. **Media library…** in the side column opens the same
 dialog to browse.

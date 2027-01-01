@@ -64,6 +64,8 @@ Apps/UltraStoreAdmin/
     CatalogPublisher.h/.cpp      the catalog from the database, laid out, signed, verified; the publish folder
     PortalQueue.h/.cpp           what waits for the operator at the portal: the sign-in, the list, what is new in it, portal.json
     WebSite.h/.cpp               the web store's site in the publish folder: the HTML shadow pages, the module, the runtime under its hash
+    WebStoreHtml.h/.cpp          the web store as HTML + JavaScript, built with UltraSite
+    CatalogSite.h/.cpp           that store as a site of its own, from a catalog somebody published: fetched, verified, built when it changed
     Translation.h/.cpp           the official languages; TranslateComponent over an ITextTranslator; the UltraAI one
     Uploader.h/.cpp              the publish folder onto the host: what changed, catalog.json last; SFTP/FTPS/FTP and HTTPS PUT on UltraNet
     Affiliates.h/.cpp            the partners' credits (two tiers), the sales ledger and report, the links, QR codes as SVG, the go/ pages
@@ -161,7 +163,7 @@ the portal. The program has to run to warn: closed, it does not ask.
 | What | Where |
 |---|---|
 | the admin store: `admin.sqlite`, `packages/`, `media/<id>/<file>` | `UltraCanvasDataFolderRoot() / "UltraStoreAdmin"` (`~/.local/share/UltraStoreAdmin`, `~/Library/Application Support/UltraStoreAdmin`, `%APPDATA%\UltraStoreAdmin`), or `--store <dir>` |
-| the publish folder | wherever `publish <outdir>` says: `catalog.json`, `catalog.json.sig`, `media/`, `packages/`, `restricted/`, `go/`, `join/`, and the web store in its output (`web.output`). As HTML + JavaScript: `index.html`, `categories/` (with `free/` and `paid/`), `category/<id>/`, `app/<id>/`, `<language>/...`, `search/`, `assets/`, `404.html`, `sitemap.xml`, `robots.txt`, `.htaccess`, `_headers`. As WebAssembly: the shadow pages and `ultrastore-web.wasm`, `ultracanvas-loader.js`, `runtime/<hash>/`, `ultrastore.png` |
+| the publish folder | wherever `publish <outdir>` says: `catalog.json`, `catalog.json.sig`, `media/`, `packages/`, `restricted/`, `go/`, `join/`, and the web store in its output (`web.output`). As HTML + JavaScript: `index.html`, `categories/` (with `free/` and `paid/`), `category/<id>/`, `publisher/<id>/`, `app/<id>/`, `<language>/...`, `search/`, `assets/`, `404.html`, `sitemap.xml`, `robots.txt`, `.htaccess`, `_headers`. As WebAssembly: the shadow pages and `ultrastore-web.wasm`, `ultracanvas-loader.js`, `runtime/<hash>/`, `ultrastore.png` |
 
 The media paths in the catalog (`media/<id>/<file>`) are relative to the
 catalog's URL, as the store expects, and to the admin store folder on this
@@ -235,6 +237,7 @@ package entries <file> [--os <os>]                       the listing and the sug
 translate [<id>] [--languages <l> ...] [--redo]
 build [-o <catalog.json>]                                the catalog, unsigned, for a look
 publish <outdir> --key <id> [--passphrase <p>] [--no-copy]
+web-site <catalog address|folder> <outdir> --url <address> [--download-url <url>] [--navigation swap] [--key <hex> ...] [--index] [--always]
 upload <outdir> [--to <url>] [--user <name>] [--password <p>] [--key-file <pem>] [--all]
 affiliate add <id> <name> [--contact <c>] [--share <percent>] [--recruit-share <percent>] [--recruited-by <id>]
 affiliate list | show <id> | enable <id> | disable <id> | remove <id> | report | qr <id> <file.svg>
@@ -380,6 +383,87 @@ store's README, *Packaging an application for the store*).
   about; nothing is deleted on a later publish, as with the other pages.
 - The sequence is recorded only after the files are in place, so a failed
   publish leaves the next one at the same number.
+
+## A site of its own
+
+`publish` lays the HTML store beside the catalog it wrote. `web-site`
+builds the same store from a catalog somebody else published, as a site of
+its own. That is how the UltraStore portal gets a second store beside its
+Django pages, the same apps in the other technology, to compare the two:
+
+```
+ultrastoreadmin web-site https://store.ultraos.eu/v1 ultrasite --url https://store.ultraos.eu/ultrasite --market reviews,ads,affiliates
+```
+
+It needs no admin database. The catalog is fetched and checked as the
+store does it: signed by a key this program was built with
+(`Apps/UltraStore/keys/`) or one given with `--key`, and never older than
+the one seen before.
+
+| | |
+|---|---|
+| the catalog | the address of the folder `catalog.json` and `catalog.json.sig` are in, or such a folder on this machine |
+| `<outdir>` | the site's own folder. A build deletes what an earlier one left there, so it takes a new folder, an empty one, or one it wrote before (`.ultrastore-site` says so), and refuses any other |
+| `--url` | where the site will be served; a path (`/ultrasite`) goes into every address |
+| `--download-url` | where a visitor gets the UltraStore app |
+| `--market` | what the marketplace has beside its shops, which the catalog does not say, comma-separated: `reviews` (it takes reviews: an app nobody rated invites to), `ads` (the invitations to advertise, the library of advertisements), `affiliates`. The pages link to what is named, so name nothing the server answers with *not found* |
+| `--dark` | the dark look too, and the switch to it. Without it the site is light, as the portal is |
+| `--index` | let search engines list it. Without it every page is `noindex`, because it stands beside the store they know already |
+| `--always` | build although the folder shows this catalog already |
+
+It looks as the portal does: the same widths, header, featured app, cards,
+lists and app page, taken from `static/portal/portal.css` and measured
+against the live pages at five widths. A change to the portal's stylesheet
+is a change to make here (`kStoreCss` in `core/WebStoreHtml.cpp`). What
+differs on purpose: under 992 px the menu is a panel over the page (the
+browser's own popover, no script), the shops in it are listed open, and an
+advertisement's place shows the invitation only - which advertisement is
+shown is decided per visit, on the portal's server.
+
+The pages are those the catalog can fill: the start page with a row per
+category, all apps, the categories, the publishers, the apps with their
+direct downloads, the search. What needs an account or a server leads to
+the catalog's `market_url`: *Sign in*, the reviews, *Report a problem*. A
+purchase and an installation are the UltraStore app's, as everywhere. The
+shops, the news, the advertisements and the basket are the portal's alone.
+
+**On the server** (`Server/UltraStorePortal/deploy/ultrasite-nginx.conf`)
+it is a folder nginx serves, with nothing running behind it. Once:
+
+```
+mkdir -p /var/lib/ultrasite/site && chown <the account that uploads> /var/lib/ultrasite/site
+cp deploy/ultrasite-nginx.conf /etc/nginx/snippets/
+# in the server block of store.ultraos.eu, above `location / {`:
+#   include /etc/nginx/snippets/ultrasite-nginx.conf;
+nginx -t && systemctl reload nginx
+```
+
+and whenever the catalog has changed, where UltraStoreAdmin is (`init`
+once before the first `upload`, which remembers what the server has):
+
+```
+ultrastoreadmin web-site https://store.ultraos.eu/v1 ultrasite --url https://store.ultraos.eu/ultrasite --market reviews,ads,affiliates
+ultrastoreadmin upload ultrasite --to sftp://<user>@store.ultraos.eu/var/lib/ultrasite/site --key-file <the key>
+```
+
+Both do nothing when nothing is new, so a cron line or a scheduled task may
+run them as often as it likes. An app that was withdrawn is gone from the
+folder here, but `upload` never deletes on the server: it names what is
+left over there.
+
+**Comparing them.** `scripts/compare_web_stores.mjs` opens the same pages
+of both in Chromium, taking turns, on a phone with a slow connection and on
+a desktop, and prints what each sent and when its content was there, for a
+first and a second visit, then what each does without script, in a dark
+system and in its headers:
+
+```
+node scripts/compare_web_stores.mjs https://store.ultraos.eu https://store.ultraos.eu/ultrasite
+```
+
+It is a visitor's view, one page at a time. With `--map` and `--cert` it
+measures a copy of both on one machine before anything is on the server
+(the script's header).
 
 ## Milestones
 

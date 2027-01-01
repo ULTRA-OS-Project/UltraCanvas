@@ -1,11 +1,13 @@
 // Apps/UltraAuthenticator/EditAccountDialog.cpp
+// Version: 0.3.0 - every text in the person's language; laid out by its content (FormDialog.h)
+// Version: 0.2.0 - the colours follow the look (Theme.h)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "EditAccountDialog.h"
 #include "Theme.h"
 
-#include "UltraCanvasButton.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <string>
 
@@ -38,106 +40,38 @@ bool ParseBounded(const std::string& text, uint64_t low, uint64_t high,
     return true;
 }
 
-std::shared_ptr<UltraCanvasLabel> FieldLabel(const std::string& id, long x,
-                                             long y, long w,
-                                             const std::string& text) {
-    auto label = std::make_shared<UltraCanvasLabel>(id, x, y, w, 18, text);
-    label->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    label->SetTextColor(Theme::kTextSecondary);
-    return label;
-}
-
 } // namespace
 
 void EditAccountDialog::CreateEditAccountDialog(const Otp::Parameters& current) {
     current_ = current;
-
-    DialogConfig cfg;
-    cfg.title     = "Edit account";
-    cfg.width     = kDialogWidth;
-    cfg.height    = kDialogHeight;
-    cfg.message   = "";
-    cfg.buttons   = DialogButtons::NoButtons;
-    cfg.position  = DialogPosition::CenterParent;
-    cfg.resizable = false;
-    // Custom for the same reasons AddAccountDialog documents: the standard
-    // layout's icon column narrows the message container and pushes a form
-    // this wide off the right edge, and AddDialogElement() would silently drop
-    // every child because BuildDialogLayout() never runs to create the
-    // container it appends to. Children go on the dialog window directly.
-    cfg.dialogType = DialogType::Custom;
-    autoSizeHeight = false;
-    CreateDialog(cfg);
-
-    const long margin     = Theme::kMargin;
-    const long fieldWidth = kDialogWidth - 2 * margin;
-    const long halfWidth  = (fieldWidth - 14) / 2;
-    long y = margin;
+    CreateForm(Tr("Edit account"), kDialogWidth);
 
     // --- Label ------------------------------------------------------------
-    auto section1 = std::make_shared<UltraCanvasLabel>(
-        "edit-sec1", margin, y, fieldWidth, 20, "Name");
-    section1->SetFont(Theme::kUiFont, Theme::kSizeBody, FontWeight::Bold);
-    section1->SetTextColor(Theme::kTextPrimary);
-    AddChild(section1);
-    y += 24;
+    auto name = Form::Column("edit-name", 4);
+    name->AddChild(Form::Heading("edit-sec1", Tr("Name")));
+    name->AddChild(Form::Text("edit-name-help", Tr("Only affects how this account is shown here."),
+                              Theme::kSizeSmall, Theme::TextMuted));
+    AddChild(name);
 
-    auto nameHelp = std::make_shared<UltraCanvasLabel>(
-        "edit-name-help", margin, y, fieldWidth, 18,
-        "Only affects how this account is shown here.");
-    nameHelp->SetFont(Theme::kUiFont, Theme::kSizeSmall);
-    nameHelp->SetTextColor(Theme::kTextMuted);
-    AddChild(nameHelp);
-    y += 24;
-
-    AddChild(FieldLabel("edit-issuer-lbl", margin, y, halfWidth,
-                        "Service (issuer)"));
-    AddChild(FieldLabel("edit-account-lbl", margin + halfWidth + 14, y,
-                        halfWidth, "Account name"));
-    y += 20;
-
-    issuerInput_ = std::make_shared<UltraCanvasTextInput>(
-        "edit-issuer", margin, y, halfWidth, 28);
+    issuerInput_ = Form::Input("edit-issuer");
     issuerInput_->SetText(current.issuer);
-    Theme::StyleInput(issuerInput_);
-    AddChild(issuerInput_);
-
-    accountInput_ = std::make_shared<UltraCanvasTextInput>(
-        "edit-account", margin + halfWidth + 14, y, halfWidth, 28);
+    accountInput_ = Form::Input("edit-account");
     accountInput_->SetText(current.accountName);
-    Theme::StyleInput(accountInput_);
-    AddChild(accountInput_);
-    y += 44;
+    AddChild(Form::Halves("edit-names", Form::Field("edit-issuer", Tr("Service (issuer)"), issuerInput_),
+                          Form::Field("edit-account", Tr("Account name"), accountInput_)));
 
     // --- Parameters -------------------------------------------------------
-    auto section2 = std::make_shared<UltraCanvasLabel>(
-        "edit-sec2", margin, y, fieldWidth, 20, "Code settings");
-    section2->SetFont(Theme::kUiFont, Theme::kSizeBody, FontWeight::Bold);
-    section2->SetTextColor(Theme::kTextPrimary);
-    AddChild(section2);
-    y += 26;
+    auto settings = Form::Column("edit-settings", 4);
+    settings->SetMargin(6, 0, 0, 0);
+    settings->AddChild(Form::Heading("edit-sec2", Tr("Code settings")));
+    settings->AddChild(Form::Text("edit-warn",
+                                  Tr("These must match what the service expects. Changing them does not "
+                                     "tell the service anything — a wrong value just produces codes it "
+                                     "will reject."),
+                                  Theme::kSizeSmall, Theme::Danger));
+    AddChild(settings);
 
-    // Three wrapped lines at this width. A 34px box drew them over the heading
-    // above and clipped the last one — the label paints its full text
-    // regardless of the height it is given, so the height has to fit the wrap.
-    auto warn = std::make_shared<UltraCanvasLabel>(
-        "edit-warn", margin, y, fieldWidth, 54,
-        "These must match what the service expects. Changing them does not "
-        "tell the service anything — a wrong value just produces codes it "
-        "will reject.");
-    warn->SetFont(Theme::kUiFont, Theme::kSizeSmall);
-    warn->SetTextColor(Theme::kDanger);
-    warn->SetWrap(TextWrap::WrapWord);
-    AddChild(warn);
-    y += 62;
-
-    AddChild(FieldLabel("edit-digits-lbl", margin, y, halfWidth, "Digits"));
-    AddChild(FieldLabel("edit-alg-lbl", margin + halfWidth + 14, y, halfWidth,
-                        "Algorithm"));
-    y += 20;
-
-    digitsDrop_ = std::make_shared<UltraCanvasDropdown>(
-        "edit-digits", margin, y, halfWidth, 28);
+    digitsDrop_ = std::make_shared<UltraCanvasDropdown>("edit-digits", 0, 0, 0, Form::kFieldHeight);
     digitsDrop_->AddItem("6");
     digitsDrop_->AddItem("7");
     digitsDrop_->AddItem("8");
@@ -145,69 +79,48 @@ void EditAccountDialog::CreateEditAccountDialog(const Otp::Parameters& current) 
         static_cast<int>(current.digits) - static_cast<int>(Otp::kMinDigits),
         false);
     Theme::StyleDropdown(digitsDrop_);
-    AddChild(digitsDrop_);
 
-    algorithmDrop_ = std::make_shared<UltraCanvasDropdown>(
-        "edit-alg", margin + halfWidth + 14, y, halfWidth, 28);
+    algorithmDrop_ = std::make_shared<UltraCanvasDropdown>("edit-alg", 0, 0, 0, Form::kFieldHeight);
     algorithmDrop_->AddItem("SHA-1");
     algorithmDrop_->AddItem("SHA-256");
     algorithmDrop_->AddItem("SHA-512");
     algorithmDrop_->SetSelectedIndex(static_cast<int>(current.algorithm), false);
     Theme::StyleDropdown(algorithmDrop_);
-    AddChild(algorithmDrop_);
-    y += 44;
+    AddChild(Form::Halves("edit-code", Form::Field("edit-digits", Tr("Digits"), digitsDrop_),
+                          Form::Field("edit-alg", Tr("Algorithm"), algorithmDrop_)));
 
     // Period applies to TOTP; counter applies to HOTP. Only one of the two can
     // ever be meaningful, so only the relevant one is built.
     if (current.type == Otp::Type::Totp) {
-        AddChild(FieldLabel("edit-period-lbl", margin, y, halfWidth,
-                            "Period (seconds)"));
-        y += 20;
-        periodInput_ = std::make_shared<UltraCanvasTextInput>(
-            "edit-period", margin, y, halfWidth, 28);
+        periodInput_ = Form::Input("edit-period");
         periodInput_->SetText(std::to_string(current.periodSeconds));
-        Theme::StyleInput(periodInput_);
-        AddChild(periodInput_);
+        AddChild(Form::Halves("edit-step", Form::Field("edit-period", Tr("Period (seconds)"), periodInput_),
+                              Form::Column("edit-period-side")));
     } else {
-        AddChild(FieldLabel("edit-counter-lbl", margin, y, halfWidth,
-                            "Counter"));
-        y += 20;
-        counterInput_ = std::make_shared<UltraCanvasTextInput>(
-            "edit-counter", margin, y, halfWidth, 28);
+        counterInput_ = Form::Input("edit-counter");
         counterInput_->SetText(std::to_string(current.counter));
-        Theme::StyleInput(counterInput_);
-        AddChild(counterInput_);
-
-        auto counterHelp = std::make_shared<UltraCanvasLabel>(
-            "edit-counter-help", margin + halfWidth + 14, y, halfWidth, 28,
-            "Set this only to resynchronise with the service.");
-        counterHelp->SetFont(Theme::kUiFont, Theme::kSizeSmall);
-        counterHelp->SetTextColor(Theme::kTextMuted);
-        counterHelp->SetWrap(TextWrap::WrapWord);
-        AddChild(counterHelp);
+        auto step = Form::Column("edit-counter-step", 4);
+        step->AddChild(Form::Halves("edit-step", Form::Field("edit-counter", Tr("Counter"), counterInput_),
+                                    Form::Column("edit-counter-side")));
+        // Below the row, not beside the counter: half the dialog is three lines of it in German.
+        step->AddChild(Form::Text("edit-counter-help", Tr("Set this only to resynchronise with the service."),
+                                  Theme::kSizeSmall, Theme::TextMuted));
+        AddChild(step);
     }
-    y += 40;
 
-    errorLabel_ = std::make_shared<UltraCanvasLabel>(
-        "edit-error", margin, y, fieldWidth, 34, "");
-    errorLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    errorLabel_->SetTextColor(Theme::kDanger);
-    errorLabel_->SetWrap(TextWrap::WrapWord);
+    errorLabel_ = Form::ErrorLine("edit-error");
     AddChild(errorLabel_);
 
-    auto saveBtn = std::make_shared<UltraCanvasButton>(
-        "edit-ok", kDialogWidth - margin - 210, kDialogHeight - 54, 100, 32);
-    saveBtn->SetText("Save");
+    auto buttons = Form::Buttons("edit-buttons");
+    auto saveBtn = Form::Button("edit-ok", Tr("Save"));
     Theme::StylePrimary(saveBtn);
     saveBtn->onClick = [this]() { Accept(); };
-    AddChild(saveBtn);
-
-    auto cancelBtn = std::make_shared<UltraCanvasButton>(
-        "edit-cancel", kDialogWidth - margin - 100, kDialogHeight - 54, 100, 32);
-    cancelBtn->SetText("Cancel");
+    buttons->AddChild(saveBtn);
+    auto cancelBtn = Form::Button("edit-cancel", Tr("Cancel"));
     Theme::StyleSecondary(cancelBtn);
     cancelBtn->onClick = [this]() { CloseDialog(DialogResult::Cancel); };
-    AddChild(cancelBtn);
+    buttons->AddChild(cancelBtn);
+    AddChild(buttons);
 }
 
 void EditAccountDialog::SetError(const std::string& text) {
@@ -224,7 +137,7 @@ void EditAccountDialog::Accept() {
     edited.accountName = Trim(accountInput_->GetText());
 
     if (edited.accountName.empty()) {
-        SetError("An account name is required.");
+        SetError(Tr("Enter the account name."));
         return;
     }
 
@@ -245,9 +158,8 @@ void EditAccountDialog::Accept() {
         uint64_t period = 0;
         if (!ParseBounded(periodInput_->GetText(), Otp::kMinPeriodSeconds,
                           Otp::kMaxPeriodSeconds, period)) {
-            SetError("Period must be a whole number between " +
-                     std::to_string(Otp::kMinPeriodSeconds) + " and " +
-                     std::to_string(Otp::kMaxPeriodSeconds) + " seconds.");
+            SetError(TrF("The period must be a whole number between {0} and {1} seconds.",
+                         Otp::kMinPeriodSeconds, Otp::kMaxPeriodSeconds));
             return;
         }
         edited.periodSeconds = static_cast<uint32_t>(period);
@@ -257,7 +169,7 @@ void EditAccountDialog::Accept() {
         uint64_t counter = 0;
         if (!ParseBounded(counterInput_->GetText(), 0,
                           static_cast<uint64_t>(-1) / 2, counter)) {
-            SetError("Counter must be a whole number.");
+            SetError(Tr("The counter must be a whole number."));
             return;
         }
         edited.counter = counter;

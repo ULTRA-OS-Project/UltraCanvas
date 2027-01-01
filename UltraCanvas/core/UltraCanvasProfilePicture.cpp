@@ -1,6 +1,7 @@
 // core/UltraCanvasProfilePicture.cpp
 // The round profile picture, its editor row, the cropper and the crop
 // dialog - see the header.
+// Version: 1.3.0 - a drawing, a layered image or a 3D model as the picture (ChoosePicture, PlacePicture)
 // Version: 1.2.2 - Space and Return with Super, Ctrl or Alt held open no file dialog
 // Version: 1.2.1 - the zoom slider is reached by Tab; after a drag the arrow keys still move the picture
 // Version: 1.2.0 - the picture turned a quarter clockwise: the frame's quarterTurns, drawn turned by the
@@ -9,7 +10,7 @@
 // Version: 1.1.1 - no identifier named small (a <windows.h> macro: char, from the RPC headers)
 // Version: 1.1.0 - CropProfilePictureWithin: lower quality, then fewer pixels, until the file fits
 // Version: 1.0.0
-// Last Modified: 2026-12-30
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasProfilePicture.h"
@@ -668,7 +669,7 @@ bool UltraCanvasProfilePicture::OnEvent(const UCEvent& event) {
 void UltraCanvasProfilePicture::ChoosePicture() {
     FileDialogOptions options;
     options.SetTitle(Tr("Choose a picture"));
-    UltraCanvasFileLoader::AddLoadTypes(options, Tr("Pictures"), {MediaFormatCategory::Bitmap});
+    UltraCanvasFileLoader::AddPictureLoadTypes(options);
     options.SetParentWindow(GetWindow());
     std::weak_ptr<UltraCanvasUIElement> alive = weak_from_this();
     UltraCanvasFileLoader::OpenFileDialog(options, [this, alive](DialogResult result, const std::string& path) {
@@ -678,25 +679,61 @@ void UltraCanvasProfilePicture::ChoosePicture() {
 }
 
 void UltraCanvasProfilePicture::PlacePicture(const std::string& sourcePath) {
+    const auto kind = UltraCanvasFileLoader::GetPictureCategory(sourcePath);
+    if (!kind || *kind == MediaFormatCategory::Bitmap) {
+        ShowCropDialog(sourcePath, false);
+        return;
+    }
+    struct Making {
+        std::string path, error;
+    };
+    const auto making = std::make_shared<Making>();
+    making->path = NextOutputPath("placing", "");
+    std::weak_ptr<UltraCanvasUIElement> alive = weak_from_this();
+    UltraCanvasFileLoader::LoadInBackground(
+        [sourcePath, making]() {
+            FilePictureFormats cropped;
+            cropped.types = {"png", "jpg"};
+            cropped.maxSide = cropped.drawnSide = kCropReadSide;
+            FilePictureFile picture;
+            if (!UltraCanvasFileLoader::LoadPictureAs(sourcePath, cropped, picture, making->error)) return;
+            making->path += "." + picture.type;
+            std::error_code ec;
+            fs::create_directories(PathFromUtf8(making->path).parent_path(), ec);
+            UltraCanvasFileLoader::SaveFile(making->path, picture.bytes, making->error);
+        },
+        [this, alive, making]() {
+            if (alive.expired()) {
+                std::error_code ec;
+                fs::remove(PathFromUtf8(making->path), ec);
+            } else if (!making->error.empty()) {
+                UltraCanvasDialogManager::ShowError(making->error, Tr("Place your picture"), nullptr, GetWindow());
+            } else {
+                ShowCropDialog(making->path, true);
+            }
+        });
+}
+
+void UltraCanvasProfilePicture::ShowCropDialog(const std::string& sourcePath, bool ours) {
     std::weak_ptr<UltraCanvasUIElement> alive = weak_from_this();
     ShowProfilePictureCropDialog(GetWindow(), sourcePath, style_,
-                                 [this, alive, sourcePath](bool placed, const ProfilePictureFrame& frame) {
-        if (!placed || alive.expired()) return;
-        Commit(sourcePath, frame);
+                                 [this, alive, sourcePath, ours](bool placed, const ProfilePictureFrame& frame) {
+        if (placed && !alive.expired()) Commit(sourcePath, frame);
+        std::error_code ec;
+        if (ours) fs::remove(PathFromUtf8(sourcePath), ec);
     });
 }
 
-std::string UltraCanvasProfilePicture::NextOutputPath(bool transparent) const {
+std::string UltraCanvasProfilePicture::NextOutputPath(const std::string& stem, const std::string& extension) const {
     static std::atomic<unsigned> counter{0};
     const auto now = std::chrono::system_clock::now().time_since_epoch();
     const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(now).count();
-    const std::string name = "picture-" + std::to_string(ms) + "-" + std::to_string(counter++) +
-                             (transparent ? ".png" : ".jpg");
+    const std::string name = stem + "-" + std::to_string(ms) + "-" + std::to_string(counter++) + extension;
     return PathToUtf8(PathFromUtf8(outputDirectory_) / PathFromUtf8(name));
 }
 
 void UltraCanvasProfilePicture::Commit(const std::string& sourcePath, const ProfilePictureFrame& frame) {
-    const std::string wanted = NextOutputPath(ProfilePictureHasTransparency(sourcePath));
+    const std::string wanted = NextOutputPath("picture", ProfilePictureHasTransparency(sourcePath) ? ".png" : ".jpg");
     std::string target, error;
     if (!CropProfilePictureWithin(sourcePath, frame, outputSize_, wanted, maxOutputBytes_, &target, &error)) {
         if (onPictureError) onPictureError(error);

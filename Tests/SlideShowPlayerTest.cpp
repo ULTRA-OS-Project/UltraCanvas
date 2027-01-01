@@ -10,6 +10,8 @@
 //    its timing ignores a click;
 //  - a number typed and Enter go to that slide; B blacks the screen, W
 //    whitens it, a key brings the slide back;
+//  - Super+Space, Ctrl+Space and Alt+Space (somebody's shortcuts: Super+Space
+//    is the next keyboard layout) do nothing to the show;
 //  - the presenter view follows the player: the slide, "Slide N of M", the
 //    notes, the time with pause and reset;
 //  - the shared transition frames (UltraCanvasSlideTransition).
@@ -226,6 +228,38 @@ int main() {
     player->OnEvent(Key(UCKeys::Space));
     Check(player->GetBlank() == SlideShowBlank::NotBlank && player->GetCurrentSlide() == 0,
           "any key brings the slide back without moving on");
+
+    std::printf("\n-- Space with a modifier: the next keyboard layout, not the next slide --\n");
+    // As it is pressed: the modifier's own key first, then Space with it held.
+    const auto shortcut = [&player](UCKeys modifier, bool UCEvent::* held) {
+        player->OnEvent(Key(modifier));
+        UCEvent space = Key(UCKeys::Space);
+        space.*held = true;
+        player->OnEvent(space);
+    };
+    const auto shortcuts = [&shortcut]() {
+        shortcut(UCKeys::LeftMeta, &UCEvent::meta);
+        shortcut(UCKeys::LeftCtrl, &UCEvent::ctrl);
+        shortcut(UCKeys::LeftAlt, &UCEvent::alt);
+    };
+    shortcuts();
+    Check(player->GetCurrentSlide() == 0, "the slide stays");
+    player->OnEvent(Key(UCKeys::B));
+    shortcuts();
+    Check(player->GetBlank() == SlideShowBlank::BlackScreen, "a black screen stays black");
+    player->OnEvent(Key(UCKeys::Space));
+    Check(player->GetBlank() == SlideShowBlank::NotBlank, "...until Space alone brings the slide back");
+    player->OnEvent(Key(UCKeys::Key4));
+    shortcuts();
+    Check(player->GetTypedNumber() == "4", "a number half typed stays");
+    player->OnEvent(Key(UCKeys::Backspace));
+    player->OnEvent(Key(UCKeys::Space));
+    Check(player->GetCurrentSlide() == 2 && player->IsTransitioning(), "Space alone goes on, with the fade");
+    shortcuts();
+    Check(player->IsTransitioning(), "which goes on fading");
+    player->OnEvent(Key(UCKeys::Home));   // finishes the fade
+    player->OnEvent(Key(UCKeys::Home));
+    Check(player->GetCurrentSlide() == 0, "back at the first");
 
     std::printf("\n-- Escape --\n");
     player->OnEvent(Key(UCKeys::Escape));

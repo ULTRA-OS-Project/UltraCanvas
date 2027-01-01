@@ -68,6 +68,7 @@ private:
     // (UltraAILocalModelDialog) and resend when it is done.
     void OnNeedsLocalModel(const Endpoint& endpoint, const std::string& message);
     void OnAttach();
+    void AttachPicture(const std::string& path);
     void OnNewChat();
     void OnOpenSettings();
 

@@ -29,7 +29,8 @@
 // A picture comes into an office document three ways - pasted, dropped on it
 // as a file, chosen in a dialog - and all three read it here
 // (LoadOfficePicture, MakeOfficePicture), so each takes every picture type
-// this build decodes and stores it in a type the office file formats carry.
+// this build decodes - as a file a drawing and a 3D model too - and stores it
+// in a type the office file formats carry.
 //
 // Nothing here needs a window: the converters are plain functions, and the
 // office clipboard reads the system clipboard only to know whether it is
@@ -41,10 +42,13 @@
 //       PptxTableCells cells = PptxTableCellsFromRows(rows);   // a slide table's cells
 //   }
 //
+// Version: 1.2.0 - LoadOfficePicture reads drawings, layered images and 3D models too (UltraCanvasFileLoader::
+//                  LoadPictureAs), and a camera's raw file, which was kept as the TIFF it starts like;
+//                  LoadOfficePictureInBackground
 // Version: 1.1.0 - pictures: OfficePicture, IsOfficePictureFile, LoadOfficePicture, MakeOfficePicture,
 //                  GetClipboardPictures (a clipboard image, picture files copied in a file manager)
 // Version: 1.0.0 - tables, text and shapes between the flavours; the office clipboard's chart
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -52,6 +56,7 @@
 #include "UltraCanvasRichDocument.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -133,15 +138,19 @@ struct OfficePicture {
 // Which office file takes the picture. Both keep PNG, JPEG, GIF, BMP, TIFF,
 // SVG, EMF and WMF as they are; a text document keeps WebP too, which
 // OpenDocument carries and a presentation's writers do not. Every other type
-// the image pipeline decodes - HEIC, AVIF, JPEG XL, TGA, ICO, a camera's raw
-// file ... - is stored as PNG, at most kOfficePictureMaxSide pixels on its
-// longer side (a 48-megapixel photo is a hundred megabytes as PNG).
+// the image pipeline decodes - HEIC, AVIF, JPEG XL, TGA, ICO ... - is stored
+// as PNG, at most kOfficePictureMaxSide pixels on its longer side.
 enum class OfficePictureUse { Document, Slide };
 constexpr int kOfficePictureMaxSide = 4096;
+// The longer side a drawing or a 3D model is drawn at, which has no pixels of
+// its own: sharp across a printed page and on a screen's whole width.
+constexpr int kOfficePictureDrawnSide = 2048;
 
 // True when `path` (UTF-8) names a picture by its extension: one of the
-// types above or any bitmap type this build reads
-// (UltraCanvasFileLoader's inventory). Reads nothing.
+// types above, or any bitmap, layered image, drawing or 3D model this build
+// reads (UltraCanvasFileLoader::GetPictureCategory) - a file to put on the
+// page where it was dropped. Not a PDF, which is a document of its own and
+// opens. Reads nothing.
 bool IsOfficePictureFile(const std::string& path);
 // `bytes` as an office picture. The bytes say which type they are; `hint` -
 // a file name, a MIME type ("image/png") or a bare subtype ("png"), as the
@@ -150,9 +159,19 @@ bool IsOfficePictureFile(const std::string& path);
 bool MakeOfficePicture(const std::vector<uint8_t>& bytes, const std::string& hint, OfficePictureUse use,
                        OfficePicture& picture);
 // The picture file at `path` (UTF-8), read through UltraCanvasFileLoader (a
-// compressed .svgz as its SVG). False for a file that is missing, empty or
-// not a picture this build reads.
+// compressed .svgz as its SVG): kept in its type as above, and any other file
+// that can be looked at as a picture - a HEIC, a camera's raw file, a DXF or a
+// CorelDRAW drawing, a PDF's first page, an STL model - stored as PNG, or as
+// JPEG where nothing shows through and the PNG would be large (LoadPictureAs).
+// What a drawing leaves open stays open, as in an SVG. False for a file that
+// is missing, empty or not a picture this build reads. A large model takes
+// seconds: a chooser reads it with LoadOfficePictureInBackground.
 bool LoadOfficePicture(const std::string& path, OfficePictureUse use, OfficePicture& picture);
+// The same on a worker thread, then `onRead` on the UI thread with whether it
+// was read (UltraCanvasFileLoader::LoadInBackground). The window may be gone
+// by then: `onRead` holds a weak_ptr and looks at it first.
+void LoadOfficePictureInBackground(const std::string& path, OfficePictureUse use,
+                                   std::function<void(bool read, OfficePicture& picture)> onRead);
 
 // The pictures the system clipboard holds for a paste: the picture files
 // among the files copied in a file manager (their names are on the clipboard

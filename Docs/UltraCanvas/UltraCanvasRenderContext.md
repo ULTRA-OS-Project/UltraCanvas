@@ -228,7 +228,11 @@ puts them, to a fraction of a pixel. An ordinary layout sets them on whole
 pixels, which suits an interface but makes a word a per cent or two narrower
 than the font says - enough for a paragraph to break its lines elsewhere than
 in the program that wrote the document. `UltraCanvasRichTextEdit` lays its
-text out this way. `TextAttributeFactory::CreateFontFeatures` sets OpenType
+text out this way, and so does a vector drawing, whose unit may be a metre:
+on whole units the letters of a word would all lie on one spot.
+`GetOrCreateDocumentTextLayout(text)` gives the same layout in the current
+font out of the context's cache, for text drawn again and again.
+`TextAttributeFactory::CreateFontFeatures` sets OpenType
 features over a range, spelled as CSS `font-feature-settings` does
 (`"kern=0"`, `"liga=0"`).
 
