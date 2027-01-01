@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""The UltraAI gallery's bundle entries for the whisper-server archives a build made.
+"""The UltraAI gallery's bundle entries for the engine archives a build made.
 
 Reads the archives in --dir, named
-    whisper-server-<version>-<revision>-<platform>-<accel>.tar.gz | .zip
-and prints, as JSON, the "bundles" list of the gallery index (format
-version 1, UltraAI/runtime/src/LocalRuntimeBuiltinData.cpp). Run by
-.github/workflows/whisper-server.yml when it publishes a release:
+    <engine>-<version>-<revision>-<platform>-<accel>.tar.gz | .zip
+with <engine> one of whisper-server and sd-server, and prints, as JSON, the
+"bundles" list of the gallery index (format version 1,
+UltraAI/runtime/src/LocalRuntimeBuiltinData.cpp). Run by
+.github/workflows/whisper-server.yml and sd-server.yml when they publish a
+release:
 
     {"engine": "whisper-server", "version": "v1.9.0",
      "bundles": [{"platform": ..., "accel": ..., "url": ..., "sha256": ...,
@@ -22,7 +24,7 @@ import re
 import sys
 
 NAME = re.compile(
-    r"^(?P<engine>whisper-server)-(?P<version>v[0-9][^-]*)-(?P<revision>r[0-9]+)-"
+    r"^(?P<engine>whisper-server|sd-server)-(?P<version>[A-Za-z0-9][A-Za-z0-9.-]*?)-(?P<revision>r[0-9]+)-"
     r"(?P<platform>(?:linux|macos|win)-(?:x64|arm64))-(?P<accel>[a-z0-9]+)\.(?:tar\.gz|zip)$")
 
 # The gallery's order: by platform as the built-in index lists them, then

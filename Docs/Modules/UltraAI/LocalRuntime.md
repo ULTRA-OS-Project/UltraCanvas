@@ -161,7 +161,7 @@ Every build but Windows Vulkan (a hosted Windows runner has no Vulkan
 loader) is started with the runtime's own command line and must transcribe
 whisper.cpp's `samples/jfk.wav` sent to `/v1/audio/transcriptions` with the
 tiny model; Linux Vulkan runs on Mesa's software device. A pull request that
-changes the workflow or `scripts/whisper_gallery_entries.py` runs every build
+changes the workflow or `scripts/engine_gallery_entries.py` runs every build
 and test without publishing.
 
 To publish: Actions → *whisper-server* → *Run workflow* with the

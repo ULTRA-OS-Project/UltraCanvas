@@ -1,0 +1,454 @@
+# sd-server for the UltraAI local runtime's gallery: making pictures.
+#
+# Builds stable-diffusion.cpp's server (https://github.com/leejet/stable-diffusion.cpp)
+# at a release tag for the platforms UltraAI runs on, and publishes the
+# archives as one release of this repository with SHA256SUMS and the gallery's
+# bundle entries (sd-server.gallery.json, from scripts/engine_gallery_entries.py),
+# which go into UltraAI/runtime/src/LocalRuntimeBuiltinData.cpp as they are.
+# Docs/Modules/UltraAI/LocalRuntime.md ("Engines built here") has the steps.
+#
+# Upstream publishes archives too, but none for Linux or Windows on ARM, and
+# its Linux ones need a newer system than Ubuntu 22.04. These also leave out
+# what UltraAI does not use: the web page the server would show, video, and
+# downloading over HTTPS (the runtime downloads and checks every file itself).
+#
+# Every build is tested the way UltraAI runs it: scripts/sd_server_smoke_test.py
+# starts the server with the runtime's command line and the catalogue's own
+# model files and must get a real picture back. Linux Vulkan runs on Mesa's
+# software device; a Windows runner has no Vulkan loader, so there the Vulkan
+# build shows that it falls back to the processor.
+#
+# Run it from the Actions tab (workflow_dispatch) to publish. A pull request
+# that changes this workflow or its scripts builds and tests every row without
+# publishing. A published release is never replaced: a rebuild takes the next
+# revision (r2, r3 ...), because the gallery pins every archive by its hash.
+
+name: sd-server
+
+on:
+  workflow_dispatch:
+    inputs:
+      sd_version:
+        description: "stable-diffusion.cpp release tag to build"
+        required: true
+        default: "master-1352-400a530"
+      revision:
+        description: "Build revision of this repository (r1, r2 ...): a new one for every rebuild"
+        required: true
+        default: "r1"
+      publish:
+        description: "Publish the release (off: build and test only)"
+        type: boolean
+        default: true
+  pull_request:
+    paths:
+      - '.github/workflows/sd-server.yml'
+      - 'scripts/engine_gallery_entries.py'
+      - 'scripts/sd_server_smoke_test.py'
+
+  # While this branch has no pull request yet; removed before it gets one.
+  push:
+    branches: [claude/dreamy-wright-rw7sj1]
+    paths: ['.github/workflows/sd-server.yml', 'scripts/sd_server_smoke_test.py']
+
+permissions:
+  contents: read
+
+# A pull request has no inputs: the defaults below stand in.
+concurrency:
+  group: sd-server-${{ github.event_name == 'workflow_dispatch' && inputs.revision || github.ref }}-${{ inputs.sd_version || 'master-1352-400a530' }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+env:
+  SD_VERSION: ${{ inputs.sd_version || 'master-1352-400a530' }}
+  REVISION: ${{ inputs.revision || 'r1' }}
+  # The runtime's minimum for macOS bundles (the gallery's "minOs").
+  MACOS_MIN: "13.3"
+  # The files of the catalogue's flux2-klein-4b-q4, the model the test uses.
+  DIFFUSION_URL: https://huggingface.co/unsloth/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q4_K_M.gguf
+  DIFFUSION_SHA256: 0b25d143c8469b342bc5af3bce92b783bf6b0636d285f7b2f75e38af63af9a15
+  TEXT_ENCODER_URL: https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf
+  TEXT_ENCODER_SHA256: 7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5
+  VAE_URL: https://huggingface.co/black-forest-labs/FLUX.2-small-decoder/resolve/main/full_encoder_small_decoder.safetensors
+  VAE_SHA256: ea4273f02d1fafbf8e1d1c2cf6018ed8748652eb0bf34f2dd91171f16f15ab62
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}-${{ matrix.accel }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Ubuntu 22.04 (glibc 2.35), so the builds start there and on everything newer.
+          - { platform: linux-x64,   accel: cpu,    runner: ubuntu-22.04 }
+          - { platform: linux-x64,   accel: vulkan, runner: ubuntu-22.04 }
+          - { platform: linux-arm64, accel: cpu,    runner: ubuntu-22.04-arm }
+          # glslc, the Vulkan shader compiler, comes with Ubuntu 24.04 on ARM.
+          - { platform: linux-arm64, accel: vulkan, runner: ubuntu-24.04-arm }
+          - { platform: macos-arm64, accel: metal,  runner: macos-15 }
+          # Made on Apple silicon and tested under Rosetta, as whisper-server's is.
+          - { platform: macos-x64,   accel: cpu,    runner: macos-15 }
+          - { platform: win-x64,     accel: cpu,    runner: windows-2022 }
+          - { platform: win-x64,     accel: vulkan, runner: windows-2022 }
+          - { platform: win-arm64,   accel: cpu,    runner: windows-11-arm }
+          - { platform: win-arm64,   accel: vulkan, runner: windows-11-arm }
+    env:
+      NAME: sd-server-${{ inputs.sd_version || 'master-1352-400a530' }}-${{ inputs.revision || 'r1' }}-${{ matrix.platform }}-${{ matrix.accel }}
+    steps:
+      - name: Check out this repository's scripts
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+          path: repo
+
+      - name: Check out stable-diffusion.cpp ${{ env.SD_VERSION }}
+        uses: actions/checkout@v4
+        with:
+          repository: leejet/stable-diffusion.cpp
+          ref: ${{ env.SD_VERSION }}
+          path: sd.cpp
+
+      # ggml only: the other submodules are the web page, WebP, video and CUDA.
+      - name: Check out ggml
+        shell: bash
+        run: git -C sd.cpp submodule update --init --depth 1 ggml
+
+      # ----- toolchains -----
+
+      - name: macOS - Ninja
+        if: runner.os == 'macOS'
+        run: command -v ninja || brew install ninja
+
+      - name: Linux - Ninja
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build
+
+      - name: Linux - Vulkan loader, Mesa's software device for the test
+        if: runner.os == 'Linux' && matrix.accel == 'vulkan'
+        run: sudo apt-get install -y --no-install-recommends libvulkan-dev mesa-vulkan-drivers vulkan-tools
+
+      - name: Linux on ARM - glslc, SPIR-V headers
+        if: matrix.platform == 'linux-arm64' && matrix.accel == 'vulkan'
+        run: sudo apt-get install -y --no-install-recommends glslc spirv-headers
+
+      # Ubuntu 22.04 has no glslc: LunarG's SDK brings it, with the headers.
+      - name: Linux x64 - Vulkan SDK
+        if: matrix.platform == 'linux-x64' && matrix.accel == 'vulkan'
+        run: |
+          version=$(curl -fsSL --retry 3 https://vulkan.lunarg.com/sdk/latest/linux.txt | tr -d '[:space:]')
+          [[ "$version" =~ ^[0-9.]+$ ]] || { echo "::error::no version of the Vulkan SDK"; exit 1; }
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/vulkan_sdk.tar.xz" "https://sdk.lunarg.com/sdk/download/$version/linux/vulkan_sdk.tar.xz"
+          mkdir -p "$RUNNER_TEMP/vulkan"
+          tar -xJf "$RUNNER_TEMP/vulkan_sdk.tar.xz" -C "$RUNNER_TEMP/vulkan"
+          rm "$RUNNER_TEMP/vulkan_sdk.tar.xz"
+          sdk="$RUNNER_TEMP/vulkan/$version/x86_64"
+          "$sdk/bin/glslc" --version
+          {
+            echo "VULKAN_SDK=$sdk"
+            echo "CMAKE_PREFIX_PATH=$sdk"
+            echo "VULKAN_SDK_VERSION=$version"
+          } >> "$GITHUB_ENV"
+          echo "$sdk/bin" >> "$GITHUB_PATH"
+
+      - name: Windows - Vulkan SDK
+        if: runner.os == 'Windows' && matrix.accel == 'vulkan'
+        shell: pwsh
+        run: |
+          # LunarG names Windows on ARM "warm", with its own latest version.
+          $arch = if ("${{ matrix.platform }}" -eq "win-arm64") { "ARM64" } else { "X64" }
+          $platforms = if ($arch -eq "ARM64") { @("warm", "windows") } else { @("windows") }
+          $installer = "$env:RUNNER_TEMP\VulkanSDK.exe"
+          $got = $null
+          foreach ($platform in $platforms) {
+            try { $v = (Invoke-WebRequest -UseBasicParsing "https://vulkan.lunarg.com/sdk/latest/$platform.txt").Content.Trim() } catch { continue }
+            foreach ($url in @("https://sdk.lunarg.com/sdk/download/$v/$platform/vulkansdk-windows-$arch-$v.exe",
+                               "https://sdk.lunarg.com/sdk/download/$v/$platform/vulkan_sdk.exe")) {
+              try {
+                Invoke-WebRequest -UseBasicParsing -OutFile $installer $url
+                $got = $url; $version = $v; break
+              } catch { Write-Host "not there: $url" }
+            }
+            if ($got) { break }
+          }
+          if (-not $got) { throw "no Vulkan SDK installer for $arch" }
+          Write-Host "Vulkan SDK $version from $got"
+          & $installer --accept-licenses --default-answer --confirm-command install | Out-Host
+          $sdk = "C:\VulkanSDK\$version"
+          if (-not (Test-Path $sdk)) { $sdk = (Get-ChildItem C:\VulkanSDK -Directory | Sort-Object Name | Select-Object -Last 1).FullName }
+          if (-not (Test-Path "$sdk\Bin\glslc.exe")) { throw "the Vulkan SDK $version has no glslc at $sdk" }
+          "VULKAN_SDK=$sdk" | Out-File -Append $env:GITHUB_ENV
+          "$sdk\Bin" | Out-File -Append $env:GITHUB_PATH
+          "VULKAN_SDK_VERSION=$version" | Out-File -Append $env:GITHUB_ENV
+
+      # ggml's CPU backend refuses MSVC on ARM: Windows on ARM builds with
+      # clang-cl from Visual Studio, under the ARM64 developer environment.
+      - name: Windows - developer environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.platform == 'win-arm64' && 'arm64' || 'x64' }}
+
+      - name: Windows on ARM - clang-cl
+        if: matrix.platform == 'win-arm64'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command clang-cl -ErrorAction SilentlyContinue)) {
+            $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+            $llvm = Join-Path $vs "VC\Tools\Llvm\ARM64\bin"
+            if (-not (Test-Path "$llvm\clang-cl.exe")) { throw "no clang-cl in Visual Studio ($llvm): install the C++ Clang tools" }
+            $llvm | Out-File -Append $env:GITHUB_PATH
+          }
+
+      # ----- configure and build -----
+
+      - name: Configure
+        shell: bash
+        working-directory: sd.cpp
+        run: |
+          # No OpenMP: its runtime is a library a user's computer may lack, and
+          # ggml's own thread pool does the work.
+          args=(
+            -B build -G Ninja
+            -DCMAKE_BUILD_TYPE=Release
+            -DSD_BUILD_SHARED_LIBS=OFF
+            -DSD_SERVER_BUILD_FRONTEND=OFF
+            -DSD_OPENSSL=OFF
+            -DSD_WEBP=OFF
+            -DSD_WEBM=OFF
+            -DGGML_NATIVE=OFF
+            -DGGML_OPENMP=OFF
+          )
+          case "${{ matrix.platform }}" in
+            macos-*)
+              # One executable with everything in it.
+              args+=(-DCMAKE_OSX_DEPLOYMENT_TARGET=$MACOS_MIN) ;;
+            *)
+              # ggml's backends as libraries beside the executable, loaded when
+              # it starts: a computer without Vulkan then runs a Vulkan build on
+              # its processor instead of not starting it.
+              args+=(-DSD_BUILD_SHARED_GGML_LIB=ON -DGGML_BACKEND_DL=ON) ;;
+          esac
+          case "${{ matrix.platform }}" in
+            macos-arm64) args+=(-DSD_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON -DCMAKE_OSX_ARCHITECTURES=arm64) ;;
+            macos-x64)   args+=(-DSD_METAL=OFF -DGGML_METAL=OFF -DGGML_BLAS=OFF -DCMAKE_OSX_ARCHITECTURES=x86_64) ;;
+            # A library for each generation of processors, the best one picked
+            # at the start.
+            linux-x64|win-x64) args+=(-DGGML_CPU_ALL_VARIANTS=ON) ;;
+            # The oldest ARM computers with the memory for this (a Raspberry
+            # Pi 5, a Snapdragon 850) have both.
+            linux-arm64) args+=(-DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16) ;;
+            win-arm64)   args+=(-DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16
+                                -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl) ;;
+          esac
+          if [ "${{ runner.os }}" = Linux ]; then
+            args+=('-DCMAKE_INSTALL_RPATH=$ORIGIN' -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON)
+          fi
+          if [ "${{ matrix.platform }}" = "macos-x64" ] && [ "$(uname -m)" = arm64 ]; then
+            # An Intel build on Apple silicon: CMake is to see an Intel Mac
+            # throughout (CMAKE_SYSTEM_PROCESSOR, and so ggml's choice of
+            # instruction sets), not only to pass -arch x86_64.
+            export CMAKE_APPLE_SILICON_PROCESSOR=x86_64
+            echo "CMAKE_APPLE_SILICON_PROCESSOR=x86_64" >> "$GITHUB_ENV"
+            # Rosetta runs the test; say so here if it is not there.
+            arch -x86_64 /usr/bin/true \
+              || { echo "::error::this runner cannot run x86_64 programs (no Rosetta)"; exit 1; }
+          fi
+          if [ "${{ matrix.accel }}" = "vulkan" ]; then args+=(-DSD_VULKAN=ON); fi
+          echo "cmake ${args[*]}"
+          cmake "${args[@]}"
+          echo "CMAKE_ARGS=${args[*]}" >> "$GITHUB_ENV"
+
+      - name: Build sd-server
+        shell: bash
+        working-directory: sd.cpp
+        run: cmake --build build --config Release --target sd-server -j 4
+
+      # ----- the bundle -----
+
+      - name: Stage the bundle
+        shell: bash
+        run: |
+          exe=sd-server; [ "${{ runner.os }}" = "Windows" ] && exe=sd-server.exe
+          bin=sd.cpp/build/bin
+          [ -f "$bin/$exe" ] || { echo "::error::no $exe in the build"; exit 1; }
+          stage="stage/$NAME"
+          mkdir -p "$stage"
+          cp "$bin/$exe" "$stage/"
+          case "${{ runner.os }}" in
+            Linux)
+              # Under the names the loader asks for, without symbolic links.
+              for lib in "$bin"/*.so*; do
+                [ -L "$lib" ] && continue
+                soname=$(readelf -d "$lib" | sed -n 's/.*SONAME.*\[\(.*\)\]/\1/p')
+                cp "$lib" "$stage/${soname:-$(basename "$lib")}"
+              done
+              strip --strip-unneeded "$stage"/* ;;
+            Windows)
+              cp "$bin"/*.dll "$stage/"
+              # The Visual C++ runtime beside the program, so that nothing has
+              # to be installed: what the files name of it, from Visual
+              # Studio's redistributable folder.
+              arch=x64; [ "${{ matrix.platform }}" = "win-arm64" ] && arch=arm64
+              redist=$(cygpath -u "$VCToolsRedistDir")/$arch
+              for dll in $(for f in "$stage"/*.exe "$stage"/*.dll; do dumpbin //nologo //dependents "$f"; done \
+                           | tr -d '\r' | grep -oiE '(msvcp|vcruntime|concrt)[0-9a-z_]*\.dll' | tr 'A-Z' 'a-z' | sort -u); do
+                from=$(find "$redist" -ipath "*.CRT/$dll" | head -n 1)
+                [ -n "$from" ] || { echo "::error::no $dll in $redist"; exit 1; }
+                cp "$from" "$stage/$dll"
+              done ;;
+            macOS)
+              # The archive is named for an architecture: it must hold it.
+              want=arm64; [ "${{ matrix.platform }}" = "macos-x64" ] && want=x86_64
+              have=$(lipo -archs "$stage/$exe")
+              [ "$have" = "$want" ] || { echo "::error::$exe is built for $have, not $want"; exit 1; }
+              strip -x "$stage/$exe"
+              codesign --force --sign - "$stage/$exe" ;;     # ad hoc: what Apple silicon requires to run it
+          esac
+          # The licences of everything compiled in.
+          cp sd.cpp/LICENSE "$stage/LICENSE"
+          {
+            echo "sd-server is built from the following parts beside stable-diffusion.cpp (LICENSE)."
+            for part in "ggml:sd.cpp/ggml/LICENSE" \
+                        "Oniguruma:sd.cpp/thirdparty/oniguruma/COPYING" \
+                        "utf8proc:sd.cpp/thirdparty/utf8proc/LICENSE.md" \
+                        "Darts-clone:sd.cpp/thirdparty/LICENSE.darts_clone.txt"; do
+              printf '\n===== %s =====\n\n' "${part%%:*}"
+              cat "${part#*:}"
+            done
+            printf '\n===== cpp-httplib (Copyright (c) Yuji Hirose), JSON for Modern C++ (Copyright (c) Niels Lohmann), zip (Kuba Podgorski) =====\n\n'
+            echo "The MIT License, as in LICENSE, with the copyright holders named here."
+            printf '\n===== stb_image, stb_image_resize, stb_image_write (Sean Barrett), miniz (Rich Geldreich) =====\n\n'
+            echo "Public domain."
+          } > "$stage/THIRD_PARTY_LICENSES.txt"
+          {
+            echo "stable-diffusion.cpp ${SD_VERSION} ($(git -C sd.cpp rev-parse HEAD))"
+            echo "ggml $(git -C sd.cpp/ggml rev-parse HEAD)"
+            echo "platform ${{ matrix.platform }}, accelerator ${{ matrix.accel }}, runner ${{ matrix.runner }}"
+            echo "cmake ${CMAKE_ARGS}"
+            [ -n "${VULKAN_SDK_VERSION:-}" ] && echo "Vulkan SDK ${VULKAN_SDK_VERSION}"
+            echo "built by ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          } > "$stage/BUILD.txt"
+          cat "$stage/BUILD.txt"
+          ls -l "$stage"
+          echo "EXE=$stage/$exe" >> "$GITHUB_ENV"
+
+      - name: What the files link against
+        shell: bash
+        run: |
+          cd "$(dirname "$EXE")"
+          case "${{ runner.os }}" in
+            Linux)
+              for f in sd-server *.so*; do echo "== $f"; ldd "$f"; done
+              newest=$(for f in sd-server *.so*; do objdump -T "$f"; done | grep -oE 'GLIBC_[0-9.]+' | sort -uV | tail -n 1)
+              echo "newest C library version needed: $newest" ;;
+            macOS)   otool -L sd-server; otool -l sd-server | grep -A4 LC_BUILD_VERSION ;;
+            Windows) for f in *.exe *.dll; do echo "== $f"; dumpbin //nologo //dependents "$f" | grep -i '\.dll'; done ;;
+          esac
+
+      # ----- the test: UltraAI's command line, a real picture -----
+
+      - name: Make a picture as UltraAI would
+        shell: bash
+        run: |
+          mkdir -p test-model
+          get() {
+            curl -fsSL --retry 3 -o "test-model/$3" "$1"
+            have=$( (sha256sum "test-model/$3" 2>/dev/null || shasum -a 256 "test-model/$3") | tr -d '\\' | cut -d' ' -f1)
+            [ "$have" = "$2" ] || { echo "::error::$3 is not the file the catalogue names"; exit 1; }
+          }
+          get "$DIFFUSION_URL" "$DIFFUSION_SHA256" diffusion.gguf
+          get "$TEXT_ENCODER_URL" "$TEXT_ENCODER_SHA256" text-encoder.gguf
+          get "$VAE_URL" "$VAE_SHA256" vae.safetensors
+          extra=()
+          if [ "${{ runner.os }}" = Linux ] && [ "${{ matrix.accel }}" = vulkan ]; then
+            # Mesa's software device is one ggml only takes when told to.
+            export GGML_VK_VISIBLE_DEVICES=0
+            extra+=(--steps 1 --expect Vulkan)
+          fi
+          python=python3; [ "${{ runner.os }}" = Windows ] && python=python
+          "$python" -I repo/scripts/sd_server_smoke_test.py --server "$EXE" \
+            --diffusion test-model/diffusion.gguf --text-encoder test-model/text-encoder.gguf \
+            --vae test-model/vae.safetensors --out test-picture.png "${extra[@]}"
+
+      - name: Archive
+        shell: bash
+        working-directory: stage
+        run: |
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            7z a -tzip "../$NAME.zip" "$NAME" > /dev/null
+          else
+            tar -czf "../$NAME.tar.gz" "$NAME"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: |
+            ${{ env.NAME }}.zip
+            ${{ env.NAME }}.tar.gz
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: picture-${{ matrix.platform }}-${{ matrix.accel }}
+          path: test-picture.png
+          if-no-files-found: ignore
+
+  publish:
+    name: Publish the release
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      TAG: sd-server-${{ inputs.sd_version }}-${{ inputs.revision }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: sd-server-*
+          merge-multiple: true
+
+      - name: Refuse to replace a published release
+        run: |
+          if gh release view "$TAG" --repo "${{ github.repository }}" > /dev/null 2>&1; then
+            echo "::error::$TAG is published already and the gallery pins its hashes: run again with the next revision"
+            exit 1
+          fi
+
+      - name: Hashes and the gallery's bundle entries
+        run: |
+          cd artifacts
+          sha256sum -- * > ../SHA256SUMS
+          cd ..
+          cat SHA256SUMS
+          python3 -I scripts/engine_gallery_entries.py \
+            --dir artifacts \
+            --url-base "${{ github.server_url }}/${{ github.repository }}/releases/download/$TAG" \
+            --min-macos "$MACOS_MIN" > sd-server.gallery.json
+          cat sd-server.gallery.json
+
+      # Not "latest": the SDK releases of this repository are, and an engine
+      # release must not take that over.
+      - name: Publish
+        run: |
+          {
+            echo "stable-diffusion.cpp's sd-server ${SD_VERSION}, built for the UltraAI local runtime's gallery."
+            echo
+            echo "The bundle entries for the gallery are in sd-server.gallery.json; SHA256SUMS lists every archive."
+            echo "Built by ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
+          } > notes.md
+          gh release create "$TAG" --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+            --title "sd-server ${SD_VERSION} (${REVISION})" --notes-file notes.md --latest=false \
+            artifacts/* SHA256SUMS sd-server.gallery.json
