@@ -196,7 +196,10 @@ part comes in variants for the processors' generations, and the engine picks
 the best one at start; the Linux CPU builds are made on Ubuntu 22.04 and need
 glibc 2.35. Each row starts the server with the runtime's own command line and
 makes a small picture with FLUX.2 klein 4B (`scripts/sd_server_smoke_test.py`),
-which is kept with the run. Publishing is the same: Actions → *sd-server* →
+which must show the red apple that was asked for and is kept with the run. The
+Linux Vulkan rows make it on Mesa's software device, the Windows ones on the
+processor (no Vulkan there), the Metal one on a virtual Mac's device: none has
+run on a real graphics unit. Publishing is the same: Actions → *sd-server* →
 *Run workflow*, and the entries of `sd-server.gallery.json` go to the
 `sd-server` engine in `LocalRuntimeBuiltinData.cpp` and to the model server's
 seed. **Until they are there the gallery has no build of it, so no picture
@@ -719,8 +722,13 @@ LocalRuntime::Instance().SetSettings(s);
 
 ## Limits (0.1.0)
 
-- Chat, embeddings and speech to text: image generation and text-to-speech
-  engines are still to come.
+- `sd-server`'s Vulkan builds compute wrongly on a graphics unit that works in
+  groups of four (`warp size: 4` in the engine's log): the picture has shapes
+  and the wrong colours. Mesa's software device on ARM does, and so may old
+  Mali units; the acceleration "CPU" is right there. Found on 2027-01-01 with
+  `master-1352-400a530`.
+- Chat, embeddings, speech to text and pictures: a text-to-speech engine is
+  still to come.
 - `whisper-server` comes from whisper.cpp's own release archives (CPU
   builds for Linux and Windows x64) and from this repository's release
   `whisper-server-v1.9.0-r1` for the rest (*Engines built here*, above).

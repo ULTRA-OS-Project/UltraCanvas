@@ -131,9 +131,10 @@ jobs:
         if: runner.os == 'Linux' && matrix.accel == 'vulkan'
         run: sudo apt-get install -y --no-install-recommends libvulkan-dev mesa-vulkan-drivers vulkan-tools
 
-      # There is no LunarG SDK for Linux on ARM, and Ubuntu's glslc of 2023 does
-      # not do: the engine built with it, and made grey-green pictures. So glslc
-      # is built here, at the versions the engine pins for the copy it links.
+      # There is no LunarG SDK for Linux on ARM, and Ubuntu's glslc of 2023 knows
+      # no bfloat16, integer dot product or cooperative matrix 2: the engine
+      # would leave out the shaders that need them, which x64 has. So glslc is
+      # built here, at the versions the engine pins for the copy it links.
       - name: Linux on ARM - glslc, SPIR-V headers
         if: matrix.platform == 'linux-arm64' && matrix.accel == 'vulkan'
         shell: bash
@@ -393,6 +394,11 @@ jobs:
           if [ "${{ runner.os }}" = Linux ] && [ "${{ matrix.accel }}" = vulkan ]; then
             # Mesa's software device is one ggml only takes when told to.
             export GGML_VK_VISIBLE_DEVICES=0
+            # On ARM it works in groups of four (128 bits), on x64 in groups of
+            # eight. The engine computes wrongly in groups of four, on x64 too
+            # when told to use them: a grey-green picture. Hardly any graphics
+            # unit has them, so both rows are tested with eight.
+            export LP_NATIVE_VECTOR_WIDTH=256
             extra+=(--size 128 --steps 1 --expect Vulkan)
           fi
           [ "${{ matrix.accel }}" = cpu ] && extra+=(--cpu)
