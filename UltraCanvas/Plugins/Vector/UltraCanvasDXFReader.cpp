@@ -28,6 +28,12 @@
 // are off or frozen, invisible entities and paper-space entities (when the
 // model space has content) are not imported; unsupported entity types are
 // counted and reported, never dropped silently.
+// Version: 1.5.1 - a declared page ($EXTMIN / $EXTMAX) that does not start at the origin
+//                  is taken where it is declared: its corner was set to zero for measuring
+//                  and not put back, so the page ran from the origin and the drawing sat in
+//                  a corner of it; a limit the reader stopped at (the budget, a recursive
+//                  reference, an array or a polyface too large) is reported as a limit
+//                  reached, not among the unsupported entity types
 // Version: 1.5.0 - the drawing is measured without being built: each block is measured once
 //                  and its outline placed wherever it is inserted, where the whole drawing
 //                  was built a first time only to be measured; an INSERT array of more than
@@ -55,7 +61,7 @@
 //                  took a step per turn (or never ended)
 // Version: 1.2.0 - a hatch is filled even-odd (odd parity), as CAD programs fill it
 // Version: 1.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCADConverters.h"
@@ -271,12 +277,17 @@ public:
 
         // Pass 1: measure the drawing's real extents under a plain Y flip
         // (block content, arcs and text included) - see MeasureDrawing.
+        // The measuring map has no origin, so the declared corner steps aside
+        // for it and comes back to be compared with what was measured.
         quiet = true;
+        const double declaredMinX = extMinX, declaredMinY = extMinY;
         extMinX = extMinY = 0;
         pageH = unitsH = 0;
         unitScale = 1.0;
         double bx0 = 0, by0 = 0, bx1 = 0, by1 = 0;
         bool haveBounds = MeasureDrawing(bx0, by0, bx1, by1);
+        extMinX = declaredMinX;
+        extMinY = declaredMinY;
         if (haveBounds) {
             // Raw y = -docY under the flip-only mapping.
             double gx0 = bx0, gx1 = bx1, gy0 = -by1, gy1 = -by0;
@@ -334,6 +345,7 @@ public:
         // Pass 2: the real document.
         quiet = false;
         skipped.clear();
+        limits.clear();
         expansionCost = 0;   // the measuring pass counted it; this pass draws the same
         warnedSplineApprox = warnedHatchPattern = false;
         doc = Build();
@@ -347,6 +359,14 @@ public:
             msg << "DXF import: unsupported entity types skipped:";
             for (const auto& [type, count] : skipped) {
                 msg << " " << type << " (x" << count << ")";
+            }
+            warn(msg.str());
+        }
+        if (!limits.empty()) {
+            std::ostringstream msg;
+            msg << "DXF import: limits reached:";
+            for (const auto& [limit, count] : limits) {
+                msg << " " << limit << " (x" << count << ")";
             }
             warn(msg.str());
         }
@@ -372,6 +392,9 @@ private:
     std::shared_ptr<VectorDocument> doc;
     std::map<std::string, std::shared_ptr<VectorLayer>> layerGroups;
     std::map<std::string, int> skipped;
+    // What the reader can draw and stopped at, by limit: not a kind of
+    // entity it cannot read, so said apart from `skipped`.
+    std::map<std::string, int> limits;
     bool warnedSplineApprox = false, warnedHatchPattern = false;
 
     struct MeasureSink;
@@ -463,7 +486,7 @@ private:
     // True while block references may still draw; counts `units` more.
     bool SpendExpansion(size_t units) {
         if (expansionCost >= maxExpansionCost) {
-            ++skipped["INSERT(drawing too large)"];
+            ++limits["INSERT(drawing too large)"];
             ++measureRefusals;
             return false;
         }
@@ -1497,7 +1520,7 @@ private:
             }
         }
         if (verts.empty() || faces.empty()) return;
-        if (faces.size() > 200000) { ++skipped["POLYLINE(polyface too large)"]; return; }
+        if (faces.size() > 200000) { ++limits["POLYLINE(polyface too large)"]; return; }
         for (const auto& f : faces) {
             std::vector<Point2Dd> pts;
             for (int idx : f) {
@@ -2004,7 +2027,7 @@ private:
         }
         if (ctx.depth > kMaxBlockDepth ||
             std::find(ctx.blockStack.begin(), ctx.blockStack.end(), *name) != ctx.blockStack.end()) {
-            ++skipped["INSERT(recursive)"];
+            ++limits["INSERT(recursive)"];
             ++measureRefusals;
             return;
         }
@@ -2020,7 +2043,7 @@ private:
         if (static_cast<long long>(cols) * rows > 4096) {
             // Drawn once where it stands rather than not at all - and said.
             cols = rows = 1;
-            ++skipped["INSERT(array of more than 4096 cells, drawn once)"];
+            ++limits["INSERT(array of more than 4096 cells, drawn once)"];
         }
         Affine ocs = OcsProjection(F(e, 210, 0), F(e, 220, 0), F(e, 230, 1));
         Affine rotate = Affine::Rotate(rot);
@@ -2044,7 +2067,7 @@ private:
         // its own block, would expand without end.
         if (ctx.depth > kMaxBlockDepth ||
             std::find(ctx.blockStack.begin(), ctx.blockStack.end(), *name) != ctx.blockStack.end()) {
-            ++skipped["DIMENSION(recursive)"];
+            ++limits["DIMENSION(recursive)"];
             ++measureRefusals;
             return;
         }

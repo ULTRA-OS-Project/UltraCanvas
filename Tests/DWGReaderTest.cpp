@@ -13,12 +13,14 @@
 // Extra DWG files are decoded and reported (entity histogram, page size);
 // with DWG_TEST_SVG_DIR set, each is also exported as SVG there for a look.
 // Exit code is the number of failed checks.
+// Version: 1.4.1 - a declared page away from the origin (TestDeclaredPageOffOrigin); limits
+//                  are reported as limits (TestArrayPastItsLimit, TestBlockReferenceBudget)
 // Version: 1.4.0 - a block measured once and placed (TestBlocksMeasuredOnce), an INSERT
 //                  array past 4096 cells is reported (TestArrayPastItsLimit)
 // Version: 1.3.0 - the block reference budget is the caller's (TestBlockReferenceBudget)
 // Version: 1.2.0 - the dwg2dxf fallback with a stand-in program (TestExternalConverter)
 // Version: 1.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/Plugins/Vector/UltraCanvasCADConverters.h"
@@ -1012,6 +1014,39 @@ void TestBlocksMeasuredOnce() {
                                         std::to_string(got) + ")");
 }
 
+// A drawing that declares its page ($EXTMIN / $EXTMAX) away from the origin:
+// the page is the declared one, 100 x 100 units from (100, 100), not the
+// 200 x 200 from the origin it was when the declared corner was lost.
+void TestDeclaredPageOffOrigin() {
+    std::printf("== DXF declared page away from the origin\n");
+    const std::string drawing =
+        "  0\nSECTION\n  2\nHEADER\n"
+        "  9\n$EXTMIN\n 10\n100\n 20\n100\n  9\n$EXTMAX\n 10\n200\n 20\n200\n  0\nENDSEC\n"
+        "  0\nSECTION\n  2\nENTITIES\n"
+        "  0\nLINE\n  8\n0\n 10\n110\n 20\n120\n 11\n190\n 21\n180\n"
+        "  0\nENDSEC\n  0\nEOF\n";
+    auto doc = VectorConverter::DXFConverter().ImportFromString(
+            drawing, VectorConverter::ConversionOptions());
+    Check(doc != nullptr, "the drawing imports");
+    if (!doc) return;
+    // 100 units on a side, brought to 1000 points: 10 points a unit.
+    Check(std::fabs(doc->Size.width - 1000) < 0.5 && std::fabs(doc->Size.height - 1000) < 0.5,
+          "the page is the declared 100 x 100 units (" + std::to_string(doc->Size.width) +
+          " x " + std::to_string(doc->Size.height) + ")");
+    Check(std::fabs(doc->PointsPerSourceUnit - 10) < 1e-6,
+          "at 10 points a unit (got " + std::to_string(doc->PointsPerSourceUnit) + ")");
+    auto drawables = Drawables(*doc);
+    Check(drawables.size() == 1, "one line");
+    if (drawables.size() != 1) return;
+    const Rect2Dd box = drawables[0]->GetBoundingBox();
+    // (110, 120) - (190, 180) in a page from (100, 100), y downwards.
+    Check(std::fabs(box.x - 100) < 0.5 && std::fabs(box.y - 200) < 0.5 &&
+          std::fabs(box.width - 800) < 0.5 && std::fabs(box.height - 600) < 0.5,
+          "the line stands 10 units in from the declared corner (box " +
+          std::to_string(box.x) + ", " + std::to_string(box.y) + ", " +
+          std::to_string(box.width) + " x " + std::to_string(box.height) + ")");
+}
+
 // An INSERT array of more than 4096 cells is drawn once, and says so.
 void TestArrayPastItsLimit() {
     std::printf("== DXF array past its limit\n");
@@ -1020,8 +1055,11 @@ void TestArrayPastItsLimit() {
     options.WarningCallback = [&](const std::string& w) { warnings += w; };
     auto doc = VectorConverter::DXFConverter().ImportFromString(ArrayOfBlocks(65), options);
     Check(doc && Drawables(*doc).size() == 1, "a 65 x 65 array is drawn once");
-    Check(warnings.find("INSERT(array of more than 4096 cells, drawn once)") != std::string::npos,
-          "and reported (" + warnings + ")");
+    Check(warnings.find("limits reached: INSERT(array of more than 4096 cells, drawn once)") !=
+                  std::string::npos,
+          "and reported as a limit reached (" + warnings + ")");
+    Check(warnings.find("unsupported entity types") == std::string::npos,
+          "not as an unsupported entity type");
 }
 
 int main(int argc, char** argv) {
@@ -1040,6 +1078,7 @@ int main(int argc, char** argv) {
     TestBlockReferenceBudget();
     TestBlocksMeasuredOnce();
     TestArrayPastItsLimit();
+    TestDeclaredPageOffOrigin();
     TestFixture();
     TestBicycleSample();
     TestDrawingFamily();
