@@ -18,8 +18,12 @@
 //     refused  the application refuses the first request, grants the second
 //     stuck    the main thread never comes back: a second signal at once
 //              changes nothing, one after SignalPatience ends the process
+//     lost     no signal at all: the display server closes the connection, as
+//              it does at the end of a session; the application is told once
+//              (onDisplayLost) before the process ends
 //
 // Needs a display; skips without one.
+// Version: 1.1.0 - the display server closes the connection (onDisplayLost)
 // Version: 1.0.0
 // Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
@@ -36,6 +40,7 @@
 #include <future>
 #include <iostream>
 #include <poll.h>
+#include <sys/socket.h>
 #include <string>
 #include <sys/wait.h>
 #include <thread>
@@ -91,8 +96,12 @@ int RunCase(const std::string& name) {
     if (name == "refused") app.onApplicationExitRequest = [&asked] { Say("asked"); return ++asked > 1; };
     if (name == "early") std::raise(SIGTERM);
 
-    app.PostToUIThread([&name] {
+    app.onDisplayLost = [] { Say("lost"); };
+
+    app.PostToUIThread([&name, &app] {
         Say("ready");
+        // What the server's end looks like from here, without ending the server.
+        if (name == "lost") ::shutdown(ConnectionNumber(app.GetDisplay()), SHUT_RDWR);
         if (name == "stuck") for (;;) ::pause();
         if (name == "dialog") UltraCanvasNativeDialogs::ShowInfo("This window closes by itself.", "ExitFromSignalTest");
     });
@@ -209,6 +218,7 @@ int main(int argc, char** argv) {
     auto dialog = start("dialog", { 0 });
     auto refused = start("refused", { 0, patience });
     auto stuck = start("stuck", { 0, 200, patience });
+    auto lost = start("lost", {});
 
     const Ending plain = idle.get();
     if (plain.code == kNoDisplay) {
@@ -231,6 +241,10 @@ int main(int argc, char** argv) {
     Check(hung.aliveAfterSecond, "two signals in a row do not cut a slow program off", hung);
     Check(hung.ended && hung.code == EXIT_FAILURE && !hung.Said("returned"),
           "a later one ends a program that no longer reacts", hung);
+    const Ending gone = lost.get();
+    Check(gone.ended && gone.said == "ready\nlost\n",
+          "a program whose display is gone is told once, and ends", gone);
+    Check(!plain.Said("lost") && !inDialog.Said("lost"), "one that quits otherwise is not", plain);
 
     std::cerr << (g_failures ? "FAILED" : "All passed") << std::endl;
     return g_failures ? 1 : 0;

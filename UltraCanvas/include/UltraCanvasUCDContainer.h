@@ -44,9 +44,10 @@
 //
 // UI-free, no libvips: compression is the vendored miniz, so it builds
 // wherever the framework does (wasm included).
+// Version: 1.2.0 - Writer::SetQuick: the sections packed fast rather than small
 // Version: 1.1.0 - password protection: Writer::SetPassword, Reader::NeedsPassword / Unlock
 // Version: 1.0.0
-// Last Modified: 2026-10-16
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -192,6 +193,10 @@ public:
     void SetPassword(const std::string& password, bool hidePreview = false);
     // The same, from a password already held in a secure buffer (copied).
     void SetPassword(const UltraCryptSecureBuffer& password, bool hidePreview = false);
+    // For a file that must be written in a hurry: the sections are packed as
+    // fast as deflate can, a photo in about a tenth of the time and to a
+    // fifth more. Any reader opens it like another.
+    void SetQuick(bool on) { quick = on; }
     // A section of `type` holding `payload` (as serialized). `compression`:
     // Uncompressed or Deflate; data that is already compressed (a PNG, an ODT)
     // is better stored Uncompressed.
@@ -216,6 +221,7 @@ private:
     std::vector<Pending> pending;
     std::unique_ptr<UltraCryptSecureBuffer> password;   // set by SetPassword
     bool hidePreview = false;
+    bool quick = false;
 };
 
 // ===== SUB-FORMAT PREAMBLE (§4.5) =====
@@ -277,7 +283,7 @@ private:
 // ===== COMPRESSION =====
 // zlib (RFC 1950) streams through miniz - exposed for payloads that nest
 // compressed data of their own.
-bool DeflateZlib(const std::vector<uint8_t>& in, std::vector<uint8_t>& out);
+bool DeflateZlib(const std::vector<uint8_t>& in, std::vector<uint8_t>& out, bool quick = false);
 bool InflateZlib(const uint8_t* data, size_t size, std::vector<uint8_t>& out, size_t limit);
 
 } // namespace UCD

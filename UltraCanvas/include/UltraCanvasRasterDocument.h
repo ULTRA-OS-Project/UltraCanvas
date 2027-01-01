@@ -23,6 +23,7 @@
 // and rotating. Rendering the text is not the document's job: a host renders
 // a text layer with RenderTextLayer (UltraCanvasRasterText.h) and puts it in
 // with AddLayer or ReplaceLayer.
+// Version: 1.10.0 - ExportUCDQuickly: a layered copy written in a hurry
 // Version: 1.9.0 - FlipSelection: the selected pixels mirrored in place, the selection with them
 // Version: 1.8.0 - ExportToFile: a copy in another file, the document staying with its own
 // Version: 1.7.0 - the default layer names (Background, Layer N, Flattened) and the load / save
@@ -38,7 +39,7 @@
 // Version: 1.2.0 - text layers: RasterizeLayer, public ReplaceLayer,
 //                  SetInPlaceEditLayer; .ucraster keeps the text
 // Version: 1.1.0 - AddListener / RemoveListener: several observers of one document
-// Last Modified: 2026-12-27
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -293,6 +294,11 @@ public:
     // unsaved changes, so the next save writes there and not over the copy.
     bool ExportToFile(const std::string& path, std::string& error,
                       const UCImageSave::ImageExportOptions* options = nullptr) const;
+    // A copy as a *.ucd in a hurry - what a program that has to end at once
+    // keeps of an unsaved image: everything SaveUCD keeps, the password
+    // protection too, but packed fast rather than small and without the
+    // thumbnail. A 24-megapixel photo takes about a second instead of ten.
+    bool ExportUCDQuickly(const std::string& path, std::string& error) const { return WriteUCD(path, error, true); }
     // Layered project file (*.ucraster): a ZIP holding document.json and one
     // PNG per layer. Keeps layers, names, opacity, blend modes - and a text
     // layer's text (its box and default font in document.json, the rich
@@ -416,7 +422,7 @@ private:
 
     // What SaveProject and SaveUCD write, the document unchanged.
     bool WriteProject(const std::string& path, std::string& error) const;
-    bool WriteUCD(const std::string& path, std::string& error) const;
+    bool WriteUCD(const std::string& path, std::string& error, bool quick = false) const;
     // `path` is the document's file from now on, holding all its changes.
     bool TakeFile(const std::string& path);
 

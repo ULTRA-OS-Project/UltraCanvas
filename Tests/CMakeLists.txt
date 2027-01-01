@@ -2723,6 +2723,32 @@ else()
     message(STATUS "  UltraPaintSettingsTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== ULTRAPAINT RECOVERY TEST =====
+# The copies UltraPaint keeps of unsaved images when it has to quit without
+# asking come back whole, with their file and their password
+# (Apps/UltraPaint/UltraPaintRecovery.h). Headless.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building UltraPaintRecoveryTest...")
+    add_executable(UltraPaintRecoveryTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraPaintRecoveryTest.cpp
+        ${ULTRACANVAS_ROOT}/Apps/UltraPaint/UltraPaintRecovery.cpp
+    )
+    target_include_directories(UltraPaintRecoveryTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${ULTRACANVAS_ROOT}/Apps/UltraPaint
+    )
+    target_compile_features(UltraPaintRecoveryTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraPaintRecoveryTest PRIVATE UltraCanvas)
+    set_target_properties(UltraPaintRecoveryTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraPaintRecoveryTest COMMAND UltraPaintRecoveryTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraPaintRecoveryTest")
+else()
+    message(STATUS "  UltraPaintRecoveryTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== COLLAPSIBLE PANEL TEST =====
 # UltraCanvasCollapsiblePanel's switches take effect: SetResizable (which
 # assigned its parameter to itself), SetExpanded, the header's parts. Headless.

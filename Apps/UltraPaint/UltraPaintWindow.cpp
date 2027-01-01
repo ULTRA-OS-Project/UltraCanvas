@@ -3,6 +3,8 @@
 // toolbars, paint surface, colour picker, option / layer panels, status
 // bar) and every command the menus and shortcuts run, plus the open-window
 // registry and the import path a dropped or opened file takes.
+// Version: 2.20.0 - unsaved images survive a quit that cannot ask (KeepUnsavedImages): a copy of each, offered
+//                  at the next start and kept until the image is saved or let go
 // Version: 2.19.0 - a window built is shown to the registered extensions (UltraPaintExtension.h); UltraPaint has none
 // Version: 2.18.0 - the Adjust panel's Tint: its picker as the Colour card's, its colour the foreground's
 // Version: 2.17.1 - the layer opacity slider is reached by Tab; dragging it leaves the keys with the canvas
@@ -110,7 +112,7 @@
 //                  buttons in the palette and the toolbar; every menu entry has an
 //                  icon from the 16 px menu set (media/icons/ultrapaint/16)
 // Version: 1.1.0
-// Last Modified: 2026-12-29
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraPaintWindow.h"
@@ -1785,6 +1787,138 @@ int UltraPaintWindow::UnsavedTabCount() const {
     return unsaved;
 }
 
+// ===========================================================================
+// QUITTING WITHOUT A QUESTION: COPIES OF THE UNSAVED IMAGES
+// ===========================================================================
+
+namespace {
+    // A name in a dialog's message, which is Markdown: "my_photo_2.png".
+    std::string AsPlainMarkdown(const std::string& text) {
+        std::string out;
+        for (const char c : text) {
+            if (std::strchr("\\`*_[]<>#|~$&", c)) out += '\\';
+            out += c;
+        }
+        return out;
+    }
+}
+
+void UltraPaintWindow::KeepUnsavedImages() {
+    for (const auto& editor : OpenWindows()) if (editor) editor->KeepUnsavedTabs();
+}
+
+void UltraPaintWindow::KeepUnsavedTabs() {
+    // What is under way belongs to the image on show: a text being typed, the
+    // line a tool still holds, adjustments shown but not applied (as Save
+    // does); the preview of a filter's window does not.
+    CommitTextEdit();
+    if (auto* t = ActiveTool()) if (surface) t->Deactivate(toolContext);
+    if (adjustPreviewing) ApplyAdjustments();
+#ifdef HAS_LIBVIPS
+    LiftPreview();
+#endif
+    for (const auto& tab : documentTabs) {
+        if (!tab->document || !tab->document->IsModified()) continue;
+        std::string copy, error;
+        if (!PaintRecovery::Keep(*tab->document, tab->untitledNumber, copy, error)) {
+            debugOutput << "UltraPaint: no copy of the unsaved image "
+                        << (tab->document->GetFilePath().empty() ? std::string("(untitled)")
+                                                                 : tab->document->GetFilePath())
+                        << ": " << error << std::endl;
+            continue;   // the copy it had from before, if any, stays
+        }
+        ReleaseKeptCopy(*tab);   // an older one
+        tab->keptCopy = copy;
+    }
+}
+
+void UltraPaintWindow::ReleaseKeptCopy(DocumentTab& tab) {
+    PaintRecovery::Remove(tab.keptCopy);
+    tab.keptCopy.clear();
+}
+
+void UltraPaintWindow::OfferKeptImages() {
+    auto copies = std::make_shared<std::vector<PaintRecoveryCopy>>(PaintRecovery::List());
+    if (copies->empty()) return;
+    AfterNextDraw([this, copies]() {
+        constexpr size_t kListed = 8;
+        std::string list;
+        for (size_t i = 0; i < copies->size() && i < kListed; ++i) {
+            const PaintRecoveryCopy& copy = (*copies)[i];
+            list += "\n- " + AsPlainMarkdown(copy.Name());
+            if (copy.keptAt > 0) list += " (" + UltraLocalisation::FormatDateTime(copy.keptAt) + ")";
+        }
+        if (copies->size() > kListed) list += "\n- " + TrF("and {0} more", std::to_string(copies->size() - kListed));
+
+        DialogConfig config;
+        config.title = "UltraPaint";
+        config.heading = TrN("Open {n} unsaved image again?", "Open {n} unsaved images again?",
+                             static_cast<long long>(copies->size()));
+        config.message = Tr("UltraPaint was closed before these changes were saved:") + "\n" + list;
+        config.dialogType = DialogType::Question;
+        config.buttons = DialogButtons::NoButtons;
+        config.width = 460;
+        config.height = 190 + 20 * static_cast<int>(std::min(copies->size(), kListed + 1));
+        auto dialog = UltraCanvasDialogManager::CreateDialog(config);
+        dialog->AddCustomButton(Tr("Not now"), DialogResult::Cancel, DialogButtonRole::Cancel);
+        dialog->AddCustomButton(Tr("Delete"), DialogResult::No, DialogButtonRole::Destructive);
+        dialog->AddCustomButton(Tr("Open"), DialogResult::Yes, DialogButtonRole::Default);
+        dialog->SetFollowTheme(true);
+        std::weak_ptr<bool> alive = lifeToken;
+        UltraCanvasDialogManager::ShowDialog(dialog, [this, alive, copies](DialogResult result) {
+            if (alive.expired()) return;
+            if (result == DialogResult::No) for (const auto& copy : *copies) PaintRecovery::Remove(copy.path);
+            // Once this question is gone from the screen: a copy may ask for
+            // its password, or not open.
+            if (result == DialogResult::Yes) AfterNextDraw([this, copies]() { OpenKeptCopies(copies, 0); });
+        }, window.get());
+    });
+}
+
+void UltraPaintWindow::OpenKeptCopies(std::shared_ptr<std::vector<PaintRecoveryCopy>> copies, size_t index) {
+    if (index >= copies->size()) return;
+    const PaintRecoveryCopy copy = (*copies)[index];
+    const std::string name = copy.Name();
+    std::weak_ptr<bool> alive = lifeToken;
+    // After a draw each time, so that no question opens over the one before.
+    auto next = [this, alive, copies, index]() {
+        if (!alive.expired()) AfterNextDraw([this, copies, index]() { OpenKeptCopies(copies, index + 1); });
+    };
+    auto show = [this, copy, name](const std::shared_ptr<UCRasterDocument>& doc) {
+        AddDocumentTab(doc);
+        DocumentTab& tab = *documentTabs[activeTab];
+        tab.keptCopy = copy.path;
+        // The number it had, unless another image has it.
+        const bool taken = std::any_of(documentTabs.begin(), documentTabs.end(), [&](const auto& t) {
+            return t.get() != &tab && t->untitledNumber == copy.untitledNumber;
+        });
+        if (tab.untitledNumber > 0 && copy.untitledNumber > 0 && !taken) tab.untitledNumber = copy.untitledNumber;
+        UpdateTabCaption(activeTab);
+        UpdateTitle();
+        if (!statusHint) return;
+        statusHint->SetText(copy.imageChangedSince
+            ? TrF("{0} has been changed since, so its unsaved version opens as a new image", name)
+            : TrF("Opened {0}", name));
+    };
+    if (UCRasterDocument::IsPasswordProtected(copy.path)) {
+        AskForFilePassword(name, [this, copy, show, next](const std::string& password, std::string& error) {
+            auto doc = PaintRecovery::Open(copy, password, error);
+            if (!doc) return error == UCD::kWrongPassword ? PasswordTry::Wrong : PasswordTry::Failed;
+            AfterNextDraw([show, next, doc]() { show(doc); next(); });
+            return PasswordTry::Opened;
+        }, next);
+        return;
+    }
+    std::string error;
+    if (auto doc = PaintRecovery::Open(copy, std::string(), error)) {
+        show(doc);
+        next();
+        return;
+    }
+    UltraCanvasDialogManager::ShowError(TrF("Could not open {0}", name) + "\n" + ShortError(error), Tr("Open"),
+        [next](DialogResult) { next(); }, window.get());
+}
+
 int UltraPaintWindow::TabIndexOf(const UCRasterDocument* doc) const {
     for (size_t i = 0; i < documentTabs.size(); ++i)
         if (documentTabs[i]->document.get() == doc) return static_cast<int>(i);
@@ -1979,6 +2113,7 @@ void UltraPaintWindow::RemoveTabNow(int index) {
     if (tab->document && tab->listener) tab->document->RemoveListener(tab->listener);
     tab->listener = 0;
     if (tab->surface) tab->surface->SetDocument(nullptr);
+    ReleaseKeptCopy(*tab);
     documentTabs.erase(documentTabs.begin() + index);
     if (!onShow && activeTab > index) --activeTab;
     closingTab = true;
@@ -2035,7 +2170,9 @@ void UltraPaintWindow::SetDocument(std::shared_ptr<UCRasterDocument> doc, const 
     UCRasterDocument* raw = tab.document.get();
     UCRasterDocument::Listener l;
     l.stateChanged = [this, raw]() {
-        UpdateTabCaption(TabIndexOf(raw));
+        const int index = TabIndexOf(raw);
+        UpdateTabCaption(index);
+        if (index >= 0 && !raw->IsModified()) ReleaseKeptCopy(*documentTabs[index]);
         if (raw != document.get()) return;
         UpdateUndoButtons();
         UpdateTitle();

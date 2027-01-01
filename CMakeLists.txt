@@ -2777,6 +2777,7 @@ if (BUILD_ULTRAPAINT_APP)
             Apps/UltraPaint/UltraPaintDialogs.cpp
             Apps/UltraPaint/UltraPaintAdjustments.cpp
             Apps/UltraPaint/UltraPaintAdjustPanel.cpp
+            Apps/UltraPaint/UltraPaintRecovery.cpp
             Apps/UltraPaint/UltraPaintSettingsDialog.cpp
     )
     if(NOT EMSCRIPTEN)

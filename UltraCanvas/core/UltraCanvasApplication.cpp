@@ -1,5 +1,6 @@
 // UltraCanvasApplication.cpp
 // Main UltraCanvas App
+// Version: 1.34.0 - NotifyDisplayLost: onDisplayLost once, for the backend whose connection is gone
 // Version: 1.33.0 - RequestExitFromSignal wakes the waiting loop through the descriptor it waits on, and ends the
 //                  process on a later second signal; IsExitSignalled for a loop that is not ours
 // Version: 1.32.3 - a modal window's own title bar is not blocked (WindowDecoratedBy): where title bars are
@@ -93,7 +94,7 @@
 //                  the bundled fonts when the scan takes long (AdoptSystemFontsWithin);
 //                  Initialize() times each of its steps (GetStartupTimings)
 // Version: 1.5.2 - modal fixes: close transient children with parent, ignore unmapped modals, raise modal on outside click
-// Last Modified: 2026-12-31
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAppearanceSettings.h"
@@ -1802,6 +1803,12 @@ namespace UltraCanvas {
             Exit();
             return true;
         }
+    }
+
+    void UltraCanvasApplicationBase::NotifyDisplayLost() {
+        if (displayLost) return;
+        displayLost = true;
+        if (onDisplayLost) onDisplayLost();
     }
 
     void UltraCanvasApplicationBase::Exit() {

@@ -13,6 +13,7 @@
 // it in its undo entry (RasterUndoEntry::textBefore), the same way it keeps
 // the pixels; structural operations carry the text with the layer objects
 // they share or replace.
+// Version: 1.9.0 - a *.ucd written in a hurry (ExportUCDQuickly)
 // Version: 1.8.0 - FlipSelection
 // Version: 1.7.0 - ExportToFile: the file SaveToFile writes, as a copy - the document keeps its own file
 //                  and its unsaved changes
@@ -30,7 +31,7 @@
 //                 the text kept in .ucraster projects)
 // Version: 1.2.0 - SaveToFile without options writes with the user's save
 //                 settings for the format (UltraCanvasFileLoader), once set
-// Last Modified: 2026-12-27
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRasterDocument.h"
@@ -1501,7 +1502,7 @@ namespace {
     }
 }
 
-bool UCRasterDocument::WriteUCD(const std::string& path, std::string& error) const {
+bool UCRasterDocument::WriteUCD(const std::string& path, std::string& error, bool quick) const {
     if (width > kMaxUCDSide || height > kMaxUCDSide) {
         error = Tr("An UltraCanvas document holds images up to 65535 pixels on a side");
         return false;
@@ -1552,7 +1553,8 @@ bool UCRasterDocument::WriteUCD(const std::string& path, std::string& error) con
 
     UCD::Writer writer("UCBitmap");
     const bool hidePreview = ucdPassword && ucdHidePreview;
-    if (!hidePreview) {
+    writer.SetQuick(quick);
+    if (!hidePreview && !quick) {
         if (auto flat = Flatten()) writer.SetThumbnailPng(ThumbnailPng(*flat));
     }
     if (ucdPassword) writer.SetPassword(*ucdPassword, hidePreview);

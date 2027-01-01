@@ -18,7 +18,7 @@
 // Version: 0.3.0 - xdg-activation (RaiseAndFocus); the keyboard window
 // Version: 0.2.0 - the layer shell global; FindOutputAt
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVAS_WAYLAND_APPLICATION_H
@@ -268,6 +268,8 @@ namespace UltraCanvas {
         void RemoveGlobal(uint32_t name);
         void UpdateSeatDevices();
         void DispatchPendingEvents();
+        // The compositor is gone: the main loop ends, after onDisplayLost.
+        void ConnectionLost();
         UCEvent MakeEvent(UltraCanvasWaylandWindow* window, UCEventType type) const;
         void FillModifiers(UCEvent& event) const;
     };

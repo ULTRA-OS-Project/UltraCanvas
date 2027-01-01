@@ -6,6 +6,8 @@
 // One UltraPaint per user: a second start hands its images to the running
 // copy, which opens each in a tab of the window used last (UltraCanvasSingleInstance.h);
 // --help and --version print and quit without asking it.
+// Version: 1.7.0 - told to quit without a question (a logout, a newer copy, the display gone), a copy of each
+//                  unsaved image is kept and offered at the next start; SIGHUP is answered like SIGTERM
 // Version: 1.6.1 - a signal to quit is answered by the main loop (RequestExitFromSignal); leaving from
 //                  inside the handler could crash or hang
 // Version: 1.6.0 - the browser build: the window fills the browser window, and follows it
@@ -16,7 +18,7 @@
 // Version: 1.2.0 - one UltraPaint per user: a second start's images open in
 //                  the running copy, a start without images brings it forward
 // Version: 1.1.1
-// Last Modified: 2026-12-17
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include <cstdlib>
@@ -170,6 +172,9 @@ int main(int argc, char* argv[]) {
 #ifdef __linux__
     signal(SIGINT, SignalHandler);
     signal(SIGTERM, SignalHandler);
+    // The end of a login session sends it right behind SIGTERM. A start under
+    // nohup, which ignores it, goes on ignoring it.
+    if (signal(SIGHUP, SIG_IGN) != SIG_IGN) signal(SIGHUP, SignalHandler);
     if (!XInitThreads()) {
         debugOutput << "Warning: X11 threading initialization failed" << std::endl;
     }
@@ -190,6 +195,12 @@ int main(int argc, char* argv[]) {
         RegisterModelFormatsPlugin();
 #endif
 
+        // Quit asks about unsaved images before it gets here, so what is still
+        // unsaved then is so because nobody was asked: the system ends the
+        // session, a newer UltraPaint takes over, or the display is gone.
+        app.onApplicationExitRequest = []() { UltraPaintWindow::KeepUnsavedImages(); return true; };
+        app.onDisplayLost = []() { UltraPaintWindow::KeepUnsavedImages(); };
+
         // The editor is multi-document and multi-window: a window holds its
         // images in tabs, UltraPaintWindow keeps every open window alive
         // itself (File > New Window adds to that list), and the application
@@ -207,7 +218,10 @@ int main(int argc, char* argv[]) {
             else UltraCanvasSingleInstance::BringToFront();
         });
 
-        if (!UltraPaintWindow::OpenWindow(pathsToOpen)) {
+        // Not held on to: a window closed is gone, with its images.
+        if (const auto window = UltraPaintWindow::OpenWindow(pathsToOpen)) {
+            window->OfferKeptImages();
+        } else {
             HandleFatalError(Tr("Failed to create main window"), "Failed to create main window");
             return EXIT_FAILURE;
         }

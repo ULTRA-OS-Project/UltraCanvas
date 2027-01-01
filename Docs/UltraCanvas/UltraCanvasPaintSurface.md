@@ -107,6 +107,11 @@ extension (`IsProjectFile` is true for both, `IsUCDFile` for the first):
   `UCBitmap` file without a stack opens as one layer; a text frame this cannot
   read leaves its layer the bitmap it shows.
 
+  `ExportUCDQuickly(path, error)` writes the same as a copy, in a hurry: packed
+  fast rather than small (a 24-megapixel photo in about a second instead of
+  ten, a fifth larger) and without the thumbnail. It is what UltraPaint keeps
+  of an unsaved image when it has to quit at once.
+
   **Password-protected** (UCD 2.2): `SetUCDPassword(password, hidePreview)`
   makes every later `SaveUCD` encrypt the file (Argon2id key,
   XChaCha20-Poly1305 per section; `hidePreview` leaves the thumbnail out

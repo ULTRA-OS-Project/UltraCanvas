@@ -11,6 +11,8 @@
 // second start hands over add a tab rather than a window. The class also
 // holds the registry of open windows - File > New Window still opens one -
 // and the application exits with the last of them.
+// Version: 2.16.0 - KeepUnsavedImages / OfferKeptImages: a copy of each unsaved image when UltraPaint has to
+//                  quit unasked, offered at the next start (UltraPaintRecovery.h)
 // Version: 2.15.0 - GetMenuBar, GetActiveDocument, GetHostWindow: what an extension works with (UltraPaintExtension.h)
 // Version: 2.14.0 - StyleTabStrip: the tab strip in the design of Settings > Display > Tab style
 // Version: 2.13.0 - AimMagnifier: the glass has the pointer's whole pixel at its centre
@@ -72,7 +74,7 @@
 // Version: 1.1.2 - ScheduleLayerPanelRebuild: the layer list is rebuilt after the event that changed it
 // Version: 1.1.1 - ToolIconPath / MenuIconPath: the palette's 28 px and the menus' 16 px icons
 // Version: 1.1.0
-// Last Modified: 2026-12-29
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -98,6 +100,7 @@
 #include "UltraPaintFilters.h"
 #include "UltraPaintAdjustPanel.h"
 #include "UltraPaintDialogs.h"
+#include "UltraPaintRecovery.h"
 #include "UltraPaintSettings.h"
 #include "UltraPaintSettingsDialog.h"
 
@@ -129,6 +132,13 @@ public:
     // What a second start hands over: `paths` open as tabs of the window used
     // last (a window of their own when none is open), which comes forward.
     static std::shared_ptr<UltraPaintWindow> OpenInRunningWindow(const std::vector<std::string>& paths);
+    // UltraPaint has to quit and nobody can be asked (a logout, the display
+    // gone): a copy of every image with unsaved changes, in every window, for
+    // the next start to offer. Main thread; asks and shows nothing.
+    static void KeepUnsavedImages();
+    // At the start, once the window has drawn: the copies kept last time, if
+    // there are any - open them again, delete them, or not now.
+    void OfferKeptImages();
     static int WindowCount();
     // Opens each of `paths` in a tab of this window: the first may take the
     // place of a blank canvas nobody has touched, the others get new tabs.
@@ -196,6 +206,7 @@ private:
         std::shared_ptr<UltraCanvasPaintSurface> surface;
         UCRasterDocument::ListenerId listener = 0;   // the window's, on this document
         int untitledNumber = 0;                     // "Untitled 2" until it has a file
+        std::string keptCopy;                       // the image's copy in the recovery folder, if it has one
     };
     // The strip of tabs over the canvas and the container their surfaces
     // live in (the tab strip shows the active one); the magnifying glass and
@@ -238,6 +249,12 @@ private:
     // A blank canvas nobody has touched: no file, no changes, no history.
     bool IsPristine(const DocumentTab& tab) const;
     int UnsavedTabCount() const;
+    void KeepUnsavedTabs();
+    // The image was saved or let go: its copy is not needed any more.
+    void ReleaseKeptCopy(DocumentTab& tab);
+    // Opens the copies from `index` on, each in a tab, asking for a protected
+    // one's password. One that is not opened stays for the next start.
+    void OpenKeptCopies(std::shared_ptr<std::vector<PaintRecoveryCopy>> copies, size_t index);
     void CmdCloseTab();
     void CmdNextTab(int delta);
 

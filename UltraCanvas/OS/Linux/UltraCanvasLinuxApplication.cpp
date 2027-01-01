@@ -1,5 +1,6 @@
 // OS/Linux/UltraCanvasLinuxApplication.cpp
 // Complete Linux application implementation with all methods
+// Version: 1.16.0 - the X server gone: onDisplayLost before the process ends (XIOErrorHandler)
 // Version: 1.15.2 - a signal's exit request wakes the waiting loop (SetSignalWakeDescriptor)
 // Version: 1.15.1 - virtualKey of a letter key under a first layout without Latin letters ("ru,us"):
 //                   the letter another layout has on it, so Ctrl+C is Ctrl+C
@@ -15,7 +16,7 @@
 // Version: 1.10.0 - a held key is one press, its repeats, and one release: detectable
 //                   auto-repeat, and the fake releases dropped where the server lacks it
 // Version: 1.9.0 - Property events of a clipboard copy sent in pieces go to the clipboard
-// Last Modified: 2026-12-29
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLinuxAccessibility.h"
@@ -32,6 +33,7 @@
 #include <sstream>
 #include <sys/select.h>
 #include <sys/eventfd.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 #include <PixelFX/PixelFX.h>
 #include <errno.h>
@@ -1023,6 +1025,9 @@ namespace UltraCanvas {
 
     int UltraCanvasLinuxApplication::XIOErrorHandler(Display* display) {
         debugOutput << "X11 IO Error: Connection to X server lost" << std::endl;
+        // On the main thread only: the call that failed may be another one's,
+        // and what the application would write down is the main thread's.
+        if (instance && ::syscall(SYS_gettid) == ::getpid()) instance->NotifyDisplayLost();
         exit(1);
         return 0;
     }

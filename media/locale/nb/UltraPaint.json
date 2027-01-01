@@ -40,6 +40,7 @@
   "Amount": "Mengde",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "En uskarp maske etter skaleringen, for å vinne tilbake noe av skarpheten en forstørrelse mister",
   "Anchor:": "Anker:",
+  "and {0} more": "og {0} til",
   "Anti-aliased": "Kantutjevning",
   "Anti-aliased edge": "Utjevnet kant",
   "Apply or reset the adjustments first": "Bruk eller tilbakestill justeringene først",
@@ -221,6 +222,7 @@
     "one": "Ingen av de {n} passordene som ble oppgitt tidligere, åpner denne filen.",
     "other": "Ingen av de {n} passordene som ble oppgitt tidligere, åpner denne filen."
   },
+  "Not now": "Ikke nå",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "Ingenting fylt: fargen er helt gjennomsiktig. Sett Modus til Erstatt for å gjøre området gjennomsiktig",
   "Nothing is selected": "Ingenting er valgt",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "Ingenting er valgt: dra først opp et område med et utvalgsverktøy eller med beskjæringsverktøyet",
@@ -236,6 +238,10 @@
   "Open in new tab": "Åpne i ny fane",
   "Open or Merge": "Åpne eller slå sammen",
   "Open {0}": "Åpne {0}",
+  "Open {n} unsaved image again?": {
+    "one": "Åpne {n} ulagret bilde igjen?",
+    "other": "Åpne {n} ulagrede bilder igjen?"
+  },
   "Opened {0}": "Åpnet {0}",
   "Opened {0} (password-protected)": "Åpnet {0} (passordbeskyttet)",
   "Outline (foreground)": "Omriss (forgrunn)",
@@ -381,6 +387,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - Kritisk feil",
   "UltraPaint - Settings": "UltraPaint - Innstillinger",
   "UltraPaint cannot open {0}": "UltraPaint kan ikke åpne {0}",
+  "UltraPaint was closed before these changes were saved:": "UltraPaint ble lukket før disse endringene ble lagret:",
   "Undo (Ctrl+Z)": "Angre (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "Angre {0} (Ctrl+Z)",
   "Unhandled exception: {0}": "Ubehandlet unntak: {0}",
@@ -399,6 +406,7 @@
     "other": "{0} og {n} filer til"
   },
   "{0} could not be applied": "{0} kunne ikke brukes",
+  "{0} has been changed since, so its unsaved version opens as a new image": "{0} er endret siden, så den ulagrede versjonen åpnes som et nytt bilde",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

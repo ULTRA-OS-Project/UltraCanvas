@@ -1,5 +1,6 @@
 // include/UltraCanvasBaseApplication.h
 // Main UltraCanvas Framework Entry Point - Unified System
+// Version: 1.28.0 - onDisplayLost: the last call before a program ends because its display server is gone
 // Version: 1.27.0 - RequestExitFromSignal wakes a loop that waits, and a second signal ends a program that
 //                  no longer reacts
 // Version: 1.26.0 - WindowDecoratedBy: whose title bar a window is, so a modal window's is not blocked
@@ -41,7 +42,7 @@
 // Version: 1.8.0 - keys aimed at a blocked window go to the modal
 // Version: 1.7.0 - a theme change reaches every window
 // Version: 1.6.0
-// Last Modified: 2026-12-31
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -251,6 +252,7 @@ namespace UltraCanvas {
     friend UltraCanvasWindowBase;
     protected:
         bool volatile running = false;
+        bool displayLost = false;      // NotifyDisplayLost has run
         bool volatile initialized = false;
         std::string appName;
         std::string defaultWindowIconPath;
@@ -835,6 +837,14 @@ namespace UltraCanvas {
         
         std::function<bool()> onApplicationExitRequest;
         std::function<void()> onApplicationExit;
+        // The display server closed the connection, and the application ends
+        // right after this call: the end of a session often takes the display
+        // away before the programs are told to quit, and then there is no
+        // onApplicationExitRequest. Nothing can be shown or asked any more; it
+        // is the moment to write down what must not be lost. Called once, on
+        // the main thread. X11 and Wayland - elsewhere a program has no such
+        // connection.
+        std::function<void()> onDisplayLost;
     protected:
         virtual bool InitializeNative() = 0;
         virtual void ShutdownNative() = 0;
@@ -843,6 +853,9 @@ namespace UltraCanvas {
         // At the end of Run(), once the main loop has ended and the windows
         // are gone.
         virtual void RunAfterMainLoop() {};
+        // For the backend that finds its connection closed: calls onDisplayLost,
+        // the first time only.
+        void NotifyDisplayLost();
         virtual void CaptureMouseNative() = 0;
         virtual void ReleaseMouseNative() = 0;
 

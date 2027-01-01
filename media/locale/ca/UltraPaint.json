@@ -40,6 +40,7 @@
   "Amount": "Quantitat",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "Una màscara de desenfocament després de l'escalat, per recuperar part de la nitidesa que perd una ampliació",
   "Anchor:": "Ancoratge:",
+  "and {0} more": "i {0} més",
   "Anti-aliased": "Antialiàsing",
   "Anti-aliased edge": "Vora amb antialiàsing",
   "Apply or reset the adjustments first": "Primer apliqueu o restabliu els ajustos",
@@ -221,6 +222,7 @@
     "one": "Cap de les {n} contrasenyes introduïdes abans no obre aquest fitxer.",
     "other": "Cap de les {n} contrasenyes introduïdes abans no obre aquest fitxer."
   },
+  "Not now": "Ara no",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "No s'ha emplenat res: el color és totalment transparent. Poseu el mode a Substitueix per fer transparent l'àrea",
   "Nothing is selected": "No hi ha res seleccionat",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "No hi ha res seleccionat: primer arrossegueu una àrea amb una eina de selecció o amb l'eina d'escapçar",
@@ -236,6 +238,10 @@
   "Open in new tab": "Obre en una pestanya nova",
   "Open or Merge": "Obre o fusiona",
   "Open {0}": "Obre {0}",
+  "Open {n} unsaved image again?": {
+    "one": "Voleu tornar a obrir {n} imatge no desada?",
+    "other": "Voleu tornar a obrir {n} imatges no desades?"
+  },
   "Opened {0}": "S'ha obert {0}",
   "Opened {0} (password-protected)": "S'ha obert {0} (protegit amb contrasenya)",
   "Outline (foreground)": "Contorn (primer pla)",
@@ -381,6 +387,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - Error greu",
   "UltraPaint - Settings": "UltraPaint - Configuració",
   "UltraPaint cannot open {0}": "L'UltraPaint no pot obrir {0}",
+  "UltraPaint was closed before these changes were saved:": "L'UltraPaint es va tancar abans de desar aquests canvis:",
   "Undo (Ctrl+Z)": "Desfés (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "Desfés {0} (Ctrl+Z)",
   "Unhandled exception: {0}": "Excepció no gestionada: {0}",
@@ -399,6 +406,7 @@
     "other": "{0} i {n} fitxers més"
   },
   "{0} could not be applied": "No s'ha pogut aplicar {0}",
+  "{0} has been changed since, so its unsaved version opens as a new image": "{0} ha canviat des d'aleshores; la versió no desada s'obre com a imatge nova",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }
