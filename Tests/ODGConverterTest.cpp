@@ -10,6 +10,8 @@
 //    even-odd fill and shading;
 //  - hand-written geometry: the enhanced path's arcs, quadrants, equations,
 //    modifiers and stretch points, draw:transform's order and direction;
+//  - numbers no drawing needs: arcs of 1e10, 1e14 and 1e308 degrees, tiles
+//    of 1e-13 cm, a hatched shape of 1e308 cm;
 //  - a written package carries a thumbnail of the page, which the Filer's
 //    embedded-preview extractor finds;
 //  - the converter is reachable through the plugin's extension dispatch.
@@ -21,10 +23,11 @@
 //        ODGConverterTest --convert in out     read one vector format, write
 //                                              another (by extension)
 // Exit code is the number of failed checks.
+// Version: 1.3.0 - numbers no drawing needs: arcs, tiles, a hatch
 // Version: 1.2.0 - LibreOffice's gradient styles: ellipsoids read elliptical and turned, written back
 // Version: 1.1.0 - the package's thumbnail
 // Version: 1.0.0
-// Last Modified: 2026-11-18
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasODGConverter.h"
@@ -673,6 +676,82 @@ void TestGeometry() {
     }
 }
 
+// The curves of the one path a custom shape with this enhanced path reads as.
+std::vector<PathCommand> CurvesOf(const std::string& enhancedPath) {
+    ODGConverter odg;
+    auto doc = odg.ImportFromString(
+        FlatDocument("<d:custom-shape svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"2cm\" svg:height=\"2cm\">"
+                     "<d:enhanced-geometry svg:viewBox=\"0 0 21600 21600\" d:enhanced-path=\"" + enhancedPath +
+                     "\"/></d:custom-shape>"),
+        ConversionOptions{});
+    std::vector<PathCommand> curves;
+    if (!doc) return curves;
+    for (const auto& path : OfType<VectorPath>(*doc, VectorElementType::Path))
+        for (const PathCommand& c : path->Path.commands)
+            if (c.Type == PathCommandType::CurveTo) curves.push_back(c);
+    return curves;
+}
+
+// Whether two arcs end at the same point.
+bool SameEnd(const std::vector<PathCommand>& a, const std::vector<PathCommand>& b) {
+    return !a.empty() && !b.empty() && Near(a.back().Parameters[4], b.back().Parameters[4], 0.01) &&
+           Near(a.back().Parameters[5], b.back().Parameters[5], 0.01);
+}
+
+// Numbers only a damaged or hostile file holds. Each drew without end, filled
+// the memory or was converted to an int that cannot hold it (the fuzzer found
+// the arc of 1e14 degrees).
+void TestNumbersNoDrawingNeeds() {
+    std::printf("--- numbers no drawing needs ---\n");
+    const auto arc = [](const std::string& sweep) {
+        return CurvesOf("M 21600 10800 G 10800 10800 0 " + sweep + " N");
+    };
+    Check(arc("90").size() == 1 && arc("-270").size() == 3, "G draws a curve for every quarter turn");
+    Check(arc("400").size() == 5 && arc("720").size() == 8, "up to two turns as the file says");
+    // 9999999999 = 27777777 turns and 279 degrees.
+    const auto many = arc("9999999999"), back = arc("-9999999999");
+    Check(many.size() == 8 && SameEnd(many, arc("279")),
+          "1e10 degrees: once round and the rest, ending in the same place (" + std::to_string(many.size()) + " curves)");
+    Check(back.size() == 8 && SameEnd(back, arc("-279")) && !SameEnd(back, many), "and the other way round");
+    const auto past = arc("99999999999999");
+    Check(!past.empty() && past.size() <= 8, "1e14 degrees, more quarter turns than an int counts (" +
+                                                 std::to_string(past.size()) + " curves)");
+    Check(arc("1e308").empty(), "1e308 degrees, no number any more in radians: no arc");
+    Check(CurvesOf("M 21600 10800 G 10800 10800 0 1e308 N U 10800 10800 10800 10800 0 360 N").size() == 4,
+          "and what follows it is still drawn");
+
+    const std::string picture =
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
+    const auto pictures = [&](const std::string& tile, std::vector<std::string>& notes) {
+        ConversionOptions options;
+        options.WarningCallback = [&](const std::string& m) { notes.push_back(m); };
+        ODGConverter odg;
+        auto doc = odg.ImportFromString(
+            FlatDocument("<d:rect d:style-name=\"tiled\" svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"3cm\" svg:height=\"2cm\"/>",
+                         "<d:fill-image d:name=\"P\"><office:binary-data>" + picture + "</office:binary-data></d:fill-image>"
+                         "<style:style style:name=\"tiled\" style:family=\"graphic\"><style:graphic-properties"
+                         " d:fill=\"bitmap\" d:fill-image-name=\"P\" style:repeat=\"repeat\""
+                         " d:fill-image-width=\"" + tile + "\" d:fill-image-height=\"1cm\"/></style:style>"),
+            options);
+        return doc ? OfType<VectorImage>(*doc, VectorElementType::Image).size() : size_t{0};
+    };
+    std::vector<std::string> quiet, noted;
+    const size_t six = pictures("1cm", quiet), one = pictures("0.0000000000001cm", noted);
+    Check(six == 6, "a picture fill of 1 cm tiles has six in 3 x 2 cm (" + std::to_string(six) + ")");
+    bool stretched = false;
+    for (const auto& n : noted) stretched = stretched || n.find("too many tiles") != std::string::npos;
+    Check(one == 1 && stretched, "one of 1e-13 cm tiles is stretched, and the reader says so");
+
+    ODGConverter odg;
+    auto hatched = odg.ImportFromString(
+        FlatDocument("<d:rect d:style-name=\"lines\" svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"1e308cm\" svg:height=\"1e308cm\"/>",
+                     "<d:hatch d:name=\"H\" d:style=\"single\" d:color=\"#000000\" d:distance=\"0.1cm\" d:rotation=\"0\"/>"
+                     "<style:style style:name=\"lines\" style:family=\"graphic\"><style:graphic-properties"
+                     " d:fill=\"hatch\" d:fill-hatch-name=\"H\"/></style:style>"),
+        ConversionOptions{});
+    Check(hatched != nullptr, "a hatched shape of 1e308 cm reads, without its lines");
+}
+
 void TestDispatch() {
     std::printf("--- plugin dispatch ---\n");
     for (const char* ext : {"odg", "otg", "fodg"}) {
@@ -724,6 +803,7 @@ int main(int argc, char** argv) {
     TestPresetShapes(std::string(VECTOR_SAMPLES_DIR) + "/ODG");
     TestGradientStyles(std::string(VECTOR_SAMPLES_DIR) + "/ODG");
     TestGeometry();
+    TestNumbersNoDrawingNeeds();
     TestDispatch();
     std::printf("%d failure(s)\n", failures);
     return failures;
