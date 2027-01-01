@@ -239,7 +239,7 @@ void UltraDesktopDevicePanel::Apply(const DevicePanelContent& content) {
             row->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(height));
             row->layoutItem.SetFlexShrink(0.0f);
             row->SetBackgroundColor(entry.highlighted ? PanelColors().rowHighlighted : PanelColors().row);
-            row->SetBorders(0, Colors::Transparent, 6);
+            row->SetBorders(0, Colors::Transparent, ThemeRadius::Control);
             row->SetPadding(4, 8);
             auto texts = std::make_shared<UltraCanvasContainer>(id + ".texts");
             texts->layout.SetFlexColumn().SetFlexGap(1).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);

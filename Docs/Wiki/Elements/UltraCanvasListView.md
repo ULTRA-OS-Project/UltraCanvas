@@ -70,6 +70,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetDelegate` | `void SetDelegate(std::shared_ptr<IItemDelegate> delegate)` | A list that follows the theme hands it to the new delegate at once (IItemDelegate::ApplyTheme), and again on every theme change. |
 | `SetSelection` | `void SetSelection(std::shared_ptr<IListSelection> selection)` |  |
 | `SetStyle` | `void SetStyle(const ListViewStyle& style)` |  |
+| `SetOpenedLook` | `void SetOpenedLook(float borderWidth, const Color& borderColor)` | The panel a list is while a control has it open over the window (a dropdown, an auto-complete, a font picker), the same as a menu's: the corners of a surface, a little room inside the border and the rows' highlights rounded. Called after SetStyle. OpenedFrame is what the panel takes beside its rows, across or down. |
 | `SetRowHeight` | `void SetRowHeight(int height)` |  |
 | `SetVariableRowHeights` | `void SetVariableRowHeights(bool enabled)` | Variable row heights. When enabled the height of each row comes from the delegate (IItemDelegate::GetRowHeight(model, row)) instead of the single viewStyle.rowHeight, so rows can differ in height. Off by default (uniform rows, unchanged fast path). A custom delegate that returns per-row heights is expected; the … |
 | `SetShowHeader` | `void SetShowHeader(bool show)` |  |
@@ -122,6 +123,7 @@ Everything that configures the element: appearance, behaviour and content.
 | Member | Signature | Notes |
 |---|---|---|
 | `ResetSelection` | `void ResetSelection()` | Clear the selection and reset keyboard focus to "no row" (so the next NavigateDown/Up starts from the first row). Used when the list contents change under an open popup. |
+| `OpenedFrame` | `static float OpenedFrame(float borderWidth)` |  |
 | `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` | The style from the theme, and the theme handed on to the delegate (IItemDelegate::ApplyTheme: the default delegate's ink, text on the selection and body font, each unless set on it by hand) |
 | `InvalidateRowHeights` | `void InvalidateRowHeights()` | Recompute the cached per-row offsets on the next layout/paint. Call when a custom delegate's row-height results change without the model firing a data-changed signal (e.g. an async delegate finished sizing a row from a decoded thumbnail). |
 | `MeasureHeaderWidth` | `int MeasureHeaderWidth(IRenderContext* ctx, int column) const` | What fitting a column to its content takes (multi-column), measured on `ctx` - the context the view is painted on - without a layout. - MeasureHeaderWidth: the narrowest width at which the column's header shows its whole title, in headerFontSize, with room for the sort triangle whether or not it is the sorted column - … |
@@ -141,6 +143,14 @@ Everything that configures the element: appearance, behaviour and content.
 | `AcceptsFocus` | `bool AcceptsFocus() const override` | A view takes the keyboard focus (Tab, a click) by default. A list that is part of another element - a dropdown's popup list - turns it off, so the focus stays with that element while the list is open and a click on a row does not leave it on a list that then closes. |
 | `SelectsOnContextMenu` | `bool SelectsOnContextMenu() const` |  |
 | `OnWheelTravel` | `bool OnWheelTravel(const UCEvent& event) override` | A wheel event's measured travel scrolls the rows (UltraCanvasUIElement) |
+
+## Public fields
+
+Fields set directly (often the element's style or state struct).
+
+| Member | Signature | Notes |
+|---|---|---|
+| `kOpenedPadding` | `static constexpr float kOpenedPadding = 4.0f` |  |
 
 ## Overridable (protected)
 
@@ -163,6 +173,7 @@ Hooks for a class that derives from this one.
 | `headerFontSize` | `float headerFontSize = 10` |  |
 | `sortIndicatorSize` | `int sortIndicatorSize = 8` | Width (px) of the sort-direction triangle drawn in the sorted column's header cell (see SetSortIndicator). It is half as tall as it is wide and painted in headerTextColor. |
 | `rowHeight` | `int rowHeight = 24` |  |
+| `rowCornerRadius` | `float rowCornerRadius = 0.0f` | The corners of a selected or hovered row's highlight: square across the view, ThemeRadius::Mark in a list a control opened. |
 | `headerHeight` | `int headerHeight = 26` |  |
 | `showHeader` | `bool showHeader = false` |  |
 | `showGridLines` | `bool showGridLines = false` |  |

@@ -235,6 +235,7 @@ const std::vector<Kind>& Kinds() {
         {"file view", [] {
             auto filer = std::make_shared<UltraCanvasFilerWidget>("filer", 0, 0, kWidth, kHeight);
             filer->SetViewType(FilerViewType::ThumbnailsSmall);   // no header line under the bar
+            filer->SetThumbnailKinds(0);   // they come from another thread, between two pictures that are compared
             filer->SetPath(g_folder.string());
             return filer;
         }, 2, 50},

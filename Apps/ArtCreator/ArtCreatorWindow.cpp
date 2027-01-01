@@ -913,7 +913,7 @@ void ArtCreatorWindow::BuildTransformBar() {
     ratioLockButton->SetPressed(lockAspectRatio);
     ratioLockButton->SetTooltip(Tr("Lock the aspect ratio: width and height scale together"));
     ButtonStyle lockStyle = ratioLockButton->GetStyle();
-    lockStyle.cornerRadius = 6.0f;
+    lockStyle.cornerRadius = ThemeRadius::Control;
     ratioLockButton->SetStyle(lockStyle);
     ratioLockButton->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     // The lock holds for the selector's handles too: dragging one scales
@@ -947,7 +947,7 @@ void ArtCreatorWindow::BuildTransformBar() {
     centreModeButton = std::make_shared<UltraCanvasButton>("ac-tf-centre-mode", 0, 0, 30, 30, "");
     centreModeButton->SetIconSize(22, 22);
     ButtonStyle modeStyle = centreModeButton->GetStyle();
-    modeStyle.cornerRadius = 6.0f;
+    modeStyle.cornerRadius = ThemeRadius::Control;
     centreModeButton->SetStyle(modeStyle);
     centreModeButton->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     centreModeButton->onClick = [this]() {
@@ -3036,7 +3036,7 @@ void ArtCreatorWindow::ApplyLook() {
     for (const auto& button : { ratioLockButton, centreModeButton }) {
         if (!button) continue;
         ButtonStyle style = ButtonStyle::FromTheme(look, button->GetStyle());
-        style.cornerRadius = 6.0f;
+        style.cornerRadius = ThemeRadius::Control;
         if (look.dark) style.pressedColor = look.roles.accent.WithAlpha(110);
         button->SetStyle(style);
         if (look.dark) button->SetIconMaskColor(look.roles.ink);

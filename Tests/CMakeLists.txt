@@ -9705,6 +9705,29 @@ else()
     message(STATUS "  ScrollbarShapeTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== CONTROL SHAPE TEST =====
+# The controls of a form in a window, light and dark, under each choice of
+# corners: their corners and the line around the one with the keyboard measured
+# in the picture against a frame drawn by itself; the one row height of the
+# lists they open. Opens a window, so it skips itself without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ControlShapeTest...")
+    add_executable(ControlShapeTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ControlShapeTest.cpp
+    )
+    target_include_directories(ControlShapeTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ControlShapeTest PRIVATE cxx_std_20)
+    target_link_libraries(ControlShapeTest PRIVATE UltraCanvas)
+    set_target_properties(ControlShapeTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ControlShapeTest COMMAND ControlShapeTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ControlShapeTest")
+else()
+    message(STATUS "  ControlShapeTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== SPREADSHEET THEME TEST =====
 # UltraCanvasSpreadsheet drawn offscreen under the light, dark and high-contrast
 # themes: its sheet, headers, bars and hints from the theme, the document's own

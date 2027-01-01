@@ -4,6 +4,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasProfilePicture.h"
+#include "UltraCanvasControlFrame.h"
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
@@ -595,8 +596,8 @@ void UltraCanvasProfilePicture::Render(IRenderContext* ctx, const Rect2Df& /*dir
     }
     if (editable_ && IsFocused()) {
         ctx->SetStrokePaint(style_.focusRing);
-        ctx->SetStrokeWidth(2.0);
-        ctx->DrawCircle(centre, radius - 1.0);
+        ctx->SetStrokeWidth(FocusLineWidth());
+        ctx->DrawCircle(centre, radius - FocusLineWidth() / 2.0);
     }
     if (editable_) {
         const double badge = std::max(14.0, r.width * style_.badgeScale);
@@ -845,9 +846,7 @@ void UltraCanvasProfilePictureCropper::Render(IRenderContext* ctx, const Rect2Df
     ctx->SetStrokeWidth(2.0);
     ctx->DrawCircle(Point2Dd(circle.x + r, circle.y + r), r);
     if (IsFocused()) {
-        ctx->SetStrokePaint(style_.focusRing);
-        ctx->SetStrokeWidth(2.0);
-        ctx->DrawRoundedRectangle(Rect2Dd(bounds.x + 1, bounds.y + 1, bounds.width - 2, bounds.height - 2), 9);
+        DrawFocusLine(ctx, Rect2Dd(bounds.x, bounds.y, bounds.width, bounds.height), style_.focusRing, ThemeRadius::Surface);
     }
     ctx->PopState();
 }

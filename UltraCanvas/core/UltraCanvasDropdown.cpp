@@ -3,6 +3,7 @@
 // Uses ListView popup for rendering dropdown items
 // The history is in the header (include/UltraCanvasDropdown.h).
 #include "UltraCanvasDropdown.h"
+#include "UltraCanvasControlFrame.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -148,14 +149,15 @@ namespace UltraCanvas {
     }
 
     int DropdownItemDelegate::GetRowHeight(const IListModel* model, int row) const {
-        return style ? static_cast<int>(style->itemHeight) : 24;
+        return style ? static_cast<int>(style->RowHeight()) : UltraCanvasTheme::Current().RowHeight();
     }
 
     void DropdownItemDelegate::RenderCheckbox(IRenderContext* ctx, bool checked, const Rect2Di& checkboxRect) const {
         if (!style) return;
 
         // Checkbox border
-        ctx->DrawFilledRectangle(checkboxRect, Colors::White, 1.0f, style->checkboxBorderColor);
+        const float corners = ThemeCorners(ThemeRadius::Mark, checkboxRect.width, checkboxRect.height);
+        ctx->DrawFilledRectangle(checkboxRect, Colors::White, 1.0f, style->checkboxBorderColor, corners);
 
         if (checked) {
             // Checked background
@@ -163,7 +165,8 @@ namespace UltraCanvas {
                 checkboxRect.x + 2, checkboxRect.y + 2,
                 checkboxRect.width - 4, checkboxRect.height - 4
             );
-            ctx->DrawFilledRectangle(innerRect, style->checkboxCheckedColor, 0.0f, Colors::Transparent);
+            ctx->DrawFilledRectangle(innerRect, style->checkboxCheckedColor, 0.0f, Colors::Transparent,
+                                     std::max(0.0f, corners - 2.0f));
 
             // Checkmark
             ctx->SetStrokePaint(style->checkmarkColor);
@@ -735,7 +738,8 @@ namespace UltraCanvas {
             maxTextWidth = std::max(maxTextWidth, textWidth);
         }
 
-        float dropdownWidth = maxTextWidth + style.paddingLeft + style.paddingRight;
+        const float frame = UltraCanvasListView::OpenedFrame(style.borderWidth);
+        float dropdownWidth = maxTextWidth + style.paddingLeft + style.paddingRight + frame;
         dropdownWidth = std::max(dropdownWidth, GetBounds().width);
         dropdownWidth = std::min(dropdownWidth, style.maxItemWidth);
 
@@ -745,7 +749,7 @@ namespace UltraCanvas {
             ? itemCount
             : std::min(itemCount, style.maxVisibleItems);
 
-        float dropdownHeight = visibleItems * style.itemHeight + style.borderWidth * 2;
+        float dropdownHeight = visibleItems * style.RowHeight() + frame;
 
         popupListView->SetElementSize(Size2Df(dropdownWidth, dropdownHeight));
     }
@@ -764,6 +768,7 @@ namespace UltraCanvas {
         float spaceBelow = windowHeight - (globalPos.y + buttonSize.height);
         float spaceAbove = globalPos.y;
 
+        const float oneRow = style.RowHeight() + UltraCanvasListView::OpenedFrame(style.borderWidth);
         float effectiveHeight = popupHeight;
         float listY;
 
@@ -775,11 +780,11 @@ namespace UltraCanvas {
             listY = globalPos.y - effectiveHeight;
         } else if (spaceBelow >= spaceAbove) {
             // More space below — clamp
-            effectiveHeight = std::max(spaceBelow, static_cast<float>(style.itemHeight) + 2);
+            effectiveHeight = std::max(spaceBelow, oneRow);
             listY = globalPos.y + buttonSize.height;
         } else {
             // More space above — clamp
-            effectiveHeight = std::max(spaceAbove, static_cast<float>(style.itemHeight) + 2);
+            effectiveHeight = std::max(spaceAbove, oneRow);
             listY = globalPos.y - effectiveHeight;
         }
 
@@ -862,7 +867,7 @@ namespace UltraCanvas {
 
         ListViewStyle lvStyle;
         lvStyle.backgroundColor = style.listBackgroundColor;
-        lvStyle.rowHeight = static_cast<int>(style.itemHeight);
+        lvStyle.rowHeight = static_cast<int>(style.RowHeight());
         lvStyle.showHeader = false;
         lvStyle.showGridLines = false;
         lvStyle.alternateRowColors = false;
@@ -871,7 +876,7 @@ namespace UltraCanvas {
         lvStyle.scrollbarStyle = style.scrollbarStyle;
 
         popupListView->SetStyle(lvStyle);
-        popupListView->SetBorders(static_cast<int>(style.borderWidth), style.listBorderColor);
+        popupListView->SetOpenedLook(style.borderWidth, style.listBorderColor);
     }
 
     // ===== GEOMETRY OVERRIDES =====
@@ -931,7 +936,6 @@ namespace UltraCanvas {
         // Determine button state colors
         Color bgColor = style.normalColor;
         Color textColor = style.normalTextColor;
-        Color borderColor = style.borderColor;
 
         if (IsDisabled()) {
             bgColor = style.disabledColor;
@@ -942,12 +946,14 @@ namespace UltraCanvas {
             bgColor = style.hoverColor;
         }
 
-        if (IsFocused() && !dropdownOpen) {
-            borderColor = style.focusBorderColor;
-        }
-
-        // Draw button background
-        ctx->DrawFilledRectangle(buttonRect, bgColor, style.borderWidth, borderColor);
+        ControlFrame frame;
+        frame.face = bgColor;
+        frame.border = style.borderColor;
+        frame.borderWidth = style.borderWidth;
+        frame.radius = style.cornerRadius;
+        frame.focused = IsFocused() && !dropdownOpen;
+        frame.focusColor = style.focusBorderColor;
+        DrawControlFrame(ctx, buttonRect, frame);
 
         // Get display text
         std::string displayText = GetDisplayText();
@@ -1013,13 +1019,6 @@ namespace UltraCanvas {
 
         // Draw dropdown arrow
         RenderDropdownArrow(buttonRect, textColor, ctx);
-
-        // Draw focus indicator
-        if (IsFocused() && !dropdownOpen) {
-            Rect2Di focusRect(buttonRect.x + 1, buttonRect.y + 1,
-                              buttonRect.width - 2, buttonRect.height - 2);
-            ctx->DrawFilledRectangle(focusRect, Colors::Transparent, 1.0, style.focusBorderColor);
-        }
     }
 
     void UltraCanvasDropdown::RenderDropdownArrow(const Rect2Di &buttonRect, const Color &color, IRenderContext *ctx) {

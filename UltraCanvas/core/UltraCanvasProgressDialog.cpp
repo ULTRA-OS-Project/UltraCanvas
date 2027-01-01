@@ -500,18 +500,18 @@ namespace UltraCanvas {
         // The source a plain chip, the destination the accent's.
         if (fromChip) {
             fromChip->SetBackgroundColor(roles.well);
-            fromChip->SetBorders(1.0f, roles.line, 5.0f);
+            fromChip->SetBorders(1.0f, roles.line, ThemeRadius::Control);
             fromChip->RequestRedraw();
         }
         if (toChip) {
             toChip->SetBackgroundColor(roles.accentSoft);
-            toChip->SetBorders(1.0f, roles.accentSoft, 5.0f);
+            toChip->SetBorders(1.0f, roles.accentSoft, ThemeRadius::Control);
             if (toChipText) toChipText->SetTextColor(roles.accent);
             toChip->RequestRedraw();
         }
         if (strip) {
             strip->SetBackgroundColor(roles.well);
-            strip->SetBorders(1.0f, roles.line, 8.0f);
+            strip->SetBorders(1.0f, roles.line, ThemeRadius::Surface);
             bool first = true;
             for (auto& cell : stripCells) {
                 if (!cell) continue;

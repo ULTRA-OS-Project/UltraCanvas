@@ -101,7 +101,7 @@ namespace UltraCanvas {
         float buttonWidth = 84.0f;
         float buttonHeight = 32.0f;
         float buttonAreaHeight = 56.0f;
-        float buttonCornerRadius = 7.0f;
+        float buttonCornerRadius = ThemeRadius::Control;   // or a number of pixels
 
         // Colors
         Color headingTextColor = Color(27, 31, 36);

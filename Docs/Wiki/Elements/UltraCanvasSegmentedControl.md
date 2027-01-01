@@ -163,7 +163,7 @@ Methods: `HasIcon`, `HasText`
 | `borderWidth` | `double borderWidth = 1.0f` |  |
 | `separatorColor` | `Color separatorColor = Color(200, 200, 200, 255)` |  |
 | `separatorWidth` | `double separatorWidth = 1.0f` |  |
-| `cornerRadius` | `double cornerRadius = 5.0f` | Layout |
+| `cornerRadius` | `double cornerRadius = ThemeRadius::Control` | Layout or a number of pixels |
 | `paddingHorizontal` | `int paddingHorizontal = 10` |  |
 | `paddingVertical` | `int paddingVertical = 6` |  |
 | `iconSpacing` | `int iconSpacing = 6` |  |

@@ -3,6 +3,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasChip.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasUtils.h"
 #include <algorithm>
@@ -343,9 +344,14 @@ namespace UltraCanvas {
         ComputeLayout(ctx);
         Rect2Df b = GetLocalBounds();
 
-        Color border = IsFocused() ? style.focusBorderColor : style.borderColor;
-        ctx->DrawFilledRectangle(b, style.backgroundColor, style.borderWidth,
-                                 border, style.cornerRadius);
+        ControlFrame frame;
+        frame.face = style.backgroundColor;
+        frame.border = style.borderColor;
+        frame.borderWidth = style.borderWidth;
+        frame.radius = style.cornerRadius;
+        frame.focused = IsFocused();
+        frame.focusColor = style.focusBorderColor;
+        DrawControlFrame(ctx, b, frame);
 
         const ChipStyle& cs = style.chipStyle;
         for (const auto& box : chipBoxes) {

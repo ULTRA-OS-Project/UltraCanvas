@@ -285,7 +285,7 @@ void UltraDesktopBluetoothPanel::Build(UltraCanvasWindow& window) {
     promptRow_->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     promptRow_->layoutItem.SetFlexShrink(0.0f);
     promptRow_->SetBackgroundColor(PanelColors().row);
-    promptRow_->SetBorders(0, Colors::Transparent, 6);
+    promptRow_->SetBorders(0, Colors::Transparent, ThemeRadius::Control);
     promptRow_->SetPadding(8, 10);
     promptText_ = CreateLabel("bt.promptText", 0, 0, kInnerWidth - 20, 32, "");
     promptText_->SetTextColor(PanelColors().text);

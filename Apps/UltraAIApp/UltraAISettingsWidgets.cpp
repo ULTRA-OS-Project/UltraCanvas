@@ -139,7 +139,6 @@ std::shared_ptr<UltraCanvasButton> MakeButton(const std::string& id,
                                               std::function<void()> onClick) {
     auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, width, 28, label);
     b->SetFontSize(kTextFontSize);
-    b->SetCornerRadius(4.0f);
     ApplyButtonLook(*b);
     FollowKitLook(b, [](UltraCanvasUIElement& e) {
         ApplyButtonLook(static_cast<UltraCanvasButton&>(e));

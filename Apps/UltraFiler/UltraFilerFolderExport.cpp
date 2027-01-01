@@ -568,7 +568,6 @@ void UltraFilerFolderExportWindow::Open(const std::string& folder, FolderExportK
     auto makeButton = [](const std::string& id, const std::string& label) {
         auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, 90, 28, label);
         b->SetFontSize(kFontSize);
-        b->SetCornerRadius(4.0f);
         b->SetColors(Look().button, Look().hover, Look().pressed, Look().panel);
         b->SetTextColors(Look().ink, Look().ink, Look().ink, Look().inkFaint);
         b->SetBorder(1.0f, Look().border);

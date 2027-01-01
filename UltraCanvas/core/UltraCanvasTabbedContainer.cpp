@@ -3,6 +3,7 @@
 // Author: UltraCanvas Framework
 #include "UltraCanvasTabbedContainer.h"
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasWindow.h"
 #include "UltraCanvasTooltipManager.h"
 #include "UltraLocalisation/UltraLocalisation.h"
@@ -688,11 +689,8 @@ namespace UltraCanvas {
             tabs[activeTabIndex]->visible) {
             const Rect2Di tab = GetTabBounds(activeTabIndex);
             if (tab.width > 4 && tab.height > 4) {
-                ctx->PushState();
-                ctx->SetStrokePaint(focusRingColor);
-                ctx->SetStrokeWidth(2.0f);
-                ctx->DrawRoundedRectangle(Rect2Dd(tab.x + 2.0, tab.y + 2.0, tab.width - 4.0, tab.height - 4.0), 3.0);
-                ctx->PopState();
+                DrawFocusLine(ctx, Rect2Dd(tab.x + 1.0, tab.y + 1.0, tab.width - 2.0, tab.height - 2.0), focusRingColor,
+                              ThemeRadius::Mark);
             }
         }
 
@@ -996,7 +994,7 @@ namespace UltraCanvas {
             if (newTabButtonShape == NewTabButtonShape::Circle) {
                 ctx->DrawFilledCircle(center, shape.width / 2.0f, bgColor, Colors::Transparent, 0.0f);
             } else {
-                float radius = std::min(newTabButtonCornerRadius, shape.width / 2.0f);
+                const float radius = ThemeCorners(newTabButtonCornerRadius, shape.width, shape.height);
                 ctx->DrawFilledRectangle(shape, bgColor, 0.0f, Colors::Transparent, radius);
             }
         }
@@ -2208,7 +2206,7 @@ namespace UltraCanvas {
         // Render tab background based on style
         switch (tabStyle) {
             case TabStyle::Rounded: {
-                if (tabCornerRadius > 0) {
+                if (ThemeCorners(tabCornerRadius) > 0) {
                     // Browser-style rounded tabs with custom path
                     ctx->ClearPath();
 
@@ -2227,7 +2225,7 @@ namespace UltraCanvas {
                     double h = static_cast<double>(tabBounds.height);
                     // Keep the corners circular: a radius larger than half the tab
                     // would make the two arcs of an edge overlap and invert the outline.
-                    double radius = std::min(static_cast<double>(tabCornerRadius),
+                    double radius = std::min(static_cast<double>(ThemeCorners(tabCornerRadius)),
                                              std::min(w, h) * 0.5);
 
                     // Every arc below is traversed with an increasing angle, because
@@ -2605,16 +2603,17 @@ namespace UltraCanvas {
 
         // Third argument is the border width, not the radius - pass the corner
         // radius in the slot that actually rounds the rectangle.
+        const float ghostRadius = ThemeCorners(tabCornerRadius, tabBounds.width, tabBounds.height);
         ctx->DrawFilledRectangle(Rect2Di(ghostX, ghostY, tabBounds.width, tabBounds.height),
-                    ghostBg, 0.0f, Colors::Transparent, tabCornerRadius);
+                    ghostBg, 0.0f, Colors::Transparent, ghostRadius);
 
         // Ghost border
         ctx->SetStrokePaint(dragGhostBorderColor);
         ctx->SetStrokeWidth(1.0f);
-        if (tabCornerRadius > 0) {
+        if (ghostRadius > 0) {
             ctx->DrawRoundedRectangle(
                     {ghostX, ghostY, tabBounds.width, tabBounds.height},
-                    tabCornerRadius
+                    ghostRadius
             );
         } else {
             ctx->DrawRectangle(Rect2Dd(ghostX, ghostY, tabBounds.width, tabBounds.height));

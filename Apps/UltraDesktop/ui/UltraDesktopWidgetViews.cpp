@@ -220,7 +220,7 @@ std::shared_ptr<UltraCanvasContainer> BuildWeatherDays(const std::string& id, co
         row->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
         row->layoutItem.SetFlexShrink(0.0f);
         row->SetBackgroundColor(i == 0 ? colors.rowHighlighted : colors.row);
-        row->SetBorders(0, Colors::Transparent, 6);
+        row->SetBorders(0, Colors::Transparent, ThemeRadius::Control);
         row->SetPadding(2, 8);
         auto name = TextLabel(rowId + ".name", ForecastDayName(day.date, today), nameWidth, 20, 10.0f, colors.text);
         name->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f);
@@ -329,7 +329,7 @@ void StyleWidgetInput(UltraCanvasTextInput& input) {
     style.textColor = colors.text;
     style.placeholderColor = colors.muted;
     style.caretColor = colors.text;
-    style.borderRadius = 6;
+    style.borderRadius = static_cast<int>(ThemeRadius::Control);
     style.paddingLeft = 8;
     input.SetStyle(style);
 }

@@ -180,7 +180,7 @@
   "Screens": "Skjermer",
   "Screens and layout": "Skjermer og oppsett",
   "Scrollbars": "Rullefelt",
-  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners shape the scrollbars' ends for now; buttons and fields keep theirs.": "Rullefelt som bare vises når det pekes, kommer frem når pekeren er over en visning og mens den ruller; System gjør som denne datamaskinen. Hjørnene former foreløpig endene på rullefeltene; knapper og felt beholder sine.",
+  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners are those of buttons, fields, lists and menus, and of the scrollbars' ends.": "Rullefelt som bare vises når det pekes, kommer frem når pekeren er over en visning og mens den ruller; System gjør som denne datamaskinen. Hjørnene gjelder for knapper, felt, lister og menyer og for endene på rullefeltene.",
   "Search first, then choose the place here": "Søk først, og velg deretter stedet her",
   "Searching...": "Søker...",
   "Second battery warning": "Andre batterivarsel",

@@ -418,7 +418,6 @@ void UltraCanvasStartPage::SetRecent(const std::string& heading, const std::vect
         auto button = CreateButton(GetIdentifier() + ".recent" + std::to_string(i), ContentLeft(), 0, ContentWidth(), kRow,
                                    (last.empty() ? entry : last) + "  \xE2\x80\x93  " + entry);
         button->SetBorder(1, Colors::Transparent);
-        button->SetCornerRadius(6);
         button->SetTextAlign(TextAlignment::Left);
         // A path too long for the button loses its middle, so the last part
         // and the drive or root stay readable; the tooltip has it whole.
@@ -595,7 +594,6 @@ std::shared_ptr<UltraCanvasButton> UltraCanvasStartPage::AddActionBeside(const s
     auto button = CreateButton(GetIdentifier() + ".beside" + std::to_string(next_++), static_cast<float>(ContentLeft()),
                                action.element->GetY(), 60.0f, action.element->GetHeight(), text);
     button->SetBorder(1, Colors::Transparent);
-    button->SetCornerRadius(6);
     Follow(button, ButtonVariant::Standard);
     button->onClick = std::move(onClick);
     AddChild(button);
@@ -663,7 +661,6 @@ std::shared_ptr<UltraCanvasButton> UltraCanvasStartPage::AddAction(const std::st
         button->SetStyle(style);
     }
     button->SetBorder(primary ? 0 : 1, Colors::Transparent);
-    button->SetCornerRadius(6);
     Follow(button, primary ? ButtonVariant::Primary : ButtonVariant::Standard);
     button->onClick = std::move(onClick);
     AddChild(button);
@@ -797,7 +794,6 @@ std::shared_ptr<UltraCanvasButton> UltraCanvasStartPage::AddButton(const std::st
     const int buttonWidth = width > 0 ? std::min(width, ContentWidth()) : ContentWidth();
     auto button = CreateButton(GetIdentifier() + ".button" + std::to_string(next_++), 0, 0, buttonWidth, kRow, text);
     button->SetBorder(1, Colors::Transparent);
-    button->SetCornerRadius(6);
     Follow(button, ButtonVariant::Standard);
     button->onClick = std::move(onClick);
     sections_[static_cast<size_t>(section_)].box->AddChild(button);

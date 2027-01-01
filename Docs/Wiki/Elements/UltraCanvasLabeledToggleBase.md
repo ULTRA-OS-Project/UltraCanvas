@@ -87,6 +87,7 @@ Hooks for a class that derives from this one.
 | `OnActivate` | `virtual void OnActivate() = 0` |  |
 | `GetBaseVisualStyle` | `virtual const LabeledToggleVisualStyle& GetBaseVisualStyle() const = 0` |  |
 | `DrawFocusRingShape` | `virtual void DrawFocusRingShape(IRenderContext* ctx)` | Default: rectangle around indicator. |
+| `GetIndicatorCornerRadius` | `virtual float GetIndicatorCornerRadius() const` | ... along these corners of it |
 
 ## Option types in this header
 
@@ -110,10 +111,10 @@ Hooks for a class that derives from this one.
 | `fontSize` | `float fontSize = 12.0f` |  |
 | `fontWeight` | `FontWeight fontWeight = FontWeight::Normal` |  |
 | `hasFocusRing` | `bool hasFocusRing = true` | Focus ring |
-| `focusRingColor` | `Color focusRingColor = Color(0, 120, 215, 128)` |  |
-| `focusRingWidth` | `float focusRingWidth = 2.0f` |  |
+| `focusRingColor` | `Color focusRingColor = Colors::Selection` |  |
+| `focusRingWidth` | `float focusRingWidth = 0.0f` | 0: the focus line's width in the theme (ThemeShape::focusWidth) |
 
-Methods: `FromTheme`
+Methods: `FocusRingWidth`, `FromTheme`
 
 ---
 

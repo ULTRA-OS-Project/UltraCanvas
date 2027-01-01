@@ -264,7 +264,7 @@ namespace {
         for (auto& c : bar.Children()) {
             if (auto b = std::dynamic_pointer_cast<UltraCanvasButton>(c)) {
                 ButtonStyle flat = b->GetStyle();
-                flat.cornerRadius = 6.0f;
+                flat.cornerRadius = ThemeRadius::Control;
                 flat.pressedColor = pressed;
                 b->SetStyle(flat);
             }
@@ -278,7 +278,7 @@ namespace {
         ButtonStyle flat = b.GetStyle();
         flat.normalColor = Colors::Transparent;
         flat.borderWidth = 0;
-        flat.cornerRadius = 6.0f;
+        flat.cornerRadius = ThemeRadius::Control;
         flat.hoverColor = LookColor(Color(0, 0, 0, 18), &ThemeRoles::hover);
         flat.pressedColor = UltraCanvasTheme::Current().roles.accent.WithAlpha(46);
         b.SetStyle(flat);
@@ -2929,7 +2929,7 @@ void UltraPaintWindow::RebuildLayerPanel() {
             st.hoverColor        = LookColor(Colors::ListRowHover, &ThemeRoles::hover);
             st.pressedColor      = LookColor(Colors::ListRowSelected, &ThemeRoles::accentSoft);
             st.borderWidth       = 0.0f;
-            st.cornerRadius      = 5.0f;
+            st.cornerRadius      = ThemeRadius::Control;
             btn->SetStyle(st);
             btn->onToggle = [this, i](bool) {
                 document->SetActiveLayerIndex(i);
