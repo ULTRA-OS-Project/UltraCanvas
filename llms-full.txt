@@ -6305,6 +6305,8 @@ when you do not need it, and `Docs/Dependencies.md` says which library each
 feature pulls in. If you would rather not build the framework at all, the SDK
 ([`UltraCanvasSDK.md`](UltraCanvasSDK.md)) is the framework already built for
 each of these platforms; the compiler and the libraries above are still needed.
+On Linux the SDK is for Ubuntu 22.04 alone (and what is built on it, such as
+Linux Mint 21): on any other release, Ubuntu 24.04 included, build the framework.
 
 ## Step 2 — Clone and build the whole tree once
 
@@ -7543,8 +7545,12 @@ glib, tinyxml2 and libvips through pkg-config:
 ## Compatibility
 
 An SDK is built on one platform leg and is for that platform and architecture
-only. The Linux SDK follows Ubuntu 22.04's library ABI; a newer distribution
-runs it, an older one may not. The Windows SDK's DLL expects the MSYS2 runtime
+only. The Linux SDK is for Ubuntu 22.04 and the distributions built on it
+(Linux Mint 21, Pop!_OS 22.04): it links that release's libraries by their
+versions - ICU 70, fmt 8, tinyxml2 9, dav1d 5, OpenLDAP 2.5. On another
+release, newer or older, an application most likely does not link or does not
+start; on Ubuntu 24.04 neither works. Build the framework from a clone there.
+UltraCanvasStart says so before it downloads the SDK. The Windows SDK's DLL expects the MSYS2 runtime
 DLLs it was built against (`libc++.dll`, cairo, pango, vips and the rest) on
 `PATH`, as any MSYS2-built program does. The macOS SDK's core is a shared
 `libUltraCanvas.dylib` too: the libraries it was built against are in `deps/lib`
@@ -138872,7 +138878,10 @@ steps:
 4. **Framework** - downloads the SDK package for your platform, verifies it
    against the published checksums and unpacks it. You can also point it at
    an archive you downloaded yourself, or choose to build the framework from
-   a clone of the source instead.
+   a clone of the source instead. The Linux SDK is for Ubuntu 22.04: on
+   another release, such as Ubuntu 24.04, the step says so and asks before it
+   downloads, because an application does not build with it there. Choose the
+   clone on such a system.
 5. **Project** - writes a new application: `CMakeLists.txt`, `main.cpp`,
    `CMakePresets.json`, a `README.md`, and the instruction file for your AI
    assistant.
@@ -138925,7 +138934,7 @@ framework build first.
 
 | Package | Built for |
 |---|---|
-| `UltraCanvas-SDK-Linux-<version>-x86_64.tar.xz`, `-arm64` | Linux, Ubuntu 22.04 library ABI and newer |
+| `UltraCanvas-SDK-Linux-<version>-x86_64.tar.xz`, `-arm64` | Ubuntu 22.04 and the distributions built on it (Linux Mint 21, Pop!_OS 22.04) |
 | `UltraCanvas-SDK-Windows-<version>-x86_64.zip`, `-arm64` | Windows with the MSYS2 CLANG64 / CLANGARM64 toolchain |
 | `UltraCanvas-SDK-MacOS-<version>-arm64.tar.gz`, `-x86_64` | macOS, Apple silicon and Intel |
 
