@@ -1,5 +1,6 @@
 // core/UltraCanvasVideoRecorderElement.cpp
 // Composite UI control wrapping UltraCanvasVideoRecorder: camera preview + REC controls
+// Version: 0.3.4 - the save dialog in the person's language, and a file type's pattern in it once
 // Version: 0.3.3 - the element's callbacks come on the UI thread, whichever thread the camera reports on
 // Version: 0.3.2 - the camera selector and its list in the person's language ("Default camera", "No camera found"),
 //                  the selector wider on a wide bar
@@ -8,7 +9,7 @@
 // Version: 0.2.0 - the preview can fill the element (previewFit) with rounded corners; "Starting camera…"
 //                  and "Camera off" in the person's language, centred; no bar with nothing in it
 // Version: 0.1.5
-// Last Modified: 2026-12-31
+// Last Modified: 2027-01-01
 // V0.1.5: the camera list opens anchored to the camera selector: above it when there
 //   is no room below (a recorder at the foot of a window), never over it.
 // V0.1.4: CloseCamera() now clears the last preview frame so the surface shows
@@ -130,11 +131,11 @@ void UltraCanvasVideoRecorderElement::ToggleRecording() {
 
 void UltraCanvasVideoRecorderElement::ShowSaveDialog() {
     FileDialogOptions opts;
-    opts.SetTitle("Record Video To...")
-        .AddFilter("MP4 video (*.mp4)", "mp4")
-        .AddFilter("Matroska (*.mkv)", "mkv")
-        .AddFilter("WebM (*.webm)", "webm")
-        .AddFilter("All files (*.*)", "*")
+    opts.SetTitle(Tr("Record Video To..."))
+        .AddFilter(TrF("{0} Video", "MP4"), "mp4")   // the dialog adds the pattern: "MP4 Video (*.mp4)"
+        .AddFilter(TrF("{0} Video", "Matroska"), "mkv")
+        .AddFilter(TrF("{0} Video", "WebM"), "webm")
+        .AddFilter(Tr("All files"), "*")
         .SetParentWindow(GetWindow());
 
     auto self = this;

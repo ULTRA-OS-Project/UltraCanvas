@@ -1,0 +1,16 @@
+{
+  "@language": "id",
+  "@translated-by": "machine draft 2027-01-01, reviewed by -",
+  "App registrations": "Pendaftaran aplikasi",
+  "Bluesky server": "Server Bluesky",
+  "Default servers": "Server default",
+  "from the X developer portal": "dari portal pengembang X",
+  "from your LinkedIn app": "dari aplikasi LinkedIn Anda",
+  "from {0}": "dari {0}",
+  "Mastodon instance": "Instans Mastodon",
+  "Own app registration: use the redirect http://127.0.0.1:17995/callback for Reddit, :17996 for X and :17997 for LinkedIn. A field left empty goes back to its standard value.": "Pendaftaran aplikasi sendiri: gunakan pengalihan http://127.0.0.1:17995/callback untuk Reddit, :17996 untuk X, dan :17997 untuk LinkedIn. Kolom yang dibiarkan kosong kembali ke nilai standarnya.",
+  "Reset to standard": "Kembalikan ke standar",
+  "Used for every account you add. They come set as standard - change them only to use a different server or your own app registration.": "Digunakan untuk setiap akun yang Anda tambahkan. Nilainya sudah diatur sebagai standar – ubah hanya untuk memakai server lain atau pendaftaran aplikasi Anda sendiri.",
+  "{0} client ID": "ID klien {0}",
+  "{0} client secret": "Rahasia klien {0}"
+}

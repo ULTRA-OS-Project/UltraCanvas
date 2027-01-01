@@ -1,0 +1,16 @@
+{
+  "@language": "ar",
+  "@translated-by": "machine draft 2027-01-01, reviewed by -",
+  "App registrations": "تسجيلات التطبيقات",
+  "Bluesky server": "خادم Bluesky",
+  "Default servers": "الخوادم الافتراضية",
+  "from the X developer portal": "من بوابة مطوّري X",
+  "from your LinkedIn app": "من تطبيقك على LinkedIn",
+  "from {0}": "من {0}",
+  "Mastodon instance": "خادم Mastodon",
+  "Own app registration: use the redirect http://127.0.0.1:17995/callback for Reddit, :17996 for X and :17997 for LinkedIn. A field left empty goes back to its standard value.": "تسجيل تطبيقك الخاص: استخدم عنوان إعادة التوجيه http://127.0.0.1:17995/callback لـ Reddit، والمنفذ 17996 لـ X، والمنفذ 17997 لـ LinkedIn. الحقل الذي يُترك فارغًا يعود إلى قيمته القياسية.",
+  "Reset to standard": "إعادة إلى القيم القياسية",
+  "Used for every account you add. They come set as standard - change them only to use a different server or your own app registration.": "تُستخدم لكل حساب تضيفه. القيم مضبوطة مسبقًا على الوضع القياسي، فلا تغيّرها إلا لاستخدام خادم آخر أو تسجيل تطبيقك الخاص.",
+  "{0} client ID": "معرّف العميل لـ {0}",
+  "{0} client secret": "سرّ العميل لـ {0}"
+}

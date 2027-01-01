@@ -1,0 +1,16 @@
+{
+  "@language": "fr",
+  "@translated-by": "machine draft 2027-01-01, reviewed by -",
+  "App registrations": "Enregistrements d'applications",
+  "Bluesky server": "Serveur Bluesky",
+  "Default servers": "Serveurs par défaut",
+  "from the X developer portal": "du portail des développeurs de X",
+  "from your LinkedIn app": "de votre application LinkedIn",
+  "from {0}": "de {0}",
+  "Mastodon instance": "Instance Mastodon",
+  "Own app registration: use the redirect http://127.0.0.1:17995/callback for Reddit, :17996 for X and :17997 for LinkedIn. A field left empty goes back to its standard value.": "Votre propre enregistrement d'application : utilisez la redirection http://127.0.0.1:17995/callback pour Reddit, :17996 pour X et :17997 pour LinkedIn. Un champ laissé vide reprend sa valeur standard.",
+  "Reset to standard": "Rétablir les valeurs standard",
+  "Used for every account you add. They come set as standard - change them only to use a different server or your own app registration.": "Utilisés pour chaque compte que vous ajoutez. Les valeurs standard sont déjà définies : ne les modifiez que pour utiliser un autre serveur ou votre propre enregistrement d'application.",
+  "{0} client ID": "ID client {0}",
+  "{0} client secret": "Secret client {0}"
+}

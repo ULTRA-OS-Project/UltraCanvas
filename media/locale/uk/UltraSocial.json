@@ -1,0 +1,16 @@
+{
+  "@language": "uk",
+  "@translated-by": "machine draft 2027-01-01, reviewed by -",
+  "App registrations": "Реєстрації застосунків",
+  "Bluesky server": "Сервер Bluesky",
+  "Default servers": "Типові сервери",
+  "from the X developer portal": "з порталу розробників X",
+  "from your LinkedIn app": "з вашого застосунку LinkedIn",
+  "from {0}": "з {0}",
+  "Mastodon instance": "Сервер Mastodon",
+  "Own app registration: use the redirect http://127.0.0.1:17995/callback for Reddit, :17996 for X and :17997 for LinkedIn. A field left empty goes back to its standard value.": "Власна реєстрація застосунку: укажіть адресу переспрямування http://127.0.0.1:17995/callback для Reddit, :17996 для X і :17997 для LinkedIn. Поле, залишене порожнім, повертається до стандартного значення.",
+  "Reset to standard": "Повернути стандартні значення",
+  "Used for every account you add. They come set as standard - change them only to use a different server or your own app registration.": "Використовується для кожного облікового запису, який ви додаєте. Стандартні значення вже задано – змінюйте їх, лише щоб використати інший сервер або власну реєстрацію застосунку.",
+  "{0} client ID": "ID клієнта {0}",
+  "{0} client secret": "Секрет клієнта {0}"
+}

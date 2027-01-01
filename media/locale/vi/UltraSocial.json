@@ -1,0 +1,16 @@
+{
+  "@language": "vi",
+  "@translated-by": "machine draft 2027-01-01, reviewed by -",
+  "App registrations": "Đăng ký ứng dụng",
+  "Bluesky server": "Máy chủ Bluesky",
+  "Default servers": "Máy chủ mặc định",
+  "from the X developer portal": "từ cổng thông tin nhà phát triển X",
+  "from your LinkedIn app": "từ ứng dụng LinkedIn của bạn",
+  "from {0}": "từ {0}",
+  "Mastodon instance": "Máy chủ Mastodon",
+  "Own app registration: use the redirect http://127.0.0.1:17995/callback for Reddit, :17996 for X and :17997 for LinkedIn. A field left empty goes back to its standard value.": "Đăng ký ứng dụng riêng: dùng địa chỉ chuyển hướng http://127.0.0.1:17995/callback cho Reddit, :17996 cho X và :17997 cho LinkedIn. Trường để trống sẽ trở về giá trị tiêu chuẩn.",
+  "Reset to standard": "Đặt lại về tiêu chuẩn",
+  "Used for every account you add. They come set as standard - change them only to use a different server or your own app registration.": "Được dùng cho mọi tài khoản bạn thêm. Các giá trị đã được đặt sẵn theo tiêu chuẩn – chỉ thay đổi khi muốn dùng máy chủ khác hoặc đăng ký ứng dụng của riêng bạn.",
+  "{0} client ID": "ID ứng dụng khách {0}",
+  "{0} client secret": "Mã bí mật ứng dụng khách {0}"
+}

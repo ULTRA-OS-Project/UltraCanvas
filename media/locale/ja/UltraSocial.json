@@ -1,0 +1,16 @@
+{
+  "@language": "ja",
+  "@translated-by": "machine draft 2027-01-01, reviewed by -",
+  "App registrations": "アプリの登録",
+  "Bluesky server": "Bluesky サーバー",
+  "Default servers": "既定のサーバー",
+  "from the X developer portal": "X の開発者ポータルで取得",
+  "from your LinkedIn app": "自分の LinkedIn アプリで取得",
+  "from {0}": "{0} で取得",
+  "Mastodon instance": "Mastodon インスタンス",
+  "Own app registration: use the redirect http://127.0.0.1:17995/callback for Reddit, :17996 for X and :17997 for LinkedIn. A field left empty goes back to its standard value.": "自分のアプリを登録する場合は、リダイレクト先に Reddit は http://127.0.0.1:17995/callback、X は :17996、LinkedIn は :17997 を使用します。空欄にした項目は標準の値に戻ります。",
+  "Reset to standard": "標準に戻す",
+  "Used for every account you add. They come set as standard - change them only to use a different server or your own app registration.": "追加するすべてのアカウントに使われます。最初から標準の値が設定されています。別のサーバーや自分で登録したアプリを使う場合だけ変更してください。",
+  "{0} client ID": "{0} クライアント ID",
+  "{0} client secret": "{0} クライアントシークレット"
+}

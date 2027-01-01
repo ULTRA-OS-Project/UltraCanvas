@@ -1,0 +1,16 @@
+{
+  "@language": "zh-Hans",
+  "@translated-by": "machine draft 2027-01-01, reviewed by -",
+  "App registrations": "应用注册",
+  "Bluesky server": "Bluesky 服务器",
+  "Default servers": "默认服务器",
+  "from the X developer portal": "从 X 开发者平台获取",
+  "from your LinkedIn app": "从您的 LinkedIn 应用获取",
+  "from {0}": "从 {0} 获取",
+  "Mastodon instance": "Mastodon 实例",
+  "Own app registration: use the redirect http://127.0.0.1:17995/callback for Reddit, :17996 for X and :17997 for LinkedIn. A field left empty goes back to its standard value.": "自行注册应用：重定向地址 Reddit 使用 http://127.0.0.1:17995/callback，X 使用 :17996，LinkedIn 使用 :17997。留空的字段会恢复为标准值。",
+  "Reset to standard": "恢复标准值",
+  "Used for every account you add. They come set as standard - change them only to use a different server or your own app registration.": "用于您添加的每个账户。这些值已预设为标准值，仅在使用其他服务器或自己注册的应用时才需要更改。",
+  "{0} client ID": "{0} 客户端 ID",
+  "{0} client secret": "{0} 客户端密钥"
+}

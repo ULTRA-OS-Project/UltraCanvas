@@ -1,10 +1,11 @@
 // Apps/UltraSocial/ui/UltraSocialSettingsDialog.cpp
+// Version: 0.4.0 - every text goes through Tr
 // Version: 0.3.0 - a dark look: the headings, the captions, the fields and
 //                  the hint box take their colours from the look in force,
 //                  and again when Theme is changed here
 // Version: 0.2.0 - Display > Theme: System, Light or Dark for UltraSocial alone
 // Version: 0.1.0 - sign-in settings set as standard, editable here
-// Last Modified: 2026-12-12
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialSettingsDialog.h"
 #include "UltraSocialTheme.h"
@@ -18,6 +19,7 @@
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasSpacer.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <memory>
 #include <string>
@@ -30,7 +32,7 @@ void SettingsDialog::Show(UltraCanvasWindowBase* parent,
                           const SignInSettings& current,
                           std::function<void(const SignInSettings&)> onSave) {
     DialogConfig config;
-    config.title      = "Settings";
+    config.title      = Tr("Settings");
     config.width      = 540;
     config.height     = 540;
     config.dialogType = DialogType::Custom;
@@ -47,8 +49,8 @@ void SettingsDialog::Show(UltraCanvasWindowBase* parent,
 
     dialog->AddChild(Theme::MakeWrapped(
         "stIntro",
-        "Used for every account you add. They come set as standard - change "
-        "them only to use a different server or your own app registration.",
+        Tr("Used for every account you add. They come set as standard - change "
+           "them only to use a different server or your own app registration."),
         Theme::kSizeBody, Theme::TextSecondary));
 
     auto form = CreateFormGrid("stForm", 8.0f, 8.0f);
@@ -72,26 +74,26 @@ void SettingsDialog::Show(UltraCanvasWindowBase* parent,
         return input;
     };
 
-    heading("stServers", "Default servers");
-    auto mastodon = field("stMastodon", "Mastodon instance", current.mastodonInstance,
+    heading("stServers", Tr("Default servers"));
+    auto mastodon = field("stMastodon", Tr("Mastodon instance"), current.mastodonInstance,
                           "mastodon.social", false);
-    auto bluesky  = field("stBluesky", "Bluesky server", current.blueskyServer,
+    auto bluesky  = field("stBluesky", Tr("Bluesky server"), current.blueskyServer,
                           "bsky.social", false);
 
-    heading("stApps", "App registrations");
-    auto reddit   = field("stReddit", "Reddit client ID", current.redditClientId,
-                          "from reddit.com/prefs/apps", false);
-    auto x        = field("stX", "X client ID", current.xClientId,
-                          "from the X developer portal", false);
-    auto linkedIn = field("stLinkedIn", "LinkedIn client ID", current.linkedInClientId,
-                          "from linkedin.com/developers", false);
-    auto linkedInSecret = field("stLinkedInSecret", "LinkedIn client secret",
+    heading("stApps", Tr("App registrations"));
+    auto reddit   = field("stReddit", TrF("{0} client ID", "Reddit"), current.redditClientId,
+                          TrF("from {0}", "reddit.com/prefs/apps"), false);
+    auto x        = field("stX", TrF("{0} client ID", "X"), current.xClientId,
+                          Tr("from the X developer portal"), false);
+    auto linkedIn = field("stLinkedIn", TrF("{0} client ID", "LinkedIn"), current.linkedInClientId,
+                          TrF("from {0}", "linkedin.com/developers"), false);
+    auto linkedInSecret = field("stLinkedInSecret", TrF("{0} client secret", "LinkedIn"),
                                 current.linkedInClientSecret,
-                                "from your LinkedIn app", true);
+                                Tr("from your LinkedIn app"), true);
 
     // UltraSocial's own look, whatever the desktop shows. The application's,
     // not one of the sign-in settings: it applies as it is chosen.
-    heading("stDisplay", "Display");
+    heading("stDisplay", Tr("Display"));
     auto look = CreateAppLookDropdown("stTheme", 0, 28);
     Theme::StyleDropdown(look);
     auto lookLabel = CreateFormCaption("stThemeLabel", AppLookCaption());
@@ -103,9 +105,9 @@ void SettingsDialog::Show(UltraCanvasWindowBase* parent,
     // Where the registrations come from, for anyone using their own.
     auto hint = Theme::MakeWrapped(
         "stHint",
-        "Own app registration: use the redirect http://127.0.0.1:17995/callback "
-        "for Reddit, :17996 for X and :17997 for LinkedIn. A field left empty "
-        "goes back to its standard value.",
+        Tr("Own app registration: use the redirect http://127.0.0.1:17995/callback "
+           "for Reddit, :17996 for X and :17997 for LinkedIn. A field left empty "
+           "goes back to its standard value."),
         Theme::kSizeSecondary, Theme::TextSecondary);
     auto hintBox = CreateContainer("stHintBox", 0, 0, 0, 0);
     Theme::Fill(hintBox, Theme::AccentSoft);
@@ -126,7 +128,7 @@ void SettingsDialog::Show(UltraCanvasWindowBase* parent,
                      .SetFlexGap(10)
                      .SetFlexAlignItems(CSSLayout::AlignItems::Center);
 
-    auto resetBtn = Theme::MakeButton("stReset", "Reset to standard", false, "", 0.0f, 28.0f);
+    auto resetBtn = Theme::MakeButton("stReset", Tr("Reset to standard"), false, "", 0.0f, 28.0f);
     resetBtn->onClick = [mastodon, bluesky, reddit, x, linkedIn, linkedInSecret]() {
         const SignInSettings standard = DefaultSignInSettings();
         mastodon->SetText(standard.mastodonInstance);
@@ -139,11 +141,11 @@ void SettingsDialog::Show(UltraCanvasWindowBase* parent,
     buttonRow->AddChild(resetBtn);
     buttonRow->AddStretchSpacer(1);
 
-    auto saveBtn = Theme::MakeButton("stSave", "Save", true, "", 80.0f, 28.0f);
+    auto saveBtn = Theme::MakeButton("stSave", Tr("Save"), true, "", 80.0f, 28.0f);
     saveBtn->onClick = [dlg]() { dlg->CloseDialog(DialogResult::OK); };
     buttonRow->AddChild(saveBtn);
 
-    auto cancelBtn = Theme::MakeButton("stCancel", "Cancel", false, "", 80.0f, 28.0f);
+    auto cancelBtn = Theme::MakeButton("stCancel", Tr("Cancel"), false, "", 80.0f, 28.0f);
     cancelBtn->onClick = [dlg]() { dlg->CloseDialog(DialogResult::Cancel); };
     buttonRow->AddChild(cancelBtn);
 

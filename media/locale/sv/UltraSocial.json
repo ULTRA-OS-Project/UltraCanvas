@@ -1,0 +1,16 @@
+{
+  "@language": "sv",
+  "@translated-by": "machine draft 2027-01-01, reviewed by -",
+  "App registrations": "Appregistreringar",
+  "Bluesky server": "Bluesky-server",
+  "Default servers": "Standardservrar",
+  "from the X developer portal": "från X utvecklarportal",
+  "from your LinkedIn app": "från din LinkedIn-app",
+  "from {0}": "från {0}",
+  "Mastodon instance": "Mastodon-instans",
+  "Own app registration: use the redirect http://127.0.0.1:17995/callback for Reddit, :17996 for X and :17997 for LinkedIn. A field left empty goes back to its standard value.": "Egen appregistrering: använd omdirigeringen http://127.0.0.1:17995/callback för Reddit, :17996 för X och :17997 för LinkedIn. Ett fält som lämnas tomt återgår till sitt standardvärde.",
+  "Reset to standard": "Återställ till standard",
+  "Used for every account you add. They come set as standard - change them only to use a different server or your own app registration.": "Används för varje konto du lägger till. Värdena är redan inställda som standard – ändra dem bara för att använda en annan server eller din egen appregistrering.",
+  "{0} client ID": "{0}-klient-ID",
+  "{0} client secret": "{0}-klienthemlighet"
+}

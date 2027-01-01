@@ -1,0 +1,16 @@
+{
+  "@language": "he",
+  "@translated-by": "machine draft 2027-01-01, reviewed by -",
+  "App registrations": "רישומי יישומים",
+  "Bluesky server": "שרת Bluesky",
+  "Default servers": "שרתי ברירת מחדל",
+  "from the X developer portal": "מפורטל המפתחים של X",
+  "from your LinkedIn app": "מיישום ה-LinkedIn שלך",
+  "from {0}": "מ-{0}",
+  "Mastodon instance": "שרת Mastodon",
+  "Own app registration: use the redirect http://127.0.0.1:17995/callback for Reddit, :17996 for X and :17997 for LinkedIn. A field left empty goes back to its standard value.": "רישום יישום משלך: יש להשתמש בכתובת ההפניה http://127.0.0.1:17995/callback עבור Reddit, יציאה 17996 עבור X ויציאה 17997 עבור LinkedIn. שדה שנשאר ריק חוזר לערך הרגיל שלו.",
+  "Reset to standard": "איפוס לערכים הרגילים",
+  "Used for every account you add. They come set as standard - change them only to use a different server or your own app registration.": "משמש לכל חשבון שמוסיפים. הערכים כבר מוגדרים כרגיל – יש לשנות אותם רק כדי להשתמש בשרת אחר או ברישום יישום משלך.",
+  "{0} client ID": "מזהה לקוח של {0}",
+  "{0} client secret": "סוד לקוח של {0}"
+}

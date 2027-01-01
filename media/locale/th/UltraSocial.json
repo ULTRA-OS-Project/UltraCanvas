@@ -1,0 +1,16 @@
+{
+  "@language": "th",
+  "@translated-by": "machine draft 2027-01-01, reviewed by -",
+  "App registrations": "การลงทะเบียนแอป",
+  "Bluesky server": "เซิร์ฟเวอร์ Bluesky",
+  "Default servers": "เซิร์ฟเวอร์เริ่มต้น",
+  "from the X developer portal": "จากพอร์ทัลนักพัฒนาของ X",
+  "from your LinkedIn app": "จากแอป LinkedIn ของคุณ",
+  "from {0}": "จาก {0}",
+  "Mastodon instance": "อินสแตนซ์ Mastodon",
+  "Own app registration: use the redirect http://127.0.0.1:17995/callback for Reddit, :17996 for X and :17997 for LinkedIn. A field left empty goes back to its standard value.": "การลงทะเบียนแอปของคุณเอง: ใช้ที่อยู่เปลี่ยนเส้นทาง http://127.0.0.1:17995/callback สำหรับ Reddit, :17996 สำหรับ X และ :17997 สำหรับ LinkedIn ช่องที่เว้นว่างไว้จะกลับไปใช้ค่ามาตรฐาน",
+  "Reset to standard": "รีเซ็ตเป็นค่ามาตรฐาน",
+  "Used for every account you add. They come set as standard - change them only to use a different server or your own app registration.": "ใช้กับทุกบัญชีที่คุณเพิ่ม โดยตั้งเป็นค่ามาตรฐานไว้แล้ว เปลี่ยนเฉพาะเมื่อต้องการใช้เซิร์ฟเวอร์อื่นหรือการลงทะเบียนแอปของคุณเอง",
+  "{0} client ID": "รหัสไคลเอ็นต์ {0}",
+  "{0} client secret": "ข้อมูลลับไคลเอ็นต์ {0}"
+}

@@ -1,0 +1,21 @@
+{
+  "@language": "en",
+  "@inherited": [
+    "Cancel",
+    "Display",
+    "Save",
+    "Settings"
+  ],
+  "App registrations": "App registrations",
+  "Bluesky server": "Bluesky server",
+  "Default servers": "Default servers",
+  "from the X developer portal": "from the X developer portal",
+  "from your LinkedIn app": "from your LinkedIn app",
+  "from {0}": "from {0}",
+  "Mastodon instance": "Mastodon instance",
+  "Own app registration: use the redirect http://127.0.0.1:17995/callback for Reddit, :17996 for X and :17997 for LinkedIn. A field left empty goes back to its standard value.": "Own app registration: use the redirect http://127.0.0.1:17995/callback for Reddit, :17996 for X and :17997 for LinkedIn. A field left empty goes back to its standard value.",
+  "Reset to standard": "Reset to standard",
+  "Used for every account you add. They come set as standard - change them only to use a different server or your own app registration.": "Used for every account you add. They come set as standard - change them only to use a different server or your own app registration.",
+  "{0} client ID": "{0} client ID",
+  "{0} client secret": "{0} client secret"
+}

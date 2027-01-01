@@ -1,0 +1,16 @@
+{
+  "@language": "el",
+  "@translated-by": "machine draft 2027-01-01, reviewed by -",
+  "App registrations": "Καταχωρίσεις εφαρμογών",
+  "Bluesky server": "Διακομιστής Bluesky",
+  "Default servers": "Προεπιλεγμένοι διακομιστές",
+  "from the X developer portal": "από την πύλη προγραμματιστών του X",
+  "from your LinkedIn app": "από την εφαρμογή σας στο LinkedIn",
+  "from {0}": "από το {0}",
+  "Mastodon instance": "Διακομιστής Mastodon",
+  "Own app registration: use the redirect http://127.0.0.1:17995/callback for Reddit, :17996 for X and :17997 for LinkedIn. A field left empty goes back to its standard value.": "Δική σας καταχώριση εφαρμογής: χρησιμοποιήστε την ανακατεύθυνση http://127.0.0.1:17995/callback για το Reddit, :17996 για το X και :17997 για το LinkedIn. Ένα πεδίο που μένει κενό επανέρχεται στην τυπική του τιμή.",
+  "Reset to standard": "Επαναφορά στις τυπικές τιμές",
+  "Used for every account you add. They come set as standard - change them only to use a different server or your own app registration.": "Χρησιμοποιούνται για κάθε λογαριασμό που προσθέτετε. Είναι ήδη ρυθμισμένα στις τυπικές τιμές – αλλάξτε τα μόνο για να χρησιμοποιήσετε άλλον διακομιστή ή δική σας καταχώριση εφαρμογής.",
+  "{0} client ID": "Αναγνωριστικό πελάτη {0}",
+  "{0} client secret": "Μυστικό πελάτη {0}"
+}

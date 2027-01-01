@@ -1,0 +1,16 @@
+{
+  "@language": "zh-Hant",
+  "@translated-by": "machine draft 2027-01-01, reviewed by -",
+  "App registrations": "應用程式註冊",
+  "Bluesky server": "Bluesky 伺服器",
+  "Default servers": "預設伺服器",
+  "from the X developer portal": "從 X 開發者平台取得",
+  "from your LinkedIn app": "從您的 LinkedIn 應用程式取得",
+  "from {0}": "從 {0} 取得",
+  "Mastodon instance": "Mastodon 站台",
+  "Own app registration: use the redirect http://127.0.0.1:17995/callback for Reddit, :17996 for X and :17997 for LinkedIn. A field left empty goes back to its standard value.": "自行註冊應用程式：重新導向位址 Reddit 使用 http://127.0.0.1:17995/callback，X 使用 :17996，LinkedIn 使用 :17997。留空的欄位會恢復為標準值。",
+  "Reset to standard": "恢復標準值",
+  "Used for every account you add. They come set as standard - change them only to use a different server or your own app registration.": "用於您新增的每個帳號。這些值已預設為標準值，僅在使用其他伺服器或自行註冊的應用程式時才需要變更。",
+  "{0} client ID": "{0} 用戶端 ID",
+  "{0} client secret": "{0} 用戶端密鑰"
+}

@@ -1,0 +1,16 @@
+{
+  "@language": "ko",
+  "@translated-by": "machine draft 2027-01-01, reviewed by -",
+  "App registrations": "앱 등록",
+  "Bluesky server": "Bluesky 서버",
+  "Default servers": "기본 서버",
+  "from the X developer portal": "X 개발자 포털에서 확인",
+  "from your LinkedIn app": "내 LinkedIn 앱에서 확인",
+  "from {0}": "{0}에서 확인",
+  "Mastodon instance": "Mastodon 인스턴스",
+  "Own app registration: use the redirect http://127.0.0.1:17995/callback for Reddit, :17996 for X and :17997 for LinkedIn. A field left empty goes back to its standard value.": "직접 등록한 앱: 리디렉션 주소로 Reddit은 http://127.0.0.1:17995/callback, X는 :17996, LinkedIn은 :17997을 사용하세요. 비워 둔 항목은 표준값으로 돌아갑니다.",
+  "Reset to standard": "표준값으로 재설정",
+  "Used for every account you add. They come set as standard - change them only to use a different server or your own app registration.": "추가하는 모든 계정에 사용됩니다. 처음부터 표준값으로 설정되어 있으므로 다른 서버나 직접 등록한 앱을 사용할 때만 변경하세요.",
+  "{0} client ID": "{0} 클라이언트 ID",
+  "{0} client secret": "{0} 클라이언트 비밀 키"
+}

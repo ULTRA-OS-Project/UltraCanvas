@@ -1,4 +1,5 @@
 // Apps/UltraAIApp/UltraAIEndpoints.cpp
+// Version: 0.1.4 - why the model list did not come, in the person's language
 // Version: 0.1.3 - CapabilityTitle
 // Version: 0.1.2 - a colibri endpoint starts colibri when Services > Colibri allows it
 // Version: 0.1.1 - the config folder comes from the framework's settings root
@@ -269,12 +270,14 @@ UltraAI::TextLLMConfig ToTextLLMConfig(const Endpoint& e) {
 
 ModelInfoFetch FetchModelInfo(const std::string& baseUrl,
                               const std::string& apiKey, int timeoutMs) {
+    using UltraCanvas::Tr;
+    using UltraCanvas::TrF;
     ModelInfoFetch out;
 
     std::string base = baseUrl;
     while (!base.empty() && base.back() == '/') base.pop_back();
     if (base.empty()) {
-        out.error = "Set a Base URL first (e.g. https://ai.ultraos.eu).";
+        out.error = Tr("Set a Base URL first (e.g. https://ai.ultraos.eu).");
         return out;
     }
 
@@ -292,25 +295,25 @@ ModelInfoFetch FetchModelInfo(const std::string& baseUrl,
     // real transport failure (DNS, TLS, timeout) is anything else.
     if (!result && result.code != UltraNetResultCode::HttpError) {
         out.error = result.message.empty()
-            ? "Could not reach " + req.url : result.message;
+            ? TrF("Could not reach {0}.", req.url) : result.message;
         return out;
     }
     if (resp.statusCode >= 400) {
         const bool auth = resp.statusCode == 401 || resp.statusCode == 403;
-        out.error = "Server returned HTTP " + std::to_string(resp.statusCode) +
-                    (auth ? " — check the API key." : ".");
+        out.error = auth ? TrF("The server answered with HTTP {0} — check the API key.", resp.statusCode)
+                         : TrF("The server answered with HTTP {0}.", resp.statusCode);
         return out;
     }
 
     UltraCanvas::JSONParseResult pr;
     JSONValue root = JSON::Parse(resp.GetBodyAsString(), &pr);
     if (!pr.success) {
-        out.error = "Could not parse the server response.";
+        out.error = Tr("Could not read the server's answer.");
         return out;
     }
     const JSONValue& data = root.Get("data");
     if (!data.IsArray()) {
-        out.error = "Unexpected response (no \"data\" array).";
+        out.error = Tr("The server's answer holds no list of models.");
         return out;
     }
 

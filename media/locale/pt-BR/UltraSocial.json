@@ -1,0 +1,11 @@
+{
+  "@language": "pt-BR",
+  "@translated-by": "machine draft 2027-01-01, reviewed by -",
+  "App registrations": "Registros de aplicativos",
+  "Default servers": "Servidores padrão",
+  "from the X developer portal": "do portal de desenvolvedores do X",
+  "from your LinkedIn app": "do seu aplicativo do LinkedIn",
+  "Own app registration: use the redirect http://127.0.0.1:17995/callback for Reddit, :17996 for X and :17997 for LinkedIn. A field left empty goes back to its standard value.": "Registro de aplicativo próprio: use o redirecionamento http://127.0.0.1:17995/callback para o Reddit, :17996 para o X e :17997 para o LinkedIn. Um campo deixado vazio volta ao seu valor padrão.",
+  "Reset to standard": "Restaurar valores padrão",
+  "Used for every account you add. They come set as standard - change them only to use a different server or your own app registration.": "Usados para cada conta que você adicionar. Os valores já vêm definidos como padrão: altere-os apenas para usar outro servidor ou o seu próprio registro de aplicativo."
+}

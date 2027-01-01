@@ -1,0 +1,16 @@
+{
+  "@language": "fi",
+  "@translated-by": "machine draft 2027-01-01, reviewed by -",
+  "App registrations": "Sovellusrekisteröinnit",
+  "Bluesky server": "Bluesky-palvelin",
+  "Default servers": "Oletuspalvelimet",
+  "from the X developer portal": "X:n kehittäjäportaalista",
+  "from your LinkedIn app": "LinkedIn-sovelluksestasi",
+  "from {0}": "osoitteesta {0}",
+  "Mastodon instance": "Mastodon-instanssi",
+  "Own app registration: use the redirect http://127.0.0.1:17995/callback for Reddit, :17996 for X and :17997 for LinkedIn. A field left empty goes back to its standard value.": "Oma sovellusrekisteröinti: käytä uudelleenohjausosoitetta http://127.0.0.1:17995/callback Redditille, :17996 X:lle ja :17997 LinkedInille. Tyhjäksi jätetty kenttä palaa vakioarvoonsa.",
+  "Reset to standard": "Palauta vakioarvot",
+  "Used for every account you add. They come set as standard - change them only to use a different server or your own app registration.": "Käytetään jokaisessa lisäämässäsi tilissä. Arvot on valmiiksi asetettu vakioiksi – muuta niitä vain, jos haluat käyttää toista palvelinta tai omaa sovellusrekisteröintiäsi.",
+  "{0} client ID": "{0}-asiakastunnus",
+  "{0} client secret": "{0}-asiakassalaisuus"
+}

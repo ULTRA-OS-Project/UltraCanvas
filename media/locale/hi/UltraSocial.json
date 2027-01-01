@@ -1,0 +1,16 @@
+{
+  "@language": "hi",
+  "@translated-by": "machine draft 2027-01-01, reviewed by -",
+  "App registrations": "ऐप पंजीकरण",
+  "Bluesky server": "Bluesky सर्वर",
+  "Default servers": "डिफ़ॉल्ट सर्वर",
+  "from the X developer portal": "X डेवलपर पोर्टल से",
+  "from your LinkedIn app": "आपके LinkedIn ऐप से",
+  "from {0}": "{0} से",
+  "Mastodon instance": "Mastodon इंस्टेंस",
+  "Own app registration: use the redirect http://127.0.0.1:17995/callback for Reddit, :17996 for X and :17997 for LinkedIn. A field left empty goes back to its standard value.": "अपना ऐप पंजीकरण: Reddit के लिए रीडायरेक्ट http://127.0.0.1:17995/callback, X के लिए :17996 और LinkedIn के लिए :17997 का उपयोग करें। खाली छोड़ा गया फ़ील्ड अपने मानक मान पर लौट आता है।",
+  "Reset to standard": "मानक पर रीसेट करें",
+  "Used for every account you add. They come set as standard - change them only to use a different server or your own app registration.": "आपके जोड़े हर खाते के लिए उपयोग होता है। ये पहले से मानक रूप में सेट हैं – इन्हें तभी बदलें जब आप कोई दूसरा सर्वर या अपना ऐप पंजीकरण उपयोग करना चाहें।",
+  "{0} client ID": "{0} क्लाइंट ID",
+  "{0} client secret": "{0} क्लाइंट सीक्रेट"
+}
