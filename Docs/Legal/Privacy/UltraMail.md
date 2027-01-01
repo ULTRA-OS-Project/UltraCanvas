@@ -113,8 +113,16 @@ first start of a later one.
 Only you, and anyone who has access to your user account on the computer or to
 a backup of the whole data folder; with a Primary Password, only someone who
 also knows it. UltraMail does not upload, synchronise or copy the data folder
-anywhere. Deleting an account in UltraMail deletes its messages and
-credentials; deleting the data folder removes everything UltraMail knows.
+anywhere.
+
+Deleting an account in UltraMail deletes everything it keeps for that account
+on your computer: its messages, its drafts and the messages waiting in its
+outbox, its settings, and its credentials - the password, the sign-in tokens
+and the S/MIME certificate with its private key. Anything that cannot be
+deleted at that moment, because the vault is locked or mail is being fetched,
+is deleted the next time UltraMail starts or the vault is opened. The address
+book is shared by all your accounts and stays. Mail on your provider's server
+is not affected. Deleting the data folder removes everything UltraMail knows.
 
 ### 3.3 Our role
 

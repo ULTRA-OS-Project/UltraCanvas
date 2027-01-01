@@ -7,6 +7,7 @@
 // on the server (ServerCopies): it is there on every device until the message
 // has gone out, and is deleted from Drafts once it has - when a copy goes to
 // the Sent folder instead (unless the server files sent mail itself).
+// Version: 0.13.0 - RemoveAccount; a message that is gone when its turn comes is not sent
 // Version: 0.12.0 - signed and encrypted mail (schema 5): made once at the send, and
 //                  that is what goes to Drafts, out and to Sent - never the plain text
 // Version: 0.11.0 - Open takes the key outbox.db is encrypted with
@@ -127,6 +128,13 @@ public:
     // (without their attachments: they are never sent).
     UltraDbResult ListWithdrawn(std::vector<OutboxItem>& out) const;
     UltraDbResult Remove(int64_t id);
+    // Every message of an account that is removed from UltraMail, waiting or
+    // withdrawn. Its copies on the server stay. Safe while a pass is running:
+    // it sends none of them that it has not begun, and no later message gets
+    // the id of one of them.
+    UltraDbResult RemoveAccount(const std::string& accountId);
+    // Still to be sent: not sent, withdrawn or removed meanwhile.
+    bool IsWaiting(int64_t id) const;
     UltraDbResult MarkFailed(int64_t id, const std::string& error);
     // Gives a message queued before migration 3 its Message-ID.
     UltraDbResult SetMessageId(int64_t id, const std::string& messageId);
@@ -135,6 +143,7 @@ public:
     // It will not be sent; the row stays until its Drafts copy is deleted.
     UltraDbResult MarkWithdrawn(int64_t id);
     UltraDbResult PendingCount(int& out) const;     // waiting to be sent
+    UltraDbResult PendingCount(const std::string& accountId, int& out) const;
     UltraDbResult WithdrawnCount(int& out) const;   // copies still to delete
 
     // A message being corrected in a compose window (the outbox window's
@@ -151,7 +160,11 @@ private:
     UltraDbResult Count(int& out, bool withdrawn) const;
     std::string connection_;
     // Behind a pointer so the store stays movable.
-    struct Held { std::mutex mutex; std::set<int64_t> ids; };
+    struct Held {
+        std::mutex        mutex;
+        std::set<int64_t> ids;
+        int64_t           lastRemoved = 0;   // the highest id RemoveAccount may have freed
+    };
     std::shared_ptr<Held> held_ = std::make_shared<Held>();
 };
 

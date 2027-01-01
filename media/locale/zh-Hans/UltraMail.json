@@ -447,6 +447,7 @@
   "Its copy in {0} is deleted too.": "其在 {0} 中的副本也会被删除。",
   "Its drafts kept on this computer are deleted as well.": "此账户保存在此计算机上的草稿也会被删除。",
   "Its list shows only the messages the filter lets through. Keep the filter, or show all of them again?": "其列表只显示筛选条件允许的邮件。保留筛选，还是重新显示全部邮件？",
+  "Its messages waiting in the outbox are deleted as well and will not be sent.": "此账户在发件箱中等待发送的邮件也会被删除，不会发送。",
   "its terms (\"{0}\")": "其条件（“{0}”）",
   "Junk and suspicious mail never load pictures by themselves; \"Show images\" above it still can, for that one message.": "垃圾邮件和可疑邮件绝不会自动加载图片；其上方的“显示图片”仍可对该封邮件加载。",
   "Keep filter": "保留筛选",

@@ -1,5 +1,6 @@
 // Apps/UltraMail/engine/UltraMailSecureKeys.cpp
 // See UltraMailSecureKeys.h.
+// Version: 0.2.0 - RemoveAccountSecrets
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailSecureKeys.h"
@@ -32,6 +33,15 @@ bool RemoveSmimeIdentity(CredentialVault& vault, const std::string& accountId) {
     const bool cert = vault.Remove(CertEntry(accountId));
     const bool key = vault.Remove(KeyEntry(accountId));
     return cert || key;
+}
+
+bool RemoveAccountSecrets(CredentialVault& vault, const std::string& accountId) {
+    if (accountId.empty() || !vault.IsUnlocked()) return false;
+    vault.Remove(accountId);
+    vault.RemoveOAuthTokens(accountId);
+    RemoveSmimeIdentity(vault, accountId);
+    return !vault.Has(accountId) && !vault.HasOAuthTokens(accountId) && !vault.Has(CertEntry(accountId))
+           && !vault.Has(KeyEntry(accountId));
 }
 
 } // namespace UltraMail

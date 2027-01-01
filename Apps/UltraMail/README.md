@@ -158,7 +158,15 @@ Apps/UltraMail/
     UltraMailOpenPgp.cpp            OpenPGP on GPGME (ULTRAMAIL_HAVE_OPENPGP);
                                     stubs where the library is not found
     UltraMailSecureKeys.{h,cpp}   the account's S/MIME identity in the vault
-                                  (<account>.smime.cert / .smime.key)
+                                  (<account>.smime.cert / .smime.key);
+                                  RemoveAccountSecrets
+    UltraMailAccountRemoval.{h,cpp}  deleting an account: RemoveAccountData takes
+                                  everything kept for it out of the three
+                                  databases, the vault and the message files;
+                                  FinishAccountRemovals deletes at the next
+                                  start what could not go then. A store that
+                                  keeps something per account belongs in
+                                  AccountHoldings
     UltraMailOAuth.{h,cpp}        OAuth2 sign-in (Gmail, Outlook, Yahoo): provider
                                   table, the sign-in service, app registration
                                   (env / oauth.ini), sign-in +

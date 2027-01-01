@@ -3,6 +3,7 @@
 // the main window, and wires the start page, the account bar, the mail view
 // (inbox table + message details) and the account-setup wizard together.
 // Texter-style app-composition class.
+// Version: 0.21.0 - VaultOpened: what removed accounts left behind goes before mail is checked
 // Version: 0.20.0 - RunMailboxAction and RunMessagesAction take the whole failure sentence
 // Version: 0.19.0 - AskFolderDownload: once an account just added is connected, whether its other
 //                  folders are downloaded in the background too (ContinueFolders);
@@ -91,6 +92,7 @@
 #include "UltraMailSenderIconCache.h"
 #include "UltraMailSenderTrust.h"
 #include "UltraMailOutbox.h"
+#include "UltraMailAccountRemoval.h"
 #include "UltraMailDraftStore.h"
 #include "UltraMailSyncScheduler.h"
 #include "UltraMailFeedPublisher.h"
@@ -382,6 +384,10 @@ private:
     // Add an in-memory demo cloud account with a few files (demo only).
     void SeedDemoCloud();
     void MigrateCloudSecrets();
+    // What waited for the vault to open: MigrateCloudSecrets, and what the
+    // accounts removed before left behind (UltraMailAccountRemoval.h).
+    void VaultOpened();
+    AccountHoldings Holdings();   // where an account's data is kept
 
     // Open a compose window for the given draft (new / reply / forward). Every
     // window has its own ComposeView, so several can be open at once; the

@@ -457,6 +457,7 @@
   "Its copy in {0} is deleted too.": "Myös sen kopio kansiossa {0} poistetaan.",
   "Its drafts kept on this computer are deleted as well.": "Myös sen tälle tietokoneelle tallennetut luonnokset poistetaan.",
   "Its list shows only the messages the filter lets through. Keep the filter, or show all of them again?": "Sen luettelo näyttää vain viestit, jotka suodatin päästää läpi. Säilytetäänkö suodatin vai näytetäänkö taas kaikki?",
+  "Its messages waiting in the outbox are deleted as well and will not be sent.": "Myös sen lähtevissä odottavat viestit poistetaan, eikä niitä lähetetä.",
   "its terms (\"{0}\")": "sen ehdot (”{0}”)",
   "Junk and suspicious mail never load pictures by themselves; \"Show images\" above it still can, for that one message.": "Roska- ja epäilyttävä posti ei koskaan lataa kuvia itsestään; sen yläpuolella oleva ”Näytä kuvat” voi silti tehdä sen kyseiselle viestille.",
   "Keep filter": "Säilytä suodatin",

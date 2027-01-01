@@ -3,6 +3,8 @@
 // UltraDatabase module (a SQLite connection). Message bodies live as .eml
 // files on disk; this class owns the fast, queryable metadata — including the
 // "needs answer" state and the per-account rollups behind the account bar.
+// Version: 0.17.0 - schema 15: the removed accounts, until nothing of them is left
+//                   (ListRemovedAccounts, ForgetRemovedAccount)
 // Version: 0.16.0 - schema 14: which folders are downloaded unopened (SetAccountFolderDownload)
 // Version: 0.15.2 - MessageSecurity::SameVerdict, for a list that shows a verdict and has to
 //                   see that it changed
@@ -123,7 +125,13 @@ public:
     // Which of the account's folders are downloaded without being opened.
     // Succeeds without effect for an unknown account id.
     UltraDbResult SetAccountFolderDownload(const std::string& accountId, FolderDownload choice);
+    // The account with its folders, messages and verdicts - and remembers it as
+    // removed (UltraMailAccountRemoval.h). Adding it again forgets that.
     UltraDbResult RemoveAccount(const std::string& accountId);
+    // The accounts removed, and not added again since, of which something may
+    // still be on this computer.
+    UltraDbResult ListRemovedAccounts(std::vector<std::string>& out) const;
+    UltraDbResult ForgetRemovedAccount(const std::string& accountId);
 
     // ---- Folders -----------------------------------------------------------
     // Insert a folder, or update its role, selectable flag and separator. An

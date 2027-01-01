@@ -1,4 +1,7 @@
 // Apps/UltraMail/ui/UltraMailApp.cpp
+// Version: 0.18.0 - a removed account takes its outbox messages and its S/MIME identity with
+//                  it, and what could not go at once goes at the next start
+//                  (UltraMailAccountRemoval.h)
 // Version: 0.17.0 - every text goes through Tr; a failed check says why in the reader's language
 //                  (ReasonOf), with the network's own words under the connection details
 // Version: 0.16.0 - an account just added asks, once it is connected, whether all its folders
@@ -537,7 +540,7 @@ void UltraMailApp::FinishStartup() {
     // device key for a caller that did not open it first. A vault with a
     // Primary Password nobody typed stays locked until an action asks.
     step.emplace("Unlock the credential vault with the device key", 0);
-    if (vault_.TryAutoUnlock()) MigrateCloudSecrets();
+    if (vault_.TryAutoUnlock()) VaultOpened();
     step.reset();
     Trace::Line("vault " + std::string(vault_.IsUnlocked() ? "unlocked" : "locked") +
                 "; IMAP plug-in " + (ImapPlugin() ? "loaded" : "missing") +
@@ -4522,6 +4525,16 @@ void UltraMailApp::EditFromOutbox(int64_t id) {
     RefreshOutbox();
 }
 
+AccountHoldings UltraMailApp::Holdings() { return { store_, drafts_, outbox_, vault_, mailDir_ }; }
+
+void UltraMailApp::VaultOpened() {
+    MigrateCloudSecrets();
+    // No mail check has run yet that could write something back: each needs
+    // the vault.
+    for (const std::string& left : FinishAccountRemovals(Holdings()))
+        Trace::Line("Of a removed account there is still: " + left);
+}
+
 // Earlier releases kept the cloud account secrets in obfuscated files under
 // <data dir>/cloud-vault (UltraCloud's old FileSecretStore). They belong in
 // the mail vault; carry them across once it is open and drop the files.
@@ -4960,7 +4973,7 @@ void UltraMailApp::EnsureVaultUnlocked(std::function<void()> onUnlocked,
     // also creates a fresh vault on first run. A vault with a Primary Password
     // (no device key) falls through to the dialog below.
     if (errorText.empty() && vault_.TryAutoUnlock()) {
-        MigrateCloudSecrets();
+        VaultOpened();
         if (onUnlocked) onUnlocked();
         return;
     }
@@ -4978,7 +4991,7 @@ void UltraMailApp::EnsureVaultUnlocked(std::function<void()> onUnlocked,
                     // still beside the vault is a stale one (a change that was
                     // interrupted), and goes.
                     if (!vault_.NeedsPassphrase()) vault_.ForgetDeviceKey();
-                    MigrateCloudSecrets();
+                    VaultOpened();
                     if (onUnlocked) onUnlocked();
                     return;
                 case VaultStatus::WrongPassphrase:
@@ -5177,14 +5190,17 @@ void UltraMailApp::HandleDeleteAccount(const std::string& accountId) {
     if (email.empty()) return;   // already gone / unknown id
 
     UltraCanvas::UltraCanvasWindowBase* parent = window_ ? window_.get() : nullptr;
-    int kept = 0;
+    int kept = 0, waiting = 0;
     drafts_.Count(accountId, kept);
+    outbox_.PendingCount(accountId, waiting);
     UltraCanvasAlert::Confirm(
         TrF("Remove {0}?", email) + "\n\n"
         + Tr("This deletes the mail downloaded to this "
              "computer for the account. Mail on the server is not affected.")
         // Nowhere else, unlike the mail: said before it is gone.
-        + (kept > 0 ? "\n\n" + Tr("Its drafts kept on this computer are deleted as well.") : std::string()),
+        + (kept > 0 ? "\n\n" + Tr("Its drafts kept on this computer are deleted as well.") : std::string())
+        + (waiting > 0 ? "\n\n" + Tr("Its messages waiting in the outbox are deleted as well and will not be sent.")
+                       : std::string()),
         Tr("Remove account"),
         [this, accountId, email, parent](bool confirmed) {
             if (!confirmed) return;
@@ -5192,31 +5208,29 @@ void UltraMailApp::HandleDeleteAccount(const std::string& accountId) {
             // Stop future background syncs for the account first. An in-flight
             // sync worker (syncsInFlight_) still holds valid workerStore_/mailDir_
             // references; at worst it re-inserts a few rows after this, which
-            // the next removal (or a restart) clears — acceptable here.
+            // the next start deletes (VaultOpened) — acceptable here.
             scheduler_.Remove(accountId);
             StopHistory(accountId);
             offline_.Reached(accountId);   // and its held-back network failure
             connection_.erase(accountId);
 
-            // Forget the stored password / OAuth tokens. Best-effort: these are
-            // no-ops when the vault is locked, and the leftover encrypted
-            // entries are harmless (overwritten if the address is re-added).
-            vault_.Remove(accountId);
-            vault_.RemoveOAuthTokens(accountId);
-
-            // Delete the messages, folders and account row in one transaction.
-            if (UltraDbResult rm = store_.RemoveAccount(accountId); !rm) {
-                AlertError(parent, Tr("The account could not be removed."), DetailLine(rm));
+            // Its mail, drafts, outbox messages, message files and everything
+            // the vault holds for it. What cannot go now (a locked vault)
+            // goes the next time the vault opens.
+            const AccountRemoval removal = RemoveAccountData(Holdings(), accountId);
+            if (!removal.result) {
+                AlertError(parent, Tr("The account could not be removed."), DetailLine(removal.result));
                 return;
             }
+            for (const std::string& left : removal.left)
+                Trace::Line("Of the removed account " + accountId + " there is still: " + left);
 
-            // ... and its unsent drafts.
-            if (UltraDbResult rm = drafts_.RemoveAccount(accountId); !rm)
-                Trace::Line("The drafts of " + accountId + " could not be deleted: " + DetailLine(rm));
+            // Nothing waits any more: the automatic retries end.
+            if (OutboxPending() - outbox_.HeldCount() <= 0 && OutboxWithdrawn() == 0) outboxRetry_.Succeeded();
+            RefreshOutbox();
 
-            // Delete the downloaded mail bodies (mailDir_/<accountId>/…).
-            std::error_code ec;
-            std::filesystem::remove_all(PathFromUtf8(mailDir_) / PathFromUtf8(accountId), ec);
+            // Its place in the account bar: the id is made from the address.
+            if (std::erase(prefs_.accountOrder, accountId) > 0) prefs_.Save(prefsPath_);
 
             // Drop the selection; Refresh() re-selects the first account left.
             if (selectedAccount_ == accountId) selectedAccount_.clear();

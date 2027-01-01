@@ -123,8 +123,17 @@ nichts auf dem Rechner ohne dieses. Ein Datenordner aus einer Version vor
 Nur Sie und jeder, der Zugriff auf Ihr Benutzerkonto auf dem Rechner oder auf
 eine Sicherung des gesamten Datenordners hat; mit einem Hauptpasswort nur,
 wer auch dieses kennt. UltraMail lädt den Datenordner nirgendwohin hoch,
-synchronisiert oder kopiert ihn nicht. Das Entfernen eines Kontos in UltraMail
-löscht dessen Nachrichten und Zugangsdaten; das Löschen des Datenordners
+synchronisiert oder kopiert ihn nicht.
+
+Das Entfernen eines Kontos in UltraMail löscht alles, was UltraMail für dieses
+Konto auf Ihrem Rechner aufbewahrt: seine Nachrichten, seine Entwürfe und die
+im Postausgang wartenden Nachrichten, seine Einstellungen und seine
+Zugangsdaten - das Passwort, die Anmelde-Token und das S/MIME-Zertifikat mit
+privatem Schlüssel. Was in diesem Moment nicht gelöscht werden kann, weil der
+Tresor gesperrt ist oder gerade Post abgerufen wird, wird beim nächsten Start
+von UltraMail oder beim nächsten Öffnen des Tresors gelöscht. Das Adressbuch
+gehört allen Ihren Konten gemeinsam und bleibt erhalten. Die Post auf dem
+Server Ihres Anbieters ist nicht betroffen. Das Löschen des Datenordners
 entfernt alles, was UltraMail kennt.
 
 ### 3.3 Unsere Rolle

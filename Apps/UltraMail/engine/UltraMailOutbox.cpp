@@ -1,4 +1,6 @@
 // Apps/UltraMail/engine/UltraMailOutbox.cpp
+// Version: 0.10.0 - RemoveAccount; Flush asks again before each message whether
+//                  it still waits
 // Version: 0.9.0 - every text goes through Tr
 // Version: 0.8.0 - signed and encrypted mail (migration 5): made once per send, the
 //                  same bytes to Drafts, out and to Sent
@@ -21,6 +23,7 @@
 #include <UltraDatabase/UltraDatabase.h>
 #include <UltraNet/UltraNetMime.h>
 
+#include <algorithm>
 #include <cctype>
 #include <chrono>
 #include <cstdio>
@@ -220,12 +223,18 @@ UltraDbResult OutboxStore::Enqueue(const std::string& accountId, const std::stri
     if (tx == UltraDbInvalidHandle)
         return UltraDbResult::Error(UltraDbResultCode::Internal, "begin failed");
 
+    // SQLite gives the highest id again once its row is gone. After
+    // RemoveAccount a running pass may still work on that id, and would delete
+    // this message as the one it has just sent.
+    int64_t lastRemoved = 0;
+    { std::lock_guard<std::mutex> lock(held_->mutex); lastRemoved = held_->lastRemoved; }
     UltraDbResult ins = UltraDb_ExecInTx(tx,
-        "INSERT INTO outbox(account_id, server_url, from_name, from_addr, to_addrs, "
+        "INSERT INTO outbox(id, account_id, server_url, from_name, from_addr, to_addrs, "
         "cc_addrs, bcc_addrs, subject, body, body_is_html, text_body, message_id, "
         "in_reply_to, refs, secure_method, secure_sign, secure_encrypt, attempts, created_at) "
-        "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, datetime('now'))",
-        { accountId, serverUrl, d.fromName, d.fromAddr, Join(d.to, '\n'),
+        "VALUES((SELECT MAX(COALESCE(MAX(id), 0), ?) + 1 FROM outbox), "
+        "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, datetime('now'))",
+        { lastRemoved, accountId, serverUrl, d.fromName, d.fromAddr, Join(d.to, '\n'),
           Join(d.cc, '\n'), Join(d.bcc, '\n'), d.subject, d.body, d.bodyIsHtml ? 1 : 0,
           d.textBody, NewMessageId(d.fromAddr), d.inReplyTo, d.references,
           d.secureMethod, d.sign ? 1 : 0, d.encrypt ? 1 : 0 });
@@ -328,6 +337,36 @@ UltraDbResult OutboxStore::Remove(int64_t id) {
     return UltraDb_Commit(tx);
 }
 
+UltraDbResult OutboxStore::RemoveAccount(const std::string& accountId) {
+    UltraDbResultSet rs;
+    if (UltraDbResult q = UltraDb_Query(connection_, "SELECT COALESCE(MAX(id), 0) AS n FROM outbox", {}, rs); !q)
+        return q;
+    {
+        std::lock_guard<std::mutex> lock(held_->mutex);
+        held_->lastRemoved = std::max(held_->lastRemoved, rs.Empty() ? 0 : rs.Row(0)["n"].AsInt64());
+    }
+    UltraDbHandle tx = UltraDb_Begin(connection_);
+    if (tx == UltraDbInvalidHandle)
+        return UltraDbResult::Error(UltraDbResultCode::Internal, "begin failed");
+    for (const char* sql : { "DELETE FROM outbox_attachments WHERE outbox_id IN "
+                             "(SELECT id FROM outbox WHERE account_id=?)",
+                             "DELETE FROM outbox WHERE account_id=?" })
+        if (UltraDbResult r = UltraDb_ExecInTx(tx, sql, { accountId }); !r) { UltraDb_Rollback(tx); return r; }
+    if (UltraDbResult r = UltraDb_Commit(tx); !r) return r;
+    // One that was open for correcting is held no more: HeldCount is compared
+    // with the number of messages waiting.
+    std::set<int64_t> held;
+    { std::lock_guard<std::mutex> lock(held_->mutex); held = held_->ids; }
+    for (int64_t id : held) if (!IsWaiting(id)) SetHeld(id, false);
+    return UltraDbResult::Ok();
+}
+
+bool OutboxStore::IsWaiting(int64_t id) const {
+    UltraDbResultSet rs;
+    UltraDbResult q = UltraDb_Query(connection_, "SELECT id FROM outbox WHERE id=? AND withdrawn=0", { id }, rs);
+    return !q || !rs.Empty();   // not an answer: as it was when it was listed
+}
+
 UltraDbResult OutboxStore::MarkFailed(int64_t id, const std::string& error) {
     return UltraDb_Exec(connection_,
         "UPDATE outbox SET attempts = attempts + 1, last_error = ? WHERE id = ?",
@@ -350,6 +389,16 @@ UltraDbResult OutboxStore::MarkWithdrawn(int64_t id) {
 
 UltraDbResult OutboxStore::PendingCount(int& out) const {
     return Count(out, /*withdrawn=*/false);
+}
+
+UltraDbResult OutboxStore::PendingCount(const std::string& accountId, int& out) const {
+    out = 0;
+    UltraDbResultSet rs;
+    UltraDbResult q = UltraDb_Query(connection_,
+        "SELECT COUNT(*) AS n FROM outbox WHERE withdrawn = 0 AND account_id = ?", { accountId }, rs);
+    if (!q) return q;
+    if (!rs.Empty()) out = rs.Row(0)["n"].AsInt();
+    return UltraDbResult::Ok();
 }
 
 UltraDbResult OutboxStore::WithdrawnCount(int& out) const {
@@ -546,6 +595,8 @@ Outbox::FlushStats Outbox::Flush(const PluginResolver& pluginFor, const OptionsR
     for (auto& item : pending) {
         // Being corrected in a compose window: the new version replaces it.
         if (store_.IsHeld(item.id)) continue;
+        // Its account was removed while the messages before it went out.
+        if (!store_.IsWaiting(item.id)) continue;
         // Signed and/or encrypted: made once, here - one passphrase prompt at
         // most - and that is what goes to Drafts, out, and to Sent. When it
         // cannot be made (a recipient without a key, no passphrase), nothing

@@ -457,6 +457,7 @@
   "Its copy in {0} is deleted too.": "Kopien i {0} slettes også.",
   "Its drafts kept on this computer are deleted as well.": "Utkastene som er lagret på denne datamaskinen, slettes også.",
   "Its list shows only the messages the filter lets through. Keep the filter, or show all of them again?": "Listen viser bare meldingene filteret slipper gjennom. Vil du beholde filteret eller vise alle igjen?",
+  "Its messages waiting in the outbox are deleted as well and will not be sent.": "Meldingene som venter i utboksen, slettes også og blir ikke sendt.",
   "its terms (\"{0}\")": "vilkårene («{0}»)",
   "Junk and suspicious mail never load pictures by themselves; \"Show images\" above it still can, for that one message.": "Søppelpost og mistenkelig e-post laster aldri bilder av seg selv; «Vis bilder» over den kan fortsatt gjøre det, for den ene meldingen.",
   "Keep filter": "Behold filter",

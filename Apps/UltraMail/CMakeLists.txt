@@ -60,6 +60,7 @@ set(ULTRAMAIL_ENGINE_SOURCES
     engine/UltraMailSmime.cpp
     engine/UltraMailOpenPgp.cpp
     engine/UltraMailSecureKeys.cpp
+    engine/UltraMailAccountRemoval.cpp
     engine/UltraMailResultText.cpp
     engine/UltraMailDateText.cpp
 )

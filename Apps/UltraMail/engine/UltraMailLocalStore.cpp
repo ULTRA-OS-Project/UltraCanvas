@@ -1,5 +1,6 @@
 // Apps/UltraMail/engine/UltraMailLocalStore.cpp
 // LocalStore implementation on top of UltraDatabase.
+// Version: 0.9.0 - schema 15 (removed_accounts); RemoveAccount reports a failed delete
 // Version: 0.8.0 - schema 14 (folder_download): SetAccountFolderDownload
 // Version: 0.7.1 - the INBOX folder row always has the inbox role: SetFolderUidState
 //                  no longer re-creates it without one (after ClearAccountMail),
@@ -251,6 +252,9 @@ UltraDbResult LocalStore::Open(const std::string& connectionName,
         { 14, "folders downloaded without being opened",
           // 'inbox' keeps what existing accounts did.
           "ALTER TABLE accounts ADD COLUMN folder_download TEXT DEFAULT 'inbox';" },
+        { 15, "removed accounts",
+          // Until nothing of them is left (UltraMailAccountRemoval.h).
+          "CREATE TABLE removed_accounts(account_id TEXT PRIMARY KEY);" },
     };
     UltraDbResult migrated = UltraDb_Migrate(connection_, steps);
     if (!migrated) return migrated;
@@ -307,7 +311,7 @@ UltraDbResult LocalStore::UpsertAccount(const Account& a) {
     if (a.accountId.empty())
         return UltraDbResult::Error(UltraDbResultCode::InvalidArgument,
                                     "account id must not be empty");
-    return UltraDb_Exec(connection_,
+    UltraDbResult saved = UltraDb_Exec(connection_,
         "INSERT INTO accounts(account_id, display_name, email, short_name, "
         "  imap_host, imap_port, imap_security, imap_username, imap_oauth, "
         "  smtp_host, smtp_port, smtp_security, smtp_username, smtp_oauth, "
@@ -331,6 +335,9 @@ UltraDbResult LocalStore::UpsertAccount(const Account& a) {
           a.smtp.username, static_cast<int64_t>(a.smtp.oauth ? 1 : 0),
           a.providerName, ToString(a.imap.auth), ToString(a.smtp.auth),
           ToString(a.imap.protocol) });
+    if (!saved) return saved;
+    ForgetRemovedAccount(a.accountId);   // added again
+    return saved;
 }
 
 UltraDbResult LocalStore::ListAccounts(std::vector<Account>& out) const {
@@ -417,11 +424,27 @@ UltraDbResult LocalStore::RemoveAccount(const std::string& accountId) {
     UltraDbHandle tx = UltraDb_Begin(connection_);
     if (tx == UltraDbInvalidHandle)
         return UltraDbResult::Error(UltraDbResultCode::Internal, "begin failed");
-    UltraDb_ExecInTx(tx, "DELETE FROM messages WHERE account_id=?", { accountId });
-    UltraDb_ExecInTx(tx, "DELETE FROM message_security WHERE account_id=?", { accountId });
-    UltraDb_ExecInTx(tx, "DELETE FROM folders WHERE account_id=?", { accountId });
-    UltraDb_ExecInTx(tx, "DELETE FROM accounts WHERE account_id=?", { accountId });
+    for (const char* sql : { "DELETE FROM messages WHERE account_id=?",
+                             "DELETE FROM message_security WHERE account_id=?",
+                             "DELETE FROM folders WHERE account_id=?",
+                             "DELETE FROM accounts WHERE account_id=?",
+                             "INSERT INTO removed_accounts(account_id) VALUES(?) ON CONFLICT(account_id) DO NOTHING" })
+        if (UltraDbResult r = UltraDb_ExecInTx(tx, sql, { accountId }); !r) { UltraDb_Rollback(tx); return r; }
     return UltraDb_Commit(tx);
+}
+
+UltraDbResult LocalStore::ListRemovedAccounts(std::vector<std::string>& out) const {
+    out.clear();
+    UltraDbResultSet rs;
+    UltraDbResult q = UltraDb_Query(connection_,
+        "SELECT account_id FROM removed_accounts WHERE account_id NOT IN (SELECT account_id FROM accounts)", {}, rs);
+    if (!q) return q;
+    for (const auto& row : rs) out.push_back(row["account_id"].AsString());
+    return UltraDbResult::Ok();
+}
+
+UltraDbResult LocalStore::ForgetRemovedAccount(const std::string& accountId) {
+    return UltraDb_Exec(connection_, "DELETE FROM removed_accounts WHERE account_id=?", { accountId });
 }
 
 // ---- Folders ---------------------------------------------------------------
