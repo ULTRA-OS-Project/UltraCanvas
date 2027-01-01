@@ -269,8 +269,12 @@ def list_items(*, viewer=None, staff: bool = False, mine: bool = False, kind: st
         rows = rows.filter(status=status)
     if assignee is not None:
         rows = rows.filter(assignee__in=[assignee, ""] if or_nobody else [assignee])
-    for word in words_of(query):
-        rows = rows.filter(Q(title__icontains=word) | Q(body__icontains=word))
+    # Nothing but short words ("VM", a word of two Chinese characters): they are looked for as they were typed.
+    for word in words_of(query) or ([query.strip()] if query.strip() else []):
+        said = Q(title__icontains=word) | Q(body__icontains=word)
+        if staff:   # the thread as well, with the notes: nobody else searches those
+            said |= Q(pk__in=Entry.objects.filter(body__icontains=word).exclude(kind=Entry.STATUS).values("item"))
+        rows = rows.filter(said)
     total = rows.count()
     page = list(rows.order_by(*ORDERS.get(sort, ORDERS["top"]))[offset:offset + limit])
     marks = _marks(viewer, [r.pk for r in page])

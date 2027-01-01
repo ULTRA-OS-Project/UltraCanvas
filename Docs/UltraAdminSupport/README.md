@@ -58,9 +58,10 @@ At the left the parts, in the middle what is in one, at the right what is open.
   notification on the desktop.
 - **The conversations** by kind, with a filter for their state. *New* is what nobody
   has looked at, of every kind, the oldest first, with its count beside the entry;
-  saving another status takes one out of it. *Everything* has the solved and the
-  declined ones too, with filters for kind, app or library and status, an order, and
-  a search for **words** in a conversation, the private ones included.
+  saving another status takes one out of it and opens the next. *Everything* has the
+  solved and the declined ones too, with filters for kind, app or library and status
+  (*Open* is all that is not closed), an order, and a search for **words**: in the
+  title, the text, the answers and the team's notes, of private conversations too.
 - **The search** at the top finds *exactly* an email address, an order, a
   receipt, a licence, a payment provider's transaction, a report or a
   conversation. It is no list of people, and it finds nothing that is only alike.
@@ -177,7 +178,9 @@ conversation's title and `{product}` what it is about.
   whose language has no text the English one.
 - ***Offer it to people whose question has the same words, before they send it***
   shows a reply for *Help* in UltraFeedback and on the help page while somebody
-  types, so that some questions need not be sent. Such a text has nothing to fill in.
+  types, so that some questions need not be sent. It can be ticked only with *Help*,
+  and such a text has nothing to fill in.
+- *Remove* is pressed twice. A reply that was sent before stays where it was sent.
 - The service starts with replies in all the languages of the applications. One the
   team removed does not come back with the next start, and a text the team wrote
   itself is never replaced by a shipped one.
@@ -223,6 +226,18 @@ until then UltraCloud Admin has the cloud's. ULTRA OS News Admin, UltraStoreAdmi
 UltraAI ServerAdmin stay as they are. Questions people ask in ChatCube are not here
 yet.
 
-UltraFeedback Admin, which had the conversations before, is retired. What it kept on a
-machine - `UltraFeedbackAdmin/settings.json` with the address and a session of twelve
-hours - is not read any more and can be deleted.
+**UltraFeedback Admin**, which had the conversations before, is retired. Not taken
+over are:
+
+- an address of the feedback service of its own (`--service`, `--signin-service`,
+  `ULTRAFEEDBACK_ADMIN_URL`, `ULTRAFEEDBACK_ADMIN_SIGNIN_URL`): it is always the
+  portal's, under `/feedback`;
+- signing in with the service's staff token (`ULTRAFEEDBACK_ADMIN_TOKEN`);
+- its list *Open*, which is *Everything* with the status *Open* and the latest
+  activity first.
+
+**Delete what it left on a machine**: `UltraFeedbackAdmin/settings.json` in the
+application data folder. It holds the last session, which ends after twelve hours - or
+the staff token, when somebody signed in with that. The token does not end by itself
+and opens the whole feedback service: where it was used so, give the portal a new one
+(`ULTRASTORE_PORTAL_FEEDBACK_STAFF_TOKEN`).

@@ -1999,8 +1999,8 @@ was there is not shown it, and has to ask for it (`?help=1`, `kind=support`).
 - **The team knows who is talking** (`help.trust`): `account`, `address` (somebody
   proved to read it) or `nothing`. What may be done for them follows from that
   (*Helping people*).
-- **Answers before the question.** A standard reply the team marked as *may be
-  shown* is offered while a question is written, when its words fit
+- **Answers before the question.** A standard reply for *Help* the team marked as
+  *may be shown* is offered while a question is written, when its words fit
   (`POST /v1/help/answers`).
 - **Nobody answers over a colleague.** The team's application says which entry
   it read last; when somebody else wrote since, the answer is refused with 409
@@ -2008,6 +2008,8 @@ was there is not shown it, and has to ask for it (`?help=1`, `kind=support`).
   `PUT /v1/admin/items/{id}` takes `assignee_was`, who had it when it was read:
   what a colleague took since is answered 409 `assigned_meanwhile`.
   `GET /v1/admin/items?assignee=<name>&or_nobody=1` lists one's own and nobody's.
+- **The team searches whole conversations** (`GET /v1/admin/items?q=`): the title, the
+  first text, the answers and the notes. The board's search has the first two.
 - **A solved one opens again** with the person's answer for 30 days, and after
   that a new one names it (`continues`).
 - **It is not kept for ever.** `HELP_KEEP_DAYS` (730) after it was solved the

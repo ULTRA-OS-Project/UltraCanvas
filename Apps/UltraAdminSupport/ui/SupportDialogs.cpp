@@ -178,7 +178,7 @@ void Forward(UltraCanvasWindowBase* parent, Async& async, const AdminClient& ser
 // An app or a library
 // ===========================================================================
 void EditProduct(UltraCanvasWindowBase* parent, Async& async, const AdminClient& service, const Product& product, bool isNew,
-                 std::function<void(const Product&)> onSaved) {
+                 const std::vector<std::string>& taken, std::function<void(const Product&)> onSaved) {
     Action action;
     action.id = "pd";
     action.title = isNew ? Tr("Add an app or a library") : TrF("Change {0}", product.name);
@@ -202,7 +202,7 @@ void EditProduct(UltraCanvasWindowBase* parent, Async& async, const AdminClient&
     action.fields.insert(action.fields.end(), rest.begin(), rest.end());
     AskFor<Product>(
         parent, async, action,
-        [service, product, isNew](const Values& values) {
+        [service, product, isNew, taken](const Values& values) {
             Product next = product;
             if (isNew) {
                 const std::string& shortName = values.at("id");
@@ -211,6 +211,8 @@ void EditProduct(UltraCanvasWindowBase* parent, Async& async, const AdminClient&
                         return Result<Product>::Fail(Error{"bad_id", Tr("The short name is lower-case letters and digits, with nothing between them."), 0});
                 next.kind = values.at("kind");
                 next.id = (next.kind == "app" ? "app." : "lib.") + shortName;
+                if (std::find(taken.begin(), taken.end(), next.id) != taken.end())
+                    return Result<Product>::Fail(Error{"taken", Tr("There is one with this short name already. Change that one in the list."), 0});
             }
             next.name = values.at("name");
             next.description = values.at("description");
@@ -249,8 +251,8 @@ std::vector<std::string> StatusesFor(const std::vector<std::string>& kinds) {
 
 } // namespace
 
-void EditReply(UltraCanvasWindowBase* parent, Async& async, const AdminClient& service, const StandardReply& reply, bool isNew,
-               const std::vector<std::string>& taken, std::function<void()> onChanged) {
+void EditReply(UltraCanvasWindowBase* parent, Async& async, std::function<AdminClient()> service, const StandardReply& reply, bool isNew,
+               const std::vector<std::string>& taken, std::function<void()> onChanged, std::function<void(const Error&)> onRefused) {
     auto dialog = MakeDialog(isNew ? Tr("Add a standard reply") : TrF("Change \"{0}\"", reply.title), 640, 680);
     auto grid = CreateFormGrid("rpGrid");
     auto title = MakeInput("rpTitle", reply.title);
@@ -297,8 +299,10 @@ void EditReply(UltraCanvasWindowBase* parent, Async& async, const AdminClient& s
     // What can be chosen follows the kinds; what was chosen is there again when they allow it again.
     auto wanted = std::make_shared<std::string>(reply.status);
     status->onSelectionChanged = [wanted](int, const DropdownItem& item) { *wanted = item.value; };
-    const auto follow = [ticked, wanted, statusIn = status.get()]() {
+    const auto forHelp = [](const std::vector<std::string>& chosen) { return std::find(chosen.begin(), chosen.end(), kHelp) != chosen.end(); };
+    const auto follow = [ticked, forHelp, wanted, statusIn = status.get(), shownIn = shown.get()]() {
         const std::vector<std::string> now = ticked();
+        shownIn->SetDisabled(!forHelp(now));   // only a question to the team is answered before it is sent
         const bool help = now.size() == 1 && now.front() == kHelp;
         statusIn->ClearItems();
         statusIn->AddItem(Tr("Leave the status"), "");
@@ -359,24 +363,32 @@ void EditReply(UltraCanvasWindowBase* parent, Async& async, const AdminClient& s
     };
 
     auto foot = std::make_shared<DialogFoot>(dialog, async, "rp");
-    auto sure = std::make_shared<bool>(false);   // "Remove" was pressed once, and nothing else since
+    foot->onRefused = std::move(onRefused);
+    auto asked = std::make_shared<std::string>();   // what the dialog held when "Remove" was pressed the first time
     if (!isNew) {
+        const auto holds = [ticked, titleIn = title.get(), statusIn = status.get(), languageIn = language.get(), shownIn = shown.get(), bodyIn = body.get()]() {
+            std::string all = titleIn->GetText() + '\n' + bodyIn->GetText() + '\n' + (shownIn->IsChecked() ? '1' : '0');
+            for (const std::string& kind : ticked()) all += '\n' + kind;
+            for (const UltraCanvasDropdown* list : {statusIn, languageIn}) all += '\n' + std::to_string(list->GetSelectedIndex());
+            return all;
+        };
         auto remove = foot->Add(
             "rpRemove", Tr("Remove"), ButtonVariant::Standard,
-            [service, id = reply.id, sure](std::string& missing) -> DialogFoot::Work {
-                if (!std::exchange(*sure, true)) {
+            [service, id = reply.id, asked, holds](std::string& missing) -> DialogFoot::Work {
+                const std::string now = holds();
+                if (std::exchange(*asked, now) != now) {
                     missing = Tr("Press \"Remove\" again to take it off the list, with its texts in every language. What was already sent with it stays.");
                     return nullptr;
                 }
-                return [service, id]() { return Keep(service.DeleteReply(id), {}); };
+                return [talk = service(), id]() { return Keep(talk.DeleteReply(id), {}); };
             },
             true);
         remove->SetTooltip(Tr("Take it off the list; what was already sent with it stays"));
     }
     foot->Add("rpSave", Tr("Save"), ButtonVariant::Primary,
-              [service, reply, isNew, taken, ticked, titleIn = title.get(), statusIn = status.get(), shownIn = shown.get(), bodyIn = body.get(),
-               texts, sure](std::string& missing) -> DialogFoot::Work {
-                  *sure = false;
+              [service, reply, isNew, taken, ticked, forHelp, titleIn = title.get(), statusIn = status.get(), shownIn = shown.get(), bodyIn = body.get(),
+               texts, asked](std::string& missing) -> DialogFoot::Work {
+                  asked->clear();
                   StandardReply next = reply;
                   next.title = Trimmed(titleIn->GetText());
                   texts->byLanguage[texts->shown] = bodyIn->GetText();
@@ -385,7 +397,8 @@ void EditReply(UltraCanvasWindowBase* parent, Async& async, const AdminClient& s
                       missing = Tr("Give it a name and the English text: a sender whose language has no text reads that one.");
                       return nullptr;
                   }
-                  next.shown = shownIn->IsChecked();
+                  next.kinds = ticked();
+                  next.shown = shownIn->IsChecked() && forHelp(next.kinds);
                   next.texts.clear();
                   bool toFillIn = HasToFillIn(next.body);
                   for (const auto& text : texts->byLanguage) {
@@ -397,7 +410,6 @@ void EditReply(UltraCanvasWindowBase* parent, Async& async, const AdminClient& s
                       missing = Tr("What is offered before a question is sent has nothing to fill in yet: take {name}, {title} and {product} out of its texts.");
                       return nullptr;
                   }
-                  next.kinds = ticked();
                   if (next.kinds == Kinds()) next.kinds.clear();   // all four of them is what no tick says
                   const DropdownItem* chosen = statusIn->GetSelectedItem();
                   next.status = chosen ? chosen->value : std::string();
@@ -414,7 +426,7 @@ void EditReply(UltraCanvasWindowBase* parent, Async& async, const AdminClient& s
                       next.id = slug;
                       for (int n = 2; std::find(taken.begin(), taken.end(), next.id) != taken.end(); ++n) next.id = slug + "-" + std::to_string(n);
                   }
-                  return [service, next]() { return Keep(service.PutReply(next), {}); };
+                  return [talk = service(), next]() { return Keep(talk.PutReply(next), {}); };
               });
     foot->Show(parent, title.get(), std::move(onChanged));
 }

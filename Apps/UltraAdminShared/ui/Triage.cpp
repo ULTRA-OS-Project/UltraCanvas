@@ -200,6 +200,11 @@ void TriageBox::FillProducts(const std::string& chosen) {
     addGroup(Tr("Apps"), "app");
     addGroup(Tr("Framework and libraries"), "library");
     product_->AddSeparator();
+    // One the list does not have - not read yet, or taken out: it stays what the item is about.
+    if (!chosen.empty() && chosen != kOtherProduct && !FindProduct(products_, chosen)) {
+        index = product_->GetItemCount();
+        product_->AddItem(chosen, chosen);
+    }
     if (chosen == kOtherProduct) index = product_->GetItemCount();
     product_->AddItem(Tr("Other"), kOtherProduct);
     product_->SetSelectedIndex(index, false);

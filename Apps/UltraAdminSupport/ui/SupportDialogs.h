@@ -32,15 +32,21 @@ void Merge(UltraCanvas::UltraCanvasWindowBase* parent, UltraFeedback::Async& asy
 void Forward(UltraCanvas::UltraCanvasWindowBase* parent, UltraFeedback::Async& async, const UltraFeedback::AdminClient& service,
              const UltraFeedback::Item& item, std::function<void(const UltraFeedback::Item&)> onForwarded);
 
-// An app or a library of the form's list, changed or new.
+// An app or a library of the form's list, changed or new. `taken` are the ids
+// there are: a new one does not take the place of another.
 void EditProduct(UltraCanvas::UltraCanvasWindowBase* parent, UltraFeedback::Async& async, const UltraFeedback::AdminClient& service,
-                 const UltraFeedback::Product& product, bool isNew, std::function<void(const UltraFeedback::Product&)> onSaved);
+                 const UltraFeedback::Product& product, bool isNew, const std::vector<std::string>& taken,
+                 std::function<void(const UltraFeedback::Product&)> onSaved);
 
 // A standard reply, changed, new or removed: its English text and the same
 // in the other languages, one shown at a time. `taken` are the ids there are,
 // so a new one gets its own. `onChanged` runs after a save or a removal.
-void EditReply(UltraCanvas::UltraCanvasWindowBase* parent, UltraFeedback::Async& async, const UltraFeedback::AdminClient& service,
-               const UltraFeedback::StandardReply& reply, bool isNew, const std::vector<std::string>& taken, std::function<void()> onChanged);
+// It can stand open for long: `service` is asked for when a button is
+// pressed, with the session there is then, and `onRefused` hears of a
+// refusal - the session may be over, and what was written is kept.
+void EditReply(UltraCanvas::UltraCanvasWindowBase* parent, UltraFeedback::Async& async, std::function<UltraFeedback::AdminClient()> service,
+               const UltraFeedback::StandardReply& reply, bool isNew, const std::vector<std::string>& taken, std::function<void()> onChanged,
+               std::function<void(const UltraFeedback::Error&)> onRefused);
 
 } // namespace UltraAdminSupport::Dialogs
 

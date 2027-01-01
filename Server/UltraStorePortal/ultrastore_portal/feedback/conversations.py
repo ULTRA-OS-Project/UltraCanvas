@@ -304,12 +304,14 @@ def opened_by(row: Help, who: dict) -> dict:
 # ------------------------------------------------------- answers to offer
 
 def fitting(question: str, language: str = "", most: int = 3) -> list[dict]:
-    """The standard replies the team marked as *may be shown* whose words
-    are the question's, in the person's language where there is one: shown
-    before a question is sent."""
+    """The standard replies for Help the team marked as *may be shown* whose
+    words are the question's, in the person's language where there is one:
+    shown before a question is sent."""
     asked, tag = _terms(question), language.lower()
     rows = []
     for row in Reply.objects.filter(shown=True) if asked else ():
+        if SUPPORT not in (row.kinds or []):
+            continue
         said = {code.lower(): text for code, text in (row.texts or {}).items()}
         text = said.get(tag) or said.get(tag.split("-")[0]) or row.body
         rows.append((row, text, asked & _terms(f"{row.title} {row.body} {text}")))

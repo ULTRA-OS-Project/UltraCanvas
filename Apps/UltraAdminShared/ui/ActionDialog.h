@@ -100,6 +100,8 @@ public:
     void AddLink(const std::string& id, const std::string& text, const std::string& url);
     void Say(const std::string& text);
     void Show(UltraCanvas::UltraCanvasWindowBase* parent, UltraCanvas::UltraCanvasUIElement* first, std::function<void()> done);
+    // Hears of a refusal as well, beside the line in the dialog: the window asks for the sign-in again when the session is over.
+    std::function<void(const Error&)> onRefused;
     // Off when the dialog is gone: a call made for it beside the buttons takes it along (Async::Run).
     const std::shared_ptr<bool>& Open() const { return open_; }
 

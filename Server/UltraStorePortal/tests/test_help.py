@@ -216,6 +216,10 @@ class AnswersTests(HelpCase):
             self.assertEqual(self.fitting(q=question, language=language)[0]["id"], fits, language)
         self.assertEqual(self.fitting(q="xyzzy"), [])
         self.assertEqual(self.fitting(q=""), [])
+        # One that is not for Help is no answer to a question, whatever its mark says.
+        for kinds, offered in (([], []), (["error"], []), (["error", "support"], ["xyzzy"])):
+            services.put_reply("xyzzy", title="Xyzzy", body="Xyzzy is the word.", status="", kinds=kinds, position=1, texts={}, shown=True)
+            self.assertEqual([a["id"] for a in self.fitting(q="xyzzy")], offered, kinds)
         # Only what the team marked: never the other standard replies.
         for question in ("thanks for your feedback entry", "we are looking into it and will answer you here"):
             self.assertTrue({a["id"] for a in self.fitting(q=question)} <= {r["id"] for r in SEED_HELP_REPLIES if r.get("shown")})

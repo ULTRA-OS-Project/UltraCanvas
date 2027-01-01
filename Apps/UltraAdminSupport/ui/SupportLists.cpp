@@ -441,6 +441,7 @@ void SupportWindow::ShowConversations(const std::vector<Item>& items, int total)
         if (item.votes > 1) line += "  ·  " + TrN("{n} vote", "{n} votes", item.votes);   // the first is the sender's own
         line += "  ·  " + AgeText(item.help && !item.help->waitingSince.empty() ? item.help->waitingSince : item.createdAt);
         if (!item.assignee.empty()) line += "  ·  " + TrF("with {0}", item.assignee);
+        if (item.isPrivate && item.kind != kHelp && item.kind != "inquiry") line += "  ·  " + Tr("Private");   // those two always are
         if (item.help && !item.help->openedBy.empty()) line += "  ·  " + TrF("{0} has it open", item.help->openedBy);
         // What the list is not already about: the priority when it is pressing, else the status.
         const bool pressing = item.priority == "urgent" || item.priority == "high";

@@ -11,5 +11,7 @@
   the last word in it, the words are removed (`ULTRASTORE_PORTAL_HELP_KEEP_DAYS`).
 - **An account's storage is opened with its exact address and a reason**, which the audit log keeps; the list of who stores how much is for admins and auditors.
 - A refund whose answer was lost on the way is not made a second time.
+- **The team finds a conversation by any word in it**, its answers and notes included, and by a short word alone (*VM*). UltraFeedback Admin, which
+  UltraAdminSupport replaces, is marked as retired in the list of apps.
 - **Two figures are kept by the day from now on**: when a subscription stopped being renewed and by whom, and how often an app was downloaded on the store's
   pages.

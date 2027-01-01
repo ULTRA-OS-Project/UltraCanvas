@@ -10,17 +10,21 @@ from __future__ import annotations
 import json
 import shutil
 import tempfile
+from importlib import import_module
 from pathlib import Path
+from types import SimpleNamespace
 
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.db import connection
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from ultrastore_portal.accounts import closure
 from ultrastore_portal.feedback import services
 from ultrastore_portal.feedback.constants import KINDS, STATUSES, seed_products
-from ultrastore_portal.feedback.models import Item, Preference
+from ultrastore_portal.feedback.models import Item, Preference, Product
 from ultrastore_portal.identity import provider
 from ultrastore_portal.identity.models import Client, Grant
 
@@ -280,6 +284,28 @@ class FeedbackCase(Service):
         found = lambda **query: sorted(i["id"] for i in self.get("/v1/admin/items", STAFF, **query).json()["items"])   # noqa: E731
         self.assertEqual(found(assignee="Dana", or_nobody="1"), ids[1:])
         self.assertEqual(found(assignee="Dana"), [ids[1]])
+
+    def test_the_team_searches_the_whole_conversation(self):
+        item, other = self.new_item(), self.new_item(title="Print on both sides", body="My printer can, the app cannot.")
+        team_path = f"/v1/admin/items/{item['id']}"
+        self.post(f"{team_path}/comments", {"body": "Is it the same in a VM?"}, STAFF)
+        self.post(f"{team_path}/comments", {"body": "Ask the toolkit people", "internal": True}, STAFF)
+        self.put(team_path, {"status": "planned"}, STAFF)
+        found = lambda q, who, path: [i["id"] for i in self.get(path, who, q=q).json()["items"]]   # noqa: E731
+        team, board = "/v1/admin/items", "/v1/items"
+        self.assertEqual(found("toolkit", STAFF, team), [item["id"]], "the team's notes too")
+        self.assertEqual(found("toolkit", self.anna, board), [], "which nobody else finds")
+        self.assertEqual(found("bright night", STAFF, team), [item["id"]])
+        self.assertEqual(found("planned", STAFF, team), [], "a change of status is no word of anybody's")
+        self.assertEqual(found("VM", STAFF, team), [item["id"]], "a short word alone is looked for too")
+        self.assertEqual(found("zz", self.anna, board), [], "and is not left out")
+        self.assertEqual(found(" ", STAFF, team), [other["id"], item["id"]])
+
+    def test_the_retired_admin_application_is_offered_no_more(self):
+        services.put_product("app.ultrafeedbackadmin", name="UltraFeedback Admin", kind="app", internal=True)
+        retire = import_module("ultrastore_portal.feedback.migrations.0003_retire_feedback_admin").retire
+        retire(apps, SimpleNamespace(connection=connection))
+        self.assertEqual(list(Product.objects.filter(retired=True).values_list("product_id", flat=True)), ["app.ultrafeedbackadmin"])
 
     def test_the_thread_with_the_team_and_what_is_unread(self):
         item = self.new_item()

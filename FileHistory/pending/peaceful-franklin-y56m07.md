@@ -330,3 +330,19 @@ the calls of the feedback service's pages
 ## CMakeLists.txt
 ## cmake/UltraCanvasVersion.cmake
 UltraFeedback Admin is retired
+
+## Apps/UltraAdminShared/ui/Triage.cpp
+an app the list does not have stays what the item is about
+
+## Server/UltraStorePortal/ultrastore_portal/feedback/services.py
+the team searches the answers and notes too, and short words alone
+
+## Server/UltraStorePortal/ultrastore_portal/feedback/conversations.py
+only a standard reply for Help is offered before a question is sent
+
+## Server/UltraStorePortal/ultrastore_portal/feedback/migrations/0003_retire_feedback_admin.py
+UltraFeedback Admin is marked as retired where the list names it
+
+## Server/UltraStorePortal/tests/test_feedback.py
+## Server/UltraStorePortal/tests/test_help.py
+the search through a whole conversation, the retired application, replies that are not for Help

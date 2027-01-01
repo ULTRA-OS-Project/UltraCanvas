@@ -65,6 +65,7 @@ void SupportWindow::ShowConversation(const Item& item, const std::string& alsoOp
                    [this]() {
                        Dialogs::Merge(window_.get(), async_, Talk(), item_, products_, [this](const Item& into) {
                            Reload();
+                           RefreshWaiting();
                            Open({Opened::Kind::Conversation, std::to_string(into.id), {}});
                            SetNotice(TrF("Merged into item {0}, \"{1}\".", into.id, into.title));
                        });
@@ -73,6 +74,7 @@ void SupportWindow::ShowConversation(const Item& item, const std::string& alsoOp
                        Dialogs::Forward(window_.get(), async_, Talk(), item_, [this](const Item& forwarded) {
                            SetNotice(TrF("Item {0} was forwarded by email.", forwarded.id));
                            Reload();
+                           RefreshWaiting();
                            Open(open_, true);
                        });
                    }});
@@ -162,8 +164,15 @@ void SupportWindow::SaveTriage() {
         SetNotice(Tr("Nothing was changed."));
         return;
     }
+    // Among the new ones a status takes it off the list: the one after it is opened then.
+    std::optional<Opened> next;
+    if (view_ == View::New && change.status && *change.status != "new") {
+        next.emplace();
+        for (size_t i = 0; i < cards_.size(); ++i)
+            if (cards_[i].first == open_ && cards_.size() > 1) next = cards_[i + 1 < cards_.size() ? i + 1 : i - 1].first;
+    }
     async_.Run([talk = Talk(), id = item_.id, change]() { return talk.Update(id, change); },
-               [this, id = item_.id](const Result<Item>& item) {
+               [this, id = item_.id, next](const Result<Item>& item) {
                    if (!item) {
                        if (item.error.code == "assigned_meanwhile" && item_.id == id) {
                            Open(open_, true);
@@ -175,8 +184,9 @@ void SupportWindow::SaveTriage() {
                        return;
                    }
                    SetNotice("");
-                   if (item_.id == id) Open(open_, true);
+                   if (item_.id == id) Open(next && view_ == View::New ? *next : open_, true);
                    Reload();
+                   RefreshWaiting();
                });
 }
 

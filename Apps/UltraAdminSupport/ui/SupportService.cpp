@@ -62,12 +62,12 @@ Container MakeCounts(const std::string& id, const std::string& heading) {
 // ===========================================================================
 void SupportWindow::LoadPage() {
     const int turn = listTurn_;
-    if (newList_) {
+    if (newList_) {   // one that is there already stays until the new one is read
         page_->ClearChildren();
         AddText(page_, "suPageLoading", Tr("Loading…"), LabelVariant::Muted);
     }
     auto failed = [this](const Error& error) {
-        page_->ClearChildren();
+        if (newList_) page_->ClearChildren();
         Failed(error);
     };
     if (view_ == View::Replies) {
@@ -133,9 +133,12 @@ void SupportWindow::ShowReplies() {
         std::string line;
         for (const std::string& kind : reply.kinds) line += (line.empty() ? "" : ", ") + KindPlural(kind);
         if (line.empty()) line = Tr("Everything but Help");
-        if (reply.shown) line += "  ·  " + Tr("offered before a question is sent");
+        if (reply.shown && reply.For(kHelp)) line += "  ·  " + Tr("offered before a question is sent");
         line += "  ·  " + TrN("{n} language", "{n} languages", static_cast<long long>(reply.texts.size()) + 1);
+        std::string languages = UltraAdmin::LanguageName("en");
+        for (const auto& text : reply.texts) languages += ", " + UltraAdmin::LanguageName(text.first);
         auto card = MakeEntry("suReply." + reply.id, reply.title, line, MayAnswer() ? [this, reply]() { EditReply(reply, false); } : std::function<void()>());
+        card->SetTooltip(languages);
         if (!reply.status.empty()) {
             const bool help = reply.kinds.size() == 1 && reply.kinds.front() == kHelp;
             Ui::SetCardBadge(card, CreateBadge("suReplyStatus." + reply.id, 0, 0, help ? UltraFeedback::HelpStatusLabel(reply.status, true) : StatusLabel(reply.status),
@@ -151,10 +154,15 @@ void SupportWindow::ShowReplies() {
 void SupportWindow::EditReply(const StandardReply& reply, bool isNew) {
     std::vector<std::string> taken;
     for (const StandardReply& other : replies_) taken.push_back(other.id);
-    Dialogs::EditReply(window_.get(), async_, Talk(), reply, isNew, taken, [this]() {
-        if (view_ == View::Replies) Reload();
-        else LoadReplies();
-    });
+    Dialogs::EditReply(
+        window_.get(), async_, [this]() { return Talk(); }, reply, isNew, taken,
+        [this]() {
+            if (view_ == View::Replies) Reload();
+            else LoadReplies();
+        },
+        [this](const Error& error) {
+            if (error.status == 401) Failed(error);
+        });
 }
 
 // ===========================================================================
@@ -183,7 +191,9 @@ void SupportWindow::ShowProducts() {
 }
 
 void SupportWindow::EditProduct(const Product& product, bool isNew) {
-    Dialogs::EditProduct(window_.get(), async_, Talk(), product, isNew, [this](const Product&) {
+    std::vector<std::string> taken;
+    for (const Product& other : products_) taken.push_back(other.id);
+    Dialogs::EditProduct(window_.get(), async_, Talk(), product, isNew, taken, [this](const Product&) {
         if (view_ == View::Products) Reload();
     });
 }

@@ -127,8 +127,10 @@ void DialogFoot::Run(const Begin& begin) {
     async_.Run(std::move(work),
                [self = shared_from_this()](const Error& refused) {
                    self->SetRunning(false);
-                   if (!refused.code.empty()) self->Say(refused.message);
-                   else if (const auto dialog = self->dialog_.lock()) dialog->CloseDialog(DialogResult::OK);
+                   if (!refused.code.empty()) {
+                       self->Say(refused.message);
+                       if (self->onRefused) self->onRefused(refused);
+                   } else if (const auto dialog = self->dialog_.lock()) dialog->CloseDialog(DialogResult::OK);
                },
                open_);
 }
