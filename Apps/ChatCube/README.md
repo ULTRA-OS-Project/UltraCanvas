@@ -143,8 +143,10 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    is protected). Both devices then show a six-digit number: if it is the
    same on both, say so on both, and the new device signs in as you. If it
    is not the same, say no - somebody may be between the two.
-   The new device receives your messages from then on, not the earlier
-   ones, and what you write on one device is on the others as yours. What
+   The new device receives your messages from then on - the earlier ones
+   it copies from another of your devices when you say so (*Your earlier
+   chats on a new device*, below) - and what you write on one device is on
+   the others as yours. What
    you do to a chat is, too: read on one device, it is read on the others;
    a message you delete for yourself, a chat you delete and somebody you
    block are gone or blocked on all of them. Nobody else is told any of
@@ -165,6 +167,33 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    they never see. *Settings > Networks > Devices* lists your devices on
    each of them, and *Manage* beside a device is what you can do about it
    from the device you are at.
+
+   **Your earlier chats on a new device.** Right after linking, the new
+   device asks *Copy your chats to this device?* - *Everything*, *The last
+   30 days* or *Not now*; later the same is under *Manage* beside the device
+   you are at. The chats come from another of your devices, directly from
+   device to device and never through the relay, so ChatCube has to be
+   running on both; after a break it goes on by itself, and the status line
+   says when no other device is there to give them. A message from before
+   comes with its small preview; its file is fetched from another of your
+   devices when you open it. A device that was switched off for longer than
+   the relay keeps a message (30 days) fetches what it missed the same way,
+   without being asked.
+   What was written before a device was linked is yours to give. Your main
+   device gives it unasked only in the first quarter of an hour after it
+   linked that device - you stood at both. Later, or when another of your
+   devices is the one that is asked, that device asks you first: *Let
+   "Laptop" copy your earlier chats?*, with how far back it asks; the device
+   that asked says that it waits for your answer there. *Allow* lets it copy
+   them, from then on without another question; *Don't allow* tells it no,
+   and it asks no more until you start the copy there again. Allow it only
+   if you asked for it on that device a moment ago: a linked device in
+   someone else's hands can then not fetch the chats from before it was
+   linked - log such a device out (below). The same question is in *Manage*
+   beside the device that asks, should you have closed it. What was written
+   since a device was linked was sent to it anyway, and it is given that
+   again without a question; a file of a message it has is fetched without
+   one too.
 
    **Taking a device out.** On the main device, *Manage > Remove* takes a
    linked device off your ID: it receives nothing more, and is told so the

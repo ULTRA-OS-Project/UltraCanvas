@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.88 - a device that asks this one for the earlier chats later than at linking: the owner is asked
+//                   here first (ShowHistoryAsks, AskAboutHistory), and the device that asked says that it waits
 // Version: 0.3.87 - an ID whose e-mail address is not confirmed cannot chat yet: said over the chats, with Send again
 //                   and Edit profile (UpdateBanner, WhyNoChat); the notice about an ID that is not here comes first
 // Version: 0.3.86 - a recovery by phone number, which takes about a day, goes on with its window closed: the notice above
@@ -3682,6 +3684,91 @@ void ChatCubeWindow::OnHistoryChanged(const std::string& conversationId) {
         SetStatus(text);
     }
     if (settingsWindow_) settingsWindow_->RefreshHistory();
+    ShowHistoryAsks(state);
+}
+
+void ChatCubeWindow::ShowHistoryAsks(const UltraIMHistoryState& state) {
+    bool changed = false;
+    // A question nobody waits for any more - answered in the settings, or
+    // the device was given the chats elsewhere, or is gone - is taken away.
+    for (auto it = historyAsksPut_.begin(); it != historyAsksPut_.end();) {
+        bool asks = false;
+        for (const UltraIMHistoryAsk& ask : state.asks) asks = asks || (ask.deviceId == it->first && ask.askedMs == it->second);
+        if (asks) {
+            ++it;
+            continue;
+        }
+        const auto open = historyAskDialogs_.find(it->first);
+        if (open != historyAskDialogs_.end()) {
+            if (auto dialog = open->second.lock()) dialog->CloseDialog(DialogResult::Cancel);
+            historyAskDialogs_.erase(open);
+        }
+        it = historyAsksPut_.erase(it);
+        changed = true;
+    }
+    for (const UltraIMHistoryAsk& ask : state.asks) {
+        const auto put = historyAsksPut_.find(ask.deviceId);
+        if (put != historyAsksPut_.end() && put->second == ask.askedMs) continue;
+        historyAsksPut_[ask.deviceId] = ask.askedMs;
+        changed = true;
+        // By the name the owner gave it.
+        std::weak_ptr<bool> alive = alive_;
+        UltraIM_FetchDevices(providerId_, [this, alive, ask](const UltraIMResult&, const std::vector<UltraIMDevice>& devices) {
+            if (auto a = alive.lock(); !a || !*a) return;
+            std::string name;
+            for (const UltraIMDevice& device : devices) {
+                if (device.deviceId != ask.deviceId) continue;
+                name = !device.name.empty() ? device.name : device.isMain ? Tr("Main device") : Tr("Linked device");
+            }
+            // (Off the list, or answered meanwhile.)
+            const auto put = historyAsksPut_.find(ask.deviceId);
+            if (name.empty() || put == historyAsksPut_.end() || put->second != ask.askedMs) return;
+            AskAboutHistory(ask, name);
+        });
+    }
+    // (The devices' page says who asks, and takes the answer too.)
+    if (changed && settingsWindow_) settingsWindow_->RefreshDevices();
+}
+
+void ChatCubeWindow::AskAboutHistory(const UltraIMHistoryAsk& ask, const std::string& deviceName) {
+    DialogConfig config;
+    config.title = "ChatCube";
+    config.heading = TrF("Let \"{0}\" copy your earlier chats?", deviceName);
+    config.message =
+        (ask.sinceMs > 0
+             ? TrF("\"{0}\" asks for the chats from before it was linked to your ChatCube ID - those since {1}. They "
+                   "would go from this device straight to that one, not through the relay.",
+                   deviceName, FormatDate(ask.sinceMs))
+             : TrF("\"{0}\" asks for the chats from before it was linked to your ChatCube ID - all of them. They "
+                   "would go from this device straight to that one, not through the relay.",
+                   deviceName)) +
+        "\n\n" +
+        Tr("Allow it only if you asked for this on that device a moment ago. If you did not, the device may be in "
+           "someone else's hands: log it out in Settings > Networks > Devices.");
+    config.dialogType = DialogType::Question;
+    config.buttons = DialogButtons::NoButtons;
+    config.width = 560;
+    config.height = 340;
+    auto dialog = UltraCanvasDialogManager::CreateDialog(config);
+    if (!dialog) return;
+    // (Enter says no: what gives the chats away takes a deliberate click.)
+    dialog->AddCustomButton(TrC("copy chats", "Allow"), DialogResult::Yes);
+    dialog->AddCustomButton(TrC("copy chats", "Don't allow"), DialogResult::No, DialogButtonRole::Default);
+    dialog->SetFollowTheme(true);
+    historyAskDialogs_[ask.deviceId] = dialog;
+    std::weak_ptr<bool> alive = alive_;
+    const std::string deviceId = ask.deviceId;
+    UltraCanvasDialogManager::ShowDialog(dialog, [this, alive, deviceId](DialogResult result) {
+        if (auto a = alive.lock(); !a || !*a) return;
+        historyAskDialogs_.erase(deviceId);
+        // Closed without an answer: it waits - the devices' page takes the answer too.
+        if (result != DialogResult::Yes && result != DialogResult::No) return;
+        UltraIM_AnswerHistoryAsk(providerId_, deviceId, result == DialogResult::Yes, [this, alive](const UltraIMResult& r) {
+            if (auto a = alive.lock(); !a || !*a) return;
+            // (NotFound: it asks no more - nothing to say.)
+            if (!r && r.code != UltraIMResultCode::NotFound) SetStatus(r.message);
+        });
+    }, window_.get());
 }
 
 void ChatCubeWindow::OnDevicesChanged(const std::string& newDeviceId, const std::string& note) {
@@ -10755,6 +10842,10 @@ void ChatCubeWindow::OpenSettings(const std::string& page) {
         hooks.historyState = [this]() { return UltraIM_GetHistoryState(providerId_); };
         hooks.requestHistory = [this, told](UltraIMHistoryScope scope, std::function<void(const std::string&)> done) {
             UltraIM_RequestHistory(providerId_, scope, told(done));
+        };
+        hooks.answerHistoryAsk = [this, told](const std::string& deviceId, bool allow,
+                                              std::function<void(const std::string&)> done) {
+            UltraIM_AnswerHistoryAsk(providerId_, deviceId, allow, told(done));
         };
         hooks.removeDevice = [this, told](const std::string& deviceId, bool erase,
                                           std::function<void(const std::string&)> done) {
