@@ -26,7 +26,7 @@ from django.utils import timezone
 from ultrastore_portal import qr
 from ultrastore_portal import settings as portal_settings
 from ultrastore_portal.accounts import closure
-from ultrastore_portal.accounts.models import User
+from ultrastore_portal.accounts.models import Counted, User
 from ultrastore_portal.affiliates import documents, services, stats, texts
 from ultrastore_portal.affiliates.models import (AffiliatePayout, AffiliateProfile, AffiliateReport, Attribution, Binding, Boost, Click, ClickDay,
                                                 Commission, Holdback, OrderVisit, Sanction, TextSent)
@@ -533,7 +533,7 @@ class IdentityTests(AffiliateCase):
         self.sign_in("ben@example.org")
         for answer, why in ((b"ERR 1001", "not enough credit"), (b"ERR 2010", "2010"), (b"<html>maintenance</html>", "neither OK nor ERR"),
                             (b"", "neither OK nor ERR"), (URLError("connection refused"), "connection refused")):
-            cache.clear()                                                         # three texts an hour
+            Counted.objects.filter(what="affiliate-text").delete()                # three texts an hour
             with self.subTest(answer=answer), override_settings(**BUDGETSMS), budgetsms_answers(answer), \
                     self.assertLogs(texts.log, "WARNING") as logged:
                 self.client.post("/affiliate/phone/")

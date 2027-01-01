@@ -24,6 +24,7 @@ one account is signed in here - goes by the chooser first (web/account.py,
 (OpenID Connect's *Initiating User Registration*) starts at the sign-up page
 instead, and the person comes back here once the new address is confirmed.
 
+Version: 0.6.0 - a client's wrong secrets are counted in the database (accounts/shield.py)
 Version: 0.5.0 - the account chooser (prompt=select_account, several
                  accounts), prompt=create
 Version: 0.4.0
@@ -37,7 +38,6 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from django.contrib.auth import logout as end_session
 from django.core import signing
-from django.core.cache import cache
 from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
@@ -46,6 +46,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
+from ..accounts import shield
 from ..web.utils import client_address
 from . import hosts, keys, provider, sessions
 from .models import SCOPES, Client, Consent, is_loopback
@@ -109,17 +110,17 @@ def _problem(request, message: str, status: int = 400) -> HttpResponse:
     return render(request, "identity/error.html", {"message": message}, status=status)
 
 
+def _failures_of(request, client_id: str) -> str:
+    return shield.digest(f"oidc-fail {client_address(request)} {client_id}")
+
+
 def _too_many_failures(request, client_id: str) -> bool:
-    return cache.get(f"oidc-fail:{client_address(request)}:{client_id}", 0) >= FAILURES
+    # In the database, the same for every worker process (accounts/shield.py).
+    return shield.count("oidc-fail", _failures_of(request, client_id), FAILURE_WINDOW) >= FAILURES
 
 
 def _count_failure(request, client_id: str) -> None:
-    name = f"oidc-fail:{client_address(request)}:{client_id}"
-    if not cache.add(name, 1, FAILURE_WINDOW):
-        try:
-            cache.incr(name)
-        except ValueError:
-            pass
+    shield.note("oidc-fail", _failures_of(request, client_id))
 
 
 # -- the two documents --------------------------------------------------------

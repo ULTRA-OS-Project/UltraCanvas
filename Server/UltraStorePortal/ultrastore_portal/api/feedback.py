@@ -41,6 +41,7 @@ The team (Authorization: Bearer <an operator's session from POST <root>/v1/opera
 Errors are {"error", "error_description"} with a 4xx status, as everywhere
 in the portal's JSON service.
 
+Version: 0.3.0 - route: what a refused request counted towards a limit stays counted (accounts/shield.py)
 Version: 0.2.0 - the team signs in at the portal: an operator's session is the portal's own (accounts/operators.py)
 Version: 0.1.0
 """
@@ -60,7 +61,7 @@ from django.http import FileResponse, HttpResponse, JsonResponse
 from django.http.response import HttpResponseBase
 from django.views.decorators.csrf import csrf_exempt
 
-from ..accounts import operators
+from ..accounts import operators, shield
 from ..feedback import mail, services
 from ..feedback.constants import (CLOSED_STATUSES, KINDS, MAX_FIELD_CHARS, MAX_FIELDS, OTHER_PRODUCT, PRIORITIES, PRODUCT_KINDS, ROADMAP_STATUSES,
                                   STATUSES, TEAM_NAME)
@@ -103,7 +104,8 @@ def refusal(request, status: int, code: str, description: str):
 def route(**handlers):
     """One address: the function for each method it answers. A function
     returns what the answer carries (or a response of its own) and raises
-    Refused; what it wrote is kept only when it did not."""
+    Refused; what it wrote is kept only when it did not - but for what it
+    counted towards a limit, which stays."""
     @csrf_exempt
     def view(request, **kwargs):
         handler = handlers.get("GET" if request.method == "HEAD" else request.method)
@@ -111,11 +113,15 @@ def route(**handlers):
             response = _json(request, {"error": "method_not_allowed", "error_description": "This address does not answer " + request.method}, 405)
             response["Allow"] = ", ".join(handlers)
             return response
-        try:
-            with transaction.atomic():
-                out = handler(request, **kwargs)
-        except Refused as refused:
-            return refusal(request, refused.status, refused.code, refused.description)
+        # A refused request writes nothing - except what it counted: a try
+        # that was refused is a try (accounts/shield.py).
+        with shield.remembering() as counted:
+            try:
+                with transaction.atomic():
+                    out = handler(request, **kwargs)
+            except Refused as refused:
+                shield.again(counted)
+                return refusal(request, refused.status, refused.code, refused.description)
         return out if isinstance(out, HttpResponseBase) else _json(request, out)
     return view
 

@@ -1,5 +1,6 @@
 """Small things the pages share.
 
+Version: 0.3.0 - too_many counts in the database (accounts/shield.py), not in one worker's memory
 Version: 0.2.0 - the operator's pages hold to the role (operator_required(to=...), may, refuse_role)
 Version: 0.1.0
 """
@@ -10,12 +11,12 @@ from functools import wraps
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 
+from ..accounts import shield
 from ..accounts.roles import allowed
 from ..store import services
 from ..store.models import PublisherMember
@@ -32,15 +33,12 @@ def client_address(request) -> str:
 
 
 def too_many(request, what: str, limit: int, seconds: int, key: str = "") -> bool:
-    """Whether this address did `what` more than `limit` times in the
-    window. Counted per process, which is enough to slow a guesser down."""
-    name = f"throttle:{what}:{client_address(request)}:{key}"
-    if cache.add(name, 1, seconds):
-        return False
-    try:
-        return cache.incr(name) > limit
-    except ValueError:
-        return False
+    """Whether this address did `what` (at `key`: an account, a profile)
+    `limit` times in the window already; if not, this time is counted. In the
+    database (accounts/shield.py), so the limit is the same whichever of the
+    portal's worker processes answers - it was a counter in each one's memory,
+    and so as many times the limit as there were workers."""
+    return shield.over(what, shield.digest(f"{what} {client_address(request)} {key}"), limit, seconds)
 
 
 def publisher_required(view=None, *, approved: bool = True, roles: tuple | None = PublisherMember.APPS):
