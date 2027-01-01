@@ -1,3 +1,76 @@
+#### 2027-01-01 *0.9.828*
+- **The callbacks of `UltraCanvasVideoRecorderElement` come on the UI thread.**
+  `onError`, `onSaved` and the state changes came on the camera's own thread,
+  so an application that changed a label there, as the demo app and
+  UltraAuthenticator did, could crash when a camera failed.
+- **`UltraCanvasVideoRecorder` reports a camera that fails while it opens
+  once**, from `Open` on its caller's thread, not a second time from the
+  camera's.
+- **The camera list of `UltraCanvasVideoRecorderElement` in the person's
+  language.** "Default camera", "(default)" and "No camera found" were always
+  English. The selector is wider on a wide bar, so a longer camera name is
+  shown whole. `GetCameraLabel` returns the text by value.
+- **`Otp::Result::problem`** says what is wrong with a setup code or key
+  (`NotOtpAuth`, `MigrationUri`, `SecretNotBase32`, `SecretTooShort`), so that
+  an application can tell the person in their language; `message` stays the
+  English text for a log.
+- **A form with a note of several lines is as tall as it needs to be.** A
+  dialog asks a form for its height before it gives it its width, and the grid
+  under the form (`display: grid` with `fr` columns) counted a wrapping text as
+  one line then. The form came out too short, and its last field was cut off
+  or lay under what follows. It counts the lines at the width it will have. The
+  same holds for hints under a field, cards in equal columns and grids in HTML
+  pages.
+- **The password checklist and the strength meter were unreadable in a dark
+  look.** `UltraCanvasPasswordRuleLegend` and
+  `UltraCanvasPasswordStrengthMeter` never read the theme: dark grey text on a
+  dark panel, and a nearly white empty track. Both now follow it as every other
+  element does (`PasswordRuleLegendConfig::FromTheme`,
+  `StrengthMeterConfig::FromTheme`, `ApplyTheme`) - ink for the text, the
+  theme's red for an unmet rule, a quiet grey track; the colours of the
+  strength levels stay. A `SetConfig` that only sets the style or the sizes
+  keeps them following, one that chooses a colour stops it. The meter in
+  UltraPassword's vault and entry dialogs changes with it.
+- **DemoApp, *Text Input*: the page in a dark look.** The *Filter / Search* box
+  was white, with the typed text white on it; the text areas' frames were
+  brighter than the other fields'. They take the theme's field colours now, and
+  the *Search* button its accent.
+- **The password strength meter's text shows.** `UltraCanvasPasswordStrengthMeter`
+  drew "Weak (45%)" below its own edge in every meter lower than bar and text
+  together, so it was never seen. The text stands under the bar where there is
+  room, beside it in a low meter, and is left out where there is none
+  (`LayoutBar`); `GetContentHeight()` says how high the meter has to be for
+  the text under the bar. The round meter keeps its word inside the element
+  too. The words are translated ("Schwach", "Gut"); `GetStrengthLabel()` and
+  `onStrengthLevelChanged` keep the English ones. `SetStrength` brings the
+  word and the colour of its strength, not only the length of the bar.
+- **Super+Space, Ctrl+Space and Alt+Space no longer act on the viewer, the
+  slide show, a diagram or a drawing.** Switching the keyboard layout with
+  Super+Space started or stopped the media viewer's slideshow, turned the page
+  of a presentation, folded the selected branch of a mind map or a repository
+  tree, clicked the selected cell of a performance matrix or a matrix diagram
+  (which changes the cell where it can be edited), took the whole screen in
+  the screen area picker, and gave UltraPaint's and ArtCreator's canvas the
+  hand that moves the page. With one of the three held, Space now goes on to
+  whoever the shortcut belongs to, as it does on buttons, lists and text
+  fields; Space alone works as before.
+  - In a slide show, Shift, Ctrl, Alt or Super pressed by itself no longer
+    counts as "any key" either: it ended a running transition, brought a black
+    or white screen back to the slide, and forgot a slide number half typed.
+- **Space scrolls an HTML page in the media viewer.** It started the
+  slideshow instead, and the page (an e-mail message or a saved web page as
+  well) stayed where it was. Space goes one page on and Shift+Space one back,
+  as in a browser; while a slideshow plays, Space still pauses it. The
+  slideshow button and its menu entry no longer say "(Space)" where the key is
+  not theirs - on such a page, and on a spreadsheet, where it never was.
+- **The media viewer goes on to the next clip on the UI thread when a video
+  ends.** With Auto-replay or in a slideshow, the end of a clip was handled on
+  the decoder's own thread: the viewer changed its window from there and closed
+  the decoder that was still reporting, which can end the program or leave it
+  hanging. What `UltraCanvasVideoPlayerElement` reports (`onEnded`) comes on the
+  UI thread now, so a listener may load the next clip or destroy the player. An
+  end that is no longer about the clip that is loaded does not come.
+
 #### 2027-01-01 *0.9.827*
 - **UltraIM: `UltraIM_CancelRecovery` gives up a recovery on the computer that
   asked for it.** A recovery by the phone number is kept on disk while it
