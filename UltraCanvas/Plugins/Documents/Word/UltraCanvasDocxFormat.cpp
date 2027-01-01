@@ -2,6 +2,8 @@
 // Word 2007+ (.docx, OOXML WordprocessingML) reader and writer for
 // UCRichDocument. DOCX is an OPC ZIP package: [Content_Types].xml, _rels
 // relationship parts, word/document.xml plus styles/numbering/media parts.
+// Version: 1.23.0 - an SVG picture: written with a PNG copy the blip names, which Word draws where it draws
+//                   no SVG, and the SVG in the blip's extension (asvg:svgBlip); read back as its SVG
 // Version: 1.22.0 - a table over the whole text column is written as one (w:tblW 100 %), its grid as wide as the
 //                   page's text, not 6.25 in; the header row of a table with lines of its own is as its cells say
 // Version: 1.21.0 - a regular word in a heading (notBold) is written as w:b w:val="0" and read back so
@@ -50,6 +52,7 @@
 #include "UltraCanvasWordFormatInternal.h"
 #include "UltraCanvasZipPackage.h"
 #include "UltraCanvasDrawingML.h"
+#include "UltraCanvasOfficeClipboard.h"   // OfficeSvgPngCopy
 #include "UltraCanvasOfficeEncryption.h"
 #include "UltraCanvasTextUtils.h"
 
@@ -1184,6 +1187,19 @@ private:
         return 0;
     }
 
+    // A blip's picture: the SVG its extension names, where it names one and
+    // the part reads (the blip's own part is then its PNG copy), else the
+    // part it names.
+    int LoadBlipImage(const tinyxml2::XMLElement* blip) {
+        if (!blip) return -1;
+        const std::string svg = DrawingMLSvgBlipRelId(blip);
+        if (!svg.empty()) {
+            const int index = LoadImageByRelId(svg);
+            if (index >= 0) return index;
+        }
+        return LoadImageByRelId(Attr(blip, "r:embed"));
+    }
+
     int LoadImageByRelId(const std::string& relId) {
         auto rel = relationships_.find(relId);
         if (rel == relationships_.end() || rel->second.external) return -1;
@@ -1866,7 +1882,7 @@ private:
             } else if (auto* picture = spPr->FirstChildElement("a:blipFill")) {
                 // A picture fill: tiled, or stretched over the shape.
                 auto* blip = picture->FirstChildElement("a:blip");
-                shape.fillMediaIndex = blip ? LoadImageByRelId(Attr(blip, "r:embed")) : -1;
+                shape.fillMediaIndex = LoadBlipImage(blip);
                 shape.fillPictureTiled = picture->FirstChildElement("a:tile") != nullptr;
                 fillStated = shape.fillMediaIndex >= 0;
             } else if (auto* pattern = spPr->FirstChildElement("a:pattFill")) {
@@ -2025,7 +2041,7 @@ private:
             auto* spPr = element->FirstChildElement("pic:spPr");
             ReadTransform(spPr ? spPr->FirstChildElement("a:xfrm") : nullptr, space, shape);
             auto* blip = FindDescendant(element, "a:blip");
-            shape.mediaIndex = blip ? LoadImageByRelId(Attr(blip, "r:embed")) : -1;
+            shape.mediaIndex = LoadBlipImage(blip);
             if (shape.mediaIndex < 0) return false;
             ReadShapeLook(spPr, nullptr, shape);
             shape.fillColor.clear();
@@ -2606,8 +2622,7 @@ private:
             ParseTextBox(drawing, ctx);
             return;
         }
-        std::string relId = Attr(blip, "r:embed");
-        int mediaIndex = LoadImageByRelId(relId);
+        int mediaIndex = LoadBlipImage(blip);
         if (mediaIndex < 0) return;
 
         float widthPt = 0.0f, heightPt = 0.0f;
@@ -3714,6 +3729,13 @@ public:
             error = "Cannot create file: " + filePath;
             return false;
         }
+        // An SVG picture's PNG copy, for the programs that draw no SVG.
+        svgCopies_.clear();
+        for (size_t i = 0; i < doc.media.size(); ++i) {
+            std::vector<uint8_t> png;
+            if (doc.media[i].mimeType == "image/svg+xml" && OfficeSvgPngCopy(doc.media[i].data, 0.0, 0.0, png))
+                svgCopies_[i] = std::move(png);
+        }
         std::string documentXml = BuildDocumentXml();   // fills hyperlinks_ / usesLists_
         if (!zip_.AddEntry("[Content_Types].xml", BuildContentTypesXml())
             || !zip_.AddEntry("_rels/.rels", BuildRootRelsXml())
@@ -3755,6 +3777,12 @@ public:
         for (size_t i = 0; i < doc.media.size(); ++i) {
             if (!zip_.AddEntry(MediaPartName(i), doc.media[i].data.data(),
                                doc.media[i].data.size())) {
+                error = "Failed to embed image: " + zip_.GetLastError();
+                return false;
+            }
+        }
+        for (const auto& [index, png] : svgCopies_) {
+            if (!zip_.AddEntry(SvgCopyPartName(index), png.data(), png.size())) {
                 error = "Failed to embed image: " + zip_.GetLastError();
                 return false;
             }
@@ -3802,6 +3830,23 @@ private:
         std::string ext = UCRichDocument::FileExtensionForMimeType(m.mimeType);
         return "word/media/image" + std::to_string(mediaIndex + 1) + "." + ext;
     }
+
+    // An SVG picture's PNG copy: beside it, with the same number.
+    static std::string SvgCopyPartName(size_t mediaIndex) {
+        return "word/media/image" + std::to_string(mediaIndex + 1) + ".png";
+    }
+
+    // The a:blip naming picture `mediaIndex`: its part, or for an SVG with a
+    // PNG copy the copy, the SVG in its extension.
+    std::string Blip(int mediaIndex) const {
+        const std::string id = "rIdImg" + std::to_string(mediaIndex + 1);
+        if (mediaIndex < 0 || !svgCopies_.count(static_cast<size_t>(mediaIndex)))
+            return "<a:blip r:embed=\"" + id + "\"/>";
+        return "<a:blip r:embed=\"rIdImgPng" + std::to_string(mediaIndex + 1) + "\">" + DrawingMLSvgBlipExtension(id) +
+               "</a:blip>";
+    }
+
+    std::map<size_t, std::vector<uint8_t>> svgCopies_;   // media index -> the SVG's PNG copy
 
     int bookmarkId_ = 0;
 
@@ -4348,7 +4393,7 @@ private:
     }
 
     // A shape's outline (a:prstGeom or a:custGeom), fill and line.
-    static void WriteShapeLook(std::ostringstream& xml, const RichShape& shape) {
+    void WriteShapeLook(std::ostringstream& xml, const RichShape& shape) {
         using Kind = RichShape::Kind;
         using Op = RichShape::PathPoint::Op;
         auto rgb = [](const std::string& hex) { return hex.size() == 7 ? hex.substr(1) : std::string("000000"); };
@@ -4388,7 +4433,7 @@ private:
             default: xml << "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>"; break;
         }
         if (shape.HasPictureFill() && shape.IsClosed()) {
-            xml << "<a:blipFill rotWithShape=\"1\"><a:blip r:embed=\"rIdImg" << (shape.fillMediaIndex + 1) << "\"/>"
+            xml << "<a:blipFill rotWithShape=\"1\">" << Blip(shape.fillMediaIndex)
                 << (shape.fillPictureTiled
                         ? "<a:tile tx=\"0\" ty=\"0\" sx=\"100000\" sy=\"100000\" flip=\"none\" algn=\"tl\"/>"
                         : "<a:stretch><a:fillRect/></a:stretch>")
@@ -4493,8 +4538,8 @@ private:
             const int id = ++inlineDrawingId_;
             xml << "<pic:pic><pic:nvPicPr><pic:cNvPr id=\"" << id << "\" name=\""
                 << EscapeXml(shape.name.empty() ? "Picture " + std::to_string(id) : shape.name)
-                << "\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rIdImg" << (shape.mediaIndex + 1)
-                << "\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr>";
+                << "\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill>" << Blip(shape.mediaIndex)
+                << "<a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr>";
             WriteShapeTransform(xml, shape, originX, originY, false);
             xml << "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>";
             if (!shape.lineColor.empty()) {
@@ -4621,8 +4666,8 @@ private:
             << "<pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">"
             << "<pic:nvPicPr><pic:cNvPr id=\"" << drawingId << "\" name=\""
             << EscapeXml(name) << "\"/><pic:cNvPicPr/></pic:nvPicPr>"
-            << "<pic:blipFill><a:blip r:embed=\"rIdImg" << (block.mediaIndex + 1)
-            << "\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>"
+            << "<pic:blipFill>" << Blip(block.mediaIndex)
+            << "<a:stretch><a:fillRect/></a:stretch></pic:blipFill>"
             << "<pic:spPr><a:xfrm";
         const float turned = floating ? floating->imageRotationDeg : pictureRotationDeg_;
         pictureRotationDeg_ = 0.0f;
@@ -5184,6 +5229,7 @@ private:
         for (const auto& m : doc_->media) {
             extToMime[UCRichDocument::FileExtensionForMimeType(m.mimeType)] = m.mimeType;
         }
+        if (!svgCopies_.empty()) extToMime.emplace("png", "image/png");
         std::ostringstream xml;
         xml << "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
             << "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">\n"
@@ -5313,6 +5359,11 @@ private:
             xml << "<Relationship Id=\"rIdImg" << (i + 1)
                 << "\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" "
                 << "Target=\"" << target << "\"/>\n";
+            if (svgCopies_.count(i)) {
+                xml << "<Relationship Id=\"rIdImgPng" << (i + 1)
+                    << "\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" "
+                    << "Target=\"" << SvgCopyPartName(i).substr(5) << "\"/>\n";
+            }
         }
         for (size_t i = 0; i < hyperlinks_.size(); ++i) {
             xml << "<Relationship Id=\"rIdLink" << (i + 1)
