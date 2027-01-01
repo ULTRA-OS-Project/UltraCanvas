@@ -199,7 +199,7 @@ void TestPointer(Bench& b) {
         auto button = std::dynamic_pointer_cast<UltraCanvasButton>(b.running->GetItems()[1]);
         return button ? button->GetStyle().normalColor : Color();
     };
-    Check(ground1() == Color(20, 20, 20), "without an icon it takes the dock's ground along, for its letter");
+    Check(ground1() == Color(20, 20, 20), "one in the dock's ink takes the dock's ground along");
     auto name = b.Name();
     Check(name && name->IsVisible() && name->GetText() == "Running 1", "its name is shown");
     const Rect2Df over = name ? name->GetBoundsInWindow() : Rect2Df();

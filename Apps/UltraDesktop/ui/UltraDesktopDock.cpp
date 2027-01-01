@@ -415,10 +415,11 @@ void UltraDesktopDock::SetPlates(bool on) {
         for (const auto& item : group->GetItems()) {
             auto button = std::dynamic_pointer_cast<UltraCanvasButton>(item);
             if (!button) continue;
-            // A letter rises over the dock with the dock's ground under it,
-            // or it would stand on the wallpaper, as dark as that.
-            const Color grown = button->HasIcon() ? Colors::Transparent : ground;
+            // What is drawn in the dock's ink - its own symbols, a letter -
+            // rises with the dock's ground under it, or it would stand on
+            // the wallpaper, which can be as dark.
             ButtonStyle style = button->GetStyle();
+            const Color grown = button->HasIcon() && !style.useIconAsMask ? Colors::Transparent : ground;
             style.normalColor = on ? Colors::Transparent : grown;
             style.hoverColor = on ? look_.hover : grown;
             style.pressedColor = on ? look_.active : grown;

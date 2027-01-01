@@ -117,4 +117,4 @@ SetIconScale: without an icon the text grows
 
 ## Apps/UltraDesktop/ui/UltraDesktopDock.cpp
 ## Tests/UltraDesktopDockTest.cpp
-the letter of a program without an icon rises over the dock with the dock's ground under it
+symbols and letters in the dock's ink rise over the dock with the dock's ground under them
