@@ -1,3 +1,9 @@
+#### 2027-01-01 *0.1.104*
+- **The profile picture can be any picture, drawing or 3D model**: an SVG or
+  CorelDRAW logo, a PDF's first page, an STL model ... besides the photo types. It
+  is drawn first and then placed in the circle as a photo is. On a phone: photos,
+  SVG, PDF and STL.
+
 #### 2027-01-01 *0.1.103*
 - **The call bar fits a narrow window.** With long words (Greek, Russian) or a
   long name *Hang up* was pushed out of the window. The buttons now give up

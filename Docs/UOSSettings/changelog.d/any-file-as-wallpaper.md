@@ -1,1 +1,0 @@
-- **Appearance > Wallpaper**: *Browse...* offered seven picture formats. It now offers everything the desktop can show - every bitmap format, layered images, drawings, PDFs and 3D models - and the preview shows a drawing or a 3D model as the desktop does.

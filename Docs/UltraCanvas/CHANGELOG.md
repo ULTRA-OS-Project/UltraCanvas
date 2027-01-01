@@ -1,3 +1,33 @@
+#### 2027-01-01 *0.9.829*
+- **FileLoader: any file as a picture for a place** - `UltraCanvasFileLoader::LoadPicture(path, request, error)` makes a bitmap, a layered image, a drawing, a PDF's first page or a 3D model into pixels of exactly the size a place needs (a desktop's background, a card, a slide's backdrop), a HiDPI screen's included: a photo is scaled as it is decoded, a drawing drawn and a model rendered at that size, cropped, whole or stretched, over a background of the caller's. It runs on a worker thread and keeps what it drew in the thumbnail cache on disk.
+- `AddPictureLoadTypes(opts)` gives the Open dialog's types for such a place - all pictures, drawings and 3D models this build reads, then each kind by itself; `GetPictureCategory`, `CanLoadPicture` and `GetPictureLoadExtensions` say what a file is as a picture. The FileLoader documentation has a chapter on it: *Any File as a Picture for a Place*.
+- `RenderMeshFramed` (UltraCanvasModelRaster.h): a view of a 3D model enlarged and centred until the model as seen fills the picture, where the viewer's framing goes by the sphere around it and leaves a flat or long model small.
+- Drawings rendered on worker threads take one shared turn (`LockVectorDrawing`), whether the file manager's thumbnails or `LoadPicture` asks.
+- **Office pictures and the profile picture: any file that can be looked at** -
+  `LoadOfficePicture` reads drawings, layered images, a PDF's first page and 3D
+  models besides the bitmap types, stored as PNG, or as JPEG where the PNG would be
+  large (`UltraCanvasFileLoader::LoadPictureAs`). `IsOfficePictureFile` names them,
+  so a document and a slide take them dropped and pasted too; a PDF is still a
+  document to open. `UltraCanvasProfilePicture` offers them all and draws them for
+  its crop dialog.
+  - `LoadOfficePictureInBackground` and `UltraCanvasFileLoader::LoadInBackground`:
+    the file read on a worker thread, the picture handed over on the UI thread.
+- `LoadOfficePicture`: a camera's raw file is converted; it was kept as the TIFF it
+  starts like, which no office program shows.
+- **Clock design `Lcd`** (`GaugeClockDesign`, id `lcd`): a digital watch's dark
+  segments on a grey-green display - the twelfth design of `SetClockDesign`.
+- `SevenSegments` is readable at a taskbar's 44 pixels: a lighter red, the
+  segments on whole pixels, the unlit ones left out, PM as a dot.
+- **FileLoader: any file as a picture file its receiver shows** - `UltraCanvasFileLoader::LoadPictureAs(path, formats, picture, error)` gives a picture for a mail, a website, a post or an AI model in one of the few types it takes: a file of such a type byte for byte (an animated GIF stays one), anything else - HEIC, TIFF, a drawing, a PDF's first page, a 3D model - as PNG or JPEG, within the pixels and the bytes the receiver allows. What a file is, its bytes say, not its name.
+- **The box of a text in a vector drawing is as tall as the lines of its fonts,
+  the capitals in its middle.** `VectorText::GetBoundingBox` took a line as 1.2 of
+  the size, 1.0 of it above the baseline, in every font. The renderer now measures
+  the line with the width (`VectorStorage::TextRunMeasurer` fills a
+  `TextRunExtent`): the font's descent below the baseline, and as much above its
+  capitals. A letter that reaches past that, a capital with two accents, makes the
+  box taller, so it is not left out where only that part is in view. An empty line
+  has its height, and a program with the model and no renderer keeps the estimate.
+
 #### 2027-01-01 *0.9.828*
 - **The callbacks of `UltraCanvasVideoRecorderElement` come on the UI thread.**
   `onError`, `onSaved` and the state changes came on the camera's own thread,
