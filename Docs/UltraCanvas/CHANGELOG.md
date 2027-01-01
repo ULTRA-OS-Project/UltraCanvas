@@ -1,3 +1,27 @@
+#### 2027-01-01 *0.9.833*
+- **A DuckDB cursor whose query fails says why, and never that it was
+  cancelled.** DuckDB 1.5 stops its other workers with the connection's own
+  interrupt when a row cannot be computed, and a reader that looked at that
+  moment was told "Interrupted!", the error lost: one failing query in twenty,
+  reported as `Cancelled`, so an export or a comparison in UltraDBAdmin ended as
+  if someone had stopped it. The driver takes an interrupt nobody asked for as
+  a failed query and runs it again, its rows dropped, to read the error; one
+  that took more than five seconds to fail answers that the reason is lost.
+- **A damaged LibreOffice drawing could fill the memory or stop the program
+  that opened it.** An arc in a custom shape (the enhanced path's `G`) is
+  drawn as one curve for every quarter turn, and the file's angle had no
+  limit: 1e10 degrees made more than a hundred million curves, and 1e14
+  degrees are more quarter turns than an `int` counts (undefined; found by the
+  fuzzer on `main`). An arc of more than two turns is now drawn once round
+  plus what is left over (`BoundedSweep`): the same ellipse, ending at the
+  same place, so what follows it stays where it was. One up to two turns is
+  drawn as before.
+  - The same conversion without a check, in the same reader
+    (`UltraCanvasODGReader.cpp`): a picture fill with tiles of 1e-13 cm (now
+    stretched, with the note it already gave for too many tiles) and a hatched
+    shape of 1e308 cm (now without its lines). An arc of 1e308 degrees, which
+    is no number any more in radians, is left out.
+
 #### 2027-01-01 *0.9.832*
 - **DXF import: a page the file declares off the origin is its own again.**
   The reader measures a drawing under a plain flip and then compares it with
