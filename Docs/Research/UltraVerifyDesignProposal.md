@@ -754,8 +754,10 @@ else:
 - **Asking twice tells nothing.** §5.6 says that a "no" is never sent. Built, it
   goes further: the scope is left out of what was granted without a reason, the
   same for too young, not checked, checked too weakly and not willing.
-- **What a service was told is looked up, not carried.** The claim is not in the
-  token a service keeps, so taking it back ends it at once.
+- **What a service was told is looked up, not carried.** The claim is in no
+  token a service keeps, so taking it back ends it at once. And a yes ends with
+  the proof it was given for: after a deletion, with another name on the next
+  document, or with another person at the account, the person is asked again.
 - **The affiliate programme learns no name.** §5.10 had it read the name and the
   birthday for the payout. It gets a yes or no, whether the payouts go to the
   checked name, and a keyed hash by which a second profile is found. What it had

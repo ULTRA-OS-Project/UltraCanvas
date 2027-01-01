@@ -1,6 +1,7 @@
 - **UltraVerify, its second phase: people** (`Server/UltraStorePortal` 0.36.0, its README's *UltraVerify*). Anybody from 16 on can have checked who they are
   and how old, in a video call or with a picture of their document. **Still off until `ULTRASTORE_PORTAL_VERIFY=1`.** After the update: `migrate`, and
-  `migrate --database verify` where UltraVerify has a database of its own.
+  `migrate --database verify` where UltraVerify has a database of its own; and the two new parts of `deploy/nginx.conf`, for the papers under the store's address
+  and for the page that checks a code.
   - The picture is prepared on the person's device: what it is for and the date across it, its number covered. It is encrypted as it arrives and gone with
     the decision, after 14 days at the latest; the daily job looks for one that is left and fails when it finds one.
   - Our services can ask at the sign-in whether somebody is 16 or 18 or older, for their checked name and for the organisations they act for. The person
