@@ -426,6 +426,7 @@
   "No match for \"{0}\".": "Inga träffar för ”{0}”.",
   "no name given": "inget namn angivet",
   "No preview of {0}": "Ingen förhandsvisning av {0}",
+  "No preview of {0} - it is not on this device; open it to download it": "Ingen förhandsgranskning av {0} - den finns inte på den här enheten; öppna den för att hämta den",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Ingen förhandsgranskning av {0} - den är för stor för att hämtas bara för att tittas på; kopiera den till den här datorn för att öppna den",
   "No preview of {0}: {1}": "Ingen förhandsvisning av {0}: {1}",
   "No program could be found that locks a file on {0}. To find the programs that do, look as administrator - Windows asks for your permission first.": "Inget program som låser en fil på {0} kunde hittas. Sök som administratör för att hitta programmen som gör det - Windows ber först om din tillåtelse.",

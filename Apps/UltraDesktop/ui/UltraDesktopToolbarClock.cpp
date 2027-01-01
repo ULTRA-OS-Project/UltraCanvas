@@ -1,6 +1,8 @@
 // Apps/UltraDesktop/ui/UltraDesktopToolbarClock.cpp
 // The toolbar's clock. See the header.
+// Version: 0.1.1 - enlarged, a long name of the day is drawn whole: the smallest size is the bar's, not enlarged with it
 // Version: 0.1.0
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopToolbarClock.h"
@@ -25,7 +27,8 @@ constexpr float kPanelHeight = 44;
 constexpr float kPanelWidth = 92;        // a line of figures in the panel's head
 constexpr float kPanelWords = 52;        // the words beside a dial there
 constexpr float kLyingFigures = 84;      // a line of figures on a lying bar
-constexpr float kSmallestWords = 6.5f;   // a long name of the day is drawn smaller, down to this
+constexpr float kSmallestWords = 6.5f;   // a long name of the day is drawn smaller, down to this: what can
+                                         // be read, so the same however much the clock is enlarged
 
 } // namespace
 
@@ -131,7 +134,7 @@ std::shared_ptr<UltraCanvasLabel> UltraDesktopToolbarClock::AddWords(UltraCanvas
     label->layoutItem.SetFlexShrink(0.0f);
     if (width > 0) {
         // A box of its own size: a longer text is drawn smaller to fit it.
-        label->SetMinFontSize(kSmallestWords * scale_);
+        label->SetMinFontSize(kSmallestWords);
         label->SetElementSize(Size2Df(width * scale_, height * scale_));
         label->SetAlignment(TextAlignment::Center);
     } else {

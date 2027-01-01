@@ -421,6 +421,7 @@
   "No match for \"{0}\".": "沒有符合「{0}」的項目。",
   "no name given": "未指定名稱",
   "No preview of {0}": "沒有 {0} 的預覽",
+  "No preview of {0} - it is not on this device; open it to download it": "無法預覽 {0} - 檔案不在此裝置上；開啟它即可下載",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "無法預覽 {0} - 檔案太大，不值得只為了查看而擷取；請將它複製到此電腦再開啟",
   "No preview of {0}: {1}": "沒有 {0} 的預覽：{1}",
   "No program could be found that locks a file on {0}. To find the programs that do, look as administrator - Windows asks for your permission first.": "找不到鎖定 {0} 上檔案的程式。若要找出這些程式，請以系統管理員身分尋找，Windows 會先請求您的許可。",

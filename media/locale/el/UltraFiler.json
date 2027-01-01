@@ -426,6 +426,7 @@
   "No match for \"{0}\".": "Καμία αντιστοιχία για «{0}».",
   "no name given": "δεν δόθηκε όνομα",
   "No preview of {0}": "Δεν υπάρχει προεπισκόπηση του {0}",
+  "No preview of {0} - it is not on this device; open it to download it": "Δεν υπάρχει προεπισκόπηση του {0} - δεν βρίσκεται σε αυτή τη συσκευή· ανοίξτε το για να το κατεβάσετε",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Δεν υπάρχει προεπισκόπηση του {0} - είναι πολύ μεγάλο για να ληφθεί μόνο για μια ματιά· αντιγράψτε το σε αυτόν τον υπολογιστή για να το ανοίξετε",
   "No preview of {0}: {1}": "Δεν υπάρχει προεπισκόπηση του {0}: {1}",
   "No program could be found that locks a file on {0}. To find the programs that do, look as administrator - Windows asks for your permission first.": "Δεν βρέθηκε πρόγραμμα που να κλειδώνει κάποιο αρχείο στη μονάδα {0}. Για να βρείτε τα προγράμματα που το κάνουν, κάντε αναζήτηση ως διαχειριστής - τα Windows ζητούν πρώτα την άδειά σας.",
