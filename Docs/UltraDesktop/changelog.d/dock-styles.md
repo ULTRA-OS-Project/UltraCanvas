@@ -6,8 +6,8 @@
   lie down on the screen's edge, without a gap.
 - **Small icons that grow under the pointer.** The dock's icons are 24 px and
   grow to twice that as the pointer comes to them, the ones beside it less, with
-  the program's name over the one pointed at. They grow over the windows, which
-  lose nothing for it.
+  the program's name over the one pointed at; a program without an icon has its
+  letter grow. They grow over the windows, which lose nothing for it.
 - **The dock can be chosen**: small, medium or large icons; growing to 150 % or
   200 %, or not at all; with or without names; always visible, out of the way
   when a window needs the space, or hidden until the pointer is at the screen's

@@ -114,3 +114,7 @@ SetIconScale: a larger icon, and a larger letter where there is none
 ## UltraCanvas/core/UltraCanvasButton.cpp
 ## UltraCanvas/include/UltraCanvasButton.h
 SetIconScale: without an icon the text grows
+
+## Apps/UltraDesktop/ui/UltraDesktopDock.cpp
+## Tests/UltraDesktopDockTest.cpp
+the letter of a program without an icon rises over the dock with the dock's ground under it

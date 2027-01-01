@@ -195,6 +195,11 @@ void TestPointer(Bench& b) {
     Check(b.Takes(at, grown.y + 2), "and is clicked where it is seen");
     const float beside = b.Item(b.running, 0).width;
     Check(beside > rest.width * 1.05f && beside < grown.width, "the one beside it grows less");
+    const auto ground1 = [&b] {
+        auto button = std::dynamic_pointer_cast<UltraCanvasButton>(b.running->GetItems()[1]);
+        return button ? button->GetStyle().normalColor : Color();
+    };
+    Check(ground1() == Color(20, 20, 20), "without an icon it takes the dock's ground along, for its letter");
     auto name = b.Name();
     Check(name && name->IsVisible() && name->GetText() == "Running 1", "its name is shown");
     const Rect2Df over = name ? name->GetBoundsInWindow() : Rect2Df();
@@ -204,6 +209,7 @@ void TestPointer(Bench& b) {
     Check(b.Until([&] { return std::fabs(b.Item(b.running, 1).width - rest.width) < 0.1f; }),
           "the pointer away, it goes back to its size");
     Check(name && !name->IsVisible(), "and the name goes");
+    Check(b.Until([&] { return ground1().a == 0; }), "and so does the ground under it");
 
     int menus = 0;
     b.dock->onMenu = [&menus](int, int) { ++menus; };

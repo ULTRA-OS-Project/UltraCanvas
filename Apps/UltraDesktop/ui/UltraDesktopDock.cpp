@@ -411,12 +411,17 @@ void UltraDesktopDock::ShowName() {
 void UltraDesktopDock::SetPlates(bool on) {
     plates_ = on;
     for (UltraCanvasToolbar* group : Groups()) {
+        const Color ground = group == running_.get() ? look_.inset : look_.bar;
         for (const auto& item : group->GetItems()) {
             auto button = std::dynamic_pointer_cast<UltraCanvasButton>(item);
             if (!button) continue;
+            // A letter rises over the dock with the dock's ground under it,
+            // or it would stand on the wallpaper, as dark as that.
+            const Color grown = button->HasIcon() ? Colors::Transparent : ground;
             ButtonStyle style = button->GetStyle();
-            style.hoverColor = on ? look_.hover : Colors::Transparent;
-            style.pressedColor = on ? look_.active : Colors::Transparent;
+            style.normalColor = on ? Colors::Transparent : grown;
+            style.hoverColor = on ? look_.hover : grown;
+            style.pressedColor = on ? look_.active : grown;
             button->SetStyle(style);
         }
     }
