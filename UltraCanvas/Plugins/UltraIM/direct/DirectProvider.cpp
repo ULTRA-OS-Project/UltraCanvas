@@ -1,5 +1,22 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.27.3 - somebody who let the owner in while the contacts were being read stays online: the older list no
+//                   longer undoes the news (PresenceNews, TakePresence)
+// Version: 0.27.2 - a file is put together once (assembleMutex_): opened as its last part came, it was written by
+//                   both threads, and read while the second had just emptied it (TryAssemble); a part whose message
+//                   came in the same moment by another way looks for it too (HandleChunkBody)
+// Version: 0.27.1 - a file asked for in the moment it became whole is told of too: it was here, and whoever had asked
+//                   waited for good (DownloadAttachment)
+// Version: 0.27.0 - an ID whose e-mail address is not confirmed does not chat (relay 1.20): what is for others stays in
+//                   the outbox until it is (Pump, PostToRelay), and the relay says at once when it was
+//                   ("profile.update"); the ID's e-mail address and phone number are the relay's: a device sends
+//                   what was changed on it, not all it knows (TakeRelayProfile)
+// Version: 0.26.0 - CancelRecovery: the computer that asked for a recovery gives it up and forgets it
+// Version: 0.25.0 - UltraShield (relay 1.19): a relay that asks a puzzle before it makes an ID gets it solved
+//                   (RegisterWithPuzzle, DirectPuzzle.h), on the worker thread and once
+// Version: 0.24.0 - what an SMS costs (relay 1.19): ShowPlanPass hands the relay the pass for a paid plan; an ID
+//                   back by the link texted to its number (StartRecovery with the number), kept in the start file
+//                   while it waits (GetPendingRecovery), stopped from any of its devices (StopRecovery)
 // Version: 0.20.1 - Shutdown ends a connection begun after an earlier Shutdown too: it did nothing the second
 //                   time, and the provider was destroyed under the answers still coming in
 // Version: 0.20.0 - the terms the owner accepted, reports to the operator of the relay, deleting the ID (relay 1.18;
@@ -91,6 +108,7 @@
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
+#include "DirectPuzzle.h"
 #include "DirectHistory.h"
 #include "DirectShared.h"
 
@@ -474,6 +492,8 @@ DirectProvider::VaultOpen DirectProvider::OpenVault(const std::string& password,
         if (parsed.success) {
             email_ = json["email"].GetString();
             phone_ = json["phone"].GetString();
+            profileUnsent_ = static_cast<unsigned>(json["unsent"].GetInteger(0));
+            profileRelay_ = json["relay"].GetString();
         }
     }
     return VaultOpen::Opened;
@@ -547,6 +567,7 @@ bool DirectProvider::OpenContent(std::string& error) {
         error = "Cannot open the message store: " + error;
         return false;
     }
+    waitsForEmail_ = store_.GetSetting("waits_for_email") == "1";       // until the relay says it again
     // Whose chats these are. A device that left its ID keeps them, should
     // the ID come back to it (DirectDevicesOut.cpp) - another ID that comes
     // instead begins with none: they are not its to read.
@@ -583,6 +604,8 @@ bool DirectProvider::SaveProfile() {
         std::lock_guard<std::mutex> lock(accountMutex_);
         json.Set("email", JSONValue(email_));
         json.Set("phone", JSONValue(phone_));
+        json.Set("unsent", JSONValue(static_cast<int64_t>(profileUnsent_)));
+        json.Set("relay", JSONValue(profileRelay_));
     }
     const std::string text = UltraCanvas::JSON::Serialize(json);
     bool stored = false;
@@ -791,6 +814,7 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
         }
     }
     if (relayUrl.empty()) {
+        NoteWaitsForEmail(false);       // no relay: nobody to confirm an address with
         SetState(UltraIMConnectionState::Connected);
         finish(UltraIMResult::Ok());
         Wake();
@@ -860,10 +884,62 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
     };
     // The ID is registered with its own key; who signs in is this device,
     // with the device's (LoginToRelay, DirectOwnDevices.cpp).
-    relay->Request("POST", "/v1/register", &reg, [this, relay, finish, fail](const RelayResponse& r) {
+    relay->Request("POST", "/v1/register", &reg, [this, relay, reg, finish, fail](const RelayResponse& r) {
         if (r.status == 410) return OnIdDeleted(r, finish);
+        // A relay that was asked for many IDs from this network makes one
+        // only for a computer that solves its puzzle first (UltraShield,
+        // relay 1.19; DirectPuzzle.h).
+        if (r.status == 428 && r.body["error"].GetString() == "puzzle_required")
+            return RegisterWithPuzzle(relay, reg, r.body["puzzle"], finish);
         if (!r.Ok()) return fail(r);
         LoginToRelay(relay, finish, false);
+    });
+}
+
+void DirectProvider::RegisterWithPuzzle(RelayClient* relay, const JSONValue& registration, const JSONValue& puzzle,
+                                        std::function<void(const UltraIMResult&)> finish) {
+    const std::string challenge = puzzle["challenge"].GetString();
+    const int bits = static_cast<int>(puzzle["bits"].GetInteger(-1));
+    auto fail = [this, finish](const UltraIMResult& result) {
+        SetState(UltraIMConnectionState::Error, result.message);
+        finish(result);
+    };
+    // Only the puzzle this ChatCube knows, and no more work than an ID is
+    // worth: a relay does not get hours of this computer by asking.
+    if (challenge.empty() || bits < 0 || bits > kPuzzleMostBits || puzzle["algorithm"].GetString() != "sha256")
+        return fail(UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
+                                         "This relay asks for work this ChatCube does not do before it makes an "
+                                         "ID - update ChatCube, or try again in an hour"));
+    // On the worker thread, not the relay client's: the work takes from a
+    // fraction of a second to a minute or more, and ends when ChatCube does.
+    // (The client is held while it lasts: a sign-out meanwhile makes another.)
+    const std::shared_ptr<RelayClient> held = Relay();
+    if (held.get() != relay) return fail(UltraIMResult::Error(UltraIMResultCode::InvalidState, "Making the ID was stopped"));
+    Enqueue([this, held, registration, challenge, bits, finish, fail]() {
+        RelayClient* relay = held.get();
+        std::string nonce;
+        const bool solved = SolvePuzzle(challenge, bits, [this]() {
+            std::lock_guard<std::mutex> lock(mutex_);
+            return stopping_;
+        }, nonce);
+        if (!solved || Relay() != held)
+            return fail(UltraIMResult::Error(UltraIMResultCode::InvalidState, "Making the ID was stopped"));
+        JSONValue again = registration;
+        JSONValue answer = JSONValue::MakeObject();
+        answer.Set("challenge", JSONValue(challenge));
+        answer.Set("nonce", JSONValue(nonce));
+        again.Set("puzzle", answer);
+        relay->Request("POST", "/v1/register", &again, [this, relay, finish](const RelayResponse& r) {
+            // Solved once: a relay that still says no (too many IDs from
+            // here, or another puzzle) says why, and is not asked in a loop.
+            if (!r.Ok()) {
+                UltraIMResult result = RelayError(r, r.status == 429 ? UltraIMResultCode::RateLimited
+                                                                     : UltraIMResultCode::AuthFailed);
+                SetState(UltraIMConnectionState::Error, result.message);
+                return finish(result);
+            }
+            LoginToRelay(relay, finish, false);
+        });
     });
 }
 
@@ -889,14 +965,24 @@ void DirectProvider::AfterLogin() {
         calls_.SetIceServers(servers);
     });
     // What the owner gave to recover the account with (the relay keeps it
-    // for them alone): sent at every sign-in, so a profile made while the
-    // relay was away, or before it was set, gets there.
-    bool hasRecovery = false;
+    // for them alone): what was changed while the relay was away goes there
+    // now, and all of it to a relay this ID did not use before. The main
+    // device's name goes along each time; a linked device only reads.
+    const bool linked = IsLinkedDevice();
+    bool send = false;
     {
         std::lock_guard<std::mutex> lock(accountMutex_);
-        hasRecovery = !email_.empty() || !phone_.empty();
+        if (!linked && (!email_.empty() || !phone_.empty())) {
+            profileUnsent_ |= ProfileName;
+            if (profileRelay_ != relay->GetBaseUrl()) {
+                if (!email_.empty()) profileUnsent_ |= ProfileEmail;
+                if (!phone_.empty()) profileUnsent_ |= ProfilePhone;
+            }
+        }
+        send = profileUnsent_ != 0;
     }
-    if (hasRecovery) SendProfileToRelay(nullptr);
+    if (send) SendProfileToRelay(nullptr);
+    else FetchAccountProfile([](const UltraIMResult&, const UltraIMAccountProfile&) {});
     relay->StartSocket();
 }
 
@@ -919,13 +1005,33 @@ void DirectProvider::SendProfileToRelay(std::function<void(const UltraIMResult&)
         return;
     }
     JSONValue body = JSONValue::MakeObject();
-    body.Set("display_name", JSONValue(displayName_));
+    unsigned sent = 0;
+    const std::string name = displayName_;
+    std::string email, phone;
     {
         std::lock_guard<std::mutex> lock(accountMutex_);
-        body.Set("email", JSONValue(email_));
-        body.Set("phone", JSONValue(phone_));
+        sent = profileUnsent_;
+        email = email_;
+        phone = phone_;
     }
-    relay->Request("PUT", "/v1/profile", &body, [this, onDone](const RelayResponse& r) {
+    if (sent & ProfileName) body.Set("display_name", JSONValue(name));
+    if (sent & ProfileEmail) body.Set("email", JSONValue(email));
+    if (sent & ProfilePhone) body.Set("phone", JSONValue(phone));
+    // Nothing to send: what the relay has is read instead - whether the
+    // address's link went out, and whether another device changed it.
+    const std::string url = relay->GetBaseUrl();
+    relay->Request(sent ? "PUT" : "GET", "/v1/profile", sent ? &body : nullptr, [this, onDone, sent, name, email, phone, url](const RelayResponse& r) {
+        if (r.Ok()) {
+            {
+                // Taken - unless it was changed again meanwhile: that is still to go.
+                std::lock_guard<std::mutex> lock(accountMutex_);
+                if ((sent & ProfileName) && displayName_.Get() == name) profileUnsent_ &= ~static_cast<unsigned>(ProfileName);
+                if ((sent & ProfileEmail) && email_ == email) profileUnsent_ &= ~static_cast<unsigned>(ProfileEmail);
+                if ((sent & ProfilePhone) && phone_ == phone) profileUnsent_ &= ~static_cast<unsigned>(ProfilePhone);
+            }
+            SaveProfile();
+            TakeRelayProfile(r.body, url);      // first: a changed address is to be confirmed before the ID chats
+        }
         // Out of reach (no answer at all) is no refusal: the profile is
         // stored here, and the next sign-in sends it - as with no session.
         if (onDone)
@@ -933,12 +1039,32 @@ void DirectProvider::SendProfileToRelay(std::function<void(const UltraIMResult&)
         // Saved, but the address's link or the number's code did not go out:
         // the owner would wait for it - after a sign-in, which nobody else
         // tells them of.
-        if (!r.Ok() || !(r.body["email_link_failed"].GetBoolean() || r.body["phone_code_failed"].GetBoolean())) return;
+        // Or a recovery of this ID by its phone number waits to be handed
+        // over (relay 1.19), confirmed while this device was away.
+        if (!r.Ok() || !(r.body["email_link_failed"].GetBoolean() || r.body["phone_code_failed"].GetBoolean() ||
+                         r.body["recovery_waiting"]["release_at"].GetInteger(0) > 0))
+            return;
         UltraIMEvent event;
         event.type = UltraIMEventType::ProfileChange;
         event.providerId = providerId_;
         Emit(event);
     });
+}
+
+void DirectProvider::TakeRelayProfile(const JSONValue& body, const std::string& relayUrl) {
+    bool changed = false;
+    {
+        std::lock_guard<std::mutex> lock(accountMutex_);
+        const auto take = [&changed](std::string& mine, const std::string& theirs) {
+            changed = changed || mine != theirs;
+            mine = theirs;
+        };
+        if ((profileUnsent_ & ProfileEmail) == 0) take(email_, body["email"].GetString());
+        if ((profileUnsent_ & ProfilePhone) == 0) take(phone_, body["phone"].GetString());
+        take(profileRelay_, relayUrl);
+    }
+    if (changed) SaveProfile();
+    NoteWaitsForEmail(body["waits_for_email"].GetBoolean(false));
 }
 
 void DirectProvider::FetchAccountProfile(UltraIMAccountProfileCallback onResult) {
@@ -955,6 +1081,7 @@ void DirectProvider::FetchAccountProfile(UltraIMAccountProfileCallback onResult)
         profile.phoneNumber = phone_;
     }
     profile.acceptedTerms = GetAcceptedTerms();
+    profile.waitsForEmail = waitsForEmail_;
     profile.pictureSupported = true;
     profile.picturePath = store_.GetSetting("picture_path");
     // What only the relay knows: whether the codes came back, and recovery.
@@ -963,8 +1090,16 @@ void DirectProvider::FetchAccountProfile(UltraIMAccountProfileCallback onResult)
         onResult(UltraIMResult::Ok(), profile);
         return;
     }
-    relay->Request("GET", "/v1/profile", nullptr, [onResult, profile](const RelayResponse& r) mutable {
+    const std::string url = relay->GetBaseUrl();
+    relay->Request("GET", "/v1/profile", nullptr, [this, onResult, profile, url](const RelayResponse& r) mutable {
         if (r.Ok()) {
+            TakeRelayProfile(r.body, url);
+            {
+                std::lock_guard<std::mutex> lock(accountMutex_);
+                profile.email = email_;
+                profile.phoneNumber = phone_;
+            }
+            profile.waitsForEmail = waitsForEmail_;
             profile.emailVerified = r.body["email_verified"].GetBoolean();
             profile.phoneVerified = r.body["phone_verified"].GetBoolean();
             profile.recoveryAvailable = r.body["recovery_available"].GetBoolean();
@@ -973,6 +1108,12 @@ void DirectProvider::FetchAccountProfile(UltraIMAccountProfileCallback onResult)
             profile.emailLinkFailed = r.body["email_link_failed"].GetBoolean();
             profile.phoneCodeFailed = r.body["phone_code_failed"].GetBoolean();
             profile.recoveryEnabled = r.body["recovery_enabled"].GetBoolean();
+            // (None of these from a relay before 1.19: no plan, and no
+            // recovery by the phone.)
+            profile.paidPlan = r.body["paid_plan"].GetBoolean();
+            profile.paidUntil = r.body["paid_until"].GetInteger(0);
+            profile.phoneRecoveryAvailable = r.body["phone_recovery_available"].GetBoolean();
+            profile.recoveryWaitingUntil = r.body["recovery_waiting"]["release_at"].GetInteger(0);
             // A relay before 1.7 says nothing of it: it has no such switch.
             profile.lastSeenSupported = r.body.Contains("share_last_seen");
             profile.lastSeenShared = r.body["share_last_seen"].GetBoolean(true);
@@ -1017,8 +1158,101 @@ void DirectProvider::ResendContactCode(UltraIMContactChannel channel, UltraIMRes
     JSONValue body = JSONValue::MakeObject();
     body.Set("channel", JSONValue(ChannelName(channel)));
     relay->Request("POST", "/v1/profile/verify/resend", &body, [finish](const RelayResponse& r) {
-        finish(r.Ok() ? UltraIMResult::Ok() : RelayError(r, UltraIMResultCode::InvalidArgument));
+        // (402: no paid plan - the relay texts no code without one, 1.19.)
+        finish(r.Ok() ? UltraIMResult::Ok()
+                      : RelayError(r, r.status == 402 ? UltraIMResultCode::PermissionDenied
+                                                      : UltraIMResultCode::InvalidArgument));
     });
+}
+
+void DirectProvider::ShowPlanPass(const std::string& pass, UltraIMResultCallback onResult) {
+    auto finish = [onResult](const UltraIMResult& r) { if (onResult) onResult(r); };
+    std::shared_ptr<RelayClient> relay = Relay();
+    if (!identity_.IsKnown() || !relay || !HasRelaySession()) {
+        finish(UltraIMResult::Error(UltraIMResultCode::NotConnected, "The relay is not connected"));
+        return;
+    }
+    JSONValue body = JSONValue::MakeObject();
+    body.Set("plan_pass", JSONValue(Trimmed(pass)));
+    relay->Request("PUT", "/v1/profile/plan", &body, [finish](const RelayResponse& r) {
+        if (r.Ok()) return finish(UltraIMResult::Ok());
+        // A relay before 1.19 has no such address, and one that knows no
+        // account service checks no plan.
+        if (r.status == 404 || r.status == 405 || r.status == 503)
+            return finish(UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
+                                               "This relay does not check plans"));
+        finish(RelayError(r, r.status == 402 || r.status == 403 ? UltraIMResultCode::PermissionDenied
+                                                                : UltraIMResultCode::InvalidArgument));
+    });
+}
+
+void DirectProvider::StopRecovery(UltraIMResultCallback onResult) {
+    auto finish = [onResult](const UltraIMResult& r) { if (onResult) onResult(r); };
+    std::shared_ptr<RelayClient> relay = Relay();
+    if (!identity_.IsKnown() || !relay || !HasRelaySession()) {
+        finish(UltraIMResult::Error(UltraIMResultCode::NotConnected, "The relay is not connected"));
+        return;
+    }
+    relay->Request("DELETE", "/v1/recovery/waiting", nullptr, [finish](const RelayResponse& r) {
+        finish(r.Ok() ? UltraIMResult::Ok() : RelayError(r, UltraIMResultCode::NetworkError));
+    });
+}
+
+// ---- a recovery by the phone number, kept while it waits ------------------------
+
+void DirectProvider::KeepRecovery(const std::string& relayUrl, const std::string& address, int64_t expiresAt) {
+    start_.Set("recovery_id", recoveryId_);
+    start_.Set("recovery_poll", recoveryPollToken_);
+    start_.Set("recovery_relay", relayUrl);
+    start_.Set("recovery_address", address);
+    start_.Set("recovery_release_at", "0");
+    start_.Set("recovery_expires_at", std::to_string(expiresAt));
+}
+
+void DirectProvider::ForgetRecovery() {
+    if (start_.Get("recovery_id").empty()) return;
+    for (const char* key : {"recovery_id", "recovery_poll", "recovery_relay", "recovery_address",
+                            "recovery_release_at", "recovery_expires_at"})
+        start_.Set(key, std::string());
+}
+
+bool DirectProvider::ResumeRecovery(const std::string& recoveryId) {
+    const std::string kept = start_.Get("recovery_id");
+    const std::string url = start_.Get("recovery_relay");
+    if (kept.empty() || kept != recoveryId || url.empty() || start_.Get("recovery_poll").empty()) return false;
+    if (recoveryRelay_) recoveryRelay_->Stop();
+    recoveryRelay_ = std::make_shared<RelayClient>();
+    recoveryRelay_->SetBaseUrl(url);
+    recoveryId_ = kept;
+    recoveryPollToken_ = start_.Get("recovery_poll");
+    return true;
+}
+
+bool DirectProvider::GetPendingRecovery(UltraIMPendingRecovery& outRecovery) {
+    const std::string id = start_.Get("recovery_id");
+    if (id.empty()) return false;
+    // Run out with nobody asking: nothing waits any more.
+    const int64_t expiresAt = SettingNumber(start_.Get("recovery_expires_at"));
+    if (expiresAt > 0 && expiresAt < NowMs() / 1000) {
+        ForgetRecovery();
+        return false;
+    }
+    outRecovery.server = start_.Get("recovery_relay");
+    outRecovery.recoveryId = id;
+    outRecovery.address = start_.Get("recovery_address");
+    outRecovery.releaseAt = SettingNumber(start_.Get("recovery_release_at"));
+    return true;
+}
+
+void DirectProvider::CancelRecovery() {
+    // The poll token is the only way to the ID that was asked for: without
+    // it the relay hands it to nobody, and lets the recovery run out.
+    // (Stop: what was being asked is answered before it returns.)
+    if (recoveryRelay_) recoveryRelay_->Stop();
+    recoveryRelay_.reset();
+    recoveryId_.clear();
+    Wipe(recoveryPollToken_);
+    ForgetRecovery();
 }
 
 void DirectProvider::SetRecoveryEnabled(bool enabled, UltraIMResultCallback onResult) {
@@ -1113,9 +1347,13 @@ void DirectProvider::StartRecovery(const std::string& server, const std::string&
     recoveryRelay_->SetBaseUrl(url);
     recoveryId_.clear();
     Wipe(recoveryPollToken_);
+    ForgetRecovery();                               // one at a time: a new one takes the place of one that waits
     RelayClient* relay = recoveryRelay_.get();      // its callbacks run before Stop() returns
     const std::string to = Trimmed(address);
-    if (!identity_.IsKnown()) return AskForRecovery(relay, to, std::string(), finish);
+    // By the phone number the relay asks nothing of the key here: the number
+    // is all that is shown, and the ID comes back as to any computer.
+    if (!identity_.IsKnown() || to.find('@') == std::string::npos)
+        return AskForRecovery(relay, to, std::string(), finish);
     // The ID's key is here, and says so: the relay needs no recovery copy
     // then, and only the owner's word (relay 1.17; an older one takes it for
     // a computer without the ID).
@@ -1138,13 +1376,24 @@ void DirectProvider::AskForRecovery(RelayClient* relay, const std::string& addre
         body.Set("nonce", JSONValue(nonce));
         body.Set("signature", JSONValue(Sign(identity_, RecoverMessage(nonce, address))));
     }
-    relay->Request("POST", "/v1/recovery/start", &body, [this, finish](const RelayResponse& r) {
+    const bool byPhone = address.find('@') == std::string::npos;
+    relay->Request("POST", "/v1/recovery/start", &body, [this, relay, address, byPhone, finish](const RelayResponse& r) {
         if (!r.Ok()) {
             // (Said to a computer that has the ID's key alone.)
             if (r.body["error"].GetString() == "not_sent")
                 return finish(UltraIMResult::Error(UltraIMResultCode::PluginError,
                                                    "The e-mail with the link could not be sent - try again later"), {});
-            if (r.status == 503)
+            // The relay's SMS of the day are used up, or too many links
+            // were asked for with this number: said as the relay says it.
+            if (r.body["error"].GetString() == "sms_paused" || r.status == 429)
+                return finish(RelayError(r, UltraIMResultCode::RateLimited), {});
+            // ("unavailable" is a relay whose database is away for a moment: it offers it all the same.)
+            const bool notOffered = r.status == 503 && r.body["error"].GetString() != "unavailable";
+            if (byPhone && notOffered)
+                return finish(UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
+                                                   "This relay texts no recovery link - recover your ID by its "
+                                                   "e-mail address"), {});
+            if (notOffered)
                 return finish(UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
                                                    "This relay offers no account recovery"), {});
             return finish(RelayError(r, UltraIMResultCode::InvalidArgument), {});
@@ -1153,8 +1402,20 @@ void DirectProvider::AskForRecovery(RelayClient* relay, const std::string& addre
         challenge.recoveryId = r.body["recovery_id"].GetString();
         challenge.expiresInSeconds = static_cast<int>(r.body["expires_in"].GetInteger());
         challenge.linkSent = r.body["by_key"].GetBoolean();
+        challenge.byPhone = r.body["by_phone"].GetBoolean();
+        challenge.waitSeconds = static_cast<int>(r.body["wait"].GetInteger(0));
+        // A relay before 1.19 takes a number for an address nobody has: it
+        // answers, and no link ever comes.
+        if (byPhone && !challenge.byPhone)
+            return finish(UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
+                                               "This relay cannot text a recovery link yet - it needs ChatCube "
+                                               "relay 1.19.0 or later. Recover your ID by its e-mail address"), {});
         recoveryId_ = challenge.recoveryId;
         recoveryPollToken_ = r.body["poll_token"].GetString();
+        // It is handed over a day after the link was confirmed: kept, so
+        // that a ChatCube closed meanwhile still gets it.
+        if (challenge.byPhone)
+            KeepRecovery(relay->GetBaseUrl(), address, NowMs() / 1000 + challenge.expiresInSeconds);
         finish(UltraIMResult::Ok(), challenge);
     });
 }
@@ -1166,8 +1427,10 @@ void DirectProvider::FinishRecovery(const UltraIMRecoveryAnswer& answer, UltraIM
         return;
     }
     // Only the recovery this computer started (the client it made, which has
-    // followed any redirect, and the poll token the relay gave it).
-    if (!recoveryRelay_ || recoveryPollToken_.empty() || answer.recoveryId != recoveryId_) {
+    // followed any redirect, and the poll token the relay gave it) - or the
+    // one by the phone number it started before it was closed.
+    if ((!recoveryRelay_ || recoveryPollToken_.empty() || answer.recoveryId != recoveryId_) &&
+        !ResumeRecovery(answer.recoveryId)) {
         finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "Start the recovery first"));
         return;
     }
@@ -1176,20 +1439,37 @@ void DirectProvider::FinishRecovery(const UltraIMRecoveryAnswer& answer, UltraIM
     body.Set("recovery_id", JSONValue(recoveryId_));
     body.Set("poll_token", JSONValue(recoveryPollToken_));
     relay->Request("POST", "/v1/recovery/poll", &body, [this, relay, finish](const RelayResponse& r) {
-        if (r.status == 202)
+        if (r.status == 202) {
+            const bool kept = start_.Get("recovery_id") == recoveryId_ && !recoveryId_.empty();
+            if (kept) start_.Set("recovery_expires_at", std::to_string(NowMs() / 1000 + r.body["expires_in"].GetInteger(0)));
+            // Confirmed by the texted link, and not handed over yet: from
+            // when it is (UltraIM_GetPendingRecovery).
+            if (r.body["status"].GetString() == "waiting") {
+                if (kept) start_.Set("recovery_release_at",
+                                     std::to_string(NowMs() / 1000 + r.body["release_in"].GetInteger(0)));
+                return finish(UltraIMResult::Error(UltraIMResultCode::NeedsInput,
+                                                   "The link was confirmed - your ChatCube ID is handed over after "
+                                                   "the wait"));
+            }
             return finish(UltraIMResult::Error(UltraIMResultCode::NeedsInput,
-                                               "Open the link we e-mailed you and confirm there"));
+                                               kept ? "Open the link we texted you and confirm there"
+                                                    : "Open the link we e-mailed you and confirm there"));
+        }
         if (!r.Ok()) {
             if (r.status == 410) {
                 recoveryId_.clear();
                 Wipe(recoveryPollToken_);
+                ForgetRecovery();
                 return finish(UltraIMResult::Error(UltraIMResultCode::AuthFailed,
-                                                   "The recovery has expired - start again"));
+                                                   r.body["error"].GetString() == "stopped"
+                                                       ? "The recovery was stopped by the owner of the ChatCube ID"
+                                                       : "The recovery has expired - start again"));
             }
             return finish(RelayError(r, UltraIMResultCode::NetworkError));
         }
         recoveryId_.clear();
         Wipe(recoveryPollToken_);
+        ForgetRecovery();
         // To a computer that showed that it has the key none comes back: the
         // leave alone.
         const bool byKey = r.body["by_key"].GetBoolean() && identity_.IsKnown();
@@ -1231,6 +1511,8 @@ void DirectProvider::FinishRecovery(const UltraIMRecoveryAnswer& answer, UltraIM
             std::lock_guard<std::mutex> lock(accountMutex_);
             email_ = r.body["email"].GetString();
             phone_ = r.body["phone"].GetString();
+            profileUnsent_ = 0;
+            profileRelay_ = relay->GetBaseUrl();
             if (!here) {
                 vaultPassword_.clear();
                 codeAccepted_ = true;
@@ -1299,10 +1581,14 @@ void DirectProvider::UpdateAccountProfile(const UltraIMAccountProfile& profile, 
         }
         SharePicture();
     }
+    const bool renamed = displayName_.Get() != name;
     displayName_ = name;
     start_.Set("display_name", name);
     {
         std::lock_guard<std::mutex> lock(accountMutex_);
+        if (renamed) profileUnsent_ |= ProfileName;
+        if (email != email_) profileUnsent_ |= ProfileEmail;
+        if (phone != phone_) profileUnsent_ |= ProfilePhone;
         email_ = email;
         phone_ = phone;
     }
@@ -1536,6 +1822,7 @@ void DirectProvider::SignOut() {
         std::lock_guard<std::mutex> lock(mutex_);
         attempts_.clear();
         presence_.clear();
+        presenceTold_.clear();
         lastSeen_.clear();
         lanKeys_.clear();
         pictureRefused_.clear();
@@ -1594,10 +1881,34 @@ int64_t DirectProvider::EffectiveLastSeen(const std::string& userId) {
     return it == lastSeen_.end() ? 0 : it->second;
 }
 
+// Whether somebody is online comes by the socket the moment it changes, and
+// with the answers about contacts, on a thread of its own: a list asked for
+// before they let the owner in ("unknown") can be dealt with after the news
+// that they did and are online. It would hold until they come or go again -
+// and nobody writes over a direct link to somebody who is not online.
+
 bool DirectProvider::NotePresence(const std::string& userId, const std::string& status, const JSONValue& record) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    presenceTold_[userId] = ++presenceNews_;
+    return SetPresenceLocked(userId, status, record);
+}
+
+uint64_t DirectProvider::PresenceNews() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return presenceNews_;
+}
+
+bool DirectProvider::TakePresence(const std::string& userId, const std::string& status, const JSONValue& record,
+                                  uint64_t asked) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto told = presenceTold_.find(userId);
+    if (told != presenceTold_.end() && told->second > asked) return false;
+    return SetPresenceLocked(userId, status, record);
+}
+
+bool DirectProvider::SetPresenceLocked(const std::string& userId, const std::string& status, const JSONValue& record) {
     const UltraIMPresence presence = PresenceFrom(status);
     const int64_t lastSeen = std::max<int64_t>(0, record["last_seen"].GetInteger(0)) * 1000;
-    std::lock_guard<std::mutex> lock(mutex_);
     UltraIMPresence& known = presence_[userId];
     int64_t& seen = lastSeen_[userId];
     const bool changed = known != presence || seen != lastSeen;
@@ -2041,6 +2352,7 @@ void DirectProvider::AddContact(const std::string& address, UltraIMConversationC
         onResult(UltraIMResult::Error(UltraIMResultCode::NotConnected, "Not signed in"), {});
         return;
     }
+    if (const UltraIMResult chats = MayChat(); !chats) return onResult(chats, {});
     std::shared_ptr<RelayClient> relay = Relay();
     // On the local network and proven: no server needed. (The relay, when
     // there is one, still learns the contact for presence.)
@@ -2072,8 +2384,9 @@ void DirectProvider::AddContact(const std::string& address, UltraIMConversationC
             return;
         }
     }
-    const uint64_t asked = LetInNews();
-    relay->Request("PUT", "/v1/contacts/" + userId, nullptr, [this, userId, onResult, asked](const RelayResponse& r) {
+    const uint64_t asked = LetInNews(), presenceAsked = PresenceNews();
+    relay->Request("PUT", "/v1/contacts/" + userId, nullptr,
+                   [this, userId, onResult, asked, presenceAsked](const RelayResponse& r) {
         if (!r.Ok()) return onResult(RelayError(r, UltraIMResultCode::Unknown), {});
         StoredContact contact;
         contact.userId = r.body["user_id"].GetString();
@@ -2089,7 +2402,7 @@ void DirectProvider::AddContact(const std::string& address, UltraIMConversationC
         TakeLetIn(userId, theyDid, asked);
         AcceptLocally(userId);
         TellOwnDevicesAccepted(userId);
-        NotePresence(userId, r.body["presence"].GetString(), r.body);
+        TakePresence(userId, r.body["presence"].GetString(), r.body, presenceAsked);
         if (lanOn_) lan_.AddWanted(userId);
         if (!theyDid && LetInSince(userId, asked)) {
             // They added the owner at the same moment, and the news of it was
@@ -2118,7 +2431,11 @@ void DirectProvider::FetchQueue() {
 
 void DirectProvider::OnFrame(const JSONValue& frame) {
     const std::string type = frame["type"].GetString();
-    if (type == "message.new") {
+    if (type == "hello" || type == "profile.update") {
+        // Relay 1.20 says with each connection whether the ID may chat, and
+        // the moment that changes: the e-mailed link was opened somewhere.
+        NoteWaitsForEmail(frame["waits_for_email"].GetBoolean(false));
+    } else if (type == "message.new") {
         const JSONValue& m = frame["message"];
         ProcessEnvelope(m["envelope"].GetString(), m["id"].GetInteger(0), false);
     } else if (type == "presence") {
@@ -2182,6 +2499,14 @@ void DirectProvider::OnFrame(const JSONValue& frame) {
         // One of the owner's devices was logged out from another: said on
         // every device that is left (the list that follows says which).
         TellDevices();
+    } else if (type == "recovery.waiting" || type == "recovery.stopped" || type == "recovery.done") {
+        // A recovery of this ID by its phone number was confirmed and waits
+        // to be handed over, was stopped, or is done (relay 1.19): the
+        // profile says which (recoveryWaitingUntil), and the owner is told.
+        UltraIMEvent event;
+        event.type = UltraIMEventType::ProfileChange;
+        event.providerId = providerId_;
+        Emit(event);
     } else if (type == "contact.added") {
         OnContactAdded(frame["contact"]);
     } else if (type == "contact.accepted") {
@@ -3354,7 +3679,9 @@ void DirectProvider::HandleChunkBody(const Envelope& envelope, const JSONValue& 
         return;
     store_.AddPart(from, fileId, static_cast<int>(seq), data, NowMs());
     if (known) ReportDownload(message, from, fileId);
-    if (known) TryAssemble(from, fileId);
+    // (Not "if known": its message can have come since, on another way in,
+    // and have looked for the parts before this one was here.)
+    TryAssemble(from, fileId);
 }
 
 void DirectProvider::ReportDownload(const UltraIMMessage& message, const std::string& sender,
@@ -3418,26 +3745,35 @@ void DirectProvider::NotePartLeft(const std::string& outboxId) {
 
 void DirectProvider::TryAssemble(const std::string& sender, const std::string& fileId) {
     UltraIMMessage message;
-    // (A file sent from here is here - "downloaded" from the start. One the
-    // owner sent from another device arrives in parts like anybody's.)
-    if (!store_.FindMessageByFile(sender, fileId, message) || message.attachment.isDownloaded) return;
-    const int parts = ChunkCount(message.attachment.fileSizeBytes);
-    if (store_.CountParts(sender, fileId) < parts) return;
-    std::vector<uint8_t> bytes;
-    for (const std::vector<uint8_t>& part : store_.Parts(sender, fileId)) bytes.insert(bytes.end(), part.begin(), part.end());
-    // The file its message announced, to the byte (a ChatCube before 0.2.0
-    // gives no hash, only the size).
-    const std::string hash = store_.FileHash(message.conversationId, message.clientMessageId);
-    if (static_cast<int64_t>(bytes.size()) != message.attachment.fileSizeBytes ||
-        (!hash.empty() && hash != Sha256Of(bytes))) {
-        // Not this file. Start over.
+    {
+        // One at a time: the thread its last part came on and whoever opens
+        // the file just then (DownloadAttachment) are both here. The second
+        // would write the file again - empty for a moment - that the first
+        // has handed out.
+        std::lock_guard<std::mutex> lock(assembleMutex_);
+        // (A file sent from here is here - "downloaded" from the start. One the
+        // owner sent from another device arrives in parts like anybody's.)
+        if (!store_.FindMessageByFile(sender, fileId, message) || message.attachment.isDownloaded) return;
+        const int parts = ChunkCount(message.attachment.fileSizeBytes);
+        if (store_.CountParts(sender, fileId) < parts) return;
+        std::vector<uint8_t> bytes;
+        for (const std::vector<uint8_t>& part : store_.Parts(sender, fileId)) bytes.insert(bytes.end(), part.begin(), part.end());
+        // The file its message announced, to the byte (a ChatCube before 0.2.0
+        // gives no hash, only the size).
+        const std::string hash = store_.FileHash(message.conversationId, message.clientMessageId);
+        if (static_cast<int64_t>(bytes.size()) != message.attachment.fileSizeBytes ||
+            (!hash.empty() && hash != Sha256Of(bytes))) {
+            // Not this file. Start over.
+            store_.RemoveParts(sender, fileId);
+            return;
+        }
+        message.attachment.localPath = ArrivedPath(message);
+        if (!WriteWholeFile(message.attachment.localPath, bytes)) return;
+        message.attachment.isDownloaded = true;
+        store_.UpdateAttachment(message.conversationId, message.clientMessageId, message.attachment);
         store_.RemoveParts(sender, fileId);
-        return;
     }
-    const std::string path = ArrivedPath(message);
-    if (!WriteWholeFile(path, bytes)) return;
-    store_.RemoveParts(sender, fileId);
-    FileArrived(message, path);
+    FileArrived(message, message.attachment.localPath);
 }
 
 std::string DirectProvider::ArrivedPath(const UltraIMMessage& message) const {
@@ -3489,6 +3825,13 @@ void DirectProvider::DownloadAttachment(const std::string& conversationId, const
     {
         std::lock_guard<std::mutex> lock(mutex_);
         mediaWaiters_[FileKey(message.senderId, message.attachment.remoteUrl)].push_back(finish);
+    }
+    // Looked at once more: it can have become whole since the look above, and
+    // whoever waited by then was told before this one did.
+    if (store_.FindMessage(conversationId, messageId, message) && message.attachment.isDownloaded &&
+        !message.attachment.localPath.empty()) {
+        for (const auto& waiter : TakeMediaWaiters(message)) waiter(UltraIMResult::Ok(), message.attachment);
+        return;
     }
     // In a storage: fetched from there, now that it is asked for.
     if (cloudFiles_.Fetch(message.senderId, message.attachment.remoteUrl)) return;
@@ -3837,6 +4180,7 @@ UltraIMResult DirectProvider::EditMessage(const std::string& conversationId, con
     if (!identity_.IsKnown() || state_ == UltraIMConnectionState::Disconnected)
         return UltraIMResult::Error(UltraIMResultCode::NotConnected, "Not signed in");
     if (message.text == newText) return UltraIMResult::Ok();
+    if (const UltraIMResult chats = MayChat(); !chats) return chats;
     // Edits are applied in the order they were made, whatever order they
     // arrive in: each has a time of its own, later than the one before.
     const int64_t when = std::max(NowMs(), store_.EditedMs(conversationId, message.clientMessageId) + 1);
@@ -3962,7 +4306,7 @@ UltraIMResult DirectProvider::SetTyping(const std::string& conversationId, bool 
     UltraIMConversation conversation;
     if (!store_.GetConversation(conversationId, conversation))
         return UltraIMResult::Error(UltraIMResultCode::NotFound, "No such conversation");
-    if (conversation.isRequest) return UltraIMResult::Ok();
+    if (conversation.isRequest || waitsForEmail_) return UltraIMResult::Ok();
     if (!conversation.isGroup && IsLinkOpen(conversationId)) {
         // To each device of theirs a link reaches.
         JSONValue frame = JSONValue::MakeObject();
@@ -3996,7 +4340,7 @@ UltraIMResult DirectProvider::SetTyping(const std::string& conversationId, bool 
 bool DirectProvider::CanCall(const std::string& conversationId, bool video) const {
     // 1:1, voice or video, with the relay's socket up (it carries the
     // signalling); group calls come later.
-    if (conversationId.empty() || IsGroupId(conversationId)) return false;
+    if (conversationId.empty() || IsGroupId(conversationId) || waitsForEmail_) return false;
     const UltraRtcCapabilities caps = UltraRtc_GetCapabilities();
     if (state_.load() != UltraIMConnectionState::Connected || !caps.audio || (video && !caps.video)) return false;
     // Both have let each other in.
@@ -4011,12 +4355,14 @@ bool DirectProvider::CanCall(const std::string& conversationId, bool video) cons
 
 UltraIMResult DirectProvider::StartCall(const std::string& conversationId, bool video, std::string& outCallId) {
     outCallId.clear();
+    if (const UltraIMResult chats = MayChat(); !chats) return chats;
     if (!CanCall(conversationId, video))
         return UltraIMResult::Error(UltraIMResultCode::CapabilityMissing, "Calls are not available in this conversation");
     return calls_.Start(conversationId, video, outCallId);
 }
 
 UltraIMResult DirectProvider::AcceptCall(const std::string& callId, bool video) {
+    if (const UltraIMResult chats = MayChat(); !chats) return chats;
     return calls_.Accept(callId, video);
 }
 
@@ -4146,7 +4492,11 @@ void DirectProvider::PostToRelay(const std::vector<OutboxEntry>& copies) {
     JSONValue body = JSONValue::MakeObject();
     body.Set("messages", list);
     relay->Request("POST", "/v1/messages", &body, [this, sealed, kept](const RelayResponse& r) {
-        const bool retry = r.status == 0 || r.status >= 500 || r.status == 401 || r.status == 429;
+        // The ID's address is to be confirmed first - one that was changed on
+        // another device just now, say: nothing is lost, it goes after that.
+        const bool waits = r.status == 403 && r.body["error"].GetString() == "email_not_confirmed";
+        if (waits) NoteWaitsForEmail(true);
+        const bool retry = r.status == 0 || r.status >= 500 || r.status == 401 || r.status == 429 || waits;
         // The relay refuses a request as a whole - for one recipient it does
         // not know (someone met on the local network, an ID of another
         // relay), or one envelope too large - which says nothing about the
@@ -4289,6 +4639,7 @@ void DirectProvider::Pump() {
             if (stillHere.count(AttemptKey(edit["id"].GetString(), entry.recipient))) continue;
         }
         const std::string user = UserOfAddress(entry.recipient);
+        if (waitsForEmail_ && user != identity_.userId) continue;       // until the address is confirmed
         if (KeyOf(user).empty()) {
             FetchUser(user, [this](bool known) { if (known) Wake(); });
             continue;

@@ -1,3 +1,116 @@
+#### 2027-01-01 *0.9.827*
+- **UltraIM: `UltraIM_CancelRecovery` gives up a recovery on the computer that
+  asked for it.** A recovery by the phone number is kept on disk while it
+  waits, and only the account's own devices could stop it. Provider plug-ins
+  have to be rebuilt (ABI 30: `IUltraIMProviderPlugin::CancelRecovery`).
+- **UltraIM: a phone number confirmed only with a paid plan, and an account
+  back by a link texted to it** (plug-in interface 29, ChatCube Direct 0.21.0).
+  `UltraIM_ShowPlanPass` hands a service the pass that says the account's
+  owner pays for a plan - a provider only carries it; the profile says
+  `paidPlan` and `paidUntil`. `UltraIM_StartRecovery` takes the account's
+  confirmed phone number in place of the address
+  (`UltraIMRecoveryChallenge::byPhone`, `waitSeconds`): the service hands the
+  account over only so long after the texted link was confirmed, the provider
+  keeps such a recovery across restarts (`UltraIM_GetPendingRecovery`), and
+  every device signed in to the account is told (`ProfileChange`,
+  `UltraIMAccountProfile::recoveryWaitingUntil`) and can stop it
+  (`UltraIM_StopRecovery`). See ChatCube's changelog for why.
+- **UltraCloud: `CloudService::GetPlanPass`** (`IPlanPassProvider`). A pass,
+  signed by the storage's service, that says an account pays for a plan and
+  vouches for one subject; the ULTRA OS Cloud gives one (the portal's `POST
+  /v1/chatcube/plan-pass`). `NotInPlan` for an account that pays for nothing.
+- **ChatCube Direct 0.22.0 solves a relay's puzzle before it gets an ID**
+  (`DirectPuzzle.h`: `SolvePuzzle`, `PuzzleSolved`). A relay (1.19.0,
+  UltraShield) that was asked for many IDs from one network answers `POST
+  /v1/register` with `428 puzzle_required`; the provider finds the nonce whose
+  `SHA-256(SHA-256(challenge) || nonce)` starts with the bits asked for, on
+  its worker thread, and registers again with it - once, for at most 32 bits,
+  and not past a shutdown. No change to the plug-in interface.
+- **OAuth callback 1.0.1** (`Server/OAuthCallback`): its rate limiter counts
+  by the address the proxy appended to `X-Forwarded-For` (the last), not by
+  the first, which the caller writes and could change with every request.
+- **A window that follows its content stopped doing so on X11.** With
+  `WindowConfig::autoResizeToContent`, the window manager's late report of the
+  size before the window's own resize was taken for a person dragging it, so
+  the next, taller content was cut off - the QR code in ChatCube's sign-in
+  windows. Such reports are now told apart (`UltraCanvasWindowBase::
+  HandleResizeEvent`). A size the window manager refuses is asked for a few
+  times and then given up.
+
+#### 2026-12-31 *0.9.826*
+- **UltraCanvas Demo: the About window fits a small screen.** A phone gives
+  the window its whole screen, whatever size it asked for; on one turned on
+  its side (or simply short) the OK button lay below the bottom edge, with
+  nothing to scroll. The text now scrolls above the OK button, which stays
+  in view, and its lines wrap to the window's width instead of being cut
+  (the dividers are as wide as the window, not 600 px).
+  - `UltraCanvasDemo --audit-layout` audits the About window as well
+    (`--audit-page about-window`): at its desktop size and at two a phone
+    gives it, 640x320 and 320x640, nothing may be cut and the OK button must
+    lie wholly inside the window - with texts 40% longer too (`--pseudo-loc`).
+  - The emulator test (`scripts/android-emulator-smoke.sh`) starts the demo
+    with its About window twice: once the display is turned on its side
+    while the window is open - both windows on the surface are resized in
+    place - and once it stays upright. A button not wholly on the screen
+    fails it (it pressed the back button instead before).
+- **Android desktop mode says in logcat what a window became**:
+  `desktop window '<title>': minimized | maximized | restored`,
+  `desktop window '<title>' closed, N window(s)`, and where the buttons of the
+  focused window's title bar are (`desktop title bar of '<title>': minimize
+  at X,Y maximize at X,Y close at X,Y px`, written when they moved).
+  `scripts/android-mobilepc-smoke.sh` uses them: with the desktop on the
+  phone's own screen it taps maximize twice, minimize, and close on the
+  window that then has the focus, and requires each to happen. The title
+  bar's buttons, which did nothing on Android until 0.9.662, had only a
+  Linux test.
+- **A window on a small screen can be closed.** The emulator test above found
+  three more faults in windows on a phone's 320-point screen, all in the
+  framework:
+  - **A long title squeezed the title bar's buttons.** The title asked for
+    its text's width and the buttons gave way: each a few points wide, and
+    past the bar's right edge. `UltraCanvasEmbeddedWindowFrame` now gives the
+    title what the buttons leave; the buttons keep their size.
+  - **Windows kept their place from the bigger output.** Cascaded on a TV,
+    they lay half past the phone's right edge when the desktop moved there,
+    their close buttons out of reach, and a window opened on the phone was
+    centred with the size it had asked for, not the one it got.
+    `UltraCanvasEmbeddedWindowManager` now puts a window it places wholly in
+    the work area where it fits, and brings every window onto the output when
+    `SetOutputSize` changes it; one too big to fit (UltraPaint's and
+    ArtCreator's smallest size is 900 points wide) has its title bar at the
+    top and its right end - the buttons - on the screen. A window re-maximized
+    into a new work area keeps the rectangle it is restored to (it was
+    replaced by the old maximized one).
+  - **A modal dialog's title bar was dead.** While a modal window is open the
+    application swallows every press not aimed at it - and with an embedded
+    window manager its title bar is a window of its own: the dialog could
+    not be closed by its close button, nor moved (MobilePC's question about
+    the phone's files). `UltraCanvasApplicationBase::WindowDecoratedBy` says
+    whose title bar a window is (the Android backend answers from its desktop
+    mode), and a modal window's own title bar is no longer blocked.
+  - `Tests/EmbeddedWindowFrameTest` and `Tests/EmbeddedWindowManagerTest`
+    cover all three.
+  - The emulator test closes a dialog that has the focus by its title bar's
+    close button before it presses the buttons of the window behind.
+- **Text in a drawing measured in millimetres or metres can be read.** Every
+  letter was set on a whole unit of the drawing: with letters 2.5 units high
+  some touched and others stood apart, and with letters half a unit high they
+  all lay on one spot. `VectorRenderer` now puts each letter where its font puts
+  it, at any size; ordinary text is spaced more evenly too. Words of one line,
+  and a centred or right-aligned text, follow the same exact widths.
+- **The box of a text in a vector drawing is as wide as the text is drawn.**
+  `VectorText::GetBoundingBox` took every character as 0.6 of the size: more than
+  twice too wide for "iiii", too narrow for "WWWW", so a text aligned, centred,
+  selected or clicked by its box was off. The renderer now measures each span as
+  it sets it - its font, weight, size and letter spacing - through
+  `VectorStorage::SetTextRunMeasurer`; widths are kept per thread until the fonts
+  change (`GetFontSetGeneration`). A text is measured at one size and its width
+  scaled, so a drawing with thousands of sizes costs no more than one with a
+  few. A program with the model and no renderer keeps
+  the estimate.
+- `IRenderContext::GetOrCreateDocumentTextLayout`: `CreateDocumentTextLayout`'s
+  layout out of the context's cache.
+
 #### 2026-12-31 *0.9.825*
 - **ChatCube Direct: a relay connection closed in the moment it was made was
   not noticed.** The connection is read as soon as it is there, and a close that

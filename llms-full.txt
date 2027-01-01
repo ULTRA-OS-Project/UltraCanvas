@@ -3974,6 +3974,10 @@ UltraIM elements must comply with the following rules:
   `UltraIM_SetRecoveryEnabled`, `UltraIM_StartRecovery`,
   `UltraIM_FinishRecovery` (the account back on a new computer once the
   owner approves the link e-mailed to them; NeedsInput until then)
+- `UltraIM_ShowPlanPass` (a phone number is confirmed only for an account
+  with a paid plan, which a pass says), `UltraIM_StopRecovery`,
+  `UltraIM_GetPendingRecovery` (the account back by a link texted to its
+  confirmed number: handed over after a wait, which its owner can stop)
 
 **Implementation status:** Phase 1 core implemented — target `UltraIM`
 (`UltraCanvas/{include,core}/UltraIM/`, umbrella `<UltraIM/UltraIM.h>`): the
@@ -35537,7 +35541,16 @@ Every rectangle is the window's **content** in the output's logical pixels.
 - **Placement.** A window whose `rect` has `x` or `y` below 0 is placed: a
   dialog (`transientFor`) centred over its window, anything else cascaded from
   the work area's top left - centred when it is too big to step. Nothing is
-  larger than the work area, and part of every window stays on the output.
+  larger than the work area unless its smallest size is, and part of every
+  window stays on the output. A placed window is **wholly** in the work area
+  where it fits; one too big to fit has its title bar at the top and its
+  right end on the output, where the bar's buttons are, so it can always be
+  closed. A window its program positions itself, or its person moves, is only
+  kept reachable.
+- **The output changing** (`SetOutputSize`: a TV unplugged, the desktop on a
+  phone's screen) brings every window onto the new one by the same rule;
+  windows that fill it follow and maximized ones are maximized again, keeping
+  the rectangle they are restored to.
 - **The work area** is the output less the strips windows reserve with
   `ReserveEdges` - a desktop's bars. Maximize fills it (title bar included).
 - **Focus.** Showing a window focuses it; a press in a window raises and
@@ -35576,7 +35589,14 @@ backend draws it like any window; the framework's is
 `UltraCanvasEmbeddedWindowFrame` - an `UltraCanvasLabel` and three
 `UltraCanvasButton`s in a borderless window, so it behaves and looks like
 every other control (hover, theme, scale). A press on its title calls
-`BeginMove(clientId)`; a double click there maximizes or restores.
+`BeginMove(clientId)`; a double click there maximizes or restores. The title
+has the room the buttons leave: a long one is cut, the buttons keep their size.
+
+A backend that makes these title bars overrides
+`UltraCanvasApplicationBase::WindowDecoratedBy(window)` to return the window a
+title bar belongs to: while a modal window is open the application blocks
+presses on every other window, and without it that includes the dialog's own
+title bar - it could be neither closed nor moved.
 
 Resizing needs no window: the edges and corners just **outside** a decorated,
 resizable, unmaximized window take the pointer (`resizeGrip`, 6 px), with the
@@ -35619,7 +35639,7 @@ it drew, which is what a backend copies to the screen.
 
 | Call | Meaning |
 |---|---|
-| `SetOutputSize(w, h)` / `GetOutputSize()` | the output, logical px; windows that fill it follow, maximized ones re-maximize, the rest are kept on it |
+| `SetOutputSize(w, h)` / `GetOutputSize()` | the output, logical px; windows that fill it follow, maximized ones re-maximize, the rest are brought wholly onto it where they fit |
 | `ReserveEdges(id, l, r, t, b)` / `GetWorkArea()` | strips kept free for a window; four zeros release them |
 | `AddWindow(id, spec)` → `Rect2Di` | joins hidden; the rectangle it was placed at |
 | `RemoveWindow(id)`, `HasWindow(id)`, `GetInfo(id, out)` | |
@@ -73986,7 +74006,11 @@ puts them, to a fraction of a pixel. An ordinary layout sets them on whole
 pixels, which suits an interface but makes a word a per cent or two narrower
 than the font says - enough for a paragraph to break its lines elsewhere than
 in the program that wrote the document. `UltraCanvasRichTextEdit` lays its
-text out this way. `TextAttributeFactory::CreateFontFeatures` sets OpenType
+text out this way, and so does a vector drawing, whose unit may be a metre:
+on whole units the letters of a word would all lie on one spot.
+`GetOrCreateDocumentTextLayout(text)` gives the same layout in the current
+font out of the context's cache, for text drawn again and again.
+`TextAttributeFactory::CreateFontFeatures` sets OpenType
 features over a range, spelled as CSS `font-feature-settings` does
 (`"kern=0"`, `"liga=0"`).
 
@@ -120042,6 +120066,21 @@ an application that promises more encrypts them first and sends the key along
 with the word. A provider offers all this by implementing `IHandOverProvider`
 beside `ICloudProvider`; the ULTRA OS Cloud does.
 
+### A pass that says the account pays for a plan
+
+Another service of the same people may give something only to who pays, and
+know no accounts: ChatCube's relay texts the code that confirms a phone number
+only for a ChatCube ID whose owner pays for a plan, because every SMS is its
+operator's money. The storage's service knows who pays, and says it in a
+**pass** it signs for one subject - `CloudService::GetPlanPass(accountId,
+subject, pass)`, the subject being the ChatCube ID. The application carries
+the pass over (`UltraIM_ShowPlanPass`); it is good for minutes, so it is asked
+for when it is needed. `ResultCode::NotInPlan` when the account pays for
+nothing now (`StorageUsage::moreUrl` is where it can), `Unsupported` for a
+provider that signs none. A provider offers it by implementing
+`IPlanPassProvider` beside `ICloudProvider`; the ULTRA OS Cloud does (the
+portal's `POST /v1/chatcube/plan-pass`).
+
 ### Watching a transfer, and calling it off
 
 `SetThreadTransferProgress` hears, on the calling thread and several times a
@@ -120394,7 +120433,7 @@ the `CloudService&` forms leave keeping the service alive to the caller.
 | Header | Contents |
 |---|---|
 | `UltraCloudTypes.h` | `Result` / `ResultCode` (`RateLimited` for a throttled request, `StorageFull` for an upload the account has no room for, `NotInPlan` for what the account's plan does not include, `Cancelled` for a sign-in or a transfer called off; a failure carries `diagnostics` - the HTTP providers' status, reason, request ID and timing, and the transport's connection chain, which the FTP provider fills from `UltraNetResult::diagnostics`), `Account`, `Credentials` (password or token + refresh token + expiry, and the SFTP private key's path), `Entry`, `StorageUsage` (used, limit, unlimited, `FreeBytes`, `handOverBytes`), `ShareLinkOptions`, `ShareLink`, `ProviderCapabilities` |
-| `UltraCloudProvider.h` | `ICloudProvider` (Verify, List, MakeDirectory, Upload, Download, CreateShareLink, SignIn, RefreshCredentials, AccountInfo, and the optional Delete / Rename); `IStorageUsageProvider` (`GetUsage`); `IHandOverProvider` (`HandOver`, `TakeBack`, `FetchHandedOver`); `SetThreadTransferProgress`, `SetThreadCredentialRenewal`, `RenewThreadCredentials`; `RegisterProvider`, `GetProvider`, `ListProviders`, `RegisterBuiltInProviders`; `UltraCloudPluginHost`, `LoadProviderPlugins`, `Get/SetPluginDirectory`; `SetThreadSignInCancel`, `SignInCancelled` |
+| `UltraCloudProvider.h` | `ICloudProvider` (Verify, List, MakeDirectory, Upload, Download, CreateShareLink, SignIn, RefreshCredentials, AccountInfo, and the optional Delete / Rename); `IStorageUsageProvider` (`GetUsage`); `IHandOverProvider` (`HandOver`, `TakeBack`, `FetchHandedOver`); `IPlanPassProvider` (`GetPlanPass`); `SetThreadTransferProgress`, `SetThreadCredentialRenewal`, `RenewThreadCredentials`; `RegisterProvider`, `GetProvider`, `ListProviders`, `RegisterBuiltInProviders`; `UltraCloudPluginHost`, `LoadProviderPlugins`, `Get/SetPluginDirectory`; `SetThreadSignInCancel`, `SignInCancelled` |
 | `UltraCloudHttp.h` | `HttpFn`, `HttpProviderBase` (auth from credentials, every request logged, a throttled request sent again, HTTP → Result with the service's reason; `DownloadToFile` writes a download to disk as it arrives, never holding the file in memory, with no whole-transfer time limit and a half-written file removed; uploads send their bytes from the file as they go - `UltraNetHttpRequest::bodyFilePath`, a range of it per upload-session chunk - except Google Drive's multipart body, at most 5 MB), `RateLimitPolicy`, `SetThreadRateLimitPolicy` |
 | `UltraCloudLog.h` | The session log: `LogKind`, `LogLine`, `LogCallback`, `SetThreadLog`, `ThreadLogActive`, `LogToThread`; `LoggableUrl`, `ServerErrorReason`, `RetryAfterSeconds` |
 | `UltraCloudOAuth.h` | `OAuthApp` (= `UltraNetOAuth2App`), `SetOAuthApp` / `GetOAuthApp` / `HasOAuthApp` / `UsesSignInService` / `CanSignIn` / `DefaultRedirectUri` / `EnsureOAuthAppsRegistered` (the profile of UltraNet's shared app registry and its sign-in service), `OAuthHooks`, `OAuthProviderBase` (`OAuthConfig`, `SignInServiceProviderId`, `OAuthServiceConfig`) |
@@ -120408,7 +120447,7 @@ the `CloudService&` forms leave keeping the service alive to the caller.
 | `UltraCloudAccounts.h` | `AccountStore` (Open, Upsert, Remove, Get, List, SetDefault, GetDefault; the uploads' records: `AddPendingUpload`, `RemovePendingUpload`, `ListPendingUploads`, `SetUploadsDirect`, `UploadsDirect`), `MakeAccountId` |
 | `UltraCloudUploads.h` | Uploads to a server that writes them as they arrive: `UploadPartName`, `UploadNameOfPart`, `UploadSetAsideName`, `IsAnonymousFtpLogin`, `InPlaceOps` / `InPlace` / `PutUploadInPlace`, `PendingUpload`, `IsLeftByPendingUpload`, `kPendingUploadMaxAgeSeconds`, `kPendingCleanupTriesPerRun`; a complete upload whose rename was cut off: `IsCompletePart`, `CompletePartReplaces`, `kCompleteUploadReplacesSeconds`, `UploadKeptName`, `AtName` / `CompletePart` / `PlaceCompletePart` |
 | `UltraCloudSecrets.h` | `ISecretStore`, `VaultSecretStore`, `MemorySecretStore`, `MigrateLegacyFileSecrets` (carries the obfuscated per-account files of earlier builds into a store once) |
-| `UltraCloudService.h` | `CloudService` (over stores the caller keeps, or owning shared ones; AddAccount, SignInAccount, RemoveAccount, List, Upload, Download, CreateShareLink, UploadAndShare, `GetUsage`, `HandOver` / `TakeBack` / `FetchHandedOver`, and the change verbs Delete / Rename / MakeDirectory); `TransfersInProgress` - the uploads and downloads under way, for a host that asks before it quits |
+| `UltraCloudService.h` | `CloudService` (over stores the caller keeps, or owning shared ones; AddAccount, SignInAccount, RemoveAccount, List, Upload, Download, CreateShareLink, UploadAndShare, `GetUsage`, `HandOver` / `TakeBack` / `FetchHandedOver`, `GetPlanPass`, and the change verbs Delete / Rename / MakeDirectory); `TransfersInProgress` - the uploads and downloads under way, for a host that asks before it quits |
 | `UltraCloudWebDav.h` | `WebDavProvider` (with `Delete` and `Rename`: DELETE and MOVE) and the helpers `EncodePath`, `JoinUrl`, `NormalizePath`, `ParseMultistatus`, `ParseQuota`, `PublicFolderLink`, `WebDavErrorMessage` |
 | `UltraCloudNextcloud.h` | `NextcloudProvider`, `NextcloudDavUrl`, `BuildOcsShareForm`, `ParseOcsShareResponse` |
 | `UltraCloudMemory.h` | `MemoryProvider` (+ `Seed` / `SetLimit` / `Clear`) |
@@ -123529,6 +123568,47 @@ confirmed one is refused with the reason (ChatCube Direct with relay 1.17.0;
 an older relay sends a link only to an account with recovery on, and leaves
 `linkSent` false).
 
+An account may not be able to chat before its e-mail address is confirmed
+(ChatCube Direct with relay 1.20): `waitsForEmail` says so. Sending, calling,
+adding a contact, accepting a request and making or joining a group are then
+refused with `PermissionDenied`; what others send arrives, and what waits in
+the outbox leaves once the address is confirmed. A `ProfileChange` event says
+when it changes - at once when the e-mailed link is opened. A host shows why,
+and offers `UltraIM_ResendContactCode` and the profile.
+
+**What an SMS costs.** A code by SMS is paid for by whoever runs the service,
+so a service may text one only for an account whose owner pays for a plan
+(ChatCube Direct with relay 1.19.0: the plan of the owner's ULTRA OS
+account). The profile says `phoneCodesAvailable` (the service texts codes and
+can tell a plan), `paidPlan` and `paidUntil` (seconds since 1970; the plan the
+service knows for this account). The application gets a **pass** from where
+the plan is paid - ChatCube from the owner's cloud account,
+`UltraCloud::CloudService::GetPlanPass` - and
+`UltraIM_ShowPlanPass(provider, pass, cb)` hands it over: `Ok` once the
+service took it, `PermissionDenied` for a pass it does not take or a plan that
+has ended, `CapabilityMissing` for a service that checks none. Without a plan
+a number is kept, not confirmed, and `UltraIM_ResendContactCode` for the phone
+answers `PermissionDenied`.
+
+**The account back by its phone number.** Where the profile says
+`phoneRecoveryAvailable`, `UltraIM_StartRecovery` takes the account's
+confirmed phone number in place of the address: the link is texted, and the
+challenge says `byPhone` and `waitSeconds`. A number can come into other
+hands, so the account is handed over only that long after the link was
+confirmed - a day, as ChatCube's relay is set. `UltraIM_FinishRecovery` says
+`NeedsInput` all that time, and `AuthFailed` when the owner stopped it. The
+provider keeps such a recovery while it waits, also across a restart:
+`UltraIM_GetPendingRecovery(provider, out)` answers what it kept - the
+service, the recovery's id, the number it was asked with, and `releaseAt`
+(seconds since 1970) once the link was confirmed - or false for none, and
+`UltraIM_FinishRecovery` with that id takes it up again. On every device
+signed in to the account a `ProfileChange` event says that such a recovery was
+confirmed: the profile's `recoveryWaitingUntil` is when the account is handed
+over (0: none), and `UltraIM_StopRecovery(provider, cb)` stops it. The
+computer that asked gives it up with `UltraIM_CancelRecovery(provider)`:
+nothing is kept of it, and the account does not come there (a recovery by the
+address too).
+
 **One account on several devices.** A provider whose
 `UltraIMProviderInfo::deviceLinking` is set (ChatCube Direct) lists the
 account's devices - `UltraIM_FetchDevices(provider, cb)`: an `UltraIMDevice`
@@ -124322,6 +124402,13 @@ message, a group; the ID deleted by its main device, which the linked one, a
 contact and a group all see; not by a linked one, not without the
 authenticator's code; and deleted on the relay's web page, where the device
 only says so.
+
+A seventh (`DirectDeviceEmailTests`, `go:email`) has a relay of its own, one
+that lets nobody chat before their e-mail address is confirmed: what is
+refused until the link is opened and what waits and goes then, the address
+changed on one of the ID's devices, and an ID recovered by an address nobody
+had confirmed. The other suites' relay does not ask
+(`CHATCUBE_RELAY_REQUIRE_EMAIL=0`): their people give no address.
 
 ## Provider: Matrix
 
@@ -135751,7 +135838,7 @@ panels show (or plain, with `plainStyle`), and is what the command returns:
 |---|---|
 | `name` | its name, one of its kind on the page and saved with the drawing |
 | `kind` *r*, `layer` *r* | `"rectangle"`, `"ellipse"`, `"path"`, `"text"`, `"picture"`, `"group"` ...; the layer it is on |
-| `x`, `y`, `width`, `height`, `centerX`, `centerY`, `bounds` *r* | without the thickness of its line; `paintBounds` *r* has the line in it, as the option bar's fields |
+| `x`, `y`, `width`, `height`, `centerX`, `centerY`, `bounds` *r* | without the thickness of its line; `paintBounds` *r* has the line in it, as the option bar's fields. A text is as wide as its letters are drawn, so `t.centerX = 300` puts its middle there |
 | `rotation` | in degrees, anticlockwise |
 | `fill`, `line` | a colour, or `null` for none; `fillKind` *r* tells a gradient or a pattern |
 | `lineWidth`, `opacity`, `visible`, `selected` | the opacity goes from 0 to 1 |

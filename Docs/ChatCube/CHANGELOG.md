@@ -1,3 +1,109 @@
+#### 2027-01-01 *0.1.103*
+- **The call bar fits a narrow window.** With long words (Greek, Russian) or a
+  long name *Hang up* was pushed out of the window. The buttons now give up
+  their words when there is no room - *Hang up*, *Accept* and *Decline* last -
+  and are icons whose tooltips say them; the name is shortened. The microphone
+  and camera icons show how it stands: crossed out is off.
+- An ID chats once its e-mail address is confirmed (relay 1.20.0). Until the link in the e-mail was opened,
+  ChatCube says so over the chats, with *Send again* and *Edit profile*, and nothing is written, called, added or
+  joined on its own network; the other messengers work, and what others send arrives. It goes on by itself the
+  moment the link is opened. The same holds after the address was changed, and for IDs from before that never
+  confirmed theirs. A relay that cannot send e-mail asks for none; `CHATCUBE_RELAY_REQUIRE_EMAIL=0` switches it off.
+- *Recover my ChatCube ID* sends its e-mail also when the ID's address was never confirmed; confirming the recovery
+  confirms the address. An ID without recovery gets an e-mail that says so, with the link that confirms the
+  address. An ID that did confirm the address always comes before one that did not.
+- Saving the profile on a linked device no longer takes the ID's e-mail address and phone number away, and a device
+  that was off while the address was changed on another one no longer puts the old address back at its next sign-in.
+- A picture or file opened in the very moment the last of it arrived now opens. ChatCube had it, and waited for it for
+  good, or read it empty while it was being written a second time.
+- **Recovering or linking your ChatCube ID no longer takes the other
+  messengers away.** *Recover my ChatCube ID* and *Link this device* took the
+  whole window, and while the e-mailed link was waited for there was no way
+  back to the chats. Both now open in a window of their own beside the chats,
+  which stay in use, and *Cancel*, Escape or the window's x ends it at every
+  step.
+- **A recovery by the phone number goes on with its window closed.** It takes
+  a day, so *Close and keep waiting* takes you back to your other messengers;
+  the notice over them says when the ID arrives, and opens the window again.
+  It goes on after a restart too, also on a computer that is none of the ID's
+  devices. *Cancel the recovery* is new: until now the computer that asked
+  could not change its mind, and the ID came to it a day later all the same.
+- **A computer without a ChatCube ID keeps its other messengers.** When the ID
+  was removed from this computer - on the main device, say - ChatCube showed
+  its first page alone: Telegram, Matrix and the others were out of reach
+  until there was an ID again, and did not even sign in at the next start.
+  Their chats now stay, under a notice with the ways to have an ID here again.
+- Somebody who accepts your request while your ChatCube is still reading its contacts is shown as online right away, and
+  your messages go to them directly. Until now they could look as if nothing were known about them until they went and
+  came back.
+- **A phone number is confirmed only with a paid ULTRA OS Cloud plan.** The
+  SMS with the code is paid for by whoever runs the relay, and until now any
+  ChatCube ID could ask for five an hour - and an ID costs nothing to make:
+  forty new IDs from one network address had the relay send 200 SMS to one
+  number in under three seconds. That is how "SMS pumping" takes a service's
+  money (the number belongs to whoever asks, and its carrier shares what the
+  SMS cost). Now:
+  - The relay (1.19.0) texts a code only for an ID whose owner pays for a
+    plan. It knows no accounts, so the store's portal says it: a signed pass
+    for one ChatCube ID, which ChatCube fetches with your ULTRA OS Cloud
+    sign-in (*Settings > Networks > Cloud storage*) and shows the relay each
+    time *Edit profile* opens. The pass says that the account pays and until
+    when - not who you are.
+  - Under the phone number, Edit profile says what is missing: sign in to
+    your cloud account, or *See the plans* when it has none. A number typed
+    before the plan was known gets its code as soon as it is.
+  - One account stands for one ChatCube ID at a time. A plan that ends takes
+    nothing away: a confirmed number stays confirmed.
+  - Few SMS whatever happens: three codes a day to one number, ten in thirty
+    days for one account, and a daily total for the whole relay
+    (`CHATCUBE_RELAY_SMS_PER_DAY`, 200) past which it sends none and e-mails
+    its operator.
+  - **Updating a relay:** set `CHATCUBE_RELAY_PLAN_ISSUER` to the store's
+    account address, or a relay that texted codes texts none afterwards.
+    Numbers confirmed before stay confirmed.
+- **Your ID back by your phone number.** If you cannot read your ID's e-mail
+  address any more, *Recover my ChatCube ID* takes its confirmed phone number
+  instead, and the relay texts the link. A number can come into other hands
+  (a SIM swap, a number given to the next customer), so confirming that link
+  does not hand the ID over at once: the relay waits a day. Meanwhile every
+  device signed in to the ID asks *Stop the recovery?* and the ID's e-mail
+  address gets a link that stops it. The computer that asked says when the ID
+  arrives and signs in by itself then - also when ChatCube was closed in
+  between. Two such links a day and five a month are texted to one number.
+- The button under the recovery form reads *Send me a link*: the link comes by
+  e-mail or by SMS, whichever you typed.
+- **Relay 1.19.1: an ID with a paid plan can be deleted.** *Delete my ID*, in
+  ChatCube and on the relay's page, failed for an ID whose phone number a paid
+  plan had confirmed: the relay kept the plan and refused to delete its owner.
+  The plan goes with the ID now.
+- The relay can keep its data on a PostgreSQL server (relay 1.21.0): `deploy/to-postgres.sh` installs it, carries
+  everything over with each row compared, and goes back to the file by itself when a step fails. Nobody has to sign in
+  again. The file (SQLite) stays the default for a small network.
+- The relay answers from an index wherever it read a whole table before - finding an ID by its phone number, signing
+  out, deleting an ID, tidying up -, so it stays quick with millions of IDs. An update waits for a large database to be
+  brought along instead of going back after 30 seconds.
+- ChatCube relay: `deploy/moderate.sh`, which reads the reports, looks for the relay in the same folders as
+  `deploy/update.sh` - it looked in `/opt` and `/etc`, where the live server has neither. `update.sh` changes
+  nothing when it does not find the database: it installed the new version without a copy of it, and said it
+  had backed it up. Its header and the relay's README name the folders it really uses.
+- **Making IDs by the thousand costs something now (UltraShield).** A
+  ChatCube ID is a key, and a relay made one for every request: whoever
+  wanted a hundred thousand had them for the asking. The relay (1.19.0) now
+  gives a network its first three IDs of an hour as before, and makes the
+  next only for a computer that solves a puzzle first - computing, a third of
+  a second at the start and double with each doubling of the IDs that network
+  asked for, sixty an hour at most. ChatCube solves it by itself while the
+  sign-in page connects; there is nothing to look at and nothing to type. It
+  is a price, not proof of a person: a computer solves it, a larger one
+  faster.
+  - **Updating a relay:** a ChatCube from before this cannot solve the puzzle
+    and says so in the relay's words. Where many people make their IDs from
+    one address with older ChatCubes, set `CHATCUBE_RELAY_REGISTER_PUZZLE=off`
+    until they have updated.
+- The relay keeps at most 50,000 sign-in challenges waiting for their answer
+  (the oldest goes), and its nginx configuration limits what nobody has to
+  sign in for to two requests a second from one address.
+
 #### 2026-12-31 *0.1.102*
 - **Translate has Japanese and Chinese**, simplified and traditional: 30
   languages in all. Each is downloaded only when you ask for it, 91 to 106 MB,

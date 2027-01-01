@@ -47,10 +47,16 @@ def _error(status: int, error: str, description: str) -> JSONResponse:
 
 
 def _client_address(request: Request, trust_proxy: bool) -> str:
+    """Whose request this is, for the rate limiter. Behind the proxy
+    (deploy/nginx.conf) that is the LAST address of X-Forwarded-For: the one
+    nginx appended, which it saw itself. Everything before it is what the
+    caller sent - a caller who writes that header would otherwise choose the
+    name it is counted under, a new one with every request."""
     if trust_proxy:
         forwarded = request.headers.get("x-forwarded-for", "")
-        if forwarded:
-            return forwarded.split(",")[0].strip()
+        seen = forwarded.rsplit(",", 1)[-1].strip()
+        if seen:
+            return seen
     return request.client.host if request.client else "unknown"
 
 

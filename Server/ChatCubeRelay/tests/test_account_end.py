@@ -13,13 +13,14 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from chatcube_relay import moderate
+from chatcube_relay.migrations import _tables
 from chatcube_relay.app import create_app, version_key
 from chatcube_relay.config import Settings
 from chatcube_relay.identity import decode_b64, delete_message, verify
 from chatcube_relay.notify import Notifier
 
 from test_logout_code import KEY, code, registered, wrong
-from test_relay import Person, client, confirmed, link_in, sent, token_of, with_recovery  # noqa: F401 (client)
+from test_relay import Person, chatting, client, confirmed, link_in, sent, token_of, with_recovery  # noqa: F401 (client)
 
 
 @pytest.fixture
@@ -45,7 +46,7 @@ def where_named(client, what: str) -> set[str]:
     """Every table and column that holds `what`, anywhere in it."""
     db = client.app.state.store._db
     found = set()
-    for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall():
+    for table in _tables(db):
         for row in db.execute(f"SELECT * FROM {table}").fetchall():
             for column in row.keys():
                 value = row[column]
@@ -78,14 +79,16 @@ def test_the_accepted_terms_are_kept_and_never_go_back(relay):
 # ---- deleting an ID ------------------------------------------------------------------------
 
 def test_a_deleted_id_leaves_nothing_behind(relay):
-    alice = Person(relay, "Alice Wonder").join(requests=True)
-    bob = Person(relay, "Bob").join()
+    alice = chatting(relay, "Alice Wonder", requests=True)
+    bob = chatting(relay, "Bob")
     for one, other in ((alice, bob), (bob, alice)):
         assert one.add(other).status_code == 200
     with_recovery(relay, alice, "alice@example.org")
     registered(relay, alice)
     relay.put("/v1/profile", headers=alice.auth, json={"phone": "+49 151 23456789"})
     relay.put("/v1/terms", headers=alice.auth, json={"version": "1.0"})
+    # Her account pays for a plan (relay 1.19's plans, which name the ID too).
+    relay.app.state.store.put_plan(alice.user_id, "account-1", int(time.time()) + 1000)
     assert alice.write(bob, "m1").status_code == 200 and bob.write(alice, "m2").status_code == 200
     carol = Person(relay, "Carol").join()
     relay.put("/v1/blocks/" + carol.user_id, headers=alice.auth)
@@ -96,7 +99,7 @@ def test_a_deleted_id_leaves_nothing_behind(relay):
     assert alice.write(carol, "m3").status_code == 200
     held = where_named(relay, alice.user_id)
     assert {"users.user_id", "contacts.owner", "contacts.contact", "blocks.owner", "blocks.blocked", "escrow.user_id",
-            "devices.user_id", "sends.key", "reports.reporter", "messages.recipient"} <= held
+            "devices.user_id", "sends.key", "reports.reporter", "messages.recipient", "plans.user_id"} <= held
 
     r = delete(relay, alice, code=code(1))
     assert r.status_code == 200 and r.json() == {"status": "deleted", "user_id": alice.user_id}, r.text
@@ -162,8 +165,7 @@ def test_with_an_authenticator_deleting_takes_its_code(relay):
 
 
 def test_every_connection_of_a_deleted_id_ends(relay):
-    alice = Person(relay, "Alice").join()
-    bob = Person(relay, "Bob").join()
+    alice, bob = chatting(relay, "Alice"), chatting(relay, "Bob")
     alice.add(bob), bob.add(alice)
     with relay.websocket_connect("/v1/ws", headers=bob.auth) as his:
         assert his.receive_json()["type"] == "hello"
@@ -288,7 +290,7 @@ def test_a_report_reaches_the_operator(relay):
 
 
 def test_a_report_says_what_it_is_about(relay):
-    alice, bob, eve = (Person(relay, n).join() for n in ("Alice", "Bob", "Eve"))
+    alice, bob, eve = (chatting(relay, n) for n in ("Alice", "Bob", "Eve"))
     assert relay.post("/v1/reports", json={"user_id": bob.user_id, "reason": "hate"}).status_code == 401
     for body, error in (({"user_id": bob.user_id, "reason": "ugly"}, "unknown_reason"),
                         ({"user_id": bob.user_id, "reason": "other", "note": "  "}, "note_required"),
@@ -390,7 +392,7 @@ def test_a_dismissed_report_is_answered(relay, capsys):
 
 
 def test_a_closed_group_carries_nothing(relay, capsys):
-    alice, bob, eve = (Person(relay, n).join() for n in ("Alice", "Bob", "Eve"))
+    alice, bob, eve = (chatting(relay, n) for n in ("Alice", "Bob", "Eve"))
     g = relay.post("/v1/groups", headers=alice.auth, json={"title": "Market", "members": []}).json()
     path = "/v1/groups/" + g["group_id"]
     relay.put(path + "/public", headers=alice.auth, json={"public": True})

@@ -398,7 +398,8 @@ def test_a_device_off_the_list_is_out_at_once(client):
     assert len(client.get("/v1/messages", headers=as_phone).json()["messages"]) == 1
 
     with client.websocket_connect("/v1/ws", headers=as_phone) as socket:
-        assert socket.receive_json() == {"type": "hello", "user_id": alice.user_id, "device": phone.id}
+        assert socket.receive_json() == {"type": "hello", "user_id": alice.user_id, "device": phone.id,
+                                         "waits_for_email": False}
         assert alice.put("remove", phone, "erase").status_code == 200
         with pytest.raises(Exception):          # closed by the relay
             for _ in range(5):
