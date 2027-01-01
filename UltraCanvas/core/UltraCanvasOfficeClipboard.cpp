@@ -588,23 +588,15 @@ void MeasurePicture(OfficePicture& picture) {
     }
 }
 
-// The decoded picture as PNG, no larger than kOfficePictureMaxSide on its
-// longer side. False when the image pipeline does not read the bytes.
-bool StoreAsPng(const std::vector<uint8_t>& bytes, OfficePicture& picture) {
-    const std::shared_ptr<UCImage> image = UCImage::LoadFromMemory(bytes);
-    if (!image || !image->IsValid() || image->GetWidth() <= 0 || image->GetHeight() <= 0) return false;
-    int width = image->GetWidth(), height = image->GetHeight();
-    const int longer = std::max(width, height);
-    if (longer > kOfficePictureMaxSide) {
-        const double scale = static_cast<double>(kOfficePictureMaxSide) / longer;
-        width = std::max(1, static_cast<int>(width * scale + 0.5));
-        height = std::max(1, static_cast<int>(height * scale + 0.5));
-    }
-    const auto pixmap = image->CreatePixmap(width, height, ImageFitMode::Fill);
+// `image` drawn `width` x `height` pixels as PNG (straight, not
+// premultiplied, alpha). False when nothing could be drawn.
+bool EncodeImageAsPng(UCImage& image, int width, int height, std::vector<uint8_t>& png, int& rawWidth, int& rawHeight) {
+    const auto pixmap = image.CreatePixmap(width, height, ImageFitMode::Fill);
     if (!pixmap || !pixmap->IsValid()) return false;
     pixmap->Flush();
     const uint32_t* pixels = pixmap->GetPixelData();
-    const int rawWidth = pixmap->GetRawWidth(), rawHeight = pixmap->GetRawHeight();
+    rawWidth = pixmap->GetRawWidth();
+    rawHeight = pixmap->GetRawHeight();
     if (!pixels || rawWidth <= 0 || rawHeight <= 0) return false;
     const bool opaque = pixmap->IsOpaque();
     ClipboardDib::RgbaImage rgba;
@@ -627,7 +619,28 @@ bool StoreAsPng(const std::vector<uint8_t>& bytes, OfficePicture& picture) {
         to[2] = static_cast<uint8_t>(b);
         to[3] = static_cast<uint8_t>(a);
     }
-    if (!ClipboardDib::EncodePng(rgba, picture.bytes) || picture.bytes.empty()) return false;
+    return ClipboardDib::EncodePng(rgba, png) && !png.empty();
+}
+
+// `width` x `height` made no larger than kOfficePictureMaxSide on the longer
+// side, the proportions kept.
+void FitOfficePictureSide(int& width, int& height) {
+    const int longer = std::max(width, height);
+    if (longer <= kOfficePictureMaxSide) return;
+    const double scale = static_cast<double>(kOfficePictureMaxSide) / longer;
+    width = std::max(1, static_cast<int>(width * scale + 0.5));
+    height = std::max(1, static_cast<int>(height * scale + 0.5));
+}
+
+// The decoded picture as PNG, no larger than kOfficePictureMaxSide on its
+// longer side. False when the image pipeline does not read the bytes.
+bool StoreAsPng(const std::vector<uint8_t>& bytes, OfficePicture& picture) {
+    const std::shared_ptr<UCImage> image = UCImage::LoadFromMemory(bytes);
+    if (!image || !image->IsValid() || image->GetWidth() <= 0 || image->GetHeight() <= 0) return false;
+    int width = image->GetWidth(), height = image->GetHeight();
+    FitOfficePictureSide(width, height);
+    int rawWidth = 0, rawHeight = 0;
+    if (!EncodeImageAsPng(*image, width, height, picture.bytes, rawWidth, rawHeight)) return false;
     picture.mimeType = "image/png";
     picture.widthPx = rawWidth;
     picture.heightPx = rawHeight;
@@ -733,6 +746,38 @@ bool GetClipboardPictures(OfficePictureUse use, std::vector<OfficePicture>& pict
     if (!MakeOfficePicture(bytes, format, use, picture)) return false;
     pictures.push_back(std::move(picture));
     return true;
+}
+
+// ===== AN SVG PICTURE IN AN OFFICE FILE =====
+
+bool OfficeSvgPngCopy(const std::vector<uint8_t>& svg, double widthPt, double heightPt, std::vector<uint8_t>& png) {
+    png.clear();
+    if (svg.empty()) return false;
+    const std::shared_ptr<UCImage> image = UCImage::LoadFromMemory(svg);
+    if (!image || !image->IsValid() || image->GetWidth() <= 0 || image->GetHeight() <= 0) return false;
+    // As shown, at 192 pixels an inch; without a size, its own (in CSS
+    // pixels, 96 an inch) at the same density, and large enough to be shown
+    // large.
+    constexpr double kPixelsPerPoint = 192.0 / 72.0;
+    int width = 0, height = 0;
+    if (widthPt > 0.0 && heightPt > 0.0) {
+        width = static_cast<int>(widthPt * kPixelsPerPoint + 0.5);
+        height = static_cast<int>(heightPt * kPixelsPerPoint + 0.5);
+    } else {
+        width = image->GetWidth() * 2;
+        height = image->GetHeight() * 2;
+        const int longer = std::max(width, height);
+        if (longer < kOfficeSvgCopyMinSide) {
+            const double scale = static_cast<double>(kOfficeSvgCopyMinSide) / longer;
+            width = static_cast<int>(width * scale + 0.5);
+            height = static_cast<int>(height * scale + 0.5);
+        }
+    }
+    width = std::max(1, width);
+    height = std::max(1, height);
+    FitOfficePictureSide(width, height);
+    int rawWidth = 0, rawHeight = 0;
+    return EncodeImageAsPng(*image, width, height, png, rawWidth, rawHeight);
 }
 
 } // namespace UltraCanvas

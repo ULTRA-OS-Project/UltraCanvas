@@ -1,3 +1,7 @@
+#### 2027-01-01 *0.4.70*
+- **The clock settings' preview shows the day's name whole.** "Donnerstag" was cut
+  to "Donnerst…" there, although the bar showed it in full.
+
 #### 2027-01-01 *0.4.69*
 - **The wallpaper can be any picture, drawing or 3D model**: *Change wallpaper...* offered only bitmap files. It now offers everything FileLoader makes a picture of - every bitmap format, layered images, drawings (SVG, DXF, DWG, CorelDRAW, Xara, Illustrator, EPS, EMF, WMF, ODG), PDFs and 3D models (STL, OBJ, STEP, 3DS, COLLADA and more).
 - A drawing or a model is made into a picture of exactly each screen's size and sharpness, by *Wallpaper size*, in the background: what the screen showed stays until it is there. It is made anew when the screen's size changes, and is there at once at the next start.

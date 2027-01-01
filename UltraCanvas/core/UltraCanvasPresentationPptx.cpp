@@ -944,7 +944,11 @@ private:
             shape.cropRight = share("r");
             shape.cropBottom = share("b");
         }
-        const auto target = rels.find(RelAttr(Child(blipFill, "blip"), "embed"));
+        // An SVG named in the blip's extension is the picture; the blip's own
+        // part is its PNG copy.
+        const tinyxml2::XMLElement* blip = Child(blipFill, "blip");
+        auto target = rels.find(DrawingMLSvgBlipRelId(blip));
+        if (target == rels.end()) target = rels.find(RelAttr(blip, "embed"));
         if (target != rels.end()) {
             shape.pictureTarget = target->second;
             if (withPictures_ && !deck.pictures.count(target->second)) {

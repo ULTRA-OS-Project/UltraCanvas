@@ -28,6 +28,7 @@
 #include "UltraCanvasSpreadsheetSheet.h"
 #include "UltraCanvasSpreadsheetMetrics.h"   // SpreadsheetLengthToPixels, SpreadsheetPixelsToCentimetres
 #include "UltraCanvasDrawingML.h"
+#include "UltraCanvasOfficeClipboard.h"   // OfficeSvgPngCopy
 #include "UltraCanvasOdfChart.h"
 #include "UltraCanvasZipPackage.h"
 
@@ -400,8 +401,13 @@ void ReadXlsxSheetCharts(const UCZipPackageReader& package, const std::string& s
             // A picture: an xdr:pic whose a:blip names its bytes.
             if (auto* pic = Child(anchor, "pic")) {
                 auto* blip = Find(pic, "blip");
-                const char* embed = blip ? blip->Attribute("r:embed") : nullptr;
+                // An SVG named in the blip's extension is the picture; the
+                // blip's own part is its PNG copy.
+                const std::string svgRel = DrawingMLSvgBlipRelId(blip);
+                const char* embed = !svgRel.empty() ? svgRel.c_str() : blip ? blip->Attribute("r:embed") : nullptr;
                 auto media = embed ? drawingRels.find(embed) : drawingRels.end();
+                if (media == drawingRels.end() && !svgRel.empty() && blip && blip->Attribute("r:embed"))
+                    media = drawingRels.find(blip->Attribute("r:embed"));
                 std::string bytes;
                 if (media == drawingRels.end() || !package.ReadEntry(media->second, bytes) || bytes.empty()) continue;
                 SpreadsheetPicture picture = MakeSpreadsheetPicture(std::vector<uint8_t>(bytes.begin(), bytes.end()));
@@ -488,8 +494,17 @@ std::vector<std::pair<std::string, std::string>> WriteXlsxCharts(const UltraCanv
             corner("to", anchor.to, anchor.toOffsetX, anchor.toOffsetY);
             drawing << "<xdr:pic><xdr:nvPicPr><xdr:cNvPr id=\"" << ++shapeId << "\" name=\"" << XmlEscape(name) << "\"";
             if (!picture.description.empty()) drawing << " descr=\"" << XmlEscape(picture.description) << "\"";
+            // An SVG: the blip names a PNG copy of it, which every program
+            // draws, and its extension the SVG, which Excel 2016 and later do.
+            std::vector<uint8_t> pngCopy;
+            const bool svg = picture.mimeType == "image/svg+xml" &&
+                             OfficeSvgPngCopy(*picture.data, box.width * 0.75, box.height * 0.75, pngCopy);
+            const std::string pngRelId = svg ? "rId" + std::to_string(++relNumber) : std::string();
             drawing << "/><xdr:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></xdr:cNvPicPr></xdr:nvPicPr>"
-                       "<xdr:blipFill><a:blip r:embed=\"" << relId << "\"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>"
+                       "<xdr:blipFill><a:blip r:embed=\"" << (svg ? pngRelId : relId) << "\"";
+            if (svg) drawing << ">" << DrawingMLSvgBlipExtension(relId) << "</a:blip>";
+            else drawing << "/>";
+            drawing << "<a:stretch><a:fillRect/></a:stretch></xdr:blipFill>"
                        "<xdr:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"" << static_cast<long>(box.width) * kEmuPerPixel
                     << "\" cy=\"" << static_cast<long>(box.height) * kEmuPerPixel
                     << "\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>"
@@ -498,6 +513,15 @@ std::vector<std::pair<std::string, std::string>> WriteXlsxCharts(const UltraCanv
                         << "\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\""
                            " Target=\"../media/" << mediaName << "\"/>";
             parts.emplace_back("xl/media/" + mediaName, std::string(picture.data->begin(), picture.data->end()));
+            if (svg) {
+                const std::string pngName = "image" + std::to_string(++imageNumber) + ".png";
+                drawingRels << "<Relationship Id=\"" << pngRelId
+                            << "\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\""
+                               " Target=\"../media/" << pngName << "\"/>";
+                parts.emplace_back("xl/media/" + pngName, std::string(pngCopy.begin(), pngCopy.end()));
+                if (pictureTypes.insert("png").second && contentTypesXml.find("Extension=\"png\"") == std::string::npos)
+                    types += "<Default Extension=\"png\" ContentType=\"image/png\"/>";
+            }
             if (pictureTypes.insert(extension).second &&
                 contentTypesXml.find("Extension=\"" + extension + "\"") == std::string::npos) {
                 types += "<Default Extension=\"" + extension + "\" ContentType=\"" +

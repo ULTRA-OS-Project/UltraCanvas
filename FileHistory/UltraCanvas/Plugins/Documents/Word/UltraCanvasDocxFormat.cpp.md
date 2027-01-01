@@ -1,6 +1,7 @@
 # UltraCanvas/Plugins/Documents/Word/UltraCanvasDocxFormat.cpp
 
-- **1.22.0** (2026-11-15) a table over the whole text column is written as one (w:tblW 100 %), its grid as wide as the page's text, not 6.25 in; the header row of a table with lines of its own is as its cells say
+- **1.23.0** (2026-11-15) an SVG picture: written with a PNG copy the blip names, which Word draws where it draws no SVG, and the SVG in the blip's extension (asvg:svgBlip); read back as its SVG
+- **1.22.0** a table over the whole text column is written as one (w:tblW 100 %), its grid as wide as the page's text, not 6.25 in; the header row of a table with lines of its own is as its cells say
 - **1.21.0** a regular word in a heading (notBold) is written as w:b w:val="0" and read back so
 - **1.20.2** a cell shaded in a table on the view's own grid keeps its fill (w:shd)
 - **1.20.1** a picture alone in its paragraph keeps the paragraph's indents, alignment and spacing, read and written

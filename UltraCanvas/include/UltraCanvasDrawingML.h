@@ -83,4 +83,23 @@ std::string WriteDrawingMLChart(const RichChart& chart, const std::vector<Drawin
 // parse.
 std::vector<DrawingMLSeriesSource> ReadDrawingMLChartSources(const std::string& chartXml);
 
+// ===== AN SVG PICTURE =====
+// Office keeps an SVG picture as two parts: a PNG copy, which the a:blip
+// names (r:embed) and every program draws, and the SVG itself, which the
+// blip's extension names (asvg:svgBlip in an a:ext of kDrawingMLSvgBlipUri)
+// and Office 2016 and later draw instead. The .docx, .xlsx and .pptx writers
+// write both (the copy: OfficeSvgPngCopy, UltraCanvasOfficeClipboard.h);
+// their readers take the SVG where a blip names one.
+//
+// doc-check: example
+//   std::string blip = "<a:blip r:embed=\"rId1\">" + DrawingMLSvgBlipExtension("rId2") + "</a:blip>";
+extern const char* const kDrawingMLSvgBlipUri;   // "{96DAC541-7B7A-43D3-8B79-37D633B846F1}"
+// What goes inside an a:blip to name the SVG of relationship `svgRelId`: its
+// a:extLst, declaring the asvg namespace (the part declares r:, as for the
+// blip's own r:embed).
+std::string DrawingMLSvgBlipExtension(const std::string& svgRelId);
+// The relationship of the SVG a blip's extension names; empty when it names
+// none. Any prefixes the file chose are read.
+std::string DrawingMLSvgBlipRelId(const tinyxml2::XMLElement* blip);
+
 } // namespace UltraCanvas
