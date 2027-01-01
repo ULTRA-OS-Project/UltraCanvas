@@ -1,5 +1,6 @@
 # Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.h
 
+- **0.13.0** MakeRoomFor, TakenPlaces: room among the cards for a new one
 - **0.12.0** the Earth card looks back at the pictures kept (UltraDesktopEarthPlayer, SetEarthPeriod)
 - **0.11.0** the radio card (AddRadio, FillRadio, ShowStationMenu)
 - **0.10.0** SetUpFirstBoard; WidgetBoardHooks::setPlace in place of choosePlace: a place is searched for on the card, and a weather card can have its own (AddPlace); the clock's designs (ShowClockMenu)

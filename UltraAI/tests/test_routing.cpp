@@ -104,6 +104,8 @@ void TestResolutionOrder() {
     EXPECT_TRUE(IsLocalProvider("colibri"));
     EXPECT_TRUE(IsLocalProvider("comfyui"));
     EXPECT_TRUE(!IsLocalProvider("elevenlabs"));
+    EXPECT_TRUE(IsLocalProvider("qwen"));          // a server on this machine
+    EXPECT_TRUE(!IsLocalProvider("qwen-cloud"));   // the hosted models
     EXPECT_TRUE(!IsLocalProvider("mock"));
 }
 

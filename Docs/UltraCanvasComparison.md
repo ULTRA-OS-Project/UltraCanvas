@@ -152,7 +152,7 @@ and wraps its open-source engine so that the engine can be replaced.
 | **UltraDatabase** | Named connections, parameter binding only (no string-built SQL), transactions, cursors, async queries, migrations. SQLite is bundled; PostgreSQL, MySQL / MariaDB, Microsoft SQL Server and MongoDB are implemented, each built in where its client library is found, and DuckDB for analytics, its library loaded at run time; Redis / Valkey is planned |
 | **UltraCrypt / UltraVault** | AEAD-only cryptography (XChaCha20-Poly1305 + Argon2id on libsodium) and a credential vault |
 | **VirtualFS** | Virtual filesystem, archives, compression, RAM discs |
-| **UltraAI** | Provider-agnostic AI: text LLMs, embeddings, speech-to-text, text-to-speech, vision, image / video / music generation, translation, code assist. Adapters for Anthropic, OpenAI (and OpenAI-compatible servers), local Qwen / llama.cpp / Ollama / vLLM, and mocks for tests |
+| **UltraAI** | Provider-agnostic AI: text LLMs, embeddings, speech-to-text, text-to-speech, vision, image / video / music generation, translation, code assist. Adapters for Anthropic, OpenAI (and OpenAI-compatible servers), local Qwen / llama.cpp / Ollama / vLLM, hosted Qwen, and mocks for tests |
 | **UltraMessage** | Desktop notification / message feed and its journal |
 | **NetworkMonitor** | System-wide socket table with the process that owns each socket |
 | **WasmHost** | Runs sandboxed WebAssembly modules (wasmtime, WASI preview 1, a memory cap per instance, a time limit per call) |

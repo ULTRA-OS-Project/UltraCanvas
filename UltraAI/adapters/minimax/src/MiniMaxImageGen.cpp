@@ -196,7 +196,7 @@ private:
         outNet.timeoutMs = config_.timeoutMs;
         outNet.headers   = {{"content-type", "application/json"},
                             {"authorization", "Bearer " + key}};
-        outNet.body      = body.dump();
+        outNet.body      = Dump(body);
         return true;
     }
 

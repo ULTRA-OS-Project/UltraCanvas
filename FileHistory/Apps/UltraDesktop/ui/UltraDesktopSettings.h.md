@@ -1,5 +1,6 @@
 # Apps/UltraDesktop/ui/UltraDesktopSettings.h
 
+- **0.48.0** WidgetSettings::FindPlace, LeastHeight, BoardBottom: where a new card goes among the others
 - **0.47.0** ChooseLayoutIn: a layout put into a settings file without opening the desktop
 - **0.46.0** shortcuts: the key combinations that work from any program (ShortcutActions), and HoldShortcuts, which lets them go while UOS-Settings waits for a new one
 - **0.45.0** DesktopWidget::period: how far back an Earth card looks

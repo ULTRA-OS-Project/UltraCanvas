@@ -58,6 +58,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> modelInput_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown>  modelDropdown_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> keyInput_;
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> draftInput_;
     std::map<AICapability, std::shared_ptr<UltraCanvas::UltraCanvasCheckbox>> modeChecks_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     statusLabel_;
 

@@ -344,7 +344,7 @@ private:
         outNet.headers   = {{"content-type", "application/json"},
                             {"authorization", "Bearer " + key}};
         if (stream) outNet.headers.push_back({"accept", "text/event-stream"});
-        outNet.body      = body.dump();
+        outNet.body      = Dump(body);
         return true;
     }
 

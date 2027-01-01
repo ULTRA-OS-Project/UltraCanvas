@@ -1,6 +1,7 @@
 # Apps/UltraAIApp/UltraAISettingsWindow.cpp
 
-- **0.7.2** (2026-12-13) the services' names (Default providers, the endpoint editor's modes) are translated: CapabilityTitle
+- **0.8.0** (2026-12-31) the endpoint editor sets how far an Ollama server drafts ahead (Endpoint::draftTokens)
+- **0.7.2** the services' names (Default providers, the endpoint editor's modes) are translated: CapabilityTitle
 - **0.7.1** the dark look: the window, the tree, the page area and every page take the theme's roles and follow a theme change, where they kept a light look's fixed colours (white pages, a light tree under light text)
 - **0.7.0** Services > Colibri: colibri's setup and server, Start / Stop, an endpoint for it (UltraAIColibriPage); "colibri" in the endpoint editor's Fetch models
 - **0.6.0** Display > Theme: System, Light or Dark for UltraAI alone (MakeAppLookPage)

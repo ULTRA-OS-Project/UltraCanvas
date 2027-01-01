@@ -1,3 +1,4 @@
 # UltraAI/adapters/elevenlabs/src/ElevenLabsInternal.h
 
-- **0.1.0** (2026-09-24)
+- **0.1.1** (2026-12-31) a text that is not valid UTF-8 no longer throws
+- **0.1.0**

@@ -553,7 +553,7 @@ private:
         outNet.headers.push_back({"content-type", "application/json"});
         outNet.headers.push_back(
             {"accept", stream ? "application/json" : MimeForOutputFormat(outFormat)});
-        outNet.body = body.dump();
+        outNet.body = Dump(body);
         return true;
     }
 

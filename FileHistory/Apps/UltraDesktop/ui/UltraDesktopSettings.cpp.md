@@ -1,5 +1,6 @@
 # Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
 
+- **0.51.0** WidgetSettings::FindPlace, LeastHeight, BoardBottom
 - **0.49.2** the first board leaves room for the widest scrollbar
 - **0.49.1** the Earth card's "asia-globe"
 - **0.50.0** ChooseLayoutIn

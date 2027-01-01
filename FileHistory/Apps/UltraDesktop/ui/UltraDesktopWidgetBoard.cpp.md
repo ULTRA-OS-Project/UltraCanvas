@@ -1,5 +1,6 @@
 # Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
 
+- **0.18.0** a new card goes where there is room in sight, on a board in rows too (MakeRoomFor, WidgetSettings::FindPlace); the radio's stations of a country in one language
 - **0.17.2** a card's scrollbar is the theme's
 - **0.17.1** a click on the Earth card's picture opens the large one in UltraViewer, and so does its menu, which opened the browser
 - **0.17.0** the Earth card keeps its pictures: a slider over the last day, week or month, played as a movie on the card and saved as one (UltraDesktopEarthPlayer)

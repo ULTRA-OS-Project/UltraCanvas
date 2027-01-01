@@ -33,6 +33,12 @@ constexpr std::initializer_list<const char*> kReservedKeys = {
     "auth_scheme", "default_voice_id", "output_format", "enable_logging",
     "stability", "similarity_boost", "style", "use_speaker_boost"};
 
+// The request's text. A stray byte that is not UTF-8 (a prompt read from an
+// old file) goes out as U+FFFD; the library would throw on it.
+inline std::string Dump(const json& body) {
+    return body.dump(-1, ' ', false, json::error_handler_t::replace);
+}
+
 inline json ParseJsonLenient(const std::string& text) {
     return json::parse(text, nullptr, /*allow_exceptions=*/false);
 }

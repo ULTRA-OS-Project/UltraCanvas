@@ -95,7 +95,7 @@ bool Submit(const RunContext& ctx, const json& graph, std::string& outPromptId,
     net.url       = ctx.baseUrl + "/prompt";
     net.timeoutMs = ctx.timeoutMs;
     net.headers   = Headers(ctx, /*json=*/true);
-    net.body      = body.dump();
+    net.body      = Dump(body);
 
     Error transportError;
     TransportResponse resp = ctx.transport->Request(net, &transportError);

@@ -1566,6 +1566,55 @@ void TestFirstBoard() {
           "a language without feeds: the BBC's; English in Germany: German news in English");
 }
 
+// Where a new card goes: into the room in sight, and only without any under the others.
+void TestRoomForNewCard() {
+    std::cout << "Room for a new card\n";
+    using Rect = WidgetSettings::CardRect;
+    constexpr float kWidth = WidgetSettings::kCardWidth, kGap = WidgetSettings::kCardGrid;
+    const auto find = [](const std::vector<Rect>& taken, const std::string& kind, float width = 1100, float height = 1028) {
+        return WidgetSettings::FindPlace(taken, kWidth, WidgetSettings::UsualHeight(kind),
+                                         WidgetSettings::LeastHeight(kind), width, height);
+    };
+    const auto at = [](const Rect& r, float x, float y, float height) { return r.x == x && r.y == y && r.height == height; };
+    const auto apart = [](const Rect& r, const std::vector<Rect>& taken) {
+        return std::all_of(taken.begin(), taken.end(), [&](const Rect& t) {
+            return r.x >= t.x + t.width + kGap || t.x >= r.x + r.width + kGap || r.y >= t.y + t.height + kGap ||
+                   t.y >= r.y + r.height + kGap;
+        });
+    };
+    // Three columns: x = 16, 368 and 720; cards in sight end at 1008.
+    const std::vector<Rect> full = {{16, 16, kWidth, 992}, {368, 16, kWidth, 992}, {720, 16, kWidth, 992}};
+    Check(at(find({}, "clock"), 16, 16, 320), "an empty board: the top left");
+    Check(at(find({full[0], full[2]}, "earth"), 368, 16, 512), "a column that is free");
+    Check(at(find({full[0], full[1], {720, 16, kWidth, 400}}, "radio"), 720, 432, 464), "the room under a short card");
+    const std::vector<Rect> between = {full[0], full[1], {720, 16, kWidth, 304}, {720, 656, kWidth, 352}};
+    Check(at(find(between, "news"), 720, 336, 304) && at(find(between, "commodities"), 720, 336, 304),
+          "a list is made lower for a gap of 304 between two cards");
+    Check(at(find(between, "clock"), 16, 1024, 320), "a clock is not: it goes under the others");
+    Check(at(find({full[0], full[1], {720, 16, kWidth, 304}, {720, 640, kWidth, 368}}, "news"), 16, 1024, 480),
+          "nor is a list to less than can be read in");
+    const std::vector<Rect> lower = {full[0], {368, 16, kWidth, 608}, {720, 16, kWidth, 656}};
+    Check(at(find(lower, "radio"), 368, 640, 368), "of several such places it gets the tallest");
+    Check(at(find(lower, "memory"), 368, 640, 352), "a card that fits it keeps its height");
+    Check(at(find(full, "radio"), 16, 1024, 464), "a full board: under the others");
+    Check(at(find({{16, 16, kWidth, 600}}, "clock", 360, 700), 16, 640, 320), "a board narrower than a card: under the others");
+    Check(apart(find({{10, 20, 500, 333}, {640, 7, kWidth, 450}}, "co2"), {{10, 20, 500, 333}, {640, 7, kWidth, 450}}),
+          "cards that are off the grid keep their gap too");
+    // A card taken off the first board leaves its place to the next of its kind.
+    bool back = true;
+    WidgetSettings board;
+    board.LayOutFirstBoard(1820, 1028);
+    for (const DesktopWidget& gone : board.board) {
+        std::vector<Rect> taken;
+        for (const DesktopWidget& w : board.board) {
+            if (w.id != gone.id) taken.push_back({w.x, w.y, kWidth, w.height});
+        }
+        const Rect place = find(taken, gone.kind, 1820);
+        back = back && apart(place, taken) && place.x == gone.x && place.y == gone.y;
+    }
+    Check(back, "the first board: each card taken off and added again is back in its place");
+}
+
 // A weather card for a place of its own, and the clock's designs, across a save.
 void TestPlacesAndDesigns() {
     std::cout << "Weather cards for other places, the clock's designs\n";
@@ -1767,6 +1816,7 @@ int main(int argc, char** argv) {
     TestTraffic();
     TestSettings();
     TestFirstBoard();
+    TestRoomForNewCard();
     TestPlacesAndDesigns();
     TestRadioCard();
     TestStocksKey();

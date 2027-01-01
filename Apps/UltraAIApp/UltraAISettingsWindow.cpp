@@ -127,6 +127,7 @@ namespace {
         std::shared_ptr<UltraCanvasTextInput> epModel;
         std::shared_ptr<UltraCanvasDropdown>  epModelDropdown;
         std::shared_ptr<UltraCanvasTextInput> epKey;
+        std::shared_ptr<UltraCanvasTextInput> epDraft;
         std::map<AICapability, std::shared_ptr<UltraCanvasCheckbox>> epModes;
         std::shared_ptr<UltraCanvasLabel>     epStatus;
         std::string                           epEditingId;   // "" => New endpoint
@@ -358,6 +359,7 @@ namespace {
         if (d->epBaseUrl) d->epBaseUrl->SetText(e ? e->baseUrl : "");
         if (d->epModel)   d->epModel->SetText(e ? e->defaultModel : "");
         if (d->epKey)     d->epKey->SetText("");
+        if (d->epDraft)   d->epDraft->SetText(e ? DraftTokensText(e->draftTokens) : "");
 
         // Offer the endpoint's previously-fetched models without re-querying.
         d->epModels = e ? e->models : std::vector<Endpoint::DiscoveredModel>{};
@@ -460,6 +462,10 @@ namespace {
             fetchRow->AddChild(d->epModelDropdown);
             form->AddChild(fetchRow);
         }
+
+        form->AddChild(MakeField("uai-ep-draft",
+            Tr("Tokens drafted ahead — Ollama servers only (0 turns drafting off)"),
+            Tr("automatic: 0 for Qwen4, otherwise the model's own setting"), d->epDraft));
 
         // Mode checkboxes in a fixed two-column grid (as the former dialog).
         form->AddChild(MakeLabel("uai-ep-modes-lbl",
@@ -684,6 +690,13 @@ namespace {
         auto& store = EndpointStore::Instance();
         if (!d->epEditingId.empty()) {
             if (const auto* existing = store.FindById(d->epEditingId)) e = *existing;
+        }
+        // Checked before anything is stored: the key goes into the vault below.
+        if (d->epDraft && !ParseDraftTokens(d->epDraft->GetText(), e.draftTokens)) {
+            if (d->epStatus)
+                d->epStatus->SetText(TrF("Tokens drafted ahead: a whole number from 0 to {0}, or empty.",
+                                         kMaxDraftTokens));
+            return;
         }
         if (e.id.empty()) e.id = store.MakeId(name.empty() ? provider : name);
 

@@ -10,7 +10,7 @@
 // the user has, used in place), "Search Hugging Face" (the dialog of
 // UltraAIHuggingFaceDialog.h), "Refresh catalogue" (downloads the
 // catalogue sources) and "Sources" (which ones there are); "Open folder";
-// the download policy and the idle time; disk use. Every change applies
+// the download policy, the idle time and the disk limit; disk use. Every change applies
 // and is saved at once, as on the other pages.
 //
 // The engine line and the Acceleration choice follow the selected model:
@@ -146,6 +146,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>   cancelButton_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> policyDropdown_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> idleDropdown_;
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> diskLimitDropdown_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>    diskLabel_;
 
     std::string activeJobId_;     // the install in flight, "" when none

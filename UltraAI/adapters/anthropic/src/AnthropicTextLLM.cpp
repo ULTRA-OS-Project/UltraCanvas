@@ -85,6 +85,12 @@ std::string Base64Encode(const std::vector<uint8_t>& bytes) {
     return out;
 }
 
+// The request's text. A stray byte that is not UTF-8 (a prompt read from an
+// old file) goes out as U+FFFD; the library would throw on it.
+std::string Dump(const json& body) {
+    return body.dump(-1, ' ', false, json::error_handler_t::replace);
+}
+
 json ParseJsonLenient(const std::string& text) {
     return json::parse(text, nullptr, /*allow_exceptions=*/false);
 }
@@ -630,7 +636,7 @@ private:
             beta = beta.empty() ? std::string(kFallbackBeta) : beta + "," + kFallbackBeta;
         }
         if (!beta.empty()) net.headers.push_back({"anthropic-beta", beta});
-        net.body = body.dump();
+        net.body = Dump(body);
         return true;
     }
 
@@ -685,7 +691,7 @@ public:
             if (!b.empty()) beta = b;
         }
         json body = {{"requests", std::move(requests)}};
-        return Exchange("POST", "/v1/messages/batches", body.dump(), beta);
+        return Exchange("POST", "/v1/messages/batches", Dump(body), beta);
     }
 
     BatchJob Get(const std::string& batchId) override {

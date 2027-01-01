@@ -1,3 +1,4 @@
 # UltraAI/runtime/src/LocalRuntimeSources.cpp
 
-- **0.1.0** (2026-11-15)
+- **0.1.1** (2027-01-01) a catalogue may set --reasoning-effort
+- **0.1.0**

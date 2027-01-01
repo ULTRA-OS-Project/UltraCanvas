@@ -128,6 +128,7 @@ default, nothing leaves the network.
 | `openai` | `ITextLLM`, `IEmbeddings`, `ITextBatch` (hosted API), `ISpeechToText` (audio API) | cloud, or any OpenAI-compatible server via `baseUrl` | `ULTRAAI_ADAPTER_OPENAI` (ON) |
 | `minimax` | `IVideoGen`, `IImageGen`, `ITextToSpeech` | cloud (MiniMax / Hailuo) | `ULTRAAI_ADAPTER_MINIMAX` (ON) |
 | `qwen` | `ITextLLM`, `IEmbeddings` | local — Ollama, vLLM, llama.cpp server, LM Studio | `ULTRAAI_ADAPTER_QWEN` (ON) |
+| `qwen-cloud` | `ITextLLM`, `IEmbeddings`, `IImageGen`, `ITextToSpeech`, `ISpeechToText` | cloud (hosted Qwen: Alibaba Cloud Model Studio, DashScope) | `ULTRAAI_ADAPTER_QWENCLOUD` (ON) |
 | `colibri` | `ITextLLM` | local — a [colibri](https://github.com/JustVugg/colibri) server: very large MoE models (GLM, Kimi, DeepSeek, Qwen 3.6, …) streamed from the disk | `ULTRAAI_ADAPTER_COLIBRI` (ON) |
 | `comfyui` | `IImageGen`, `IVideoGen` | local — a ComfyUI server the user runs | `ULTRAAI_ADAPTER_COMFYUI` (ON) |
 | `local` | `ITextLLM`, `IEmbeddings` | local — an engine the runtime downloads, starts and supervises; nothing to install | `ULTRAAI_LOCAL_RUNTIME` (ON; in-tree only) |
@@ -207,6 +208,7 @@ UltraAI/
 │   ├── elevenlabs/                # ElevenLabs speech (direct or via a hosted relay)
 │   ├── local/                     # The `local` provider on the runtime (ITextLLM + IEmbeddings)
 │   ├── qwen/                      # Qwen on a local OpenAI-compatible server
+│   ├── qwencloud/                 # Hosted Qwen (Alibaba Cloud): chat, embeddings, images, speech
 │   ├── colibri/                   # A local colibri server: its setup, its state, start / stop, install (ITextLLM)
 │   ├── comfyui/                   # Local ComfyUI image + video generation
 │   ├── marian/                    # Offline translation with small models (ITranslator; prototype, opt-in)
@@ -286,6 +288,7 @@ cmake -S UltraAI -B build \
 | MiniMax adapter (`IVideoGen`: submit / poll / retrieve with job events; `IImageGen`: image-01 in base64 or url form; `ITextToSpeech`: one-shot and SSE-streamed synthesis, voice listing) | Complete (v0.1 — no text or music capabilities; no voice cloning) |
 | ElevenLabs adapter (`ITextToSpeech`: one-shot and streamed synthesis over newline-delimited JSON, voice listing with language filter, instant voice cloning; `xi-api-key` or bearer auth so a hosted relay can front it) | Complete (v0.1 — no speech-to-text, no WebSocket input streaming) |
 | Qwen local adapter (`ITextLLM` + `IEmbeddings`: endpoint discovery across Ollama / vLLM / llama.cpp server / LM Studio, model selection, keyless) | Complete |
+| Hosted Qwen adapter (`ITextLLM` + `IEmbeddings` over the OpenAI-compatible surface; `IImageGen`: qwen-image generation and editing; `ITextToSpeech`: one-shot and SSE-streamed; `ISpeechToText`: recordings) | Complete (v0.1 — tested against scripted answers, not yet against the live service; no live transcription, no voice cloning) |
 | colibri adapter (`ITextLLM` on a local colibri server: its address from colibri's setup, the served model, loading / restarting / not colibri, start and stop through colibri's launcher, autostart; keyless; installing colibri — a portable Python where none is found, colibri's release, its setup for a picked model) | Complete (v0.2 — chat only; colibri serves one model at a time) |
 | Local runtime and `local` provider (`ITextLLM` + `IEmbeddings` on a `llama-server`, `ISpeechToText` on a `whisper-server`, which the runtime downloads from a hash-verified gallery, starts on loopback, shares across applications and stops when idle; curated model catalogue, user GGUFs and whisper models, Hugging Face files; hardware fit) | Complete (v0.1 — chat, embeddings and speech to text) |
 | ComfyUI adapter (`IImageGen`: txt2img / img2img / inpaint / upscale templates, uploads, WebSocket progress and previews, `/history` fallback, `/object_info` capabilities; `IVideoGen`: Stable Video Diffusion image-to-video) | Complete (v0.2 — text-to-video needs a caller-supplied workflow) |

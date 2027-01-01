@@ -21,7 +21,9 @@
 #include <condition_variable>
 #include <deque>
 #include <limits>
+#include <map>
 #include <set>
+#include <string_view>
 #include <thread>
 #include <utility>
 
@@ -103,6 +105,116 @@ bool IsWebAddress(const std::string& text) {
     return start.rfind("http://", 0) == 0 || start.rfind("https://", 0) == 0;
 }
 
+// ===== A LOST LETTER =====
+// Some names stand in the directory as "WDR 4 S\uFFFDdwestfalen": the letter was lost before it got there, so
+// no other reading of the bytes brings it back. Another station of the country may have the same word
+// whole ("WDR 2 Südwestfalen"), and the station's own address may have it in plain letters
+// (".../wdr4/suedwestfalen/...").
+
+constexpr std::string_view kLost = "\xEF\xBF\xBD";   // U+FFFD
+
+// The words of `text`, in any script, and between them each other character by itself.
+std::vector<std::string> WordsAndRest(const std::string& text) {
+    std::vector<std::string> parts;
+    bool inWord = false;
+    for (const char c : text) {
+        const unsigned char byte = static_cast<unsigned char>(c);
+        const bool letter = byte >= 0x80 || std::isalnum(byte);
+        if (letter && inWord) parts.back() += c;
+        else parts.emplace_back(1, c);
+        inWord = letter;
+    }
+    return parts;
+}
+
+// `word` with its lost letters taken from `whole`; "" when that is another word.
+std::string FromWord(std::string_view word, std::string_view whole) {
+    std::string out;
+    while (!word.empty() && !whole.empty()) {
+        size_t size = 1;
+        if (word.starts_with(kLost)) {
+            // No ASCII letter gets lost: "Radio" does not say what "R\uFFFDdio" was.
+            if (static_cast<unsigned char>(whole[0]) < 0x80 || whole.starts_with(kLost)) return {};
+            while (size < whole.size() && (static_cast<unsigned char>(whole[size]) & 0xC0) == 0x80) ++size;
+            word.remove_prefix(kLost.size());
+        } else {
+            if (word[0] != whole[0]) return {};
+            word.remove_prefix(1);
+        }
+        out += whole.substr(0, size);
+        whole.remove_prefix(size);
+    }
+    return word.empty() && whole.empty() ? out : std::string();
+}
+
+// Whether `address` (in small letters) begins with `word`; `out` is then the word with the letters found there.
+bool FromAddress(std::string_view word, std::string_view address, bool german, bool capital, std::string& out) {
+    if (word.empty()) return true;
+    if (address.empty()) return false;
+    const std::string before = out;
+    if (!word.starts_with(kLost)) {
+        if (std::tolower(static_cast<unsigned char>(word[0])) != address[0]) return false;
+        out += word[0];
+        if (FromAddress(word.substr(1), address.substr(1), german, capital, out)) return true;
+        out = before;
+        return false;
+    }
+    const std::string_view rest = word.substr(kLost.size());
+    if (german) {
+        static constexpr std::string_view letters[][3] = {{"ae", "ä", "Ä"}, {"oe", "ö", "Ö"}, {"ue", "ü", "Ü"}, {"ss", "ß", "ß"},
+                                                          {"a", "ä", "Ä"}, {"o", "ö", "Ö"}, {"u", "ü", "Ü"}};
+        for (const auto& [plain, small, large] : letters) {
+            if (!address.starts_with(plain)) continue;
+            out += capital ? large : small;
+            if (FromAddress(rest, address.substr(plain.size()), german, capital, out)) return true;
+            out = before;
+        }
+    }
+    // Which accent it had the address does not say.
+    if (address[0] < 'a' || address[0] > 'z') return false;
+    out += capital ? static_cast<char>(address[0] - 'a' + 'A') : address[0];
+    if (FromAddress(rest, address.substr(1), german, capital, out)) return true;
+    out = before;
+    return false;
+}
+
+// `text` with the letters back that can be told; the others stay U+FFFD.
+std::string WithLostLetters(const std::string& text, const std::vector<std::string>& words, const std::string& address,
+                            bool german) {
+    if (text.find(kLost) == std::string::npos) return text;
+    std::string out;
+    for (const std::string& word : WordsAndRest(text)) {
+        std::string whole;
+        // How much of the word is there: of too little, something else is easily found.
+        size_t letters = 0;
+        for (size_t i = 0; i < word.size(); ++i) {
+            if (word.compare(i, kLost.size(), kLost) == 0) i += kLost.size() - 1;
+            else if ((static_cast<unsigned char>(word[i]) & 0xC0) != 0x80) ++letters;
+        }
+        if (word.find(kLost) != std::string::npos) {
+            for (size_t i = 0; letters >= 2 && whole.empty() && i < words.size(); ++i) whole = FromWord(word, words[i]);
+            const bool capital = word.rfind(kLost, 0) == 0 ||
+                                 std::none_of(word.begin(), word.end(), [](char c) { return c >= 'a' && c <= 'z'; });
+            for (size_t i = 0; letters >= 3 && whole.empty() && i < address.size(); ++i) {
+                FromAddress(word, std::string_view(address).substr(i), german, capital, whole);
+            }
+        }
+        out += whole.empty() ? word : whole;
+    }
+    return out;
+}
+
+// The languages in what the directory has for a station, "swiss german,english": {"de", "en"}.
+std::vector<std::string> LanguageTags(const std::string& written) {
+    const std::vector<std::string> words = WordsAndRest(Lower(written));
+    std::vector<std::string> tags;
+    std::set<std::string> names;   // Norwegian and Chinese are on the list twice
+    for (const auto& [tag, name] : RadioLanguages()) {
+        if (std::find(words.begin(), words.end(), name) != words.end() && names.insert(name).second) tags.push_back(tag);
+    }
+    return tags;
+}
+
 } // namespace
 
 // ===== THE STATIONS =====
@@ -127,14 +239,32 @@ RadioStations ParseRadioStations(const std::string& json) {
         return list;
     }
     list.ok = true;
+    // By country: the words with a letter of the kind that gets lost, those of the most listened to first.
+    std::map<std::string, std::vector<std::string>> words;
+    for (const JSONValue& entry : root.GetElements()) {
+        std::vector<std::string>& known = words[entry.Get("countrycode").GetString()];
+        for (std::string& word : WordsAndRest(entry.Get("name").GetString() + " " + entry.Get("tags").GetString())) {
+            if (std::any_of(word.begin(), word.end(), [](char c) { return static_cast<unsigned char>(c) >= 0x80; }) &&
+                word.find(kLost) == std::string::npos) {
+                known.push_back(std::move(word));
+            }
+        }
+    }
     std::set<std::string> seen;
     for (const JSONValue& entry : root.GetElements()) {
         RadioStation station;
         station.id = entry.Get("stationuuid").GetString();
-        station.name = Tidy(entry.Get("name").GetString());
         station.address = Tidy(entry.Get("url_resolved").GetString());
         if (station.address.empty()) station.address = Tidy(entry.Get("url").GetString());
         station.country = entry.Get("countrycode").GetString();
+        const std::string written = Lower(entry.Get("homepage").GetString() + " " + station.address);
+        const bool german = station.country == "DE" || station.country == "AT" ||
+                            Lower(entry.Get("language").GetString()).find("german") != std::string::npos;
+        const auto whole = [&](const std::string& text) {
+            return WithLostLetters(text, words[station.country], written, german);
+        };
+        station.name = whole(Tidy(entry.Get("name").GetString()));
+        station.languages = LanguageTags(entry.Get("language").GetString());
         station.bitrate = static_cast<int>(entry.Get("bitrate").GetNumber());
         if (station.name.empty() || !IsWebAddress(station.address) || entry.Get("hls").GetNumber() != 0 ||
             Lower(entry.Get("codec").GetString("MP3")) != "mp3") {
@@ -142,7 +272,7 @@ RadioStations ParseRadioStations(const std::string& json) {
         }
         // Many are there more than once, in several qualities: the one more people hear counts.
         if (!seen.insert(station.address).second || !seen.insert(Lower(station.name)).second) continue;
-        const std::string tags = entry.Get("tags").GetString();
+        const std::string tags = whole(entry.Get("tags").GetString());
         size_t start = 0;
         for (int kept = 0; kept < 3 && start < tags.size();) {
             const size_t end = std::min(tags.find(',', start), tags.size());
@@ -155,6 +285,21 @@ RadioStations ParseRadioStations(const std::string& json) {
         list.stations.push_back(std::move(station));
     }
     return list;
+}
+
+std::vector<std::string> LanguagesOf(const RadioStations& list) {
+    std::vector<std::pair<std::string, size_t>> counts;
+    for (const RadioStation& station : list.stations) {
+        for (const std::string& tag : station.languages) {
+            const auto at = std::find_if(counts.begin(), counts.end(), [&](const auto& count) { return count.first == tag; });
+            if (at == counts.end()) counts.emplace_back(tag, 1);
+            else ++at->second;
+        }
+    }
+    std::stable_sort(counts.begin(), counts.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+    std::vector<std::string> tags;
+    for (const auto& [tag, count] : counts) tags.push_back(tag);
+    return tags;
 }
 
 #ifdef ULTRADESKTOP_HAVE_NET

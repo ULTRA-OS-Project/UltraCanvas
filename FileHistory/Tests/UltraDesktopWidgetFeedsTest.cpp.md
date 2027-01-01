@@ -1,6 +1,7 @@
 # Tests/UltraDesktopWidgetFeedsTest.cpp
 
-- **1.17.0** (2026-12-28) Asia and Australia as a map and as a globe: a picture out of a web map's tiles (EarthTilesOf, EarthPictureOfTiles); the kept globes move (MoveOldGlobes)
+- **1.18.0** (2026-12-28) room for a new card among the others (FindPlace)
+- **1.17.0** Asia and Australia as a map and as a globe: a picture out of a web map's tiles (EarthTilesOf, EarthPictureOfTiles); the kept globes move (MoveOldGlobes)
 - **1.16.0** a picture of the Earth as a file for UltraViewer (EarthPictureToOpen)
 - **1.15.0** the pictures of the Earth that are kept (EarthArchive) and the period an Earth card shows
 - **1.14.1** --check-sources: a feed is gone only when something proves it (IsGone); whatever else a publisher answers the machine that asks is undecided

@@ -96,7 +96,7 @@ public:
         if (!key.empty()) {
             net.headers.push_back({"authorization", "Bearer " + key});
         }
-        net.body = body.dump();
+        net.body = Dump(body);
 
         Error transportError;
         TransportResponse resp = transport_->Request(net, &transportError);

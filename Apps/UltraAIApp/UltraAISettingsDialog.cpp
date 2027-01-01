@@ -190,6 +190,10 @@ void UltraAISettingsDialog::CreateSettingsDialog(const std::string& selectEndpoi
         form->AddChild(fetchRow);
     }
 
+    form->AddChild(FieldColumn("set-draft",
+        Tr("Tokens drafted ahead — Ollama servers only (0 turns drafting off)"),
+        Tr("automatic: 0 for Qwen4, otherwise the model's own setting"), draftInput_));
+
     // Mode checkboxes in a fixed two-column grid so the second column lines up
     // regardless of how wide each checkbox's label is (a flex row sized each
     // cell to its content, leaving the right column ragged).
@@ -296,6 +300,7 @@ void UltraAISettingsDialog::LoadIntoEditor(const Endpoint* e) {
     if (baseUrlInput_) baseUrlInput_->SetText(e ? e->baseUrl : "");
     if (modelInput_)   modelInput_->SetText(e ? e->defaultModel : "");
     if (keyInput_)     keyInput_->SetText("");   // never surface stored keys
+    if (draftInput_)   draftInput_->SetText(e ? DraftTokensText(e->draftTokens) : "");
 
     // Offer the endpoint's previously-fetched models without re-querying.
     fetchedModels_ = e ? e->models : std::vector<Endpoint::DiscoveredModel>{};
@@ -342,6 +347,11 @@ void UltraAISettingsDialog::OnSave() {
     auto& store = EndpointStore::Instance();
     if (!editingId_.empty()) {
         if (const auto* existing = store.FindById(editingId_)) e = *existing;
+    }
+    // Checked before anything is stored: the key goes into the vault below.
+    if (draftInput_ && !ParseDraftTokens(draftInput_->GetText(), e.draftTokens)) {
+        SetStatus(TrF("Tokens drafted ahead: a whole number from 0 to {0}, or empty.", kMaxDraftTokens));
+        return;
     }
     if (e.id.empty()) e.id = store.MakeId(name.empty() ? provider : name);
 

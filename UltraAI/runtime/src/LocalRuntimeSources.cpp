@@ -1117,7 +1117,8 @@ std::vector<std::string> SafeEngineArgs(const std::vector<std::string>& args) {
                    i + 1 < args.size() && isNumber(args[i + 1])) {
             out.push_back(a);
             out.push_back(args[++i]);
-        } else if ((a == "--pooling" || a == "--reasoning-format" || a == "--reasoning") && i + 1 < args.size() && isWord(args[i + 1])) {
+        } else if ((a == "--pooling" || a == "--reasoning-format" || a == "--reasoning" ||
+                    a == "--reasoning-effort") && i + 1 < args.size() && isWord(args[i + 1])) {
             out.push_back(a);
             out.push_back(args[++i]);
         }

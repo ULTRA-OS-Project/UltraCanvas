@@ -244,6 +244,58 @@ void TestBuiltinData() {
         EXPECT_TRUE(SafeEngineArgs(g->engineArgs) == wanted);
     }
     EXPECT_TRUE(SafeEngineArgs({"--reasoning", "off;rm"}).empty());
+    EXPECT_TRUE(SafeEngineArgs({"--reasoning-effort", "low;rm"}).empty());
+    // A model that looks at pictures brings its projector, and only such a
+    // model has one: the engine refuses pictures without it.
+    for (const auto& m : catalogue.models) {
+        const auto projectors = std::count_if(m.files.begin(), m.files.end(), IsProjectorFile);
+        EXPECT_EQ(projectors, m.supportsVision ? 1 : 0);
+        EXPECT_TRUE(!IsProjectorFile(m.files[0]));
+    }
+    // Qwen for pictures, and the larger Qwen models: pinned hashes.
+    for (const char* id : {"qwen3-vl-2b-q4", "qwen3-vl-4b-q4", "qwen3-vl-8b-q4", "qwen3-14b-q4",
+                           "qwen3.6-35b-a3b-q4", "qwen4-35b-a3b-q4", "qwen3.8-27b-q4", "qwen3-coder-30b-a3b-q4"}) {
+        const LocalModelInfo* q = catalogue.Find(id);
+        EXPECT_TRUE(q != nullptr);
+        if (!q) continue;
+        EXPECT_TRUE(q->supportsTools);
+        for (const auto& f : q->files) {
+            EXPECT_EQ(f.sha256.size(), size_t(64));
+            EXPECT_TRUE(f.url.size() > f.name.size() &&
+                        f.url.compare(f.url.size() - f.name.size(), f.name.size(), f.name) == 0);
+        }
+    }
+
+    // Qwen4 comes in three parts: the engine is started on the first and finds
+    // the others beside it. For 64 GB of memory, not for 48.
+    if (const LocalModelInfo* q = catalogue.Find("qwen4-35b-a3b-q4")) {
+        EXPECT_EQ(q->files.size(), size_t(4));
+        EXPECT_EQ(q->files[0].name, std::string("Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf"));
+        HardwareProfile computer;
+        computer.memoryBytes = 64ull << 30;
+        EXPECT_TRUE(ComputeFit(*q, computer) == ModelFit::RunsOnCpu);
+        computer.memoryBytes = 48ull << 30;
+        EXPECT_TRUE(ComputeFit(*q, computer) == ModelFit::TooLarge);
+    }
+
+    // Muse Glimmer 1.5: a pinned hash, and short thinking - it knows no "off",
+    // and left alone it thinks for as long as it can. Text only: the engine
+    // does not read its projector. For 32 GB of memory, not for 16.
+    const LocalModelInfo* glimmer = catalogue.Find("muse-glimmer-1.5-30b-q4");
+    EXPECT_TRUE(glimmer != nullptr);
+    if (glimmer) {
+        EXPECT_EQ(glimmer->files.size(), size_t(1));
+        EXPECT_EQ(glimmer->files[0].sha256.size(), size_t(64));
+        EXPECT_TRUE(glimmer->supportsTools);
+        const std::vector<std::string> wanted = {"--ctx-size", "8192", "--reasoning-effort", "low"};
+        EXPECT_TRUE(glimmer->engineArgs == wanted);
+        EXPECT_TRUE(SafeEngineArgs(glimmer->engineArgs) == wanted);
+        HardwareProfile computer;
+        computer.memoryBytes = 32ull << 30;
+        EXPECT_TRUE(ComputeFit(*glimmer, computer) == ModelFit::RunsOnCpu);
+        computer.memoryBytes = 16ull << 30;
+        EXPECT_TRUE(ComputeFit(*glimmer, computer) == ModelFit::TooLarge);
+    }
 
     // A bad document says what is wrong.
     EXPECT_TRUE(!ParseGallery("{\"formatVersion\": 2}", gallery, error));

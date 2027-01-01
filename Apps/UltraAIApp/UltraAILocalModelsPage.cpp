@@ -17,6 +17,7 @@
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <functional>
 #include <thread>
 #include <utility>
@@ -341,6 +342,22 @@ void UltraAILocalModelsPage::BuildSettingsRows(UltraCanvasContainer& body) {
         body.AddChild(row);
     }
     {
+        auto row = MakeRow("uai-lm-disk-limit-row", 28);
+        auto lbl = MakeLabel("uai-lm-disk-limit-lbl", Tr("Disk limit"));
+        lbl->size.width = CSSLayout::Dimension::Px(kLabelWidth);
+        row->AddChild(lbl);
+        diskLimitDropdown_ = MakeDropdown("uai-lm-disk-limit", kDropdownWidth);
+        diskLimitDropdown_->onSelectionChanged = [this](int, const DropdownItem& item) {
+            LocalRuntime& rt = LocalRuntime::Instance();
+            LocalRuntimeSettings s = rt.GetSettings();
+            s.diskCapBytes = std::strtoull(item.value.c_str(), nullptr, 10);
+            rt.SetSettings(s);
+            RefreshDisk();
+        };
+        row->AddChild(diskLimitDropdown_);
+        body.AddChild(row);
+    }
+    {
         auto row = MakeRow("uai-lm-disk-row", 28);
         diskLabel_ = MakeLabel("uai-lm-disk", "", kNoteFontSize, NoteTextColor());
         diskLabel_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
@@ -383,6 +400,21 @@ void UltraAILocalModelsPage::Refresh() {
             if (item && std::atoi(item->value.c_str()) == s.idleMinutes) best = i;
         }
         idleDropdown_->SetSelectedIndex(best, false);
+    }
+    if (diskLimitDropdown_) {
+        // The largest models take more than the default 20 GB on their own.
+        std::set<uint64_t> limits;
+        for (uint64_t gb : {20, 50, 100, 200, 500}) limits.insert(gb << 30);
+        if (s.diskCapBytes) limits.insert(s.diskCapBytes);   // another, from the settings file
+        diskLimitDropdown_->ClearItems();
+        int selected = -1;
+        for (uint64_t limit : limits) {
+            if (limit == s.diskCapBytes) selected = diskLimitDropdown_->GetItemCount();
+            diskLimitDropdown_->AddItem(Bytes(limit), std::to_string(limit));
+        }
+        if (selected < 0) selected = diskLimitDropdown_->GetItemCount();
+        diskLimitDropdown_->AddItem(Tr("No limit"), "0");
+        diskLimitDropdown_->SetSelectedIndex(selected, false);
     }
 
     RefreshFilters();
@@ -977,6 +1009,7 @@ void UltraAILocalModelsPage::RestoreDefaults() {
     s.engineAccelerators.clear();
     s.catalogueSources = DefaultCatalogueSources();
     s.idleMinutes = 15;
+    s.diskCapBytes = LocalRuntimeSettings{}.diskCapBytes;
     rt.SetSettings(s);
     Refresh();
 }

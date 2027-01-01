@@ -23,6 +23,9 @@
 #ifdef ULTRAAI_HAS_QWEN_ADAPTER
 #include "UltraAIQwen.h"
 #endif
+#ifdef ULTRAAI_HAS_QWENCLOUD_ADAPTER
+#include "UltraAIQwenCloud.h"
+#endif
 #ifdef ULTRAAI_HAS_LOCAL_ADAPTER
 #include "UltraAILocal.h"
 #endif
@@ -82,6 +85,15 @@ struct Registry {
             providers["qwen"] =
                 [](const TextLLMConfig& cfg, Error* err) {
                     return CreateQwenTextLLM(cfg, err);
+                };
+        }
+#endif
+#ifdef ULTRAAI_HAS_QWENCLOUD_ADAPTER
+        // The hosted Qwen models: a cloud provider, used when chosen.
+        if (providers.find("qwen-cloud") == providers.end()) {
+            providers["qwen-cloud"] =
+                [](const TextLLMConfig& cfg, Error* err) {
+                    return CreateQwenCloudTextLLM(cfg, err);
                 };
         }
 #endif

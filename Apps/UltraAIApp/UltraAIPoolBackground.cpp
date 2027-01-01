@@ -144,6 +144,14 @@ private:
     std::uintmax_t     size_ = 0;
 };
 
+// How far the endpoint's Ollama server drafts ahead, "" when it is not set.
+json DraftOf(const PoolSource& e) {
+    const auto& options = e.offer.provider.providerOptions;
+    const auto it = options.find("draft_num_predict");
+    const int64_t* value = it != options.end() ? std::get_if<int64_t>(&it->second) : nullptr;
+    return value ? json(*value) : json("");
+}
+
 // What the worker was made of: another worker is needed when it changes. The
 // key of an AI service is read when it is asked, so it is not in here.
 std::string MadeOf(const PoolSettings& s, const std::string& token, const std::vector<PoolSource>& endpoints) {
@@ -151,7 +159,7 @@ std::string MadeOf(const PoolSettings& s, const std::string& token, const std::v
     for (const PoolSource& e : endpoints) {
         if (std::find(s.offered.begin(), s.offered.end(), e.id) == s.offered.end()) continue;
         j.push_back({e.id, e.offer.provider.providerId, e.offer.provider.baseUrl, e.offer.provider.defaultModel,
-                     e.offer.termsConfirmed, e.offer.dailyTokens, UltraAIAppSettings::Instance().colibriAutostart});
+                     DraftOf(e), e.offer.termsConfirmed, e.offer.dailyTokens, UltraAIAppSettings::Instance().colibriAutostart});
     }
     return j.dump(-1, ' ', false, json::error_handler_t::replace);
 }

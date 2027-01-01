@@ -108,8 +108,9 @@ bool ParseCatalogueSourceDocument(const std::string& text, const CatalogueSource
                                   std::string& outError);
 // The engine arguments a third party's catalogue may set: --ctx-size N,
 // --pooling <word>, --embeddings, --jinja, --parallel N, --batch-size N,
-// --ubatch-size N, --reasoning-format <word> and --reasoning <word>
-// (on / off / auto: a model's thinking step). Everything else is
+// --ubatch-size N, --reasoning-format <word>, --reasoning <word>
+// (on / off / auto: a model's thinking step) and --reasoning-effort <word>
+// (low / medium / high ...: how long it thinks). Everything else is
 // dropped: an engine also takes arguments that name files to read and
 // write.
 std::vector<std::string> SafeEngineArgs(const std::vector<std::string>& args);

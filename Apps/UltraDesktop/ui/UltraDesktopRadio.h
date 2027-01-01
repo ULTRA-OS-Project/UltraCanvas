@@ -34,6 +34,7 @@ struct RadioStation {
     std::string address;       // "https://st01.sslstream.dlf.de/dlf/01/128/mp3/stream.mp3"
     std::string tags;          // "news, culture": at most three, as the station's listeners wrote them
     std::string country;       // "DE"; "" when not given
+    std::vector<std::string> languages;   // as RadioQuery::language: {"de", "en"}; empty when not given
     int bitrate = 0;           // kbit/s; 0 when not given
 };
 
@@ -43,7 +44,7 @@ struct RadioStations {
     std::vector<RadioStation> stations;   // the most listened to first
 };
 
-// What to ask for: any of the three may be empty.
+// What to ask for: any of the three may be empty; a country and a language: its stations in that one.
 struct RadioQuery {
     std::string country;       // "DE"
     std::string language;      // a tag as NewsLanguage's: "de"
@@ -56,7 +57,11 @@ bool IsRadioLanguage(const std::string& tag);
 // The request for them, without the server: "/json/stations/search?...".
 std::string RadioStationsPath(const RadioQuery& query, int count = 100);
 // Reads the directory's answer; a station that cannot be played here, or is there twice, is left out.
+// A letter the directory has lost (U+FFFD in "S\uFFFDdwestfalen") is put back when another station's name or
+// the station's own address tells which it was.
 RadioStations ParseRadioStations(const std::string& json);
+// The languages the stations of a list send in, the one of the most stations first.
+std::vector<std::string> LanguagesOf(const RadioStations& list);
 // Asks the directory, one of its servers after the other. Blocking.
 RadioStations FetchRadioStations(const RadioQuery& query);
 // Tells the directory that a station is being played. Blocking; it does not matter whether it arrives.
