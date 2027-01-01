@@ -1015,7 +1015,9 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `DownloadNow` (the same, waited for on a worker, with Cancel) - the file
   display lists them (`FilerEntry::notDownloaded`) and fetches them before an
   open, an *Open with* another application, a copy or a move, and for a
-  thumbnail or text page up to `SetPreviewDownloadLimit` (50 MB). Test:
+  thumbnail or text page up to `SetPreviewDownloadLimit` (50 MB); the media
+  viewer lists them among a folder's files and fetches the one it reaches
+  (`onFileDownloaded`). Test:
   `FolderAccessTest`.
   See `Docs/UltraCanvas/UltraCanvasFolderAccess.md`.
 
@@ -42989,6 +42991,11 @@ first:
 
 A failure goes to `onError`, or into the operation's list of problems.
 
+`UltraCanvasMediaViewer` lists the same stand-ins among a folder's files, and
+downloads the one the arrow keys, a swipe or the slideshow reach under its
+loading ring before it shows it (*Files iCloud has not put on the device* in
+[UltraCanvasMediaViewer](UltraCanvasMediaViewer.md)).
+
 ## Notes
 
 - **The program's own state.** The bookmarks are in the app's user defaults
@@ -43014,7 +43021,8 @@ A failure goes to `onError`, or into the operation's list of problems.
 UltraFiler on iOS: *+ Drive > Folder from the Files app...* and the tree's
 *Files app* section; the file display's download of an iCloud file before it
 is opened, opened with another application, copied or moved, or drawn as a
-thumbnail.
+thumbnail; the media viewer's, before the preview pane or the full-size
+viewer shows it.
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasFolderWatcher.md
@@ -58834,6 +58842,39 @@ on the display, and the next one is a swipe away. An answer that comes after
 another list was set is dropped. `SetFilesOnRequestWhenShown` is the form for a
 window shown first.
 
+### Files iCloud has not put on the device (iOS)
+
+On iOS a folder in iCloud Drive keeps a file it has not downloaded as a hidden
+stand-in, `.Name.jpg.icloud`. A folder the viewer opens lists such a file
+under its own name, in its place among the others, so the arrow keys, a swipe
+and the slideshow reach it as they reach any file. The one reached is
+downloaded first (`FolderAccess::Download`, see
+[UltraCanvasFolderAccess](UltraCanvasFolderAccess.md)) under the loading ring,
+with `name · loading` in the info bar and `IsLoading()` true, and opened when it
+is here - if it is still the one on show. Browsing on meanwhile leaves it to
+come, for the next time it is reached. One that cannot come says why on the
+display. Nothing is fetched ahead: the neighbours a swipe slides in are
+decoded only once they are on the device, and the slideshow waits for a file
+on its way rather than passing it unseen. `GetLoadingPath()` names the file
+while it downloads.
+
+`onFileDownloaded` hears each file that came, whether or not it is still on
+show - for a host that lists the folder too, which can list it again as the
+file it now is:
+
+```cpp
+#include "UltraCanvasMediaViewer.h"
+using namespace UltraCanvas;
+
+auto viewer = CreateMediaViewer("Viewer", 0, 0, 1200, 800);
+viewer->onFileDownloaded = [](const std::string& path) {
+    // `path` is on the device now: refresh what lists its folder.
+};
+```
+
+Elsewhere no file needs downloading, the stand-ins are not listed and the
+callback never fires.
+
 ### Auto-replay
 
 `SetAutoReplay(true)` (the repeat toggle on the toolbar) plays the whole list
@@ -59022,7 +59063,10 @@ const std::string shown = preview->IsLoading() ? preview->GetLoadingPath()
 if (shown != path) preview->OpenFileWhenShown(path);
 ```
 
-UltraFiler's preview pane works this way (`PreviewPanePath`).
+UltraFiler's preview pane works this way (`PreviewPanePath`). A file iCloud
+has not put on the device is downloaded by the viewer before it is shown, and
+the loading path names it meanwhile (see *Files iCloud has not put on the
+device*).
 
 ### Taking the 3D view out of it
 
@@ -139155,6 +139199,13 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/clock-preview-day-whole.md
+==============================================================================
+
+- **The clock settings' preview shows the day's name whole.** "Donnerstag" was cut
+  to "Donnerst…" there, although the bar showed it in full.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md

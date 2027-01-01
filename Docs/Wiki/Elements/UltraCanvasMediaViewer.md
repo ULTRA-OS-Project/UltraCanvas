@@ -48,6 +48,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 
 | Callback | Signature | When it fires |
 |---|---|---|
+| `onFileDownloaded` | `std::function<void(const std::string& path)> onFileDownloaded` | A file iCloud (or another provider) had not put on the device came while the viewer downloaded it to show it: its path, once it is here - whether or not it is still the one on show. For a host whose list of the folder marks such files (a file display to list it again). |
 | `onCurrentFileChanged` | `std::function<void(const std::string& path)> onCurrentFileChanged` | The file on show changed: the path now shown, the one being loaded (see OpenFileWhenShown), or "" when nothing is. For a window title. |
 | `onAutoReplayChanged` | `std::function<void(bool on)> onAutoReplayChanged` | The toggle was flipped (by the user or SetAutoReplay) - for a host that keeps the choice in its settings. |
 | `onFullScreenChanged` | `std::function<void(bool on)> onFullScreenChanged` | Full screen began or ended (by the user or SetFullScreen). |
@@ -103,7 +104,7 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
-| `IsLoading` | `bool IsLoading() const` | True from one of the WhenShown calls until its file is opened, and while the current file is being fetched; the path it shows, if known. |
+| `IsLoading` | `bool IsLoading() const` | True from one of the WhenShown calls until its file is opened, and while the current file is being fetched or downloaded; the path it shows, if known. |
 | `GetLoadingPath` | `const std::string& GetLoadingPath() const` |  |
 | `GetCount` | `size_t GetCount() const` |  |
 | `GetCurrentIndex` | `size_t GetCurrentIndex() const` |  |

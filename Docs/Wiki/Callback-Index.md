@@ -2,7 +2,7 @@
 
 # Callback index
 
-Every callback of every element - 908 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
+Every callback of every element - 909 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
 
 | Callback | Element | Signature |
 |---|---|---|
@@ -269,6 +269,7 @@ Every callback of every element - 908 in all - A-Z by name. A callback is a publ
 | `onExternalLink` | [`UltraCanvasEBookViewer`](Elements/UltraCanvasEBookViewer.md) | `std::function<void(const std::string& url)> onExternalLink` |
 | `onExternalLink` | [`UltraCanvasWebView`](Elements/UltraCanvasWebView.md) | `std::function<void(const std::string& url)> onExternalLink` |
 | `onFileActivated` | [`UltraCanvasFilerWidget`](Elements/UltraCanvasFilerWidget.md) | `std::function<void(const FilerEntry&)> onFileActivated` |
+| `onFileDownloaded` | [`UltraCanvasMediaViewer`](Elements/UltraCanvasMediaViewer.md) | `std::function<void(const std::string& path)> onFileDownloaded` |
 | `onFileOpened` | [`UltraCanvasAudioPlayerElement`](Elements/UltraCanvasAudioPlayerElement.md) | `std::function<void(const std::string& filePath)> onFileOpened` |
 | `onFileOpened` | [`UltraCanvasVideoPlayerElement`](Elements/UltraCanvasVideoPlayerElement.md) | `std::function<void(const std::string& filePath)> onFileOpened` |
 | `onFilesDragAccept` | [`UltraCanvasTreeView`](Elements/UltraCanvasTreeView.md) | `std::function<bool(TreeNode* target)> onFilesDragAccept` |
