@@ -33,6 +33,9 @@ class Order(models.Model):
     STATES = [(OPEN, "Open"), (PENDING, "Pending"), (PAID, "Paid"), (CANCELLED, "Cancelled"), (FAILED, "Failed"),
               (CHARGEBACK, "Chargeback"), (REFUNDED, "Refunded")]
 
+    BY_BUYER, BY_PROVIDER, BY_REFUND, BY_REPLACED = "buyer", "provider", "refund", "replaced"
+    CANCELLED_BY = [(BY_BUYER, "The buyer"), (BY_PROVIDER, "The payment provider, or the buyer there"), (BY_REFUND, "The money went back"), (BY_REPLACED, "Another plan in its place")]
+
     public_id = models.CharField(max_length=32, unique=True, default=_order_id, editable=False)
     secret = models.CharField(max_length=64, default=_order_secret, editable=False)
     app = models.ForeignKey(App, on_delete=models.PROTECT, related_name="orders")
@@ -68,6 +71,10 @@ class Order(models.Model):
     valid_until = models.DateField(null=True, blank=True)
     rec_payment_id = models.CharField(max_length=255, blank=True)
     subscription_status = models.CharField(max_length=16, blank=True)
+    # When it stopped being renewed, and why; empty on what was cancelled
+    # before these two were kept. The period that is paid runs on.
+    cancelled_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    cancelled_by = models.CharField(max_length=10, blank=True, choices=CANCELLED_BY)
     recurring_end_due = models.BooleanField(default=False, db_index=True,
                                             help_text="The licence is taken back and the provider has not ended the recurring payment yet: asked for every day.")
     # What the purchase includes, as the listing had it when the order was paid.

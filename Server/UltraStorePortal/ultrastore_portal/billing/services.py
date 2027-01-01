@@ -360,13 +360,21 @@ def _end_at_provider(order: Order) -> None:
         raise _refused(refused) from refused
 
 
+def _not_renewed(order: Order, by: str) -> None:
+    """The subscription is cancelled, now, and why. What was kept first
+    stays: the provider's own word comes after the store's."""
+    order.subscription_status = "cancelled"
+    if order.cancelled_at is None:
+        order.cancelled_at, order.cancelled_by = timezone.now(), by
+
+
 def _stop_charging(order: Order, because: str) -> None:
     """The licence is taken back, or the buyer's bank asked for the money:
     the buyer is charged no more. A provider that does not end the
     recurring payment now is asked again every day (end_due)."""
     if not order.cycle or order.subscription_status == "cancelled":
         return
-    order.subscription_status = "cancelled"
+    _not_renewed(order, Order.BY_REFUND)
     if not order.rec_payment_id:
         order.note(f"{because}: the provider named no recurring payment to end")
         return
@@ -538,7 +546,8 @@ def _subscription(order: Order, report: Report) -> BillingError | None:
     else:
         if order.subscription_status == "cancelled" and not order.recurring_end_due:
             return None   # the provider's word on what the store asked for
-        order.subscription_status, order.recurring_end_due = "cancelled", False
+        _not_renewed(order, Order.BY_PROVIDER)
+        order.recurring_end_due = False
         order.note(f"the recurring payment has ended at the provider{report.because}")
     order.save()
     return None
@@ -671,7 +680,7 @@ def test_report(order: Order, kind: str = Report.PAID, *, amount: str = "", paym
 
 # ---------------------------------------------------- the buyer's own doings
 
-def cancel_subscription(order: Order, *, because: str = "cancelled by the buyer") -> Order:
+def cancel_subscription(order: Order, *, because: str = "cancelled by the buyer", by: str = Order.BY_BUYER) -> Order:
     """The buyer ends the subscription: the provider charges no more, and
     the licence lasts until the paid period ends."""
     if not order.cycle or not order.paid_at:
@@ -680,9 +689,9 @@ def cancel_subscription(order: Order, *, because: str = "cancelled by the buyer"
         return order
     if order.rec_payment_id:
         _end_at_provider(order)
-    order.subscription_status = "cancelled"
+    _not_renewed(order, by)
     order.note(because)
-    order.save(update_fields=["subscription_status", "notes"])
+    order.save(update_fields=["subscription_status", "cancelled_at", "cancelled_by", "notes"])
     audit(None, "order.subscription_cancel", "order", order.public_id, app=order.app.app_id)
     return order
 

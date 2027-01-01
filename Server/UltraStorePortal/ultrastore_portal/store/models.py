@@ -511,6 +511,24 @@ def _report_secret() -> str:
     return secrets.token_urlsafe(24)
 
 
+class DownloadDay(models.Model):
+    """How often an app's packages were fetched on a day, by system: a count
+    and nothing of who fetched one. Written by store/services.py, downloaded;
+    App.downloads and Package.downloads are the totals, which are older."""
+
+    app = models.ForeignKey(App, on_delete=models.CASCADE, related_name="download_days")
+    day = models.DateField(db_index=True)
+    os = models.CharField("system", max_length=16, choices=constants.OPERATING_SYSTEMS)
+    count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["-day", "app"]
+        constraints = [models.UniqueConstraint(fields=["app", "day", "os"], name="one_count_per_app_day_system")]
+
+    def __str__(self) -> str:
+        return f"{self.app.app_id} {self.day} {self.os}: {self.count}"
+
+
 class Report(models.Model):
     """A problem reported from the store's app page (the native store's
     *Report a problem* or the web page's). The reporter is the operator's

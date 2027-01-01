@@ -138,3 +138,18 @@ Help: a question to the team as a conversation, from an application and from the
 ## Server/UltraStorePortal/ultrastore_portal/templates/mail/factor_removal.txt
 ## Server/UltraStorePortal/ultrastore_portal/templates/mail/factor_removed.txt
 Support for UltraAdminSupport: people, orders and reports under /v1/support/, refunds above a limit asked for, a lost second factor taken off by two operators and 72 hours
+
+## Server/UltraStorePortal/tests/test_billing.py
+## Server/UltraStorePortal/tests/test_payment.py
+## Server/UltraStorePortal/tests/test_portal.py
+## Server/UltraStorePortal/tests/test_storage_plans.py
+## Server/UltraStorePortal/ultrastore_portal/api/support.py
+## Server/UltraStorePortal/ultrastore_portal/billing/models.py
+## Server/UltraStorePortal/ultrastore_portal/billing/services.py
+## Server/UltraStorePortal/ultrastore_portal/storage/services.py
+## Server/UltraStorePortal/ultrastore_portal/store/models.py
+## Server/UltraStorePortal/ultrastore_portal/store/services.py
+## Server/UltraStorePortal/ultrastore_portal/web/storefront.py
+## Server/UltraStorePortal/ultrastore_portal/billing/migrations/0009_day_counts.py
+## Server/UltraStorePortal/ultrastore_portal/store/migrations/0014_day_counts.py
+The day a subscription is cancelled and why, and downloads by the day

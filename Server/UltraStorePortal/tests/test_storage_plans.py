@@ -155,7 +155,9 @@ class ServiceTests(PlanCase):
         card = self.ask("GET", "plans")["plans"][0]
         self.assertEqual((card["subscribers"], card["bought"]), (1, True))
         self.assertIn("stays in the books", self.ask("DELETE", f"plans/{plan.pk}", 400)["error_description"])
-        services.end_renewals(type(order).objects.filter(pk=order.pk), "a test")
+        services.end_renewals(type(order).objects.filter(pk=order.pk), "a test", by=type(order).BY_REPLACED)
+        order.refresh_from_db()
+        self.assertEqual((order.cancelled_by, order.cancelled_at is not None), ("replaced", True))
         card = self.ask("GET", "plans")["plans"][0]
         self.assertEqual((card["subscribers"], card["bought"]), (0, True))
 

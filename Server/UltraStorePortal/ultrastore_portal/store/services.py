@@ -13,10 +13,11 @@ import logging
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 
 from . import catalog
-from .models import App, AuditEntry, Package, Publisher, PublisherMember, Release, Report, TermsVersion
+from .models import App, AuditEntry, DownloadDay, Package, Publisher, PublisherMember, Release, Report, TermsVersion
 from .packages import entry_in_archive, remove_if_unused, stored_names
 
 log = logging.getLogger(__name__)
@@ -24,6 +25,19 @@ log = logging.getLogger(__name__)
 
 class Refused(Exception):
     """A change the state does not allow; the message is for the person."""
+
+
+def downloaded(package: Package) -> None:
+    """One more download of a package: in its total, in its app's, and in
+    the count of the day (UTC). In one statement each, so that two at the
+    same moment are two."""
+    Package.objects.filter(pk=package.pk).update(downloads=F("downloads") + 1)
+    App.objects.filter(pk=package.release.app_id).update(downloads=F("downloads") + 1)
+    day = DownloadDay.objects.filter(app_id=package.release.app_id, day=timezone.now().date(), os=package.os)
+    if day.update(count=F("count") + 1):
+        return
+    DownloadDay.objects.bulk_create([DownloadDay(app_id=package.release.app_id, day=timezone.now().date(), os=package.os)], ignore_conflicts=True)   # the first of the day, or both firsts
+    day.update(count=F("count") + 1)
 
 
 def audit(actor, action: str, target_kind: str, target: str, **detail) -> AuditEntry:
