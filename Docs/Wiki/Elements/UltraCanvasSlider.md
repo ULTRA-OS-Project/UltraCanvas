@@ -313,7 +313,7 @@ A colour for the part of a Segmented slider (or its active fill) at and above a 
 | `trackHeight` | `float trackHeight = 6.0f` | Dimensions |
 | `handleSize` | `float handleSize = 16.0f` |  |
 | `borderWidth` | `float borderWidth = 1.0f` |  |
-| `cornerRadius` | `float cornerRadius = 3.0f` | Rounds the track, its fill and the Progress / Field bar (capped at half the thickness, so 3 on a 6 px track gives round ends); 0 is square. |
+| `cornerRadius` | `float cornerRadius = ThemeRadius::Control` | Rounds the track, its fill and the Progress / Field bar (capped at half the thickness, so 3 on a 6 px track gives round ends); 0 is square. ThemeRadius::Control: a track is round by nature, a Field slider has the corners of the fields beside it. |
 | `handleShape` | `SliderHandleShape handleShape = SliderHandleShape::Circle` |  |
 | `handleShadow` | `bool handleShadow = false` | A soft shadow under the handle |
 | `handleGap` | `float handleGap = 0.0f` | Space left clear of the track either side of a Bar handle |

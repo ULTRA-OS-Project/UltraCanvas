@@ -137,7 +137,7 @@ Methods: `IsEmpty`, `IsValid`, `ToSecondOfDay`, `FromSecondOfDay`, `AddSeconds`,
 | `iconColor` | `Color iconColor = Color(90, 90, 90, 255)` |  |
 | `caretColor` | `Color caretColor = Colors::Black` |  |
 | `borderWidth` | `float borderWidth = 1.0f` |  |
-| `cornerRadius` | `float cornerRadius = 3.0f` |  |
+| `cornerRadius` | `float cornerRadius = ThemeRadius::Control` | or a number of pixels |
 | `paddingLeft` | `float paddingLeft = 8.0f` |  |
 | `buttonWidth` | `float buttonWidth = 28.0f` |  |
 | `popupBackgroundColor` | `Color popupBackgroundColor = Colors::White` | Popup panel |

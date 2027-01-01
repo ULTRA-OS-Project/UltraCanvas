@@ -3,6 +3,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCheckbox.h"
+#include <algorithm>
 
 namespace UltraCanvas {
 
@@ -83,13 +84,9 @@ namespace UltraCanvas {
         }
     }
 
-    float UltraCanvasCheckbox::GetEffectiveCornerRadius() const {
-        switch (style) {
-            case CheckboxStyle::Standard: return 0.0f;
-            case CheckboxStyle::Rounded:
-            case CheckboxStyle::Material: return visualStyle.cornerRadius;
-        }
-        return 0.0f;
+    float UltraCanvasCheckbox::GetIndicatorCornerRadius() const {
+        const float radius = ThemeCorners(visualStyle.cornerRadius, visualStyle.boxSize, visualStyle.boxSize);
+        return style == CheckboxStyle::Standard ? radius : std::max(radius, 2.0f);
     }
 
     Color UltraCanvasCheckbox::GetCurrentBoxBorderColor() const {
@@ -106,7 +103,7 @@ namespace UltraCanvas {
                                  GetCurrentBoxColor(),
                                  visualStyle.borderWidth,
                                  GetCurrentBoxBorderColor(),
-                                 GetEffectiveCornerRadius());
+                                 GetIndicatorCornerRadius());
 
         if (checkState == CheckedState::Checked) {
             DrawCheckmark(ctx);

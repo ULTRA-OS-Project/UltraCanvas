@@ -182,7 +182,7 @@ namespace UltraCanvas {
 
             Rect2Di bounds = GetLocalBounds();
             const int bw = std::max(0, style.borderWidth);
-            const double radius = std::max(0, style.borderRadius);
+            const double radius = ThemeCorners(static_cast<float>(style.borderRadius));
 
             // A popup has a surface of its own, which the window blends over
             // its content: the panel's rounded corners stay transparent, and
@@ -344,12 +344,11 @@ namespace UltraCanvas {
         );
 
         activeSubmenu->SetMenuType(MenuType::SubmenuMenu);
-        activeSubmenu->SetStyle(style);
-        if (item.submenuMaxWidth > 0) {
-            MenuStyle subStyle = activeSubmenu->GetStyle();
-            subStyle.maxWidth = item.submenuMaxWidth;
-            activeSubmenu->SetStyle(subStyle);
-        }
+        MenuStyle subStyle = style;
+        // The bar's height is its own; the rows it opens are a menu's.
+        if (menuType == MenuType::Menubar) subStyle.itemHeight = 0;
+        if (item.submenuMaxWidth > 0) subStyle.maxWidth = item.submenuMaxWidth;
+        activeSubmenu->SetStyle(subStyle);
         activeSubmenu->parentMenu = std::static_pointer_cast<UltraCanvasMenu>(shared_from_this());
         activeSubmenu->parentItemIndex = itemIndex;
 
@@ -499,7 +498,7 @@ namespace UltraCanvas {
             // No surface to measure text against yet — report a usable default so
             // a menu with no explicit size still gets sane dimensions. (The block
             // path still honors an explicit size.width/height if one is set.)
-            return Size2Df(100.f, (float)style.itemHeight);
+            return Size2Df(100.f, (float)style.RowHeight());
         }
         // MeasureMenuContent returns the full content-driven size (it already
         // honors an explicit menubar width and its own style min/max). The block
@@ -514,13 +513,13 @@ namespace UltraCanvas {
         ctx->SetFontStyle(style.font);
 
         if (items.empty()) {
-            return Size2Df(100.0f, style.itemHeight);
+            return Size2Df(100.0f, style.RowHeight());
         }
 
         if (orientation == MenuOrientation::Horizontal) {
             // Horizontal (menubar) layout calculation
             int totalWidth = 0;
-            int maxHeight = style.itemHeight;
+            int maxHeight = style.RowHeight();
 
             for (const auto &item: items) {
                 if (!item.visible) continue;
@@ -650,7 +649,7 @@ namespace UltraCanvas {
                 highlight.height -= 2 * inset;
             }
             ctx->DrawFilledRectangle(highlight, bgColor, 0, Colors::Transparent,
-                                     static_cast<float>(std::max(0, style.itemCornerRadius)));
+                                     ThemeCorners(static_cast<float>(style.itemCornerRadius), highlight.width, highlight.height));
         }
 
         // Handle separator
@@ -771,7 +770,7 @@ namespace UltraCanvas {
             rect.x = currentX;
             rect.y = 0;
             rect.width = CalculateItemWidth(items[index]) + style.paddingLeft + style.paddingRight;
-            rect.height = style.itemHeight;
+            rect.height = style.RowHeight();
         } else {
             // Rows start below the border and top padding, are inset from
             // both sides of the panel, and stop short of the scrollbar.
@@ -1077,7 +1076,8 @@ namespace UltraCanvas {
                                   Colors::Transparent, outline, 1.0f);
         } else {
             Rect2Dd checkRect(position.x, position.y, size, size);
-            ctx->DrawFilledRectangle(checkRect, Colors::Transparent, 1, outline, 2.0f);
+            ctx->DrawFilledRectangle(checkRect, Colors::Transparent, 1, outline,
+                                     ThemeCorners(ThemeRadius::Mark, checkRect.width, checkRect.height));
         }
 
         if (item.checked) {
@@ -1157,7 +1157,7 @@ namespace UltraCanvas {
         shadow.color = style.shadowColor;
         shadow.blur = std::max(0, style.shadowBlur);
         shadow.offset = style.shadowOffset;
-        shadow.cornerRadius = static_cast<float>(std::max(0, style.borderRadius));
+        shadow.cornerRadius = ThemeCorners(static_cast<float>(style.borderRadius));
         return shadow;
     }
 
@@ -1710,7 +1710,7 @@ namespace UltraCanvas {
         int spaceBelow = windowHeight - menuY;
         int spaceAbove = std::max(0, aboveBottom);
 
-        const int minMenuHeight = style.itemHeight * 3;
+        const int minMenuHeight = style.RowHeight() * 3;
 
         if (fullHeight <= spaceBelow) {
             needsScrollbar = false;
@@ -1812,7 +1812,7 @@ namespace UltraCanvas {
         if (menu && menu.get() != this) return menu->HandleMouseWheel(event);
         if (!needsScrollbar || !menu) return false;
 
-        int delta = event.wheelDelta > 0 ? -style.itemHeight : style.itemHeight;
+        int delta = event.wheelDelta > 0 ? -style.RowHeight() : style.RowHeight();
         int maxScroll = std::max(0, totalContentHeight - clampedMenuHeight);
         // At the end already: the rows stay, and so does the submenu.
         if (!scrollAnim.IsAnimating() && scrollOffsetPixels == (delta < 0 ? 0 : maxScroll)) return true;

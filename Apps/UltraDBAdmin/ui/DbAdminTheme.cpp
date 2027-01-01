@@ -27,8 +27,8 @@ const Color kListGrid(236, 239, 244);
 const Color kListStripe(250, 251, 253);
 const Color kRowHover(243, 246, 252);
 
-constexpr float kCornerRadius = 6.0f;
-constexpr float kCardRadius   = 8.0f;
+constexpr float kCornerRadius = ThemeRadius::Control;
+constexpr float kCardRadius   = ThemeRadius::Surface;
 constexpr int   kIconSize     = 16;
 
 ButtonStyle Shape() {

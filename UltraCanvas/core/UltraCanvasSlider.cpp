@@ -3,6 +3,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSlider.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasEvent.h"
 #include "UltraCanvasCommonTypes.h"
@@ -435,12 +436,13 @@ namespace UltraCanvas {
         double DegreesToRadians(double degrees) { return degrees * SliderPi / 180.0; }
 
         // How thick the keyboard focus is drawn
-        constexpr double FocusRimWidth = 2.0;
+        double FocusRim() { return FocusLineWidth(); }
 
         // The radius that rounds a bar `thickness` thick: the style's corner
         // radius, but never more than half the thickness (a pill).
         double BarRadius(float cornerRadius, double thickness) {
-            return std::max(0.0, std::min<double>(cornerRadius, thickness / 2.0));
+            const double stated = cornerRadius < 0.0f ? 3.0 : cornerRadius;   // the theme's: a track's round ends
+            return std::max(0.0, std::min(stated, thickness / 2.0));
         }
 
         void FillBar(IRenderContext* ctx, const Rect2Dd& rect, double radius) {
@@ -1426,8 +1428,8 @@ namespace UltraCanvas {
         ctx->DrawCircle(Point2Dd(centerX, centerY), cap);
         if (ShowsFocus()) {
             ctx->SetStrokePaint(FocusRingColorOn(top));
-            ctx->SetStrokeWidth(FocusRimWidth);
-            ctx->DrawCircle(Point2Dd(centerX, centerY), cap - FocusRimWidth / 2.0);
+            ctx->SetStrokeWidth(FocusRim());
+            ctx->DrawCircle(Point2Dd(centerX, centerY), cap - FocusRim() / 2.0);
         }
 
         // The pointer line, from inside the cap to near its rim
@@ -1455,7 +1457,7 @@ namespace UltraCanvas {
         // A field the full size of the element: its background fills with the
         // value, the name (SetCustomText) sits on the left, the number right.
         Rect2Di field(bounds.x, bounds.y, bounds.width, bounds.height);
-        const double radius = BarRadius(style.cornerRadius, field.height);
+        const double radius = ThemeCorners(style.cornerRadius, field.width, field.height);   // a field among fields
 
         ctx->SetFillPaint(GetCurrentTrackColor());
         FillBar(ctx, field, radius);
@@ -1477,7 +1479,7 @@ namespace UltraCanvas {
         const bool focused = ShowsFocus();
         ctx->SetStrokePaint(focused ? FocusRingColorOn(GetCurrentTrackColor())
                             : isDragging && !IsDisabled() ? GetCurrentActiveTrackColor() : GetCurrentHandleBorderColor());
-        const double line = focused ? FocusRimWidth : style.borderWidth;
+        const double line = focused ? FocusRim() : style.borderWidth;
         ctx->SetStrokeWidth(line);
         const double inset = focused ? line / 2.0 : 0.5;
         Rect2Dd outline(field.x + inset, field.y + inset, field.width - 2.0 * inset, field.height - 2.0 * inset);
@@ -1694,19 +1696,19 @@ namespace UltraCanvas {
             // The rim lies inside the handle's own edge: at either end of the
             // track the handle touches the slider's edge, and a ring around it
             // would be cut off there.
-            const double half = FocusRimWidth / 2.0;
-            ctx->SetStrokeWidth(FocusRimWidth);
+            const double half = FocusRim() / 2.0;
+            ctx->SetStrokeWidth(FocusRim());
             if (shape == SliderHandleShape::Bar) {
                 // Too slim for a rim: a frame in the clear space beside it
                 Rect2Dd box = boxOf(0.0, 0.0);
                 const double beside = 3.0;
-                if (isVertical) box = Rect2Dd(box.x + half, box.y - beside, box.width - FocusRimWidth, box.height + 2.0 * beside);
-                else box = Rect2Dd(box.x - beside, box.y + half, box.width + 2.0 * beside, box.height - FocusRimWidth);
+                if (isVertical) box = Rect2Dd(box.x + half, box.y - beside, box.width - FocusRim(), box.height + 2.0 * beside);
+                else box = Rect2Dd(box.x - beside, box.y + half, box.width + 2.0 * beside, box.height - FocusRim());
                 ctx->SetStrokePaint(FocusRingColorOn(handleColor));
                 ctx->DrawRoundedRectangle(box, boxRadius + beside - half);
             } else if (isBox) {
                 Rect2Dd box = boxOf(0.0, 0.0);
-                box = Rect2Dd(box.x + half, box.y + half, box.width - FocusRimWidth, box.height - FocusRimWidth);
+                box = Rect2Dd(box.x + half, box.y + half, box.width - FocusRim(), box.height - FocusRim());
                 ctx->SetStrokePaint(FocusRingColorOn(handleColor));
                 if (boxRadius > 0.0) ctx->DrawRoundedRectangle(box, std::max(0.5, boxRadius - half));
                 else ctx->DrawRectangle(box);
@@ -1736,18 +1738,18 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasSlider::RenderFocusFrame(IRenderContext *ctx, const Rect2Di &frame, double radius) {
-        const double half = FocusRimWidth / 2.0;
+        const double half = FocusRim() / 2.0;
         // A light line inside the frame, or it would not be seen on a bar
         // filled in the frame's own colour.
         ctx->SetStrokeWidth(1.0);
         ctx->SetStrokePaint(style.handleColor);
-        ctx->DrawRoundedRectangle(Rect2Dd(frame.x + FocusRimWidth + 0.5, frame.y + FocusRimWidth + 0.5,
-                                          frame.width - 2.0 * FocusRimWidth - 1.0,
-                                          frame.height - 2.0 * FocusRimWidth - 1.0), std::max(0.5, radius - half));
-        ctx->SetStrokeWidth(FocusRimWidth);
+        ctx->DrawRoundedRectangle(Rect2Dd(frame.x + FocusRim() + 0.5, frame.y + FocusRim() + 0.5,
+                                          frame.width - 2.0 * FocusRim() - 1.0,
+                                          frame.height - 2.0 * FocusRim() - 1.0), std::max(0.5, radius - half));
+        ctx->SetStrokeWidth(FocusRim());
         ctx->SetStrokePaint(FocusRingColorOn(style.handleColor));
         ctx->DrawRoundedRectangle(Rect2Dd(frame.x + half, frame.y + half,
-                                          frame.width - FocusRimWidth, frame.height - FocusRimWidth), radius);
+                                          frame.width - FocusRim(), frame.height - FocusRim()), radius);
     }
 
     // ===== VALUE DISPLAY =====
@@ -1777,7 +1779,7 @@ namespace UltraCanvas {
                         Point2Dd(anchor.x, box.y + h + tail - 1) };
         }
         ctx->SetFillPaint(style.bubbleColor);
-        ctx->FillRoundedRectangle(box, 4.0);
+        ctx->FillRoundedRectangle(box, ThemeCorners(ThemeRadius::Control));
         ctx->FillLinePath(pointer);
         ctx->SetTextPaint(style.bubbleTextColor);
         ctx->DrawText(text, Point2Dd(box.x + padX, box.y + padY));

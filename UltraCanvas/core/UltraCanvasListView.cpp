@@ -176,6 +176,13 @@ namespace UltraCanvas {
     }
 
     // ===== VIEW CONFIGURATION =====
+    void UltraCanvasListView::SetOpenedLook(float borderWidth, const Color& borderColor) {
+        SetBorders(borderWidth, borderColor, ThemeRadius::Surface);
+        SetPadding(kOpenedPadding);
+        viewStyle.rowCornerRadius = ThemeRadius::Mark;
+        RequestRedraw();
+    }
+
     void UltraCanvasListView::SetStyle(const ListViewStyle& style) {
         StyleSetByHand();
         viewStyle = style;
@@ -932,12 +939,11 @@ namespace UltraCanvas {
             bool isFocused = (row == focusedRow) && IsFocused();
 
             // Draw full-row selection/hover background (before any column clipping)
-            if (isSelected) {
-                ctx->SetFillPaint(viewStyle.selectionBackgroundColor);
-                ctx->FillRectangle(Rect2Dd(viewport.x, rowY, viewport.width, rowH));
-            } else if (isHovered) {
-                ctx->SetFillPaint(viewStyle.hoverBackgroundColor);
-                ctx->FillRectangle(Rect2Dd(viewport.x, rowY, viewport.width, rowH));
+            if (isSelected || isHovered) {
+                ctx->DrawFilledRectangle(Rect2Dd(viewport.x, rowY, viewport.width, rowH),
+                                         isSelected ? viewStyle.selectionBackgroundColor : viewStyle.hoverBackgroundColor,
+                                         0.0f, Colors::Transparent,
+                                         ThemeCorners(viewStyle.rowCornerRadius, viewport.width, rowH));
             }
 
             if (colCount <= 1) {
@@ -1009,7 +1015,8 @@ namespace UltraCanvas {
                 ctx->PushState();
                 ctx->SetLineDash(UCDashPattern({2.0, 2.0}));
                 ctx->DrawFilledRectangle(Rect2Di(viewport.x + 1, rowY + 1, viewport.width - 2, rowH - 2),
-                                         Colors::Transparent, 1.0f, ring);
+                                         Colors::Transparent, 1.0f, ring,
+                                         ThemeCorners(viewStyle.rowCornerRadius, viewport.width, rowH));
                 ctx->SetLineDash(UCDashPattern::EMPTY);
                 ctx->PopState();
             }

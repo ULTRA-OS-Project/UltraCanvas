@@ -96,7 +96,7 @@ namespace UltraCanvas {
         Color caretColor        = Colors::Black;
 
         float borderWidth  = 1.0f;
-        float cornerRadius  = 3.0f;
+        float cornerRadius  = ThemeRadius::Control;   // or a number of pixels
         float paddingLeft   = 8.0f;
         float buttonWidth   = 28.0f;
 

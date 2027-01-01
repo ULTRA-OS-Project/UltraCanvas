@@ -115,7 +115,7 @@ namespace UltraCanvas {
         TextWrap wrap = TextWrap::WrapNone;
 
         int iconSpacing = 4;  // Space between icon and text
-        float cornerRadius = 3.0f;
+        float cornerRadius = ThemeRadius::Control;   // or a number of pixels
 
         bool useIconAsMask = false;
         // Explicit tint applied when the icon is drawn as a mask. Transparent
@@ -668,7 +668,6 @@ namespace UltraCanvas {
             style.splitStyle.secondaryTextColor = Colors::White;
             style.splitStyle.secondaryHoverColor = Colors::LightGray;
             style.splitStyle.secondaryPressedColor = Colors::Gray;
-            style.cornerRadius = 5.0f;
             return style;
         }
 

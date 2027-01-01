@@ -5,6 +5,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCurveEditor.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasApplication.h"
 #include <algorithm>
 #include <cmath>
@@ -169,9 +170,12 @@ void UltraCanvasCurveEditor::Render(IRenderContext* ctx, const Rect2Df& dirtyRec
     DrawCurve(ctx, plot);
     DrawPoints(ctx, plot);
 
-    ctx->SetStrokePaint(IsFocused() ? style.focusColor : style.borderColor);
-    ctx->SetStrokeWidth(1.0);
-    ctx->DrawRectangle(bounds);
+    ControlFrame frame;
+    frame.border = style.borderColor;
+    frame.radius = 0.0f;   // the plot fills it to the corners
+    frame.focused = IsFocused();
+    frame.focusColor = style.focusColor;
+    DrawControlFrame(ctx, Rect2Dd(bounds.x, bounds.y, bounds.width, bounds.height), frame);
 
     ctx->PopState();
 }

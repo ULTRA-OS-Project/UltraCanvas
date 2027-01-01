@@ -176,7 +176,7 @@ namespace UltraCanvas {
         BreadcrumbItemStyle itemStyle = BreadcrumbItemStyle::Plain;
         int itemPaddingHorizontal = 6;
         int itemPaddingVertical = 3;
-        int itemCornerRadius = 3;
+        int itemCornerRadius = static_cast<int>(ThemeRadius::Mark);
         int arrowSize = 10;                     // Depth of the arrow tip / slant (Arrow & Parallelogram styles)
 
         // Level indicator (leading numbered badge, e.g. step "1", "2", ...)

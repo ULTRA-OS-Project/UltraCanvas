@@ -1491,6 +1491,15 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `Docs/UltraCanvas/UltraCanvasTheme.md` and
   `Docs/UltraCanvas/UltraCanvasScrollbarExamples.md`.
 
+  Corners, the focus line and the rows of an opened list are the theme's as
+  well: `ThemeShape::controlRadius`, `surfaceRadius`, `markRadius` and
+  `focusWidth`, set by the person's `corners`; a style's radius is one of
+  `ThemeRadius` unless it states a number (`ThemeCorners` resolves it), its row
+  height 0 means `UltraCanvasTheme::RowHeight`. `UltraCanvasControlFrame.h`
+  (`DrawControlFrame`, `DrawFocusLine`) draws the face, border and focus line
+  of every control. `check_ui_reuse.py` refuses corners that start at a number
+  and a focus line stroked by hand; `ControlShapeTest` measures them.
+
   Colours an application sets by hand follow a change of look through
   `UltraCanvasThemeFollow.h`: `Fill`, `Ink`, `Frame` (a role, or a function
   of the application's that returns a colour) and `Style(element, slot,
@@ -16497,7 +16506,7 @@ struct AutoCompleteStyle {
 
     // Dimensions
     float borderWidth     = 1.0f;
-    float itemHeight      = 24.0f;
+    float itemHeight      = 0.0f;   // 0: UltraCanvasTheme::RowHeight(); RowHeight() is the height either way
     int   maxVisibleItems = 8;
     int   maxPopupWidth   = 400;
     int   minPopupWidth   = 100;        // however narrow the field is
@@ -20402,7 +20411,7 @@ struct ButtonStyle {
     TextWrap wrap = TextWrap::WrapNone;      // WrapWord: several lines, from the top of the text area
 
     int iconSpacing = 4;          // space between icon and text
-    float cornerRadius = 3.0f;
+    float cornerRadius = ThemeRadius::Control;   // the theme's, or a number of pixels
 
     bool useIconAsMask = false;
     Color iconMaskColor = Colors::Transparent;   // transparent = follow the text color
@@ -22403,7 +22412,7 @@ classes.
 
 - **Checkbox states**: Unchecked, Checked and (optionally) Indeterminate, with
   a click cycling through them
-- **Three box shapes**: square (`Standard`) or rounded corners (`Rounded`,
+- **Three box shapes**: the theme's corners (`Standard`) or always rounded (`Rounded`,
   `Material`)
 - **Radio buttons** with a ring and a centre dot; clicking the selected radio
   changes nothing
@@ -22528,7 +22537,7 @@ struct LabeledToggleVisualStyle {
     // Focus ring
     bool hasFocusRing = true;
     Color focusRingColor = Color(0, 120, 215, 128);
-    float focusRingWidth = 2.0f;
+    float focusRingWidth = 0.0f;   // 0: the theme's focus line; FocusRingWidth() is the width either way
 };
 ```
 
@@ -22687,14 +22696,15 @@ Setting the state in code:
 
 ```cpp
 enum class CheckboxStyle {
-    Standard,   // Default square checkbox
-    Rounded,    // Rounded corners
+    Standard,   // The theme's corners for a mark: 3 px, square or 5 px by the person's choice
+    Rounded,    // Rounded, under square corners too
     Material    // Material Design (rounded with material colors)
 };
 ```
 
-`Standard` draws square corners and ignores `cornerRadius`; `Rounded` and
-`Material` round the box by `cornerRadius`. `Material` does not change any
+All three round the box by `cornerRadius`, the theme's for a mark unless a
+number is set; `Rounded` and `Material` keep at least 2 px where the person
+chose square corners. `Material` does not change any
 colour by itself: set `boxColor` and `checkmarkColor` as well (the demo uses
 blue `Color(33, 150, 243, 255)` with a white checkmark).
 
@@ -22720,7 +22730,7 @@ struct CheckboxVisualStyle {
     // Layout
     float boxSize = 16.0f;
     float borderWidth = 1.0f;
-    float cornerRadius = 2.0f;
+    float cornerRadius = ThemeRadius::Mark;   // the theme's, or a number of pixels
     float checkmarkThickness = 2.0f;
 };
 ```
@@ -23204,8 +23214,7 @@ Each control draws, in this order:
 
 1. **The indicator**, at 4 px from the left and centred vertically:
    - checkbox: the box, filled and bordered in the colours of the current
-     state, with square corners for `Standard` and `cornerRadius` for the
-     other two styles; then the tick (three points joined by a line of
+     state, rounded by `cornerRadius`; then the tick (three points joined by a line of
      `checkmarkThickness`) when checked, or a horizontal dash when
      indeterminate;
    - radio: the ring, and the dot when checked.
@@ -32991,10 +33000,10 @@ struct DropdownStyle {
 
     // Dimensions
     float borderWidth = 1.0f;
-    float cornerRadius = 2.0f;
+    float cornerRadius = ThemeRadius::Control;   // the theme's, or a number of pixels
     float paddingLeft = 8.0f;
     float paddingRight = 20.0f;
-    float itemHeight = 24.0f;
+    float itemHeight = 0.0f;   // 0: UltraCanvasTheme::RowHeight(); RowHeight() is the height either way
     float maxItemWidth = 400;
     int maxVisibleItems = 8;       // -1 = show every item
     float arrowSize = 8.0f;
@@ -59846,20 +59855,20 @@ struct MenuStyle {
     FontStyle font;           // Font family, size and weight
 
     // Dimensions
-    int itemHeight;          // Height of menu items
+    int itemHeight;          // Height of menu items; 0 (default): the theme's, 28 at 12 pt - RowHeight() is the height either way
     int iconSize;            // Icon dimensions
     int paddingLeft;         // Space from a row's left end to its contents
     int paddingRight;        // Space from a row's contents to its right end
     int paddingTop;          // Panel padding above the first row (popup / submenu)
     int paddingBottom;       // Panel padding below the last row (popup / submenu)
     int itemInset;           // Gap between the panel's border and a row's highlight
-    int itemCornerRadius;    // Rounding of a row's highlight
+    int itemCornerRadius;    // Rounding of a row's highlight; default ThemeRadius::Mark, the theme's
     int iconSpacing;         // Space between icon and text
     bool tintIcons;          // Every icon in the label's colour, coloured ones too (= MenuIconTint::AllIcons; default false)
     int shortcutSpacing;     // Space before shortcut text
     int separatorHeight;     // Height of a separator row; the 1px line is centred in it
     int borderWidth;         // Border thickness
-    int borderRadius;        // Corner radius of the popup / submenu panel
+    int borderRadius;        // Corner radius of the popup / submenu panel; default ThemeRadius::Surface
     int minWidth;            // Minimum menu width (0 = no minimum)
     int maxWidth;            // Maximum menu width (0 = none; labels ellipsize beyond it)
     MenuRadioShape radioShape;  // Outline of a Radio item's indicator: Round (default) or Square
@@ -59890,8 +59899,8 @@ A popup or submenu is drawn the way current desktops draw context and
 drop-down menus - Windows 11 (WinUI's `MenuFlyout`), macOS and GNOME
 (libadwaita's popover menus) agree on it:
 
-- a **rounded panel** (`borderRadius`, 8 by default) with a thin,
-  low-contrast border;
+- a **rounded panel** (`borderRadius`; the theme's 8 px, 0 or 12 where the
+  person chose square or round corners) with a thin, low-contrast border;
 - a **soft drop shadow**, mostly below the panel (`shadowColor`,
   `shadowBlur`, `shadowOffset`), so the menu reads as lifted off the window;
 - **inner padding** (`paddingTop`, `paddingBottom`) above the first row and
@@ -80813,7 +80822,7 @@ struct SegmentedControlStyle {
     double separatorWidth   = 1.0f;
 
     // Layout
-    double cornerRadius       = 5.0f;
+    double cornerRadius       = ThemeRadius::Control;   // the theme's, or a number of pixels
     int    paddingHorizontal  = 10;
     int    paddingVertical    = 6;
     int    iconSpacing        = 6;
@@ -83162,7 +83171,8 @@ struct SliderVisualStyle {
     float trackHeight = 6.0f;
     float handleSize = 16.0f;
     float borderWidth = 1.0f;           // the track's outline and the handle's border; 0 for none
-    float cornerRadius = 3.0f;          // rounds the track, its fill and the bar (at most half its thickness)
+    float cornerRadius = ThemeRadius::Control;   // the theme's: a track with round ends, a Field slider as
+                                                 // the fields beside it; or a number of pixels
     SliderHandleShape handleShape = SliderHandleShape::Circle;
     bool handleShadow = false;          // a soft shadow under the handle
     float handleGap = 0.0f;             // space clear of the track either side of a Bar handle
@@ -92073,7 +92083,7 @@ struct TableSizePickerStyle {
     Color background, border, cellFill, cellBorder, litFill, litBorder, text;
     FontStyle font;           // the label's
     float cellSize = 18, cellGap = 2, padding = 6, labelHeight = 22;
-    float borderWidth = 1, cornerRadius = 6;
+    float borderWidth = 1, cornerRadius = ThemeRadius::Surface;
     static TableSizePickerStyle FromTheme(const UltraCanvasTheme& theme, const TableSizePickerStyle& base);
 };
 
@@ -94902,7 +94912,7 @@ struct TextInputStyle {
     
     // Dimensions
     int borderWidth;
-    int borderRadius;
+    int borderRadius;      // ThemeRadius::Control: the theme's; or a number of pixels
     int paddingLeft;
     int paddingRight;
     int paddingTop;
@@ -95787,6 +95797,9 @@ those elements, the tabbed container and the text area
   - [Colours set by hand that follow the look](#colours-set-by-hand-that-follow-the-look)
 - [Fonts and text roles](#fonts-and-text-roles)
 - [The shape](#the-shape)
+  - [Corners](#corners)
+  - [The focus line](#the-focus-line)
+  - [Rows of an opened list](#rows-of-an-opened-list)
 - [The theme from the host](#the-theme-from-the-host)
   - [The stock blue is the accent](#the-stock-blue-is-the-accent)
 - [The policy](#the-policy)
@@ -96124,7 +96137,7 @@ set it and calls it again after every theme change:
 ```cpp
 // doc-check: std::shared_ptr<UltraCanvasContainer> card; std::shared_ptr<UltraCanvasLabel> note; std::shared_ptr<UltraCanvasButton> button;
 UltraCanvasThemeFollow::Fill(card, &ThemeRoles::panel);            // a background from a role
-UltraCanvasThemeFollow::Frame(card, 1.0f, &ThemeRoles::line, 8.0f); // a border: width, role, radius
+UltraCanvasThemeFollow::Frame(card, 1.0f, &ThemeRoles::line, ThemeRadius::Surface); // a border: width, role, radius
 UltraCanvasThemeFollow::Ink(note, &ThemeRoles::inkMuted);           // a text colour
 UltraCanvasThemeFollow::Style(button, "style", [](UltraCanvasButton& b, const UltraCanvasTheme& theme) {
     ButtonStyle style = ButtonStyle::FromTheme(theme, b.GetStyle());
@@ -96202,7 +96215,8 @@ document's, not the window's.
 ## The shape
 
 `theme.shape` (`ThemeShape`) is what is neither a colour nor a font: the one
-scrollbar every element draws, and the person's choice of corners.
+scrollbar every element draws, how round the corners are, how wide the line
+round what has the keyboard is.
 
 | `shape.scrollbar` | Default | |
 |---|---|---|
@@ -96212,11 +96226,6 @@ scrollbar every element draws, and the person's choice of corners.
 | `round` | `true` | fully round ends; square where the person asked for square corners |
 | `alwaysShown` | `true` | `false`: while the pointer is over the view, while it is held, and for a second after the view moved |
 | `Gutter()` | 12 | the room beside the content: `thumb + 2 * inset` |
-
-`shape.corners` is the choice (`Square`, `Soft`, `Round`); only the
-scrollbar's ends read it so far. The corners of buttons, fields and menus are
-their styles' own
-([`UltraCanvasThemeShapeProposal.md`](UltraCanvasThemeShapeProposal.md)).
 
 An element's scrollbar takes the shape each time it is drawn, so a change
 reaches bars that exist, under `SetFollowTheme(false)` too. `Modern`,
@@ -96237,6 +96246,59 @@ An element that paints its whole view itself draws its bars with
 everything else has an `UltraCanvasScrollbar`. `scripts/check_ui_reuse.py`
 refuses a scrollbar drawn any other way, and `Tests/ScrollbarShapeTest.cpp`
 measures them all.
+
+### Corners
+
+`shape.corners` is the person's choice. It sets three radii, one for each kind
+of thing:
+
+| | *Square* | *Soft* (default) | *Round* | A style says | For |
+|---|---|---|---|---|---|
+| `controlRadius` | 0 | 4 | 8 | `ThemeRadius::Control` | buttons, fields, dropdowns, spinners, pickers, segments, tag inputs |
+| `surfaceRadius` | 0 | 8 | 12 | `ThemeRadius::Surface` | menus, opened lists, tooltips, dialogs, cards |
+| `markRadius` | 0 | 3 | 5 | `ThemeRadius::Mark` | checkboxes, swatches, the highlight of a row |
+
+A style's `cornerRadius` or `borderRadius` is one of the three unless it
+states a number. The three are looked up each time the element is drawn, so
+the *Corners* setting reaches what is on the screen; a number of 0 or more is
+kept whatever the person chose. What is round by nature - a chip, a switch, a
+slider's track, an avatar - does not change, and neither do charts and
+diagrams, whose rounding is part of the picture.
+
+```cpp
+ButtonStyle keep;                                   // cornerRadius is ThemeRadius::Control
+keep.cornerRadius = 12.0f;                          // a design's own, under every choice
+auto panel = std::make_shared<UltraCanvasContainer>("panel");
+panel->SetBorders(1, UltraCanvasTheme::Current().roles.line, ThemeRadius::Surface);
+const float r = ThemeCorners(ThemeRadius::Control, 120, 28);   // in pixels, at most half the shorter side
+```
+
+A style's number may be one of the three: read it through `ThemeCorners`
+before calculating with it.
+
+### The focus line
+
+`shape.focusWidth` (2 px) is the width of the line round what has the
+keyboard, in the role `focus`, along the control's own corners. An element
+that draws a frame draws both with `DrawControlFrame`
+(`UltraCanvasControlFrame.h`), one whose face has several parts draws the line
+with `DrawFocusLine`. It lies inside the element, so nothing moves when the
+focus comes and goes; on a face in the line's own colour, a dialog's main
+button, a pixel of the ground keeps the two apart. A field without a border
+shows none: it belongs to an element round it, which does.
+
+### Rows of an opened list
+
+`RowHeight()` is the height of a row in a menu, a dropdown's list, an
+auto-complete and a font list: the body text's line with 5 px above and below,
+28 px at the bundled 12 pt, growing with the text. A style's `itemHeight` of 0
+means it. An opened list is a panel like a menu's, `ThemeRadius::Surface`
+round (`UltraCanvasListView::SetOpenedLook`).
+
+`Tests/ControlShapeTest.cpp` measures the corners and the focus line of a
+form's controls under each choice, and `scripts/check_ui_reuse.py` refuses a
+framework style whose corners start at a number and a focus line stroked by
+hand.
 
 ## The theme from the host
 
@@ -100029,7 +100091,7 @@ struct TooltipStyle {
     int paddingTop = 7, paddingBottom = 7;
     int maxWidth = 450;        // text wraps beyond this width
     int borderWidth = 1;
-    float cornerRadius = 6.0f;
+    float cornerRadius = ThemeRadius::Surface;   // the theme's, or a number of pixels
     int columnGap = 14;        // gap between adjacent table columns
     int rowSpacing = 2;        // vertical gap between content blocks
 
@@ -133480,6 +133542,15 @@ honestly and ultimately solved by ULTRA OS's per-app isolation and a
 secure-window compositor hint, for which this app is an ideal first customer.
 
 ==============================================================================
+FILE: Docs/UltraAuthenticator/changelog.d/corners.md
+==============================================================================
+
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
+==============================================================================
 FILE: Docs/UltraAccount/README.md
 ==============================================================================
 
@@ -134288,6 +134359,15 @@ The Build workflow builds and tests it on a pull request labelled
 `ci:admin`; to run it, build it from the source.
 
 ==============================================================================
+FILE: Docs/UltraNewsAdmin/changelog.d/corners.md
+==============================================================================
+
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
+==============================================================================
 FILE: Docs/UltraCloudAdmin/README.md
 ==============================================================================
 
@@ -134694,6 +134774,15 @@ Bitwarden layouts included) and the generator, and, with the GUI,
 language.
 
 ==============================================================================
+FILE: Docs/UltraPassword/changelog.d/corners.md
+==============================================================================
+
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
+==============================================================================
 FILE: Docs/UltraClipboard/README.md
 ==============================================================================
 
@@ -134891,6 +134980,15 @@ without the key. Image thumbnails are not
 encrypted. A program running as you can read the clipboard itself, so the
 encryption does not protect against that; leaving such programs' copies out,
 or pausing the recording, does.
+
+==============================================================================
+FILE: Docs/UltraClipboard/changelog.d/corners.md
+==============================================================================
+
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
 
 ==============================================================================
 FILE: Docs/UltraNotifications/README.md
@@ -135300,6 +135398,15 @@ change is kept in the settings folder and shows at the next start.
 | `ui/UltraSnipRecordingBar.*` | The floating bar: a notification-type window (above everything, never taking the keyboard) with the time, Pause / Resume and Stop |
 | `ui/UltraSnipWindow.*` | The window: the bar (`UltraCanvasButton`, two `UltraCanvasSegmentedControl`s, an `UltraCanvasDropdown`), the result (`UltraCanvasImageElement` / `UltraCanvasMediaViewer`), the actions and the Settings button, and the capture step by step |
 | `main.cpp` | The command line and the single instance |
+
+==============================================================================
+FILE: Docs/UltraSnip/changelog.d/corners.md
+==============================================================================
+
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
 
 ==============================================================================
 FILE: Docs/FontFinder/README.md
@@ -136162,6 +136269,15 @@ Listed so the next session does not rediscover them:
   `PaintFilterCatalogue()` without recompiling the app.
 
 ==============================================================================
+FILE: Docs/UltraPaint/changelog.d/corners.md
+==============================================================================
+
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
+==============================================================================
 FILE: Docs/ArtCreator/Scripting.md
 ==============================================================================
 
@@ -136464,6 +136580,15 @@ or undo are refused, with the reason.
 
 `"red"`, `"#FF8800"`, `rgb(255, 136, 0)`, `rgb(255, 136, 0, 128)` with an
 alpha of 0 to 255, `hsl(32, 100, 50)`.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/corners.md
+==============================================================================
+
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md
@@ -139448,6 +139573,15 @@ same.
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
 
 ==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/corners.md
+==============================================================================
+
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*. The tiles, the dock and the cards keep the desktop's own.
+
+==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
 ==============================================================================
 
@@ -139830,6 +139964,15 @@ archive, an SDK's version, a project moved to another SDK), and the guides
 The version is the first line of `Docs/UltraCanvasStart/CHANGELOG.md`, read by
 `cmake/UltraCanvasVersion.cmake` into `ULTRACANVASSTART_VERSION`. Every change
 to the application gets a new entry there.
+
+==============================================================================
+FILE: Docs/UltraCanvasStart/changelog.d/corners.md
+==============================================================================
+
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
 
 ==============================================================================
 FILE: Docs/UltraMail/AccountSetup.md
@@ -141688,6 +141831,15 @@ folder.
 | Tests | `Tests/UltraMail/test_senderidentity.cpp`, `test_threatscan.cpp`, `test_contacts.cpp`, `test_localstore.cpp`, `test_preferences.cpp`, `test_messagefilter.cpp`; `AccountBarClickTest.cpp` and `FolderTreeTest.cpp` (the counters as filters, in a window) |
 
 ==============================================================================
+FILE: Docs/UltraMail/changelog.d/corners.md
+==============================================================================
+
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
+==============================================================================
 FILE: Docs/UltraVideo/README.md
 ==============================================================================
 
@@ -142534,6 +142686,15 @@ and its reference from the shadow, the newsletter's e-mail mode of the
 emitter, the Markdown block, and
 everything of the server tier (Phase 2): forms and newsletter sign-ups on a
 static site need a form service until then.
+
+==============================================================================
+FILE: Docs/UltraPress/changelog.d/corners.md
+==============================================================================
+
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
 
 ==============================================================================
 FILE: Docs/Legal/Privacy/ChatCube.de.md

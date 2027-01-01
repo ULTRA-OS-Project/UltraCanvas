@@ -822,7 +822,6 @@ namespace {
             const std::string& iconFile, int width, std::function<void()> onClick) {
         auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, width, 28, label);
         b->SetFontSize(UiFontSize());
-        b->SetCornerRadius(4.0f);
         ApplyToolLook(*b, Look());
         Remember(b, LookKind::ToolButton);
         if (!iconFile.empty()) {
@@ -1968,7 +1967,7 @@ void UltraFilerWindow::ApplyLook() {
     ApplyScanButtonColors();
     if (searchBox) {
         searchBox->SetBackgroundColor(look.panel);
-        searchBox->SetBorders(1.0f, look.line, 4.0f);
+        searchBox->SetBorders(1.0f, look.line, ThemeRadius::Control);
     }
     if (folderTree) {
         folderTree->SetLineColor(look.inkFaint);
@@ -5202,7 +5201,6 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
     scanButton->SetIconSize(14, 14);
     scanButton->SetIconSpacing(0);
     scanButton->SetUseIconAsMask(true);   // in the words' colour
-    scanButton->SetCornerRadius(3.0f);
     ApplyScanButtonColors();
     scanButton->SetBorder(0.0f, Colors::Transparent);
     // The user is typing in the field next to it; clicking must not take the

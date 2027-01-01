@@ -66,7 +66,7 @@ struct AudioPlayerStyle {
     Color iconColor = Color(60, 60, 60);
     Color iconHoverColor = Color(0, 120, 215);
 
-    int   cornerRadius = 4;
+    int   cornerRadius = static_cast<int>(ThemeRadius::Control);   // or a number of pixels
     int   buttonSize = 32;
     int   sliderHeight = 6;
     bool  showVolumeSlider = true;

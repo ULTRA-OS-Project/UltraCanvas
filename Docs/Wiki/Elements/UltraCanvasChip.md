@@ -117,7 +117,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `closeHoverColor` | `Color closeHoverColor = Color(210, 60, 60, 255)` |  |
 | `closeHoverBg` | `Color closeHoverBg = Color(0, 0, 0, 30)` |  |
 | `height` | `float height = 28.0f` | the least: a chip is as tall as its text needs (RowHeight) |
-| `cornerRadius` | `float cornerRadius = 14.0f` | pill; set &lt; height/2 for rounded-rect |
+| `cornerRadius` | `float cornerRadius = 14.0f` | own corners: a pill; &lt; height/2 is a rounded rectangle |
 | `paddingH` | `float paddingH = 10.0f` |  |
 | `iconSize` | `float iconSize = 18.0f` |  |
 | `closeSize` | `float closeSize = 16.0f` |  |
@@ -139,7 +139,7 @@ Methods: `RowHeight`, `CornerRadiusFor`, `FromTheme`
 | `caretColor` | `Color caretColor = Color(0, 120, 215, 255)` |  |
 | `chipStyle` | `ChipStyle chipStyle` |  |
 | `borderWidth` | `float borderWidth = 1.0f` |  |
-| `cornerRadius` | `float cornerRadius = 4.0f` |  |
+| `cornerRadius` | `float cornerRadius = ThemeRadius::Control` | or a number of pixels |
 | `padding` | `float padding = 6.0f` |  |
 | `chipSpacing` | `float chipSpacing = 6.0f` |  |
 | `rowSpacing` | `float rowSpacing = 6.0f` |  |

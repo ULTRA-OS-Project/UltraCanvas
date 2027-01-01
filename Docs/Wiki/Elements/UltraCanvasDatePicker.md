@@ -169,7 +169,7 @@ Methods: `IsValid`, `IsEmpty`, `DayOfWeek`, `ISOWeek`, `ToOrdinal`, `FromOrdinal
 | `backgroundColor` | `Color backgroundColor = Colors::White` | Panel |
 | `borderColor` | `Color borderColor = Color(180, 180, 180, 255)` |  |
 | `borderWidth` | `float borderWidth = 1.0f` |  |
-| `cornerRadius` | `float cornerRadius = 4.0f` |  |
+| `cornerRadius` | `float cornerRadius = ThemeRadius::Surface` | or a number of pixels, as the cells' |
 | `headerBackgroundColor` | `Color headerBackgroundColor = Colors::White` | Header / navigation bar |
 | `headerTextColor` | `Color headerTextColor = Color(30, 30, 30, 255)` |  |
 | `headerHoverColor` | `Color headerHoverColor = Color(235, 242, 255, 255)` |  |
@@ -199,7 +199,7 @@ Methods: `IsValid`, `IsEmpty`, `DayOfWeek`, `ISOWeek`, `ToOrdinal`, `FromOrdinal
 | `footerHeight` | `float footerHeight = 32.0f` |  |
 | `panelPadding` | `float panelPadding = 8.0f` |  |
 | `weekNumberColumnWidth` | `float weekNumberColumnWidth = 26.0f` |  |
-| `cellCornerRadius` | `float cellCornerRadius = 4.0f` |  |
+| `cellCornerRadius` | `float cellCornerRadius = ThemeRadius::Mark` |  |
 | `fontFamily` | `std::string fontFamily` | Fonts |
 | `fontSize` | `float fontSize = 12.0f` |  |
 | `headerFontSize` | `float headerFontSize = 13.0f` |  |
@@ -222,7 +222,7 @@ Methods: `FromTheme`
 | `iconColor` | `Color iconColor = Color(90, 90, 90, 255)` |  |
 | `caretColor` | `Color caretColor = Colors::Black` |  |
 | `borderWidth` | `float borderWidth = 1.0f` |  |
-| `cornerRadius` | `float cornerRadius = 3.0f` |  |
+| `cornerRadius` | `float cornerRadius = ThemeRadius::Control` | or a number of pixels |
 | `paddingLeft` | `float paddingLeft = 8.0f` |  |
 | `buttonWidth` | `float buttonWidth = 28.0f` |  |
 | `fontFamily` | `std::string fontFamily` |  |

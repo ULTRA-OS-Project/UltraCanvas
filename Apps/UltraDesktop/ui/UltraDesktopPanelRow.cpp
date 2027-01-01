@@ -38,7 +38,7 @@ PanelRow MakePanelRow(const std::string& id, const std::string& name, const std:
     made.row->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(kPanelRowHeight));
     made.row->layoutItem.SetFlexShrink(0.0f);
     made.row->SetBackgroundColor(highlighted ? PanelColors().rowHighlighted : PanelColors().row);
-    made.row->SetBorders(0, Colors::Transparent, 6);
+    made.row->SetBorders(0, Colors::Transparent, ThemeRadius::Control);
     made.row->SetPadding(kRowPadding, 8);
 
     // The name, which gives way to the buttons beside it...

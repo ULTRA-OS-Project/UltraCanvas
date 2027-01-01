@@ -36,7 +36,7 @@ namespace UltraCanvas {
         Color highlightBorderColor = Colors::Selection;        // highlighted or selected
         float borderWidth          = 1.0f;
         float highlightBorderWidth = 2.0f;
-        float cornerRadius         = 10.0f;
+        float cornerRadius         = ThemeRadius::Surface;   // or a number of pixels
         float padding              = 12.0f;
         float gap                  = 8.0f;        // between header, content and actions
         float iconSize             = 32.0f;
@@ -46,7 +46,7 @@ namespace UltraCanvas {
         // dark card then. Transparent: no tile.
         Color iconBackgroundColor  = Colors::Transparent;
         float iconPadding          = 0.0f;
-        float iconCornerRadius     = 5.0f;
+        float iconCornerRadius     = ThemeRadius::Control;
         FontStyle titleFont;                       // bold 14 by default
         FontStyle subtitleFont;                    // 12 by default
         Color titleColor           = Color(30, 30, 36, 255);

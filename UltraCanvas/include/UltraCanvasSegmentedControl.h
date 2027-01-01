@@ -79,7 +79,7 @@ namespace UltraCanvas {
         double separatorWidth = 1.0f;
 
         // Layout
-        double cornerRadius = 5.0f;
+        double cornerRadius = ThemeRadius::Control;   // or a number of pixels
         int paddingHorizontal = 10;
         int paddingVertical = 6;
         int iconSpacing = 6;
@@ -134,7 +134,6 @@ namespace UltraCanvas {
             style.normalTextColor = accent;
             style.selectedTextColor = accent;
             style.borderWidth = 1.0f;
-            style.cornerRadius = 8.0f;
             return style;
         }
 
@@ -148,7 +147,6 @@ namespace UltraCanvas {
             style.borderWidth = 0.0f;
             style.separatorWidth = 0.0f;
             style.segmentSpacing = 4;
-            style.cornerRadius = 4.0f;
             return style;
         }
 

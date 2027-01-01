@@ -3,6 +3,7 @@
 // compact mode (UltraCanvasSidebarNavigation.h).
 // Author: UltraCanvas Framework
 #include "UltraCanvasSidebarNavigation.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasTooltipManager.h"
 #include <algorithm>
 #include <cmath>
@@ -332,12 +333,12 @@ namespace UltraCanvas {
         const bool pressed = pressedId == item.id;
         if (selected) {
             ctx->DrawFilledRectangle(Rect2Dd(r.x, r.y, r.width, r.height), style.selectedBackgroundColor, 0.0f,
-                                     Colors::Transparent, style.cornerRadius);
+                                     Colors::Transparent, ThemeCorners(style.cornerRadius, r.width, r.height));
             ctx->DrawFilledRectangle(Rect2Dd(r.x, r.y + r.height * 0.2f, style.indicatorWidth, r.height * 0.6f),
                                      style.indicatorColor, 0.0f, Colors::Transparent, style.indicatorWidth / 2.0f);
         } else if ((hovered || pressed) && item.enabled) {
             ctx->DrawFilledRectangle(Rect2Dd(r.x, r.y, r.width, r.height), style.hoverBackgroundColor, 0.0f,
-                                     Colors::Transparent, style.cornerRadius);
+                                     Colors::Transparent, ThemeCorners(style.cornerRadius, r.width, r.height));
         }
         const Color text = !item.enabled ? style.disabledTextColor : (selected ? style.selectedTextColor : style.textColor);
         const float cy = r.y + r.height / 2.0f;
@@ -397,8 +398,7 @@ namespace UltraCanvas {
         if (IsFocused() && !selectedId.empty()) {
             const Rect2Df r = ItemRect(selectedId);
             if (r.width > 0) {
-                ctx->DrawFilledRectangle(Rect2Dd(r.x + 0.5, r.y + 0.5, r.width - 1.0, r.height - 1.0), Colors::Transparent,
-                                         1.0f, style.focusColor, style.cornerRadius);
+                DrawFocusLine(ctx, Rect2Dd(r.x, r.y, r.width, r.height), style.focusColor, style.cornerRadius);
             }
         }
     }

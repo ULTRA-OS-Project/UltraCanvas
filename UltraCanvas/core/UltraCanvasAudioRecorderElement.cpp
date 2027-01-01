@@ -413,7 +413,8 @@ void UltraCanvasAudioRecorderElement::Render(IRenderContext* ctx, const Rect2Df&
     // Background panel (rounded, with border) drawn before the children.
     ctx->DrawFilledRectangle(Rect2Dd(b.x, b.y, b.width, b.height),
                              style.backgroundColor, 1.0f,
-                             style.borderColor, style.cornerRadius);
+                             style.borderColor,
+                             ThemeCorners(static_cast<float>(style.cornerRadius)));
 
     UltraCanvasContainer::Render(ctx, dirtyRect);
 }

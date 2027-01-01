@@ -443,7 +443,7 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildBrowsePage() {
         TextInputStyle editorStyle = TextInputStyle::FromTheme(theme, editor.GetStyle());
         editorStyle.borderColor = editorStyle.focusBorderColor = theme.roles.accent;
         editorStyle.borderWidth = 2;
-        editorStyle.borderRadius = 2;
+        editorStyle.borderRadius = static_cast<int>(ThemeRadius::Control);
         editorStyle.paddingLeft = editorStyle.paddingRight = 4;
         editorStyle.paddingTop = editorStyle.paddingBottom = 1;
         editor.SetStyle(editorStyle);

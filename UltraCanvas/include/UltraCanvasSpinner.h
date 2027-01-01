@@ -77,7 +77,7 @@ namespace UltraCanvas {
         // ----- metrics -----
         float buttonThickness = 18.0f;   // width of the button column / side buttons
         float borderWidth     = 1.0f;
-        float cornerRadius     = 3.0f;
+        float cornerRadius     = ThemeRadius::Control;   // of the whole spinner, or a number of pixels
         // The glyph's extent in px at a 12-size text; it is drawn in
         // proportion to the field's text size (6 px at 9, 8 px at 12), in
         // whole pixels and inside its button.
@@ -389,6 +389,7 @@ namespace UltraCanvas {
 
         // ===== RENDER HELPERS =====
         void RenderField(const Rect2Di& fieldRect, IRenderContext* ctx);
+        void RenderButtonFace(const Rect2Di& rect, Part part, IRenderContext* ctx);
         void RenderButton(const Rect2Di& rect, Part part, bool isIncrement, IRenderContext* ctx);
         void RenderDropButton(const Rect2Di& rect, IRenderContext* ctx);
         void RenderGlyph(const Rect2Di& rect, bool isIncrement, const Color& color, IRenderContext* ctx);

@@ -171,7 +171,7 @@ namespace UltraCanvas {
         int contentLeftPadding = 0;
 
         // ===== TAB STYLING =====
-        float tabCornerRadius = 8.0f;
+        float tabCornerRadius = ThemeRadius::Surface;   // or a number of pixels
         float tabElevation = 1.0f;
         int fontSize = 11;
         int iconSize = 16;
@@ -282,7 +282,7 @@ namespace UltraCanvas {
         int newTabButtonGap = 4;
         NewTabButtonShape newTabButtonShape = NewTabButtonShape::RoundedSquare;
         int newTabButtonSize = 24;               // Side of the shape, centred in the slot (clamped to fit)
-        float newTabButtonCornerRadius = 6.0f;   // RoundedSquare only
+        float newTabButtonCornerRadius = ThemeRadius::Control;   // RoundedSquare only
         bool hoveredNewTabButton = false;
         Color newTabButtonColor = Color(240, 240, 240);
         Color newTabButtonHoverColor = Color(220, 220, 255);
@@ -398,7 +398,7 @@ namespace UltraCanvas {
         NewTabButtonShape GetNewTabButtonShape() const { return newTabButtonShape; }
         void SetNewTabButtonSize(int size) { newTabButtonSize = std::max(0, size); InvalidateTabbar(); }
         int GetNewTabButtonSize() const { return newTabButtonSize; }
-        void SetNewTabButtonCornerRadius(float radius) { newTabButtonCornerRadius = std::max(0.0f, radius); InvalidateTabbar(); }
+        void SetNewTabButtonCornerRadius(float radius) { newTabButtonCornerRadius = radius; InvalidateTabbar(); }
         float GetNewTabButtonCornerRadius() const { return newTabButtonCornerRadius; }
         void SetInactiveTabBackgroundColor(const Color& c) { inactiveTabColor = c; }
         void SetActiveTabBackgroundColor(const Color& c) { activeTabColor = c; }

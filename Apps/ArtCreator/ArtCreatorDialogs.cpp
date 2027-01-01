@@ -142,7 +142,7 @@ namespace {
         auto sw = CreateSegmentedControl(id, 0, 0, ArtCreatorDialogParts::kFieldW,
                                          pictured ? ArtCreatorDialogParts::kPicturedFieldH : ArtCreatorDialogParts::kFieldH);
         SegmentedControlStyle st = sw->GetStyle();
-        st.cornerRadius = 5.0f;
+        st.cornerRadius = ThemeRadius::Control;
         st.paddingHorizontal = 6;
         st.paddingVertical = 4;
         if (pictured) {

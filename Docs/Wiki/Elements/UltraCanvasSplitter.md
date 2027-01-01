@@ -81,7 +81,7 @@ Shape of the optional grab handle drawn on the split line.
 | `shape` | `SplitterHandleShape shape = SplitterHandleShape::NoHandle` |  |
 | `crossSize` | `int crossSize = 16` | Extent across the split line (the "thickness" direction). The splitter strip grows to fit this, so a 16 px handle on a 4 px splitter widens the strip to 16 px and centres the 4 px line inside it. |
 | `axisLength` | `int axisLength = 0` | Extent along the split line. &lt;= 0 means auto: crossSize for a bare handle, or just enough to wrap the icon group when containsIcons is set. |
-| `cornerRadius` | `float cornerRadius = 4.0f` | Corner radius for SplitterHandleShape::RoundedSquare. |
+| `cornerRadius` | `float cornerRadius = ThemeRadius::Control` | Corner radius for SplitterHandleShape::RoundedSquare. or a number of pixels |
 | `position` | `float position = 0.5f` | Position along the split line, 0 = start, 0.5 = centred, 1 = end. |
 | `color` | `Color color = Color(235, 235, 235, 255)` |  |
 | `hoverColor` | `Color hoverColor = Color(205, 220, 248, 255)` |  |
@@ -123,7 +123,7 @@ One clickable action icon sitting on the split line.
 | `padding` | `int padding = 4` | free space around the icon group |
 | `position` | `float position = 0.5f` | Position along the split line, used when the icons are not drawn inside the handle (SplitterHandleStyle::containsIcons == false or no handle). |
 | `hoverPadding` | `int hoverPadding = 2` | hover/press background grows the icon box by this |
-| `hoverCornerRadius` | `float hoverCornerRadius = 3.0f` |  |
+| `hoverCornerRadius` | `float hoverCornerRadius = ThemeRadius::Mark` | or a number of pixels |
 | `useIconAsMask` | `bool useIconAsMask = true` | tint monochrome icons with the colors below |
 | `iconColor` | `Color iconColor = Color(70, 70, 70, 255)` |  |
 | `iconHoverColor` | `Color iconHoverColor = Color(20, 20, 20, 255)` |  |
