@@ -119,6 +119,15 @@
    "components": []
   },
   {
+   "id": "app.ultraverify",
+   "name": "UltraVerify",
+   "kind": "app",
+   "description": "Who somebody is, proven once",
+   "icon": "UltraVerify",
+   "internal": false,
+   "components": []
+  },
+  {
    "id": "app.ultraalbum",
    "name": "UltraAlbum",
    "kind": "app",

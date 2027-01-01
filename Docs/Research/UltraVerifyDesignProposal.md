@@ -1,12 +1,13 @@
 # UltraVerify — verifying people and organisations across ULTRA OS (Investigation and Proposal)
 
 **Date:** 2026-12-29
-**Status:** Phase 1 is built (2026-12-31, portal 0.35.0) and switched off
-until the lawyer's answers of §7 are there; phases 2 to 5 are proposed. The
-owner accepted every recommended answer of §9. How phase 1 works
+**Status:** Phases 1 (2026-12-31, portal 0.35.0) and 2 (2027-01-01, portal
+0.36.0 and the [application](../UltraVerify/README.md) 0.1.0) are built and
+switched off until the lawyer's answers of §7 are there; phases 3 to 5 are
+proposed. The owner accepted every recommended answer of §9. How it works
 and is set up: the portal's
 [README, *UltraVerify*](../../Server/UltraStorePortal/README.md#ultraverify).
-Where it differs from this text: §12.
+Where it differs from this text: §12 and §13.
 **Scope:** one service and one application that check who somebody is - an
 adult, a child, a pupil, a student, a company, an association, a school, a
 university, a public authority - and tell the other ULTRA OS services the
@@ -729,13 +730,53 @@ else:
   organisation.
 - **The shops' *Verified* badge** meant that a VAT id had been typed in. With
   UltraVerify on, the mark takes its place.
-- **Affiliates are not moved yet.** §6.3 needs identity checks for everybody,
-  which are phase 2; until then the affiliate programme checks them itself.
-  The same goes for the scopes of §5.6 and the calls of §6.2 other than
-  `GET /v1/verify/organisations/<id>`.
+- **Affiliates were not moved yet**, and the scopes of §5.6 and the calls of
+  §6.2 other than `GET /v1/verify/organisations/<id>` were not there: they came
+  with phase 2 (§13).
 - **The tables can have a database of their own** from the start
   (`ULTRASTORE_PORTAL_VERIFY_DB`), the first step of moving out (V1).
 
 **Still to be seen:** VIES's real answers (no outside address could be reached
 from the build environment; `ultrastore-portal verify vat <id>` shows them), and
 how many checks an operator gets through in a day (V2 depends on it).
+
+---
+
+## 13. Phase 2 as built
+
+What was decided while building, where this document said nothing or something
+else:
+
+- **From 16 on.** §5.5 keeps children away from documents; a person of 16 or 17
+  may be checked, by their own choice, because a service may ask for `age_16`.
+  They have no mark, and no organisation is confirmed for them. Consent of a
+  person under 18 is a question for the lawyer (L1).
+- **Asking twice tells nothing.** §5.6 says that a "no" is never sent. Built, it
+  goes further: the scope is left out of what was granted without a reason, the
+  same for too young, not checked, checked too weakly and not willing.
+- **What a service was told is looked up, not carried.** The claim is not in the
+  token a service keeps, so taking it back ends it at once.
+- **The affiliate programme learns no name.** §5.10 had it read the name and the
+  birthday for the payout. It gets a yes or no, whether the payouts go to the
+  checked name, and a keyed hash by which a second profile is found. What it had
+  written down itself was moved and deleted there.
+- **Nothing of an affiliate's stops after the six months of V9.** They are asked
+  by mail and once more a month before the end; the operator's list says who was
+  not met. What is to happen then is the owner's to say.
+- **The programme's own check stays in the code**, because UltraVerify can be
+  switched off.
+- **A telephone number is not kept**: a keyed hash and its last two digits. The
+  affiliate programme, which pays and has to reach people, has the number.
+- **A code has one spelling.** The last character of a signature in base64 has
+  bits to spare; a code written with others is refused, by the portal and by the
+  application, so that *changed by one byte* holds for every byte.
+- **The name on a code is the first name and an initial**, which is why the
+  name is now kept in two parts.
+- **The document's number is covered by the person**, not by a program: a
+  program that finds the number would have to read the document.
+- **No page for a person to be found by.** The mark leads to a page that says
+  what was checked and when; there is no search, and no list of people.
+
+**Still to be seen:** everything §12 names, and in addition how a code reads
+with real telephones and cameras (the tests read it from pictures), and the
+application on Windows and macOS.

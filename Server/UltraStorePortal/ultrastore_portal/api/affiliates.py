@@ -24,7 +24,9 @@ A signed-in person - `Authorization: Bearer <access token>` of a sign-in at
 the account that was granted the scope `affiliate`:
 
     GET  /v1/affiliates/me                      {name, email, profile}: null before they applied; the profile's `payouts_from` is the
-                                                day payouts are made again after the payout details changed, or empty
+                                                day payouts are made again after the payout details changed, or empty; `identity_url` is where
+                                                UltraVerify checks who they are, empty when it has or is switched off, and `identity_by` the day
+                                                until when one who was there before is asked to have it done
     POST /v1/affiliates/me                      {handle, phone, website?, channels?, legal_name?, vat_id?, payout_details?,
                                                 skrill_email?, recruiter?, accept_terms} -> as GET: the application
     PUT  /v1/affiliates/me                      {website?, channels?, legal_name?, vat_id?, payout_details?, skrill_email?}

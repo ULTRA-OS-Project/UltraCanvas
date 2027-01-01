@@ -3,7 +3,7 @@
 
 The person's own device prepares it before anything is sent - *Copy for
 UltraVerify* and the date across it, the document's number covered
-(static/portal/picture.js, Apps/UltraVerify/ui/PictureView.cpp). What arrives
+(static/portal/picture.js, Apps/UltraVerify/core/DocumentPicture.cpp). What arrives
 is opened in memory and written anew before it is encrypted:
 
 - what a camera writes beside a picture - the place, the device, the time -

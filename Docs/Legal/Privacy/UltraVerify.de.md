@@ -1,11 +1,12 @@
 # Datenschutzerklärung — UltraVerify
 
-**Version 0.1 (Entwurf zur rechtlichen Prüfung) · 31. Dezember 2026**
+**Version 0.2 (Entwurf zur rechtlichen Prüfung) · 1. Januar 2027**
 
 Diese Erklärung beschreibt, welche personenbezogenen Daten **UltraVerify**
 verarbeitet, wer sie zu welchem Zweck erhält und welche Rechte Sie nach der
 Datenschutz-Grundverordnung (DSGVO) haben. UltraVerify ist der Dienst unter
-[verify.ultraos.eu], mit dem die ULTRA OS Development GmbH prüft, wer hinter
+[verify.ultraos.eu] und die Anwendung UltraVerify, mit denen die ULTRA OS
+Development GmbH prüft, wer eine Person ist und wie alt sie ist, wer hinter
 einem Unternehmen, einem Einzelunternehmer, einem Verein, einer Schule, einer
 Hochschule oder einer Behörde steht und wer dafür handeln darf.
 
@@ -13,10 +14,10 @@ Sie wird unter www.ultraos.eu veröffentlicht. Sie gilt nicht für Ihr
 ULTRA-OS-Konto, für UltraStore und für die Website; diese haben jeweils eine
 eigene Erklärung.
 
-> **Prüfstatus.** Dieser Text wurde aus dem Quellcode des Portals 0.35.0
-> erstellt, in dem UltraVerify ausgeschaltet ist. Die Angaben in eckigen
+> **Prüfstatus.** Dieser Text wurde aus dem Quellcode des Portals 0.36.0 und der
+> Anwendung 0.1.0 erstellt, in dem UltraVerify ausgeschaltet ist. Die Angaben in eckigen
 > Klammern (`[…]`) sind auszufüllen, und der gesamte Text ist vor der
-> Veröffentlichung anwaltlich zu prüfen. Die offenen Fragen sind L1, L3, L4,
+> Veröffentlichung anwaltlich zu prüfen. Die offenen Fragen sind L1 (jetzt für die Daten aller, nicht nur der Herausgeber), L3, L4,
 > L7 und L10 im Projektarchiv (Docs/Research/UltraVerifyDesignProposal.md, §7).
 
 ## 1. Verantwortlicher
@@ -35,9 +36,15 @@ vorgeschrieben“ - in der rechtlichen Prüfung bestätigen]
 ## 2. Das Wichtigste in Kürze
 
 - **Über jede Prüfung entscheidet ein Mensch.** Kein Programm lehnt jemanden ab.
-- Wir sehen uns Ihr Ausweisdokument **in einem Videogespräch** an. Wir zeichnen
-  das Gespräch nicht auf, machen kein Bild des Dokuments und schreiben seine
-  Nummer nicht auf.
+- Wir sehen uns Ihr Ausweisdokument **in einem Videogespräch** an oder auf
+  **einem Bild, das Sie senden** - Sie wählen. Wir zeichnen das Gespräch nicht
+  auf und schreiben die Nummer des Dokuments nicht auf. Ein Bild wird auf Ihrem
+  eigenen Gerät als Kopie gekennzeichnet und seine Nummer abgedeckt, bevor es
+  gesendet wird, und gelöscht, sobald darüber entschieden ist.
+- **Ein Dienst erfährt nur dann etwas über Sie, wenn Sie Ja sagen**, und nur das
+  eine: dass Sie 18 oder älter sind, nicht Ihren Geburtstag. Sie sehen, wem was
+  mitgeteilt wurde, und können es jederzeit beenden. Niemand erfährt, dass Sie
+  etwas *nicht* nachgewiesen haben.
 - Ihr **Name und Ihr Geburtstag** werden verschlüsselt aufbewahrt. Öffnen können
   sie nur Mitarbeitende mit einer besonderen Rolle und einem zweiten
   Anmeldefaktor, nur für eine offene Prüfung, und jedes Mal wird protokolliert.
@@ -59,7 +66,13 @@ vorgeschrieben“ - in der rechtlichen Prüfung bestätigen]
 | Der Registereintrag | Name, Register, Nummer und Anschrift der Organisation, wie sie im amtlichen Register stehen, und wann wir ihn gelesen haben. Bei Einzelunternehmern können das Name und Privatanschrift einer Person sein | Solange wir die Organisation führen [L10] |
 | Was unsere Mitarbeitenden notieren | Zum Beispiel, wer im Eintrag genannt ist, wer eine Vollmacht unterschrieben hat oder woher wir wissen, dass eine USt-IdNr. Ihre ist. Verschlüsselt (3.1) | Bis es ersetzt wird, Sie Ihre Identitätsprüfung löschen oder Ihr Konto gelöscht wird |
 | Der Brief | Die Anschrift, an die er ging, wann, ein Fingerabdruck (Hash) seines Codes und die Fehlversuche | Mit der Prüfung |
-| Ihre Identität | Ihr Name und Geburtstag, wie sie in Ihrem Dokument stehen, verschlüsselt (3.1). Die Art des Dokuments, das ausstellende Land, sein letzter Gültigkeitstag, wann wir Sie getroffen haben und welche Mitarbeiterin oder welcher Mitarbeiter es war. Ein mit einem geheimen Schlüssel gebildeter Fingerabdruck aus Name, Geburtstag und Land, um zu bemerken, wenn eine Person mehrere Konten nutzt | Bis Sie sie löschen, eine neue Prüfung an ihre Stelle tritt oder Ihr Konto gelöscht wird. Sie wird nicht von selbst gelöscht, wenn Ihr Dokument abläuft [bestätigen - L10] |
+| Ihre Identität | Ihr Name und Geburtstag, wie sie in Ihrem Dokument stehen, verschlüsselt (3.1). Die Art des Dokuments, das ausstellende Land, sein letzter Gültigkeitstag, wann und wie wir es geprüft haben und welche Mitarbeiterin oder welcher Mitarbeiter es war. Ein mit einem geheimen Schlüssel gebildeter Fingerabdruck aus Name, Geburtstag und Land, um zu bemerken, wenn eine Person mehrere Konten nutzt | Bis Sie sie löschen, eine neue Prüfung an ihre Stelle tritt oder Ihr Konto gelöscht wird. Sie wird nicht von selbst gelöscht, wenn Ihr Dokument abläuft [bestätigen - L10] |
+| Ein Bild Ihres Dokuments | Das Bild, wie Ihr Gerät es vorbereitet hat - gekennzeichnet, ohne die Nummer, ohne den Ort und das Gerät, die eine Kamera hineinschreibt -, verschlüsselt | Bis darüber entschieden ist, höchstens 14 Tage; täglich wird geprüft, ob eines übrig ist |
+| Ihr Alter | Wie alt Sie sind, wird aus Ihrem Geburtstag berechnet, wenn danach gefragt wird; aufbewahrt wird, dass Sie es nachgewiesen haben und wann | Mit Ihrer Identität |
+| Ihre Telefonnummer, wenn Sie sie nachweisen | **Nicht die Nummer**: ein mit einem geheimen Schlüssel gebildeter Fingerabdruck (Hash) und ihre letzten zwei Ziffern. Von einem Code, den wir Ihnen per SMS senden: sein Hash, wann und die Fehlversuche | Das zur Nummer, bis Sie es löschen oder Ihr Konto gelöscht wird; das zu einem Code etwa einen Monat |
+| Das Zeichen neben Ihrem Namen, wenn Sie es wollen | Dass Sie es wollen, und ein Fingerabdruck des Namens, neben dem es steht | Bis Sie es entfernen |
+| Wem was mitgeteilt wurde | Welchem Dienst welche Aussage über Sie mitgeteilt wurde, zum ersten und zum letzten Mal, und ob Sie es beendet haben - nicht, wie die Antwort lautete | 24 Monate nach dem letzten Mal |
+| Ein Code, den Sie zeigen | Dass Sie einen erstellt haben und für welche Aussage, im Protokoll. Der Code selbst wird nicht aufbewahrt, und auch nicht, wer ihn geprüft hat | [Frist - L10] |
 | Das Videogespräch | Wann es Ihnen passt, der Termin und die Adresse des Gesprächs. **Keine Aufzeichnung, kein Bild, keine Dokumentnummer** | Mit der Prüfung |
 | Schriftstücke, die Sie senden | Eine schriftliche Vollmacht als PDF, PNG oder JPEG, verschlüsselt | Bis darüber entschieden ist, höchstens 14 Tage |
 | Nachrichten | Unsere Fragen, Ihre Antworten, eine Ablehnung mit ihrem Grund und Ihre Erwiderung | Mit der Prüfung |
@@ -79,13 +92,26 @@ Dienst ist verschlüsselt (TLS).
 - **Alle**: die öffentliche Seite einer *bestätigten* Organisation - ihr Name,
   ihre Art, ihr Land, Register und Nummer, ihre nachgewiesene Website, seit wann
   sie bestätigt ist und was wir geprüft haben. Nicht ihre Anschrift und niemanden,
-  der für sie handelt.
+  der für sie handelt. Haben Sie das Zeichen eingeschaltet: *Identity checked*
+  neben Ihrem Namen unter Ihren Bewertungen und eine Seite, die sagt, was wann
+  geprüft wurde.
+- **Ein Dienst, dem Sie Ja gesagt haben**: was die Zustimmungsseite genannt hat -
+  dass Sie 16 oder 18 oder älter sind, den Namen in Ihrem Dokument oder die
+  Organisationen, für die Sie handeln -, wie und wann es geprüft wurde. Bisher
+  können nur Dienste von ULTRA OS danach fragen.
+- **Wem Sie einen Code zeigen**: die eine Aussage darauf, Ihren Vornamen und den
+  Anfangsbuchstaben Ihres Nachnamens.
 - **Unsere Mitarbeitenden** sehen die Prüfungen. Verschlüsselte Daten öffnen sich
   nur für die Rolle *Verifier* mit einem zweiten Anmeldefaktor.
 - **Wer für dieselbe Organisation handelt**, sieht den Namen Ihres Kontos und seit
   wann Sie für sie handeln.
 - **UltraStore** erfährt, ob Sie identifiziert wurden und für welche bestätigten
   Organisationen Sie handeln, nicht Ihren Namen oder Geburtstag.
+- **Das Affiliate-Programm** erfährt, ob wir Sie getroffen haben und Sie volljährig
+  sind, ob Ihre Auszahlungen an den geprüften Namen gehen, und einen
+  Fingerabdruck, an dem es ein zweites Profil derselben Person bemerkt. Nicht
+  Ihren Namen oder Geburtstag. Was das Programm früher selbst von Ihrem Dokument
+  aufgeschrieben hat, wird hierher übernommen und dort gelöscht.
 
 ### 3.3 Unsere Rolle
 
@@ -97,6 +123,7 @@ DSGVO):
 |---|---|---|
 | Hosting | [Name, Anschrift] | [Deutschland / EU] |
 | Versand von E-Mails | [Name, Anschrift] | [EU] |
+| Versand eines Codes per SMS (Ihre Nummer und der Code) | BudgetSMS [Unternehmen, Anschrift] | [EU] |
 | Das Videogespräch | [Name, Anschrift] | [EU; bei einem Land außerhalb der EU die Garantie] |
 
 ## 4. Wozu und auf welcher Grundlage wir sie verarbeiten
@@ -104,12 +131,14 @@ DSGVO):
 | Zweck | Rechtsgrundlage |
 |---|---|
 | Prüfung der Organisation, für die Sie den Antrag stellen, und Ihrer Befugnis, für sie zu handeln, sowie Anzeige des Ergebnisses | Art. 6 Abs. 1 lit. b DSGVO bei Einzelunternehmern; bei Personen, die für eine Organisation handeln, Art. 6 Abs. 1 lit. f: unser Interesse und das der Käufer, zu wissen, dass ein Verkäufer ist, wer er zu sein angibt [bestätigen] |
+| Prüfung Ihrer Identität, Ihres Alters oder Ihrer Telefonnummer auf Ihren Wunsch und die Anzeige dort, wo Sie sie wollen | Art. 6 Abs. 1 lit. b DSGVO [bestätigen] |
+| Mitteilung an einen Dienst, dem Sie es erlaubt haben | Art. 6 Abs. 1 lit. a DSGVO: Ihre Einwilligung, die Sie jederzeit unter *Who was told* mit Wirkung für die Zukunft widerrufen können |
 | Was ein Marktplatz über seine Verkäufer wissen muss | Art. 6 Abs. 1 lit. c DSGVO mit Art. 30 des Gesetzes über digitale Dienste [wenn er für uns gilt - L4] |
 | Bemerken derselben Person hinter mehreren Konten, ähnlicher Namen und von Missbrauch; das Protokoll | Art. 6 Abs. 1 lit. f DSGVO: Verhinderung von Betrug |
 
-Ohne diese Daten können wir die Organisation nicht bestätigen. Ein neuer
-Herausgeber in UltraStore muss geprüft sein; alles andere in ULTRA OS lässt sich
-ohne Prüfung nutzen.
+Ohne diese Daten können wir Sie oder die Organisation nicht bestätigen. Ein neuer
+Herausgeber in UltraStore muss geprüft sein, ebenso ein neuer Affiliate; alles
+andere in ULTRA OS lässt sich ohne Prüfung nutzen.
 
 ## 5. Andere Server, mit denen UltraVerify Verbindung aufnimmt, und wozu
 
@@ -136,10 +165,21 @@ Register.
 Unsere Mitarbeitenden öffnen Register in ihrem eigenen Browser und geben ein, was sie
 suchen: den Namen oder die Nummer der Organisation.
 
+### 5.5 Die Anwendung auf Ihrem Gerät
+
+Die Anwendung UltraVerify spricht mit UltraVerify und mit Ihrem ULTRA-OS-Konto und
+mit niemandem sonst. Auf Ihrem Gerät bewahrt sie die öffentlichen Schlüssel auf, mit
+denen Codes geprüft werden; die Anmeldung bewahrt UltraAccount auf. Die Kamera nutzt
+sie nur, während Sie einen Code lesen, und sie behält und sendet kein Bild davon: Ein
+Code wird auf Ihrem Gerät geprüft. Das Bild Ihres Dokuments liegt nur im
+Arbeitsspeicher, bis Sie es senden.
+
 ## 6. Was wir nicht tun
 
 - Keine Gesichtserkennung und keine Entscheidung durch ein Programm (Art. 22 DSGVO).
-- Keine Kopie eines Ausweisdokuments und keine Dokumentnummer.
+- Keine Kopie eines Ausweisdokuments, die die Entscheidung überdauert, und keine
+  Dokumentnummer.
+- Kein „Nein“ an einen Dienst: Ihm wird etwas mitgeteilt oder nichts.
 - Keine Telemetrie und keine Analysewerkzeuge auf den Seiten von UltraVerify.
 
 ## 7. Ihre Rechte
@@ -156,6 +196,9 @@ besonderen Situation ergeben, jederzeit widersprechen.**
   *Your identity*. Ihr Name und Ihr Geburtstag werden sofort gelöscht und mit ihnen
   die Notizen unserer Mitarbeitenden. Sie handeln dann für keine Organisation mehr,
   und eine, für die sonst niemand handelt, ist nicht mehr bestätigt.
+- **Was einem Dienst mitgeteilt wird**, beenden Sie auf der Seite von UltraVerify
+  oder in der Anwendung unter *Who was told*. Was ihm vorher mitgeteilt wurde, hat
+  er möglicherweise noch: Fragen Sie ihn.
 - **Alles**, was UltraVerify über Sie aufbewahrt, geht mit der Löschung Ihres
   ULTRA-OS-Kontos. Der Eintrag einer Organisation, für die noch jemand anderes
   handelt, bleibt, und im Protokoll die Nummer, die Ihr Konto hatte.
@@ -173,8 +216,10 @@ werden, spätestens nach [Frist].
 
 ## 8. Kinder
 
-UltraVerify prüft in dieser Fassung niemanden unter 18 Jahren. Ist das im Gespräch
-gezeigte Dokument das einer jüngeren Person, wird nichts aufgeschrieben.
+UltraVerify prüft in dieser Fassung niemanden unter 16 Jahren. Ist das Dokument das
+einer jüngeren Person, wird nichts aufgeschrieben. Niemand unter 18 Jahren hat das
+Zeichen neben dem Namen, und kein Dienst erfährt von uns, dass jemand jünger ist, als
+er gefragt hat. [Einwilligung von Personen unter 18 - bestätigen, Art. 8 DSGVO]
 
 ## 9. Änderungen dieser Erklärung
 

@@ -1044,6 +1044,7 @@ the suite's packages, `UltraCanvas-<OS>-<ULTRACANVAS_VERSION>-<arch>`.
 | `Docs/UltraAuthenticator/CHANGELOG.md` | UltraAuthenticator |
 | `Docs/UltraAccount/CHANGELOG.md` | UltraAccount — the ULTRA OS account: sign-up, email and phone, subscription |
 | `Docs/UltraAffiliates/CHANGELOG.md` | UltraAffiliates — the store's affiliate programme: links and QR codes, the numbers, the payouts |
+| `Docs/UltraVerify/CHANGELOG.md` | UltraVerify — who somebody is, how old they are and whom they act for, proven once; and the check of a code somebody shows |
 | `Docs/UltraFeedback/CHANGELOG.md` | UltraFeedback — error reports, feature wishes, proposals and programming inquiries, with a public board |
 | `Docs/UltraFeedbackAdmin/CHANGELOG.md` | UltraFeedback Admin — the team's triage, answers, merges and product list |
 | `Docs/UltraNewsAdmin/CHANGELOG.md` | ULTRA OS News Admin — the team writes, schedules and publishes the posts of ULTRA OS News |

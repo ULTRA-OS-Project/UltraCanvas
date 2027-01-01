@@ -114,6 +114,11 @@ offers from UltraCloud Admin (*The amounts*).
 three questions, the letter, the video call, the role of the verifier, the
 public page and the mark, and the publishers, who have to be verified.
 
+0.36.0 is its second phase, the people (*UltraVerify*, *People*): identity and
+age by video call or picture, the telephone number, what a service is told and
+by whose leave, the code somebody shows, the application, and the affiliates,
+whose identity is checked there now.
+
 ## Decisions
 
 | Question | Decision |
@@ -863,7 +868,10 @@ person's recovery keys (*Recovery keys*; a client must be registered for
 it); `cloud_storage` lets it read, store and delete the person's files
 (*Cloud storage*; registered for it likewise); `affiliate` lets it read and
 change the person's affiliate profile (*Affiliates*, *The application*;
-likewise). The identity token carries them too, with `iss`, `aud`,
+likewise); `verify` lets it show and change what is proven of the person
+(*UltraVerify*, *The application*; likewise). `age_16`, `age_18`,
+`verified_name` and `organisations` are what UltraVerify confirmed, and are
+told differently from the others (*What a service is told*). The identity token carries them too, with `iss`, `aud`,
 `exp`, `iat`, `auth_time`, `nonce`, `sid` (the sign-in) and `at_hash`, signed
 RS256.
 
@@ -1055,7 +1063,7 @@ the application's file (`identity/recovery.py`, `api/recovery.py`;
 client, `ultraaccount`, made by the migration that brings the tables
 (`identity/migrations/0002_recovery_keys.py`): public, PKCE, the return
 address `http://127.0.0.1/callback`, the scopes `openid profile email
-offline_access recovery_keys cloud_storage affiliate purchases`, and ours (`trusted`) - shown the consent page
+offline_access recovery_keys cloud_storage affiliate purchases verify`, and ours (`trusted`) - shown the consent page
 every time all the same, being on the person's machine. The UltraAccount
 application (`Apps/UltraAccount`) signs in with it in the browser and keeps
 the session the other applications use.
@@ -1342,10 +1350,19 @@ anyone anything.
   customer who signs in later is bound by it.
 - **Identified, not anonymous.** A profile is active once its phone number
   is proven - a six-digit code by text, good for ten minutes and five
-  tries - and the operator has looked at an identity document and written
-  down what it says: the name, the date of birth, the document and its
-  country. **No picture of a document is kept.** One person has one
-  profile, and an affiliate is eighteen or older.
+  tries - and somebody has looked at their identity document. One person has
+  one profile, and an affiliate is eighteen or older. **Who looks:**
+  - With UltraVerify on, a verifier in a video call (*UltraVerify*). The
+    programme learns whether they were met and are of age, whether the payouts
+    go to the name that was checked, and a keyed hash by which it finds a
+    second profile of the same person - **not the name and not the birthday**.
+    What it had written down itself goes over there and is deleted here. An
+    affiliate who was there before is asked by mail to be met within
+    `VERIFY_PUBLISHER_MONTHS`, and once more a month before the end; **nothing
+    of theirs stops for it**, and the operator's list says who was not met.
+  - Without it, the operator, who writes down what the document says: the name,
+    the date of birth, the document and its country. **No picture of a document
+    is kept.**
 - **Blocked or banned.** A blocked affiliate's links count nothing and what
   they earned is held - nothing is approved, released or paid, a payout
   made before the block included - until a day or until lifted; a banned one's
@@ -1452,7 +1469,7 @@ shares: the desktop's client may ask for the scope `affiliate`
 | | |
 |---|---|
 | `GET /v1/affiliates/programme` | anyone: what is earned (`base_percent`, `own_software_percent`, `own_hardware_percent` - empty where there is no such rate -, `super_percent`), the days, the holdback, the minimum, the terms, the colours of a code |
-| `GET`, `POST`, `PUT /v1/affiliates/me` | the person's profile with its sums, or `null`; applying; changing the details - a change of `payout_details` or `skrill_email` is mailed to the person, and the profile's `payouts_from` is the day payouts are made again |
+| `GET`, `POST`, `PUT /v1/affiliates/me` | the person's profile with its sums, or `null`; applying; changing the details - a change of `payout_details` or `skrill_email` is mailed to the person, and the profile's `payouts_from` is the day payouts are made again. `identity_url` is where UltraVerify checks who they are, empty when it has or is off; `identity_by` the day until when one who was there before is asked to |
 | `POST /v1/affiliates/me/phone`, `.../phone/confirm` | a code by text, and `{code}`; 429 `too_many_requests` when the number's, the profile's or the day's texts are used up |
 | `POST /v1/affiliates/me/pause`, `.../resume`, `.../sanctions/<id>/statement` | a pause, its end, `{statement}` to a block or a ban |
 | `GET /v1/affiliates/me/numbers?days=`, `.../commissions?offset=&limit=`, `.../products?q=` | the numbers of a period, the commissions, what can be advertised with the person's link |
@@ -2306,10 +2323,11 @@ top of `api/storage_admin.py`.
 
 ## UltraVerify
 
-Is this publisher really that company? UltraVerify answers it: the first
-phase of
+Is this publisher really that company, and is this person 18? UltraVerify
+answers it: the first two phases of
 [`UltraVerifyDesignProposal.md`](../../Docs/Research/UltraVerifyDesignProposal.md),
-which has the reasons and what comes after (`verify/`, 0.35.0). It is **off**
+which has the reasons and what comes after (`verify/`; the organisations since
+0.35.0, the people since 0.36.0). It is **off**
 until `ULTRASTORE_PORTAL_VERIFY=1`; off, no page, no link and no answer of it
 exists, and nothing else of the store is different. *Before it goes live* are
 the questions a lawyer answers first.
@@ -2394,6 +2412,87 @@ mail to act for it as well (*Manage*): they need a video call and no
 authority. The invitation is good for the account with that address, for 14
 days, and is taken back there. When nobody is left who acts for it, it is not confirmed any more.
 
+### People
+
+Anybody from 16 on can have checked **who they are**, and with it **how old**.
+A younger person is told, kindly, to let it be: a guardian speaks for a child
+(phase 4), and nobody asks a child for a document.
+
+| | What happens | Worth |
+|---|---|---|
+| **Video call** | as above: a time, a room, the document held into the camera | `met` |
+| **Picture** | a photograph of the document, prepared on the person's device (`picture.js`, or the application): what it is for and the date across it, its number covered. A verifier looks at it and decides; it is encrypted as it arrives, and deleted with the decision, after 14 days at the latest | `seen` - whoever has somebody's document can photograph it |
+| **Telephone number** | a code by text, good for ten minutes and five tries | `proven` - that it reaches them, not who they are |
+
+Written down are the name, the birthday, the kind and country of the document
+and its last day, sealed; of a telephone number a keyed hash and its last two
+digits. One who is checked again with another name, birthday or country is put
+before the verifier, as with a representative. A person sees and deletes each
+of these on their page (`/verify/`).
+
+**The mark.** An adult who wants it has *Identity checked* beside their name
+under their reviews. It is beside **one** name, the one that was checked:
+whoever changes the name their account shows loses the mark until the two match
+again. The page it leads to says what was checked and when, and no more than
+the name already there. Nobody under 18 has one.
+
+### What a service is told
+
+A service that signs people in through the account (*One sign-in for every
+service*) asks by scope:
+
+| Scope | The answer |
+|---|---|
+| `age_16`, `age_18` | *yes* - or nothing |
+| `verified_name` | the name in the document |
+| `organisations` | the confirmed organisations the person may act for |
+
+- **A "no" is never sent.** The scope is not granted and no claim is there, the
+  same for somebody who is too young, for somebody who was never checked, for a
+  check weaker than the service accepts (`verify_least` on the service's record;
+  a video call, unless it says otherwise) and for somebody who would rather not
+  say. Otherwise the question would find the children.
+- **The person says yes on the consent page**, for our own services as well, and
+  each time something new is asked for.
+- **They see who was told** (`/verify/told/`) and end it there; it is looked up
+  each time a service asks and is not in its token, so it ends at once. The
+  record of it is kept for 24 months.
+- Only our own services may have these scopes as yet; the admin site refuses
+  another (V10 of the proposal: outside services not before phase 5).
+
+The answer is `verified_claims`, in the form of OpenID Connect for Identity
+Assurance: `trust_framework` `ultraverify`, `assurance_level` the word from the
+table above, and the day.
+
+### A code to show
+
+`/verify/show/`, and *Show it to somebody* in the application: one statement -
+16 or older, 18 or older, their identity was checked, whom they may act for -
+with the first name and an initial, as a QR code good for five minutes. It is
+signed with an Ed25519 key made from `VERIFY_KEY`; whoever scans it needs the public keys of `GET /v1/verify/keys` and no network.
+A telephone without the application opens the page the code is the address of.
+That one was made is a line in the audit log; that one was checked is written
+down nowhere. What a code cannot do is keep somebody from handing a friend
+their telephone: the name is there to be asked for.
+
+### The application
+
+[UltraVerify](../../Docs/UltraVerify/README.md) (`Apps/UltraVerify`) does what a
+person does under `/verify/`, in a window on their machine, signed in with the
+session every ULTRA OS application shares: the desktop's client may ask for the
+scope `verify` (`identity/migrations/0006_verify_scopes.py`). Its service is
+`api/verify.py`, on the same functions as the pages; the calls are listed at the
+head of that file. Without an account:
+
+| | |
+|---|---|
+| `GET /v1/verify/organisations/<id>` | the public page's facts; 404 when it is not confirmed today |
+| `GET /v1/verify/keys` | the keys codes are signed with, and how long one is good |
+
+Everything else takes `Authorization: Bearer <access token>`: 401 without a good
+one, 403 `insufficient_scope` for a sign-in from before the scope was asked for,
+404 while UltraVerify is off.
+
 ### What the public sees
 
 `/verify/o/<id>/`: the name, the kind, the register entry, since when and
@@ -2417,8 +2516,8 @@ field**. With it off that badge is as it was.
   sale stays on sale, and updates of it are published as before.
 - **An advertiser without a shop** is not asked.
 
-Affiliates are still checked by the affiliate programme itself (*Affiliates*);
-they move here with the second phase.
+- **An affiliate** is checked here too, and nothing of one who was there before
+  stops for it (*Affiliates*).
 
 ### What is kept, and who opens it
 
@@ -2437,8 +2536,8 @@ they move here with the second phase.
 - A paper is encrypted before it touches a disk: the portal and nginx
   (`client_body_buffer_size` in `deploy/nginx.conf`) keep the upload in memory.
 - The audit log and the server's log hold ids, never what somebody typed.
-- What services learn is `services.mark`, `acts_for`, `may_act` and
-  `identified`: whether, not who.
+- What the rest of the portal learns is `services.mark`, `acts_for`, `may_act` and
+  `identified`, `people.is_called` and `person_hash`: whether, not who.
 - An erased account takes its checks, proofs, papers and messages with it. An
   organisation stays confirmed while somebody else acts for it. A closed
   account keeps its proofs and loses its open checks.
@@ -2469,10 +2568,15 @@ ultrastore-portal verify vat DE123456789 "Name"  # does VIES answer, and is it u
   page. One alone cannot confirm a university or an authority, and cannot
   settle a refusal that was answered.
 - **`SELLER_NAME` and `SELLER_ADDRESS`**: the sender on the letters.
+- **A telephone number** is proven only where the portal can send texts
+  (`BUDGETSMS_...`); the limits are `AFFILIATE_TEXTS_PER_NUMBER_PER_DAY`,
+  `AFFILIATE_TEXTS_PER_MONTH` and `TEXTS_PER_DAY`, one for both.
 - An address of its own: DNS and a certificate for `verify.ultraos.eu`, the
   server in `deploy/nginx.conf`, `VERIFY_URL`.
 - The daily timer (*The timers*) runs `verify maintain`; without it no paper
-  is deleted on its 14th day and nothing is looked up again.
+  is deleted on its 14th day and nothing is looked up again. It also looks
+  whether a paper or a picture past its days is left anywhere, and **fails**
+  when one is: watch the unit.
 
 VIES's answers were written from its documentation and are read leniently;
 nobody has seen a live one through this code yet. `verify vat` shows what
@@ -2481,7 +2585,8 @@ came and how it was understood.
 ### Before it goes live
 
 From the proposal's §7, for a lawyer: the data-protection impact assessment
-(L1), the video call with an identity document (L3), what the word
+(L1, for everybody's data since the second phase and not for publishers alone),
+the video call and the picture of an identity document (L3), what the word
 *Confirmed* promises (L7), what the Digital Services Act asks of a marketplace
 about its sellers (L4) and how long the record of a check is kept (L10). The
 privacy declaration is a draft
@@ -2752,7 +2857,7 @@ ultrastore_portal/
     sso.py         the store signing in through the account
     management/commands/oidc.py   clients, keys, cleanup
   affiliates/      UltraAffiliates: models.py (AffiliateProfile, Boost, Click, OrderVisit, Binding, Attribution,
-                   Commission, Holdback, AffiliatePayout, Sanction), services.py (the rules), texts.py (a text message),
+                   Commission, Holdback, AffiliatePayout, Sanction), services.py (the rules), verification.py (UltraVerify asked who they are),
                    links.py and forms.py (the links and the forms of the pages and of the application)
   promote/         advertising: UltraAds, phase 1
     models.py      Placement, Campaign, CampaignReview, DirectAd, Balance, LedgerEntry, TopUp, DayCount, Click, Attribution,
@@ -2791,9 +2896,11 @@ ultrastore_portal/
   news/            ULTRA OS News: models.py (Post: draft, scheduled, live, ended), services.py (the JSON card,
                    the Atom feed, the ETag, publish and withdraw - audited)
   verify/          UltraVerify: models.py (Organisation, Case, Proof, Representative, Invitation, Letter, Call, Evidence,
-                   Message), services.py (every rule: the three questions, who decides, what ends when), constants.py (the kinds,
+                   Message, PhoneCode, Mark, Disclosure), services.py (every rule: the three questions, who decides, what ends when), people.py
+                   (a person's number, the mark, taking a proof back), told.py (what a service is told, and the record of it),
+                   show.py (the code somebody shows), constants.py (the kinds,
                    the days), seal.py (what is kept sealed), names.py (the same name, and one easily taken for it), db.py (a
-                   database of its own), methods/ (letter, call, document, vies, domain), urls.py,
+                   database of its own), methods/ (letter, call, person, picture, phone, document, vies, domain), urls.py,
                    management/commands/verify.py (maintain, check, vat, domain)
   storage/         cloud storage: models.py (StoragePlan, StoragePurchase; AccountStorage; StoredItem, StoredContent; SharedFile; StorageHoster, HosterPrice, StorageDay), services.py (the
                    variables, an account's limit, buying, what follows a payment), files.py (the tree, uploads, the limit
@@ -2808,12 +2915,13 @@ ultrastore_portal/
                    verify.py, operator_verify.py, verification.py, verify_forms.py, verify_mark.py (UltraVerify: the applicant's and
                    the public pages, the verifiers', a publisher's, the forms, {% verified_mark %}),
                    ui.py (a form's field with Bootstrap's classes), pictures.py ({% picture %}, {% zoom %})
+  texts.py         a text message, of UltraVerify's and of the affiliate programme's
   waiting.py       what waits for the operator, for the pages and the team's application
   api/             the JSON service: views.py (the catalog, the apps), billing.py (the checkout), promote.py (advertising),
                    affiliates.py (the UltraAffiliates application), parcels.py (the buyer's parcels) and purchases.py (their purchases, with the licences),
                    both for the UltraStore application,
                    recovery.py (the account's: the recovery keys), feedback.py (the feedback board, under /feedback/),
-                   operators.py (the team's applications signing in, and what waits), news.py (ULTRA OS News, under /news/), storage.py (cloud storage), verify.py (a confirmed organisation), storage_admin.py (what it earns and costs, for UltraCloud Admin)
+                   operators.py (the team's applications signing in, and what waits), news.py (ULTRA OS News, under /news/), storage.py (cloud storage), verify.py (UltraVerify: the keys, a confirmed organisation, and the UltraVerify application), storage_admin.py (what it earns and costs, for UltraCloud Admin)
   templates/       the pages; console/_*.html are the parts a page draws again in place
   static/portal/   portal.css (the look of Docs/UltraStore/design/README.md, on Bootstrap),
                    portal.js (dependent fields, forms sent in place, uploads), vendor/ (Bootstrap, Dropzone)

@@ -12,7 +12,8 @@ first lines as of 2026-10-18; for the applications added on 2026-12-23
 (UltraSnip, FontFinder, UltraCharMap, UltraAccount, SmartHomeCenter, MobilePC,
 UltraFeedback, the three internal admin tools, UltraDBAdmin and
 ultralocalisation-draft) as of that day, for UltraAffiliates as of 2026-12-26
-and for QRreader as of 2026-12-27, with the date beside each.
+for QRreader as of 2026-12-27 and for UltraVerify as of 2027-01-01, with the
+date beside each.
 
 ---
 
@@ -59,6 +60,7 @@ and for QRreader as of 2026-12-27, with the date beside each.
 | [UltraDesktop](#ultradesktop) | The ULTRA OS desktop | 0.4.1 | DesktopShell, ClipboardHistory, UltraMessage |
 | [UltraStore](#ultrastore) | The app store: the window, a signed catalog, per-user installs, updates | 0.1.2 | UltraNet, UltraCrypt, UltraDatabase |
 | [UltraAffiliates](#ultraaffiliates) | Earning with what a person recommends from the store: links, QR codes, numbers, payouts | 0.1.0 | UltraAccount core, Charts |
+| [UltraVerify](#ultraverify) | Who somebody is, how old they are and whom they act for, proven once; a code to show and to check | 0.1.0 | UltraAccount core, UltraCrypt, QRCode, CameraCapture |
 | [UltraStoreAdmin](#ultrastoreadmin) | The store's admin backend: apps and settings, packages, the signing key, translations, the signed catalog | 0.1.0 | UltraStore core, UltraDatabase, UltraCrypt, UltraAI |
 | [UltraFeedback Admin](#ultrafeedback-admin) | The team's side of UltraFeedback (internal) | 0.1.3 | UltraFeedback core |
 | [UltraNewsAdmin](#ultranewsadmin) | Writes ULTRA OS News (internal) | 0.1.0 | UltraAccount core |
@@ -734,6 +736,28 @@ what is bought through their links.
 **Built on:** UltraAccount core, the chart engine; the UltraStore portal
 (`/v1/affiliates`).
 **Version:** 0.1.0 (2026-12-26).
+
+### UltraVerify
+
+**Purpose:** a person proves once who they are, how old they are or for which
+organisation they may act, and shows it where it is asked for, without showing
+a document there.
+
+**Capabilities:**
+- *My proofs*: what is proven and until when, the mark beside the name, which
+  service was told what, with a button that ends it, and one proof as a QR
+  code that is good for five minutes.
+- *Check*: a code somebody shows, read with the camera, from a picture or from
+  its address; without an account, and without a network once the keys are there.
+- *Organisation*: a company, an association, a school, a university or an
+  authority, who may act for it, and the proof of its website.
+- *Get verified*: by video call or with a picture of the document, whose number
+  is covered on the device before it is sent.
+- `UltraVerifyCore`, the client of the service and the check of a code.
+
+**Built on:** UltraAccount core, UltraCrypt, the QR code and camera elements;
+the UltraStore portal (`/v1/verify`).
+**Version:** 0.1.0 (2027-01-01).
 
 ### UltraFeedback Admin
 
