@@ -390,7 +390,7 @@ namespace UltraCanvas {
         ThumbnailsMaximized,
         BarSize,             // one bar per entry, length proportional to its size
         TreeMap,             // squarified treemap weighted by entry size
-        GourceTree,          // force-directed tree (Gource style) — to be implemented
+        GourceTree,          // force-directed tree (Gource style) — the host's, as View3D
         View3D               // 3D view — the host's (SetHostView); a notice without one
     };
 

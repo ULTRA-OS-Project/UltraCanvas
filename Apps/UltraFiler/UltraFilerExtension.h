@@ -29,7 +29,7 @@ public:
     // A folder display was made - a tab's, or the split view's second one -
     // and shows no folder yet: a display type the extension draws is handed
     // to it here (UltraCanvasFilerWidget::SetHostView). The View list offers
-    // FilerViewType::View3D on every display that has one.
+    // FilerViewType::GourceTree and View3D on every display that has one.
     virtual void OnFilerCreated(UltraFilerWindow& window, UltraCanvasFilerWidget& filer) {
         (void)window;
         (void)filer;

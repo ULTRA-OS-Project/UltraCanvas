@@ -129,7 +129,7 @@ auto filer = CreateFilerWidget("my-filer", "/home/user/Documents", 0, 0, 900, 60
 | `ThumbnailsSmall` / `ThumbnailsMedium` / `ThumbnailsBig` / `ThumbnailsMaximized` | Thumbnail grids with growing tile sizes. Images and SVGs show their real bitmap (via the shared `UCImage` cache); images larger than the tile are scaled down to fit, while images already smaller than the tile keep their original size (centered) instead of being upscaled. Video files show their **poster frame** (a frame from a short way into the clip, grabbed via `CaptureVideoThumbnailPixmap`) when a video backend is available — without one the capture fails once and the tile keeps its glyph. PDFs show their first page, STL models a shaded render, and text / documents / spreadsheets a miniature page of their own content; each of these kinds can be switched off individually — see [Selective previews](#selective-previews). Files without (or with a switched-off) preview draw a category-colored glyph with their extension, and a folder shows the first pictures inside it peeking out of the folder shape (see [Folder previews](#folder-previews)). Thumbnails are decoded **asynchronously** on background worker threads: the folder page appears immediately (each image tile shows the generic glyph first) and tiles fill in as their decode completes, so opening a folder full of photos never blocks the window. Decoding is **viewport-driven**: only visible tiles plus a prefetch band of one screen ahead in scroll direction are ever decoded, visible tiles always decode first, and queued decodes that scroll out of range are dropped. With `SetCompressedThumbnails(true)` the finished thumbnails are additionally held QOI-compressed in memory (2–6× smaller, bit-exact) and decompressed on demand into a small hot cache while drawn; `GetThumbnailCacheStats()` exposes the footprint for comparison. Tiles are square by the selected edge, so a row of landscape photos would leave a wide empty band above and below each image; by default (`SetShrinkThumbnailRows(true)`) a grid row whose thumbnails **all** display shorter than the tile edge is shortened to the tallest image actually shown in it, while any row that contains a full-height item (a folder, a glyph file, a vector/portrait/square or not-yet-measured image, or a picture whose thumbnail could not be made and draws its glyph instead) keeps the full edge. The natural image sizes are read from file headers (no decode) on the same background worker as the folder statistics and cached, so a folder of photos lays out and appears immediately — every row starts at the full edge and shortens as its measurements land. Set it to `false` for a strict square grid. The grid's column count comes from the tile edge, which would leave a too-narrow-for-one-more-column strip empty on the right; by default (`SetFlexibleTileWidths(true)`) that leftover is distributed across the row Explorer-style, so the cells stretch smoothly with the window until the next column fits and the grid always fills the width. Only the cell widens (long names wrap later) — the image box keeps the square edge, centered, so resizing neither changes thumbnail sizes nor re-decodes anything. Set it to `false` for fixed-width tiles with the right-hand gap. |
 | `BarSize` | One row per entry with a bar proportional to its size (directories use a recursive size computed asynchronously on a background worker, capped for safety; bars reflow as the walks complete). The name column and the size label column are draggable — see [Resizable columns](#resizable-columns). |
 | `TreeMap` | Squarified treemap weighted by entry size, colored by file category. |
-| `GourceTree` | Force-directed tree (Gource style) — reserved, shows a placeholder until implemented. |
+| `GourceTree` | Force-directed tree (Gource style) — the host's to draw, as `View3D`; a notice where there is none. |
 | `View3D` | 3D view — the host's to draw, see [A display type the host draws](#a-display-type-the-host-draws); a notice where there is none. |
 
 ## Scroll position across a resize
@@ -3641,8 +3641,8 @@ reports what the system hides, not what the host asked for.
 display types. While that type is chosen the view fills the file area in place
 of the widget's own drawing; the info bar below stays. It is a child of the
 widget, hidden while another type is shown, and `SetHostView(type, nullptr)`
-takes it away again. Any type can be handed over; `View3D` has no drawing of
-the widget's own and shows a notice until a host supplies one.
+takes it away again. Any type can be handed over; `GourceTree` and `View3D`
+have no drawing of the widget's own and show a notice until a host supplies one.
 
 <!-- doc-check: std::shared_ptr<UltraCanvas::UltraCanvasFilerWidget> filer; -->
 ```cpp
@@ -3684,8 +3684,9 @@ filer->SetHostView(FilerViewType::View3D, std::make_shared<CountView>(*filer));
 - The empty display's button and the hidden-items notice are the widget's own
   drawing and are not shown over a host's view.
 
-UltraFiler lists *3D* in its *View* box on every display that has such a view;
-an extension hands it over in `UltraFilerExtension::OnFilerCreated` (see
+UltraFiler lists *Force-directed tree* (`GourceTree`) and *3D* in its *View* box
+on every display that has such a view; an extension hands it over in
+`UltraFilerExtension::OnFilerCreated` (see
 [UltraCanvasAppExtension](UltraCanvasAppExtension.md)).
 
 ## A host that takes over an opened folder

@@ -1801,6 +1801,7 @@ private:
     std::shared_ptr<UltraCanvasButton>          favoritesButton;
     std::shared_ptr<UltraCanvasDropdown>        sortDropdown;
     std::shared_ptr<UltraCanvasDropdown>        viewDropdown;
+    std::vector<FilerViewType>                  extensionViews;   // listed in it behind its own
     std::shared_ptr<UltraCanvasDropdown>        videoModeDropdown;
 
     // ===== STATE =====
