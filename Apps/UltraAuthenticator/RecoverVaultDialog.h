@@ -16,12 +16,8 @@
 #ifndef RECOVERVAULTDIALOG_H
 #define RECOVERVAULTDIALOG_H
 
+#include "FormDialog.h"
 #include "AccountStore.h"
-
-#include "UltraCanvasButton.h"
-#include "UltraCanvasLabel.h"
-#include "UltraCanvasModalDialog.h"
-#include "UltraCanvasTextInput.h"
 
 #include <cstdint>
 #include <functional>
@@ -32,7 +28,7 @@
 namespace UltraCanvas {
 namespace Authenticator {
 
-class RecoverVaultDialog : public UltraCanvasModalDialog {
+class RecoverVaultDialog : public FormDialog {
 public:
     RecoverVaultDialog(AccountStore& store, std::function<int64_t()> now) : store_(store), now_(std::move(now)) {}
 
@@ -55,8 +51,7 @@ private:
     std::shared_ptr<UltraCanvasTextInput> confirmPassword_;
     std::shared_ptr<UltraCanvasLabel>     errorLabel_;
 
-    static constexpr long kDialogWidth  = 500;
-    static constexpr long kDialogHeight = 600;
+    static constexpr long kDialogWidth = 500;
 };
 
 } // namespace Authenticator

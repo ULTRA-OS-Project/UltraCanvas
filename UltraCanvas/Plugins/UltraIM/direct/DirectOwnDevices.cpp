@@ -280,6 +280,7 @@ void DirectProvider::KeepOwnDevices(const DeviceListState& state, const std::vec
         // keeps no spare key any more as far as this device is concerned.
         PassOnOutbox(DeviceAddress(identity_.userId, device.id), state.seq);
         ForgetDevice(DeviceAddress(identity_.userId, device.id));
+        ForgetHistoryGrant(device.id);
         for (const char* mark : {"spare_device", "spare_pending"}) {
             if (start_.Get(mark) == device.id) start_.Set(mark, std::string());
         }

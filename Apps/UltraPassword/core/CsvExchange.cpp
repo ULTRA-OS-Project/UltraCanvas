@@ -3,6 +3,7 @@
 #include "CsvExchange.h"
 
 #include "UltraCanvasPathUtf8.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
@@ -11,6 +12,8 @@
 #include <sstream>
 #include <system_error>
 #include <vector>
+
+using UltraCanvas::Tr;
 
 namespace UltraPassword {
 namespace {
@@ -183,7 +186,7 @@ int ImportCsv(const std::string& csv, PasswordVault& vault,
     auto wipeRows = [&rows]() {
         for (auto& r : rows) for (auto& c : r) WipeString(c);
     };
-    if (rows.empty()) { error = "The file is empty."; return -1; }
+    if (rows.empty()) { error = Tr("The file is empty."); return -1; }
 
     const auto& header = rows.front();
     const int cTitle = ColumnOf(header, {"name", "title", "account"});
@@ -196,13 +199,13 @@ int ImportCsv(const std::string& csv, PasswordVault& vault,
     const int cSso   = ColumnOf(header, {"sso_provider"});
     if (cPass < 0 && cUser < 0) {
         wipeRows();
-        error = "No \"password\" or \"username\" column was found in the first row, "
-                "so this does not look like a password export.";
+        error = Tr("No \"password\" or \"username\" column was found in the first row, "
+                   "so this does not look like a password export.");
         return -1;
     }
     if (!vault.GroupExists(intoGroupId)) {
         wipeRows();
-        error = "The target group no longer exists.";
+        error = Tr("The parent group no longer exists.");
         return -1;
     }
 
@@ -220,7 +223,7 @@ int ImportCsv(const std::string& csv, PasswordVault& vault,
         SignInMethod m;
         if (SignInMethodFromKey(CellAt(row, cMeth), m)) e.method = m;
         if (e.title.empty()) e.title = HostOf(e.url);
-        if (e.title.empty()) e.title = e.username.empty() ? "Imported entry" : e.username;
+        if (e.title.empty()) e.title = e.username.empty() ? Tr("Imported entry") : e.username;
         e.groupId = EnsureGroupPath(vault, intoGroupId, CellAt(row, cGroup));
         if (!vault.AddEntry(std::move(e)).empty()) ++added;
     }
@@ -254,7 +257,7 @@ bool WriteCsvFile(const std::string& path, const PasswordVault& vault, std::stri
     }
     if (!ok) {
         fs::remove(temporary, ec);
-        error = "The CSV file could not be written.";
+        error = Tr("The file could not be written.");
     }
     return ok;
 }
@@ -262,7 +265,7 @@ bool WriteCsvFile(const std::string& path, const PasswordVault& vault, std::stri
 int ReadCsvFile(const std::string& path, PasswordVault& vault,
                 const std::string& intoGroupId, std::string& error) {
     std::ifstream file(UltraCanvas::PathFromUtf8(path), std::ios::binary);
-    if (!file) { error = "The file could not be read."; return -1; }
+    if (!file) { error = Tr("The file could not be read."); return -1; }
     std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
     const int added = ImportCsv(text, vault, intoGroupId, error);
     WipeString(text);

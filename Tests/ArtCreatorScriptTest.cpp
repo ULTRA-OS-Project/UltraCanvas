@@ -322,6 +322,10 @@ int main() {
     b.Is("const narrow = document.text(\"iiiiiiii\", 20, 60, 40); const wide = document.text(\"WWWWWWWW\", 20, 120, 40); const r = narrow.width * 2 < wide.width; narrow.delete(); wide.delete(); r", "true");
     b.Is("const t = document.text(\"Emma and Jonas\", 100, 150, 32); t.fontFamily = \"Sans\"; const w = t.width; t.centerX = 300; const c = document.text(\"Emma and Jonas\", 300, 200, 32); c.fontFamily = \"Sans\"; c.align = \"center\";\n"
          "const r = [round(t.centerX), abs(t.x - c.x) < 0.01, w > 130 && w < 400].join(\" \"); t.delete(); c.delete(); r", "300 true true");
+    // And as tall as a line of its font, the same for every word: its middle can
+    // be put somewhere, and names side by side keep one baseline.
+    b.Is("const t = document.text(\"Emma\", 100, 150, 100); t.fontFamily = \"Sans\"; const u = document.text(\"anna\", 400, 150, 100); u.fontFamily = \"Sans\"; t.centerY = 300; u.centerY = 300;\n"
+         "const r = [round(t.centerY), abs(t.y - u.y) < 0.01, abs(t.height - u.height) < 0.01, t.height > 80 && t.height < 200].join(\" \"); t.delete(); u.delete(); r", "300 true true true");
     b.Is("const a = document.rectangle(0, 0, 10, 10); const c = document.rectangle(20, 0, 10, 10); const g = document.group([a, c]); g.fill = \"blue\";\n"
          "const same = g.fill == kids(g)[1].fill; const parts = g.ungroup(); [same, parts.length, parts[0].fill, parts[1].fill].join(\" \");\nfunction kids(group) { return group.shapes; }\n"
          "[same, parts.length, parts[0].fill, parts[1].fill].join(\" \")", "true 2 #0000FF #0000FF");

@@ -35,10 +35,6 @@ Errors are {"error", "error_description"}; `storage_full` (507) carries
 browser for who wants more; `stopped` (423) says why the account stores
 nothing new. A change of the limit is there the moment the
 payment provider's report is in.
-
-Version: 0.3.0 - share, unshare, shared; the largest file ChatCube sends (chatcube.file_bytes)
-Version: 0.2.0 - the files
-Version: 0.1.0
 """
 
 from __future__ import annotations

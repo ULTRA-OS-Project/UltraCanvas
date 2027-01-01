@@ -17,9 +17,7 @@
 #ifndef ADDACCOUNTDIALOG_H
 #define ADDACCOUNTDIALOG_H
 
-#include "UltraCanvasModalDialog.h"
-#include "UltraCanvasLabel.h"
-#include "UltraCanvasTextInput.h"
+#include "FormDialog.h"
 
 #include <functional>
 #include <memory>
@@ -28,7 +26,7 @@
 namespace UltraCanvas {
 namespace Authenticator {
 
-class AddAccountDialog : public UltraCanvasModalDialog {
+class AddAccountDialog : public FormDialog {
 public:
     AddAccountDialog() = default;
     ~AddAccountDialog() override = default;
@@ -51,9 +49,7 @@ private:
     std::shared_ptr<UltraCanvasTextInput> secretInput_;
     std::shared_ptr<UltraCanvasLabel>     errorLabel_;
 
-    static constexpr long kDialogWidth  = 460;
-    static constexpr long kDialogHeight = 320;
-    static constexpr long kMargin       = 20;
+    static constexpr long kDialogWidth = 460;
 };
 
 } // namespace Authenticator

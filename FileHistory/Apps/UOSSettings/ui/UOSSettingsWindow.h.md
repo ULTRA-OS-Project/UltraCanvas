@@ -1,6 +1,7 @@
 # Apps/UOSSettings/ui/UOSSettingsWindow.h
 
-- **0.31.0** (2026-12-30) the Shape group of the Look page
+- **0.32.0** (2026-12-30) a drawing or a 3D model as the wallpaper (wallpaperPictures_)
+- **0.31.0** the Shape group of the Look page
 - **0.30.0** Desktop > Keyboard shortcuts (BuildShortcutsPage, shortcutRows_)
 - **0.29.0** the pages by subject; the choices as pictures (PictureChoice); ReadDesktop and ChangeDesktop, MakeList, AddStatus / ShowStatus in place of a Save and a status label per page
 - **0.28.1** ShowLiveEarthUse

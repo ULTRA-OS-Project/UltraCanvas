@@ -766,7 +766,6 @@
   "Work": "Feina",
   "xdg-email was not found - install xdg-utils (or a desktop environment) to share files by e-mail.": "No s'ha trobat xdg-email - instal·leu xdg-utils (o un entorn d'escriptori) per compartir fitxers per correu electrònic.",
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Mode llarg de Zstandard: coincidències en 128 MB (zstd --long=27)",
-  "{0} (default)": "{0} (per defecte)",
   "{0} (files only)": "{0} (només fitxers)",
   "{0} (UltraCloud code {1})": "{0} (codi d'UltraCloud {1})",
   "{0} - asked again once the transfer under way ends": "{0} - es tornarà a provar quan acabi la transferència en curs",

@@ -1,6 +1,7 @@
 # UltraCanvas/core/UltraCanvasVideoPlayerElement.cpp
 
-- **0.2.2** (2026-12-26) the placeholder text is centred in the stage: at a fixed offset only the English sat in the middle
+- **0.2.3** (2026-12-31) what the player reports from its own threads reaches the element and its listeners on the UI thread: a media viewer that moved on at a clip's end changed its window and closed the decoder from inside that decoder's own callback
+- **0.2.2** the placeholder text is centred in the stage: at a fixed offset only the English sat in the middle
 - **0.2.1** the placeholder texts ("Buffering...", "No video loaded") and the open dialog's title and filter names go through Tr
 - **0.2.0** full screen: the button at the bar's end, a double click on the picture, the keys of a player that has the whole screen
 - **0.1.10** The title-safe guide (VideoPlayerStyle::showSafeArea), dashed over the picture; a Pixels zoom relative to zoomReferenceHeight.

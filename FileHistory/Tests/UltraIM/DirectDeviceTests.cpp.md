@@ -1,6 +1,7 @@
 # Tests/UltraIM/DirectDeviceTests.cpp
 
-- **0.17.2** (2026-12-28) part "links": a device is left alone as long as it is, not eight seconds
+- **0.18.0** (2026-12-28) the history from before a device was linked is the owner's to give (part 'approval'; unit: who is given the history); a linked device that gives it asks first, in 'history'
+- **0.17.2** part "links": a device is left alone as long as it is, not eight seconds
 - **0.17.1** a device that was shut down, came back and is shut down again is signed out (part "out")
 - **0.17.0** the terms accepted, a report to the relay's operator, an ID deleted - in the app, on the relay's web page - and one its operator blocked (part "end", a go of its own)
 - **0.16.1** whether a spare copy says a word is asked of its values: "device", "salt" and "user" are words of the list too, and one run in 430 that drew one failed

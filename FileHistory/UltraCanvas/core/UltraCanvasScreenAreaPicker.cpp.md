@@ -1,6 +1,7 @@
 # UltraCanvas/core/UltraCanvasScreenAreaPicker.cpp
 
-- **1.6.0** (2026-12-15) the hint centred on the pointer's monitor or under the caller's bar (SetHintCentre); the glass in a corner of the pointer's monitor
+- **1.6.1** (2026-12-31) Space with Ctrl, Alt or Super is a shortcut (the next keyboard layout), not a choice
+- **1.6.0** the hint centred on the pointer's monitor or under the caller's bar (SetHintCentre); the glass in a corner of the pointer's monitor
 - **1.5.0** a drag stays on the monitor it began on (the rectangle stops at its edges); the size label keeps to that monitor and goes over the rectangle near its bottom - it went by the whole desktop's height, under a shorter monitor's foot
 - **1.4.0** SetScreenMarks: a monitor's number drawn large in its middle
 - **1.3.1** SetCoveredArea; the glass in the very corner, giving way to what covers it

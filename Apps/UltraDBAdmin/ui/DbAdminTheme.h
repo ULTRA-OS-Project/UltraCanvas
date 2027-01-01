@@ -62,6 +62,15 @@ std::shared_ptr<UltraCanvas::UltraCanvasButton> MakeDialogButton(const std::stri
 // again when the look changes.
 void StyleButton(const std::shared_ptr<UltraCanvas::UltraCanvasButton>& button, ButtonRole role);
 
+// A text that wraps - a note, a checkbox's label (SetLabelWrap) - as tall as
+// its lines, which another language has more of, and no lower than `height`.
+inline void GrowWithText(const std::shared_ptr<UltraCanvas::UltraCanvasUIElement>& element, float height) {
+    element->size.height = UltraCanvas::CSSLayout::Dimension::Auto();
+    auto limits = element->boxConstraints.value_or(UltraCanvas::CSSLayout::BoxConstraints{});
+    limits.minHeight = UltraCanvas::CSSLayout::Dimension::Px(height);
+    element->boxConstraints = limits;
+}
+
 // A card on the ground: the panel colour, a hairline border, round corners.
 void MakeCard(const std::shared_ptr<UltraCanvas::UltraCanvasContainer>& container);
 

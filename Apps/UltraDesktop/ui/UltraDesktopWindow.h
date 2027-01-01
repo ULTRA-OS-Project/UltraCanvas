@@ -106,6 +106,7 @@ class UltraDesktopWeatherPanel;
 class UltraDesktopWidgetBoard;
 class UltraDesktopWidgetHub;
 class UltraDesktopLiveWallpaper;
+class UltraDesktopWallpaperPictures;
 class UltraDesktopWallpaper;
 struct WeatherPlace;
 struct BarPalette;
@@ -448,6 +449,9 @@ private:
     // The live Earth when it is chosen and there, else WallpaperPath, into
     // `wallpaper`; the landscape when that cannot be read.
     void LoadWallpaper(UltraDesktopWallpaper& wallpaper) const;
+    // From the timer: a wallpaper that is a picture made for the screen's size
+    // (UltraDesktopWallpaperPictures) is made again for another one.
+    void TickWallpaperPictures();
 
     // ===== LIVE DATA =====
     void OnTimer();
@@ -744,6 +748,7 @@ private:
     // and the board.
     std::unique_ptr<UltraDesktopWidgetHub> widgetHub_;
     std::unique_ptr<UltraDesktopLiveWallpaper> liveWallpaper_;
+    std::unique_ptr<UltraDesktopWallpaperPictures> wallpaperPictures_;   // a drawing or a 3D model as the wallpaper
     int widgetListener_ = 0;
     std::shared_ptr<UltraDesktopWeatherPanel> weatherPanel_;
     std::shared_ptr<UltraDesktopWidgetBoard> widgetBoard_;
@@ -829,6 +834,10 @@ private:
         std::shared_ptr<UltraCanvas::UltraCanvasContainer> root;
         std::shared_ptr<UltraCanvas::UltraCanvasContainer> workArea;
         std::shared_ptr<UltraDesktopWallpaper> wallpaper;
+        // What the wallpaper was last laid out at (logical pixels, and the
+        // device pixels to each): the size of a picture made for it.
+        UltraCanvas::Size2Di wallpaperSize;
+        float wallpaperScale = 1.0f;
         std::shared_ptr<UltraCanvas::UltraCanvasToolbar> running;
         std::shared_ptr<UltraCanvas::UltraCanvasToolbar> organiser;
         std::shared_ptr<UltraCanvas::UltraCanvasToolbar> info;

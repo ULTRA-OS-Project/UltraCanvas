@@ -309,10 +309,11 @@ MakeHeading(const std::string& id, const std::string& text) {
     return MakeLine(id, text, 26, kSizeHeading + 1.0f, TextPrimary, UltraCanvas::FontWeight::Bold);
 }
 
-// A hint under a heading, in the secondary grey, wrapping over two lines.
+// A hint under a heading, wrapping over two lines, in the secondary grey - or
+// in the colour the caller gives (a warning's).
 inline std::shared_ptr<UltraCanvas::UltraCanvasLabel>
-MakeHint(const std::string& id, const std::string& text, float height = 30) {
-    auto label = MakeLine(id, text, height, kSizeBody, TextSecondary);
+MakeHint(const std::string& id, const std::string& text, float height = 30, Tone color = TextSecondary) {
+    auto label = MakeLine(id, text, height, kSizeBody, color);
     label->SetWrap(UltraCanvas::TextWrap::WrapWord);
     label->SetAlignment(UltraCanvas::TextAlignment::Left, UltraCanvas::VerticalAlignment::Top);
     return label;

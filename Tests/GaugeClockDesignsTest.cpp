@@ -3,7 +3,8 @@
 // (UltraCanvasGaugeClockDesigns.h): their ids and names, the time in figures
 // with 12 and with 24 hours, and every design drawn offscreen at a time that
 // stands still - something is there, the seconds only when they are wanted,
-// and nothing outside the box. The element's own setters are drawn too.
+// and nothing outside the box; the segments' figures light and sharp at a
+// taskbar's 44 pixels. The element's own setters are drawn too.
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasGaugeClockDesigns.h"
@@ -13,6 +14,8 @@
 
 #include <cairo/cairo.h>
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <iostream>
 #include <memory>
@@ -94,8 +97,8 @@ void TestList() {
         GaugeClockDesign read = design == GaugeClockDesign::Classic ? GaugeClockDesign::Rings : GaugeClockDesign::Classic;
         back = back && GetGaugeClockDesignById(id, read) && read == design;
     }
-    Check(ids.size() == 11 && names.size() == 11 && !ids.count("") && !names.count(""),
-          "eleven designs, each with an id and a name of its own");
+    Check(ids.size() == 12 && names.size() == 12 && !ids.count("") && !names.count(""),
+          "twelve designs, each with an id and a name of its own");
     Check(back, "an id gives its design back");
     GaugeClockDesign untouched = GaugeClockDesign::Pilot;
     Check(!GetGaugeClockDesignById("sundial", untouched) && untouched == GaugeClockDesign::Pilot,
@@ -141,6 +144,49 @@ void TestDrawing() {
         const bool counts = Draw(design, 200, At(22, 50, 12), false) !=
                             Draw(design, 200, At(22, 50, 12), false, GaugeClockHours::Twelve);
         Check(counts == HasGaugeClockFigures(design), id + ": 12 or 24 hours make a difference only to figures");
+    }
+}
+
+// How bright a pixel is to the eye, 0 to 1 (WCAG's relative luminance).
+double Luminance(uint32_t pixel) {
+    const auto part = [pixel](int shift) {
+        const double c = ((pixel >> shift) & 0xFF) / 255.0;
+        return c <= 0.03928 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * part(16) + 0.7152 * part(8) + 0.0722 * part(0);
+}
+
+void TestTaskbarSize() {
+    std::cout << "The segments on a taskbar, 44 pixels wide\n";
+    for (const GaugeClockDesign design : {GaugeClockDesign::SevenSegments, GaugeClockDesign::Lcd}) {
+        const std::string id = GetGaugeClockDesignId(design);
+        for (const bool seconds : {true, false}) {
+            const std::vector<uint32_t> pixels = Draw(design, 44, At(4, 26, 3), seconds);
+            // The display's middle rows, inside its edge: its ground is the
+            // darkest there on a clock radio, the lightest on an LCD.
+            const auto at = [&pixels](int x, int y) { return Luminance(pixels[static_cast<size_t>(y * kSide + x)]); };
+            const bool light = design == GaugeClockDesign::Lcd;
+            double ground = light ? 0 : 1;
+            for (int y = kSide / 2 - 5; y < kSide / 2 + 5; ++y) {
+                for (int x = kSide / 2 - 19; x < kSide / 2 + 19; ++x) {
+                    ground = light ? std::max(ground, at(x, y)) : std::min(ground, at(x, y));
+                }
+            }
+            int clear = 0, blurred = 0;
+            for (int y = kSide / 2 - 5; y < kSide / 2 + 5; ++y) {
+                for (int x = kSide / 2 - 19; x < kSide / 2 + 19; ++x) {
+                    const double here = at(x, y);
+                    const double contrast = (std::max(here, ground) + 0.05) / (std::min(here, ground) + 0.05);
+                    if (contrast >= 7) ++clear;
+                    else if (contrast >= 1.5) ++blurred;
+                }
+            }
+            Check(clear >= 80 && blurred == 0, id + (seconds ? " with" : " without") + " seconds: " + std::to_string(clear) +
+                                                   " pixels with a contrast of 7 and more, " + std::to_string(blurred) + " blurred");
+        }
+        Check(Draw(design, 44, At(9, 5, 0), false, GaugeClockHours::Twelve) !=
+                      Draw(design, 44, At(21, 5, 0), false, GaugeClockHours::Twelve),
+              id + ": morning and evening differ with 12 hours");
     }
 }
 
@@ -191,6 +237,7 @@ int main() {
     TestList();
     TestFigures();
     TestDrawing();
+    TestTaskbarSize();
     TestElement();
     std::cout << (g_failures ? "FAILED: " + std::to_string(g_failures) : std::string("All tests passed")) << "\n";
     return g_failures ? 1 : 0;

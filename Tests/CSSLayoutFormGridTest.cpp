@@ -18,6 +18,11 @@
 // since the engine stretches nothing by default - and a control with a set
 // width keeps it.
 //
+// And: a form in a dialog's column is asked for its height at "at most this
+// wide" before it is given its width. It has to count a wrapping note at the
+// lines it will have there; counted as one line, the form came out short and
+// its last field was cut off or lay under the buttons.
+//
 // Author: UltraCanvas Framework
 
 #include "CSSLayout/CSSLayout.h"
@@ -77,6 +82,29 @@ struct TextStub : Element {
 static std::shared_ptr<TextStub> Text(float width, float height = 20.0f) {
     return std::make_shared<TextStub>(width, height);
 }
+
+// Text that wraps, as a label with WrapWord: `length` is what it would take on
+// one line, and it needs as many 20 px lines as the width it gets asks for.
+struct WrappingStub : Element {
+    float length = 0.0f;
+
+    explicit WrappingStub(float unwrapped) : length(unwrapped) {}
+
+    void ComputeIntrinsicSizes(const LayoutContext&) override {
+        intrinsic.valid = true;
+        intrinsic.maxContentWidth = length;
+        intrinsic.minContentWidth = 40.0f;
+        intrinsic.maxContentHeight = 20.0f;
+        intrinsic.minContentHeight = 20.0f;
+    }
+
+    Size2Df MeasureOwnContent(std::optional<float> definiteContentWidth, const LayoutContext&) override {
+        const float w = definiteContentWidth.value_or(length);
+        return { std::min(w, length), 20.0f * std::ceil(length / std::max(1.0f, w)) };
+    }
+};
+
+static std::shared_ptr<WrappingStub> Note(float length) { return std::make_shared<WrappingStub>(length); }
 
 // Lays a grid out at an exact width, the way a dialog's flex column does.
 static void LayOut(const std::shared_ptr<Element>& grid, float width) {
@@ -322,6 +350,84 @@ int main() {
         if (row->finalBounds.height < kControlHeight - 0.01f) someRowWasSqueezed = true;
     CheckTrue(someRowWasSqueezed,
               "a flex row per field is squeezed below the control inside it");
+
+    // ----- a note of several lines, in a form in a dialog's column -----
+    // The column asks the form for its height before it gives it its width.
+    // Rows: field 32, note over both columns 1200 / 500 = 3 lines, field 32,
+    // caption beside a note of its own 1200 / (500 - 60 - 10) = 3 lines,
+    // field 32, with 8 px between them.
+    auto noteDialog = std::make_shared<Element>();
+    noteDialog->layout.SetFlexColumn().SetFlexGap(10.0f).SetFlexAlignItems(AlignItems::Stretch);
+    auto noteForm = FormGrid(8.0f, kColumnGap);
+    noteForm->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    auto addField = [&]() {
+        noteForm->AddChild(Text(60.0f));
+        auto field = Box(0.0f, kControlHeight);
+        noteForm->AddChild(field);
+        return field;
+    };
+    addField();
+    auto wideNote = Note(1200.0f);
+    SpanBothColumns(wideNote);
+    noteForm->AddChild(wideNote);
+    auto afterNote = addField();
+    noteForm->AddChild(Text(60.0f));
+    auto besideNote = Note(1200.0f);
+    noteForm->AddChild(besideNote);
+    auto lastField = addField();
+    noteDialog->AddChild(noteForm);
+    auto noteButtons = Box(0.0f, 36.0f);
+    noteButtons->layoutItem.SetFlexShrink(0);
+    noteDialog->AddChild(noteButtons);
+    LayOutBox(noteDialog, kGridWidth, 600.0f);
+
+    CheckNear(wideNote->finalBounds.height, 60.0f, "the note over both columns has its three lines");
+    CheckNear(afterNote->finalBounds.y, 32.0f + 8.0f + 60.0f + 8.0f, "the field after it stands below them");
+    CheckNear(besideNote->finalBounds.height, 60.0f, "a note in the control column has its three lines");
+    CheckNear(noteForm->finalBounds.height, 3 * 32.0f + 2 * 60.0f + 4 * 8.0f, "the form is as tall as its rows");
+    CheckTrue(lastField->finalBounds.y + lastField->finalBounds.height <= noteForm->finalBounds.height + 0.01f,
+              "its last field is in it");
+    CheckNear(noteButtons->finalBounds.y, noteForm->finalBounds.height + 10.0f, "and the buttons stand under it");
+
+    // The same in a plain block of the column, as a section of a dialog is.
+    auto sectionDialog = std::make_shared<Element>();
+    sectionDialog->layout.SetFlexColumn().SetFlexAlignItems(AlignItems::Stretch);
+    auto section = std::make_shared<Element>();
+    section->layoutItem.SetFlexShrink(0);
+    auto sectionForm = FormGrid(8.0f, kColumnGap);
+    auto sectionNote = Note(1200.0f);
+    SpanBothColumns(sectionNote);
+    sectionForm->AddChild(sectionNote);
+    section->AddChild(sectionForm);
+    sectionDialog->AddChild(section);
+    LayOutBox(sectionDialog, kGridWidth, 600.0f);
+    CheckNear(section->finalBounds.height, 60.0f, "a section is as tall as the form's wrapped note");
+
+    // ----- cards in equal columns -----
+    // 300 long in a third of 500 less the gaps, 160: two lines.
+    auto cardsColumn = std::make_shared<Element>();
+    cardsColumn->layout.SetFlexColumn().SetFlexAlignItems(AlignItems::Stretch);
+    auto cards = std::make_shared<Element>();
+    cards->layout.SetGrid();
+    GridTrackSize share;
+    share.kind = GridTrackSizeKind::Fr;
+    share.value = Dimension::Fr(1);
+    cards->layout.SetGridColumns({share, share, share});
+    cards->layout.SetGridGap(8.0f, 10.0f);
+    cards->layout.SetGridJustifyItems(JustifyItems::Stretch);
+    cards->layoutItem.SetFlexShrink(0);
+    for (int i = 0; i < 6; ++i) cards->AddChild(Note(300.0f));
+    cardsColumn->AddChild(cards);
+    LayOutBox(cardsColumn, kGridWidth, 600.0f);
+    CheckNear(cards->finalBounds.height, 2 * 40.0f + 8.0f, "cards in equal columns count the lines at a column's width");
+
+    // ----- with no width at all, nothing is wrapped -----
+    auto freeForm = FormGrid(8.0f, kColumnGap);
+    auto freeNote = Note(1200.0f);
+    SpanBothColumns(freeNote);
+    freeForm->AddChild(freeNote);
+    freeForm->Measure({ { ConstraintMode::Unbounded, INFINITY }, { ConstraintMode::Unbounded, INFINITY } }, LayoutContext{});
+    CheckNear(freeForm->measured.measuredHeight, 20.0f, "a form asked with no width at all takes the note as one line");
 
     std::printf(g_failures == 0 ? "=== PASSED ===\n" : "=== FAILED ===\n");
     return g_failures == 0 ? 0 : 1;

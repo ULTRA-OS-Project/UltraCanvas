@@ -133,6 +133,10 @@ public:
         std::function<UltraIMHistoryState()> historyState;
         std::function<void(UltraIMHistoryScope scope, std::function<void(const std::string& error)> done)>
             requestHistory;
+        // A device that asks this one for the earlier chats, later than at
+        // linking, waits for the owner's word (historyState().asks): given.
+        std::function<void(const std::string& deviceId, bool allow, std::function<void(const std::string& error)> done)>
+            answerHistoryAsk;
         // A device taken out: removed on the main device, this (linked)
         // device signed out, another one logged out at the relay - asked for,
         // and done once the owner confirmed by e-mail - or let back in.

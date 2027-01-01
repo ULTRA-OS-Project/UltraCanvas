@@ -2183,7 +2183,9 @@ bool UltraCanvasMindMap::HandleKeyDown(const UCEvent& event) {
             break;
 
         case UCKeys::Space:
-            if (!primarySelection.empty()) {
+            // With a modifier it is somebody's shortcut (Super+Space is the
+            // next keyboard layout).
+            if (!event.ctrl && !event.alt && !event.meta && !primarySelection.empty()) {
                 ToggleCollapsed(primarySelection);
                 return true;
             }

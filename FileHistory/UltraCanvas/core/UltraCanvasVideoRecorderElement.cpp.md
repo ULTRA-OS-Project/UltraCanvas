@@ -1,6 +1,8 @@
 # UltraCanvas/core/UltraCanvasVideoRecorderElement.cpp
 
-- **0.3.1** (2026-12-29) an element destroyed with its camera open closes it while it is still whole
+- **0.3.3** (2026-12-31) the element's callbacks come on the UI thread, whichever thread the camera reports on
+- **0.3.2** the camera selector and its list in the person's language ("Default camera", "No camera found"), the selector wider on a wide bar
+- **0.3.1** an element destroyed with its camera open closes it while it is still whole
 - **0.3.0** two fingers on the preview zoom the camera (HandlePinch)
 - **0.2.0** the preview can fill the element (previewFit) with rounded corners; "Starting camera…" and "Camera off" in the person's language, centred; no bar with nothing in it
 - **0.1.5** the camera list opens anchored to the camera selector: above it when there is no room below (a recorder at the foot of a window), never over it.

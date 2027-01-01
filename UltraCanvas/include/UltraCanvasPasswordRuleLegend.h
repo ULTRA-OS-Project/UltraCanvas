@@ -7,6 +7,7 @@
 #include "UltraCanvasUIElement.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasTheme.h"
 #include <string>
 #include <vector>
 #include <memory>
@@ -55,6 +56,14 @@ namespace UltraCanvas {
         std::string metIcon = "✓";          // Checkmark
         std::string unmetIcon = "✗";        // Cross
         std::string bulletIcon = "•";       // Bullet point
+
+        // The theme's roles: ink for the text, danger for an unmet rule; the
+        // green of a met rule stays unless the theme names its own
+        // ("password-rule.met", and "password-rule.unmet" for the other).
+        // Style, icons, spacing and animation are the base's.
+        static PasswordRuleLegendConfig FromTheme(const UltraCanvasTheme& theme, const PasswordRuleLegendConfig& base);
+        static PasswordRuleLegendConfig FromTheme(const UltraCanvasTheme& theme) { return FromTheme(theme, PasswordRuleLegendConfig()); }
+        static PasswordRuleLegendConfig FromTheme() { return FromTheme(UltraCanvasTheme::Current()); }
     };
 
 // ===== PASSWORD RULE LEGEND COMPONENT =====
@@ -87,7 +96,12 @@ namespace UltraCanvas {
         virtual ~UltraCanvasPasswordRuleLegend() = default;
 
         // ===== CONFIGURATION =====
+        // A config that chooses a text or an unmet colour of its own stops
+        // the legend following the theme; one that sets only the style, the
+        // icons or the sizes (its colours the defaults, or the ones in use)
+        // keeps it following, in the theme's colours.
         void SetConfig(const PasswordRuleLegendConfig& newConfig);
+        void ApplyTheme(const UltraCanvasTheme& theme) override { SetConfig(PasswordRuleLegendConfig::FromTheme(theme, config)); }
 
         PasswordRuleLegendConfig GetConfig() const { return config; }
 

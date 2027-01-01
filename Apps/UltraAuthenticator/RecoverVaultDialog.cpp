@@ -22,128 +22,79 @@ void Wipe(std::string& s) {
     s.clear();
 }
 
-std::shared_ptr<UltraCanvasLabel> Caption(UltraCanvasModalDialog& dialog, const std::string& id, long x, long y, long w,
-                                          long h, const std::string& text) {
-    auto label = std::make_shared<UltraCanvasLabel>(id, x, y, w, h, text);
-    label->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    label->SetTextColor(Theme::kTextSecondary);
-    label->SetWrap(TextWrap::WrapWord);
-    dialog.AddChild(label);
-    return label;
-}
-
 } // namespace
 
 void RecoverVaultDialog::CreateRecoverVaultDialog() {
-    DialogConfig cfg;
-    cfg.title      = Tr("Forgot the master password");
-    cfg.width      = kDialogWidth;
-    cfg.height     = kDialogHeight;
-    cfg.message    = "";
-    cfg.buttons    = DialogButtons::NoButtons;
-    cfg.position   = DialogPosition::CenterParent;
-    cfg.resizable  = false;
-    cfg.dialogType = DialogType::Custom;
-    autoSizeHeight = false;
-    CreateDialog(cfg);
-
-    const long margin = Theme::kMargin;
-    const long width  = kDialogWidth - 2 * margin;
-    long y = margin;
+    CreateForm(Tr("Forgot the master password"), kDialogWidth);
     info_ = store_.LockedRecoveryInfo();
 
-    auto title = std::make_shared<UltraCanvasLabel>("rv-title", margin, y, width, 24, Tr("Recover the vault"));
-    title->SetFont(Theme::kUiFont, Theme::kSizeTitle, FontWeight::Bold);
-    title->SetTextColor(Theme::kTextPrimary);
-    AddChild(title);
-    y += 32;
+    AddChild(Form::Title("rv-title", Tr("Recover the vault")));
 
-    auto closeBtn = std::make_shared<UltraCanvasButton>("rv-close", kDialogWidth - margin - 100, kDialogHeight - 54, 100, 32);
-    closeBtn->SetText(Tr("Cancel"));
+    auto buttons = Form::Buttons("rv-buttons");
+    auto closeBtn = Form::Button("rv-close", Tr("Cancel"));
     Theme::StyleSecondary(closeBtn);
     closeBtn->onClick = [this]() { CloseDialog(DialogResult::Cancel); };
-    AddChild(closeBtn);
 
     if (!info_.enabled) {
-        Caption(*this, "rv-off", margin, y, width, 90,
-                Tr("Recovery was not turned on for this vault. Without its master password it cannot be opened - by you or by "
-                   "anyone else. If you have a backup file, its own passphrase opens it in a new vault."));
+        AddChild(Form::Caption("rv-off",
+                               Tr("Recovery was not turned on for this vault. Without its master password it cannot be opened - by you or by "
+                                  "anyone else. If you have a backup file, its own passphrase opens it in a new vault.")));
+        buttons->AddChild(closeBtn);
+        AddChild(buttons);
         return;
     }
 
+    std::string codeCaption = Tr("Type the recovery code you wrote down when you turned recovery on:");
     // ----- a code from the account -----
 #ifdef ULTRAAUTHENTICATOR_HAVE_ACCOUNT
     if (!info_.escrowId.empty()) {
-        Caption(*this, "rv-account-intro", margin, y, width, 36,
-                Tr("Your recovery key is kept with your UltraAccount. Choose where the code goes:"));
-        y += 40;
+        AddChild(Form::Caption("rv-account-intro",
+                               Tr("Your recovery key is kept with your UltraAccount. Choose where the code goes:")));
         const auto keyInfo = UltraAccount::Client(info_.serviceUrl).GetRecoveryKeyInfo(info_.escrowId);
         if (!keyInfo) {
-            Caption(*this, "rv-account-error", margin, y, width, 36, UltraAccount::Describe(keyInfo.error));
-            y += 40;
+            AddChild(Form::Caption("rv-account-error", UltraAccount::Describe(keyInfo.error)));
         } else {
-            long x = margin;
+            auto channels = Form::Row("rv-channels", 12);
             for (const UltraAccount::Channel& channel : keyInfo.Value().channels) {
-                auto button = std::make_shared<UltraCanvasButton>("rv-send-" + channel.channel, x, y, (width - 12) / 2, 32);
-                button->SetText(channel.channel == "sms" ? TrF("Text {0}", channel.to) : TrF("Mail {0}", channel.to));
+                auto button = Form::Button("rv-send-" + channel.channel,
+                                           channel.channel == "sms" ? TrF("Text {0}", channel.to) : TrF("Mail {0}", channel.to),
+                                           (kDialogWidth - 2 * Theme::kMargin - 12) / 2);
                 Theme::StyleSecondary(button);
                 const std::string name = channel.channel;
                 button->onClick = [this, name]() { SendCode(name); };
-                AddChild(button);
-                x += (width - 12) / 2 + 12;
+                channels->AddChild(button);
             }
-            y += 40;
+            AddChild(channels);
         }
-        Caption(*this, "rv-code-lbl", margin, y, width, 18, Tr("The code you received"));
-        y += 20;
-        codeInput_ = CreateTextInput("rv-code", margin, y, 180, 28);
-        Theme::StyleInput(codeInput_);
-        AddChild(codeInput_);
-        y += 40;
-        Caption(*this, "rv-or", margin, y, width, 18, Tr("Or the recovery code you wrote down:"));
-        y += 20;
-    } else
-#endif
-    {
-        Caption(*this, "rv-code-intro", margin, y, width, 36, Tr("Type the recovery code you wrote down when you turned recovery on:"));
-        y += 40;
+        codeInput_ = Form::Input("rv-code");
+        AddChild(Form::Field("rv-code", Tr("The code you received"), codeInput_));
+        codeCaption = Tr("Or the recovery code you wrote down:");
     }
-    recoveryCodeInput_ = CreateTextInput("rv-recovery-code", margin, y, width, 28);
+#endif
+    recoveryCodeInput_ = Form::Input("rv-recovery-code");
     recoveryCodeInput_->SetPlaceholder("ABCD-EFGH-…");
-    Theme::StyleInput(recoveryCodeInput_);
-    AddChild(recoveryCodeInput_);
-    y += 44;
+    AddChild(Form::Field("rv-recovery-code", codeCaption, recoveryCodeInput_));
 
-    Caption(*this, "rv-new-lbl", margin, y, width, 18, Tr("New master password"));
-    y += 20;
-    newPassword_ = CreatePasswordInput("rv-new", margin, y, width, 28);
-    Theme::StyleInput(newPassword_);
-    AddChild(newPassword_);
-    y += 36;
-    Caption(*this, "rv-confirm-lbl", margin, y, width, 18, Tr("New master password again"));
-    y += 20;
-    confirmPassword_ = CreatePasswordInput("rv-confirm", margin, y, width, 28);
-    Theme::StyleInput(confirmPassword_);
-    AddChild(confirmPassword_);
-    y += 40;
+    newPassword_ = Form::PasswordInput("rv-new");
+    AddChild(Form::Field("rv-new", Tr("New master password"), newPassword_));
+    confirmPassword_ = Form::PasswordInput("rv-confirm");
+    AddChild(Form::Field("rv-confirm", Tr("New master password again"), confirmPassword_));
 
-    errorLabel_ = std::make_shared<UltraCanvasLabel>("rv-error", margin, y, width, 50, "");
-    errorLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    errorLabel_->SetTextColor(Theme::kDanger);
-    errorLabel_->SetWrap(TextWrap::WrapWord);
+    errorLabel_ = Form::ErrorLine("rv-error");
     AddChild(errorLabel_);
 
-    auto recoverBtn = std::make_shared<UltraCanvasButton>("rv-go", kDialogWidth - margin - 230, kDialogHeight - 54, 120, 32);
-    recoverBtn->SetText(Tr("Recover"));
+    auto recoverBtn = Form::Button("rv-go", Tr("Recover"), 120);
     Theme::StylePrimary(recoverBtn);
     recoverBtn->onClick = [this]() { Recover(); };
-    AddChild(recoverBtn);
+    buttons->AddChild(recoverBtn);
+    buttons->AddChild(closeBtn);
+    AddChild(buttons);
 }
 
 void RecoverVaultDialog::SetError(const std::string& text, bool isError) {
     if (!errorLabel_) return;
     errorLabel_->SetText(text);
-    errorLabel_->SetTextColor(isError ? Theme::kDanger : Theme::kTextSecondary);
+    Theme::SetInk(errorLabel_, isError ? Theme::Danger : Theme::TextSecondary);
 }
 
 void RecoverVaultDialog::SendCode(const std::string& channel) {
@@ -171,7 +122,7 @@ void RecoverVaultDialog::Recover() {
     if (next != confirm) {
         Wipe(next);
         Wipe(confirm);
-        SetError(Tr("The two new passwords differ."));
+        SetError(Tr("The two passwords do not match."));
         return;
     }
     Wipe(confirm);

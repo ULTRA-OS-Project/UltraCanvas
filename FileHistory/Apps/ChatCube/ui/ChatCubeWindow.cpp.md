@@ -1,6 +1,7 @@
 # Apps/ChatCube/ui/ChatCubeWindow.cpp
 
-- **0.3.87** (2026-12-31) an ID whose e-mail address is not confirmed cannot chat yet: said over the chats, with Send again and Edit profile (UpdateBanner, WhyNoChat); the notice about an ID that is not here comes first
+- **0.3.88** (2026-12-31) a device that asks this one for the earlier chats later than at linking: the owner is asked here first (ShowHistoryAsks, AskAboutHistory), and the device that asked says that it waits
+- **0.3.87** an ID whose e-mail address is not confirmed cannot chat yet: said over the chats, with Send again and Edit profile (UpdateBanner, WhyNoChat); the notice about an ID that is not here comes first
 - **0.3.86** a recovery by phone number, which takes about a day, goes on with its window closed: the notice above the chats says when the ID arrives, and Cancel the recovery is a button of its own
 - **0.3.85** recovering the ID and linking this device in a window of their own beside the chats, with Cancel at every step (OpenIdWindow, LeaveSignInForm); a device without an ID shows the other messengers' chats (ShowChatsWithoutId); the call bar's buttons as icons where their words do not fit, Hang up last (FitCallBar)
 - **0.3.84** an ID back by the link texted to its phone number: the recovery form takes the number, says when the ID is handed over and asks again after a restart (ResumeRecovery); every device of the ID asks its owner whether to stop such a recovery (OnProfileChanged)

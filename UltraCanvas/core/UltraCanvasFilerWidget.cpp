@@ -1172,15 +1172,14 @@ namespace UltraCanvas {
         // folder of photos) and keeps that promise unbroken.
         std::shared_ptr<UCPixmap> RenderVectorDrawingPixmap(const std::string& path,
                                                             int w, int h, float scale) {
-            static std::mutex renderMutex;
-            std::lock_guard<std::mutex> lock(renderMutex);
+            const auto lock = LockVectorDrawing();
             if (auto pm = RenderVectorPreviewPixmap(path, w, h, scale)) return pm;
             // Formats no reader turns into a document, but a registered
             // graphics plugin can draw: the CorelDRAW files libcdr parses,
             // and anything else a plugin claims. The plugin's own element is
             // rendered into an offscreen context by UltraCanvasVectorRaster
-            // and handed back as pixels, which is why this shares the mutex
-            // above rather than getting one of its own.
+            // and handed back as pixels, which is why this is under the lock
+            // above, too.
             if (!IsVectorGraphicsPath(path)) return nullptr;
             VectorRasterOptions options;
             options.width = DeviceEdge(w, scale);

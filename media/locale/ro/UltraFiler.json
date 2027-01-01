@@ -774,7 +774,6 @@
   "Work": "Lucru",
   "xdg-email was not found - install xdg-utils (or a desktop environment) to share files by e-mail.": "xdg-email nu a fost găsit - instalați xdg-utils (sau un mediu desktop) pentru a partaja fișiere prin e-mail.",
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Modul lung Zstandard: potriviri pe 128 MB (zstd --long=27)",
-  "{0} (default)": "{0} (implicit)",
   "{0} (files only)": "{0} (doar fișierele)",
   "{0} (UltraCloud code {1})": "{0} (cod UltraCloud {1})",
   "{0} - asked again once the transfer under way ends": "{0} - se cere din nou după încheierea transferului în curs",

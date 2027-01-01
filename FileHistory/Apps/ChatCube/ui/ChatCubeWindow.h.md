@@ -1,6 +1,7 @@
 # Apps/ChatCube/ui/ChatCubeWindow.h
 
-- **0.3.80** (2026-12-30) RecoveryWaits, WaitingRecoveryText, ShowWaitingRecovery, WatchRecovery, CancelRecovery: a recovery by phone number goes on with its window closed
+- **0.3.81** (2026-12-30) ShowHistoryAsks, AskAboutHistory: a device that asks for the earlier chats later than at linking
+- **0.3.80** RecoveryWaits, WaitingRecoveryText, ShowWaitingRecovery, WatchRecovery, CancelRecovery: a recovery by phone number goes on with its window closed
 - **0.3.79** idWindow_, OpenIdWindow, LeaveSignInForm, ShowChatsWithoutId; FitCallBar
 - **0.3.78** ResumeRecovery, PollRecoveryEvery: a recovery by the phone number waits a day; recoveryWarned_
 - **0.3.77** WatchCallDevices, callWarning_: a headset unplugged during a call is said under the call bar

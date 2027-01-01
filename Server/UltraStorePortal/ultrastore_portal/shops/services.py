@@ -2,9 +2,6 @@
 sellers in one payment, what follows a paid order (stock, counts, the
 delivery), reviews and quote requests, publishing a product - which the
 operator looks at first (publish, decide).
-
-Version: 0.3.0 - a new product waits for the operator (publish, decide, the switch)
-Version: 0.2.0 - a new product waits for the operator (publish, decide, waiting), and the switch for it
 """
 
 from __future__ import annotations

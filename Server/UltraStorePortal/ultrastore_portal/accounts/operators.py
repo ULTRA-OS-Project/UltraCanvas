@@ -13,8 +13,6 @@ Only an operator's account signs in this way - a confirmed address,
 `is_staff`. Everybody else signs in to a service through the account's
 OpenID Connect provider (identity/provider.py), where no application sees a
 password.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

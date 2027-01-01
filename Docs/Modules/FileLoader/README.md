@@ -8,6 +8,7 @@
   - [Generic File Loading](#generic-file-loading)
   - [Typed Object Loaders](#typed-object-loaders)
   - [Pictures Read Upright](#pictures-read-upright)
+  - [Any File as a Picture for a Place](#any-file-as-a-picture-for-a-place)
   - [Text From Any File](#text-from-any-file)
   - [Editable Vector Documents](#editable-vector-documents)
   - [Save Settings](#save-settings)
@@ -174,6 +175,112 @@ nothing. A picture opened for sequential access is passed as
 `OrientDecodedImage(image, true)`: a turn reads it out of order, so it is
 decoded into memory first.
 
+### Any File as a Picture for a Place
+
+Many places in a program show one picture the person chose: the desktop's
+background, a slide's backdrop, a card, a cover, a chat's wallpaper. Such a
+place takes **every file that can be looked at** - every bitmap format, a
+layered image, a drawing (SVG, DXF, DWG, CorelDRAW, Xara, Illustrator, EPS,
+EMF/WMF, ODG, a PDF's first page) and a 3D model (STL, OBJ, STEP, 3DS,
+COLLADA, ...) - because FileLoader converts it to what the place needs: pixels,
+in exactly its size. It is two calls, the types for the Open dialog and the
+picture:
+
+<!-- doc-check: std::shared_ptr<UltraCanvasImageElement> background; void ShowError(const std::string& message); -->
+```cpp
+FileDialogOptions open;
+open.SetTitle("Choose a wallpaper").SetParentWindow(window.get());
+UltraCanvasFileLoader::AddPictureLoadTypes(open);          // pictures, drawings, 3D models: all, then each kind
+UltraCanvasFileLoader::OpenFileDialog(open, [=](DialogResult r, const std::string& path) {
+    if (r != DialogResult::OK) return;
+    FilePictureRequest place;
+    place.width = window->GetWidth();                      // logical pixels
+    place.height = window->GetHeight();
+    place.scale = window->GetDeviceScale();                // device pixels to each, on a HiDPI screen
+    place.fit = ImageFitMode::Cover;                       // fill it, the edges cut off
+    place.background = Colors::White;                      // paper under a drawing
+    std::string error;
+    if (auto picture = UltraCanvasFileLoader::LoadPicture(path, place, error)) background->LoadFromPixmap(picture);
+    else ShowError(error);
+});
+```
+
+| File | How it becomes the picture |
+|---|---|
+| Bitmap | decoded and scaled in one step, upright by its EXIF orientation; an animation is its first frame |
+| Layered image (`.ucd`, `.ucraster`) | flattened, then scaled |
+| Drawing, PDF page | *drawn* at the size - never enlarged from a preview, so a small logo is sharp on a 4K screen |
+| 3D model | rendered at the size with smooth edges, seen whole, filling four fifths of it, in its middle - also in an upright one |
+
+- **`fit`** - `Cover` and `Fill` give exactly the size asked for, cropped evenly
+  or stretched; `Contain` the whole picture, as large as fits. A side left 0
+  follows the picture's shape, both 0 give its own size.
+- **`background`** goes under what the file leaves open. A drawing is mostly
+  made for paper, a model stands before a backdrop: ask `GetPictureCategory(path)`
+  which one it is. Without a background the picture stays see-through there.
+- **It takes time** for a model of a million triangles or a drawing of many
+  thousand paths. `LoadPicture` is thread-safe: call it on a worker thread and
+  hand the pixmap to the UI thread. What was drawn or rendered is kept in the
+  thumbnail cache on disk, so the next start has it at once, until the file
+  changes.
+- **The plugins decide** which drawings and 3D models are read, as everywhere
+  in FileLoader. An application links them all with one line -
+  `target_link_libraries(MyApp PRIVATE ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)` -
+  and without them has SVG, STL and what libvips draws.
+- `CanLoadPicture(path)` says whether a file is one at all (a dropped file),
+  and `GetPictureLoadExtensions()` is the whole list.
+
+A place for a picture never offers a list of formats of its own, and not
+`AddLoadTypes(opts, "Pictures", {MediaFormatCategory::Bitmap})` either: that is
+for a program that *edits* bitmaps, and leaves the drawings and the 3D models
+out. UltraDesktop's *Change wallpaper...* and UOS-Settings' *Appearance >
+Wallpaper* work this way (`UltraDesktopWallpaperPictures`): the desktop loads a
+photo into its image element, which scales it to the screen itself and plays an
+animation, and has everything else made for each screen's own size.
+
+#### A Picture File for a Receiver of a Few Types
+
+A picture that leaves the program as a *file* - put in a mail, on a website, in
+a post, sent to an AI model - has a receiver that shows a few types only. The
+dialog offers every type all the same, and `LoadPictureAs` gives the bytes in
+one the receiver takes:
+
+<!-- doc-check: UltraCanvasRichTextEdit* edit; std::string path; void ShowError(const std::string& message); -->
+```cpp
+FilePictureFormats mail;
+mail.types = {"png", "jpg", "gif"};                        // what every mail program shows
+FilePictureFile picture;
+std::string error;
+if (UltraCanvasFileLoader::LoadPictureAs(path, mail, picture, error))
+    edit->InsertInlineImageFromMemory(picture.name, picture.mimeType, picture.bytes);
+else
+    ShowError(error);
+```
+
+- **A file of a type in `types` goes through byte for byte** (`converted` is
+  false): nothing is encoded twice, and an animated GIF still moves. What a
+  file is, its bytes say, not its name - a HEIC called `photo.jpg` is converted.
+- **Anything else is made PNG or JPEG**: PNG where that is small or something
+  is transparent, JPEG for a photo; WebP where only that is taken. `name` has
+  the new extension: `plan.dxf` becomes `plan.png`.
+- `maxSide` (4096) limits a converted bitmap's longer side; `drawnSide` (1600)
+  is the longer side a drawing or a 3D model is drawn at, on `paper` (white: a
+  dark window behind black lines would hide them). `maxBytes` makes the picture
+  smaller until it fits what a service allows.
+- It is thread-safe and takes as long as `LoadPicture`: call it on a worker
+  thread. `LoadInBackground(load, loaded)` does that - `load` on the worker,
+  then `loaded` on the UI thread, where the window may be gone by then: hold a
+  `weak_ptr` and look at it first.
+
+UltraMail's *Insert picture*, UltraPress' media library, UltraSocial's *Add
+image...*, UltraAI's chat and ULTRA OS News Admin's *Add a picture...* are these
+two calls, each with its own `types`. *Insert picture* of a document, a
+spreadsheet or a presentation (UltraTexter, UltraOffice) is
+`AddPictureLoadTypes` and `LoadOfficePictureInBackground`
+(`UltraCanvasOfficeClipboard.h`), which knows the types the office formats
+carry; `UltraCanvasProfilePicture` hands what is no bitmap to `LoadPictureAs`
+before its crop dialog.
+
 ### Text From Any File
 
 `ExtractText(path)` gives the words in a file as plain text a person can
@@ -337,7 +444,9 @@ the model is in points), and `CanSaveImage(extensionOrPath)` says whether
 this build writes a bitmap type. A picture's Save offers
 `AddImageSaveTypes(opts)` - every bitmap type this build writes, PNG first -
 and its Open `AddLoadTypes(opts, "Pictures", {MediaFormatCategory::Bitmap})`
-(see *A Dialog's File Types* below), as UltraPaint and the media viewer do. Windows icons and QOI are read and written
+(see *A Dialog's File Types* below), as UltraPaint and the media viewer do; a
+place that only *shows* a picture takes more (*Any File as a Picture for a
+Place* above). Windows icons and QOI are read and written
 by the framework's own libvips plugins, and GIF is written on every build:
 where libvips has no GIF writer of its own (cgif - not in the MSYS2 package or
 the macOS libraries), the framework's encoder takes the save. An AVIF or HEIC type is offered to
@@ -561,6 +670,11 @@ UltraCanvasFileLoader::SaveFileDialog(saveLetter, [document = letter](DialogResu
 `AddTextDocumentLoadTypes(opts)` is the Open side: one "Documents" filter,
 then each type under its name.
 
+`AddPictureLoadTypes(opts)` is for a place that shows a picture, a desktop's
+background for one: everything `LoadPicture` makes one of - bitmaps, layered
+images, drawings and 3D models - in one filter, then each kind by itself
+(*Any File as a Picture for a Place* above).
+
 An office suite has its own pair: `AddOfficeDocumentLoadTypes(opts)` (every
 document, spreadsheet and presentation type, then one filter per kind) and,
 per kind, `AddTextDocumentSaveTypes`, `AddSpreadsheetSaveTypes` and
@@ -701,6 +815,7 @@ layers as text, read and written by `UCRasterDocument`.
 
 ### For Applications
 - **Consistent Behaviour** - The same open/save flow across every format
+- **Any File as a Picture** - A background or a card takes photos, drawings and 3D models alike, converted to its exact size
 - **Accurate File Dialogs** - Populate filters from the real supported-format lists, never advertising formats the build can't handle
 - **Future-Proof** - Register a plugin and its formats appear everywhere automatically
 - **Portable** - One code path on Windows, Linux, and macOS

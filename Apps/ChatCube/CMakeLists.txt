@@ -149,6 +149,11 @@ else()
     message(STATUS "  ChatCube: UltraCloud not built (no files larger than 64 MB)")
 endif()
 target_link_libraries(ChatCube PRIVATE ${ULTRACANVAS_LIBRARY} UltraIM UltraRTC UltraNet)
+# The profile picture may be any drawing or 3D model a format plugin reads. A
+# phone, where the picture is a photo, is spared their size.
+if(TARGET UltraCanvasAllFormats AND NOT ANDROID AND NOT IOS)
+    target_link_libraries(ChatCube PRIVATE ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)
+endif()
 # A new message's notification on the desktop goes on the UltraMessage bus,
 # which hands it to the desktop's notification service (ChatCubeAlerts.h);
 # without it the chime and the taskbar still tell.

@@ -1,6 +1,7 @@
 # UltraCanvas/core/UltraCanvasFilerWidget.cpp
 
-- **1.80.0** (2026-12-30) the scrollbars are UltraCanvasScrollbarPainter's (LayoutScrollbars), the files end six pixels before the bar whatever its width
+- **1.80.1** (2026-12-31) a drawing's thumbnail takes the shared turn (LockVectorDrawing)
+- **1.80.0** the scrollbars are UltraCanvasScrollbarPainter's (LayoutScrollbars), the files end six pixels before the bar whatever its width
 - **1.79.0** a thumbnail or text page of a file iCloud has not put on the device downloads it first on the thumbnail worker, up to SetPreviewDownloadLimit (iOS)
 - **1.78.0** a file iCloud has not put on the device is fetched before Open with another application (FetchEntriesThen) and on the worker before a copy, paste, drop or move - inside a folder too, its stand-in copied as the file (iOS); a folder's entries are read before they are copied
 - **1.77.0** SelectPaths

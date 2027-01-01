@@ -1,6 +1,7 @@
 # Apps/UltraOffice/UltraOfficeDocumentHost.cpp
 
-- **0.15.0** (2026-12-23) the Chart panel's Chart data: the selected chart's figures in a small sheet, as on a slide (ShowChartDataDialog); a double-click on a chart and its menu open it too
+- **0.16.0** (2026-12-31) Insert > Picture takes drawings and 3D models too, read on a worker thread
+- **0.15.0** the Chart panel's Chart data: the selected chart's figures in a small sheet, as on a slide (ShowChartDataDialog); a double-click on a chart and its menu open it too
 - **0.14.0** Review: Check spelling and its dictionary, both remembered; a menu at a right-click with the corrections of a misspelled word, the clipboard and Spelling
 - **0.13.0** the Table panel's and the Layout tab's Borders: the framework's table box (UltraCanvasTableFormatBox) - designs, header row, the lines of the cells, rows, columns or the table, their style, width and colour, the cells' background; an inserted table is a grid of thin lines of its own; lists with letters and roman numerals beside bullets and numbers
 - **0.12.0** Insert's Table opens a grid under its button (UltraCanvasTableSizePicker): the pointer lights the rows and columns, a click inserts a table of that size with a header row

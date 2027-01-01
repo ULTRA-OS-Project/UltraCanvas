@@ -1,15 +1,19 @@
 # Apps/UltraAuthenticator/CMakeLists.txt
 # UltraAuthenticator — TOTP/HOTP codes for ULTRA OS.
 #
-# Two targets:
+# Three targets:
 #   UltraAuthenticatorCore  static lib: the encrypted vault (the OTP engine and
 #                           the otpauth:// parser are UltraCrypt's,
 #                           include/UltraCrypt/UltraOtp.h), the account layer and the default vault
 #                           location. Depends only on
-#                           UltraCrypt, so the whole security-relevant surface
-#                           builds and tests without the UI stack — which is why
-#                           the test suites in Tests/ can run headless in CI.
-#   UltraAuthenticator      the GUI, built only when the framework is available.
+#                           UltraCrypt and UltraLocalisation (its messages), so
+#                           the whole security-relevant surface builds and tests
+#                           without the UI stack — which is why the test suites
+#                           in Tests/ can run headless in CI.
+#   UltraAuthenticatorUi    static lib: the window and its dialogs, apart from
+#                           main.cpp so that Tests/UltraAuthenticatorWindowTest
+#                           can open them. Only with the framework.
+#   UltraAuthenticator      the program.
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT TARGET UltraCrypt)
@@ -44,7 +48,7 @@ target_compile_features(UltraAuthenticatorCore PUBLIC cxx_std_20)
 target_include_directories(UltraAuthenticatorCore PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_SOURCE_DIR}/UltraCanvas/include)
-target_link_libraries(UltraAuthenticatorCore PUBLIC UltraCrypt)
+target_link_libraries(UltraAuthenticatorCore PUBLIC UltraCrypt UltraLocalisation)
 
 # ===========================================================================
 # GUI
@@ -54,8 +58,7 @@ if(NOT ULTRACANVAS_LIBRARY)
     return()
 endif()
 
-add_executable(UltraAuthenticator
-    main.cpp
+add_library(UltraAuthenticatorUi STATIC
     AuthenticatorWindow.cpp
     AddAccountDialog.cpp
     EditAccountDialog.cpp
@@ -69,28 +72,32 @@ add_executable(UltraAuthenticator
     RecoveryDialog.cpp
     RecoverVaultDialog.cpp
 )
-# One copy per user (UltraCanvasSingleInstance.h).
-ultracanvas_single_instance(UltraAuthenticator)
-
-# --version reports the release recorded in Docs/UltraAuthenticator/CHANGELOG.md.
-target_compile_definitions(UltraAuthenticator PRIVATE
-    ULTRAAUTHENTICATOR_VERSION="${ULTRAAUTHENTICATOR_VERSION}")
-
-target_include_directories(UltraAuthenticator PRIVATE
+target_include_directories(UltraAuthenticatorUi PUBLIC
     ${ULTRACANVAS_INCLUDE_DIRS}
     ${CMAKE_CURRENT_SOURCE_DIR})
-
-target_link_libraries(UltraAuthenticator PRIVATE
+target_link_libraries(UltraAuthenticatorUi PUBLIC
     UltraAuthenticatorCore
     ${ULTRACANVAS_LIBRARY})
-
+target_compile_features(UltraAuthenticatorUi PUBLIC cxx_std_20)
+# The window title and --version report the release recorded in
+# Docs/UltraAuthenticator/CHANGELOG.md.
+target_compile_definitions(UltraAuthenticatorUi PUBLIC
+    ULTRAAUTHENTICATOR_VERSION="${ULTRAAUTHENTICATOR_VERSION}")
 # Recovery keeps its key with the person's UltraAccount when the account's
 # client is built (Apps/UltraAccount); without it, recovery is the printed
 # recovery code alone.
 if(TARGET UltraAccountCore)
-    target_link_libraries(UltraAuthenticator PRIVATE UltraAccountCore)
-    target_compile_definitions(UltraAuthenticator PRIVATE ULTRAAUTHENTICATOR_HAVE_ACCOUNT=1)
+    target_link_libraries(UltraAuthenticatorUi PUBLIC UltraAccountCore)
+    target_compile_definitions(UltraAuthenticatorUi PRIVATE ULTRAAUTHENTICATOR_HAVE_ACCOUNT=1)
 endif()
+
+add_executable(UltraAuthenticator main.cpp)
+# One copy per user (UltraCanvasSingleInstance.h).
+ultracanvas_single_instance(UltraAuthenticator)
+
+target_link_libraries(UltraAuthenticator PRIVATE
+    UltraAuthenticatorUi
+    ${ULTRACANVAS_LIBRARY})
 
 if(TARGET fmt::fmt)
     target_link_libraries(UltraAuthenticator PRIVATE fmt::fmt)

@@ -1,6 +1,7 @@
 # UltraCanvas/core/UltraCanvasMediaViewer.cpp
 
-- **1.46.1** (2026-12-28) the picture adjustments' sliders are reached by Tab; after a drag Left / Right still browse
+- **1.46.2** (2026-12-31) Space scrolls an HTML page; Space with Ctrl, Alt or Super is a shortcut (the next keyboard layout), not the slideshow or the next slide
+- **1.46.1** the picture adjustments' sliders are reached by Tab; after a drag Left / Right still browse
 - **1.46.0** the Details panel's text and the note view keep their dark colours under a light theme (they followed it and turned into a white page inside the dark frame); the picture takes a wheel event's measured travel (OnWheelTravel), on Wayland and the web too
 - **1.45.2** the phone's menu offers "Fit to screen" only where it changes something (IsZoomedToFit)
 - **1.45.1** the phone layout's texts in the theme's sizes (PhoneText), a third smaller than before

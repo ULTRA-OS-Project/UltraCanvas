@@ -1,6 +1,8 @@
 # Tests/UltraCanvasThemeTest.cpp
 
-- **1.24.0** (2026-11-11) the coloured button presets' disabled state under Light and Dark
+- **1.26.0** (2026-12-29) the strength meter's text inside the element: under the bar, beside it, or left out
+- **1.25.0** the password checklist and strength meter: readable on the panel in every preset, following by default
+- **1.24.0** the coloured button presets' disabled state under Light and Dark
 - **1.23.0** UltraCanvasThemeFollow: a colour set by hand is set again on a theme change, per element and slot
 - **1.22.0** a dropdown's, a spinner's and a checkbox's size set by hand (SetFontSize) through ApplyTheme
 - **1.21.0** Accented and the presets that wore the fixed blue follow the accent; the plain tree checked under Light and Dark

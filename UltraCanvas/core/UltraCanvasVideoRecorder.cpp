@@ -6,6 +6,7 @@
 #include "../libspecific/Video/IVideoBackend.h"
 #include <atomic>
 #include <mutex>
+#include <utility>
 #include <algorithm>
 #include <cmath>
 
@@ -36,6 +37,9 @@ struct UltraCanvasVideoRecorder::Impl {
     std::atomic<VideoRecordingState> state{VideoRecordingState::Idle};
     mutable std::mutex errorMutex;
     std::string lastError;                  // under errorMutex
+    // While Open runs, what the backend reports is kept for it to say.
+    bool opening = false;                   // under errorMutex
+    std::string openingError;               // under errorMutex
 
     mutable std::mutex frameMutex;
     UCVideoFramePtr previewFrame;
@@ -48,6 +52,29 @@ struct UltraCanvasVideoRecorder::Impl {
     void SetState(VideoRecordingState s) {
         if (state.exchange(s) == s) return;
         if (owner->onRecordingStateChanged) owner->onRecordingStateChanged(s);
+    }
+
+    // An error from the session, on whichever thread it comes.
+    void SessionFailed(const std::string& msg) {
+        {
+            std::lock_guard<std::mutex> lk(errorMutex);
+            if (opening) {
+                openingError = msg;
+                return;
+            }
+        }
+        Fail(msg);
+    }
+    void BeginOpening() {
+        std::lock_guard<std::mutex> lk(errorMutex);
+        opening = true;
+        openingError.clear();
+    }
+    // What was reported meanwhile; from here on errors go out as they come.
+    std::string EndOpening() {
+        std::lock_guard<std::mutex> lk(errorMutex);
+        opening = false;
+        return std::exchange(openingError, {});
     }
 
     std::string LastError() const {
@@ -94,15 +121,19 @@ struct UltraCanvasVideoRecorder::Impl {
             SetState(VideoRecordingState::Stopped);
             if (owner->onSaved) owner->onSaved(config.outputPath);
         };
-        s->onError = [this](const std::string& msg) { Fail(msg); };
+        s->onError = [this](const std::string& msg) { SessionFailed(msg); };
 
+        BeginOpening();
         if (!session->Open()) {
-            const std::string reason = LastError();
+            const std::string reason = EndOpening();
             Fail(reason.empty() ? "Camera open failed" : reason);
             return false;
         }
         SetState(VideoRecordingState::Ready);
-        return true;
+        // It opened and failed at once, as a camera does that another program uses
+        const std::string reason = EndOpening();
+        if (!reason.empty()) Fail(reason);
+        return session != nullptr;   // the one told of it may have closed it
     }
 
     void Close() {

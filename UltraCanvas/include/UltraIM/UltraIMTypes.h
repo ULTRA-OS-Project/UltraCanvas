@@ -556,6 +556,17 @@ struct UltraIMDeviceSafety {
 //   Nothing     none (UltraIM_RequestHistory: called off)
 enum class UltraIMHistoryScope { Nothing, Recent, Everything };
 
+// A device of the account that asks this one for the messages from before it
+// was linked, and is not given them unasked - that happens only on the main
+// device, for a device it linked a moment ago. The owner answers here
+// (UltraIM_AnswerHistoryAsk): a linked device that came into the wrong hands
+// cannot fetch what was written before it had a part in it.
+struct UltraIMHistoryAsk {
+    std::string deviceId;
+    int64_t     sinceMs = 0;    // how far back it asks (0: everything)
+    int64_t     askedMs = 0;    // since when it asks here
+};
+
 // Where that stands (UltraIM_GetHistoryState; a HistoryChange event says
 // that it changed).
 struct UltraIMHistoryState {
@@ -574,6 +585,16 @@ struct UltraIMHistoryState {
     int                 chatsTotal = 0;     // 0 until the other device has said which chats it has
     int                 chatsDone = 0;
     int                 messages = 0;       // messages brought so far
+    // The device that was asked (`approvalDeviceId`) gives nothing until
+    // the owner allows it there - it asks, on its screen; this device asks
+    // it again now and then. `refused`: the owner said no there, and
+    // nothing more is asked for until UltraIM_RequestHistory is called again.
+    bool                awaitsApproval = false;
+    bool                refused = false;
+    std::string         approvalDeviceId;
+    // On a device that has the messages: who asks for them and waits for
+    // the owner's word here (UltraIM_AnswerHistoryAsk).
+    std::vector<UltraIMHistoryAsk> asks;
 };
 
 // Linking a device to the account: begun on the new device

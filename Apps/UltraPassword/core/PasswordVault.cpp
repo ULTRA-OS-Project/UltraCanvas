@@ -23,63 +23,66 @@
 #include <cstring>
 #include <functional>
 
+using UltraCanvas::Tr;
+using UltraCanvas::TrC;
 using UltraCanvas::UltraLocalisation;
 
 namespace UltraPassword {
 
 // ===== SIGN-IN METHODS =====
-namespace {
-
-const std::vector<SignInMethodInfo>& MethodTable() {
-    static const std::vector<SignInMethodInfo> table = {
-        {SignInMethod::Password, "Password only", "Password",
-         "Only a password protects this account. Anyone who phishes, guesses or "
-         "finds it in a breach is in - turn on two-factor sign-in or a passkey "
-         "if the site offers one.",
-         SecurityLevel::Weak, true},
-        {SignInMethod::PasswordAuthenticatorApp, "Password + authenticator app", "2FA app",
-         "A password plus a six-digit code from an authenticator app (TOTP). "
-         "A leaked password alone is not enough, but a fake login page can still "
-         "ask for the code.",
-         SecurityLevel::Good, true},
-        {SignInMethod::PasswordSms, "Password + SMS code", "2FA SMS",
-         "A password plus a code sent by text message or call. Better than a "
-         "password alone, but SIM swapping and phishing can intercept the code.",
-         SecurityLevel::Fair, true},
-        {SignInMethod::PasswordHardwareKey, "Password + security key", "Security key",
-         "A password plus a FIDO2 / U2F hardware key. The key checks the site's "
-         "address, so a phishing page cannot use it.",
-         SecurityLevel::VeryStrong, true},
-        {SignInMethod::Passkey, "Passkey", "Passkey",
-         "A passkey (WebAuthn): no shared secret leaves your device, and it only "
-         "works on the real site, so it cannot be phished or reused.",
-         SecurityLevel::VeryStrong, false},
-        {SignInMethod::PasskeyPasswordFallback, "Passkey + password fallback", "Passkey + pw",
-         "A passkey, but the site still accepts the password too - the account is "
-         "only as strong as that password. Remove it at the site if you can.",
-         SecurityLevel::Strong, true},
-        {SignInMethod::SingleSignOn, "Single sign-on", "SSO",
-         "Signs in through another account (Google, Apple, Microsoft, ...). "
-         "This account is exactly as safe as that one.",
-         SecurityLevel::Good, false},
-        {SignInMethod::EmailLink, "E-mail link or code", "E-mail link",
-         "No password: the site e-mails a link or code each time. Whoever can "
-         "read your mailbox can sign in.",
-         SecurityLevel::Fair, false},
-        {SignInMethod::PasswordEmailCode, "Password + e-mail code", "2FA e-mail",
-         "A password plus a code sent by e-mail. Stops a leaked password alone, "
-         "but not someone who also controls your mailbox.",
-         SecurityLevel::Fair, true},
-    };
-    return table;
-}
-
-} // namespace
-
-const SignInMethodInfo& GetSignInMethodInfo(SignInMethod method) {
-    for (const auto& info : MethodTable())
-        if (info.method == method) return info;
-    return MethodTable().front();
+// Made on every call, so its texts are in the language of the moment: a table
+// kept from the first call would keep the language of the first call too.
+SignInMethodInfo GetSignInMethodInfo(SignInMethod method) {
+    switch (method) {
+        case SignInMethod::Password: break;
+        case SignInMethod::PasswordAuthenticatorApp:
+            return {method, Tr("Password + authenticator app"), Tr("2FA app"),
+                    Tr("A password plus a six-digit code from an authenticator app (TOTP). "
+                       "A leaked password alone is not enough, but a fake login page can still "
+                       "ask for the code."),
+                    SecurityLevel::Good, true};
+        case SignInMethod::PasswordSms:
+            return {method, Tr("Password + SMS code"), Tr("2FA SMS"),
+                    Tr("A password plus a code sent by text message or call. Better than a "
+                       "password alone, but SIM swapping and phishing can intercept the code."),
+                    SecurityLevel::Fair, true};
+        case SignInMethod::PasswordHardwareKey:
+            return {method, Tr("Password + security key"), Tr("Security key"),
+                    Tr("A password plus a FIDO2 / U2F hardware key. The key checks the site's "
+                       "address, so a phishing page cannot use it."),
+                    SecurityLevel::VeryStrong, true};
+        case SignInMethod::Passkey:
+            return {method, Tr("Passkey"), Tr("Passkey"),
+                    Tr("A passkey (WebAuthn): no shared secret leaves your device, and it only "
+                       "works on the real site, so it cannot be phished or reused."),
+                    SecurityLevel::VeryStrong, false};
+        case SignInMethod::PasskeyPasswordFallback:
+            return {method, Tr("Passkey + password fallback"), Tr("Passkey + password"),
+                    Tr("A passkey, but the site still accepts the password too - the account is "
+                       "only as strong as that password. Remove it at the site if you can."),
+                    SecurityLevel::Strong, true};
+        case SignInMethod::SingleSignOn:
+            return {method, Tr("Single sign-on"), "SSO",
+                    Tr("Signs in through another account (Google, Apple, Microsoft, ...). "
+                       "This account is exactly as safe as that one."),
+                    SecurityLevel::Good, false};
+        case SignInMethod::EmailLink:
+            return {method, Tr("E-mail link or code"), Tr("E-mail link"),
+                    Tr("No password: the site e-mails a link or code each time. Whoever can "
+                       "read your mailbox can sign in."),
+                    SecurityLevel::Fair, false};
+        case SignInMethod::PasswordEmailCode:
+            return {method, Tr("Password + e-mail code"), Tr("2FA e-mail"),
+                    Tr("A password plus a code sent by e-mail. Stops a leaked password alone, "
+                       "but not someone who also controls your mailbox."),
+                    SecurityLevel::Fair, true};
+    }
+    // Password, and a method this build does not know.
+    return {SignInMethod::Password, Tr("Password only"), Tr("Password"),
+            Tr("Only a password protects this account. Anyone who phishes, guesses or "
+               "finds it in a breach is in - turn on two-factor sign-in or a passkey "
+               "if the site offers one."),
+            SecurityLevel::Weak, true};
 }
 
 const std::vector<SignInMethod>& AllSignInMethods() {
@@ -98,15 +101,16 @@ const std::vector<SignInMethod>& AllSignInMethods() {
     return order;
 }
 
-const char* SecurityLevelName(SecurityLevel level) {
+std::string SecurityLevelName(SecurityLevel level) {
+    // The words the strength meter uses, so the two agree.
     switch (level) {
-        case SecurityLevel::Weak:       return "Weak";
-        case SecurityLevel::Fair:       return "Fair";
-        case SecurityLevel::Good:       return "Good";
-        case SecurityLevel::Strong:     return "Strong";
-        case SecurityLevel::VeryStrong: return "Very strong";
+        case SecurityLevel::Weak:       return TrC("password strength", "Weak");
+        case SecurityLevel::Fair:       return TrC("password strength", "Fair");
+        case SecurityLevel::Good:       return TrC("password strength", "Good");
+        case SecurityLevel::Strong:     return TrC("password strength", "Strong");
+        case SecurityLevel::VeryStrong: return TrC("password strength", "Very Strong");
     }
-    return "Unknown";
+    return {};
 }
 
 // ===== HELPERS =====

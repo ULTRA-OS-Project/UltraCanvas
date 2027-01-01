@@ -110,48 +110,58 @@ namespace UltraCanvas {
             return layout;
         }
 
-        // The widths of the spans measured on one thread, and the context
-        // they are measured with: fonts are a thread's own. A box is asked
-        // for all the time - every text of a drawing at every redraw, to see
-        // whether it is in view - so each width is kept: until the fonts
-        // change, or they take more room than a very large drawing's.
+        // What the spans measured on one thread take (TextRunExtent), and the
+        // context they are measured with: fonts are a thread's own. A box is
+        // asked for all the time - every text of a drawing at every redraw,
+        // to see whether it is in view - so each answer is kept: until the
+        // fonts change, or they take more room than a very large drawing's.
         //
-        // Every text is measured at one size and its width scaled: letters
+        // Every text is measured at one size and the answer scaled: letters
         // that stand where the font puts them grow in step with their size.
         // The font engine takes some milliseconds and keeps some 25 KB for
         // each size it meets, so a drawing with ten thousand sizes would take
         // half a minute to read.
-        class TextRunWidths {
+        class TextRunExtents {
         public:
-            ~TextRunWidths() { Gone() = true; }
+            ~TextRunExtents() { Gone() = true; }
 
             // The thread's own; null while the thread ends.
-            static TextRunWidths *OfThread() {
+            static TextRunExtents *OfThread() {
                 if (Gone()) return nullptr;
-                static thread_local TextRunWidths widths;
-                return &widths;
+                static thread_local TextRunExtents extents;
+                return &extents;
             }
 
-            double WidthOf(const std::string &text, const VectorTextStyle &style) {
+            bool Measure(const std::string &words, const VectorTextStyle &style, TextRunExtent &extent) {
+                // An empty line is as tall as one with a space in it.
+                static const std::string space(1, ' ');
+                const std::string &text = words.empty() ? space : words;
                 const unsigned long fonts = GetFontSetGeneration();
                 if (fonts != generation) {
                     generation = fonts;
                     known.clear();
+                    lines.clear();
                     bytes = 0;
                     context.reset();           // its font map is the old fonts'
                 }
                 const double scale = static_cast<double>(style.FontSize) / kMeasuredAt;
                 const float spacing = style.LetterSpacing == 0 ? 0.0f : static_cast<float>(style.LetterSpacing / scale);
-                if (!(std::fabs(spacing) < kWidestSpacing)) return -1;   // nor a number, for a size next to nothing
+                if (!(std::fabs(spacing) < kWidestSpacing)) return false;   // nor a number, for a size next to nothing
+                auto scaled = [&](const TextRunExtent &e) {
+                    extent.Width = words.empty() ? 0.0 : e.Width * scale;
+                    extent.Ascent = e.Ascent * scale;
+                    extent.Descent = e.Descent * scale;
+                    return true;
+                };
 
                 const size_t key = KeyOf(text, style, spacing);
                 if (auto it = known.find(key); it != known.end()) {
-                    if (it->second.Is(text, style, spacing)) return it->second.width * scale;
+                    if (it->second.Is(text, style, spacing)) return scaled(it->second.extent);
                     Forget(it);                // another text of the same hash
                 }
 
                 if (!context) context = CreateRenderContext(Size2Di(4, 4), nullptr);
-                if (!context) return -1;
+                if (!context) return false;
                 VectorTextStyle at;
                 at.FontFamily = style.FontFamily;
                 at.FontSize = kMeasuredAt;
@@ -159,19 +169,51 @@ namespace UltraCanvas {
                 at.Slant = style.Slant;
                 at.LetterSpacing = spacing;
                 const auto layout = LayOutTextRun(*context, text, at);
-                const double width = layout ? layout->GetLayoutWidth() : -1;
-                if (!(width > 0)) return -1;   // no font to be had: the model's estimate
-                Known entry{text, at.FontFamily, at.Weight, at.Slant, spacing, width};
+                if (!layout) return false;
+                const UCLayoutExtents box = layout->GetLayoutExtents();
+                if (!(box.logical.height > 0)) return false;   // no font to be had: the model's estimate
+                // The font's line, a letter that reaches past it, and the
+                // further lines of words with a line break in them.
+                const double baseline = layout->GetBaseline();
+                TextRunExtent measured = LineOf(at);
+                measured.Width = std::max(0.0, layout->GetLayoutWidth());
+                if (layout->GetLineCount() > 1)
+                    measured.Descent = std::max(measured.Descent, box.logical.y + box.logical.height - baseline);
+                if (box.ink.height > 0) {
+                    measured.Ascent = std::max(measured.Ascent, baseline - box.ink.y);
+                    measured.Descent = std::max(measured.Descent, box.ink.y + box.ink.height - baseline);
+                }
+                Known entry{text, at.FontFamily, at.Weight, at.Slant, spacing, measured};
                 if (bytes + entry.Bytes() > kMostBytes) {
                     known.clear();
                     bytes = 0;
                 }
                 bytes += entry.Bytes();
                 known.emplace(key, std::move(entry));
-                return width * scale;
+                return scaled(measured);
             }
 
         private:
+            // The line of a font (TextRunExtent), the width left out.
+            TextRunExtent LineOf(const VectorTextStyle &style) {
+                const std::string key = style.FontFamily + '\n' + std::to_string(static_cast<int>(style.Weight)) + '\n' +
+                                        std::to_string(static_cast<int>(style.Slant));
+                if (auto it = lines.find(key); it != lines.end()) return it->second;
+                VectorTextStyle plain = style;
+                plain.LetterSpacing = 0;
+                TextRunExtent line;
+                if (const auto layout = LayOutTextRun(*context, "H", plain)) {
+                    const UCLayoutExtents box = layout->GetLayoutExtents();
+                    const double baseline = layout->GetBaseline();
+                    const double capital = box.ink.height > 0 ? baseline - box.ink.y : 0;
+                    line.Descent = std::max(0.0, box.logical.y + box.logical.height - baseline);
+                    line.Ascent = capital > 0 ? capital + line.Descent : baseline - box.logical.y;
+                }
+                if (lines.size() >= kMostLines) lines.clear();
+                return lines.emplace(key, line).first->second;
+            }
+
+            static constexpr size_t kMostLines = 2000;
             static constexpr float kMeasuredAt = 100.0f;
             static constexpr float kWidestSpacing = 1e6f;
             static constexpr size_t kMostBytes = size_t(32) << 20;   // some 200,000 short texts
@@ -182,7 +224,7 @@ namespace UltraCanvas {
                 FontWeight weight;
                 FontSlant slant;
                 float spacing;
-                double width;
+                TextRunExtent extent;
 
                 bool Is(const std::string &t, const VectorTextStyle &s, float sp) const {
                     return weight == s.Weight && slant == s.Slant && spacing == sp && text == t && family == s.FontFamily;
@@ -210,14 +252,15 @@ namespace UltraCanvas {
             }
 
             std::unique_ptr<IRenderContext> context;
+            std::unordered_map<std::string, TextRunExtent> lines;
             std::unordered_map<size_t, Known> known;
             size_t bytes = 0;                  // what `known` takes, about
             unsigned long generation = 0;
         };
 
-        double MeasureTextRun(const std::string &text, const VectorTextStyle &style) {
-            TextRunWidths *widths = TextRunWidths::OfThread();
-            return widths ? widths->WidthOf(text, style) : -1;
+        bool MeasureTextRun(const std::string &text, const VectorTextStyle &style, TextRunExtent &extent) {
+            TextRunExtents *extents = TextRunExtents::OfThread();
+            return extents && extents->Measure(text, style, extent);
         }
 
         // A program that can draw a drawing measures its texts too.

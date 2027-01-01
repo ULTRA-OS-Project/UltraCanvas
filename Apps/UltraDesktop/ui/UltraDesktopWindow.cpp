@@ -22,6 +22,7 @@
 #include "UltraDesktopBluetoothPanel.h"
 #include "UltraDesktopDevicePanel.h"
 #include "UltraDesktopLiveWallpaper.h"
+#include "UltraDesktopWallpaperPictures.h"
 #include "UltraDesktopWindowPreviews.h"
 #include "UltraDesktopWindowSwitcher.h"
 #include "UltraDesktopWeatherPanel.h"
@@ -417,6 +418,7 @@ UltraDesktopWindow::~UltraDesktopWindow() {
     widgetBoard_.reset();
     widgetWindow_.reset();
     liveWallpaper_.reset();
+    wallpaperPictures_.reset();
     if (widgetHub_ && widgetListener_) widgetHub_->RemoveListener(widgetListener_);
     widgetHub_.reset();
     volumePanel_.reset();
@@ -549,6 +551,7 @@ bool UltraDesktopWindow::Initialize(const std::string& settingsPath, const Taskb
 
     // The Earth behind the icons, for the wallpapers the bars are built around.
     liveWallpaper_ = std::make_unique<UltraDesktopLiveWallpaper>(settings_, [this]() { ShowWallpaper(); });
+    wallpaperPictures_ = std::make_unique<UltraDesktopWallpaperPictures>([this]() { ShowWallpaper(); });
 
     // The widgets' data, before the bars that show the weather.
     widgetHub_ = std::make_unique<UltraDesktopWidgetHub>(settings_);
@@ -658,7 +661,18 @@ void UltraDesktopWindow::LoadWallpaper(UltraDesktopWallpaper& wallpaper) const {
     wallpaper.SetBackgroundColor(Colors::Transparent);
     wallpaper.SetCaption({});
     const std::string path = WallpaperPath();
-    if (wallpaper.LoadFromFile(path)) return;
+    if (wallpaperPictures_ && UltraDesktopWallpaperPictures::Makes(path)) {
+        // A drawing, a 3D model, a layered image: a picture of it in this
+        // screen's size. Until it is there, what is shown stays; until the
+        // screen's size is known, TickWallpaperPictures waits for it.
+        const Size2Di& size = at_->wallpaperSize;
+        const auto made = wallpaperPictures_->Picture(path, size.width, size.height, at_->window->GetDeviceScale(),
+                                                      wallpaper.GetFitMode());
+        if (made.picture && wallpaper.LoadFromPixmap(made.picture)) return;
+        if (made.making || size.width <= 0 || size.height <= 0) return;
+    } else if (wallpaper.LoadFromFile(path)) {
+        return;
+    }
     // An AVIF this build cannot read (no libheif): the same picture as JPEG.
     const std::string twin = JpegTwin(path);
     if (!twin.empty() && wallpaper.LoadFromFile(twin)) return;
@@ -2876,7 +2890,7 @@ void UltraDesktopWindow::ChooseWallpaper() {
     options.parentWindow = at_->window.get();
     const std::string current = WallpaperPath();
     if (!current.empty()) options.initialDirectory = PathToUtf8(PathFromUtf8(current).parent_path());
-    UltraCanvasFileLoader::AddLoadTypes(options, Tr("Pictures"), {MediaFormatCategory::Bitmap});
+    UltraCanvasFileLoader::AddPictureLoadTypes(options);
     UltraCanvasFileLoader::OpenFileDialog(options, [this](DialogResult result, const std::string& path) {
         if (result != DialogResult::OK || path.empty()) return;
         SetWallpaper(path);
@@ -2894,6 +2908,22 @@ void UltraDesktopWindow::ShowWallpaper() {
     ForEachScreen([this]() {
         if (at_->wallpaper) LoadWallpaper(*at_->wallpaper);
         if (at_->window) at_->window->RequestRedraw();
+    });
+}
+
+void UltraDesktopWindow::TickWallpaperPictures() {
+    ForEachScreen([this]() {
+        if (!at_->wallpaper || !at_->window) return;
+        const Size2Di now(static_cast<int>(std::lround(at_->wallpaper->GetWidth())),
+                          static_cast<int>(std::lround(at_->wallpaper->GetHeight())));
+        const float scale = at_->window->GetDeviceScale();
+        if (now.width <= 0 || now.height <= 0 || (now == at_->wallpaperSize && scale == at_->wallpaperScale)) return;
+        at_->wallpaperSize = now;
+        at_->wallpaperScale = scale;
+        // Any other wallpaper fits itself to its new size.
+        if (!(liveWallpaper_ && liveWallpaper_->Image()) && UltraDesktopWallpaperPictures::Makes(WallpaperPath())) {
+            LoadWallpaper(*at_->wallpaper);
+        }
     });
 }
 
@@ -3906,6 +3936,7 @@ void UltraDesktopWindow::OnTimer() {
     PlaceToDoBoard();
     if (widgetHub_) widgetHub_->Tick();
     TickLiveWallpaper();
+    TickWallpaperPictures();
     if (desktopIcons_ && settings_.dropFilesOn == "desktop" && ++desktopIconTicks_ >= kDesktopIconTicks) {
         desktopIconTicks_ = 0;
         desktopIcons_->Refresh();

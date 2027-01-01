@@ -438,7 +438,12 @@ void DirectProvider::NoteSkipped(const std::string& userId, const JSONValue& lis
         if (now.empty()) skipped_.erase(userId);
         else skipped_[userId] = std::move(now);
     }
-    // The owner's own: the list they look at says who is logged out.
+    // The owner's own: the list they look at says who is logged out - and
+    // what such a device was allowed of the earlier chats is forgotten: let
+    // back in, it asks anew.
+    if (userId == identity_.userId) {
+        for (const auto& device : list.GetElements()) ForgetHistoryGrant(device.GetString());
+    }
     if (changed && userId == identity_.userId) TellDevices();
 }
 

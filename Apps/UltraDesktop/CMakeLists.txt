@@ -38,6 +38,12 @@ target_link_libraries(UltraDesktop PRIVATE UltraClipboardHistory ${ULTRACANVAS_L
 if(TARGET fmt::fmt)
     target_link_libraries(UltraDesktop PRIVATE fmt::fmt)
 endif()
+# Every format plugin of this build, registered before main() with no code
+# here: the wallpaper is any file FileLoader makes a picture of, a drawing or
+# a 3D model included (UltraCanvasFileLoader::LoadPicture).
+if(TARGET UltraCanvasAllFormats)
+    target_link_libraries(UltraDesktop PRIVATE ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)
+endif()
 find_package(Threads REQUIRED)
 target_link_libraries(UltraDesktop PRIVATE Threads::Threads)
 # One desktop per user: a second start quits, a newer build takes over

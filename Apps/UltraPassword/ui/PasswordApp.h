@@ -90,7 +90,7 @@ private:
     void ImportVaultFile(const std::string& path);
     void ImportCsvFile(const std::string& path);
     void ChangeMasterPassword();
-    void CopyToClipboard(const std::string& text, const std::string& what);
+    void CopyToClipboard(const std::string& text, bool isPassword);
     void OpenWebsite(const std::string& url);
 
     // ----- housekeeping -----

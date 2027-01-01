@@ -45,8 +45,11 @@ std::string PlatformGuide(Platform platform, const std::string& version,
             out += "2. Make sure a C++20 compiler is installed: " + Code("clang") + " 14 or newer, or " +
                    Code("gcc") + " 11 or newer.\n";
             out += "3. Get the framework, one of:\n";
-            out += "   - " + SdkLine(platform, version, architecture, "") + "\n";
-            out += "   - clone " + Link("the repository", kRepository) + " and build it with " + Code("cmake") + ".\n";
+            out += "   - " + SdkLine(platform, version, architecture,
+                                     "for Ubuntu " + std::string(kSdkUbuntuVersion) +
+                                     " and the distributions built on it") + "\n";
+            out += "   - clone " + Link("the repository", kRepository) + " and build it with " + Code("cmake") +
+                   ", on any distribution.\n";
             out += "4. Run the application from its build folder: it finds the SDK's " + Code("lib/") +
                    " by itself, with no " + Code("LD_LIBRARY_PATH") + ".\n";
             out += "5. For a standalone package, let " + Code("package-linux.sh") +

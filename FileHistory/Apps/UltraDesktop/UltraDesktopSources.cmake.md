@@ -1,5 +1,6 @@
 # Apps/UltraDesktop/UltraDesktopSources.cmake
 
+- **0.10.0** the wallpaper from a drawing or a 3D model (UltraDesktopWallpaperPictures)
 - **0.9.0** the Earth card's kept pictures, its player and their movie (UltraDesktopEarthArchive, ...Player, ...Movie)
 - **0.8.0** the countries of the news feeds and the radio card (UltraDesktopCountries, UltraDesktopRadio)
 - **0.7.0** the live wallpaper (UltraDesktopLiveWallpaper)

@@ -30,6 +30,10 @@ set_target_properties(UltraOffice PROPERTIES ENABLE_EXPORTS ON)
 
 target_include_directories(UltraOffice PRIVATE ${ULTRACANVAS_INCLUDE_DIRS} ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(UltraOffice PRIVATE ${ULTRACANVAS_LIBRARY})
+# Insert > Picture: any drawing or 3D model a format plugin reads.
+if(TARGET UltraCanvasAllFormats)
+    target_link_libraries(UltraOffice PRIVATE ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)
+endif()
 if(TARGET fmt::fmt)
     target_link_libraries(UltraOffice PRIVATE fmt::fmt)
 endif()

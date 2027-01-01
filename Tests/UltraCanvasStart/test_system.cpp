@@ -5,6 +5,9 @@
 
 #include "StartSystem.h"
 
+#include <fstream>
+#include <sstream>
+
 using namespace UltraCanvasStart;
 
 TEST(ParseOsRelease_strips_quotes_and_skips_comments) {
@@ -39,6 +42,11 @@ TEST(DetectSystem_reports_this_platform) {
     REQUIRE(!profile.architecture.empty());
 #if defined(__linux__)
     REQUIRE(profile.platform == Platform::Linux);
+    std::ifstream file("/etc/os-release");
+    std::stringstream text;
+    text << file.rdbuf();
+    auto values = ParseOsRelease(text.str());
+    if (file) REQUIRE_EQ(profile.ubuntuCodename, values["UBUNTU_CODENAME"]);
 #endif
 }
 

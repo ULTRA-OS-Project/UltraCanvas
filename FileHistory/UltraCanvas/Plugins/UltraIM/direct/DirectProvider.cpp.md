@@ -1,6 +1,7 @@
 # UltraCanvas/Plugins/UltraIM/direct/DirectProvider.cpp
 
-- **0.27.3** (2026-12-30) somebody who let the owner in while the contacts were being read stays online: the older list no longer undoes the news (PresenceNews, TakePresence)
+- **0.28.0** (2026-12-30) "history-wait": the history given later than at linking is the owner's to allow
+- **0.27.3** somebody who let the owner in while the contacts were being read stays online: the older list no longer undoes the news (PresenceNews, TakePresence)
 - **0.27.2** a file is put together once (assembleMutex_): opened as its last part came, it was written by both threads, and read while the second had just emptied it (TryAssemble); a part whose message came in the same moment by another way looks for it too (HandleChunkBody)
 - **0.27.1** a file asked for in the moment it became whole is told of too: it was here, and whoever had asked waited for good (DownloadAttachment)
 - **0.27.0** an ID whose e-mail address is not confirmed does not chat (relay 1.20): what is for others stays in the outbox until it is (Pump, PostToRelay), and the relay says at once when it was ("profile.update"); the ID's e-mail address and phone number are the relay's: a device sends what was changed on it, not all it knows (TakeRelayProfile)

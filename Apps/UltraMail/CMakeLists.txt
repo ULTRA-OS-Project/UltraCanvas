@@ -192,6 +192,12 @@ target_link_libraries(UltraMail PRIVATE UltraMailEngine ${ULTRACANVAS_LIBRARY})
 if(TARGET fmt::fmt)
     target_link_libraries(UltraMail PRIVATE fmt::fmt)
 endif()
+# Every format plugin of this build, registered before main() with no code
+# here: the picture put in a message may be a drawing or a 3D model
+# (UltraCanvasFileLoader::LoadPictureAs).
+if(TARGET UltraCanvasAllFormats)
+    target_link_libraries(UltraMail PRIVATE ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)
+endif()
 target_compile_features(UltraMail PRIVATE cxx_std_20)
 
 # UltraMail dlopens these UltraNet mailbox plug-ins at runtime (see ENABLE_EXPORTS

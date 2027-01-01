@@ -1,3 +1,145 @@
+#### 2027-01-01 *0.9.829*
+- **FileLoader: any file as a picture for a place** - `UltraCanvasFileLoader::LoadPicture(path, request, error)` makes a bitmap, a layered image, a drawing, a PDF's first page or a 3D model into pixels of exactly the size a place needs (a desktop's background, a card, a slide's backdrop), a HiDPI screen's included: a photo is scaled as it is decoded, a drawing drawn and a model rendered at that size, cropped, whole or stretched, over a background of the caller's. It runs on a worker thread and keeps what it drew in the thumbnail cache on disk.
+- `AddPictureLoadTypes(opts)` gives the Open dialog's types for such a place - all pictures, drawings and 3D models this build reads, then each kind by itself; `GetPictureCategory`, `CanLoadPicture` and `GetPictureLoadExtensions` say what a file is as a picture. The FileLoader documentation has a chapter on it: *Any File as a Picture for a Place*.
+- `RenderMeshFramed` (UltraCanvasModelRaster.h): a view of a 3D model enlarged and centred until the model as seen fills the picture, where the viewer's framing goes by the sphere around it and leaves a flat or long model small.
+- Drawings rendered on worker threads take one shared turn (`LockVectorDrawing`), whether the file manager's thumbnails or `LoadPicture` asks.
+- **Office pictures and the profile picture: any file that can be looked at** -
+  `LoadOfficePicture` reads drawings, layered images, a PDF's first page and 3D
+  models besides the bitmap types, stored as PNG, or as JPEG where the PNG would be
+  large (`UltraCanvasFileLoader::LoadPictureAs`). `IsOfficePictureFile` names them,
+  so a document and a slide take them dropped and pasted too; a PDF is still a
+  document to open. `UltraCanvasProfilePicture` offers them all and draws them for
+  its crop dialog.
+  - `LoadOfficePictureInBackground` and `UltraCanvasFileLoader::LoadInBackground`:
+    the file read on a worker thread, the picture handed over on the UI thread.
+- `LoadOfficePicture`: a camera's raw file is converted; it was kept as the TIFF it
+  starts like, which no office program shows.
+- **Clock design `Lcd`** (`GaugeClockDesign`, id `lcd`): a digital watch's dark
+  segments on a grey-green display - the twelfth design of `SetClockDesign`.
+- `SevenSegments` is readable at a taskbar's 44 pixels: a lighter red, the
+  segments on whole pixels, the unlit ones left out, PM as a dot.
+- **FileLoader: any file as a picture file its receiver shows** - `UltraCanvasFileLoader::LoadPictureAs(path, formats, picture, error)` gives a picture for a mail, a website, a post or an AI model in one of the few types it takes: a file of such a type byte for byte (an animated GIF stays one), anything else - HEIC, TIFF, a drawing, a PDF's first page, a 3D model - as PNG or JPEG, within the pixels and the bytes the receiver allows. What a file is, its bytes say, not its name.
+- **The box of a text in a vector drawing is as tall as the lines of its fonts,
+  the capitals in its middle.** `VectorText::GetBoundingBox` took a line as 1.2 of
+  the size, 1.0 of it above the baseline, in every font. The renderer now measures
+  the line with the width (`VectorStorage::TextRunMeasurer` fills a
+  `TextRunExtent`): the font's descent below the baseline, and as much above its
+  capitals. A letter that reaches past that, a capital with two accents, makes the
+  box taller, so it is not left out where only that part is in view. An empty line
+  has its height, and a program with the model and no renderer keeps the estimate.
+
+#### 2027-01-01 *0.9.828*
+- **The callbacks of `UltraCanvasVideoRecorderElement` come on the UI thread.**
+  `onError`, `onSaved` and the state changes came on the camera's own thread,
+  so an application that changed a label there, as the demo app and
+  UltraAuthenticator did, could crash when a camera failed.
+- **`UltraCanvasVideoRecorder` reports a camera that fails while it opens
+  once**, from `Open` on its caller's thread, not a second time from the
+  camera's.
+- **The camera list of `UltraCanvasVideoRecorderElement` in the person's
+  language.** "Default camera", "(default)" and "No camera found" were always
+  English. The selector is wider on a wide bar, so a longer camera name is
+  shown whole. `GetCameraLabel` returns the text by value.
+- **`Otp::Result::problem`** says what is wrong with a setup code or key
+  (`NotOtpAuth`, `MigrationUri`, `SecretNotBase32`, `SecretTooShort`), so that
+  an application can tell the person in their language; `message` stays the
+  English text for a log.
+- **A form with a note of several lines is as tall as it needs to be.** A
+  dialog asks a form for its height before it gives it its width, and the grid
+  under the form (`display: grid` with `fr` columns) counted a wrapping text as
+  one line then. The form came out too short, and its last field was cut off
+  or lay under what follows. It counts the lines at the width it will have. The
+  same holds for hints under a field, cards in equal columns and grids in HTML
+  pages.
+- **The password checklist and the strength meter were unreadable in a dark
+  look.** `UltraCanvasPasswordRuleLegend` and
+  `UltraCanvasPasswordStrengthMeter` never read the theme: dark grey text on a
+  dark panel, and a nearly white empty track. Both now follow it as every other
+  element does (`PasswordRuleLegendConfig::FromTheme`,
+  `StrengthMeterConfig::FromTheme`, `ApplyTheme`) - ink for the text, the
+  theme's red for an unmet rule, a quiet grey track; the colours of the
+  strength levels stay. A `SetConfig` that only sets the style or the sizes
+  keeps them following, one that chooses a colour stops it. The meter in
+  UltraPassword's vault and entry dialogs changes with it.
+- **DemoApp, *Text Input*: the page in a dark look.** The *Filter / Search* box
+  was white, with the typed text white on it; the text areas' frames were
+  brighter than the other fields'. They take the theme's field colours now, and
+  the *Search* button its accent.
+- **The password strength meter's text shows.** `UltraCanvasPasswordStrengthMeter`
+  drew "Weak (45%)" below its own edge in every meter lower than bar and text
+  together, so it was never seen. The text stands under the bar where there is
+  room, beside it in a low meter, and is left out where there is none
+  (`LayoutBar`); `GetContentHeight()` says how high the meter has to be for
+  the text under the bar. The round meter keeps its word inside the element
+  too. The words are translated ("Schwach", "Gut"); `GetStrengthLabel()` and
+  `onStrengthLevelChanged` keep the English ones. `SetStrength` brings the
+  word and the colour of its strength, not only the length of the bar.
+- **Super+Space, Ctrl+Space and Alt+Space no longer act on the viewer, the
+  slide show, a diagram or a drawing.** Switching the keyboard layout with
+  Super+Space started or stopped the media viewer's slideshow, turned the page
+  of a presentation, folded the selected branch of a mind map or a repository
+  tree, clicked the selected cell of a performance matrix or a matrix diagram
+  (which changes the cell where it can be edited), took the whole screen in
+  the screen area picker, and gave UltraPaint's and ArtCreator's canvas the
+  hand that moves the page. With one of the three held, Space now goes on to
+  whoever the shortcut belongs to, as it does on buttons, lists and text
+  fields; Space alone works as before.
+  - In a slide show, Shift, Ctrl, Alt or Super pressed by itself no longer
+    counts as "any key" either: it ended a running transition, brought a black
+    or white screen back to the slide, and forgot a slide number half typed.
+- **Space scrolls an HTML page in the media viewer.** It started the
+  slideshow instead, and the page (an e-mail message or a saved web page as
+  well) stayed where it was. Space goes one page on and Shift+Space one back,
+  as in a browser; while a slideshow plays, Space still pauses it. The
+  slideshow button and its menu entry no longer say "(Space)" where the key is
+  not theirs - on such a page, and on a spreadsheet, where it never was.
+- **The media viewer goes on to the next clip on the UI thread when a video
+  ends.** With Auto-replay or in a slideshow, the end of a clip was handled on
+  the decoder's own thread: the viewer changed its window from there and closed
+  the decoder that was still reporting, which can end the program or leave it
+  hanging. What `UltraCanvasVideoPlayerElement` reports (`onEnded`) comes on the
+  UI thread now, so a listener may load the next clip or destroy the player. An
+  end that is no longer about the clip that is loaded does not come.
+
+#### 2027-01-01 *0.9.827*
+- **UltraIM: `UltraIM_CancelRecovery` gives up a recovery on the computer that
+  asked for it.** A recovery by the phone number is kept on disk while it
+  waits, and only the account's own devices could stop it. Provider plug-ins
+  have to be rebuilt (ABI 30: `IUltraIMProviderPlugin::CancelRecovery`).
+- **UltraIM: a phone number confirmed only with a paid plan, and an account
+  back by a link texted to it** (plug-in interface 29, ChatCube Direct 0.21.0).
+  `UltraIM_ShowPlanPass` hands a service the pass that says the account's
+  owner pays for a plan - a provider only carries it; the profile says
+  `paidPlan` and `paidUntil`. `UltraIM_StartRecovery` takes the account's
+  confirmed phone number in place of the address
+  (`UltraIMRecoveryChallenge::byPhone`, `waitSeconds`): the service hands the
+  account over only so long after the texted link was confirmed, the provider
+  keeps such a recovery across restarts (`UltraIM_GetPendingRecovery`), and
+  every device signed in to the account is told (`ProfileChange`,
+  `UltraIMAccountProfile::recoveryWaitingUntil`) and can stop it
+  (`UltraIM_StopRecovery`). See ChatCube's changelog for why.
+- **UltraCloud: `CloudService::GetPlanPass`** (`IPlanPassProvider`). A pass,
+  signed by the storage's service, that says an account pays for a plan and
+  vouches for one subject; the ULTRA OS Cloud gives one (the portal's `POST
+  /v1/chatcube/plan-pass`). `NotInPlan` for an account that pays for nothing.
+- **ChatCube Direct 0.22.0 solves a relay's puzzle before it gets an ID**
+  (`DirectPuzzle.h`: `SolvePuzzle`, `PuzzleSolved`). A relay (1.19.0,
+  UltraShield) that was asked for many IDs from one network answers `POST
+  /v1/register` with `428 puzzle_required`; the provider finds the nonce whose
+  `SHA-256(SHA-256(challenge) || nonce)` starts with the bits asked for, on
+  its worker thread, and registers again with it - once, for at most 32 bits,
+  and not past a shutdown. No change to the plug-in interface.
+- **OAuth callback 1.0.1** (`Server/OAuthCallback`): its rate limiter counts
+  by the address the proxy appended to `X-Forwarded-For` (the last), not by
+  the first, which the caller writes and could change with every request.
+- **A window that follows its content stopped doing so on X11.** With
+  `WindowConfig::autoResizeToContent`, the window manager's late report of the
+  size before the window's own resize was taken for a person dragging it, so
+  the next, taller content was cut off - the QR code in ChatCube's sign-in
+  windows. Such reports are now told apart (`UltraCanvasWindowBase::
+  HandleResizeEvent`). A size the window manager refuses is asked for a few
+  times and then given up.
+
 #### 2026-12-31 *0.9.826*
 - **UltraCanvas Demo: the About window fits a small screen.** A phone gives
   the window its whole screen, whatever size it asked for; on one turned on

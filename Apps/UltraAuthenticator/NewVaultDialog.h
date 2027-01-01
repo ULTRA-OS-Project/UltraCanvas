@@ -26,11 +26,7 @@
 #include "BrandHeader.h"
 #include "PasswordAdvice.h"
 
-#include "UltraCanvasButton.h"
-#include "UltraCanvasLabel.h"
-#include "UltraCanvasModalDialog.h"
 #include "UltraCanvasPasswordStrengthMeter.h"
-#include "UltraCanvasTextInput.h"
 
 #include <functional>
 #include <memory>
@@ -39,7 +35,7 @@
 namespace UltraCanvas {
 namespace Authenticator {
 
-class NewVaultDialog : public UltraCanvasModalDialog {
+class NewVaultDialog : public FormDialog {
 public:
     NewVaultDialog() = default;
     ~NewVaultDialog() override = default;
@@ -69,8 +65,7 @@ private:
     bool created_  = false;
     bool quitting_ = false;
 
-    static constexpr long kDialogWidth  = 460;
-    static constexpr long kDialogHeight = 412 + kBrandHeaderHeight + kPasswordAdviceHeight;
+    static constexpr long kDialogWidth = 480;
 };
 
 } // namespace Authenticator

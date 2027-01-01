@@ -24,13 +24,10 @@
 #ifndef RECOVERYDIALOG_H
 #define RECOVERYDIALOG_H
 
+#include "FormDialog.h"
 #include "AccountStore.h"
 
-#include "UltraCanvasButton.h"
 #include "UltraCanvasCheckbox.h"
-#include "UltraCanvasLabel.h"
-#include "UltraCanvasModalDialog.h"
-#include "UltraCanvasTextInput.h"
 
 #include <functional>
 #include <memory>
@@ -39,7 +36,7 @@
 namespace UltraCanvas {
 namespace Authenticator {
 
-class RecoveryDialog : public UltraCanvasModalDialog {
+class RecoveryDialog : public FormDialog {
 public:
     explicit RecoveryDialog(AccountStore& store) : store_(store) {}
     ~RecoveryDialog() override;
@@ -61,14 +58,14 @@ private:
     std::shared_ptr<UltraCanvasLabel>     accountLabel_;
     std::shared_ptr<UltraCanvasCheckbox>  useAccount_;
     std::shared_ptr<UltraCanvasTextInput> masterInput_;
+    std::shared_ptr<UltraCanvasContainer> codeBox_;   // the two below, shown once there is a code
     std::shared_ptr<UltraCanvasLabel>     codeCaption_;
     std::shared_ptr<UltraCanvasLabel>     codeLabel_;
     std::shared_ptr<UltraCanvasLabel>     errorLabel_;
     std::shared_ptr<UltraCanvasButton>    onButton_;
     std::shared_ptr<UltraCanvasButton>    offButton_;
 
-    static constexpr long kDialogWidth  = 520;
-    static constexpr long kDialogHeight = 540;
+    static constexpr long kDialogWidth = 520;
 };
 
 } // namespace Authenticator

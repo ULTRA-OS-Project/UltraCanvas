@@ -766,7 +766,6 @@
   "Work": "कार्य",
   "xdg-email was not found - install xdg-utils (or a desktop environment) to share files by e-mail.": "xdg-email नहीं मिला - ईमेल से फ़ाइलें साझा करने के लिए xdg-utils (या कोई डेस्कटॉप वातावरण) इंस्टॉल करें।",
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Zstandard लॉन्ग मोड: 128 MB तक मिलान (zstd --long=27)",
-  "{0} (default)": "{0} (डिफ़ॉल्ट)",
   "{0} (files only)": "{0} (केवल फ़ाइलें)",
   "{0} (UltraCloud code {1})": "{0} (UltraCloud कोड {1})",
   "{0} - asked again once the transfer under way ends": "{0} - चल रहा स्थानांतरण समाप्त होने पर फिर से अनुरोध किया जाएगा",

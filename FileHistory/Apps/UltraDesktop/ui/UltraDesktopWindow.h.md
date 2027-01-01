@@ -1,5 +1,6 @@
 # Apps/UltraDesktop/ui/UltraDesktopWindow.h
 
+- **0.29.0** a drawing or a 3D model as the wallpaper (wallpaperPictures_, TickWallpaperPictures, DeskScreen::wallpaperSize)
 - **0.28.0** DeskScreen::speakerSymbol: the loudspeaker's item shows a headset while the sound goes to one
 - **0.27.0** ApplyShortcuts, RunShortcut, ShortcutText in place of a member per shortcut
 - **0.26.0** the monitor in use (usedArea_, UseScreenAt, UsePointerScreen, FollowWindow)

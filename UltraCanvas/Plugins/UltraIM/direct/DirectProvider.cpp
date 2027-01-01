@@ -2813,6 +2813,10 @@ void DirectProvider::HandleOwnBody(const Envelope& envelope, const JSONValue& bo
         HandleHistoryAnswer(envelope, body);
         return;
     }
+    if (type == "history-wait") {
+        HandleHistoryWait(envelope, body);
+        return;
+    }
     // A file of an earlier message, asked for and given (DirectOwnFiles.cpp).
     if (type == "file-request") {
         HandleFileRequest(envelope, body);
@@ -4660,6 +4664,7 @@ void DirectProvider::WorkerLoop() {
         TendSession(NowMs());
         if (HasRelaySession()) NoteOnline(NowMs(), false);
         TendHistory(NowMs());
+        TendHistoryAsks(NowMs());
         TendFiles(NowMs());
         Pump();
     }

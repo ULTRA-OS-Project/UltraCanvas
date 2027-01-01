@@ -48,8 +48,9 @@ std::shared_ptr<UltraCanvasModalDialog> MakeDialog(const std::string& title, int
 }
 
 std::shared_ptr<UltraCanvasLabel> MakeText(const std::string& id, const std::string& text, float height = 24.0f) {
-    auto label = CreateLabel(id, 0, 0, 0, height, text);
+    auto label = CreateLabel(id, 0, 0, 0, 0, text);
     label->SetWrap(TextWrap::WrapWord);
+    GrowWithText(label, height);
     label->layoutItem.SetFlexShrink(0);
     return label;
 }
@@ -296,14 +297,14 @@ void ShowRowImportDialog(UltraCanvasWindowBase* parent, const UltraDbTableSchema
         };
         options->AddChild(sheet);
     }
-    auto header = UltraCanvasCheckbox::CreateCheckbox("dbiHeader", 0, 0, 290, 24,
+    auto header = UltraCanvasCheckbox::CreateCheckbox("dbiHeader", 0, 0, 0, 24,
                                                       Tr("The first row names the columns"), form->mapping.header);
     header->layoutItem.SetFlexShrink(0);
     form->header = header.get();
     header->onChecked   = [form]() { if (!form->filling) { form->mapping.header = true; Remap(*form); } };
     header->onUnchecked = [form]() { if (!form->filling) { form->mapping.header = false; Remap(*form); } };
     options->AddChild(header);
-    auto empty = UltraCanvasCheckbox::CreateCheckbox("dbiEmpty", 0, 0, 230, 24, Tr("An empty cell is NULL"), true);
+    auto empty = UltraCanvasCheckbox::CreateCheckbox("dbiEmpty", 0, 0, 0, 24, Tr("An empty cell is NULL"), true);
     empty->layoutItem.SetFlexShrink(0);
     empty->SetTooltip(Tr("Else it is empty text."));
     form->emptyIsNull = empty.get();

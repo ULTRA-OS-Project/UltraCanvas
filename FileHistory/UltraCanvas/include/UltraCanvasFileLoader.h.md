@@ -1,6 +1,9 @@
 # UltraCanvas/include/UltraCanvasFileLoader.h
 
-- **1.30.0** (2026-12-24) a file of any kind saved as a similar type: ConvertFile, CanConvertFile, GetConversionExtensions, AddConversionSaveTypes (a document, a page, a text, a deck, a PDF, a workbook, an e-book, a 3D model, a picture, a drawing, a recording, a video); SaveSpreadsheet; CanSaveWithPassword
+- **1.33.0** (2026-12-31) LoadInBackground: a load on a worker thread, what it is for on the UI thread
+- **1.32.0** LoadPictureAs: any file as a picture *file* of a type its receiver takes - a mail, a website, a social network, a model: PNG or JPEG bytes, or the file itself
+- **1.31.0** any file as a picture for one place - a desktop's background - at exactly its size: LoadPicture (bitmaps, layered images, drawings, 3D models), AddPictureLoadTypes, GetPictureLoadExtensions, GetPictureCategory, CanLoadPicture
+- **1.30.0** a file of any kind saved as a similar type: ConvertFile, CanConvertFile, GetConversionExtensions, AddConversionSaveTypes (a document, a page, a text, a deck, a PDF, a workbook, an e-book, a 3D model, a picture, a drawing, a recording, a video); SaveSpreadsheet; CanSaveWithPassword
 - **1.29.0** SaveFileDialog asks for a picture's save settings after a dialog that has no Settings button (the platform's, the browser's); AskSaveSettings, that step alone
 - **1.28.0** FileDialogOptions::SetPicturePixels, DrawingPixels, PicturePixels: the picture itself, so the save settings show what the file will look like; GetImageExportOptions from settings that are not stored
 - **1.27.0** ListSystemRecentFiles: the files the platform itself lists as used lately, in whatever program (Windows' Recent folder, the freedesktop recent-files list, macOS' Spotlight "last used") - NotifyRecentFile's other direction

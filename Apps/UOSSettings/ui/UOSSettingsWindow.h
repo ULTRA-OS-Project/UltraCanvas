@@ -81,6 +81,7 @@
 #include "UltraCanvasListView.h"
 #include "UltraCanvasWindow.h"   // UltraCanvasWindow is a per-platform typedef
 #include "UltraDesktopPanelWork.h"     // Apps/UltraDesktop: the place search and the key, off the UI thread
+#include "UltraDesktopWallpaperPictures.h"   // Apps/UltraDesktop: a drawing or a 3D model as the wallpaper
 #include "UltraDesktopSettings.h"      // Apps/UltraDesktop: ScreenBars
 #include "UltraDesktopWidgetFeeds.h"   // Apps/UltraDesktop: WeatherPlace
 #include "UltraCanvasDesktopShell.h"   // DesktopScreenInfo, DesktopReplacement
@@ -298,6 +299,8 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> wallpaper_;
     std::shared_ptr<PictureChoice> wallpapers_;           // ULTRA OS's, and the person's own
     std::shared_ptr<PictureChoice> wallpaperFit_;
+    // The person's own one, when it is a drawing or a 3D model; made when needed.
+    std::unique_ptr<UltraDesktop::UltraDesktopWallpaperPictures> wallpaperPictures_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> liveEarth_;        // these three only with a network
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> liveEarthEvery_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> liveEarthSize_;

@@ -68,6 +68,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <set>
 #include <utility>
 
 using namespace UltraCanvas;
@@ -2226,6 +2227,23 @@ void OpenDeviceMenu(State* d, const DeviceRow& device, const UltraIMDeviceSafety
             item(Tr("Sign out of this device\xE2\x80\xA6"), [d, keeps]() { SignOutOfThisDevice(d, keeps); });
         }
     } else {
+        // It asks for the chats from before it was linked, and waits: the
+        // owner's word (the main window asked the same when it began).
+        if (d->hooks->historyState && d->hooks->answerHistoryAsk && !device.isLoggedOut) {
+            bool asks = false;
+            for (const UltraIMHistoryAsk& ask : d->hooks->historyState().asks) asks = asks || ask.deviceId == device.id;
+            if (asks) {
+                const auto answer = [d, device](bool allow) {
+                    d->hooks->answerHistoryAsk(device.id, allow, [d](const std::string& why) {
+                        if (d->closed) return;
+                        if (!why.empty()) UltraCanvasAlert::Error(why, DeviceTitle(), nullptr, d->window.get());
+                        FillDevices(d);
+                    });
+                };
+                item(Tr("Let it copy my earlier chats"), [answer]() { answer(true); });
+                item(Tr("Do not let it copy my chats"), [answer]() { answer(false); });
+            }
+        }
         if (device.isLoggedOut && safety.isMainDevice && d->hooks->letDeviceBackIn) {
             item(Tr("Let it back in"), [d, device]() { d->hooks->letDeviceBackIn(device.id, AfterDeviceAction(d)); });
         } else if (!device.isLoggedOut) {
@@ -2289,7 +2307,8 @@ void CloseLogoutSetup(State* d) {
 void ShowHistory(State* d) {
     if (!d->historyLine || !d->hooks->historyState) return;
     const UltraIMHistoryState state = d->hooks->historyState();
-    const std::string text = state.finished && !state.waiting ? std::string() : ChatCubeSettingsWindow::HistoryText(state);
+    const std::string text = state.finished && !state.waiting && !state.awaitsApproval
+                                 ? std::string() : ChatCubeSettingsWindow::HistoryText(state);
     if (d->historyLine->GetText() != text) d->historyLine->SetText(text);
     d->historyShown = !text.empty();
     PlaceDevicesPage(d);
@@ -2380,6 +2399,11 @@ void FillDevices(State* d) {
         // (Asked after the list: the list's answer says what the relay offers.)
         const UltraIMDeviceSafety safety = d->hooks->deviceSafety ? d->hooks->deviceSafety() : UltraIMDeviceSafety();
         constexpr int kManageWidth = 116;       // "Manage" is longer in other languages
+        // (The devices that ask this one for the earlier chats and wait for the owner's word.)
+        std::set<std::string> asksForChats;
+        if (d->hooks->historyState && d->hooks->answerHistoryAsk) {
+            for (const UltraIMHistoryAsk& ask : d->hooks->historyState().asks) asksForChats.insert(ask.deviceId);
+        }
         bool onMain = false;
         int n = 0;
         for (const ChatCubeSettingsWindow::Device& device : devices) {
@@ -2411,6 +2435,7 @@ void FillDevices(State* d) {
                 about += " \xC2\xB7 " + TrF("last online {0}, {1}", FormatDate(device.lastOnlineMs),
                                            FormatTime(device.lastOnlineMs));
             if (!device.isMain && device.addedMs > 0) about += " \xC2\xB7 " + TrF("linked {0}", FormatDate(device.addedMs));
+            if (asksForChats.count(device.id) != 0) about += " \xC2\xB7 " + Tr("asks for your earlier chats");
             if (device.keepsSpareKey) about += " \xC2\xB7 " + Tr("keeps the spare key");
             else if (safety.isMainDevice && !safety.spareKeyPendingId.empty() && safety.spareKeyPendingId == device.id)
                 about += " \xC2\xB7 " + Tr("a spare key is on its way");
@@ -3469,6 +3494,9 @@ std::string ChatCubeSettingsWindow::HistoryText(const UltraIMHistoryState& state
     // this device missed while it was away for long: said, so that the
     // owner can do something about it.
     if (state.waiting) return Tr("Open ChatCube on another of your devices to bring your earlier messages here.");
+    // The device that has them asks its owner first - or was told no.
+    if (state.refused) return Tr("Copying your chats to this device was not allowed on your other device.");
+    if (state.awaitsApproval) return Tr("Your other device asks whether this one may copy your chats: allow it there.");
     if (state.scope == UltraIMHistoryScope::Nothing) return std::string();
     if (state.finished)
         return state.scope == UltraIMHistoryScope::Everything

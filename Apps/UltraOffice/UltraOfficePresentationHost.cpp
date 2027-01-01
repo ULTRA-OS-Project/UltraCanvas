@@ -24,7 +24,7 @@
 #include "UltraCanvasImage.h"
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasModalDialog.h"
-#include "UltraCanvasOfficeClipboard.h"   // LoadOfficePicture
+#include "UltraCanvasOfficeClipboard.h"   // LoadOfficePictureInBackground
 #include "UltraCanvasPresentationOdp.h"
 #include "UltraCanvasPresentationPptx.h"
 #include "UltraCanvasPresentationPrint.h"
@@ -257,6 +257,7 @@ private:
     std::shared_ptr<UltraCanvasContainer> content_;
     std::shared_ptr<UltraCanvasSplitPane> split_;
     std::shared_ptr<UltraCanvasSlideEdit> edit_;
+    std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);   // a picture still loading checks it
     std::shared_ptr<NotesRichText> notes_;
     std::shared_ptr<UltraCanvasContainer> notesPane_;   // the split pane's lower pane, while shown
     bool notesShown_ = false;
@@ -1304,22 +1305,26 @@ private:
         CloseText(true);
         FileDialogOptions opts;
         opts.title = Tr("Insert picture");
-        UltraCanvasFileLoader::AddLoadTypes(opts, Tr("Pictures"), {MediaFormatCategory::Bitmap});
+        UltraCanvasFileLoader::AddPictureLoadTypes(opts);
         opts.parentWindow = window_;
         UltraCanvasWindowBase* window = window_;
-        UltraCanvasFileLoader::OpenFileDialog(opts, [this, window](DialogResult result, const std::string& path) {
-            if (result != DialogResult::OK || path.empty()) return;
-            // Any picture type this build reads, as a dropped or pasted one
-            // comes in: kept in its type where a deck carries it, stored as
-            // PNG where it does not (WebP, HEIC, AVIF ...).
-            OfficePicture picture;
-            if (!LoadOfficePicture(path, OfficePictureUse::Slide, picture)) {
-                UltraCanvasDialogManager::ShowError(Tr("The picture could not be read."), Tr("Insert picture"), nullptr, window);
-                return;
-            }
-            Editor().InsertPicture(picture.bytes, UCRichDocument::FileExtensionForMimeType(picture.mimeType),
-                                   picture.widthPx, picture.heightPx, picture.title);
-            edit_->SetFocus(true);
+        const std::weak_ptr<bool> alive = alive_;
+        UltraCanvasFileLoader::OpenFileDialog(opts, [this, window, alive](DialogResult result, const std::string& path) {
+            if (result != DialogResult::OK || path.empty() || alive.expired()) return;
+            // Any file that can be looked at as a picture, as a dropped or
+            // pasted one comes in: kept in its type where a deck carries it,
+            // made a PNG or JPEG where it does not (HEIC, DXF, STL ...).
+            LoadOfficePictureInBackground(path, OfficePictureUse::Slide, [this, window, alive](bool read, OfficePicture& picture) {
+                if (alive.expired()) return;
+                if (!read) {
+                    UltraCanvasDialogManager::ShowError(Tr("The picture could not be read."), Tr("Insert picture"), nullptr, window);
+                    return;
+                }
+                CloseText(true);
+                Editor().InsertPicture(picture.bytes, UCRichDocument::FileExtensionForMimeType(picture.mimeType),
+                                       picture.widthPx, picture.heightPx, picture.title);
+                edit_->SetFocus(true);
+            });
         });
     }
 

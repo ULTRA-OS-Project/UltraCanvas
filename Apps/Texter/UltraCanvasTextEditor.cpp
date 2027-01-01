@@ -27,6 +27,7 @@
 #include "UltraCanvasRichTextPrint.h"
 #include "IODeviceManager/UltraCanvasIODevicePrintDialog.h"
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasOfficeClipboard.h"   // LoadOfficePictureInBackground
 #include "Plugins/Documents/Word/UltraCanvasWordDocumentIO.h"
 #include "UltraCanvasClipboard.h"
 #include "UltraCanvasUtils.h"
@@ -3452,23 +3453,29 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
                     opts.title = Tr("Insert Image");
                     opts.initialDirectory = lastOpenedDirectory;
                     opts.parentWindow = GetWindow();
-                    // Every picture type this build reads (FileLoader's
-                    // list), and SVG, which the image reader draws too
-                    UltraCanvasFileLoader::AddLoadTypes(opts, Tr("Images"), {MediaFormatCategory::Bitmap});
-                    if (!opts.filters.empty()) opts.filters.back().extensions.push_back("svg");
+                    // FileLoader's list: pictures, drawings, 3D models
+                    UltraCanvasFileLoader::AddPictureLoadTypes(opts);
                     opts.AddFilter(Tr("All Files"), "*");
                     UltraCanvasFileLoader::OpenFileDialog(
                         opts,
                         [this](DialogResult result, const std::string& path) {
-                            if (result != DialogResult::OK || path.empty()) return;
                             auto* edit = GetActiveRichEdit();
+                            if (result != DialogResult::OK || path.empty() || !edit) return;
                             // The bytes are copied into the document's media
-                            // store, so the picture survives the save.
-                            if (edit && !edit->InsertImageFromFile(path)) {
-                                UltraCanvasDialogManager::ShowError(
-                                    Tr("Could not read the image file."),
-                                    Tr("Insert Image"), nullptr, this);
-                            }
+                            // store, so the picture survives the save. Into
+                            // the document it was chosen for, whichever tab
+                            // is in front once a large 3D model is drawn.
+                            LoadOfficePictureInBackground(path, OfficePictureUse::Document,
+                                [this, edit, alive = edit->weak_from_this()](bool read, OfficePicture& picture) {
+                                    if (alive.expired()) return;
+                                    if (read) {
+                                        edit->InsertImageFromMemory(picture.name, picture.mimeType, picture.bytes);
+                                    } else {
+                                        UltraCanvasDialogManager::ShowError(
+                                            Tr("Could not read the image file."),
+                                            Tr("Insert Image"), nullptr, this);
+                                    }
+                                });
                         });
                 } else if (auto doc = GetActiveDocument(); doc && doc->textArea) {
                     doc->textArea->InsertTextAroundSelection("![", "](image path)", Tr("Image title"));

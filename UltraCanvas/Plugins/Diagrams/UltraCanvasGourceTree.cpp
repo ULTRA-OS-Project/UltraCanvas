@@ -1709,7 +1709,9 @@ bool UltraCanvasGourceTree::HandleKeyDown(const UCEvent& event) {
             return true;
             
         case UCKeys::Space:
-            if (!selectedNodeIds.empty()) {
+            // With a modifier it is somebody's shortcut (Super+Space is the
+            // next keyboard layout).
+            if (!event.ctrl && !event.alt && !event.meta && !selectedNodeIds.empty()) {
                 ToggleNode(selectedNodeIds.front());
                 return true;
             }

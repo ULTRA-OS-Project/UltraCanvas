@@ -20,10 +20,6 @@ is the bearer of the team's calls from then on (the feedback service's
 a browser.
 
 Errors are {"error", "error_description"} with a 4xx status.
-
-Version: 0.3.0 - GET /v1/operators/waiting
-Version: 0.2.0 - waiting
-Version: 0.1.0
 """
 
 from __future__ import annotations

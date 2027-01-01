@@ -38,6 +38,7 @@ set(ULTRADESKTOP_UI_SOURCES
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopDesktopIcons.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopTasksWindow.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopVolumePanel.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopWallpaperPictures.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWeatherPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWidgetBoard.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopToolbarClock.cpp

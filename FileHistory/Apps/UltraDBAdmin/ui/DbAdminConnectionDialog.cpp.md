@@ -1,5 +1,6 @@
 # Apps/UltraDBAdmin/ui/DbAdminConnectionDialog.cpp
 
+- **0.7.1** a checkbox whose text is longer than the line takes a second one
 - **0.7.0** DuckDB files: their library, and whether SQL reaches other files
 - **0.6.0** the texts in the person's language (Tr / TrF / TrN)
 - **0.5.0** Microsoft SQL Server and MongoDB servers, each with its default port

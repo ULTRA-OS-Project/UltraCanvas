@@ -5,8 +5,8 @@
 #include "PasswordAdvice.h"
 #include "Theme.h"
 
-#include "UltraCanvasButton.h"
 #include "UltraCrypt/UltraCryptCore.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 namespace UltraCanvas {
 namespace Authenticator {
@@ -23,88 +23,35 @@ void WipeAndClear(std::string& s,
 } // namespace
 
 void ChangePasswordDialog::CreateChangePasswordDialog() {
-    DialogConfig cfg;
-    cfg.title      = "Change master password";
-    cfg.width      = kDialogWidth;
-    cfg.height     = kDialogHeight;
-    cfg.message    = "";
-    cfg.buttons    = DialogButtons::NoButtons;
-    cfg.position   = DialogPosition::CenterParent;
-    cfg.resizable  = false;
-    cfg.dialogType = DialogType::Custom;   // see AddAccountDialog for why
-    autoSizeHeight = false;
-    CreateDialog(cfg);
+    CreateForm(Tr("Change master password"), kDialogWidth);
 
-    const long margin     = Theme::kMargin;
-    const long fieldWidth = kDialogWidth - 2 * margin;
-    long y = margin;
+    AddChild(Form::Caption("cpw-intro",
+                           Tr("This re-encrypts the vault with a key derived from the new password. "
+                              "Copies of the old file stay readable with the old password.")));
 
-    // Height must cover the wrapped line count: a label paints all of its text
-    // regardless of the box it is given, so a 34px box for three lines spilled
-    // past the dialog's top edge.
-    auto intro = std::make_shared<UltraCanvasLabel>(
-        "cpw-intro", margin, y, fieldWidth, 54,
-        "This re-encrypts the vault with a key derived from the new password. "
-        "Copies of the old file stay readable with the old password.");
-    intro->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    intro->SetTextColor(Theme::kTextSecondary);
-    intro->SetWrap(TextWrap::WrapWord);
-    AddChild(intro);
-    y += 62;
+    currentInput_ = Form::PasswordInput("cpw-current");
+    AddChild(Form::Field("cpw-current", Tr("Current password"), currentInput_));
+    nextInput_ = Form::PasswordInput("cpw-next");
+    AddChild(Form::Field("cpw-next", Tr("New password"), nextInput_));
+    // The same safe-password checklist as the new-vault screen, under the
+    // new password only. Advice: Change never requires it.
+    AddChild(PasswordAdvice(*this, "cpw", kDialogWidth - 2 * Theme::kMargin, nextInput_.get()));
+    confirmInput_ = Form::PasswordInput("cpw-confirm");
+    AddChild(Form::Field("cpw-confirm", Tr("Confirm new password"), confirmInput_));
 
-    struct Field {
-        const char* id;
-        const char* caption;
-        std::shared_ptr<UltraCanvasTextInput>* target;
-    };
-    const Field fields[] = {
-        {"cpw-current", "Current password", &currentInput_},
-        {"cpw-next",    "New password",     &nextInput_},
-        {"cpw-confirm", "Confirm new password", &confirmInput_},
-    };
-
-    for (const Field& field : fields) {
-        auto caption = std::make_shared<UltraCanvasLabel>(
-            std::string(field.id) + "-lbl", margin, y, fieldWidth, 18,
-            field.caption);
-        caption->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-        caption->SetTextColor(Theme::kTextSecondary);
-        AddChild(caption);
-        y += 20;
-
-        *field.target = CreatePasswordInput(field.id, margin, y, fieldWidth, 28);
-        Theme::StyleInput(*field.target);
-        AddChild(*field.target);
-        y += 38;
-
-        // The same safe-password checklist as the new-vault screen, under the
-        // new password only. Advice: Change never requires it.
-        if (field.target == &nextInput_) {
-            y -= 4;
-            y = AddPasswordAdvice(*this, "cpw", margin, y, fieldWidth, nextInput_.get());
-        }
-    }
-
-    errorLabel_ = std::make_shared<UltraCanvasLabel>(
-        "cpw-error", margin, y, fieldWidth, 34, "");
-    errorLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    errorLabel_->SetTextColor(Theme::kDanger);
-    errorLabel_->SetWrap(TextWrap::WrapWord);
+    errorLabel_ = Form::ErrorLine("cpw-error");
     AddChild(errorLabel_);
 
-    auto okBtn = std::make_shared<UltraCanvasButton>(
-        "cpw-ok", kDialogWidth - margin - 210, kDialogHeight - 54, 100, 32);
-    okBtn->SetText("Change");
+    auto buttons = Form::Buttons("cpw-buttons");
+    auto okBtn = Form::Button("cpw-ok", Tr("Change"));
     Theme::StylePrimary(okBtn);
     okBtn->onClick = [this]() { Accept(); };
-    AddChild(okBtn);
-
-    auto cancelBtn = std::make_shared<UltraCanvasButton>(
-        "cpw-cancel", kDialogWidth - margin - 100, kDialogHeight - 54, 100, 32);
-    cancelBtn->SetText("Cancel");
+    buttons->AddChild(okBtn);
+    auto cancelBtn = Form::Button("cpw-cancel", Tr("Cancel"));
     Theme::StyleSecondary(cancelBtn);
     cancelBtn->onClick = [this]() { CloseDialog(DialogResult::Cancel); };
-    AddChild(cancelBtn);
+    buttons->AddChild(cancelBtn);
+    AddChild(buttons);
 }
 
 void ChangePasswordDialog::SetError(const std::string& text) {
@@ -122,11 +69,11 @@ void ChangePasswordDialog::Accept() {
     // cost the ~100 ms Argon2id verification behind onAccept.
     std::string localError;
     if (next.empty()) {
-        localError = "The new password cannot be empty.";
+        localError = Tr("Choose a new master password.");
     } else if (next != confirm) {
-        localError = "The new passwords do not match.";
+        localError = Tr("The two passwords do not match.");
     } else if (next == current) {
-        localError = "The new password is the same as the current one.";
+        localError = Tr("The new password is the same as the current one.");
     }
 
     std::string error = localError;

@@ -766,7 +766,6 @@
   "Work": "İş",
   "xdg-email was not found - install xdg-utils (or a desktop environment) to share files by e-mail.": "xdg-email bulunamadı - dosyaları e-postayla paylaşmak için xdg-utils'i (veya bir masaüstü ortamını) yükleyin.",
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Zstandard uzun modu: 128 MB boyunca eşleşmeler (zstd --long=27)",
-  "{0} (default)": "{0} (varsayılan)",
   "{0} (files only)": "{0} (yalnızca dosyalar)",
   "{0} (UltraCloud code {1})": "{0} (UltraCloud kodu {1})",
   "{0} - asked again once the transfer under way ends": "{0} - süren aktarım bitince yeniden sorulacak",

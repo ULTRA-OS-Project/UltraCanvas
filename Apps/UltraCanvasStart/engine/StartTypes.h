@@ -45,6 +45,8 @@ struct SystemProfile {
     std::string architecture;        // "x86_64", "arm64" (normalised, see NormalizeArchitecture)
     std::string distributionId;      // Linux: ID= from os-release ("ubuntu"), else empty
     std::string distributionLike;    // Linux: ID_LIKE= ("debian"), else empty
+    std::string ubuntuCodename;      // Linux: UBUNTU_CODENAME= ("noble"), which Ubuntu and what is
+                                     // built on it (Mint, Pop!_OS, Zorin) carry, else empty
     PackageManager packageManager = PackageManager::NoPackageManager;
     std::string packageManagerPath;  // where the manager's program was found, or empty
     std::string msysPrefix;          // Windows: the MSYS2 root ("C:/msys64"), or empty

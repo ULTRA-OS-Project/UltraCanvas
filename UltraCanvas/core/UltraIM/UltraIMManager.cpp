@@ -1978,6 +1978,13 @@ UltraIMHistoryState UltraIM_GetHistoryState(const std::string& providerId) {
     return provider ? provider->GetHistoryState() : UltraIMHistoryState();
 }
 
+void UltraIM_AnswerHistoryAsk(const std::string& providerId, const std::string& deviceId, bool allow,
+                              UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.AnswerHistoryAsk(deviceId, allow, std::move(cb));
+    });
+}
+
 void UltraIM_MakeSpareKey(const std::string& providerId, const std::string& deviceId,
                           UltraIMSpareKeyCallback onResult) {
     auto callback = Redispatch<UltraIMResult, std::vector<std::string>>(std::move(onResult));

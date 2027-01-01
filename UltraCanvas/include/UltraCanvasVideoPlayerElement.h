@@ -9,6 +9,7 @@
 #include "UltraCanvasVideoPlayer.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasTimer.h"
+#include <atomic>
 #include <string>
 #include <memory>
 #include <functional>
@@ -120,6 +121,9 @@ public:
     std::function<void()> onPause;
     std::function<void()> onStop;
     std::function<void(double)> onSeek;
+    // The clip ran to its end. On the UI thread, after the player is done with
+    // it: loading the next clip here, or destroying the player, is fine. Not
+    // called when another source was loaded, or this one played again, by then.
     std::function<void()> onEnded;
     std::function<void(const std::string& filePath)> onFileOpened;
     std::function<void()> onOpenCancelled;
@@ -133,6 +137,11 @@ public:
 private:
     std::shared_ptr<UltraCanvasVideoPlayer> player;
     VideoPlayerStyle style;
+
+    // Which source this is, counted up by every load and unload; -1 once the
+    // element is gone. Shared with the reports of the player's threads, which
+    // can outlive both.
+    const std::shared_ptr<std::atomic<int>> sourceTurn = std::make_shared<std::atomic<int>>(0);
 
     // Frame upload target. Re-inited when frame dimensions change.
     std::shared_ptr<UCPixmap> framePixmap;
@@ -169,6 +178,7 @@ private:
     double lastInteractionTime = 0.0;
 
     void HookPlayerCallbacks();
+    void LetGoOfSource();              // the decoder stops; its reports still on the way are dropped
     void ResetFrameState();            // per-source state, cleared by LoadFrom*
     void Relayout();
     void StartFrameTimer();

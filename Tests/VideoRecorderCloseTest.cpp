@@ -54,12 +54,21 @@ struct SystemThreads {
     }
 } g_system;
 
+// What the camera does as it opens: says from a thread of the system's that it
+// failed, and then opens all the same or does not.
+std::string g_failure;
+bool g_opensAllTheSame = false;
+
 class LateCamera : public IVideoCaptureSession {
 public:
     explicit LateCamera(const VideoCaptureParams& p) : params(p) {}
     ~LateCamera() override { Close(); }
 
     bool Open() override {
+        if (!g_failure.empty()) {
+            std::thread([this] { if (onError) onError(g_failure); }).join();
+            if (!g_opensAllTheSame) return false;
+        }
         gate = std::make_shared<VideoCallbackGate<LateCamera>>(this);
         running = std::make_shared<std::atomic<bool>>(true);
         g_system.threads.emplace_back([way = gate, on = running] {
@@ -232,6 +241,38 @@ void TestClosedBeforeTheRecordingIsFinished() {
     Check(WaitUntil([&] { return saved == 1; }), "one that stays open is told that its file is there");
 }
 
+void TestFailsWhileItOpens() {
+    std::printf("A camera that fails while it opens\n");
+    for (const bool opens : {false, true}) {
+        const std::thread::id here = std::this_thread::get_id();
+        int told = 0;
+        bool there = false;
+        std::string what;
+        UltraCanvasVideoRecorder recorder;
+        recorder.onError = [&](const std::string& message) {
+            ++told;
+            what = message;
+            there = std::this_thread::get_id() == here;
+        };
+        g_failure = "in use";
+        g_opensAllTheSame = opens;
+        const bool opened = recorder.Open();
+        Check(opened == opens && told == 1 && there && what == "in use",
+              opens ? "one that opens all the same is reported once, on the caller's thread"
+                    : "one that does not open is reported once, on the caller's thread");
+        Check(recorder.GetState() == VideoRecordingState::Error && recorder.GetLastError() == "in use",
+              "and the recorder says so when asked");
+        g_failure.clear();
+        Check(recorder.Open() && recorder.GetState() == VideoRecordingState::Ready && told == 1,
+              "the next try, with a camera that works, has no error left over");
+        // Closed by the one who was told: then it is not open.
+        recorder.onError = [&](const std::string&) { recorder.Close(); };
+        g_failure = "in use";
+        Check(!recorder.Open() && !recorder.IsOpen(), "closed by the one who was told, it is not open");
+        g_failure.clear();
+    }
+}
+
 } // namespace
 
 int main() {
@@ -239,6 +280,7 @@ int main() {
     TestDestroyedDuringAFrame();
     TestClosedAgainAndAgain();
     TestClosedBeforeTheRecordingIsFinished();
+    TestFailsWhileItOpens();
     g_system.Join();
     std::printf("\n%s\n", g_failures == 0 ? "All checks passed." : "Some checks FAILED.");
     return g_failures == 0 ? 0 : 1;

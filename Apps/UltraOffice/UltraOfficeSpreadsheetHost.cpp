@@ -29,7 +29,7 @@
 #include "UltraCanvasSpreadsheetPivot.h"
 #include "UltraCanvasSpreadsheetPivotPanel.h"
 #include "UltraCanvasModalDialog.h"
-#include "UltraCanvasOfficeClipboard.h"   // LoadOfficePicture
+#include "UltraCanvasOfficeClipboard.h"   // LoadOfficePictureInBackground
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
@@ -221,6 +221,7 @@ private:
     UltraCanvasWindowBase* window_;
     std::shared_ptr<UltraCanvasContainer> root_;
     std::shared_ptr<UltraCanvasSpreadsheet> sheet_;
+    std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);   // a picture still loading checks it
     std::shared_ptr<UltraCanvasSpreadsheetPivotPanel> pivotPanel_;
     // The pivot the field list shows (sheet, index), -1 for none; whether
     // the reader closed it; whether a change of its own is being applied.
@@ -260,32 +261,36 @@ private:
 
     // Insert > Picture: a picture file, read through UltraCanvasFileLoader
     // (LoadOfficePicture keeps the types .xlsx and .ods carry, and makes any
-    // other a PNG), at the active cell at its own size - smaller where it
+    // other - a HEIC, a drawing, a 3D model - a PNG or JPEG), at the active cell at its own size - smaller where it
     // would not fit 640 x 480 - named by its file, selected.
     void InsertPicture() {
         if (sheet_->IsEditing()) sheet_->StopEditing(true);
         FileDialogOptions opts;
         opts.title = Tr("Insert picture");
-        UltraCanvasFileLoader::AddLoadTypes(opts, Tr("Pictures"), {MediaFormatCategory::Bitmap, MediaFormatCategory::Vector});
+        UltraCanvasFileLoader::AddPictureLoadTypes(opts);
         opts.parentWindow = window_;
         UltraCanvasSpreadsheet* sheet = sheet_.get();
         UltraCanvasWindowBase* window = window_;
-        UltraCanvasFileLoader::OpenFileDialog(opts, [this, sheet, window](DialogResult result, const std::string& path) {
-            if (result != DialogResult::OK || path.empty()) return;
-            OfficePicture file;
-            SpreadsheetSheet* active = sheet->GetActiveSheet();
-            if (!active || !LoadOfficePicture(path, OfficePictureUse::Slide, file)) {
-                UltraCanvasDialogManager::ShowError(Tr("The picture could not be read."), Tr("Insert picture"), nullptr, window);
-                return;
-            }
-            SpreadsheetPicture picture = MakeSpreadsheetPicture(std::move(file.bytes), file.mimeType);
-            picture.name = file.title;
-            const CellAddress at = sheet->GetActiveCell();
-            PlaceSpreadsheetPicture(*active, picture, at.row, at.col);
-            sheet->InsertPicture(picture);
-            Sync();
-            sheet->SetFocus(true);
-            if (onChanged) onChanged();
+        const std::weak_ptr<bool> alive = alive_;
+        UltraCanvasFileLoader::OpenFileDialog(opts, [this, sheet, window, alive](DialogResult result, const std::string& path) {
+            if (result != DialogResult::OK || path.empty() || alive.expired()) return;
+            LoadOfficePictureInBackground(path, OfficePictureUse::Slide, [this, sheet, window, alive](bool read, OfficePicture& file) {
+                if (alive.expired()) return;
+                SpreadsheetSheet* active = sheet->GetActiveSheet();
+                if (!active || !read) {
+                    UltraCanvasDialogManager::ShowError(Tr("The picture could not be read."), Tr("Insert picture"), nullptr, window);
+                    return;
+                }
+                if (sheet->IsEditing()) sheet->StopEditing(true);
+                SpreadsheetPicture picture = MakeSpreadsheetPicture(std::move(file.bytes), file.mimeType);
+                picture.name = file.title;
+                const CellAddress at = sheet->GetActiveCell();
+                PlaceSpreadsheetPicture(*active, picture, at.row, at.col);
+                sheet->InsertPicture(picture);
+                Sync();
+                sheet->SetFocus(true);
+                if (onChanged) onChanged();
+            });
         });
     }
 

@@ -3,8 +3,6 @@ The team works in UltraFeedback Admin, through the JSON service, which
 writes every change of status into the item's thread; here an item and its
 thread are read-only, and the product list and the standard replies can be
 edited as in the application.
-
-Version: 0.1.0
 """
 
 from django.contrib import admin

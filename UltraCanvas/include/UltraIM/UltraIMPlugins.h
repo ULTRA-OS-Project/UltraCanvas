@@ -495,6 +495,13 @@ public:
         if (onResult) onResult(Unsupported("the history from another device"));
     }
     virtual UltraIMHistoryState GetHistoryState() const { return UltraIMHistoryState(); }
+    // The owner's answer to a device that asks for the history and waits
+    // (UltraIMHistoryState::asks).
+    virtual void AnswerHistoryAsk(const std::string& deviceId, bool allow, UltraIMResultCallback onResult) {
+        (void)deviceId;
+        (void)allow;
+        if (onResult) onResult(Unsupported("the history from another device"));
+    }
     // The spare key. MakeSpareKey, on the main device, draws the passphrase
     // for a copy that `deviceId` is to keep and answers its words, to show
     // once; GiveSpareKey takes them typed back - only then is the copy made
@@ -774,9 +781,12 @@ protected:
 // (CancelRecovery).
 // Version 31 (2026-12): an account that cannot chat before its e-mail address
 // is confirmed (UltraIMAccountProfile::waitsForEmail).
+// Version 32 (2026-12): the history given later than at linking is the
+// owner's to allow (AnswerHistoryAsk; UltraIMHistoryAsk, UltraIMHistoryState::
+// awaitsApproval, refused, approvalDeviceId, asks).
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 31;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 32;
 
 struct UltraIMPluginHost {
     int abiVersion;

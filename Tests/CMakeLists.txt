@@ -3023,7 +3023,10 @@ endif()
 # focused element alone; Space alone still ticks, opens and picks. Every
 # element that acts on Space.
 # Opens a window, so it skips itself without a DISPLAY.
-if(TARGET UltraCanvas)
+# Uses these widgets' typed API: only with them compiled into the core (ULTRACANVAS_WIDGETS).
+get_property(uc_widgets_in GLOBAL PROPERTY ULTRACANVAS_WIDGETS_COMPILED_IN)
+if(TARGET UltraCanvas AND "ProfilePicture" IN_LIST uc_widgets_in AND "VectorCanvas" IN_LIST uc_widgets_in AND
+   "MediaViewer" IN_LIST uc_widgets_in)
     message(STATUS "  Building SpaceWithModifierTest...")
     add_executable(SpaceWithModifierTest
         ${CMAKE_CURRENT_SOURCE_DIR}/SpaceWithModifierTest.cpp
@@ -3038,7 +3041,7 @@ if(TARGET UltraCanvas)
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     message(STATUS "    Test registered: SpaceWithModifierTest")
 else()
-    message(STATUS "  SpaceWithModifierTest skipped (UltraCanvas target not present)")
+    message(STATUS "  SpaceWithModifierTest skipped (needs the core with ProfilePicture, VectorCanvas and MediaViewer in it)")
 endif()
 
 # ===== SPINNER DROPDOWN TEST =====
@@ -3366,6 +3369,21 @@ if(TARGET UltraCanvas)
     set_target_properties(UltraCanvasThemeTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     add_test(NAME UltraCanvasThemeTest COMMAND UltraCanvasThemeTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     message(STATUS "    Test registered: UltraCanvasThemeTest")
+endif()
+
+# ===== VAULT APPS THEME TEST =====
+# UltraPassword's and UltraAuthenticator's colours (their Theme.h) under the
+# four looks without a display: every text readable on its surface, an open
+# window following a change.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building VaultAppsThemeTest...")
+    add_executable(VaultAppsThemeTest ${CMAKE_CURRENT_SOURCE_DIR}/VaultAppsThemeTest.cpp)
+    target_include_directories(VaultAppsThemeTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/UltraPassword)
+    target_link_libraries(VaultAppsThemeTest PRIVATE ${ULTRACANVAS_LIBRARY})
+    target_compile_features(VaultAppsThemeTest PRIVATE cxx_std_20)
+    set_target_properties(VaultAppsThemeTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME VaultAppsThemeTest COMMAND VaultAppsThemeTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: VaultAppsThemeTest")
 endif()
 
 # ===== HOST APPEARANCE TEST =====
@@ -8145,6 +8163,7 @@ if(TARGET UltraCanvas)
     target_include_directories(OfficeClipboardTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
     target_compile_features(OfficeClipboardTest PRIVATE cxx_std_20)
     target_link_libraries(OfficeClipboardTest PRIVATE UltraCanvas)
+    target_compile_definitions(OfficeClipboardTest PRIVATE UC_MEDIA_DIR="${ULTRACANVAS_ROOT}/media")
     set_target_properties(OfficeClipboardTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )
@@ -11374,6 +11393,25 @@ else()
     message(STATUS "  MediaViewerSwipeTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
 endif()
 
+# A video's end: the viewer moves on to the next clip on the UI thread.
+if(TARGET UltraCanvas AND ULTRACANVAS_ENABLE_VIDEO AND "MediaViewer" IN_LIST uc_widgets_in)
+    message(STATUS "  Building MediaViewerVideoEndTest...")
+    add_executable(MediaViewerVideoEndTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/MediaViewerVideoEndTest.cpp
+    )
+    target_include_directories(MediaViewerVideoEndTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(MediaViewerVideoEndTest PRIVATE cxx_std_20)
+    target_link_libraries(MediaViewerVideoEndTest PRIVATE UltraCanvas)
+    set_target_properties(MediaViewerVideoEndTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME MediaViewerVideoEndTest COMMAND MediaViewerVideoEndTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: MediaViewerVideoEndTest")
+else()
+    message(STATUS "  MediaViewerVideoEndTest skipped (UltraCanvas target not present, no video, or MediaViewer not compiled in)")
+endif()
+
 # The viewer's layout for a phone: Back, the caption, the menu, a tap that hides them.
 if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
     message(STATUS "  Building MediaViewerPhoneLayoutTest...")
@@ -11567,6 +11605,46 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: FileLoaderConvertTest")
 else()
     message(STATUS "  FileLoaderConvertTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== ANY FILE AS A PICTURE FOR A PLACE =====
+# UltraCanvasFileLoader::LoadPicture, a desktop's background from whatever the
+# person picked: a photo, drawings, a PDF page, a layered image, 3D models, at
+# exactly the size asked for; the Open dialog's types for it. Headless. By
+# hand, `FileLoaderPictureTest <file> <width> <height> <out.png>` writes one.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building FileLoaderPictureTest...")
+    add_executable(FileLoaderPictureTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/FileLoaderPictureTest.cpp
+    )
+    target_include_directories(FileLoaderPictureTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(FileLoaderPictureTest PRIVATE cxx_std_20)
+    if(TARGET UltraCanvasAllFormats)
+        target_link_libraries(FileLoaderPictureTest PRIVATE
+            ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)
+        # Its cases of the plugins' formats, where every plugin is built
+        set(_uc_picture_plugins TRUE)
+        foreach(_uc_plugin Vector Models CDR XAR EPS)
+            if(NOT TARGET UltraCanvas${_uc_plugin}Plugin)
+                set(_uc_picture_plugins FALSE)
+            endif()
+        endforeach()
+        if(_uc_picture_plugins)
+            target_compile_definitions(FileLoaderPictureTest PRIVATE UC_ALL_FORMATS=1)
+        endif()
+    endif()
+    target_link_libraries(FileLoaderPictureTest PRIVATE UltraCanvas)
+    target_compile_definitions(FileLoaderPictureTest PRIVATE
+        UC_MEDIA_DIR="${ULTRACANVAS_ROOT}/media"
+        UC_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+    set_target_properties(FileLoaderPictureTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME FileLoaderPictureTest COMMAND FileLoaderPictureTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: FileLoaderPictureTest")
+else()
+    message(STATUS "  FileLoaderPictureTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== NODE DIAGRAM: NO OVERLAPS, CARD NODES =====

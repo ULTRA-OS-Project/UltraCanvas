@@ -1,6 +1,7 @@
 # Apps/UltraOffice/UltraOfficeSpreadsheetHost.cpp
 
-- **0.15.0** (2026-12-28) Insert: Picture (a picture file at the active cell) and Delete picture, the Picture panel while a picture is selected
+- **0.16.0** (2026-12-31) Insert > Picture takes drawings and 3D models too, read on a worker thread
+- **0.15.0** Insert: Picture (a picture file at the active cell) and Delete picture, the Picture panel while a picture is selected
 - **0.14.0** the spelling tools are shared with the documents (UltraOfficeSpelling.h)
 - **0.13.0** correcting misspelled words as they are entered is remembered
 - **0.12.0** Insert: rows and columns inserted and deleted; Data: the function list, SUM over the values beside the cell; Home: a custom number format, negative numbers in red; Review: spelling, its dictionary, both remembered

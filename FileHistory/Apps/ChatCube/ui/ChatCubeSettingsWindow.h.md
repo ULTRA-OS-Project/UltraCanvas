@@ -1,6 +1,7 @@
 # Apps/ChatCube/ui/ChatCubeSettingsWindow.h
 
-- **0.12.1** (2026-12-31) kTranslationPage, for Show
+- **0.13.0** (2026-12-31) the hook answerHistoryAsk
+- **0.12.1** kTranslationPage, for Show
 - **0.12.0** the hooks deleteId (kDeleteIdPage) and openLink
 - **0.11.1** the hook deviceNote: the Devices page says when a call could not take the device chosen
 - **0.11.0** Calls and sounds: the microphone, speaker and camera chosen and tried (Devices, Test), what an incoming call does, and each event's sound - the hooks sounds, inCall, mediaPermission

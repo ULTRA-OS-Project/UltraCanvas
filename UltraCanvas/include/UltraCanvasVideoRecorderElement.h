@@ -9,9 +9,11 @@
 #include "UltraCanvasVideoRecorder.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasTimer.h"
+#include <atomic>
 #include <string>
 #include <memory>
 #include <functional>
+#include <thread>
 
 namespace UltraCanvas {
 
@@ -103,7 +105,8 @@ public:
     // on-screen label. If the preview is already live (and not mid-recording),
     // it is restarted on the newly chosen device.
     void SelectCamera(const std::string& deviceId, const std::string& displayLabel);
-    const std::string& GetCameraLabel() const { return currentCameraLabel; }
+    // The camera's name as the selector shows it.
+    std::string GetCameraLabel() const;
 
     // ===== STYLE =====
     void SetStyle(const VideoRecorderStyle& s);
@@ -114,6 +117,8 @@ public:
     std::shared_ptr<UltraCanvasVideoRecorder> GetRecorder() const { return recorder; }
 
     // ===== EVENTS =====
+    // On the UI thread, all of them: what the camera reports on a thread of its
+    // own comes with the event loop's next turn.
     std::function<void()> onRecordStarted;
     std::function<void()> onRecordStopped;
     std::function<void(const std::string& filePath)> onSaved;
@@ -128,6 +133,13 @@ public:
     bool OnEvent(const UCEvent& event) override;
 
 private:
+    // What the camera's threads ask of the element: whose thread it is, whether
+    // it is still there, and which opening of the camera they speak of
+    const std::thread::id uiThread = std::this_thread::get_id();
+    const std::shared_ptr<bool> alive = std::make_shared<bool>(true);
+    std::atomic<int> cameraTurn{0};
+    void OnUIThread(std::function<void()> task);
+
     std::shared_ptr<UltraCanvasVideoRecorder> recorder;
     VideoRecorderStyle style;
 
@@ -150,7 +162,7 @@ private:
     Rect2Di timeLabelRect;
     Rect2Di cameraSelectRect;
 
-    std::string currentCameraLabel = "Default camera";
+    std::string currentCameraLabel;                 // empty: the default camera
     std::shared_ptr<class UltraCanvasMenu> cameraPopupMenu;
 
     void HookRecorderCallbacks();

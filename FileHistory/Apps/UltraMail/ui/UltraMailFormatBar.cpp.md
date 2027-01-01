@@ -1,5 +1,6 @@
 # Apps/UltraMail/ui/UltraMailFormatBar.cpp
 
+- **0.9.0** Insert picture takes every picture, drawing and 3D model (FileLoader's list); what mail programs do not show goes in as PNG or JPEG
 - **0.8.0** every text goes through Tr; the size box as wide as its words
 - **0.7.0** the bar's face follows a change of the look
 - **0.6.0** the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)

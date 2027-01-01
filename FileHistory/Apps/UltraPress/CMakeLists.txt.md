@@ -1,5 +1,6 @@
 # Apps/UltraPress/CMakeLists.txt
 
+- **0.11.0** the format plugins (UltraCanvasAllFormats): a drawing or a 3D model as a page's picture
 - **0.10.0** an existing website's HTML files edited where they lie (engine/UltraPressHtmlSite.cpp, ui/UltraPressHtmlSiteWindow.cpp)
 - **0.9.0** the HTML + JavaScript output (engine/UltraPressSite.cpp, on UltraSite)
 - **0.8.4** the settings file (ui/UltraPressSettings.cpp), the start window on the framework's page

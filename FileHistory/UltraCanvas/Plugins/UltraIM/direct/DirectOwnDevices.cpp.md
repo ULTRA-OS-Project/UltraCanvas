@@ -1,6 +1,7 @@
 # UltraCanvas/Plugins/UltraIM/direct/DirectOwnDevices.cpp
 
-- **0.4.1** (2026-12-26) LoginToRelay: an ID that was deleted (OnIdDeleted); the terms the owner accepted (NoteTerms)
+- **0.4.2** (2026-12-26) a device off the list: what it was allowed of the earlier chats is forgotten
+- **0.4.1** LoginToRelay: an ID that was deleted (OnIdDeleted); the terms the owner accepted (NoteTerms)
 - **0.4.0** a device that holds the ID and is not on its list says so (mainElsewhere_), and only when the relay has another list; the ID's list taken in the place of one begun here is no news
 - **0.3.3** what waited for a device that is out goes to those that came (KeepOwnDevices)
 - **0.3.2** ReadOwnDevicesThen: the list read again for a device that is new here, and whoever waits told

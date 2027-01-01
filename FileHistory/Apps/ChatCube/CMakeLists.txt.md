@@ -1,5 +1,6 @@
 # Apps/ChatCube/CMakeLists.txt
 
+- **0.1.24** the format plugins (UltraCanvasAllFormats) on a desktop: a drawing or a 3D model as the profile picture
 - **0.1.23** the terms and the privacy declaration compiled in (cmake/ChatCubeLegalTexts.cmake), and what shows them: ChatCubeRules.cpp, ChatCubeTermsPage.cpp, ChatCubeLegalWindow.cpp; ChatCubeReportWindow.cpp
 - **0.1.22** rlottie's target is known outside this folder too, for a program made from ChatCube's target (ULTRACANVAS_EXTRA_DIRS)
 - **0.1.21** ChatCubeCloud.cpp (large files through the ULTRA OS Cloud) and UltraCloud, where there is one

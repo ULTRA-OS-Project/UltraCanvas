@@ -176,6 +176,7 @@ SystemProfile DetectSystem() {
             };
             profile.distributionId   = get("ID");
             profile.distributionLike = get("ID_LIKE");
+            profile.ubuntuCodename   = get("UBUNTU_CODENAME");
             if (profile.osName.empty()) profile.osName = get("PRETTY_NAME");
             if (profile.osVersion.empty()) profile.osVersion = get("VERSION_ID");
             break;

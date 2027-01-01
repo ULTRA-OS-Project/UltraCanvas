@@ -3093,6 +3093,9 @@ namespace UltraCanvas {
     }
 
     bool UltraCanvasMatrixDiagram::HandleKeyDown(const UCEvent& event) {
+        // Space with a modifier is somebody's shortcut (Super+Space is the next
+        // keyboard layout).
+        if (event.virtualKey == UCKeys::Space && (event.ctrl || event.alt || event.meta)) return false;
         if (panZoomEnabled && (event.ctrl || event.meta)) {
             switch (event.virtualKey) {
                 case UCKeys::Plus:

@@ -1,5 +1,6 @@
 # Apps/UltraCanvasStart/ui/UltraCanvasStartWindow.cpp
 
+- **0.8.0** the Framework step warns where the prebuilt SDK is not for this system (a Linux other than Ubuntu 22.04), and Download asks first
 - **0.7.2** the checks' scrollbar is the theme's
 - **0.7.1** "Newest SDK" offers the newest version that has this machine's archive while the newest of all lacks it (a Mac's, mostly)
 - **0.7.0** a dark look: the window, the panes, the stepper, the dialogs and the Tools step's rows take the look in force (UltraCanvasStartTheme.h) and follow a change of it

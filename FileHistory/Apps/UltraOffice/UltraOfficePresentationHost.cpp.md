@@ -1,6 +1,7 @@
 # Apps/UltraOffice/UltraOfficePresentationHost.cpp
 
-- **0.16.0** (2026-12-05) Chart data is the dialog documents open too (ShowChartDataDialog, UltraOfficeHost)
+- **0.17.0** (2026-12-31) Insert > Picture takes drawings and 3D models too, read on a worker thread
+- **0.16.0** Chart data is the dialog documents open too (ShowChartDataDialog, UltraOfficeHost)
 - **0.15.0** Insert > Picture takes every picture type this build reads (LoadOfficePicture): a type a deck does not keep (WebP, HEIC, TGA ...) is stored as PNG, a file that is no picture is refused; pictures dropped on the slide and pasted are the slide editor's
 - **0.14.0** Insert table is a button opening a grid under it (UltraCanvasTableSizePicker): the pointer lights the rows and columns, a click puts a table of that size in the middle of the slide; the list of six fixed sizes is gone
 - **0.13.0** Insert > Chart (a column chart of sample figures, its data open to type over); the selected chart's type (the Chart panel, the Format bar); the Table panel's cell fill and No fill

@@ -1,6 +1,7 @@
 # Apps/ChatCube/ui/ChatCubeSettingsWindow.cpp
 
-- **0.20.2** (2026-12-31) Handling > Translation: a long language name takes two lines
+- **0.21.0** (2026-12-31) Networks > Devices: a device that asks for the earlier chats says so in its row, and its menu takes the owner's word; the history line says when another device asks its owner, or said no
+- **0.20.2** Handling > Translation: a long language name takes two lines
 - **0.20.1** Handling > Translation: English is in the list too, as Loaded; the switch says Translate messages, and Download turns it on
 - **0.20.0** Extras > Delete my ID; Extras > About opens the terms of service and the privacy declaration
 - **0.19.1** Calls and sounds > Devices says when a call going on could not open a device chosen, and what it uses instead (ShowDeviceNote); the tests find a device by its name once its id changed

@@ -1,3 +1,6 @@
+#### 2027-01-01 *0.8.21*
+- **Any picture, drawing or 3D model for a page.** *Add file...* offered seven picture types. It now offers everything FileLoader makes a picture of, and a type browsers do not show (TIFF, HEIC, PSD, DXF, CorelDRAW, STL ...) comes into the media folder as a PNG or JPEG made of it. Outside *Pick...*, where the file may be meant for the downloads, UltraPress asks first.
+
 #### 2026-12-31 *0.8.20*
 - **A post's structured data names its author, picture and last change.** The `Article` had a title, a date and an address only. It now carries the author, the
   publisher, the social card's picture (or the first in the post), `dateModified`, the description and the language.

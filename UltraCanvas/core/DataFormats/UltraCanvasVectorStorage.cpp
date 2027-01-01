@@ -755,21 +755,42 @@ TextRunMeasurer GetTextRunMeasurer() { return textRunMeasurer.load(); }
 
 // VectorText
 Rect2Dd VectorText::GetBoundingBox() const {
-    // Each span is as wide as the renderer draws it (TextRunMeasurer);
-    // without a font engine a character is taken as 0.6 of its span's size
-    // wide plus its letter spacing. Each line is 1.2 of the size tall from
-    // an ascent of one size above the baseline. A span with
-    // a Position of its own starts a chunk there - a line of a text set over
-    // several - which the anchor places on its own start, as the renderer
-    // does; so every line counts, not the first one stretched by the
-    // others' characters.
+    // Each span is as wide as the renderer draws it and as tall as its
+    // font's line (TextRunMeasurer); without a font engine a character is
+    // taken as 0.6 of its span's size wide plus its letter spacing, and a
+    // line as 1.2 of the size tall from one size above the baseline. A span
+    // with a Position of its own starts a chunk there - a line of a text set
+    // over several - which the anchor places on its own start, as the
+    // renderer does; so every line counts, not the first one stretched by
+    // the others' characters.
     auto glyphs = [](const std::string& s) {
         size_t n = 0;
         for (unsigned char c : s) if ((c & 0xC0) != 0x80) ++n;
         return n;
     };
     const TextRunMeasurer measure = GetTextRunMeasurer();
-    struct Piece { double x, y, width, size; };
+    auto extentOf = [&](const std::string& words, const VectorTextStyle& given) {
+        const float size = given.FontSize > 0 ? given.FontSize : BaseStyle.FontSize;
+        TextRunExtent extent;
+        bool measured = false;
+        if (measure && size > 0) {
+            if (given.FontSize > 0 && !given.FontFamily.empty()) {
+                measured = measure(words, given, extent);
+            } else {                       // what the span leaves open is the text's
+                VectorTextStyle style = given;
+                style.FontSize = size;
+                if (style.FontFamily.empty()) style.FontFamily = BaseStyle.FontFamily;
+                measured = measure(words, style, extent);
+            }
+        }
+        if (!measured) {
+            extent.Width = std::max(0.0, static_cast<double>(glyphs(words)) * (size * 0.6 + given.LetterSpacing));
+            extent.Ascent = size;
+            extent.Descent = size * 0.2;
+        }
+        return extent;
+    };
+    struct Piece { double x, y; TextRunExtent extent; };
     struct Chunk { Point2Dd start; std::vector<Piece> pieces; double width = 0; };
     std::vector<Chunk> chunks(1);
     chunks[0].start = Position;
@@ -778,24 +799,9 @@ Rect2Dd VectorText::GetBoundingBox() const {
             if (!chunks.back().pieces.empty()) chunks.emplace_back();
             chunks.back().start = *span.Position;
         }
-        const float size = span.Style.FontSize > 0 ? span.Style.FontSize : BaseStyle.FontSize;
-        double width = -1;
-        if (span.Text.empty()) {
-            width = 0;
-        } else if (measure && size > 0) {
-            if (span.Style.FontSize > 0 && !span.Style.FontFamily.empty()) {
-                width = measure(span.Text, span.Style);
-            } else {                       // what the span leaves open is the text's
-                VectorTextStyle style = span.Style;
-                style.FontSize = size;
-                if (style.FontFamily.empty()) style.FontFamily = BaseStyle.FontFamily;
-                width = measure(span.Text, style);
-            }
-        }
-        if (width < 0) width = static_cast<double>(glyphs(span.Text)) * (size * 0.6 + span.Style.LetterSpacing);
         Chunk& c = chunks.back();
-        c.pieces.push_back({c.width, c.start.y, std::max(0.0, width), size});
-        c.width += width;
+        c.pieces.push_back({c.width, c.start.y, extentOf(span.Text, span.Style)});
+        c.width += c.pieces.back().extent.Width;
     }
 
     bool any = false;
@@ -810,9 +816,12 @@ Rect2Dd VectorText::GetBoundingBox() const {
         if (BaseStyle.Anchor == TextAnchor::Middle) shift = -c.width / 2.0;
         else if (BaseStyle.Anchor == TextAnchor::End) shift = -c.width;
         for (const auto& p : c.pieces)
-            add(c.start.x + shift + p.x, p.y - p.size, p.width, p.size * 1.2);
+            add(c.start.x + shift + p.x, p.y - p.extent.Ascent, p.extent.Width, p.extent.Ascent + p.extent.Descent);
     }
-    if (!any) add(Position.x, Position.y - BaseStyle.FontSize, 0, BaseStyle.FontSize * 1.2);
+    if (!any) {
+        const TextRunExtent line = extentOf(std::string(), BaseStyle);
+        add(Position.x, Position.y - line.Ascent, 0, line.Ascent + line.Descent);
+    }
 
     Rect2Dd bbox{x0, y0, x1 - x0, y1 - y0};
     if (Transform.has_value()) {

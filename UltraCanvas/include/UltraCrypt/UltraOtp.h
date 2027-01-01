@@ -77,14 +77,27 @@ struct Parameters {
     std::string accountName;
 };
 
+// What was refused, for a program that says it to a person in their own
+// language: the cases a scanned code or a typed setup key can be. Everything
+// else is Other, and has only the message.
+enum class Problem : uint8_t {
+    NoProblem,         // success
+    Other,
+    NotOtpAuth,        // the text is no otpauth:// URI
+    MigrationUri,      // otpauth-migration://, another app's export of several accounts
+    SecretNotBase32,   // a character no setup key has
+    SecretTooShort     // below kMinSecretBytes
+};
+
 struct Result {
     bool success = false;
-    std::string message;    // developer-facing; never contains secret material
+    std::string message;    // developer-facing, in English; never contains secret material
+    Problem problem = Problem::NoProblem;
 
     operator bool() const { return success; }
 
     static Result Ok();
-    static Result Error(const std::string& message);
+    static Result Error(const std::string& message, Problem problem = Problem::Other);
 };
 
 // Checks digits / period / type-specific fields against the bounds above.

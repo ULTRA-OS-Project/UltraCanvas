@@ -22,9 +22,7 @@
 #ifndef BACKUPDIALOG_H
 #define BACKUPDIALOG_H
 
-#include "UltraCanvasLabel.h"
-#include "UltraCanvasModalDialog.h"
-#include "UltraCanvasTextInput.h"
+#include "FormDialog.h"
 
 #include <functional>
 #include <memory>
@@ -33,7 +31,7 @@
 namespace UltraCanvas {
 namespace Authenticator {
 
-class BackupDialog : public UltraCanvasModalDialog {
+class BackupDialog : public FormDialog {
 public:
     enum class Mode { Export, Import };
 

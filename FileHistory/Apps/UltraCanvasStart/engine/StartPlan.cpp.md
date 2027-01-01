@@ -1,5 +1,6 @@
 # Apps/UltraCanvasStart/engine/StartPlan.cpp
 
+- **0.1.9** the report warns where the SDK is not for this system
 - **0.1.8** the SDK step names the archive's address and the Download button
 - **0.1.7** an installed MSYS2 is updated before pacman installs
 - **0.1.6** Windows without MSYS2: winget sets it up before pacman installs

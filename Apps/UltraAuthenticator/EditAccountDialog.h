@@ -24,12 +24,10 @@
 #ifndef EDITACCOUNTDIALOG_H
 #define EDITACCOUNTDIALOG_H
 
+#include "FormDialog.h"
 #include "UltraCrypt/UltraOtp.h"
 
 #include "UltraCanvasDropdown.h"
-#include "UltraCanvasLabel.h"
-#include "UltraCanvasModalDialog.h"
-#include "UltraCanvasTextInput.h"
 
 #include <functional>
 #include <memory>
@@ -38,7 +36,7 @@
 namespace UltraCanvas {
 namespace Authenticator {
 
-class EditAccountDialog : public UltraCanvasModalDialog {
+class EditAccountDialog : public FormDialog {
 public:
     EditAccountDialog() = default;
     ~EditAccountDialog() override = default;
@@ -66,8 +64,7 @@ private:
     std::shared_ptr<UltraCanvasTextInput> counterInput_;   // HOTP only
     std::shared_ptr<UltraCanvasLabel>     errorLabel_;
 
-    static constexpr long kDialogWidth  = 480;
-    static constexpr long kDialogHeight = 500;
+    static constexpr long kDialogWidth = 480;
 };
 
 } // namespace Authenticator

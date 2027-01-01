@@ -41,26 +41,20 @@ std::string ToLower(std::string s) {
     return s;
 }
 
-struct MimeInfo { std::string mime; bool isImage; };
+constexpr const char* kUnknownType = "application/octet-stream";
 
-// Best-effort MIME/type guess from a filename extension. The image flag drives
-// whether an attachment becomes an ImagePart or a FilePart.
-MimeInfo GuessMime(const std::string& filename) {
+// The MIME type of a file attached as it is (a FilePart), by its extension. A
+// picture is an ImagePart and comes from AttachPicture.
+std::string DocumentMime(const std::string& filename) {
     const auto dot = filename.find_last_of('.');
     const std::string ext = dot == std::string::npos ? "" : ToLower(filename.substr(dot + 1));
 
-    if (ext == "png")                 return {"image/png",  true};
-    if (ext == "jpg" || ext == "jpeg")return {"image/jpeg", true};
-    if (ext == "gif")                 return {"image/gif",  true};
-    if (ext == "webp")                return {"image/webp", true};
-    if (ext == "bmp")                 return {"image/bmp",  true};
-
-    if (ext == "pdf")  return {"application/pdf", false};
-    if (ext == "txt")  return {"text/plain", false};
-    if (ext == "md" || ext == "markdown") return {"text/markdown", false};
-    if (ext == "json") return {"application/json", false};
-    if (ext == "csv")  return {"text/csv", false};
-    return {"application/octet-stream", false};
+    if (ext == "pdf")  return "application/pdf";
+    if (ext == "txt")  return "text/plain";
+    if (ext == "md" || ext == "markdown") return "text/markdown";
+    if (ext == "json") return "application/json";
+    if (ext == "csv")  return "text/csv";
+    return kUnknownType;
 }
 
 // "12,345" style token counts are for a person: grouped, in the locale's way
@@ -568,15 +562,23 @@ void UltraAIChatDialog::ShowUsage() {
 void UltraAIChatDialog::OnAttach() {
     FileDialogOptions opts;
     opts.SetTitle(Tr("Attach a file"))
-        .SetParentWindow(this)
-        .AddFilter(Tr("Images"), std::vector<std::string>{"png", "jpg", "jpeg", "gif", "webp", "bmp"})
-        .AddFilter(Tr("Documents"), std::vector<std::string>{"pdf", "txt", "md", "json", "csv"})
+        .SetParentWindow(this);
+    UltraCanvasFileLoader::AddPictureLoadTypes(opts);
+    opts.AddFilter(Tr("Documents"), std::vector<std::string>{"pdf", "txt", "md", "json", "csv"})
         .AddFilter(Tr("All files"), "*");
 
     UltraCanvasFileLoader::OpenFileDialog(
         opts, [this, alive = uiAlive_](DialogResult result, const std::string& path) {
             if (!alive->load()) return;
             if (result != DialogResult::OK || path.empty()) return;
+
+            // A picture, and whatever can be made one: not a PDF or a text,
+            // which models read as documents.
+            const std::string mime = DocumentMime(BaseName(path));
+            if (mime == kUnknownType && UltraCanvasFileLoader::CanLoadPicture(path)) {
+                AttachPicture(path);
+                return;
+            }
 
             auto res = UltraCanvasFileLoader::LoadFile(path);
             if (!res.success) {
@@ -587,14 +589,40 @@ void UltraAIChatDialog::OnAttach() {
             }
             Attachment a;
             a.filename = BaseName(path);
-            const auto mi = GuessMime(a.filename);
-            a.mimeType = mi.mime;
-            a.isImage  = mi.isImage;
+            a.mimeType = mime;
             a.bytes    = std::move(res.bytes);
             pending_.push_back(std::move(a));
             RefreshAttachmentChips();
             SetStatus(TrF("Attached {0} — send to include it.", BaseName(path)));
         });
+}
+
+// A picture in a type the models read: PNG, JPEG, GIF and WebP go as they are,
+// any other as a PNG or JPEG made of it, on a worker thread - a large 3D model
+// takes seconds.
+void UltraAIChatDialog::AttachPicture(const std::string& path) {
+    SetStatus(TrF("Loading {0}…", BaseName(path)));
+    std::thread([this, alive = uiAlive_, path]() {
+        FilePictureFormats model;
+        model.types = {"png", "jpg", "gif", "webp"};
+        model.maxSide = 2048;
+        model.maxBytes = 3500000;   // under the 5 MB services take, as Base64 too
+        FilePictureFile picture;
+        std::string error;
+        const bool ok = UltraCanvasFileLoader::LoadPictureAs(path, model, picture, error);
+        auto* app = UltraCanvasApplicationBase::GetCurrent();
+        if (!app) return;
+        app->PostToUIThread([this, alive, path, ok, error, picture = std::move(picture)]() {
+            if (!alive->load()) return;
+            if (!ok) {
+                SetStatus(error);
+                return;
+            }
+            pending_.push_back(Attachment{picture.name, picture.mimeType, picture.bytes, true});
+            RefreshAttachmentChips();
+            SetStatus(TrF("Attached {0} — send to include it.", BaseName(path)));
+        });
+    }).detach();
 }
 
 void UltraAIChatDialog::OnNewChat() {

@@ -1,6 +1,7 @@
 # UltraCanvas/include/UltraIM/UltraIMTypes.h
 
-- **0.1.35** (2026-12-28) UltraIMAccountProfile::waitsForEmail: no chat before the e-mail address is confirmed
+- **0.1.36** (2026-12-28) the history given later than at linking is the owner's to allow: UltraIMHistoryAsk; UltraIMHistoryState::awaitsApproval, refused, approvalDeviceId, asks
+- **0.1.35** UltraIMAccountProfile::waitsForEmail: no chat before the e-mail address is confirmed
 - **0.1.34** a phone number confirmed only with a paid plan, and an account back by a link texted to it: UltraIMAccountProfile::paidPlan, paidUntil, phoneRecoveryAvailable, recoveryWaitingUntil; UltraIMRecoveryChallenge::byPhone, waitSeconds; UltraIMPendingRecovery
 - **0.1.31** UltraIMAccountProfile::acceptedTerms; UltraIMProviderInfo::accountDeletion; UltraIMDeviceSafety::isDeletedAtService
 - **0.1.30** changing a message while it is still being sent: UltraIMEditSupport, the MessageEditFailed event

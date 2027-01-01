@@ -1,5 +1,6 @@
 # Apps/UltraCanvasStart/engine/StartGuide.cpp
 
+- **0.2.8** Linux: the SDK is for Ubuntu 22.04, a clone for every other one
 - **0.2.7** Linux: an application finds the SDK's libraries itself, no LD_LIBRARY_PATH
 - **0.2.6** the SDK by its address on start.ultraos.eu, fetched by Download
 - **0.2.5** MSYS2 is updated first

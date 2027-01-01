@@ -644,12 +644,8 @@ bool IsOfficePictureFile(const std::string& path) {
     for (const char* kept : kKept) {
         if (ext == kept) return true;
     }
-    for (const std::string& known : UltraCanvasFileLoader::GetSupportedLoadExtensions(MediaFormatCategory::Bitmap)) {
-        std::string bare = LowerAscii(known);
-        if (!bare.empty() && bare[0] == '.') bare.erase(0, 1);
-        if (bare == ext) return true;
-    }
-    return false;
+    // A PDF is dropped to be opened, not to be a picture of its first page.
+    return ext != "pdf" && UltraCanvasFileLoader::CanLoadPicture(ext);
 }
 
 bool MakeOfficePicture(const std::vector<uint8_t>& bytes, const std::string& hint, OfficePictureUse use,
@@ -682,7 +678,36 @@ bool LoadOfficePicture(const std::string& path, OfficePictureUse use, OfficePict
     if (path.empty() || !std::filesystem::is_regular_file(PathFromUtf8(path), ec)) return false;
     FileBytesResult file = UltraCanvasFileLoader::LoadFile(path);
     if (!file.success || file.bytes.empty()) return false;
-    return MakeOfficePicture(file.bytes, PathToUtf8(PathFromUtf8(path).filename()), use, picture);
+    const std::string type = SniffOfficePictureType(file.bytes);
+    // Many a camera's raw file is a TIFF by its first bytes, and no office
+    // program shows it.
+    const std::string ext = ExtensionOf(path);
+    const bool cameraRaw = type == "image/tiff" && ext != "tif" && ext != "tiff" && UltraCanvasFileLoader::CanLoadPicture(ext);
+    if (KeptAsItIs(type, use) && !cameraRaw) {
+        return MakeOfficePicture(file.bytes, PathToUtf8(PathFromUtf8(path).filename()), use, picture);
+    }
+    file.bytes = std::vector<uint8_t>();
+    FilePictureFormats office;
+    office.types = {"png", "jpg"};
+    office.maxSide = kOfficePictureMaxSide;
+    office.drawnSide = kOfficePictureDrawnSide;
+    office.paper = Color(0, 0, 0, 0);
+    FilePictureFile made;
+    std::string error;
+    return UltraCanvasFileLoader::LoadPictureAs(path, office, made, error) &&
+           MakeOfficePicture(made.bytes, made.name, use, picture);
+}
+
+void LoadOfficePictureInBackground(const std::string& path, OfficePictureUse use,
+                                   std::function<void(bool read, OfficePicture& picture)> onRead) {
+    struct Loading {
+        OfficePicture picture;
+        bool read = false;
+    };
+    const auto loading = std::make_shared<Loading>();
+    UltraCanvasFileLoader::LoadInBackground(
+        [path, use, loading]() { loading->read = LoadOfficePicture(path, use, loading->picture); },
+        [onRead = std::move(onRead), loading]() { onRead(loading->read, loading->picture); });
 }
 
 bool GetClipboardPictures(OfficePictureUse use, std::vector<OfficePicture>& pictures) {

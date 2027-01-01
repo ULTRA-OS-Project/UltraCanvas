@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <utility>
 
 namespace UltraCanvas {
 
@@ -59,6 +60,7 @@ UltraCanvasVideoRecorderElement::~UltraCanvasVideoRecorderElement() {
 }
 
 bool UltraCanvasVideoRecorderElement::OpenCamera(bool live) {
+    ++cameraTurn;
     previewLive = live;
     bool ok = recorder->Open();
     if (ok) StartFrameTimer();
@@ -75,6 +77,7 @@ void UltraCanvasVideoRecorderElement::SetPreviewLive(bool live) {
     RequestRedraw();
 }
 void UltraCanvasVideoRecorderElement::CloseCamera() {
+    ++cameraTurn;
     recorder->Close();
     StopFrameTimer();
     // Drop the last preview frame so the surface shows the "Camera off" placeholder
@@ -134,9 +137,13 @@ const VideoCaptureConfig& UltraCanvasVideoRecorderElement::GetConfig() const { r
 void UltraCanvasVideoRecorderElement::SetOutputPath(const std::string& path) { recorder->SetOutputPath(path); }
 void UltraCanvasVideoRecorderElement::SetCamera(const std::string& deviceId) { recorder->SetCamera(deviceId); }
 
+std::string UltraCanvasVideoRecorderElement::GetCameraLabel() const {
+    return currentCameraLabel.empty() ? Tr("Default camera") : currentCameraLabel;
+}
+
 void UltraCanvasVideoRecorderElement::SelectCamera(const std::string& deviceId,
                                                    const std::string& displayLabel) {
-    currentCameraLabel = displayLabel.empty() ? "Default camera" : displayLabel;
+    currentCameraLabel = displayLabel;
     recorder->SetCamera(deviceId);
     // SetCamera only takes effect on the next Open(); restart a running preview
     // so the switch is visible immediately (but never interrupt a recording).
@@ -152,21 +159,40 @@ void UltraCanvasVideoRecorderElement::SetStyle(const VideoRecorderStyle& s) {
     style = s; Relayout(); RequestRedraw();
 }
 
+// The camera reports on threads of its own; the element, its timer and whoever
+// listens to it belong to the UI thread. What is said there is passed on at
+// once, the rest with the event loop's next turn, if the element is still there.
+void UltraCanvasVideoRecorderElement::OnUIThread(std::function<void()> task) {
+    if (std::this_thread::get_id() == uiThread) {
+        task();
+        return;
+    }
+    if (auto* app = UltraCanvasApplicationBase::GetCurrent())
+        app->PostToUIThread([here = std::weak_ptr<bool>(alive), task = std::move(task)]() {
+            if (here.lock()) task();
+        });
+}
+
 void UltraCanvasVideoRecorderElement::HookRecorderCallbacks() {
-    auto self = this;
-    recorder->onRecordingStateChanged = [self](VideoRecordingState st) {
-        if (st == VideoRecordingState::Idle || st == VideoRecordingState::Error)
-            self->StopFrameTimer();
-        self->RequestRedraw();
+    recorder->onRecordingStateChanged = [this](VideoRecordingState) {
+        OnUIThread([this]() {
+            // As it is by now: the camera may have been opened again
+            const VideoRecordingState now = recorder->GetState();
+            if (now == VideoRecordingState::Idle || now == VideoRecordingState::Error) StopFrameTimer();
+            RequestRedraw();
+        });
     };
-    recorder->onSaved = [self](const std::string& path) {
-        if (self->onSaved) self->onSaved(path);
+    recorder->onSaved = [this](const std::string& path) {
+        OnUIThread([this, path]() { if (onSaved) onSaved(path); });
     };
-    recorder->onPermissionChanged = [self](CameraPermission p) {
-        if (self->onPermissionChanged) self->onPermissionChanged(p);
+    recorder->onPermissionChanged = [this](CameraPermission permission) {
+        OnUIThread([this, permission]() { if (onPermissionChanged) onPermissionChanged(permission); });
     };
-    recorder->onError = [self](const std::string& msg) {
-        if (self->onError) self->onError(msg);
+    recorder->onError = [this](const std::string& message) {
+        // Of the camera that is open: one closed since has nothing more to say
+        OnUIThread([this, message, turn = cameraTurn.load()]() {
+            if (turn == cameraTurn && onError) onError(message);
+        });
     };
 }
 
@@ -284,7 +310,9 @@ void UltraCanvasVideoRecorderElement::Relayout() {
 
     int rightX = controlBarRect.x + controlBarRect.width - kPadding;
     if (style.showCameraSelect) {
-        cameraSelectRect = Rect2Di(rightX - kCamSelWidth, cy - 12, kCamSelWidth, 24);
+        // A wide bar has room for a longer camera name than a narrow one.
+        const int selWidth = std::clamp(controlBarRect.width / 3, kCamSelWidth, kCamSelWidth * 3 / 2);
+        cameraSelectRect = Rect2Di(rightX - selWidth, cy - 12, selWidth, 24);
         rightX = cameraSelectRect.x - kGap;
     } else {
         cameraSelectRect = Rect2Di();
@@ -394,7 +422,7 @@ void UltraCanvasVideoRecorderElement::DrawControlBar(IRenderContext* ctx) {
         ctx->SetTextPaint(style.textColor);
         ctx->SetTextAlignment(TextAlignment::Left);
         ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
-        ctx->DrawTextInRect(currentCameraLabel,
+        ctx->DrawTextInRect(GetCameraLabel(),
                             Rect2Dd(cameraSelectRect.x + 8, cameraSelectRect.y,
                                     cameraSelectRect.width - 8, cameraSelectRect.height));
         ctx->SetTextVerticalAlignment(VerticalAlignment::Top);
@@ -409,15 +437,15 @@ void UltraCanvasVideoRecorderElement::OpenCameraPicker() {
     auto menu = std::make_shared<UltraCanvasMenu>(
         GetIdentifier() + ".CameraPicker", 0, 0, 220, 0);
     auto self = this;
-    menu->AddItem(MenuItemData("System default", [self]() {
-        self->SelectCamera("", "Default camera");
+    menu->AddItem(MenuItemData(Tr("Default camera"), [self]() {
+        self->SelectCamera("", "");
     }));
     if (cameras.empty()) {
-        menu->AddItem(MenuItemData("(no cameras found)", []() {}));
+        menu->AddItem(MenuItemData(Tr("No camera found"), []() {}));
     }
     for (const auto& cam : cameras) {
         std::string id = cam.id, display = cam.name;
-        menu->AddItem(MenuItemData(cam.name + (cam.isDefault ? "  (default)" : ""),
+        menu->AddItem(MenuItemData(cam.isDefault ? TrF("{0} (default)", cam.name) : cam.name,
             [self, id, display]() {
                 self->SelectCamera(id, display);
             }));

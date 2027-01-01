@@ -171,6 +171,49 @@ namespace {
         return std::max(8, static_cast<int>(std::lround(logical * std::max(1.0f, scale))));
     }
 
+    // The GL viewer's camera, to the letter: the model is normalised to a unit
+    // radius, rotated by yaw then pitch, and seen from (0, 0, distance)
+    // through a 45° vertical field of view. Matching it is the whole point —
+    // the still has to be the view that was on screen.
+    struct PoseCamera {
+        PoseCamera(const NormalizedMesh& normalized, const ModelViewPose& view, int pw, int ph)
+            : center(normalized.center),
+              upAxis(normalized.mesh->upAxis),
+              pose(view),
+              invRadius(normalized.radius > 1e-6f ? 1.0f / normalized.radius : 1.0f),
+              distance(std::max(0.2f, view.distance)),
+              ox(pw * 0.5f),
+              oy(ph * 0.5f) {
+            constexpr float kFovY = 45.0f * 3.14159265358979323846f / 180.0f;
+            unit = oy / std::tan(kFovY * 0.5f);
+        }
+
+        bool operator()(const Vec3& position, Projected& out) const {
+            // The still has to be the view that was on screen, so it stands the
+            // mesh up on the same axis the GL viewer does before posing it.
+            const Vec3 unitSpace = ToViewerUp(position - center, upAxis) * invRadius;
+            out.rotated = RotateByPose(unitSpace, pose.yaw, pose.pitch);
+            // Camera space: the eye sits at +Z looking down -Z, so everything in
+            // front of it has a negative z once translated.
+            const float viewZ = out.rotated.z - distance;
+            if (viewZ > -0.01f) return false;        // behind the eye or in the near plane
+            const float invW = -1.0f / viewZ;
+            out.x = ox + unit * out.rotated.x * invW;
+            out.y = oy - unit * out.rotated.y * invW;
+            // Nearer means a smaller distance in front of the eye; the scan
+            // converter keeps the larger depth, so hand it the reciprocal.
+            out.depth = invW;
+            return true;
+        }
+
+        Vec3 center;
+        MeshUpAxis upAxis;
+        ModelViewPose pose;
+        float invRadius, distance;
+        float ox, oy;          // where the middle of the view lands
+        float unit = 1.0f;     // pixels to a unit seen one unit away
+    };
+
     std::string LowerExtOf(const std::string& path) {
         std::string e = PathToUtf8(PathFromUtf8(path).extension());
         if (!e.empty() && e[0] == '.') e.erase(0, 1);
@@ -244,38 +287,40 @@ std::shared_ptr<UCPixmap> RenderMeshPixmap(const Mesh3D& source, int w, int h,
     const int pw = DeviceSize(w, scale);
     const int ph = DeviceSize(h, scale);
 
-    // The GL viewer's camera, to the letter: the model is normalised to a unit
-    // radius, rotated by yaw then pitch, and seen from (0, 0, distance)
-    // through a 45° vertical field of view. Matching it is the whole point —
-    // the still has to be the view that was on screen.
-    const float distance = std::max(0.2f, pose.distance);
-    constexpr float kFovY = 45.0f * 3.14159265358979323846f / 180.0f;
-    const float focal = 1.0f / std::tan(kFovY * 0.5f);
-    const float aspect = ph > 0 ? static_cast<float>(pw) / static_cast<float>(ph) : 1.0f;
-    const float invRadius = normalized.radius > 1e-6f ? 1.0f / normalized.radius : 1.0f;
-    const Vec3 center = normalized.center;
-    const MeshUpAxis mesh3DUpAxis = normalized.mesh->upAxis;
-    const float ox = pw * 0.5f, oy = ph * 0.5f;
+    return RasterizeProjected(normalized, pw, ph, modelColor, PoseCamera(normalized, pose, pw, ph));
+}
 
-    auto project = [&](const Vec3& position, Projected& out) {
-        // The still has to be the view that was on screen, so it stands the
-        // mesh up on the same axis the GL viewer does before posing it.
-        const Vec3 unitSpace = ToViewerUp(position - center, mesh3DUpAxis) * invRadius;
-        out.rotated = RotateByPose(unitSpace, pose.yaw, pose.pitch);
-        // Camera space: the eye sits at +Z looking down -Z, so everything in
-        // front of it has a negative z once translated.
-        const float viewZ = out.rotated.z - distance;
-        if (viewZ > -0.01f) return false;        // behind the eye or in the near plane
-        const float invW = -1.0f / viewZ;
-        out.x = ox + (focal / aspect) * out.rotated.x * invW * ox;
-        out.y = oy - focal * out.rotated.y * invW * oy;
-        // Nearer means a smaller distance in front of the eye; the scan
-        // converter keeps the larger depth, so hand it the reciprocal.
-        out.depth = invW;
-        return true;
-    };
+std::shared_ptr<UCPixmap> RenderMeshFramed(const Mesh3D& source, int w, int h, float fill,
+                                           const ModelViewPose& pose, const Vec3& modelColor) {
+    Mesh3D storage;
+    NormalizedMesh normalized;
+    if (!Normalize(source, storage, normalized)) return nullptr;
 
-    return RasterizeProjected(normalized, pw, ph, modelColor, project);
+    const int pw = DeviceSize(w, 1.0f);
+    const int ph = DeviceSize(h, 1.0f);
+    PoseCamera camera(normalized, pose, pw, ph);
+
+    // Where the model lands in the view as it is.
+    constexpr float kFar = std::numeric_limits<float>::max();
+    float left = kFar, top = kFar, right = -kFar, bottom = -kFar;
+    Projected at;
+    for (const Vec3& position : normalized.mesh->positions) {
+        if (!camera(position, at)) continue;
+        left = std::min(left, at.x);
+        right = std::max(right, at.x);
+        top = std::min(top, at.y);
+        bottom = std::max(bottom, at.y);
+    }
+    if (left > right || top > bottom) return nullptr;   // all of it behind the eye
+
+    // A flat one seen from its edge is a line: one side alone decides.
+    const float enlarged = std::clamp(fill, 0.05f, 1.0f) *
+                           std::min(pw / std::max(right - left, 1e-3f), ph / std::max(bottom - top, 1e-3f));
+    const float middleX = (left + right) * 0.5f, middleY = (top + bottom) * 0.5f;
+    camera.unit *= enlarged;
+    camera.ox += (camera.ox - middleX) * enlarged;
+    camera.oy += (camera.oy - middleY) * enlarged;
+    return RasterizeProjected(normalized, pw, ph, modelColor, camera);
 }
 
 // ===========================================================================

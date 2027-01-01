@@ -1,5 +1,6 @@
 # Apps/UltraOffice/CMakeLists.txt
 
+- **0.7.0** the format plugins (UltraCanvasAllFormats): a drawing or a 3D model as a picture
 - **0.6.0** UltraOfficeSpelling.cpp (spelling in documents and spreadsheets)
 - **0.5.0** UltraOfficePanels.cpp (the tool panels built from the tool table)
 - **0.4.0** UltraOfficeTools.cpp (the tool table, the toolbars built from it)

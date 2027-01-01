@@ -1,5 +1,6 @@
 # Tests/UltraCanvasStart/test_plan.cpp
 
+- **0.1.8** which systems the prebuilt SDK is for, and the warning on the others
 - **0.1.7** the update from a server: the newest version with this machine's archive
 - **0.1.6** pub/LATEST: ParseLatestVersion, CheckSdkUpdate's failures, the matching UltraCanvasStart's name
 - **0.1.5** the SDK's address on start.ultraos.eu, ChecksumFor, DownloadSdk's failures

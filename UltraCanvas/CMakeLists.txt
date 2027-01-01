@@ -981,6 +981,9 @@ set(ULTRACANVAS_CORE_SOURCES
         # pictures through text recognition, recordings through speech to text).
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileLoaderText.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileLoaderConvert.cpp
+        # LoadPicture: any file - bitmap, layered image, drawing, 3D model -
+        # as a picture of the size a place needs.
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileLoaderPicture.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSupportedFormats.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMediaCodecRegistry.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasNewDocumentDialog.cpp

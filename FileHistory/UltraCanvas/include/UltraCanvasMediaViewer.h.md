@@ -1,6 +1,7 @@
 # UltraCanvas/include/UltraCanvasMediaViewer.h
 
-- **1.46.0** (2026-12-27) GetSoundDuration: whether the sound on show was opened, and its length
+- **1.46.2** (2026-12-31) Space scrolls an HTML page (SpaceTogglesSlideshow says whose key it is)
+- **1.46.0** GetSoundDuration: whether the sound on show was opened, and its length
 - **1.45.0** the Details panel's text and the note view stay dark under a light theme; the picture surface takes a wheel event's measured travel (OnWheelTravel)
 - **1.44.0** right-click on the path bar: Open folder (in the file manager), Copy path
 - **1.43.0** Save as for every kind of file, as itself or as a similar type (UltraCanvasFileLoader::ConvertFile): a document, a page, text, a deck, a PDF, a sheet, an e-book, a 3D model, a .ucd, a font; on the toolbar for every file beside Print, in the right-click and the phone menu, and Ctrl+S

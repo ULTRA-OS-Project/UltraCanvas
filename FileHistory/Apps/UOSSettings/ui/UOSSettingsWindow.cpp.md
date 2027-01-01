@@ -1,6 +1,7 @@
 # Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 
-- **0.42.0** (2026-12-30) Look > Shape: the scrollbars' width, when they show, the corners; a list in the preview; lines of Appearance.conf this version does not know are kept
+- **0.43.0** (2026-12-30) Appearance > Wallpaper: any file FileLoader makes a picture of - every bitmap type, layered images, drawings, 3D models - in the dialog and the preview
+- **0.42.0** Look > Shape: the scrollbars' width, when they show, the corners; a list in the preview; lines of Appearance.conf this version does not know are kept
 - **0.41.0** Desktop > Keyboard shortcuts: the desktop's key combinations, each taken by pressing it
 - **0.40.1** the logo over the page tree with its lettering, the version for the look in force; no frame around the tree
 - **0.40.0** eight sections by subject, each with its icon, in place of ten: Appearance, Desktop, Apps, Files, Power, Language, Notifications, Network; one subject to a page - the long Desktop page is seven now - and the old page ids still open theirs (PageFor). What can be shown is chosen by its picture (UOSSettingsPictureChoice); the settings stand in cards. A choice writes itself alone (ChangeDesktop)

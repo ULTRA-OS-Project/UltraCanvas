@@ -4,8 +4,8 @@
 #include "BackupDialog.h"
 #include "Theme.h"
 
-#include "UltraCanvasButton.h"
 #include "UltraCrypt/UltraCryptCore.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 namespace UltraCanvas {
 namespace Authenticator {
@@ -19,118 +19,51 @@ void WipeAndClear(std::string& s,
     if (input) input->SetText("");
 }
 
-std::shared_ptr<UltraCanvasLabel> Caption(const std::string& id, long x, long y,
-                                          long w, const std::string& text) {
-    auto label = std::make_shared<UltraCanvasLabel>(id, x, y, w, 18, text);
-    label->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    label->SetTextColor(Theme::kTextSecondary);
-    return label;
-}
-
 } // namespace
 
 void BackupDialog::CreateBackupDialog() {
     const bool exporting = (mode_ == Mode::Export);
-    // Export carries three fields and a longer explanation than import.
-    const long dialogHeight = exporting ? 470 : 350;
+    CreateForm(exporting ? Tr("Back up accounts") : Tr("Restore accounts"), kDialogWidth);
 
-    DialogConfig cfg;
-    cfg.title      = exporting ? "Back up accounts" : "Restore accounts";
-    cfg.width      = kDialogWidth;
-    cfg.height     = dialogHeight;
-    cfg.message    = "";
-    cfg.buttons    = DialogButtons::NoButtons;
-    cfg.position   = DialogPosition::CenterParent;
-    cfg.resizable  = false;
-    cfg.dialogType = DialogType::Custom;   // see AddAccountDialog for why
-    autoSizeHeight = false;
-    CreateDialog(cfg);
-
-    const long margin     = Theme::kMargin;
-    const long fieldWidth = kDialogWidth - 2 * margin;
-    long y = margin;
-
-    // Wrapped labels need a height that covers their line count, or they paint
-    // over whatever is above them.
-    auto intro = std::make_shared<UltraCanvasLabel>(
-        "bk-intro", margin, y, fieldWidth, 72,
-        exporting
-            ? "This writes every account to one encrypted file. Keep it "
-              "somewhere safe: anyone who has both the file and its passphrase "
-              "has all of your second factors."
-            : "This adds the accounts from a backup file. Accounts you already "
-              "have are kept as they are, never replaced.");
-    intro->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    intro->SetTextColor(Theme::kTextSecondary);
-    intro->SetWrap(TextWrap::WrapWord);
-    AddChild(intro);
-    // Both texts wrap to three lines at this width, so both need the same
-    // clearance; advancing only 60 for import printed its last line across the
-    // caption below.
-    y += 80;
+    AddChild(Form::Caption("bk-intro",
+        exporting ? Tr("This writes every account to one encrypted file. Keep it "
+                       "somewhere safe: anyone who has both the file and its passphrase "
+                       "has all of your second factors.")
+                  : Tr("This adds the accounts from a backup file. Accounts you already "
+                       "have are kept as they are, never replaced.")));
 
     if (exporting) {
-        AddChild(Caption("bk-master-lbl", margin, y, fieldWidth,
-                         "Master password"));
-        y += 20;
-        masterInput_ = CreatePasswordInput("bk-master", margin, y, fieldWidth, 28);
-        Theme::StyleInput(masterInput_);
-        AddChild(masterInput_);
-        y += 38;
+        masterInput_ = Form::PasswordInput("bk-master");
+        AddChild(Form::Field("bk-master", Tr("Master password"), masterInput_));
     }
 
-    AddChild(Caption("bk-pass-lbl", margin, y, fieldWidth,
-                     exporting ? "New backup passphrase"
-                               : "Backup passphrase"));
-    y += 20;
-    passphraseInput_ = CreatePasswordInput("bk-pass", margin, y, fieldWidth, 28);
-    Theme::StyleInput(passphraseInput_);
-    AddChild(passphraseInput_);
-    y += 38;
+    passphraseInput_ = Form::PasswordInput("bk-pass");
+    AddChild(Form::Field("bk-pass", exporting ? Tr("New backup passphrase") : Tr("Backup passphrase"),
+                         passphraseInput_));
 
     if (exporting) {
-        AddChild(Caption("bk-confirm-lbl", margin, y, fieldWidth,
-                         "Confirm backup passphrase"));
-        y += 20;
-        confirmInput_ = CreatePasswordInput("bk-confirm", margin, y, fieldWidth,
-                                            28);
-        Theme::StyleInput(confirmInput_);
-        AddChild(confirmInput_);
-        y += 38;
+        confirmInput_ = Form::PasswordInput("bk-confirm");
+        AddChild(Form::Field("bk-confirm", Tr("Confirm backup passphrase"), confirmInput_));
 
-        // Height covers the wrapped line count. At 34 this painted across the
-        // field above it and clipped its own last line.
-        auto note = std::make_shared<UltraCanvasLabel>(
-            "bk-note", margin, y, fieldWidth, 54,
-            "Use a different passphrase from your master password — a backup "
-            "travels, and this one is refused if they match.");
-        note->SetFont(Theme::kUiFont, Theme::kSizeSmall);
-        note->SetTextColor(Theme::kTextMuted);
-        note->SetWrap(TextWrap::WrapWord);
-        AddChild(note);
-        y += 62;
+        AddChild(Form::Text("bk-note",
+                            Tr("Use a different passphrase from your master password — a backup "
+                               "travels, and this one is refused if they match."),
+                            Theme::kSizeSmall, Theme::TextMuted));
     }
 
-    errorLabel_ = std::make_shared<UltraCanvasLabel>(
-        "bk-error", margin, y, fieldWidth, 40, "");
-    errorLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    errorLabel_->SetTextColor(Theme::kDanger);
-    errorLabel_->SetWrap(TextWrap::WrapWord);
+    errorLabel_ = Form::ErrorLine("bk-error");
     AddChild(errorLabel_);
 
-    auto okBtn = std::make_shared<UltraCanvasButton>(
-        "bk-ok", kDialogWidth - margin - 220, dialogHeight - 54, 110, 32);
-    okBtn->SetText(exporting ? "Back up…" : "Restore…");
+    auto buttons = Form::Buttons("bk-buttons");
+    auto okBtn = Form::Button("bk-ok", exporting ? Tr("Back up…") : Tr("Restore…"), 110);
     Theme::StylePrimary(okBtn, exporting ? "backup" : "restore");
     okBtn->onClick = [this]() { Accept(); };
-    AddChild(okBtn);
-
-    auto cancelBtn = std::make_shared<UltraCanvasButton>(
-        "bk-cancel", kDialogWidth - margin - 100, dialogHeight - 54, 100, 32);
-    cancelBtn->SetText("Cancel");
+    buttons->AddChild(okBtn);
+    auto cancelBtn = Form::Button("bk-cancel", Tr("Cancel"));
     Theme::StyleSecondary(cancelBtn);
     cancelBtn->onClick = [this]() { CloseDialog(DialogResult::Cancel); };
-    AddChild(cancelBtn);
+    buttons->AddChild(cancelBtn);
+    AddChild(buttons);
 }
 
 void BackupDialog::SetError(const std::string& text) {
@@ -148,12 +81,12 @@ void BackupDialog::Accept() {
     // nothing: the handler behind this runs Argon2id at least once.
     std::string error;
     if (passphrase.empty()) {
-        error = "A backup passphrase is required.";
+        error = Tr("Enter the backup passphrase.");
     } else if (mode_ == Mode::Export) {
         if (master.empty()) {
-            error = "Your master password is required to read the accounts.";
+            error = Tr("Enter the master password of this vault.");
         } else if (passphrase != confirm) {
-            error = "The backup passphrases do not match.";
+            error = Tr("The two passphrases do not match.");
         }
     }
 

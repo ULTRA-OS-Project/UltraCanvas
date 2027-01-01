@@ -1571,12 +1571,28 @@ void UOSSettingsWindow::RefreshWallpaperPage() {
         pictures.push_back({pictures.empty() ? kDefaultWallpaper : picture.name, picture.name, nullptr,
                             GetResourcesDir() + picture.thumbnail});
     }
-    // An own picture may have been moved, or its path mistyped.
-    const bool readable = !own || wallpaperPreview_->LoadFromFile(settings.wallpaper);
+    const ImageFitMode shownAs = fit == "whole"     ? ImageFitMode::Contain
+                                 : fit == "stretch" ? ImageFitMode::Fill
+                                                    : ImageFitMode::Cover;
+    // An own picture may have been moved, or its path mistyped. A drawing or
+    // a 3D model is made into one, as the desktop does; the page is
+    // refreshed when it is there.
+    const bool made = own && UltraDesktop::UltraDesktopWallpaperPictures::Makes(settings.wallpaper);
+    UltraDesktop::UltraDesktopWallpaperPictures::Answer picture;
+    if (made) {
+        if (!wallpaperPictures_) {
+            wallpaperPictures_ = std::make_unique<UltraDesktop::UltraDesktopWallpaperPictures>(
+                    [this]() { RefreshWallpaperPage(); });
+        }
+        picture = wallpaperPictures_->Picture(settings.wallpaper, kPreviewWidth, kPreviewHeight,
+                                              window ? window->GetDeviceScale() : 1.0f, shownAs);
+    }
+    const bool readable = !own || (made ? picture.picture || picture.making
+                                        : wallpaperPreview_->LoadFromFile(settings.wallpaper));
     if (own) {
         pictures.push_back({settings.wallpaper, Tr("Own picture"),
                             readable ? std::function<std::string()>() : [] { return Pictures::NoPicture(); },
-                            readable ? settings.wallpaper : std::string()});
+                            readable && !made ? settings.wallpaper : std::string(), picture.picture});
     }
     wallpapers_->SetOptions(std::move(pictures));
     wallpapers_->SetValue(earth ? "" : settings.wallpaper.empty() || settings.wallpaper == shipped.front().name
@@ -1610,15 +1626,18 @@ void UOSSettingsWindow::RefreshWallpaperPage() {
 
     // What the screen shows: the picture in its size, or a drawing of the
     // Earth for the live one, which the desktop fetches.
-    wallpaperPreview_->SetFitMode(fit == "whole"     ? ImageFitMode::Contain
-                                  : fit == "stretch" ? ImageFitMode::Fill
-                                                     : ImageFitMode::Cover);
+    wallpaperPreview_->SetFitMode(shownAs);
     const std::string fileName = own ? PathToUtf8(PathFromUtf8(settings.wallpaper).filename()) : std::string();
     if (earth || !readable) {
         const std::string svg = earth ? Pictures::Earth() : Pictures::NoPicture();
         wallpaperPreview_->LoadFromImage(UCImage::LoadFromMemory(reinterpret_cast<const uint8_t*>(svg.data()), svg.size()));
         wallpaperName_->SetText(earth ? UltraDesktop::EarthViewName(earth->id)
                                       : fileName + "\n" + Tr("The picture could not be read."));
+        return;
+    }
+    if (made) {
+        wallpaperPreview_->LoadFromPixmap(picture.picture);   // empty while it is made
+        wallpaperName_->SetText(fileName);
         return;
     }
     // A shipped one from its JPEG, which every build can read.
@@ -1651,8 +1670,7 @@ void UOSSettingsWindow::BrowseWallpaper() {
     FileDialogOptions options;
     options.title = Tr("Choose a wallpaper");
     options.parentWindow = window.get();
-    options.AddFilter(Tr("Pictures"), std::vector<std::string>{"jpg", "jpeg", "png", "webp",
-                                                           "avif", "heic", "bmp"});
+    UltraCanvasFileLoader::AddPictureLoadTypes(options);
     UltraCanvasFileLoader::OpenFileDialog(options, [this](DialogResult result,
                                                           const std::string& path) {
         if (result == DialogResult::OK && !path.empty() && wallpaper_) ChooseWallpaper(path);

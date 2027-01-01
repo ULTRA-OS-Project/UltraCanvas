@@ -18,8 +18,9 @@
 //    picture as it will look at two small sizes, Cancel and "Use this
 //    picture".
 //
-// Choosing goes: the file dialog (UltraCanvasFileLoader's picture types),
-// then the crop dialog, then CropProfilePicture writes the square that was
+// Choosing goes: the file dialog (UltraCanvasFileLoader's pictures, drawings
+// and 3D models; what is no bitmap is made one on a worker thread), then the
+// crop dialog, then CropProfilePicture writes the square that was
 // framed - outputSize pixels a side, JPEG, or PNG when the picture has
 // transparency - into the output folder, and onPictureChanged reports the
 // new file. Removing reports "". The picture shown follows at once; the
@@ -208,7 +209,10 @@ public:
     // changes nothing.
     void ChoosePicture();
     // The crop dialog for a picture already chosen (a file dropped, a
-    // photo taken), then as ChoosePicture.
+    // photo taken), then as ChoosePicture. A file that is no bitmap - a
+    // drawing, a layered image, a 3D model - is drawn on white first, on a
+    // worker thread, into a file of the output folder that goes with the
+    // dialog.
     void PlacePicture(const std::string& sourcePath);
     // Back to the initials; onPictureChanged("").
     void RemovePicture();
@@ -232,9 +236,13 @@ public:
     AccessibleRole GetAccessibleRole() const override;
 
 private:
-    // The written picture's file name: a new one each time, so a cached
-    // copy of the last one is never shown in its place.
-    std::string NextOutputPath(bool transparent) const;
+    // The crop dialog for a bitmap; `ours` is one made for it, removed with
+    // the dialog.
+    void ShowCropDialog(const std::string& sourcePath, bool ours);
+    // A file of the output folder: "<stem>-..." and `extension`. A new name
+    // each time, so a cached copy of the last one is never shown in its
+    // place.
+    std::string NextOutputPath(const std::string& stem, const std::string& extension) const;
     void Commit(const std::string& sourcePath, const ProfilePictureFrame& frame);
 
     std::string picturePath_;

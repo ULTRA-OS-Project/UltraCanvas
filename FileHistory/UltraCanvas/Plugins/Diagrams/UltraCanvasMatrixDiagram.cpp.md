@@ -1,6 +1,7 @@
 # UltraCanvas/Plugins/Diagrams/UltraCanvasMatrixDiagram.cpp
 
-- **1.6.2** (2026-10-19) a dim level colour (the Correlation scale's dark-green ++ in the dark theme) is lightened just enough to read, keeping its hue
+- **1.6.3** (2026-12-31) Space with Ctrl, Alt or Super is a shortcut (the next keyboard layout), not a click on the cell
+- **1.6.2** a dim level colour (the Correlation scale's dark-green ++ in the dark theme) is lightened just enough to read, keeping its hue
 - **1.6.1** a level colour too dark for the dark theme (HighMediumLow's High) is drawn in the label colour, as competitors are
 - **1.6.0** the C shape: a cube drawn as stacked isometric slices, one per depth item
 - **1.5.1** the dark theme recolours the competitive block, direction arrows, ranks and roll-up bars; a competitor too dark to see is drawn in the label colour

@@ -311,6 +311,11 @@ const char* VectorRasterSourceName(VectorRasterSource source) {
     }
 }
 
+std::unique_lock<std::mutex> LockVectorDrawing() {
+    static std::mutex drawing;
+    return std::unique_lock<std::mutex>(drawing);
+}
+
 bool IsVectorGraphicsPath(const std::string& path) {
     const std::string ext = LowerExt(path);
     if (ext.empty()) return false;

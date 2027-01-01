@@ -33,8 +33,6 @@ Usage:
     python3 scripts/generate_showcase_catalogue.py           # rewrite the doc
     python3 scripts/generate_showcase_catalogue.py --check   # CI: fail if stale
 
-Version: 1.1.0
-Last Modified: 2026-12-26
 Author: UltraCanvas Framework / ULTRA OS
 """
 import argparse

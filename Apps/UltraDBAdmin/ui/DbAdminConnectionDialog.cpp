@@ -580,6 +580,10 @@ void ShowConnectionDialog(UltraCanvasWindowBase* parent, const ConnectionSpec* e
         Tr("As phpMyAdmin does. A deletion, and any change on a production connection, still asks first."));
     AddFormWideRow(grid, autoCommit);
     form->autoCommit = autoCommit.get();
+    for (const auto& box : {readOnly, production, autoCommit}) {
+        box->SetLabelWrap(true);
+        GrowWithText(box, 24);
+    }
 
     dialog->AddChild(grid);
 

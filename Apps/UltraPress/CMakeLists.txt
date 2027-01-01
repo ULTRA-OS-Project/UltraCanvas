@@ -112,6 +112,12 @@ if(TARGET UltraPressHosting)
     endif()
 endif()
 target_link_libraries(UltraPress PRIVATE UltraPressRender)
+# Every format plugin of this build, registered before main() with no code
+# here: a page's picture may be made of a drawing or a 3D model
+# (UltraCanvasFileLoader::LoadPictureAs).
+if(TARGET UltraCanvasAllFormats)
+    target_link_libraries(UltraPress PRIVATE ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)
+endif()
 # `UltraPress import --media` fetches the export's attachments through
 # UltraNet, where the build has it; without it the command lists them.
 if(TARGET UltraNet)

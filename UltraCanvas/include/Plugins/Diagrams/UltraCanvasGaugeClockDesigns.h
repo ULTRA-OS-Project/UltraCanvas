@@ -19,6 +19,7 @@
 //                  the time in the middle
 //   Digital        the hours and the minutes on two tiles, the seconds a line
 //   SevenSegments  a clock radio's red segments on black, the unlit ones faint
+//   Lcd            a digital watch: dark segments on a grey-green display
 //   Figures        the time as text, as large as it fits, and nothing else
 //
 // Author: UltraCanvas Framework
@@ -45,6 +46,7 @@ enum class GaugeClockDesign {
     Rings,
     Digital,
     SevenSegments,
+    Lcd,
     Figures
 };
 
@@ -58,8 +60,8 @@ enum class GaugeClockHours {
 // Every design, in the order a list shows them, the dials first.
 const std::vector<GaugeClockDesign>& GetGaugeClockDesigns();
 // "classic", "station", "minimal", "roman", "pilot", "bauhaus", "daynight",
-// "rings", "digital", "segments", "figures": for a settings file. False,
-// `design` untouched, for an id that is none of them.
+// "rings", "digital", "segments", "lcd", "figures": for a settings file.
+// False, `design` untouched, for an id that is none of them.
 std::string GetGaugeClockDesignId(GaugeClockDesign design);
 bool GetGaugeClockDesignById(const std::string& id, GaugeClockDesign& design);
 // The design's name in the person's language: "Station clock".
@@ -89,8 +91,8 @@ std::string FormatGaugeClockTime(const std::tm& time, GaugeClockHours hours = Ga
                                  bool seconds = false);
 
 // What a design is drawn with. Minimal, Rings, Digital and Figures take all
-// of the colours; Station, Roman, Pilot, Bauhaus, DayAndNight and
-// SevenSegments have their own, the same on a light and on a dark ground.
+// of the colours; Station, Roman, Pilot, Bauhaus, DayAndNight, SevenSegments
+// and Lcd have their own, the same on a light and on a dark ground.
 struct GaugeClockLook {
     Color hands = Color(60, 60, 75, 255);        // the hands, the figures
     Color ticks = Color(180, 180, 195, 220);     // marks, the thin ring, AM / PM

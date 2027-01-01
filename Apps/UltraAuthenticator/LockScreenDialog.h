@@ -23,11 +23,6 @@
 
 #include "BrandHeader.h"
 
-#include "UltraCanvasButton.h"
-#include "UltraCanvasLabel.h"
-#include "UltraCanvasModalDialog.h"
-#include "UltraCanvasTextInput.h"
-
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -36,7 +31,7 @@
 namespace UltraCanvas {
 namespace Authenticator {
 
-class LockScreenDialog : public UltraCanvasModalDialog {
+class LockScreenDialog : public FormDialog {
 public:
     LockScreenDialog() = default;
     ~LockScreenDialog() override = default;
@@ -86,8 +81,7 @@ private:
     bool quitting_ = false;
     uint32_t lastWaitShown_ = 0;
 
-    static constexpr long kDialogWidth  = 440;
-    static constexpr long kDialogHeight = 300 + kBrandHeaderHeight;
+    static constexpr long kDialogWidth = 440;
 };
 
 } // namespace Authenticator

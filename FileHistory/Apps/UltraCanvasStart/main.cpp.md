@@ -1,5 +1,6 @@
 # Apps/UltraCanvasStart/main.cpp
 
+- **0.3.2** --update-check and --update-sdk warn where the SDK is not for this system
 - **0.3.1** --update-check and --update-sdk take the newest version that has this machine's archive while the newest of all lacks it
 - **0.3.0** --update-check, --update-sdk <folder>, --update-project <folder>: the newest SDK on the server (pub/LATEST), headless
 - **0.2.3** --assistant none: no AI assistant, no instruction file

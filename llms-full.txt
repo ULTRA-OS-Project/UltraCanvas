@@ -2340,8 +2340,10 @@ engine; these classes hold the pixels being edited and hand them to it.
   `IsModelGraphicsPath`, `GetModelRasterExtensions`, `InspectModelFile`
   (triangles, vertices, bounds), `RasterizeModelFile` / `RasterizeMesh` →
   `UCRasterLayer`, and the pixmap level underneath: `RenderMeshPreviewPixmap`
-  (the Filer's fixed three-quarter thumbnail pose) and `RenderMeshPixmap`
-  (any pose and colour). Software throughout — no GL, no window, thread-safe —
+  (the Filer's fixed three-quarter thumbnail pose), `RenderMeshPixmap`
+  (any pose and colour) and `RenderMeshFramed` (that view enlarged and centred
+  until the model fills the picture, as FileLoader's `LoadPicture` shows it).
+  Software throughout — no GL, no window, thread-safe —
   which is what lets the Filer call it from decode workers and makes the still
   identical on every build. Formats are whatever this process reads: STL from
   core, the rest once `RegisterModelFormatsPlugin()` has installed the preview
@@ -2764,6 +2766,30 @@ type `WritableModelExtensions()` lists (`ConvertModelFile`,
 `UltraCanvasModelPreview.h`); pictures, drawings, sounds and videos through the
 calls above. The same type is copied as it is. `CanSaveWithPassword` says which
 types keep a protected file's password. The media viewer's Save as is these calls.
+
+Any file as a picture for one place - a desktop's background, a slide's
+backdrop, a card - in exactly the size the place needs:
+`UltraCanvasFileLoader::LoadPicture(path, FilePictureRequest, error)`
+(`core/UltraCanvasFileLoaderPicture.cpp`; size, device scale, `ImageFitMode`,
+background) gives a `UCPixmap` of a bitmap, a layered image, a drawing or PDF
+page (drawn at the size) or a 3D model (rendered at it, whole in the place),
+on any thread, keeping what it drew in the thumbnail cache.
+`AddPictureLoadTypes(opts)` is the Open dialog's types for it;
+`GetPictureCategory`, `CanLoadPicture`, `GetPictureLoadExtensions` say what a
+file is as a picture and whether. UltraDesktop's wallpaper and UOS-Settings'
+wallpaper page are these calls. Never a list of picture types, or the Bitmap
+category alone, for such a place.
+
+The same picture as a file for a receiver that shows a few types only - a mail,
+a website, a post, an AI model: `UltraCanvasFileLoader::LoadPictureAs(path,
+FilePictureFormats, FilePictureFile&, error)`. A file of an accepted type goes
+through byte for byte, any other becomes PNG or JPEG bytes with name and MIME
+type, within a size and a number of bytes. UltraMail, UltraPress, UltraSocial,
+UltraAI's chat and UltraNewsAdmin choose their pictures this way; the picture of
+an office document is `LoadOfficePicture` (`UltraCanvasOfficeClipboard.h`), which
+calls it for what no office file keeps, and `UltraCanvasProfilePicture` takes any
+such file too. `LoadInBackground(load, loaded)` runs such a load on a worker
+thread and what it is for on the UI thread.
 
 The words in a file, as plain text: `UltraCanvasFileLoader::ExtractText(path,
 password)` (`TextExtractionResult`: text, `TextExtractionMethod`, error) reads
@@ -3974,6 +4000,10 @@ UltraIM elements must comply with the following rules:
   `UltraIM_SetRecoveryEnabled`, `UltraIM_StartRecovery`,
   `UltraIM_FinishRecovery` (the account back on a new computer once the
   owner approves the link e-mailed to them; NeedsInput until then)
+- `UltraIM_ShowPlanPass` (a phone number is confirmed only for an account
+  with a paid plan, which a pass says), `UltraIM_StopRecovery`,
+  `UltraIM_GetPendingRecovery` (the account back by a link texted to its
+  confirmed number: handed over after a wait, which its owner can stop)
 
 **Implementation status:** Phase 1 core implemented — target `UltraIM`
 (`UltraCanvas/{include,core}/UltraIM/`, umbrella `<UltraIM/UltraIM.h>`): the
@@ -4671,7 +4701,7 @@ The engine implements a useful subset of CSS, not the whole specification.
 **Supported layout modes:**
 
 - **Flex** (`display: flex`) — direction, wrap, grow/shrink/basis, justify/align, gap, order
-- **Grid** (`display: grid`) — explicit placement, auto-placement, track sizing (px / % / fr / auto / min/max-content / fit-content), gaps. Columns are sized first, then rows with each item measured at the width of the columns it spans, so wrapped text makes its row taller (CSS Grid §12.1). An auto-placed item spanning more columns than the grid has adds implicit columns.
+- **Grid** (`display: grid`) — explicit placement, auto-placement, track sizing (px / % / fr / auto / min/max-content / fit-content), gaps. Columns are sized first, then rows with each item measured at the width of the columns it spans, so wrapped text makes its row taller (CSS Grid §12.1). Asked for its height at "at most this wide" - as a flex column or a block asks before it stretches it - a grid shares that width among its `fr` columns for its rows, so the height it answers is the one it needs there. An auto-placed item spanning more columns than the grid has adds implicit columns.
 - **Block** (`display: block`, the default) — children stacked vertically; each in-flow
   child's margin offsets it and adds to the stack, and its left/right margin narrows the
   width it is offered (percentages resolve against the content width)
@@ -6301,6 +6331,8 @@ when you do not need it, and `Docs/Dependencies.md` says which library each
 feature pulls in. If you would rather not build the framework at all, the SDK
 ([`UltraCanvasSDK.md`](UltraCanvasSDK.md)) is the framework already built for
 each of these platforms; the compiler and the libraries above are still needed.
+On Linux the SDK is for Ubuntu 22.04 alone (and what is built on it, such as
+Linux Mint 21): on any other release, Ubuntu 24.04 included, build the framework.
 
 ## Step 2 — Clone and build the whole tree once
 
@@ -7539,8 +7571,12 @@ glib, tinyxml2 and libvips through pkg-config:
 ## Compatibility
 
 An SDK is built on one platform leg and is for that platform and architecture
-only. The Linux SDK follows Ubuntu 22.04's library ABI; a newer distribution
-runs it, an older one may not. The Windows SDK's DLL expects the MSYS2 runtime
+only. The Linux SDK is for Ubuntu 22.04 and the distributions built on it
+(Linux Mint 21, Pop!_OS 22.04): it links that release's libraries by their
+versions - ICU 70, fmt 8, tinyxml2 9, dav1d 5, OpenLDAP 2.5. On another
+release, newer or older, an application most likely does not link or does not
+start; on Ubuntu 24.04 neither works. Build the framework from a clone there.
+UltraCanvasStart says so before it downloads the SDK. The Windows SDK's DLL expects the MSYS2 runtime
 DLLs it was built against (`libc++.dll`, cairo, pango, vips and the rest) on
 `PATH`, as any MSYS2-built program does. The macOS SDK's core is a shared
 `libUltraCanvas.dylib` too: the libraries it was built against are in `deps/lib`
@@ -43970,6 +44006,25 @@ dialog->AddDialogElement(form);
 HoldFormCaptionColumn(form);          // as wide as "On a wrong entry:", shown or not
 ```
 
+## Notes of several lines
+
+A note over both columns, or beside its caption in the control column, is as
+tall as its lines at the width it gets, and the form, its section and its
+dialog count them: leave its height automatic. A fixed height is right in one
+language and cuts the note off, or leaves a hole, in the next.
+
+<!-- doc-check: std::shared_ptr<UltraCanvasContainer> form; -->
+```cpp
+auto note = std::make_shared<UltraCanvasLabel>(
+    "export-note", -1, -1, -1, -1,                 // no size: its text's
+    Tr("A picture with transparent parts needs a format that can keep them."));
+note->SetWrap(TextWrap::WrapWord);
+AddFormWideRow(form, note);
+```
+
+The dialog around the form still needs the room. A dialog of a fixed height
+with a long note in it wants a spare line or two for the longer languages.
+
 ## Buttons
 
 A button sized to fit "Cancel" cuts off "Abbrechen". Give it an auto width with
@@ -45007,7 +45062,7 @@ All modes share the same value model (`min`/`max`/`current`), the same colour an
 - **Progress & linear meters**: Linear Bar, LED bar, Segmented (brick) bar, Multi-Pointer bar, Bar with arrow, Linear Scale
 - **Round (CircularRing) gauges**: solid-arc, segmented, dashed and chunky "segmented-ring" styles, with optional liquid surface fill (straight or waved), faded colours, and a centre value/label/icon
 - **Specialized shapes**: Battery (bar or LED pointer), Thermometer, Cylinder, Digital LED/LCD panel
-- **Clock designs**: `AnalogClock` in eleven designs - a station clock, Roman numerals, a pilot's watch, a sky with the sun and the moon, rings, a clock radio ... - with or without the seconds, 12 or 24 hours
+- **Clock designs**: `AnalogClock` in twelve designs - a station clock, Roman numerals, a pilot's watch, a sky with the sun and the moon, rings, a clock radio, an LCD watch ... - with or without the seconds, 12 or 24 hours
 - **Live displays**: Analog Clock and Digital clock mode tick once a second; Stopwatch has Start/Stop/Reset controls
 - **Decorations**: coloured `GaugeRangeSegment` zones, `GaugeThreshold` markers, `GaugeExternalPointer` arrows and a secondary `GaugeSubDial`
 - **Built-in centre icons**: battery and bolt glyphs for round gauges
@@ -45044,7 +45099,7 @@ enum class GaugeMode {
     Semicircular,       // 180° arc gauge with needle (temperature, sales)
     Quadrant,           // 90° arc gauge
     Compass,            // 360° compass with cardinal directions
-    AnalogClock,        // a clock that keeps time, in one of eleven designs (SetClockDesign)
+    AnalogClock,        // a clock that keeps time, in one of twelve designs (SetClockDesign)
     Stopwatch,          // stopwatch with optional sub-dial
 
     // Progress / bar
@@ -45278,7 +45333,8 @@ void SetClockCompact(bool compact);             // Classic fills the element, fo
 | `DayAndNight` | `daynight` | the sky of the hour: the sun crosses it by day, the moon among stars by night |
 | `Rings` | `rings` | hours, minutes and seconds as three rings that fill, the time in the middle |
 | `Digital` | `digital` | hours and minutes on two flaps, the seconds a line under them |
-| `SevenSegments` | `segments` | a clock radio's red segments on black |
+| `SevenSegments` | `segments` | a clock radio's red segments on black, a lighter red when they are small |
+| `Lcd` | `lcd` | a digital watch: dark segments on a grey-green display |
 | `Figures` | `figures` | the time as text and nothing else |
 
 `Minimal`, `Rings`, `Digital` and `Figures` are drawn in the clock's colours
@@ -45286,7 +45342,8 @@ void SetClockCompact(bool compact);             // Classic fills the element, fo
 `SetTrackColor`, and `SetGaugeColor` for the seconds); the others have their
 own on any ground. Every design but `Classic` fills the element, under the
 title if it has one, and draws fewer marks when it is small, so it works at
-44 px in a status bar as at 400.
+44 px in a status bar as at 400. The two displays of segments are drawn on
+whole pixels there, without the unlit segments, and write PM as a dot.
 
 For a list of them - a menu, a gallery, a settings file:
 
@@ -58029,8 +58086,10 @@ files:
   (`OpenURL`) - the viewer fetches nothing from the network;
 - forms are drawn but send nothing, and `<video>` / `<audio>` show their
   fallback content; no script runs (the web view never runs JavaScript);
-- Up / Down / Page Up / Page Down / Space scroll it, and Left / Right keep
-  browsing the folder, as with a text file.
+- Up / Down / Page Up / Page Down / Space scroll it (Shift+Space back), and
+  Left / Right keep browsing the folder, as with a text file. Space starts no
+  slideshow here, so its button and its menu entry name no key; a slideshow
+  that is playing is still paused by it.
 
 Moving to another file lets the page go (`UltraCanvasWebView::Clear`).
 
@@ -58819,7 +58878,8 @@ an unknown extension answers `Image`, so check `IsSupportedMedia` first.
 UltraFiler uses it to preview pictures, vector drawings and 3D models from
 FTP and cloud drives without downloading videos or documents. Keyboard: Left / Right (or a left / right click on a picture;
 where the viewer shows its own toolbar the right click opens its menu instead)
-(a finger's tap does not) browse, Space toggles the slideshow, F11 full screen,
+(a finger's tap does not) browse, Space toggles the slideshow (on an HTML page it scrolls; not with Ctrl, Alt or
+Super held: Super+Space is the next keyboard layout), F11 full screen,
 Ctrl+S *Save as* and Ctrl+P *Print* (where the viewer shows its own toolbar); the widget claims the window keyboard
 focus when attached (`SetGrabFocusOnAttach(false)` opts out) and filters the
 window's key events so browsing works while a display view holds the focus.
@@ -61768,6 +61828,7 @@ if (IsModelGraphicsPath(path)) {
 |---|---|---|
 | `RenderMeshPreviewPixmap(mesh, w, h, scale)` | `UCPixmap` from the standard three-quarter pose | thumbnails and placeholders: the Filer's 3D tiles, the media viewer's non-GL still |
 | `RenderMeshPixmap(mesh, w, h, pose, colour, scale)` | `UCPixmap` from a pose and colour the caller chooses | an element drawing its own orbit without GL |
+| `RenderMeshFramed(mesh, w, h, fill, pose, colour)` | `UCPixmap` of the same view, enlarged and moved until the model as seen fills `fill` (0.8) of the picture and stands in its middle | a picture *of the model*: a desktop's background, a cover (`UltraCanvasFileLoader::LoadPicture`) |
 | `RasterizeMesh(mesh, options, error)` | `UCRasterLayer` | a viewer that already holds the mesh — the model is not parsed twice |
 | `RasterizeModelFile(path, options, error)` | `UCRasterLayer` named after the file | the whole path from a file to something editable |
 
@@ -70788,7 +70849,7 @@ A person's profile picture, the way the messengers show one: a square picture in
 | `UltraCanvasProfilePictureCropper` | The area a picture is placed in: the whole picture under a round window, dragged to move it, the wheel (or `SetZoom`) to zoom, `TurnClockwise` to turn it a quarter, the arrow keys, **+** / **-** and **R** with the focus; what lies outside the circle is dimmed. |
 | `ShowProfilePictureCropDialog` | That cropper in a dialog, with a zoom slider, a button that turns the picture a quarter clockwise (**Rotate 90° Clockwise**, beside the slider), the picture as it will look at 40 and 28 pixels, **Cancel** and **Use this picture**. |
 
-Choosing goes through three steps: the FileLoader's Open dialog (every picture type this build reads), the crop dialog, then `CropProfilePicture`, which writes the square that was framed - 256 pixels a side by default, JPEG, or PNG when the picture has transparency - into the output folder. `onPictureChanged` reports the new file; removing reports `""`. The picture shown follows at once. The file is the application's own (a cache or profile folder of its own, `SetOutputDirectory`), so the application keeps the path and hands it back with `SetPicturePath` at the next start.
+Choosing goes through three steps: the FileLoader's Open dialog (every picture, drawing and 3D model this build reads - what is no bitmap is drawn on white first, on a worker thread), the crop dialog, then `CropProfilePicture`, which writes the square that was framed - 256 pixels a side by default, JPEG, or PNG when the picture has transparency - into the output folder. `onPictureChanged` reports the new file; removing reports `""`. The picture shown follows at once. The file is the application's own (a cache or profile folder of its own, `SetOutputDirectory`), so the application keeps the path and hands it back with `SetPicturePath` at the next start.
 
 ## Quick Start
 
@@ -76374,9 +76435,12 @@ editor->InsertInlineImageFromMemory("icon.png", "image/png", bytes, "warning");
 The two `...FromFile` calls read the file through `LoadOfficePicture`
 (`UltraCanvasOfficeClipboard.h`): PNG, JPEG, GIF, BMP, TIFF, WebP, SVG, EMF
 and WMF are stored as they are; any other picture this build reads (HEIC,
-AVIF, TGA, QOI, a camera's raw ...) is stored as PNG, no larger than 4096
-pixels on its longer side; a file that is no picture is refused (`false`),
-whatever its name says.
+AVIF, TGA, QOI, a camera's raw ...), a drawing (DXF, CorelDRAW ...), a PDF's
+first page or a 3D model is stored as PNG, or as JPEG where the PNG would be
+large, no larger than 4096 pixels on its longer side; a file that is no picture
+is refused (`false`), whatever its name says. A large model takes seconds: an
+*Insert picture* reads it with `LoadOfficePictureInBackground` and passes the
+bytes to `InsertImageFromMemory`.
 
 **A picture can sit in the text.** A run with `mediaIndex >= 0` *is* a picture -
 a logo mid-sentence, an icon in a heading - and its `text` is a single U+FFFC
@@ -82455,9 +82519,10 @@ if (IsOfficePictureFile(path) && LoadOfficePicture(path, OfficePictureUse::Slide
 
 | Function | What it does |
 |---|---|
-| `IsOfficePictureFile(path)` | whether the name is a picture's: the types kept as they are, and every bitmap type `UltraCanvasFileLoader` reads |
+| `IsOfficePictureFile(path)` | whether the name is a picture's: the types kept as they are, and every bitmap, layered image, drawing and 3D model `UltraCanvasFileLoader` reads - not a PDF, which is a document to open |
 | `MakeOfficePicture(bytes, hint, use, picture)` | the bytes as a picture: PNG, JPEG, GIF, BMP, TIFF, SVG, EMF and WMF kept as they are (WebP too in a document; a deck gets it as PNG, which PowerPoint reads), anything else this build decodes stored as PNG, no larger than `kOfficePictureMaxSide` (4096) pixels; `false` for bytes that are no picture. `hint` is a file name (its stem becomes `title`) or a clipboard format |
-| `LoadOfficePicture(path, use, picture)` | the same from a file (a UTF-8 path) |
+| `LoadOfficePicture(path, use, picture)` | the same from a file (a UTF-8 path), and a drawing, a PDF's first page, a 3D model or a camera's raw file as well: made a PNG, or a JPEG where the PNG would be large (`UltraCanvasFileLoader::LoadPictureAs`), drawn `kOfficePictureDrawnSide` (2048) pixels on the longer side with nothing painted behind it |
+| `LoadOfficePictureInBackground(path, use, onRead)` | the same on a worker thread, then `onRead(read, picture)` on the UI thread - for an *Insert picture*, since a large 3D model takes seconds |
 | `GetClipboardPictures(use, pictures)` | what a paste takes as pictures: copied picture files, else the clipboard's image when no text is beside it |
 
 ```cpp
@@ -82636,6 +82701,7 @@ The keys and clicks are PowerPoint's:
 | A number, then Enter | That slide (Backspace takes a digit back); the digits show small in the corner as they are typed |
 | B or `.`, W or `,` | A black, a white screen; the same key again, or any other, brings the slide back |
 | Escape | Ends the show (`onShowEnd`) |
+| Shift, Ctrl, Alt or Super by itself; Space with Ctrl, Alt or Super held | Nothing: a shortcut is not the show's (Super+Space is the next keyboard layout) |
 
 ### Transitions
 
@@ -95651,7 +95717,7 @@ The theme, its two presets, the current theme and its change handlers are
 in place. Every panel element reads it: the button, label, dropdown,
 slider, switch, text input, toolbar, split pane and album, and the input
 elements - checkbox, radio, segmented control, spinner, stepper, rating,
-the calendar view and the date, date range and time pickers with the
+the password checklist and strength meter, the calendar view and the date, date range and time pickers with the
 clock view - the lists - the scrollbar, list view, columns tree view and
 filer widget - and the containers and pickers - the container's
 scrollbars, group box, breadcrumb, pagination, the colour picker, swatch
@@ -95842,7 +95908,10 @@ follows the same rule for its type sizes: a style that changes only sizes
 the file display's and the Save settings' dialogs set) keeps the dialog
 following, and every theme change after keeps those sizes; a style that
 changes the message or details colour stops the following, as any
-`SetStyle` by hand does. A dialog left open while the theme changes is
+`SetStyle` by hand does. The password checklist's and strength meter's
+`SetConfig` follow it as well: a config that sets the style, the sizes or the
+level colours keeps them following, one that chooses a text, an unmet or a
+track colour stops it. A dialog left open while the theme changes is
 re-styled whole - its surface, message, buttons by their role and the
 elements added to it.
 
@@ -95895,7 +95964,10 @@ An element with a colour of its own that no shared role fits names an
 checkbox's mark and the radio's dot (`checkbox.mark`, `radio.dot`, the
 accent), a filled rating symbol with its hover and outline (`rating.on`,
 `rating.hover`, `rating.border`, the amber the struct defaults to on any
-window), a stepper's error glyph (`stepper.on-error`, white), the
+window), a met and an unmet rule of the password checklist
+(`password-rule.met`, its green; `password-rule.unmet`, the danger role) and
+the strength meter's empty track (`password-strength.track`, a quiet grey of
+the look), a stepper's error glyph (`stepper.on-error`, white), the
 calendar's weekends (`calendar.weekend`, its red), the clock's dial
 (`time-picker.clock-face`, the pressed fill), a scrollbar's track and
 thumb (`scrollbar.track`, `scrollbar.thumb`, the panel and the control
@@ -104113,6 +104185,14 @@ bitmap types through `UltraCanvasFileLoader::SaveVectorDocument`, which
 draws the page with `RasterizeVectorDocument`
 (`Apps/ArtCreator/ArtCreatorWindow.cpp`, `core/UltraCanvasFileLoader.cpp`).
 
+## On a worker thread
+
+Drawn on a worker thread, everything here takes its turn: hold
+`LockVectorDrawing()` around the call, since the text in a drawing goes through
+the process-wide font machinery. The Filer's thumbnails and
+`UltraCanvasFileLoader::LoadPicture`, which draws any file as a picture for one
+place, do.
+
 ## Tests
 
 `Tests/VectorRasterTest.cpp` (CTest target `VectorRasterTest`): the natural
@@ -104684,6 +104764,9 @@ Callbacks: `onLoaded`, `onPlaybackStateChanged`, `onFrameReady`,
 `Unload()`, loading another source and destroying the player wait for a frame
 callback that is running, and none comes after them. So a callback must not
 wait for the thread that closes the player, and must not close it itself.
+The same holds for `onEnded`: it comes on whichever thread the decoder reports
+on, and loading the next clip in it is closing the player. The UI element's
+`onEnded` is the one to do that in.
 
 ### File facts — `UltraCanvasVideoFileInfo.h`
 
@@ -104853,7 +104936,8 @@ the camera. On macOS and iOS the file is finished a moment after `Stop()`, and
 record branch so the file contains only footage between `Start()` and `Stop()`.
 Preview frames: `GetPreviewFrame()`.
 Callbacks: `onRecordingStateChanged`, `onPreviewFrame`, `onSaved`,
-`onMaxDurationReached`, `onError`, `onPermissionChanged`.
+`onMaxDurationReached`, `onError`, `onPermissionChanged`. A camera that fails
+while `Open` runs is reported once, by `Open` on its caller's thread.
 
 **Light and zoom.** A phone's camera has a light beside it and can zoom; the
 open camera says what it has, and both are in the preview and in a recording:
@@ -104893,6 +104977,22 @@ inset and fit, and the picture stays put. `showSafeArea` draws a dashed
 title-safe guide over the picture, `safeAreaInset` (5 % by default) of its
 width and height in from each edge, in `safeAreaColor`.
 
+**The clip's end.** The element's `onEnded` comes on the UI thread, from the
+event loop, so it may load the next clip, change a label or destroy the
+player. It is about the clip that is loaded: when another one was loaded, the
+clip was closed or it was played again before the event loop came to it, it
+does not come.
+
+<!-- doc-check: std::vector<std::string> clips; size_t at = 0; -->
+```cpp
+auto screen = CreateVideoPlayer("screen", 10, 10, 640, 400);
+screen->onEnded = [&, player = screen.get()]() {
+    at = (at + 1) % clips.size();
+    player->LoadFromFile(clips[at]);
+    player->Play();
+};
+```
+
 **Full screen.** With `VideoPlayerStyle::showFullScreenButton` the bar ends
 in a full-screen button, and a double click on the picture does the same.
 The player does not take the screen itself: it calls `onFullScreenRequested`,
@@ -104921,6 +105021,12 @@ video->onFullScreenRequested = [video](bool on) {
 `UltraCanvasVideoRecorderElement` — live camera preview with a REC/stop button,
 elapsed-time readout, blinking record indicator, and a camera picker popup.
 `OpenCamera()`, `StartRecording()/StopRecording()`, `ShowSaveDialog()`.
+Its callbacks (`onRecordStarted`, `onRecordStopped`, `onSaved`,
+`onPermissionChanged`, `onError`, `onZoomChanged`) come on the UI thread, so
+they may change a label or close a dialog; what the camera reports on a thread
+of its own comes with the event loop's next turn, and an error of a camera
+closed since does not come at all. The recorder's own callbacks, on
+`UltraCanvasVideoRecorder`, come on whichever thread the camera reports on.
 
 ```cpp
 auto player = CreateVideoPlayer("player", 10, 10, 640, 400);
@@ -111562,6 +111668,7 @@ FILE: Docs/Modules/FileLoader/README.md
   - [Generic File Loading](#generic-file-loading)
   - [Typed Object Loaders](#typed-object-loaders)
   - [Pictures Read Upright](#pictures-read-upright)
+  - [Any File as a Picture for a Place](#any-file-as-a-picture-for-a-place)
   - [Text From Any File](#text-from-any-file)
   - [Editable Vector Documents](#editable-vector-documents)
   - [Save Settings](#save-settings)
@@ -111728,6 +111835,112 @@ nothing. A picture opened for sequential access is passed as
 `OrientDecodedImage(image, true)`: a turn reads it out of order, so it is
 decoded into memory first.
 
+### Any File as a Picture for a Place
+
+Many places in a program show one picture the person chose: the desktop's
+background, a slide's backdrop, a card, a cover, a chat's wallpaper. Such a
+place takes **every file that can be looked at** - every bitmap format, a
+layered image, a drawing (SVG, DXF, DWG, CorelDRAW, Xara, Illustrator, EPS,
+EMF/WMF, ODG, a PDF's first page) and a 3D model (STL, OBJ, STEP, 3DS,
+COLLADA, ...) - because FileLoader converts it to what the place needs: pixels,
+in exactly its size. It is two calls, the types for the Open dialog and the
+picture:
+
+<!-- doc-check: std::shared_ptr<UltraCanvasImageElement> background; void ShowError(const std::string& message); -->
+```cpp
+FileDialogOptions open;
+open.SetTitle("Choose a wallpaper").SetParentWindow(window.get());
+UltraCanvasFileLoader::AddPictureLoadTypes(open);          // pictures, drawings, 3D models: all, then each kind
+UltraCanvasFileLoader::OpenFileDialog(open, [=](DialogResult r, const std::string& path) {
+    if (r != DialogResult::OK) return;
+    FilePictureRequest place;
+    place.width = window->GetWidth();                      // logical pixels
+    place.height = window->GetHeight();
+    place.scale = window->GetDeviceScale();                // device pixels to each, on a HiDPI screen
+    place.fit = ImageFitMode::Cover;                       // fill it, the edges cut off
+    place.background = Colors::White;                      // paper under a drawing
+    std::string error;
+    if (auto picture = UltraCanvasFileLoader::LoadPicture(path, place, error)) background->LoadFromPixmap(picture);
+    else ShowError(error);
+});
+```
+
+| File | How it becomes the picture |
+|---|---|
+| Bitmap | decoded and scaled in one step, upright by its EXIF orientation; an animation is its first frame |
+| Layered image (`.ucd`, `.ucraster`) | flattened, then scaled |
+| Drawing, PDF page | *drawn* at the size - never enlarged from a preview, so a small logo is sharp on a 4K screen |
+| 3D model | rendered at the size with smooth edges, seen whole, filling four fifths of it, in its middle - also in an upright one |
+
+- **`fit`** - `Cover` and `Fill` give exactly the size asked for, cropped evenly
+  or stretched; `Contain` the whole picture, as large as fits. A side left 0
+  follows the picture's shape, both 0 give its own size.
+- **`background`** goes under what the file leaves open. A drawing is mostly
+  made for paper, a model stands before a backdrop: ask `GetPictureCategory(path)`
+  which one it is. Without a background the picture stays see-through there.
+- **It takes time** for a model of a million triangles or a drawing of many
+  thousand paths. `LoadPicture` is thread-safe: call it on a worker thread and
+  hand the pixmap to the UI thread. What was drawn or rendered is kept in the
+  thumbnail cache on disk, so the next start has it at once, until the file
+  changes.
+- **The plugins decide** which drawings and 3D models are read, as everywhere
+  in FileLoader. An application links them all with one line -
+  `target_link_libraries(MyApp PRIVATE ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)` -
+  and without them has SVG, STL and what libvips draws.
+- `CanLoadPicture(path)` says whether a file is one at all (a dropped file),
+  and `GetPictureLoadExtensions()` is the whole list.
+
+A place for a picture never offers a list of formats of its own, and not
+`AddLoadTypes(opts, "Pictures", {MediaFormatCategory::Bitmap})` either: that is
+for a program that *edits* bitmaps, and leaves the drawings and the 3D models
+out. UltraDesktop's *Change wallpaper...* and UOS-Settings' *Appearance >
+Wallpaper* work this way (`UltraDesktopWallpaperPictures`): the desktop loads a
+photo into its image element, which scales it to the screen itself and plays an
+animation, and has everything else made for each screen's own size.
+
+#### A Picture File for a Receiver of a Few Types
+
+A picture that leaves the program as a *file* - put in a mail, on a website, in
+a post, sent to an AI model - has a receiver that shows a few types only. The
+dialog offers every type all the same, and `LoadPictureAs` gives the bytes in
+one the receiver takes:
+
+<!-- doc-check: UltraCanvasRichTextEdit* edit; std::string path; void ShowError(const std::string& message); -->
+```cpp
+FilePictureFormats mail;
+mail.types = {"png", "jpg", "gif"};                        // what every mail program shows
+FilePictureFile picture;
+std::string error;
+if (UltraCanvasFileLoader::LoadPictureAs(path, mail, picture, error))
+    edit->InsertInlineImageFromMemory(picture.name, picture.mimeType, picture.bytes);
+else
+    ShowError(error);
+```
+
+- **A file of a type in `types` goes through byte for byte** (`converted` is
+  false): nothing is encoded twice, and an animated GIF still moves. What a
+  file is, its bytes say, not its name - a HEIC called `photo.jpg` is converted.
+- **Anything else is made PNG or JPEG**: PNG where that is small or something
+  is transparent, JPEG for a photo; WebP where only that is taken. `name` has
+  the new extension: `plan.dxf` becomes `plan.png`.
+- `maxSide` (4096) limits a converted bitmap's longer side; `drawnSide` (1600)
+  is the longer side a drawing or a 3D model is drawn at, on `paper` (white: a
+  dark window behind black lines would hide them). `maxBytes` makes the picture
+  smaller until it fits what a service allows.
+- It is thread-safe and takes as long as `LoadPicture`: call it on a worker
+  thread. `LoadInBackground(load, loaded)` does that - `load` on the worker,
+  then `loaded` on the UI thread, where the window may be gone by then: hold a
+  `weak_ptr` and look at it first.
+
+UltraMail's *Insert picture*, UltraPress' media library, UltraSocial's *Add
+image...*, UltraAI's chat and ULTRA OS News Admin's *Add a picture...* are these
+two calls, each with its own `types`. *Insert picture* of a document, a
+spreadsheet or a presentation (UltraTexter, UltraOffice) is
+`AddPictureLoadTypes` and `LoadOfficePictureInBackground`
+(`UltraCanvasOfficeClipboard.h`), which knows the types the office formats
+carry; `UltraCanvasProfilePicture` hands what is no bitmap to `LoadPictureAs`
+before its crop dialog.
+
 ### Text From Any File
 
 `ExtractText(path)` gives the words in a file as plain text a person can
@@ -111891,7 +112104,9 @@ the model is in points), and `CanSaveImage(extensionOrPath)` says whether
 this build writes a bitmap type. A picture's Save offers
 `AddImageSaveTypes(opts)` - every bitmap type this build writes, PNG first -
 and its Open `AddLoadTypes(opts, "Pictures", {MediaFormatCategory::Bitmap})`
-(see *A Dialog's File Types* below), as UltraPaint and the media viewer do. Windows icons and QOI are read and written
+(see *A Dialog's File Types* below), as UltraPaint and the media viewer do; a
+place that only *shows* a picture takes more (*Any File as a Picture for a
+Place* above). Windows icons and QOI are read and written
 by the framework's own libvips plugins, and GIF is written on every build:
 where libvips has no GIF writer of its own (cgif - not in the MSYS2 package or
 the macOS libraries), the framework's encoder takes the save. An AVIF or HEIC type is offered to
@@ -112115,6 +112330,11 @@ UltraCanvasFileLoader::SaveFileDialog(saveLetter, [document = letter](DialogResu
 `AddTextDocumentLoadTypes(opts)` is the Open side: one "Documents" filter,
 then each type under its name.
 
+`AddPictureLoadTypes(opts)` is for a place that shows a picture, a desktop's
+background for one: everything `LoadPicture` makes one of - bitmaps, layered
+images, drawings and 3D models - in one filter, then each kind by itself
+(*Any File as a Picture for a Place* above).
+
 An office suite has its own pair: `AddOfficeDocumentLoadTypes(opts)` (every
 document, spreadsheet and presentation type, then one filter per kind) and,
 per kind, `AddTextDocumentSaveTypes`, `AddSpreadsheetSaveTypes` and
@@ -112255,6 +112475,7 @@ layers as text, read and written by `UCRasterDocument`.
 
 ### For Applications
 - **Consistent Behaviour** - The same open/save flow across every format
+- **Any File as a Picture** - A background or a card takes photos, drawings and 3D models alike, converted to its exact size
 - **Accurate File Dialogs** - Populate filters from the real supported-format lists, never advertising formats the build can't handle
 - **Future-Proof** - Register a plugin and its formats appear everywhere automatically
 - **Portable** - One code path on Windows, Linux, and macOS
@@ -112332,6 +112553,15 @@ framework was compiled and which plugins the application registers.
 > auto exts = UltraCanvasFileLoader::GetSupportedLoadExtensions(
 >                 MediaFormatCategory::Bitmap);
 > ```
+
+> A place that shows one picture - a desktop's background, a card - takes every
+> bitmap, layered image, vector and 3D format below that this build loads, and a
+> PDF's first page: `UltraCanvasFileLoader::LoadPicture` converts the file to
+> pixels of exactly the size the place needs, and `AddPictureLoadTypes` lists the
+> types in its Open dialog. For a picture that leaves the program as a file - in a
+> mail, on a website - `LoadPictureAs` converts it to a type the receiver shows.
+> See *Any File as a Picture for a Place* in
+> [README.md](README.md#any-file-as-a-picture-for-a-place).
 
 Legend: ✅ supported · — not supported · † depends on the installed libvips
 build · ‡ requires the matching plugin to be compiled and registered ·
@@ -112518,6 +112748,7 @@ FILE: Docs/Modules/FileLoader/intro.md
 The unified one-stop loader for images, vector graphics, 3D models, audio, video, text, and spreadsheets. Instead of juggling separate libraries, programmers call one consistent interface that reuses each file plug-in's own save and load logic.
 The main benefit of FileLoader is that applications don't need to be updated to support new file formats. For example if there is a new image format only the plugin is loaded for FileLoader and the app is able to load and save the new format. This makes any app future proof. Also new functionality can be provided: when you download an image, audio or video file from a website, you can directly choose another format at save time.
 Because format availability depends on the libraries and plugins a build was compiled with, FileLoader also exposes a runtime inventory — `UltraCanvasFileLoader::GetSupportedFormats()` / `UltraCanvasSupportedFormats::GetAll()` — that reports exactly which formats the current build can load and save, and which library or plugin provides each. A bitmap format counts as saveable only where it can be encoded: libvips has an AVIF and a HEIC saver wherever libheif is installed, but they write nothing without libheif's AV1 / HEVC encoder, so a build without one does not list them. Windows icons (`.ico`, read from `.cur` too) and QOI are read and written by the framework's own libvips plugins, without ImageMagick, so every build with libvips has them. Loading and saving stay simple and predictable across formats.
+Where a program shows a picture somebody chose - the desktop's background, a card, a slide's backdrop - FileLoader makes any file it: `UltraCanvasFileLoader::LoadPicture` converts a photo, a layered image, a drawing, a PDF's first page or a 3D model to pixels of exactly the size that place needs, and `AddPictureLoadTypes` puts all those types into the Open dialog. Where the picture goes out as a file - in a mail, on a website, in a post - `LoadPictureAs` makes it one the receiver shows. An application never offers a short list of picture formats of its own.
 
 ==============================================================================
 FILE: Docs/Modules/IODeviceManager/Architecture.md
@@ -120062,6 +120293,21 @@ an application that promises more encrypts them first and sends the key along
 with the word. A provider offers all this by implementing `IHandOverProvider`
 beside `ICloudProvider`; the ULTRA OS Cloud does.
 
+### A pass that says the account pays for a plan
+
+Another service of the same people may give something only to who pays, and
+know no accounts: ChatCube's relay texts the code that confirms a phone number
+only for a ChatCube ID whose owner pays for a plan, because every SMS is its
+operator's money. The storage's service knows who pays, and says it in a
+**pass** it signs for one subject - `CloudService::GetPlanPass(accountId,
+subject, pass)`, the subject being the ChatCube ID. The application carries
+the pass over (`UltraIM_ShowPlanPass`); it is good for minutes, so it is asked
+for when it is needed. `ResultCode::NotInPlan` when the account pays for
+nothing now (`StorageUsage::moreUrl` is where it can), `Unsupported` for a
+provider that signs none. A provider offers it by implementing
+`IPlanPassProvider` beside `ICloudProvider`; the ULTRA OS Cloud does (the
+portal's `POST /v1/chatcube/plan-pass`).
+
 ### Watching a transfer, and calling it off
 
 `SetThreadTransferProgress` hears, on the calling thread and several times a
@@ -120414,7 +120660,7 @@ the `CloudService&` forms leave keeping the service alive to the caller.
 | Header | Contents |
 |---|---|
 | `UltraCloudTypes.h` | `Result` / `ResultCode` (`RateLimited` for a throttled request, `StorageFull` for an upload the account has no room for, `NotInPlan` for what the account's plan does not include, `Cancelled` for a sign-in or a transfer called off; a failure carries `diagnostics` - the HTTP providers' status, reason, request ID and timing, and the transport's connection chain, which the FTP provider fills from `UltraNetResult::diagnostics`), `Account`, `Credentials` (password or token + refresh token + expiry, and the SFTP private key's path), `Entry`, `StorageUsage` (used, limit, unlimited, `FreeBytes`, `handOverBytes`), `ShareLinkOptions`, `ShareLink`, `ProviderCapabilities` |
-| `UltraCloudProvider.h` | `ICloudProvider` (Verify, List, MakeDirectory, Upload, Download, CreateShareLink, SignIn, RefreshCredentials, AccountInfo, and the optional Delete / Rename); `IStorageUsageProvider` (`GetUsage`); `IHandOverProvider` (`HandOver`, `TakeBack`, `FetchHandedOver`); `SetThreadTransferProgress`, `SetThreadCredentialRenewal`, `RenewThreadCredentials`; `RegisterProvider`, `GetProvider`, `ListProviders`, `RegisterBuiltInProviders`; `UltraCloudPluginHost`, `LoadProviderPlugins`, `Get/SetPluginDirectory`; `SetThreadSignInCancel`, `SignInCancelled` |
+| `UltraCloudProvider.h` | `ICloudProvider` (Verify, List, MakeDirectory, Upload, Download, CreateShareLink, SignIn, RefreshCredentials, AccountInfo, and the optional Delete / Rename); `IStorageUsageProvider` (`GetUsage`); `IHandOverProvider` (`HandOver`, `TakeBack`, `FetchHandedOver`); `IPlanPassProvider` (`GetPlanPass`); `SetThreadTransferProgress`, `SetThreadCredentialRenewal`, `RenewThreadCredentials`; `RegisterProvider`, `GetProvider`, `ListProviders`, `RegisterBuiltInProviders`; `UltraCloudPluginHost`, `LoadProviderPlugins`, `Get/SetPluginDirectory`; `SetThreadSignInCancel`, `SignInCancelled` |
 | `UltraCloudHttp.h` | `HttpFn`, `HttpProviderBase` (auth from credentials, every request logged, a throttled request sent again, HTTP → Result with the service's reason; `DownloadToFile` writes a download to disk as it arrives, never holding the file in memory, with no whole-transfer time limit and a half-written file removed; uploads send their bytes from the file as they go - `UltraNetHttpRequest::bodyFilePath`, a range of it per upload-session chunk - except Google Drive's multipart body, at most 5 MB), `RateLimitPolicy`, `SetThreadRateLimitPolicy` |
 | `UltraCloudLog.h` | The session log: `LogKind`, `LogLine`, `LogCallback`, `SetThreadLog`, `ThreadLogActive`, `LogToThread`; `LoggableUrl`, `ServerErrorReason`, `RetryAfterSeconds` |
 | `UltraCloudOAuth.h` | `OAuthApp` (= `UltraNetOAuth2App`), `SetOAuthApp` / `GetOAuthApp` / `HasOAuthApp` / `UsesSignInService` / `CanSignIn` / `DefaultRedirectUri` / `EnsureOAuthAppsRegistered` (the profile of UltraNet's shared app registry and its sign-in service), `OAuthHooks`, `OAuthProviderBase` (`OAuthConfig`, `SignInServiceProviderId`, `OAuthServiceConfig`) |
@@ -120428,7 +120674,7 @@ the `CloudService&` forms leave keeping the service alive to the caller.
 | `UltraCloudAccounts.h` | `AccountStore` (Open, Upsert, Remove, Get, List, SetDefault, GetDefault; the uploads' records: `AddPendingUpload`, `RemovePendingUpload`, `ListPendingUploads`, `SetUploadsDirect`, `UploadsDirect`), `MakeAccountId` |
 | `UltraCloudUploads.h` | Uploads to a server that writes them as they arrive: `UploadPartName`, `UploadNameOfPart`, `UploadSetAsideName`, `IsAnonymousFtpLogin`, `InPlaceOps` / `InPlace` / `PutUploadInPlace`, `PendingUpload`, `IsLeftByPendingUpload`, `kPendingUploadMaxAgeSeconds`, `kPendingCleanupTriesPerRun`; a complete upload whose rename was cut off: `IsCompletePart`, `CompletePartReplaces`, `kCompleteUploadReplacesSeconds`, `UploadKeptName`, `AtName` / `CompletePart` / `PlaceCompletePart` |
 | `UltraCloudSecrets.h` | `ISecretStore`, `VaultSecretStore`, `MemorySecretStore`, `MigrateLegacyFileSecrets` (carries the obfuscated per-account files of earlier builds into a store once) |
-| `UltraCloudService.h` | `CloudService` (over stores the caller keeps, or owning shared ones; AddAccount, SignInAccount, RemoveAccount, List, Upload, Download, CreateShareLink, UploadAndShare, `GetUsage`, `HandOver` / `TakeBack` / `FetchHandedOver`, and the change verbs Delete / Rename / MakeDirectory); `TransfersInProgress` - the uploads and downloads under way, for a host that asks before it quits |
+| `UltraCloudService.h` | `CloudService` (over stores the caller keeps, or owning shared ones; AddAccount, SignInAccount, RemoveAccount, List, Upload, Download, CreateShareLink, UploadAndShare, `GetUsage`, `HandOver` / `TakeBack` / `FetchHandedOver`, `GetPlanPass`, and the change verbs Delete / Rename / MakeDirectory); `TransfersInProgress` - the uploads and downloads under way, for a host that asks before it quits |
 | `UltraCloudWebDav.h` | `WebDavProvider` (with `Delete` and `Rename`: DELETE and MOVE) and the helpers `EncodePath`, `JoinUrl`, `NormalizePath`, `ParseMultistatus`, `ParseQuota`, `PublicFolderLink`, `WebDavErrorMessage` |
 | `UltraCloudNextcloud.h` | `NextcloudProvider`, `NextcloudDavUrl`, `BuildOcsShareForm`, `ParseOcsShareResponse` |
 | `UltraCloudMemory.h` | `MemoryProvider` (+ `Seed` / `SetLimit` / `Clear`) |
@@ -120485,7 +120731,7 @@ FILE: Docs/Modules/UltraCrypt/README.md
 progress (§8).
 **Version:** 0.4.0
 **Author:** UltraCanvas Framework / ULTRA OS
-**Last Modified:** 2026-12-23
+**Last Modified:** 2026-12-31
 
 UltraCrypt is the cryptographic module of the ULTRA OS / UltraCanvas
 framework: the single place where hashing, message authentication,
@@ -121814,6 +122060,12 @@ it back. Every candidate is computed and compared in constant time, whichever
 matched; spaces in the typed code are ignored, anything else but its digits
 fails, and the message never says which part was wrong. Rate limiting is the
 caller's: ChatCube Direct pauses after five wrong codes.
+
+A failed `Otp::Result` carries an English message for a log and, where a person
+has to do something about it, `problem`: `NotOtpAuth`, `MigrationUri` (another
+app's export of several accounts), `SecretNotBase32` or `SecretTooShort`,
+`Other` for the rest. UltraCrypt does not translate; the application says the
+problem in the person's language, as UltraAuthenticator's `AccountStore` does.
 
 *Serves:* UltraAuthenticator (generation, the URI parser it scans with),
 ChatCube Direct's sign-in (`NewTotpSecret`, `BuildOtpAuthUri`, `VerifyTotp`).
@@ -123549,6 +123801,47 @@ confirmed one is refused with the reason (ChatCube Direct with relay 1.17.0;
 an older relay sends a link only to an account with recovery on, and leaves
 `linkSent` false).
 
+An account may not be able to chat before its e-mail address is confirmed
+(ChatCube Direct with relay 1.20): `waitsForEmail` says so. Sending, calling,
+adding a contact, accepting a request and making or joining a group are then
+refused with `PermissionDenied`; what others send arrives, and what waits in
+the outbox leaves once the address is confirmed. A `ProfileChange` event says
+when it changes - at once when the e-mailed link is opened. A host shows why,
+and offers `UltraIM_ResendContactCode` and the profile.
+
+**What an SMS costs.** A code by SMS is paid for by whoever runs the service,
+so a service may text one only for an account whose owner pays for a plan
+(ChatCube Direct with relay 1.19.0: the plan of the owner's ULTRA OS
+account). The profile says `phoneCodesAvailable` (the service texts codes and
+can tell a plan), `paidPlan` and `paidUntil` (seconds since 1970; the plan the
+service knows for this account). The application gets a **pass** from where
+the plan is paid - ChatCube from the owner's cloud account,
+`UltraCloud::CloudService::GetPlanPass` - and
+`UltraIM_ShowPlanPass(provider, pass, cb)` hands it over: `Ok` once the
+service took it, `PermissionDenied` for a pass it does not take or a plan that
+has ended, `CapabilityMissing` for a service that checks none. Without a plan
+a number is kept, not confirmed, and `UltraIM_ResendContactCode` for the phone
+answers `PermissionDenied`.
+
+**The account back by its phone number.** Where the profile says
+`phoneRecoveryAvailable`, `UltraIM_StartRecovery` takes the account's
+confirmed phone number in place of the address: the link is texted, and the
+challenge says `byPhone` and `waitSeconds`. A number can come into other
+hands, so the account is handed over only that long after the link was
+confirmed - a day, as ChatCube's relay is set. `UltraIM_FinishRecovery` says
+`NeedsInput` all that time, and `AuthFailed` when the owner stopped it. The
+provider keeps such a recovery while it waits, also across a restart:
+`UltraIM_GetPendingRecovery(provider, out)` answers what it kept - the
+service, the recovery's id, the number it was asked with, and `releaseAt`
+(seconds since 1970) once the link was confirmed - or false for none, and
+`UltraIM_FinishRecovery` with that id takes it up again. On every device
+signed in to the account a `ProfileChange` event says that such a recovery was
+confirmed: the profile's `recoveryWaitingUntil` is when the account is handed
+over (0: none), and `UltraIM_StopRecovery(provider, cb)` stops it. The
+computer that asked gives it up with `UltraIM_CancelRecovery(provider)`:
+nothing is kept of it, and the account does not come there (a recovery by the
+address too).
+
 **One account on several devices.** A provider whose
 `UltraIMProviderInfo::deviceLinking` is set (ChatCube Direct) lists the
 account's devices - `UltraIM_FetchDevices(provider, cb)`: an `UltraIMDevice`
@@ -123621,6 +123914,23 @@ devices, and answers `NotConnected` when none of them can be reached and
 `NotFound` when those that can do not have it. A device that was away for
 longer than its service keeps a message fetches what it missed the same
 way, by itself (`UltraIMHistoryState::catchingUp`).
+
+**The earlier chats are the owner's to give.** What was written since a
+device was linked is given to it whenever it asks. What was written before
+is given unasked only by the main device, to a device it linked a moment
+ago; otherwise the device that has the messages asks its owner first. On
+that device `UltraIMHistoryState::asks` lists who asks and waits
+(`UltraIMHistoryAsk`: the device, how far back it asks - `sinceMs`, 0 for
+everything - and since when), a `HistoryChange` event says that the list
+changed, and `UltraIM_AnswerHistoryAsk(provider, deviceId, allow, cb)` is
+the owner's answer: allowed, the device is given the messages as far back
+as it asked, from then on without a question; refused, it is told so
+(`NotFound`: that device does not ask). An application asks the owner when
+an entry appears - by the device's name from `UltraIM_FetchDevices` - and
+makes "no" the answer of a careless Enter. On the device that asked,
+`awaitsApproval` says that it waits for that answer and `approvalDeviceId`
+on which device; `refused` that the owner said no there, after which
+nothing more is asked for until `UltraIM_RequestHistory` is called again.
 
 **Online, and when last.** A contact and a 1:1 conversation carry the other
 person's `presence` and `lastSeenMs`, when they were last online in
@@ -124040,7 +124350,16 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     had logged out is neither given the history nor asked for it. An answer
     is taken only for the question that was asked, and one that does not
     get on is taken for the end. `RequestHistory`, `GetHistoryState`, the
-    `HistoryChange` event.
+    `HistoryChange` event. Who is given how much is one rule
+    (`DirectHistory.h`: `HistoryGivingFor`): what was written since the
+    asking device was linked, always; what was written before, unasked only
+    by the main device within `historyAllowMs` of linking it, else after
+    the owner allowed it there (`AnswerHistoryAsk`; kept as
+    `history-grant/<device>`, forgotten at a logout). A request that is not
+    given is answered `{"type": "history-wait"}` - `approval`, and later
+    `allowed` or `refused` - to a device that says it understands that.
+    A device that asks turns to the main device first, so that no other
+    device asks its owner about what that one gives unasked.
   - *A file of an earlier message* (`DirectOwnFiles.cpp`): the history
     brings a message's preview, not its file. `DownloadAttachment` asks
     another of the owner's devices for it (`{"type": "file-request"}`: the
@@ -124342,6 +124661,13 @@ message, a group; the ID deleted by its main device, which the linked one, a
 contact and a group all see; not by a linked one, not without the
 authenticator's code; and deleted on the relay's web page, where the device
 only says so.
+
+A seventh (`DirectDeviceEmailTests`, `go:email`) has a relay of its own, one
+that lets nobody chat before their e-mail address is confirmed: what is
+refused until the link is opened and what waits and goes then, the address
+changed on one of the ID's devices, and an ID recovered by an address nobody
+had confirmed. The other suites' relay does not ask
+(`CHATCUBE_RELAY_REQUIRE_EMAIL=0`): their people give no address.
 
 ## Provider: Matrix
 
@@ -132006,8 +132332,9 @@ cryptography is [UltraCrypt](../Modules/UltraCrypt/README.md).
 - **The band at the top** names the app and how many accounts it holds, with
   *Recovery* (below), *Settings* (the sliders) and **Lock** at its right.
 - **Under it**, the ways to add an account — **Scan QR code**, then *Enter
-  key* — and, to the right, what acts on the whole vault: *Password…*
-  (change the master password), *Back up…* and *Restore…*.
+  key* — and after them, in a second line where the window is too narrow for
+  both, what acts on the whole vault: *Password…* (change the master
+  password), *Back up…* and *Restore…*.
 - **One card per account**: a coloured circle with the service's first
   letter — in the service's own brand colour for about eighty well-known
   services (the colour only: their logos are trademarks and are not shown;
@@ -132022,6 +132349,14 @@ cryptography is [UltraCrypt](../Modules/UltraCrypt/README.md).
   actions; hover over one for its name.
 - **The line at the foot** reports what the last action did, or what went
   wrong.
+- **Light or dark** as the desktop is, or as *Settings > Theme* says for
+  UltraAuthenticator alone; an open window changes at once. A dark or a
+  high-contrast look takes the framework theme's colours (`Theme.h`).
+
+- **In your language.** Every text - the window, the dialogs, what is wrong
+  with a code, a file or a password - is shown in the language ULTRA OS is
+  set to, in thirty of them; the buttons and the dialogs are as large as their
+  texts need.
 
 ## What the secret is
 
@@ -132226,6 +132561,32 @@ values are clamped, never trusted.
   device shows the same code.
 - Lock the app when you leave the desk. The button is at the top right for
   exactly that moment.
+
+## Building and testing
+
+`Apps/UltraAuthenticator` builds three targets: `UltraAuthenticatorCore`
+(vault, accounts, backup, settings, the wait after wrong passwords; no GUI),
+`UltraAuthenticatorUi` (the window and its dialogs) and the program, which is
+`main.cpp` alone. The dialogs lay themselves out with `FormDialog.h`: columns
+and rows, buttons as wide as their text (`Theme::FitToLabel`), and a dialog
+that is as tall as what it holds. A new text goes through `Tr`, whole
+sentences with `{0}` for what is filled in, and into every language.
+
+`-DBUILD_TESTS=ON` adds `UltraAuthenticatorStoreTests`,
+`UltraAuthenticatorExportTests`, `UltraAuthenticatorAccountTests`,
+`UltraAuthenticatorLockTests` and `UltraAuthenticatorBrandColorTests`, which
+need no display, and `UltraAuthenticatorWindowTest`, which opens the window
+and every dialog in every language and fails on a text that is cut off, on two
+elements that overlap, and on a text that is still English in German. Two
+variables help while working on a page:
+
+```bash
+AUTHENTICATOR_TEST_LANGUAGES="de el" AUTHENTICATOR_TEST_SHOTS=/tmp/shots \
+    xvfb-run -a -s "-screen 0 1280x800x24" ./UltraAuthenticatorWindowTest
+```
+
+The first names the languages to look at, the second a folder for a picture
+of each page (ImageMagick's `import` takes them).
 
 ==============================================================================
 FILE: Docs/UltraAuthenticator/UltraAuthenticator-Investigation.md
@@ -133585,7 +133946,9 @@ session (the `token` of `POST /v1/operators/signin`) to use.
   event) leaves the widget and the lists then; its page stays.
 
 **Pictures.** Once a post is saved it takes pictures: **Add a picture...**
-chooses a PNG, JPEG or WebP file, which the portal converts (a WebP master
+chooses any picture, drawing or 3D model - a PNG, JPEG or WebP file is sent as
+it is, anything else as a PNG or JPEG made of it, at most 1920 pixels on its
+longer side - which the portal converts (a WebP master
 and smaller WebP / AVIF files - the file itself is never published). Each
 picture has a row: a small view of it, its **caption** - read out in place
 of the picture and shown under it in the text; it is kept when the field
@@ -134020,9 +134383,10 @@ UltraPassword is light or dark as the desktop is - Windows' and macOS'
 light or dark mode, the desktop's theme on Linux - or as *Look* on
 UOS-Settings' Appearance page says, in the desktop's font and size: every
 colour and text size of its own (`ui/Theme.h`) is a role of the framework
-theme, read when a window is built; a change while UltraPassword runs
-reaches the elements that follow the theme at once and the rest at the
-next start. Every text it shows goes through `Tr` (UltraLocalisation): its
+theme, and an open window follows a change at once (`SetInk`, `SetFill`,
+`SetFrame` and the `Style…` helpers, on `UltraCanvasThemeFollow`). The
+*Theme* button chooses System, Light or Dark for UltraPassword alone. Every
+text it shows goes through `Tr` (UltraLocalisation): its
 own set is `media/locale/<lang>/UltraPassword.json` over the Security base
 set and the standard set, and UOS-Settings' Translations page edits them.
 
@@ -134044,7 +134408,9 @@ UltraCrypt (libsodium) and builds headless; the GUI is added when the
 framework is built. `-DBUILD_TESTS=ON` adds `UltraPasswordTests`, which checks
 the model, the payload round trip, the vault file and its exports, wrong
 passwords and tampering, the unlock back-off, CSV in and out (Chrome and
-Bitwarden layouts included) and the generator.
+Bitwarden layouts included) and the generator, and, with the GUI,
+`UltraPasswordCardTest`, which presses the password card's buttons in every
+language.
 
 ==============================================================================
 FILE: Docs/UltraClipboard/README.md
@@ -135771,7 +136137,7 @@ panels show (or plain, with `plainStyle`), and is what the command returns:
 |---|---|
 | `name` | its name, one of its kind on the page and saved with the drawing |
 | `kind` *r*, `layer` *r* | `"rectangle"`, `"ellipse"`, `"path"`, `"text"`, `"picture"`, `"group"` ...; the layer it is on |
-| `x`, `y`, `width`, `height`, `centerX`, `centerY`, `bounds` *r* | without the thickness of its line; `paintBounds` *r* has the line in it, as the option bar's fields. A text is as wide as its letters are drawn, so `t.centerX = 300` puts its middle there |
+| `x`, `y`, `width`, `height`, `centerX`, `centerY`, `bounds` *r* | without the thickness of its line; `paintBounds` *r* has the line in it, as the option bar's fields. A text is as wide as its letters are drawn, so `t.centerX = 300` puts its middle there. Its height is that of a line of its font, the same for every word, with the capitals in the middle: `t.centerY = 200` centres them there, and names side by side stay on one line |
 | `rotation` | in degrees, anticlockwise |
 | `fill`, `line` | a colour, or `null` for none; `fillKind` *r* tells a gradient or a pattern |
 | `lineWidth`, `opacity`, `visible`, `selected` | the opacity goes from 0 to 1 |
@@ -135817,19 +136183,6 @@ or undo are refused, with the reason.
 
 `"red"`, `"#FF8800"`, `rgb(255, 136, 0)`, `rgb(255, 136, 0, 128)` with an
 alpha of 0 to 255, `hsl(32, 100, 50)`.
-
-==============================================================================
-FILE: Docs/ArtCreator/changelog.d/text-width.md
-==============================================================================
-
-- **A text is as wide as its letters, so centring one puts it in the middle.**
-  ArtCreator counted every letter as equally wide: "iiii" had the same frame as
-  "WWWW". The frame now follows the letters in the font they are drawn in, and
-  with it everything that uses it: *Align*, the width in the option bar, the
-  handles round a selected text, clicking one, and `centerX`, `x` and `width`
-  in a script.
-- **Letters are spaced evenly at every size.** Small letters stood too close
-  together or too far apart, because each one was put on a whole point.
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md
@@ -136444,10 +136797,10 @@ else, closes it.
 panel opens the same window). On the left you see the clock as it will be on
 the bar, only larger; every change shows on the bar at once:
 
-- **Design** - eleven clocks to choose from, each running: a classic dial, a
+- **Design** - twelve clocks to choose from, each running: a classic dial, a
   station clock, a minimal one, Roman numerals, a pilot's watch, a Bauhaus
   dial, a sky with the sun by day and the moon by night, three rings, two
-  flaps, a clock radio's red digits, and plain figures.
+  flaps, a clock radio's red digits, an LCD watch, and plain figures.
 - **Seconds** - on or off. The dial with the Roman numerals never shows them.
 - **Hours** - as your region writes the time, or always 24 or 12 hours.
 - **Name of the day** - off, short (*Mo*) or in full (*Monday*).
@@ -136562,7 +136915,10 @@ The Task Manager icon at the foot of the info panel opens it.
 Right-click the **wallpaper** for the desktop's menu:
 
 - **Change wallpaper...** picks a picture; **Default wallpaper** goes back
-  to ULTRA OS's own picture.
+  to ULTRA OS's own picture. Any picture will do: a photo in every usual
+  format, a moving GIF, a drawing (SVG, PDF, DXF, CorelDRAW and more) or a 3D
+  model (STL, OBJ, STEP and more). A drawing or a model is made into a picture
+  as sharp as your screen, which can take a few seconds the first time.
 - **Live Earth** puts a picture of the Earth from space behind the desktop, and
   keeps it new. Choose the picture: the ones of the **Earth** widget (section
   4.14), or **Off**.
@@ -136863,6 +137219,7 @@ its name. The round green **+** is **Add widget**, then come **Refresh**,
   - **Digital** - the hour and the minute on two flaps, the seconds as a bar under
     them, with 12 or 24 hours as your region writes them;
   - **Clock radio** - red digits on black;
+  - **LCD watch** - dark digits on a grey-green display, as on a digital watch;
   - **Plain figures** - the time as large as it fits, and nothing else.
 
   **Show the seconds**, at the end of the list, turns them off.
@@ -137584,7 +137941,7 @@ stands for all UltraFiler windows.
   calendar view with today marked, and **Clock settings...**.
 - **Clock settings** (`UltraDesktopClockSettings`), which a right click on the
   clock opens: on the left the clock as the bar shows it, larger, on the bar's
-  ground; on the right the gauge's eleven designs as small clocks that run
+  ground; on the right the gauge's twelve designs as small clocks that run
   (`UltraCanvasGalleryPicker`), **Seconds** on or off (the Roman dial has
   none), **Hours** as the regional format writes them, 24 or 12, the **Name of
   the day** (off, *Mo*, *Monday*) and the **Date** (off, *28 Dec*, *28/12*,
@@ -137892,7 +138249,8 @@ Appearance.conf once (`lookMigrated`), unless a look was chosen there
 already.
 
 - **The wallpaper** (right click): *Change wallpaper...* (an Open dialog
-  with every picture type this build reads, through FileLoader), *Default
+  with every bitmap, layered image, drawing and 3D type this build reads,
+  through FileLoader's `AddPictureLoadTypes`), *Default
   wallpaper* (when another or the live Earth is set), *Live Earth* and *Wallpaper
   size* (below), *Theme* (*Dark*, *Light*, *As the system*), *Taskbar
   position* (*on the left*, *at the top*, *at the bottom*), *Drop files*
@@ -137939,6 +138297,26 @@ hour, every 3 - the default - or 6 hours, once a day).
   source; *About the picture...* on the menu has the credit in full. *Look for a
   new one now* does not wait for the interval.
 - *Change wallpaper...* and *Default wallpaper* end it.
+
+The picture file is any FileLoader makes a picture of:
+
+- a **photo** or other bitmap is scaled to the screen as it is decoded, and an
+  animated GIF or WebP plays;
+- a **drawing** (SVG, DXF, DWG, CorelDRAW, Xara, Illustrator, EPS, EMF, WMF,
+  ODG), a PDF's first page, a **layered image** (`.ucd`, `.ucraster`) and a
+  **3D model** (STL, OBJ, STEP, 3DS, COLLADA, ...) are converted for each
+  screen: `UltraDesktopWallpaperPictures` has `UltraCanvasFileLoader::LoadPicture`
+  draw them on a worker thread in the screen's own pixels and by *Wallpaper
+  size*, on white paper for a drawing and before a dark backdrop for a model.
+  What the screen showed stays until the picture is there. It is made again when
+  the screen's size changes, and kept in the thumbnail cache, so it is there at
+  once at the next start.
+
+Which types those are depends on the format plugins, all of which the desktop
+links (`UltraCanvasAllFormats`); inside MobilePC, which links none, it is
+bitmaps, layered images, SVG, STL and what else the framework itself reads. A
+file nothing reads shows the framework's landscape; `ULTRACANVAS_DEBUG_LOG=1`
+says why.
 
 *Wallpaper size* (`wallpaperFit`) is for both kinds: *Fill the screen, edges cut
 off* (the default), *Show the whole picture* (bars where the proportions differ,
@@ -138526,7 +138904,7 @@ has gone. `theme` records what the bars show, `dark` or `light` - the look
 itself is Appearance.conf's, and `lookMigrated` says the desktop's earlier
 choice was handed to it; `clock` is the toolbar's clock: its `design`
 (`classic`, `station`, `minimal`, `roman`, `pilot`, `bauhaus`, `daynight`,
-`rings`, `digital`, `segments` or `figures`), whether it shows the `seconds`,
+`rings`, `digital`, `segments`, `lcd` or `figures`), whether it shows the `seconds`,
 its `hours` (`region`, `24` or `12`), the `date` (`none`, `short`, `numbers`
 or `year`) and the `weekday` (`none`, `short` or `long`). A file from before
 it has `clockStyle` instead (`analog-date`, `analog`, `digital-date`,
@@ -138818,7 +139196,10 @@ steps:
 4. **Framework** - downloads the SDK package for your platform, verifies it
    against the published checksums and unpacks it. You can also point it at
    an archive you downloaded yourself, or choose to build the framework from
-   a clone of the source instead.
+   a clone of the source instead. The Linux SDK is for Ubuntu 22.04: on
+   another release, such as Ubuntu 24.04, the step says so and asks before it
+   downloads, because an application does not build with it there. Choose the
+   clone on such a system.
 5. **Project** - writes a new application: `CMakeLists.txt`, `main.cpp`,
    `CMakePresets.json`, a `README.md`, and the instruction file for your AI
    assistant.
@@ -138871,7 +139252,7 @@ framework build first.
 
 | Package | Built for |
 |---|---|
-| `UltraCanvas-SDK-Linux-<version>-x86_64.tar.xz`, `-arm64` | Linux, Ubuntu 22.04 library ABI and newer |
+| `UltraCanvas-SDK-Linux-<version>-x86_64.tar.xz`, `-arm64` | Ubuntu 22.04 and the distributions built on it (Linux Mint 21, Pop!_OS 22.04) |
 | `UltraCanvas-SDK-Windows-<version>-x86_64.zip`, `-arm64` | Windows with the MSYS2 CLANG64 / CLANGARM64 toolchain |
 | `UltraCanvas-SDK-MacOS-<version>-arm64.tar.gz`, `-x86_64` | macOS, Apple silicon and Intel |
 
@@ -141773,7 +142154,8 @@ against it.
 - `UltraPressMedia.h` - the media library: `ListMedia` (kind, size,
   pixels, uses), `MediaReferences`, `ValidateMedia`, `ImportMedia` (a
   clean, unique name under `media/`: `CleanMediaName`, the importer's rule
-  too), `RemoveMedia` (never a used file), `PruneMedia`, `ImageDimensions`
+  too), `ImportPicture` (for a page: a type browsers do not show becomes a
+  PNG or JPEG), `ShownByBrowsers`, `RemoveMedia` (never a used file), `PruneMedia`, `ImageDimensions`
   (from the header, no decoding), `MediaKind`, `HumanSize`.
 - `UltraPressDeploy.h` - `DeployFolder`: the published folder onto a host
   through an `Uploader` (two functions: make a folder, put a file), the
@@ -141844,7 +142226,10 @@ the properties pane.
 picture block's `src`) has **Pick…** beside its path. It opens the media
 library: every file under `media/` with a thumbnail, its kind, pixels,
 size and how many places use it; **Add file…** opens the file dialog and
-copies the chosen file into `media/` under a clean name; **Remove** deletes
+copies the chosen file into `media/` under a clean name - any picture, drawing
+or 3D model: a type browsers do not show in a page (a TIFF, a camera's HEIC, a
+DXF, an STL) comes in as a PNG or JPEG made of it, and outside **Pick…**, where
+the file may be meant for the downloads, UltraPress asks first; **Remove** deletes
 a file nothing uses, **Remove unused** every such file; **Choose** puts the
 path into the property and the preview shows the picture in its own shape. **Media library…** in the side column opens the same
 dialog to browse.

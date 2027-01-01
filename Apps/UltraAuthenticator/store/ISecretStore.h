@@ -54,7 +54,7 @@ enum class StoreResultCode : uint8_t {
 struct StoreResult {
     StoreResultCode code = StoreResultCode::InternalError;
     bool success = false;
-    std::string message;   // developer-facing; never contains secret material
+    std::string message;   // a sentence for the person, in their language; never contains secret material
 
     operator bool() const { return success; }
 

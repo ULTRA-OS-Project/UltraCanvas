@@ -2,10 +2,6 @@
 Apps/UltraStore/core/Catalog.cpp reads (Docs/UltraStore/README.md, *The
 admin backend's settings*). A word added here that the native store does
 not know is refused or ignored there, so the lists move together.
-
-Version: 0.4.0 - the store's own cloud storage as a kind (STORAGE)
-Version: 0.3.0 - which processors go with which system (ARCHITECTURES_OF)
-Version: 0.1.0
 """
 
 from __future__ import annotations

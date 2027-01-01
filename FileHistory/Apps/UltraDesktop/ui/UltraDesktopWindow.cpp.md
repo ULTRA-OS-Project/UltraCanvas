@@ -1,5 +1,6 @@
 # Apps/UltraDesktop/ui/UltraDesktopWindow.cpp
 
+- **0.31.0** the wallpaper is any file FileLoader makes a picture of: every bitmap type, layered images, drawings and 3D models, drawn in the screen's size (ChooseWallpaper, LoadWallpaper, TickWallpaperPictures)
 - **0.30.0** the loudspeaker's symbol is a headset while the sound goes to one, and blue over Bluetooth; the output is read with every device poll
 - **0.29.0** the shortcuts are the settings' (ApplyShortcuts; DesktopSettings::shortcuts), taken over as they change; tooltips and menus name the ones that work
 - **0.28.0** programs open on the monitor clicked on; what is open on another comes over

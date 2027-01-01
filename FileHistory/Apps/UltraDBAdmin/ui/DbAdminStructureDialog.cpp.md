@@ -1,5 +1,6 @@
 # Apps/UltraDBAdmin/ui/DbAdminStructureDialog.cpp
 
+- **0.6.1** the notes and the checkboxes are as tall and as wide as their texts
 - **0.6.0** DuckDB's types
 - **0.5.0** the texts in the person's language (Tr / TrF / TrN)
 - **0.4.0** SQL Server types

@@ -728,7 +728,10 @@ bool UltraCanvasScreenAreaPicker::Open(const DesktopScreenImage& shot, ScreenAre
             Finish(false, Rect2Di());
             return true;
         }
-        if (event.virtualKey == UCKeys::Return || event.virtualKey == UCKeys::Space) {
+        // Space with a modifier is somebody's shortcut (Super+Space is the next
+        // keyboard layout)
+        if (event.virtualKey == UCKeys::Return ||
+            (event.virtualKey == UCKeys::Space && !event.ctrl && !event.alt && !event.meta)) {
             marquee_->SelectCurrent();
             return true;
         }

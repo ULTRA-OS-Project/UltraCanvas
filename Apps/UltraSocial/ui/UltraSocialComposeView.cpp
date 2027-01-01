@@ -212,7 +212,7 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::BuildComposeCard() {
     // [Add image…] [chip] [chip] …
     auto media = MakeRow("svMedia", Theme::kInnerGap, 28.0f);
     auto addMedia = Theme::MakeButton("svAddMedia", "Add image…", false, "image.svg", 96.0f);
-    addMedia->SetTooltip("Attach a picture (PNG, JPEG, GIF or WebP)");
+    addMedia->SetTooltip("Attach a picture, a drawing or a 3D model");
     addMedia->onClick = [this]() { if (onAddMedia) onAddMedia(); };
     media->AddChild(addMedia);
     mediaRow_ = MakeRow("svMediaChips", Theme::kInnerGap, 28.0f);

@@ -3,6 +3,7 @@
 #include "UltraSocialApp.h"
 
 #include "UltraSocialComposer.h"
+#include "UltraSocialPictures.h"
 #include "UltraSocialConnector.h"
 #include "UltraSocialPaths.h"
 #include "UltraSocialPublisher.h"
@@ -63,6 +64,11 @@ bool UltraSocialApp::Initialize(const std::string& dataDir) {
     signInSettings_ = LoadSignInSettings(vault_);
 
     store_.ListAccounts(accounts_);
+
+    // The pictures made for posts that have been sent, cancelled or never
+    // posted - only when the queue could be read, which names the others.
+    std::vector<OutboxEntry> queued;
+    if (store_.ListOutbox(queued)) PrunePictures(dataDir, queued);
     return true;
 }
 
@@ -311,13 +317,23 @@ void UltraSocialApp::HandleAddMedia() {
     FileDialogOptions options;
     options.title = "Attach image";
     options.parentWindow = window_.get();
-    options.filters = {
-        FileFilter("Images", {"png", "jpg", "jpeg", "gif", "webp"})};
+    UltraCanvasFileLoader::AddPictureLoadTypes(options);
     UltraCanvasFileLoader::OpenFileDialog(
         options, [this](DialogResult result, const std::string& path) {
-            if (result == DialogResult::OK && !path.empty()) {
-                composeView_.AddMedia(path);
-            }
+            if (result != DialogResult::OK || path.empty()) return;
+            // On a worker: a large 3D model takes seconds to draw.
+            std::thread([this, path, dataDir = dataDir_]() {
+                std::string media, error;
+                const bool ok = PreparePicture(path, dataDir, media, error);
+                RunOnUiThread([this, ok, media, error]() {
+                    if (ok) {
+                        composeView_.AddMedia(media);
+                    } else {
+                        UltraCanvasDialogManager::ShowError(
+                            error, "Attach image", nullptr, window_.get());
+                    }
+                });
+            }).detach();
         });
 }
 

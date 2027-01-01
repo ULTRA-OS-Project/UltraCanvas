@@ -49,6 +49,17 @@ SlideTransitionEffect EffectOf(PptxTransitionKind kind) {
     return SlideTransitionEffect::Cut;
 }
 
+// Shift, Ctrl, Alt or Super by itself.
+bool IsModifierAlone(UCKeys key) {
+    switch (key) {
+        case UCKeys::LeftShift: case UCKeys::RightShift: case UCKeys::LeftCtrl: case UCKeys::RightCtrl:
+        case UCKeys::LeftAlt: case UCKeys::RightAlt: case UCKeys::LeftMeta: case UCKeys::RightMeta:
+            return true;
+        default:
+            return false;
+    }
+}
+
 // The digit a key types, or -1.
 int DigitOf(const UCEvent& event) {
     const int key = static_cast<int>(event.virtualKey);
@@ -347,6 +358,10 @@ bool UltraCanvasSlideShowPlayer::OnKey(const UCEvent& event) {
         Stop();
         return true;
     }
+    // Somebody's shortcut (Super+Space is the next keyboard layout) is not the
+    // show's: neither its modifier's own key nor Space with it held goes on,
+    // ends a transition or brings a blanked slide back.
+    if (IsModifierAlone(key) || (key == UCKeys::Space && (event.ctrl || event.alt || event.meta))) return true;
     // A slide's number, then Enter.
     const int digit = DigitOf(event);
     if (digit >= 0) {

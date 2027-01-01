@@ -6,8 +6,6 @@ it), `atom` the Atom document of the live posts; `save`, `publish`,
 and so are `add_picture`, `remove_picture` and `set_cover`. `blocks` is a
 post's text as its page shows it: paragraphs, and the pictures standing on a
 line of their own (`![caption](picture:12)`).
-
-Version: 0.2.0
 """
 
 from __future__ import annotations

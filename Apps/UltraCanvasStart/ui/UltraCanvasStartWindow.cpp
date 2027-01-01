@@ -615,6 +615,8 @@ std::shared_ptr<UltraCanvasContainer> UltraCanvasStartWindow::BuildFrameworkStep
     frameworkBadge_->SetVariant(BadgeVariant::Neutral);
     wayRow->AddChild(frameworkBadge_);
     card->AddChild(wayRow);
+    sdkWarning_ = Theme::MakeHint("ucsSdkWarning", SdkSystemWarning(profile_), 34, Theme::WarnText);
+    card->AddChild(sdkWarning_);
 
     // ----- the SDK -----
     Theme::AddKeyValue(card, "ucsFwVersion", "UltraCanvas", version +
@@ -1119,6 +1121,22 @@ std::string Megabytes(int64_t bytes) {
 } // namespace
 
 void UltraCanvasStartWindow::DownloadSdkArchive(const std::string& version) {
+    if (working_) return;
+    if (SdkFitsSystem(profile_)) {
+        FetchSdkArchive(version);
+        return;
+    }
+    UltraCanvasDialogManager::ShowConfirmation(
+        SdkSystemWarning(profile_) + "\n\nDownload it anyway?",
+        "The SDK is not made for this system",
+        [this, version](bool confirmed) {
+            if (confirmed) FetchSdkArchive(version);
+            else SetStatus("The SDK was not downloaded. Choose \"A clone, built from source\" to go on.");
+        },
+        window_.get());
+}
+
+void UltraCanvasStartWindow::FetchSdkArchive(const std::string& version) {
     if (working_) return;
     const std::string archiveName = SdkArchiveName(profile_.platform, version, profile_.architecture);
     if (!SdkDownloadAvailable()) {
@@ -1659,12 +1677,17 @@ void UltraCanvasStartWindow::RefreshFrameworkStep() {
     const bool sdk = !wayPicker_ || wayPicker_->GetSelectedIndex() == 0;
     const std::string prefix = sdkPrefixInput_ ? sdkPrefixInput_->GetText() : "";
     if (sdkRow_) sdkRow_->SetVisible(sdk);
+    const bool sdkFits = SdkFitsSystem(profile_);
+    if (sdkWarning_) sdkWarning_->SetVisible(sdk && !sdkFits);
     if (moveProjectButton_) moveProjectButton_->SetDisabled(working_ || prefix.empty());
     RefreshUpdateRow();
     if (frameworkBadge_) {
         if (!sdk) {
             frameworkBadge_->SetText("clone and build");
             frameworkBadge_->SetVariant(BadgeVariant::Info);
+        } else if (!sdkFits) {
+            frameworkBadge_->SetText("made for Ubuntu " + std::string(kSdkUbuntuVersion));
+            frameworkBadge_->SetVariant(BadgeVariant::Warning);
         } else if (prefix.empty()) {
             frameworkBadge_->SetText("no SDK yet");
             frameworkBadge_->SetVariant(BadgeVariant::Warning);

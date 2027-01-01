@@ -16,16 +16,12 @@ using namespace UltraCanvas;
 
 namespace UltraPassword {
 
-namespace {
-constexpr float kLabelWidth = 120.0f;
-} // namespace
-
 void CreateVaultWizard::Show(UltraCanvasWindowBase* parent,
                              std::function<void(VaultDraft&)> onSubmit) {
     DialogConfig config;
     config.title      = Tr("Create password vault");
-    config.width      = 470;
-    config.height     = 350;
+    config.width      = 540;
+    config.height     = 370;
     config.dialogType = DialogType::Custom;
     config.buttons    = DialogButtons::NoButtons;
 
@@ -37,7 +33,7 @@ void CreateVaultWizard::Show(UltraCanvasWindowBase* parent,
                   .SetFlexGap(Theme::kGap)
                   .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     dialog->SetPadding(20);
-    dialog->SetBackgroundColor(Theme::CardBackground());
+    Theme::SetFill(dialog, Theme::CardBackground);
 
     auto content = CreateContainer("cvwForm", 0, 0, 0, 0);
     content->layout.SetFlexColumn()
@@ -47,61 +43,49 @@ void CreateVaultWizard::Show(UltraCanvasWindowBase* parent,
     auto intro = Theme::MakeLine("cvwIntro",
         Tr("Your passwords are encrypted with a key made from the master password. "
            "Choose one you can remember - nobody can recover it for you."), 30,
-        Theme::SizeBody(), Theme::TextSecondary());
+        Theme::SizeBody(), Theme::TextSecondary);
     intro->SetWrap(TextWrap::WrapWord);
+    intro->size.height = CSSLayout::Dimension::Auto();   // as many lines as the language needs
     content->AddChild(intro);
 
-    // [label + element] rows, as in UltraMail's wizard.
-    auto addRow = [&content](const std::string& id, const std::string& labelText,
-                             const std::shared_ptr<UltraCanvasUIElement>& element) {
-        auto row = CreateContainer(id + "Row", 0, 0, 0, Theme::kControlHeight);
-        row->layout.SetFlexRow()
-                   .SetFlexGap(Theme::kInnerGap)
-                   .SetFlexAlignItems(CSSLayout::AlignItems::Center);
-        auto label = Theme::MakeLine(id + "Label", labelText, Theme::kControlHeight,
-                                     Theme::SizeBody(), Theme::TextSecondary());
-        label->SetElementSize(Size2Df(kLabelWidth, Theme::kControlHeight));
-        row->AddChild(label);
-        row->AddChild(element);
-        element->layoutItem.SetFlexGrow(1);
-        content->AddChild(row);
-        return row;
-    };
+    auto form = CreateFormGrid("cvwRows", Theme::kInnerGap, Theme::kGap);
+    content->AddChild(form);
 
     auto name = CreateTextInput("cvwName", 0, 0, 0, Theme::kControlHeight);
     name->SetText(Tr("My passwords"));
     Theme::StyleInput(name);
-    addRow("cvwName", "Vault name", name);
+    Theme::AddRow(form, "cvwNameLabel", Tr("Vault name"), name);
 
     auto password = CreatePasswordInput("cvwPass", 0, 0, 0, Theme::kControlHeight);
-    password->SetPlaceholder("At least " + std::to_string(kMinMasterPasswordLength) + " characters");
+    password->SetPlaceholder(TrF("At least {0} characters", std::to_string(kMinMasterPasswordLength)));
     Theme::StyleInput(password);
-    addRow("cvwPass", "Master password", password);
+    Theme::AddRow(form, "cvwPassLabel", Tr("Master password"), password);
 
     auto confirm = CreatePasswordInput("cvwConfirm", 0, 0, 0, Theme::kControlHeight);
     confirm->SetPlaceholder(Tr("Type it again"));
     Theme::StyleInput(confirm);
-    addRow("cvwConfirm", "Confirm", confirm);
+    Theme::AddRow(form, "cvwConfirmLabel", Tr("Confirm password"), confirm);
 
     auto meter = CreateBarStrengthMeter("cvwStrength", 0, 0, 0, 16);
     meter->LinkToInput(password.get());
-    addRow("cvwStrength", "Strength", meter);
+    Theme::AddRow(form, "cvwStrengthLabel", Tr("Password strength"), meter);
 
     auto profile = CreateDropdown("cvwProfile", 0, 0, 0, Theme::kControlHeight);
     profile->AddItem(Tr("Maximum - Argon2id 1 GiB (recommended)"), "max");
     profile->AddItem(Tr("Strong - Argon2id 256 MiB (low-memory computers)"), "strong");
     profile->SetSelectedIndex(0, false);
     Theme::StyleDropdown(profile);
-    addRow("cvwProfile", "Key protection", profile);
+    Theme::AddRow(form, "cvwProfileLabel", Tr("Key protection"), profile);
 
     auto hint = Theme::MakeLine("cvwHint",
-        "Encryption: XChaCha20-Poly1305 with a 256-bit key. A long passphrase of "
-        "four or more unrelated words is strong and easy to remember.", 30,
-        Theme::SizeSmall(), Theme::TextMuted());
+        Tr("Encryption: XChaCha20-Poly1305 with a 256-bit key. A long passphrase of "
+           "four or more unrelated words is strong and easy to remember."), 30,
+        Theme::SizeSmall(), Theme::TextMuted);
     hint->SetWrap(TextWrap::WrapWord);
+    hint->size.height = CSSLayout::Dimension::Auto();
     content->AddChild(hint);
 
-    auto error = Theme::MakeLine("cvwError", "", 18, Theme::SizeBody(), Theme::Danger());
+    auto error = Theme::MakeLine("cvwError", "", 18, Theme::SizeBody(), Theme::Danger);
     error->SetWrap(TextWrap::WrapWord);
     content->AddChild(error);
 
@@ -156,7 +140,7 @@ void CreateVaultWizard::Show(UltraCanvasWindowBase* parent,
                 return;
             }
             draft.name = name->GetText();
-            if (draft.name.empty()) draft.name = "My passwords";
+            if (draft.name.empty()) draft.name = Tr("My passwords");
             draft.profile = profile->GetSelectedIndex() == 1 ? KdfProfile::Strong
                                                              : KdfProfile::Maximum;
             if (onSubmit) onSubmit(draft);

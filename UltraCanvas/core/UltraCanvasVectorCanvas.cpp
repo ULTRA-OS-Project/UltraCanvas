@@ -1350,7 +1350,9 @@ bool UltraCanvasVectorCanvas::OnEvent(const UCEvent& event) {
         }
 
         case UCEventType::KeyDown: {
-            if (event.virtualKey == UCKeys::Space && !event.ctrl) {
+            // With a modifier it is somebody's shortcut (Super+Space is the next
+            // keyboard layout), not the hand.
+            if (event.virtualKey == UCKeys::Space && !event.ctrl && !event.alt && !event.meta) {
                 if (!spaceDown) { spaceDown = true; if (!alwaysPan) SetMouseCursor(UCMouseCursor::Hand); }
                 return true;
             }

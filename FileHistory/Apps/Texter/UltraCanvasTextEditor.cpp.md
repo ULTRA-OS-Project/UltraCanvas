@@ -1,6 +1,7 @@
 # Apps/Texter/UltraCanvasTextEditor.cpp
 
-- **2.19.0** (2026-12-26) bold, italic, super- and subscript of a Markdown tab format the selection or the word at the caret and take the format away again; the sample text goes on an empty line only, and is selected exactly in every language; a code block encloses whole lines, a table goes below the line, a link takes the word at the caret as its title
+- **2.20.0** (2026-12-31) Image in a word processor document takes drawings and 3D models too
+- **2.19.0** bold, italic, super- and subscript of a Markdown tab format the selection or the word at the caret and take the format away again; the sample text goes on an empty line only, and is selected exactly in every language; a code block encloses whole lines, a table goes below the line, a link takes the word at the caret as its title
 - **2.18.0** the list, quote and heading buttons of a Markdown tab switch the selected lines on, off or from one to another instead of adding a marker at every click; the sample text goes on an empty line only
 - **2.17.0** View > Tab List Order: the tab bar's drop-down list with the tab used last first (the default), in the bar's order or alphabetical; kept in config.ini. It and Dark Mode: Document Background reach every open window at once (onSharedSettingsChanged, ApplySharedSettings)
 - **2.16.1** a window after the first (New Window) opens over the editor it came from, on its monitor

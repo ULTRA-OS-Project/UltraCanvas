@@ -76,6 +76,18 @@ std::vector<ValidationIssue> ValidateMedia(const Site& site, const std::string& 
 bool ImportMedia(const std::string& siteDirectory, const std::string& sourcePath, std::string& mediaPath,
                  std::string& error);
 
+// Whether a browser shows the picture file at `path` in a page: PNG, JPEG,
+// GIF, WebP, AVIF and SVG. By its name.
+bool ShownByBrowsers(const std::string& path);
+
+// ImportMedia for a picture of a page: the file as it is when browsers show
+// it, else as a PNG or JPEG made of it - a TIFF, a camera's photo, a drawing,
+// a 3D model, whatever UltraCanvasFileLoader reads as a picture. `error` says
+// why a file cannot be one. May take seconds for a large 3D model; needs no
+// window, so a worker thread can do it.
+bool ImportPicture(const std::string& siteDirectory, const std::string& sourcePath, std::string& mediaPath,
+                   std::string& error);
+
 // Removes a file of the library. Refuses a path outside media/, and - with a
 // site - one a page still uses, naming where.
 bool RemoveMedia(const std::string& siteDirectory, const std::string& mediaPath, std::string& error,

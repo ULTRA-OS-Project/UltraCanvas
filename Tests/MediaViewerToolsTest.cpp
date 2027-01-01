@@ -751,6 +751,23 @@ int main() {
         Check(viewer->StartPresenting() && viewer->IsPresenting() && !viewer->GetTopBarsVisible() &&
                   !viewer->GetInfoBarVisible() && slides()->GetCurrentPage() == 1 && !slides()->GetShowThumbnailStrip(),
               "the slide show: the bars put away, from the first slide");
+        {
+            const auto space = [&viewer](bool UCEvent::* held) {
+                UCEvent e;
+                e.type = UCEventType::KeyDown;
+                e.virtualKey = UCKeys::Space;
+                if (held) e.*held = true;
+                viewer->OnEvent(e);
+            };
+            space(&UCEvent::meta);
+            space(&UCEvent::ctrl);
+            space(&UCEvent::alt);
+            Check(slides()->GetCurrentPage() == 1,
+                  "...Super+Space (the next keyboard layout), Ctrl+Space and Alt+Space stay on the slide");
+            space(nullptr);
+            Check(slides()->GetCurrentPage() == 2, "...Space alone goes on");
+            slides()->GoToPage(1);
+        }
         viewer->StopPresenting();
         Check(!viewer->IsPresenting() && viewer->GetTopBarsVisible() && viewer->GetInfoBarVisible(),
               "...and stopped: the bars back");
