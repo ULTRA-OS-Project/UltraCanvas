@@ -57,6 +57,8 @@ bool IsRadioLanguage(const std::string& tag);
 // The request for them, without the server: "/json/stations/search?...".
 std::string RadioStationsPath(const RadioQuery& query, int count = 100);
 // Reads the directory's answer; a station that cannot be played here, or is there twice, is left out.
+// A letter the directory has lost (U+FFFD in "S\uFFFDdwestfalen") is put back when another station's name or
+// the station's own address tells which it was.
 RadioStations ParseRadioStations(const std::string& json);
 // Asks the directory, one of its servers after the other. Blocking.
 RadioStations FetchRadioStations(const RadioQuery& query);
