@@ -14,6 +14,10 @@
 // - a larger picture makes the window larger;
 // - a window that is not a layered one is refused, which the caller is told.
 //
+// Another program's window may lie on top of every other and stay there (a
+// dialog of Windows' own on a build machine): the test looks for a place on the
+// screen that is free first, and names the window where a check finds one.
+//
 // Win32 alone, no framework: one file to build,
 //   g++ -std=c++20 -I UltraCanvas/OS/MSWindows Tests/WindowsLayeredPixelsTest.cpp -lgdi32 -luser32
 // Author: UltraCanvas Framework
@@ -40,8 +44,10 @@ void Check(bool condition, const std::string& what) {
 }
 
 constexpr COLORREF kBehind = RGB(200, 100, 40);
-constexpr int kLeft = 100, kTop = 100;          // of the layered window on the screen
-constexpr int kPart = 40, kHeight = 40;         // one part of the picture
+constexpr int kPart = 20, kHeight = 20;         // one part of the picture: small, to fit beside another window
+constexpr int kParts = 5;
+constexpr int kAround = 20;                     // of the window behind, round the layered one
+int g_left = 0, g_top = 0;                      // of the layered window on the screen
 
 WindowsLayeredPixels g_pixels;
 
@@ -105,6 +111,61 @@ bool Near(COLORREF a, COLORREF b, int by) {
            std::abs(GetBValue(a) - GetBValue(b)) <= by;
 }
 
+// A window for a person to find: its class, its title, its program.
+std::string Named(HWND window) {
+    if (!window) return "no window";
+    const auto text = [](const wchar_t* from) {
+        std::string to;
+        for (; *from; ++from) to += *from < 128 ? static_cast<char>(*from) : '?';
+        return to;
+    };
+    wchar_t name[256] = L"", title[256] = L"", program[MAX_PATH] = L"?";
+    GetClassNameW(window, name, 256);
+    DWORD process = 0;
+    GetWindowThreadProcessId(window, &process);
+    if (process == GetCurrentProcessId()) return "the test's own " + text(name);
+    GetWindowTextW(window, title, 256);
+    if (HANDLE of = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process)) {
+        DWORD length = MAX_PATH;
+        QueryFullProcessImageNameW(of, 0, program, &length);
+        CloseHandle(of);
+    }
+    RECT at = {};
+    GetWindowRect(window, &at);
+    return text(name) + " \"" + text(title) + "\" of " + text(program) + " at " + std::to_string(at.left) + "," +
+           std::to_string(at.top) + " to " + std::to_string(at.right) + "," + std::to_string(at.bottom);
+}
+
+// The window behind put where nothing lies over the place of the layered one,
+// which is to open there. False: no such place on the main screen.
+bool FindPlace(HWND behind) {
+    const int screenWidth = GetSystemMetrics(SM_CXSCREEN), screenHeight = GetSystemMetrics(SM_CYSCREEN);
+    const int width = kParts * kPart + 2 * kAround, height = kHeight + 2 * kAround;
+    std::string last;
+    for (int y = 0; y + height <= screenHeight; y += height) {
+        for (int x = 0; x + width <= screenWidth; x += width / 2) {
+            SetWindowPos(behind, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            Turn(120);   // long enough for one that puts itself on top again
+            HWND over = nullptr;
+            for (int down = kAround / 2; down < height && !over; down += kAround / 2) {
+                for (int along = kAround / 2; along < width && !over; along += kAround / 2) {
+                    HWND there = WindowFromPoint(POINT{x + along, y + down});
+                    if (there != behind) over = there ? there : GetDesktopWindow();
+                }
+            }
+            if (!over) {
+                g_left = x + kAround;
+                g_top = y + kAround;
+                return true;
+            }
+            const std::string name = Named(over);
+            if (name != last) std::cout << "  (over the place at " << x << "," << y << ": " << name << ")" << std::endl;
+            last = name;
+        }
+    }
+    return false;
+}
+
 // The screen's pixel once it is what it should be, or what it is after two
 // seconds: the desktop is put together a moment later.
 bool Shows(int x, int y, COLORREF wanted, int by, const std::string& what) {
@@ -116,7 +177,8 @@ bool Shows(int x, int y, COLORREF wanted, int by, const std::string& what) {
     }
     const bool right = now != CLR_INVALID && Near(now, wanted, by);
     Check(right, what + (right ? "" : ": " + std::to_string(GetRValue(now)) + "," + std::to_string(GetGValue(now)) +
-                                              "," + std::to_string(GetBValue(now))));
+                                              "," + std::to_string(GetBValue(now)) + ", over it " +
+                                              Named(WindowFromPoint(POINT{x, y}))));
     return right;
 }
 
@@ -129,19 +191,22 @@ uint32_t Pixel(int alpha, int red, int green, int blue) {
 
 int main() {
     std::cout << "=== Windows layered pixels test ===" << std::endl;
-    HWND behind = Open(L"UltraCanvasTestBehind", BehindProc, 0, kLeft - 40, kTop - 40, 400, 200);
-    HWND window = Open(L"UltraCanvasTestLayered", LayeredProc, WS_EX_LAYERED, kLeft, kTop, 5 * kPart, kHeight);
-    if (!behind || !window) {
+    HWND behind = Open(L"UltraCanvasTestBehind", BehindProc, 0, 0, 0, 1, 1);
+    if (!behind) {
         std::cout << "skipped: no window could be made" << std::endl;
         return 0;
     }
-    ShowWindow(behind, SW_SHOWNOACTIVATE);
+    Check(FindPlace(behind), "a place on the screen with no other program's window over it");
+    if (g_failures) return 1;
+    HWND window = Open(L"UltraCanvasTestLayered", LayeredProc, WS_EX_LAYERED, g_left, g_top, kParts * kPart, kHeight);
+    Check(window != nullptr, "a layered window");
+    if (!window) return 1;
     UpdateWindow(behind);
     SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 
     // Five parts side by side; rows with room at their end, as Cairo's may have
     enum Part { Clear, ClearForThePointer, Half, Opaque, OpaqueNotForThePointer };
-    constexpr int kWide = 5 * kPart, kRow = kWide + 3;
+    constexpr int kWide = kParts * kPart, kRow = kWide + 3;
     std::vector<uint32_t> picture(static_cast<size_t>(kRow * kHeight), 0xFF00FF00u);
     const auto fill = [&picture](int part, uint32_t pixel) {
         for (int y = 0; y < kHeight; ++y) {
@@ -162,10 +227,10 @@ int main() {
     ShowWindow(window, SW_SHOWNOACTIVATE);
     Turn(200);
 
-    const auto at = [](int part) { return kLeft + part * kPart + kPart / 2; };
-    const int y = kTop + kHeight / 2;
+    const auto at = [](int part) { return g_left + part * kPart + kPart / 2; };
+    const int y = g_top + kHeight / 2;
     std::cout << "On the screen" << std::endl;
-    if (!Shows(kLeft - 20, y, kBehind, 2, "the window behind")) {
+    if (!Shows(g_left - kAround / 2, y, kBehind, 2, "the window behind")) {
         // No screen to read (a service's session): the rest would say nothing
         std::cout << "  (the screen's pixels cannot be read here)" << std::endl;
     }
@@ -183,7 +248,7 @@ int main() {
 
     std::cout << "Another size" << std::endl;
     RECT place;
-    Check(show(3 * kPart, kHeight / 2) && GetWindowRect(window, &place) && place.left == kLeft && place.top == kTop &&
+    Check(show(3 * kPart, kHeight / 2) && GetWindowRect(window, &place) && place.left == g_left && place.top == g_top &&
               place.right - place.left == 3 * kPart && place.bottom - place.top == kHeight / 2,
           "the window takes the picture's, in its place");
     Shows(at(Opaque), y, kBehind, 2, "and nothing stays of what it was");
