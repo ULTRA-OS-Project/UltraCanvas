@@ -14,6 +14,10 @@
 // heap locked for the writer: the program hung with an empty dump, now and
 // then in any program with threads, most times in this one.
 //
+// "threads" crashes a worker while others work and wait, "together" four
+// workers in the same moment: the report has to say which thread crashed and
+// what the others were doing.
+//
 // Windows only: the reporter exists nowhere else. Under Wine, which neither
 // ends a program for a corrupted heap nor hands it a stack overflow, and writes
 // dumps in a way of its own, "heap", "stack" and "busy" are named as left out.
@@ -23,6 +27,7 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -75,6 +80,28 @@ void KeepTheHeapBusy() {
         HeapFree(GetProcessHeap(), 0, HeapAlloc(GetProcessHeap(), 0, size));
 }
 
+std::atomic<int> g_turns{0};
+std::atomic<bool> g_now{false};
+
+// SetThreadDescription, which Windows has since 10 1607.
+void NameThisThread(const wchar_t* name) {
+    using Fn = HRESULT(WINAPI*)(HANDLE, PCWSTR);
+    if (HMODULE kernel = GetModuleHandleW(L"kernelbase.dll")) {
+        if (const auto set = reinterpret_cast<Fn>(reinterpret_cast<void (*)()>(GetProcAddress(kernel, "SetThreadDescription"))))
+            set(GetCurrentThread(), name);
+    }
+}
+
+void WorkWithoutEnd() {
+    NameThisThread(L"busy worker");
+    for (;;) ++g_turns;
+}
+
+void CrashWhenTold() {
+    while (!g_now) ++g_turns;
+    CrashByFault();
+}
+
 int CrashAs(const std::string& how) {
     UltraCanvas::InstallWindowsCrashReporter("CrashReporterTest");
     if (how == "fault") {
@@ -83,6 +110,16 @@ int CrashAs(const std::string& how) {
         for (int i = 0; i < 4; ++i) std::thread(KeepTheHeapBusy).detach();
         Sleep(100);
         CrashByFault();
+    } else if (how == "threads") {
+        std::thread(WorkWithoutEnd).detach();
+        std::thread([] { Sleep(INFINITE); }).detach();
+        Sleep(200);
+        std::thread(CrashByFault).join();
+    } else if (how == "together") {
+        for (int i = 0; i < 4; ++i) std::thread(CrashWhenTold).detach();
+        Sleep(200);
+        g_now = true;
+        Sleep(INFINITE);
     } else if (how == "abort") {
         std::abort();
     } else if (how == "installed-twice") {
@@ -157,6 +194,7 @@ struct Ending {
     size_t dumps = 0;
     bool dumpIsOne = false;   // the file starts as a minidump does
     std::string log;
+    std::string text;         // the report beside the dump
 };
 
 // Runs the copy that crashes as `how`, and takes what it left.
@@ -185,24 +223,29 @@ Ending RunCrash(const std::wstring& root, const std::string& how) {
     const std::vector<std::wstring> dumps = FilesIn(folder, L"*.dmp");
     ending.dumps = dumps.size();
     if (!dumps.empty()) ending.dumpIsOne = ReadFileBytes(dumps.front()).compare(0, 4, "MDMP") == 0;
+    const std::vector<std::wstring> texts = FilesIn(folder, L"CrashReporterTest-*.txt");
+    if (!texts.empty()) ending.text = ReadFileBytes(texts.front());
     for (const std::wstring& file : FilesIn(folder, L"*")) DeleteFileW(file.c_str());
     RemoveDirectoryW(folder.c_str());
     return ending;
 }
 
-void TestCrash(const std::wstring& root, const std::string& how, const std::string& says) {
+void TestCrash(const std::wstring& root, const std::string& how, const std::vector<std::string>& says) {
     std::printf("%s\n", how.c_str());
     const Ending ending = RunCrash(root, how);
     int before = g_failures;
     Check(ending.ended, "the program ended");
     Check(ending.exitCode != 0 && ending.exitCode != static_cast<DWORD>(kStillRunning), "it ended by the crash");
     // Wine asks the filter twice about one fault.
-    const bool twiceIsFine = UnderWine() && how == "fault";
+    const bool twiceIsFine = UnderWine() && (how == "fault" || how == "threads" || how == "together");
     Check(ending.dumps == 1 || (twiceIsFine && ending.dumps == 2), "one dump (" + std::to_string(ending.dumps) + ")");
     Check(ending.dumpIsOne, "the dump is a minidump");
     const size_t reports = CountOf(ending.log, "CrashReporterTest crashed: ");
     Check(reports == 1 || (twiceIsFine && reports == 2), "one report (" + std::to_string(reports) + ")");
-    Check(ending.log.find(says) != std::string::npos, "it says \"" + says + "\"");
+    for (const std::string& text : says) {
+        Check(ending.log.find(text) != std::string::npos, "it says \"" + text + "\"");
+        Check(ending.text.find(text) != std::string::npos, "and so does the text beside the dump");
+    }
     Check(ending.log.find("Memory: ") != std::string::npos, "it says how much memory was in use");
     Check(ending.log.find("Crash dump: ") != std::string::npos, "it names the dump");
     if (g_failures != before)
@@ -225,18 +268,24 @@ int main(int argc, char** argv) {
     const std::wstring root = std::wstring(temp) + L"uc-crash-test-" + std::to_wstring(GetCurrentProcessId());
     CreateDirectoryW(root.c_str(), nullptr);
 
-    TestCrash(root, "fault", "ACCESS_VIOLATION");
-    TestCrash(root, "abort", "the program ended itself (abort)");
-    TestCrash(root, "noexcept", "nothing could catch: the picture could not be read");
-    TestCrash(root, "worker", "nothing could catch: thrown on a worker");
-    TestCrash(root, "running-thread", "a std::thread is destroyed");
-    TestCrash(root, "installed-twice", "nothing could catch: the picture could not be read");
+    const std::string onInterface = "Crashed on the interface's thread (";
+    const std::string onWorker = "Crashed on a background thread (";
+    TestCrash(root, "fault", {"ACCESS_VIOLATION", onInterface, "No other thread was running."});
+    TestCrash(root, "abort", {"the program ended itself (abort)", onInterface});
+    TestCrash(root, "noexcept", {"nothing could catch: the picture could not be read"});
+    TestCrash(root, "worker", {"nothing could catch: thrown on a worker", onWorker});
+    TestCrash(root, "running-thread", {"a std::thread is destroyed"});
+    TestCrash(root, "installed-twice", {"nothing could catch: the picture could not be read"});
+    TestCrash(root, "threads", {onWorker, "Other threads: 1 at work, 2 waiting.", "The interface's thread (",
+                                ") meanwhile, waiting:", "\"busy worker\") meanwhile:"});
+    TestCrash(root, "together", {onWorker, "Other threads: 3 crashed too, 0 at work, 1 waiting.",
+                                 ") crashed in the same moment:"});
     if (UnderWine()) {
         std::printf("heap, stack, busy\n  left out: Wine has none of these ends\n");
     } else {
-        TestCrash(root, "busy", "ACCESS_VIOLATION");
-        TestCrash(root, "heap", "HEAP_CORRUPTION");
-        TestCrash(root, "stack", "STACK_OVERFLOW");
+        TestCrash(root, "busy", {"ACCESS_VIOLATION", "Other threads: "});
+        TestCrash(root, "heap", {"HEAP_CORRUPTION"});
+        TestCrash(root, "stack", {"STACK_OVERFLOW", onInterface});
     }
     RemoveDirectoryW(root.c_str());
 
