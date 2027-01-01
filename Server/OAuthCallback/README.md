@@ -42,7 +42,7 @@ status, in the shape of an OAuth2 token error.
 | `GET /v1/sessions/{id}?wait=N` | the application | Collect the answer, waiting up to N seconds (30 at most) for the browser. `{"status": "pending", "expires_in": 412}`, `{"status": "ready", "code": "..."}` or `{"status": "error", "error": "access_denied", "error_description": "..."}`. A ready or error answer is delivered once; afterwards, and after the sign-in expired, the session is 404 `unknown_session`. |
 | `POST /v1/token` | the application | The provider's token endpoint with the registration added. Form: `provider`, `grant_type=authorization_code` with `code` and `code_verifier`, or `grant_type=refresh_token` with `refresh_token`. The provider's answer comes back verbatim, with the provider's status code (`access_token`, `refresh_token`, `expires_in`, or `error` / `error_description`). |
 | `GET /v1/providers` | anyone | `{"providers": "google microsoft yahoo"}` - the providers this instance has a registration for. |
-| `GET /healthz` | monitoring | `{"status": "ok", "version": "1.0.1", "providers": "...", "sessions": 3}` |
+| `GET /healthz` | monitoring | `{"status": "ok", "version": "1.0.2", "providers": "...", "sessions": 3}` |
 
 The `state` in the consent URL and the `session_id` are two different random
 values: the browser sees the state, only the application knows the session
@@ -121,22 +121,34 @@ loopback http redirect for a Web client; Yahoo does not).
 
 ### On the server
 
+For Debian and Ubuntu. The name `oauth-callback.ultraos.eu` has to point to
+the server already, and its ports 80 and 443 have to be open:
+
 ```sh
+sudo apt install nginx certbot python3-certbot-nginx python3-venv git
 sudo useradd --system --home /opt/oauth-callback --shell /usr/sbin/nologin oauth-callback
 sudo git clone <this repository> /opt/oauth-callback-src   # or copy Server/OAuthCallback
 sudo cp -r /opt/oauth-callback-src/Server/OAuthCallback /opt/oauth-callback
 cd /opt/oauth-callback
 sudo python3 -m venv venv && sudo venv/bin/pip install .
-sudo install -m 0600 -o root -g root .env.example /etc/oauth-callback.env   # then edit it
+sudo install -m 0600 -o root -g root .env.example /etc/oauth-callback.env
+sudoedit /etc/oauth-callback.env         # fill in the registrations
 sudo cp deploy/oauth-callback.service /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now oauth-callback
+curl http://127.0.0.1:8787/healthz       # names the providers filled in
+
+# The certificate first: nginx refuses deploy/nginx.conf without it.
+sudo certbot certonly --nginx -d oauth-callback.ultraos.eu --deploy-hook 'systemctl reload nginx'
+sudo install -d -m 0750 -o root -g www-data /var/log/oauth-callback
 sudo cp deploy/logrotate /etc/logrotate.d/oauth-callback
 sudo cp deploy/nginx.conf /etc/nginx/sites-available/oauth-callback.ultraos.eu
 sudo ln -s /etc/nginx/sites-available/oauth-callback.ultraos.eu /etc/nginx/sites-enabled/
-sudo certbot --nginx -d oauth-callback.ultraos.eu
 sudo nginx -t && sudo systemctl reload nginx
 curl https://oauth-callback.ultraos.eu/healthz
 ```
+
+certbot renews the certificate by itself; the deploy hook makes nginx take the
+new one.
 
 The service listens on `127.0.0.1:8787` only; nginx terminates TLS, adds the
 security headers, limits each address to 30 requests a minute (the service
@@ -149,7 +161,7 @@ journal) carries the provider, the application and the outcome of each
 sign-in, never a visitor's address, a code or a token: start it with
 `python -m oauth_callback`, which turns uvicorn's access log off -
 `uvicorn oauth_callback.app:app` would write all three. `tests/test_log.py`
-checks the service's log and nginx's.
+checks the service's log and nginx's, and that logrotate deletes nginx's.
 
 ### Updating from 1.0.1 or older
 
@@ -164,11 +176,12 @@ sudo systemctl restart oauth-callback
 
 site=/etc/nginx/sites-available/oauth-callback.ultraos.eu
 sudo cp "$site" /root/oauth-callback.nginx.old
-sudo cp deploy/nginx.conf "$site"
-sudo sed -E -i 's/^( *)# (ssl_certificate|include )/\1\2/' "$site"   # the certificate certbot made
+sudo install -d -m 0750 -o root -g www-data /var/log/oauth-callback
+sudo cp deploy/logrotate /etc/logrotate.d/oauth-callback
+sudo cp deploy/nginx.conf "$site"        # with the certificate the server already has
 sudo nginx -t                            # only go on when it says "successful"
-sudo rm -f /var/log/nginx/oauth-callback.error.log*
 sudo systemctl reload nginx
+sudo rm -f /var/log/nginx/oauth-callback.*.log*   # the old logs: nothing rotates them any more
 
 sudo journalctl --rotate
 sudo journalctl --vacuum-time=1s         # every service's journal, see below
@@ -205,7 +218,7 @@ Server/OAuthCallback/
 │   └── __main__.py     `python -m oauth_callback`
 ├── tests/
 │   ├── test_app.py     the whole protocol against mocked providers
-│   └── test_log.py     what the service and nginx write down
+│   └── test_log.py     what the service and nginx write down, and for how long
 ├── deploy/             nginx.conf, oauth-callback.service, logrotate
 ├── .env.example
 └── pyproject.toml

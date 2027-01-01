@@ -2,13 +2,15 @@
 
 UltraMail's privacy declaration (Docs/Legal/Privacy/UltraMail.md, section 5.2)
 promises that the connection log is deleted after 14 days and that the
-authorization code stays out of it. Both tests run the real thing - the
-process systemd starts, and nginx with deploy/nginx.conf - and read what it
-wrote.
+authorization code stays out of it. The tests run the real thing - the
+process systemd starts, nginx with deploy/nginx.conf, logrotate with
+deploy/logrotate - and read what it wrote, and what is left of it.
 """
 
 from __future__ import annotations
 
+import datetime
+import gzip
 import os
 import re
 import shutil
@@ -87,13 +89,22 @@ def test_the_process_logs_no_visitor_and_no_code(tmp_path):
 
 
 def nginx_conf(directory: Path, port: int, service_port: int) -> Path:
-    """deploy/nginx.conf as it is, but on a free port, without TLS, and with
-    its files in `directory` - so it runs without root and certificates."""
+    """deploy/nginx.conf as it is - a server whose certificate is there takes
+    it unchanged - but on a free port, and with its files and a certificate of
+    its own in `directory`, so it runs without root."""
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
+                    "-nodes", "-days", "1", "-subj", "/CN=oauth-callback.ultraos.eu",
+                    "-keyout", str(directory / "privkey.pem"), "-out", str(directory / "fullchain.pem")],
+                   check=True, capture_output=True)
+    (directory / "options-ssl-nginx.conf").write_text("")   # certbot's
+    (directory / "oauth-callback").mkdir()
     site = (SERVICE / "deploy" / "nginx.conf").read_text()
+    site = site.replace("/etc/letsencrypt/live/oauth-callback.ultraos.eu/", f"{directory}/")
+    site = site.replace("/etc/letsencrypt/", f"{directory}/")
     site = re.sub(r"^\s*listen \[::\].*\n", "", site, flags=re.M)
     site = site.replace("listen 80;", f"listen 127.0.0.1:{free_port()};")
-    site = site.replace("listen 443 ssl http2;", f"listen 127.0.0.1:{port};")
-    site = site.replace("/var/log/nginx/", f"{directory}/")
+    site = site.replace("listen 443 ssl http2;", f"listen 127.0.0.1:{port} ssl http2;")
+    site = site.replace("/var/log/", f"{directory}/")
     site = site.replace("http://127.0.0.1:8787", f"http://127.0.0.1:{service_port}")
     temp = "".join(f"{kind}_temp_path {directory}/{kind};\n"
                    for kind in ("client_body", "proxy", "fastcgi", "uwsgi", "scgi"))
@@ -109,11 +120,13 @@ def test_nginx_logs_no_code(tmp_path):
     port = free_port()
     # Nothing listens where the service should: nginx writes its error log.
     conf = nginx_conf(tmp_path, port, service_port=free_port())
+    checked = subprocess.run(["nginx", "-t", "-p", str(tmp_path), "-c", str(conf)], capture_output=True, text=True)
+    assert checked.returncode == 0, checked.stderr
     process = subprocess.Popen(["nginx", "-p", str(tmp_path), "-c", str(conf)],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         wait_for(port, process)
-        with httpx.Client(base_url=f"http://127.0.0.1:{port}", trust_env=False) as visitor:
+        with httpx.Client(base_url=f"https://127.0.0.1:{port}", trust_env=False, verify=False) as visitor:
             assert visitor.get("/healthz").status_code == 502
             # Past the burst of 20 as well: a refused request is an error too.
             answers = {visitor.get("/callback/yahoo", params={"state": "STATE-1", "code": CODE}).status_code
@@ -122,9 +135,41 @@ def test_nginx_logs_no_code(tmp_path):
     finally:
         process.terminate()
         process.wait(timeout=20)
-    logs = {p.name: p.read_text() for p in tmp_path.glob("*.log")}
-    assert "/healthz" in logs["oauth-callback.access.log"]   # the logs are on
-    assert "/healthz" in logs["oauth-callback.error.log"]
+    logs = {str(p.relative_to(tmp_path)): p.read_text() for p in tmp_path.rglob("*.log")}
+    assert "/healthz" in logs["oauth-callback/access.log"]   # the logs are on
+    assert "/healthz" in logs["oauth-callback/error.log"]
     for name, written in logs.items():
         for secret in (CODE, "STATE-1"):
             assert secret not in written, f"{secret} is in {name}:\n{written[:600]}"
+
+
+@pytest.mark.skipif(shutil.which("logrotate") is None, reason="logrotate is not installed")
+def test_the_logs_are_gone_after_14_days(tmp_path):
+    """Every log deploy/nginx.conf writes, beside the rule Debian's nginx
+    package brings - also when nothing more is written."""
+    site = (SERVICE / "deploy" / "nginx.conf").read_text()
+    logs = [Path(str(tmp_path) + name) for name in re.findall(r"^\s*(?:access|error)_log\s+(/var/log/[^\s;]+)", site, re.M)]
+    assert len(logs) == 2
+    for log in logs:
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text(f"{VISITOR} was here\n")
+    (tmp_path / "var/log/nginx").mkdir(exist_ok=True)
+
+    rule = (SERVICE / "deploy" / "logrotate").read_text()
+    rule = rule.replace("/var/", f"{tmp_path}/var/").replace("create 0640 www-data adm", "create")   # not root here
+    conf = tmp_path / "logrotate.conf"
+    conf.write_text(f"{tmp_path}/var/log/nginx/*.log {{\n    daily\n    rotate 14\n    missingok\n}}\n{rule}")
+    state = tmp_path / "state"
+    yesterday = datetime.date.today() - datetime.timedelta(days=1)
+
+    def holding() -> list[str]:
+        return [p.name for log in logs for p in log.parent.iterdir()
+                if VISITOR.encode() in (gzip.open(p).read() if p.suffix == ".gz" else p.read_bytes())]
+
+    for day in range(1, 15):
+        assert holding(), f"gone before day {day}"   # it is kept that long, for finding faults
+        state.write_text("logrotate state -- version 2\n" + "".join(
+            f'"{log}" {yesterday.year}-{yesterday.month}-{yesterday.day}-0:0:0\n' for log in logs))
+        run = subprocess.run(["logrotate", "-s", str(state), str(conf)], capture_output=True, text=True)
+        assert run.returncode == 0, run.stderr
+    assert not holding()
