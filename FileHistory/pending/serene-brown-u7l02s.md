@@ -1,0 +1,17 @@
+## Apps/ChatCube/ui/ChatCubeWindow.cpp
+## Apps/ChatCube/ui/ChatCubeWindow.h
+the status line has the message field's spelling at its right end: Auto-correct and the language (ChatCubeSpelling)
+
+## Apps/ChatCube/ui/ChatCubeSettings.cpp
+## Apps/ChatCube/ui/ChatCubeSettings.h
+keeps the spelling choices under messages.spelling.*
+
+## Apps/ChatCube/ui/ChatCubeLinks.cpp
+## Apps/ChatCube/ui/ChatCubeLinks.h
+## Tests/ChatCubeLinksTest.cpp
+PartsNotSpelled: the code, addresses, names and tags a spell check leaves alone
+
+## Apps/ChatCube/ui/ChatCubeSpelling.cpp
+## Apps/ChatCube/ui/ChatCubeSpelling.h
+## Tests/ChatCubeSpellingTest.cpp
+new: the message field's spelling, corrected as it is typed, in the language found or chosen

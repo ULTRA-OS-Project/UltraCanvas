@@ -3202,6 +3202,7 @@ jobs:
           tests=(
             AlbumTouchScrollTest AppLookChoiceTest ArtCreatorScriptTest
             CaretStackingTest ClipboardIncrTest ClipboardTargetsTest
+            ChatCubeSpellingTest
             ColorPaletteManagerTest ColorPickerAutoHeightTest
             ColorPickerDesignSelectorTest ColorPickerDragTest
             ColorPickerSaveSpaceTest ColorPickerTransparentTileTest

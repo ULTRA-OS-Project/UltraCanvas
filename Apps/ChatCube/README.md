@@ -515,7 +515,29 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    the card opens the place in the browser; other programs show the text.
    The map and the search need tile.openstreetmap.org and
    nominatim.openstreetmap.org.
-6. Enter sends, Shift+Enter starts a new line (or Ctrl+Enter sends - see
+6. **Your spelling is checked while you write** (on a computer; a phone's
+   keyboard does that itself): a misspelled word is underlined, and a right
+   click on it - or F7 - offers what was meant, *Add to Dictionary* and
+   *Ignore*. Code, addresses, @names, #tags and a command like `/join` are
+   left alone. The two controls are at the right end of the status line:
+   - **Auto-correct** corrects a misspelled word as soon as you typed the
+     space, comma or other mark after it, where there is no doubt what was
+     meant. It is off until you tick it. Ctrl+Z takes a correction back, and
+     that word is then left as you write it. The last word of a message that
+     you send with Enter right behind it is not corrected.
+   - **The language** beside it. *Auto: Deutsch* is the language ChatCube
+     found you writing in: after about four words in another one it changes
+     by itself. A click on it opens the list; choose a language there and it
+     stays, shown as *Deutsch* alone, until you choose *Detect Language
+     Automatically* again. The list also has *Check spelling*, to switch all
+     of it off, and the *Replacement List* of your own abbreviations, which
+     Auto-correct applies.
+
+   The languages are the dictionaries your computer has: those of Windows and
+   macOS, and on Linux the installed hunspell ones (`hunspell-de-de`, ...).
+   The words you add and the replacement list are shared with the other
+   ULTRA OS applications.
+   Enter sends, Shift+Enter starts a new line (or Ctrl+Enter sends - see
    *Settings* below). **Up** in the empty field goes to your last message to
    change it (*Edit*, below). A bubble's ticks:
    `…` sending, `✓` waiting on the relay, `✓✓` on the other computer,
@@ -1163,6 +1185,7 @@ card or the sidebar moves them; the pictures then show where they landed.
 | `ui/ChatCubeLocationWindow.*` | Insert a location: Nominatim search, the map with its pin (UltraCanvasMapView), My position (UltraCanvasGeolocation); the location text and its parsing for the map cards |
 | `ui/ChatCubeTheme.*` | the look: the light and the dark theme, avatars, icons, the colours the views paint with |
 | `ui/ChatCubeSounds.*` | the ring, the calling tone, a call ended, a message in and out: each event's own sound made as a WAV, the choice per event, the thread that plays them |
+| `ui/ChatCubeSpelling.*` | the message field's spelling: the marks, Auto-correct, the language found or chosen, and their two controls at the status line |
 | `ui/ChatCubeCallDevices.*` | the microphones, speakers and cameras there are, the ones chosen handed to the calls, the microphone's echo test and the camera's picture |
 | `linked/ChatCubeLinkedProviders.*` | Android and iOS: the providers linked into the app, registered with UltraIM at start |
 | `android/`, `ios/` | the Android library's packaging, and the iOS app's notes |
