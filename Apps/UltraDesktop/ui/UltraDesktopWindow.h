@@ -41,6 +41,8 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
+// Version: 0.30.0 - the microphones and the cameras switched off: DeskScreen::microphoneSymbol and webcamSymbol,
+//                  deviceUse_, deviceSwitched_
 // Version: 0.29.0 - a drawing or a 3D model as the wallpaper (wallpaperPictures_, TickWallpaperPictures,
 //                  DeskScreen::wallpaperSize)
 // Version: 0.28.0 - DeskScreen::speakerSymbol: the loudspeaker's item shows a headset while the sound goes to one
@@ -911,6 +913,8 @@ private:
         // The panel layout's services with words (Wi-Fi, Bluetooth, ...).
         std::shared_ptr<UltraCanvas::UltraCanvasToolbar> infoRows;
         std::string speakerSymbol;   // the icon the loudspeaker's item shows: "speaker.svg" or "headset.svg"
+        std::string microphoneSymbol;   // ... and the microphone's: "mic.svg" or "mic-off.svg"
+        std::string webcamSymbol;       // ... and the webcam's: "webcam.svg" or "webcam-off.svg"
         // The dock layout's dock, where PlaceDock last put it, the width it
         // gave the running band (-1: its own) and the number of pins.
         std::shared_ptr<UltraCanvas::UltraCanvasContainer> dock;
@@ -1025,6 +1029,21 @@ private:
     bool speakerPending_ = false;
     UltraCanvas::DesktopAudioOutput pendingSpeaker_;
     int pollsSinceSpeaker_ = 0;
+    // Every microphone / every camera switched off: read by the poll, shown
+    // by ShowDeviceActivity.
+    bool pendingMicrophonesOff_ = false;
+    bool pendingCamerasOff_ = false;
+    bool microphonesOff_ = false;
+    bool camerasOff_ = false;
+    bool devicePollNow_ = false;        // the next reading at once, not after the wait
+    // Shared with the panels' worker threads, which may outlive the window:
+    // whether a program uses them now, and that one has just been switched.
+    struct DeviceUse {
+        std::atomic<bool> webcam{false};
+        std::atomic<bool> microphone{false};
+    };
+    std::shared_ptr<DeviceUse> deviceUse_ = std::make_shared<DeviceUse>();
+    std::shared_ptr<std::atomic<bool>> deviceSwitched_ = std::make_shared<std::atomic<bool>>(false);
     UltraCanvas::DesktopDeviceActivity lastActivity_;
     bool haveLastActivity_ = false;
     std::chrono::steady_clock::time_point lastActivityAt_;   // when lastActivity_ was read

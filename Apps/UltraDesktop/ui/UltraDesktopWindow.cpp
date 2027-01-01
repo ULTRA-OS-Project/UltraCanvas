@@ -2,6 +2,8 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.32.0 - the microphones and the cameras are switched off and on in their panels; the bar's symbol
+//                  is struck through while they are off
 // Version: 0.31.0 - the wallpaper is any file FileLoader makes a picture of: every bitmap type, layered images,
 //                  drawings and 3D models, drawn in the screen's size (ChooseWallpaper, LoadWallpaper,
 //                  TickWallpaperPictures)
@@ -2174,9 +2176,42 @@ DevicePanelContent ReadKeyboardPanel(const std::string& layout) {
     return content;
 }
 
-DevicePanelContent ReadWebcamPanel(bool inUse) {
+// The first row of the microphone's and the webcam's panel: the switch for
+// all of them together.
+DevicePanelEntry SwitchRow(const std::string& title, const std::string& detail, bool off,
+                           std::function<std::string()> flip) {
+    DevicePanelEntry entry;
+    entry.title = title;
+    entry.detail = JoinParts({off ? Tr("switched off") : Tr("switched on"), detail});
+    entry.actionLabel = off ? Tr("Switch on") : Tr("Switch off");
+    entry.busyText = Tr("Switching...");
+    entry.action = std::move(flip);
+    return entry;
+}
+
+// `switched` tells the window that the bar's symbol is to be read again.
+DevicePanelContent ReadWebcamPanel(bool inUse, const std::shared_ptr<std::atomic<bool>>& switched) {
     DevicePanelContent content;
-    content.summary = inUse ? Tr("A program is using a camera now.") : Tr("No program is using a camera.");
+    const DesktopCameras cameras = UltraCanvasDesktopShell::ReadCameras();
+    content.summary = inUse ? Tr("A program is using a camera now.")
+                      : cameras.off ? Tr("The cameras are switched off: no program can use one.")
+                                    : Tr("No program is using a camera.");
+    if (cameras.count > 0 && cameras.switchable) {
+        const bool off = cameras.off;
+        // A camera switched off is on no list below: its name here
+        content.entries.push_back(SwitchRow(Tr("All cameras"),
+                                            JoinParts({off ? cameras.device : std::string(),
+                                                       cameras.asksForPassword ? Tr("asks for the administrator's password")
+                                                                               : std::string()}),
+                                            off, [off, switched]() {
+                                                std::string error;
+                                                UltraCanvasDesktopShell::SetCamerasOff(!off, &error);
+                                                switched->store(true);
+                                                return error;
+                                            }));
+    } else if (cameras.count > 0 && !cameras.error.empty()) {
+        content.summary += " " + cameras.error;
+    }
     for (const VideoDeviceInfo& camera : UltraCanvasVideoDevices::ListCameras()) {
         DevicePanelEntry entry;
         entry.title = camera.name.empty() ? camera.id : camera.name;
@@ -2214,9 +2249,22 @@ DevicePanelContent ReadWebcamPanel(bool inUse) {
     return content;
 }
 
-DevicePanelContent ReadMicrophonePanel(bool inUse) {
+DevicePanelContent ReadMicrophonePanel(bool inUse, const std::shared_ptr<std::atomic<bool>>& switched) {
     DevicePanelContent content;
-    content.summary = inUse ? Tr("A program is recording from a microphone now.") : Tr("No program is recording.");
+    const DesktopAudioInput microphones = UltraCanvasDesktopShell::ReadAudioInput();
+    content.summary = microphones.available && microphones.muted
+                          ? Tr("The microphones are switched off: every program hears silence.")
+                      : inUse ? Tr("A program is recording from a microphone now.")
+                              : Tr("No program is recording.");
+    if (microphones.available) {
+        const bool off = microphones.muted;
+        content.entries.push_back(SwitchRow(Tr("All microphones"), std::string(), off, [off, switched]() {
+            std::string error;
+            UltraCanvasDesktopShell::SetAudioInputsMuted(!off, &error);
+            switched->store(true);
+            return error;
+        }));
+    }
     for (const AudioDeviceInfo& input : UltraCanvasAudioDevices::ListInputDevices()) {
         DevicePanelEntry entry;
         entry.title = input.name.empty() ? input.id : input.name;
@@ -2323,15 +2371,20 @@ void UltraDesktopWindow::OpenDevicePanel(const std::string& device) {
             std::vector<DevicePanelAction>{
                 {"Bluetooth", Tr("Pair a wireless keyboard"), [this]() { OpenBluetoothPanel(); }}, tasks});
     } else if (device == "webcam") {
-        const bool inUse = activity.webcamInUse;
         panel = std::make_shared<UltraDesktopDevicePanel>(
-            Tr("Webcam"), [inUse]() { return ReadWebcamPanel(inUse); }, std::vector<DevicePanelAction>{explorer, tasks});
+            Tr("Webcam"),
+            [use = deviceUse_, switched = deviceSwitched_]() { return ReadWebcamPanel(use->webcam.load(), switched); },
+            std::vector<DevicePanelAction>{explorer, tasks});
+        panel->SetLiveRefresh(3000, false);   // switched elsewhere, plugged in, in use meanwhile
     } else if (device == "mic") {
-        const bool inUse = activity.microphoneInUse;
         panel = std::make_shared<UltraDesktopDevicePanel>(
-            Tr("Microphone"), [inUse]() { return ReadMicrophonePanel(inUse); },
+            Tr("Microphone"),
+            [use = deviceUse_, switched = deviceSwitched_]() {
+                return ReadMicrophonePanel(use->microphone.load(), switched);
+            },
             std::vector<DevicePanelAction>{{Tr("Loudspeaker"), Tr("The output's volume"), [this]() { OpenVolumePanel(); }},
                                            tasks});
+        panel->SetLiveRefresh(3000, false);
     } else if (device == "battery") {
         panel = std::make_shared<UltraDesktopDevicePanel>(
             Tr("Battery"),
@@ -2612,6 +2665,8 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildInfoGroup(bool vert
     add("mic", Tr("Microphone"), "mic.svg", [this]() { OpenDevicePanel("mic"); });
     add("speaker", Tr("Loudspeaker"), "speaker.svg", [this]() { OpenVolumePanel(); });
     at_->speakerSymbol = "speaker.svg";   // ApplySpeakerHere puts the headset there
+    at_->webcamSymbol = "webcam.svg";     // ... and ShowDeviceActivity the struck-through ones
+    at_->microphoneSymbol = "mic.svg";
     if (auto battery = add("battery", Tr("Battery"), "battery.svg", [this]() { OpenDevicePanel("battery"); })) {
         battery->onContextMenu = [this](int windowX, int windowY) { ShowBatteryMenu(windowX, windowY); };
     }
@@ -4098,8 +4153,14 @@ void UltraDesktopWindow::OnTimer() {
         if (devicePending_) {
             now = pending_;
             nowAt = pendingAt_;
+            microphonesOff_ = pendingMicrophonesOff_;
+            camerasOff_ = pendingCamerasOff_;
             devicePending_ = false;
             apply = true;
+        }
+        if (deviceSwitched_->exchange(false)) {
+            devicePollNow_ = true;
+            deviceWake_.notify_all();
         }
         if (speakerPending_) {
             speaker_ = pendingSpeaker_;
@@ -4109,6 +4170,8 @@ void UltraDesktopWindow::OnTimer() {
         }
     }
     if (apply) {
+        deviceUse_->webcam.store(now.webcamInUse);
+        deviceUse_->microphone.store(now.microphoneInUse);
         WatchBattery(now);   // also with no info bar to show it on
         // The time that really passed: a reading takes a while of its own
         // on top of the wait between two.
@@ -5009,11 +5072,26 @@ void UltraDesktopWindow::ShowDeviceActivity(const DesktopDeviceActivity& now) {
         }
     };
 
-    // Red: a device is on.
+    // Only on a change: this runs every two seconds, and it redraws.
+    const auto symbol = [this](const char* id, std::string& shown, const std::string& file) {
+        if (shown == file) return;
+        auto button = std::dynamic_pointer_cast<UltraCanvasButton>(InfoWidget(id));
+        if (!button) return;
+        shown = file;
+        button->SetIcon(IconPath(file));
+    };
+
+    // Red: a device is on. Switched off it is struck through; a program that
+    // records a switched-off microphone hears silence, so no marker then - a
+    // camera that is filming all the same (Windows) keeps it.
+    symbol("webcam", at_->webcamSymbol, camerasOff_ ? "webcam-off.svg" : "webcam.svg");
     marker("webcam", now.webcamInUse, kMarkerOn);
-    tooltip("webcam", now.webcamInUse ? Tr("Webcam: in use") : Tr("Webcam"));
-    marker("mic", now.microphoneInUse, kMarkerOn);
-    tooltip("mic", now.microphoneInUse ? Tr("Microphone: recording") : Tr("Microphone"));
+    tooltip("webcam", now.webcamInUse ? Tr("Webcam: in use") : camerasOff_ ? Tr("Webcam: switched off") : Tr("Webcam"));
+    symbol("mic", at_->microphoneSymbol, microphonesOff_ ? "mic-off.svg" : "mic.svg");
+    marker("mic", now.microphoneInUse && !microphonesOff_, kMarkerOn);
+    tooltip("mic", microphonesOff_ ? Tr("Microphone: switched off")
+            : now.microphoneInUse ? Tr("Microphone: recording")
+                                  : Tr("Microphone"));
     marker("bluetooth", now.bluetoothPowered, kMarkerOn);
     tooltip("bluetooth", !now.bluetoothPresent ? Tr("Bluetooth: no adapter")
             : now.bluetoothPowered ? TrF("Bluetooth: on, {0} connected", now.bluetoothConnectedDevices)
@@ -5115,6 +5193,7 @@ void UltraDesktopWindow::StartDevicePoll() {
     devicePoll_ = std::thread([this]() {
         std::unique_lock<std::mutex> lock(deviceMutex_);
         while (devicePollRunning_) {
+            devicePollNow_ = false;
             lock.unlock();
             const auto readAt = std::chrono::steady_clock::now();   // the network's totals are read first
             DesktopDeviceActivity reading = UltraCanvasDesktopShell::ReadDeviceActivity();
@@ -5123,10 +5202,16 @@ void UltraDesktopWindow::StartDevicePoll() {
             const bool readSpeaker = pollsSinceSpeaker_ == 0;
             DesktopAudioOutput speaker;
             if (readSpeaker) speaker = UltraCanvasDesktopShell::ReadAudioOutput();
+            // Switched off here or anywhere else (a keyboard's microphone
+            // key, the system's settings)
+            const DesktopAudioInput microphones = UltraCanvasDesktopShell::ReadAudioInput();
+            const DesktopCameras cameras = UltraCanvasDesktopShell::ReadCameras();
             lock.lock();
             if (!devicePollRunning_) break;
             pending_ = std::move(reading);
             pendingAt_ = readAt;
+            pendingMicrophonesOff_ = microphones.available && microphones.muted;
+            pendingCamerasOff_ = cameras.count > 0 && cameras.off;
             devicePending_ = true;
             if (readSpeaker) {
                 pendingSpeaker_ = std::move(speaker);
@@ -5134,7 +5219,7 @@ void UltraDesktopWindow::StartDevicePoll() {
             }
             pollsSinceSpeaker_ = (pollsSinceSpeaker_ + 1) % kPollsPerSpeakerRead;
             deviceWake_.wait_for(lock, std::chrono::seconds(kDevicePollSeconds),
-                                 [this]() { return !devicePollRunning_; });
+                                 [this]() { return !devicePollRunning_ || devicePollNow_; });
         }
     });
 }
