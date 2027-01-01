@@ -3602,7 +3602,8 @@ endif()
 # Text measured and drawn on five threads at once, in offscreen contexts of
 # their own - the UI thread and the Filer's thumbnail workers - must not
 # crash (UltraFiler's access violation in cairo's glyph lookup, when every
-# context shared one cache of Pango layouts). Headless.
+# context shared one cache of Pango layouts; ChatCube's inside FreeType, when
+# cairo closed a font file another thread was reading). Headless.
 if(TARGET UltraCanvas)
     message(STATUS "  Building TextRenderThreadsTest...")
     add_executable(TextRenderThreadsTest ${CMAKE_CURRENT_SOURCE_DIR}/TextRenderThreadsTest.cpp)

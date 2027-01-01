@@ -605,6 +605,19 @@ and draws a box for any character its font lacks. The debug log
 (`ULTRACANVAS_DEBUG_LOG`) names the map: "UltraCanvas: text font map
 PangoCairoFcFontMap ...".
 
+One thread at a time is in the text engine. A font map belongs to its thread,
+the font files under it do not: cairo keeps ten of them open for the whole
+process, and to open another it closes one without making sure that no other
+thread is about to read it. An application that drew text on two threads with
+more than ten font files between them - a file dialog's thumbnails next to its
+labels - could end in an access violation inside `libfreetype-6.dll`, below
+`FT_Load_Glyph` and `cairo_scaled_font_glyph_extents`, with a different
+function on top from one crash to the next. `TextEngineLock`
+(`libspecific/Cairo/TextEngineLock.h`) is held around every layout, drawing
+and release of text, and the UI thread goes before the others. Code that calls
+Pango, or draws text through cairo or librsvg, without going through
+`IRenderContext` and `ITextLayout` has to hold it too.
+
 An application that starts but takes ten seconds to show anything - its
 console window alone on screen, or nothing - spends that time in one of
 three places: the framework's own initialisation, the application's start-up

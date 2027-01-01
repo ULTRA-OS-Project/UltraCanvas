@@ -78,6 +78,7 @@
 // play, and with neither backend compiled in it correctly answers "nothing".
 #include "UltraCanvasMediaCodecRegistry.h"
 #include "UltraLocalisation/UltraLocalisation.h"
+#include "../libspecific/Cairo/TextEngineLock.h"
 
 #include <algorithm>
 #include <cctype>
@@ -91,6 +92,7 @@
 #include <fstream>
 #include <atomic>
 #include <mutex>
+#include <optional>
 #include <thread>
 #include <sstream>
 
@@ -1714,6 +1716,9 @@ bool UltraCanvasMediaSurface::SaveProcessed(const std::string& path, const FileS
 #ifdef HAS_LIBVIPS
     try {
         vips::VImage v = image->GetVImage();
+        // A drawing's text is drawn while the picture is written.
+        std::optional<TextEngineLock> textEngine;
+        if (IsRedrawableDrawing(v)) textEngine.emplace();
         int q = ((rotationQuarters % 4) + 4) % 4;
         v = DrawnForSize(v, size, q);
         PixelFX::PFXImage p(v);
@@ -1763,7 +1768,10 @@ bool UltraCanvasMediaSurface::GetProcessedPixels(std::vector<uint8_t>& rgba, int
         // What SaveProcessed writes at the picture's own size: the colour
         // adjustments, then the turn, then the mirror.
         const int q = ((rotationQuarters % 4) + 4) % 4;
-        PixelFX::PFXImage p(DrawnForSize(image->GetVImage(), size, q));
+        const vips::VImage v = image->GetVImage();
+        std::optional<TextEngineLock> textEngine;   // as in SaveProcessed
+        if (IsRedrawableDrawing(v)) textEngine.emplace();
+        PixelFX::PFXImage p(DrawnForSize(v, size, q));
         p = ApplyColourAdjustments(p, adjust);
         if      (q == 1) p = PixelFX::Resample::Rot(p, PixelFX::Angle::D90);
         else if (q == 2) p = PixelFX::Resample::Rot(p, PixelFX::Angle::D180);
