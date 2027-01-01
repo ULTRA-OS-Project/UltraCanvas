@@ -23,11 +23,10 @@
 //        ODGConverterTest --convert in out     read one vector format, write
 //                                              another (by extension)
 // Exit code is the number of failed checks.
-// Version: 1.3.0 - numbers no drawing needs: arcs, tiles, a hatch
 // Version: 1.2.0 - LibreOffice's gradient styles: ellipsoids read elliptical and turned, written back
 // Version: 1.1.0 - the package's thumbnail
 // Version: 1.0.0
-// Last Modified: 2027-01-01
+// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasODGConverter.h"

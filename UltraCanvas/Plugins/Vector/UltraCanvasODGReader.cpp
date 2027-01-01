@@ -20,13 +20,11 @@
 //    turning it counter-clockwise), at the edges of an axial one and on the
 //    outside of the radial family, the end colour opposite; draw:border is
 //    the share of the axis held at the start colour.
-// Version: 1.1.2 - an arc's sweep has a limit (BoundedSweep), and the tiles of a picture fill and the
-//          lines of a hatch are counted before the count becomes an int
 // Version: 1.1.1 - an ellipse's sweep is computed, not counted (SweepDegrees); a modifier
 //          index is checked before it is converted
 // Version: 1.1.0 - ellipsoid gradients drawn elliptical and turned (a placed unit circle)
 // Version: 1.0.0
-// Last Modified: 2027-01-01
+// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasODGConverter.h"
