@@ -1,3 +1,9 @@
+#### 2027-01-01 *0.2.7*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
 #### 2027-01-01 *0.2.6*
 - **Any picture, drawing or 3D model in a post.** *Add image...* offered PNG, JPEG, GIF and WebP only. It now offers everything FileLoader makes a picture of. What the networks do not take is attached as a PNG or JPEG made of it, within Bluesky's 1 MB, and kept in the data folder (`pictures/`) as long as a scheduled post needs it.
 

@@ -1,3 +1,9 @@
+#### 2027-01-01 *0.8.22*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
 #### 2027-01-01 *0.8.21*
 - **Any picture, drawing or 3D model for a page.** *Add file...* offered seven picture types. It now offers everything FileLoader makes a picture of, and a type browsers do not show (TIFF, HEIC, PSD, DXF, CorelDRAW, STL ...) comes into the media folder as a PNG or JPEG made of it. Outside *Pick...*, where the file may be meant for the downloads, UltraPress asks first.
 

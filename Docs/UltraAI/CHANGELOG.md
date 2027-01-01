@@ -1,3 +1,9 @@
+#### 2027-01-01 *0.1.48*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
 #### 2027-01-01 *0.1.47*
 - **Hosted Qwen has a provider of its own, `qwen-cloud`** (Alibaba Cloud
   Model Studio, the DashScope API; `UltraAIQwenCloud.h`,

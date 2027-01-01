@@ -1,3 +1,9 @@
+#### 2027-01-01 *0.72*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
 #### 2026-12-12 *0.71*
 - **A theme of its own: System, Light or Dark.** A Theme button beside the title opens the choice. System follows the desktop, Light and Dark hold for UltraCleaner alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 
