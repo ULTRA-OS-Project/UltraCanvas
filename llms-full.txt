@@ -137272,6 +137272,10 @@ its name. The round green **+** is **Add widget**, then come **Refresh**,
     world. You can also paste the address of a stream there, and it plays.
   - The **globe** lists the stations of another country, or the ones in a
     language.
+  - With a country chosen, the same menu has its languages: *Switzerland*, then
+    *Deutsch*, lists the Swiss stations in German. The languages its most
+    listened-to stations use are there at once, every other one is under
+    **Other languages**, and **All languages** shows all of them again.
   - The radio goes on playing when you close the board. It stops when you
     press the button or remove the card. It does not start by itself when you
     turn the computer on.
@@ -137342,8 +137346,10 @@ kept, and if the board was open when you signed out it opens again.
 
 **Moving and sizing the cards.** Drag a card by its title - or anywhere on it that is not
 a button, a headline or a field - to put it where you want it; from then on
-every card stays where it is, and a card you add goes to the first free
-spot - below the others where the board is full, and the board scrolls to it.
+every card stays where it is. A card you add goes to the first free
+place on the screen that it fits in; a card with a list (news, radio, prices) is made a
+little lower for a smaller one. Only when there is no such place does it go further
+down, and the board scrolls to it.
 Drag the grip in a card's bottom-right corner, where the pointer becomes a
 diagonal arrow, to make it wider, narrower, taller or shorter: what it shows is laid out again for the new
 width, and a card you gave a height scrolls what does not fit - a taller news
@@ -138632,7 +138638,8 @@ UOS-Settings is followed within a second.
   and since 1880, and a graph of every year since 1880 - `Co2History`: from ice
   cores up to 1958, measured in the air after it, the newest years from NOAA's
   daily file - or of the last ten years with and without the seasons), an
-  internet radio (the stations of a country or a language, or found by name, in
+  internet radio (the stations of a country, of a country in one language, or of a
+  language, or found by name, in
   the Radio Browser directory - radio-browser.info, open, no key - the most
   listened to first; a click plays one, with the title of what is on under its
   name; an MP3 stream, a stream's address typed in too; it goes on playing while
@@ -138662,7 +138669,10 @@ UOS-Settings is followed within a second.
   card after four pixels) and sized at a grip in its bottom-right corner;
   the first drag gives every card a place of its own (`position: absolute`
   in the board's padding box), a card added after that gets the first free
-  spot at its kind's `UsualHeight` and is scrolled to, and **Arrange** puts them back in the flex rows. A card follows the
+  place (`WidgetSettings::FindPlace`) at its kind's `UsualHeight` - for a list, when that is not in sight, the
+  tallest place that is, down to `LeastHeight` - and is scrolled to, and **Arrange** puts them back in the flex
+  rows. Added to a board in rows whose end is out of sight while there is room among the cards, it has the
+  others keep their places too (`MakeRoomFor`). A card follows the
   pointer and settles on a 16 px grid, the board's gap, on the release
   (Shift held then: where it was let go); the standard card is
   336 px, 21 steps, so the rows already sit on it. A card given a
@@ -139005,8 +139015,8 @@ converted, the others in `symbols`, all by their three-letter codes, and the sam
 how far back its slider goes, `week`, the default, `day` or `month`), `co2`
 (`display` `history`, the default, every year since 1880, or `recent`),
 `radio` (the `station` last played, by its stream's address, with its `stationName`
-and `stationId` in the directory; which stations are listed, by `country`, `language`
-or `search`; and the `volume`, 0 to 1),
+and `stationId` in the directory; which stations are listed, by `country`, `language`,
+both or `search`; and the `volume`, 0 to 1),
 `clock` (`display` one of the designs of the toolbar's clock, `classic` by
 default, and `seconds`), `system` (the system monitor), `memory`
 (what the memory is used for), `ultranews` (ULTRA OS News) and `air` (air
@@ -139233,6 +139243,29 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/radio-station-names.md
+==============================================================================
+
+- **Radio stations' names have their umlauts again.** A few stood in the list as
+  "WDR 4 S�dwestfalen": the directory the stations come from had lost the letter
+  itself. The desktop now puts it back where another station's name or the
+  station's own address tells which it was ("Südwestfalen", "Münsterland", "Köln").
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/widget-room-and-radio-languages.md
+==============================================================================
+
+- **A new widget goes where there is room for it on the screen**, before it goes
+  under the others. On a board in rows - after *Arrange*, or from an earlier
+  version - it always went to the end, below the edge, whatever room was in sight;
+  it now takes the first gap it fits in, and the other cards stay where they are.
+  A card with a list (news, radio, prices) is made a little lower when the gap is
+  not as tall as it usually is.
+- **The radio's stations of a country can be filtered by language.** With a country
+  chosen, the globe's menu lists the languages its stations use: *Switzerland*,
+  then *Deutsch*.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
