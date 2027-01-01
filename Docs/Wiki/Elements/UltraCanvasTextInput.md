@@ -274,7 +274,7 @@ Methods: `NoFormat`, `Phone`, `Currency`, `Date`, `Custom`
 | `invalidBorderColor` | `Color invalidBorderColor = Color(244, 67, 54, 255)` |  |
 | `warningBorderColor` | `Color warningBorderColor = Color(255, 152, 0, 255)` |  |
 | `borderWidth` | `int borderWidth = 1` | Dimensions |
-| `borderRadius` | `int borderRadius = 4` |  |
+| `borderRadius` | `int borderRadius = static_cast<int>(ThemeRadius::Control)` | or a number of pixels |
 | `paddingLeft` | `int paddingLeft = 8` |  |
 | `paddingRight` | `int paddingRight = 8` |  |
 | `paddingTop` | `int paddingTop = 2` |  |

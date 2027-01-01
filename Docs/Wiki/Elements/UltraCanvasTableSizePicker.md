@@ -126,7 +126,7 @@ Hooks for a class that derives from this one.
 | `padding` | `float padding = 6.0f` | round the grid |
 | `labelHeight` | `float labelHeight = 22.0f` | the label's line under the grid |
 | `borderWidth` | `float borderWidth = 1.0f` |  |
-| `cornerRadius` | `float cornerRadius = 6.0f` |  |
+| `cornerRadius` | `float cornerRadius = ThemeRadius::Surface` | or a number of pixels |
 
 Methods: `FromTheme`
 

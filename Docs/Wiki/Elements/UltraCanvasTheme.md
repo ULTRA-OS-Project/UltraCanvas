@@ -47,6 +47,7 @@ Everything that configures the element: appearance, behaviour and content.
 |---|---|---|
 | `FontSize` | `double FontSize(ThemeTextRole role) const` | The size a text role gets, in points: the base size by the role's ratio by the host's scale; and the font itself - the interface font at that size, the monospace font for Mono. |
 | `Font` | `FontStyle Font(ThemeTextRole role) const` |  |
+| `RowHeight` | `int RowHeight() const` | The height of a row in what a control opens - a menu, a dropdown's list, an auto-complete: the body text's line with 5 px above and below, so it grows with the text. 28 px at the bundled 12 pt. |
 | `Role` | `Color Role(const std::string& role, const Color& fallback) const` |  |
 | `ElementRoles` | `const std::unordered_map<std::string, Color>& ElementRoles() const` |  |
 | `Light` | `static UltraCanvasTheme Light()` | The framework's two looks: Light from the colours the elements default to (Colors::WindowBackground, ButtonFace, Selection ...), Dark from the greys the dark menu, tooltip and text area already use |
@@ -135,9 +136,13 @@ The shape half of a look: what is not a colour and not a font.
 | Field | Declaration | Notes |
 |---|---|---|
 | `scrollbar` | `ThemeScrollbar scrollbar` |  |
-| `corners` | `CornerStyle corners = CornerStyle::Soft` | The person's choice of corners. The scrollbar's ends follow it; the controls' own corners do not read it yet. |
+| `corners` | `CornerStyle corners = CornerStyle::Soft` | The person's choice of corners; the scrollbar's ends follow it, and the three radii are what it stands for. |
+| `controlRadius` | `float controlRadius = 4.0f` | 0, 4 or 8 px: Square, Soft, Round |
+| `surfaceRadius` | `float surfaceRadius = 8.0f` | 0, 8 or 12 |
+| `markRadius` | `float markRadius = 3.0f` | 0, 3 or 5 |
+| `focusWidth` | `float focusWidth = 2.0f` | the line around what has the keyboard |
 
-Methods: `FromHost`
+Methods: `Corners`, `SetCorners`, `FromHost`
 
 ### enum `ThemePolicy`
 

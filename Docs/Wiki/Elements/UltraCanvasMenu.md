@@ -232,20 +232,20 @@ Which edges of a menu opened with OpenMenuAnchored line up with the anchor's.
 | `switchThumbColor` | `Color switchThumbColor = Colors::White` |  |
 | `switchTextColor` | `Color switchTextColor = Colors::White` |  |
 | `font` | `FontStyle font` | Typography |
-| `itemHeight` | `int itemHeight = 28` | Dimensions. A popup or submenu is a panel: borderWidth, then paddingTop / paddingBottom above the first and below the last row, and itemInset on both sides of every row. A row's highlight fills the row, rounded by itemCornerRadius, and its contents start paddingLeft inside it and end paddingRight before its right end. … |
+| `itemHeight` | `int itemHeight = 0` | Dimensions. A popup or submenu is a panel: borderWidth, then paddingTop / paddingBottom above the first and below the last row, and itemInset on both sides of every row. A row's highlight fills the row, rounded by itemCornerRadius, and its contents start paddingLeft inside it and end paddingRight before its right end. … |
 | `iconSize` | `int iconSize = 16` |  |
 | `paddingLeft` | `int paddingLeft = 10` |  |
 | `paddingRight` | `int paddingRight = 12` |  |
 | `paddingTop` | `int paddingTop = 4` |  |
 | `paddingBottom` | `int paddingBottom = 4` |  |
 | `itemInset` | `int itemInset = 4` | Gap between the panel's border and a row's highlight |
-| `itemCornerRadius` | `int itemCornerRadius = 4` | Rounding of a row's highlight |
+| `itemCornerRadius` | `int itemCornerRadius = static_cast<int>(ThemeRadius::Mark)` | Rounding of a row's highlight |
 | `iconSpacing` | `int iconSpacing = 10` |  |
 | `tintIcons` | `bool tintIcons = false` | Every icon drawn in the label's colour, as a mask - coloured ones too: the same as iconTint = MenuIconTint::AllIcons. Off (the default) iconTint decides, and by default grey (symbolic) icons are drawn in the label's colour anyway. |
 | `shortcutSpacing` | `int shortcutSpacing = 24` |  |
 | `separatorHeight` | `int separatorHeight = 9` |  |
 | `borderWidth` | `int borderWidth = 1` |  |
-| `borderRadius` | `int borderRadius = 8` | Rounding of the popup / submenu panel |
+| `borderRadius` | `int borderRadius = static_cast<int>(ThemeRadius::Surface)` | Rounding of the popup / submenu panel |
 | `minWidth` | `int minWidth = 0` | Minimum menu width (0 = no minimum) |
 | `maxWidth` | `int maxWidth = 0` | Maximum menu width (0 = no maximum, items ellipsize when exceeded) |
 | `radioShape` | `MenuRadioShape radioShape = MenuRadioShape::Round` | Outline of a Radio item's indicator |
@@ -260,7 +260,7 @@ Which edges of a menu opened with OpenMenuAnchored line up with the anchor's.
 | `shadowBlur` | `int shadowBlur = 18` |  |
 | `scrollbarStyle` | `ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default())` | Scrollbar (for overflow menus) |
 
-Methods: `Default`, `Dark`, `FromTheme`, `Flat`
+Methods: `RowHeight`, `Default`, `Dark`, `FromTheme`, `Flat`
 
 ### struct `ItemWidth`
 
