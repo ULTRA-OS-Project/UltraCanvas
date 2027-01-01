@@ -1,5 +1,6 @@
 // Apps/UltraSnip/ui/UltraSnipSettings.cpp
 // See the header.
+// Version: 0.5.0 - video.computerSound, video.microphone, video.pointer
 // Version: 0.4.0 - the magnification glass (display.magnifier.*)
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -54,6 +55,9 @@ void UltraSnipSettings::Load() {
     if (std::find(videos.begin(), videos.end(), videoFormat) == videos.end()) videoFormat = "mp4";
     videoFolder = file.GetString("video.folder", videoFolder);
     frameRate = std::clamp(file.GetInt("video.frameRate", frameRate), 5, 60);
+    recordComputerSound = file.GetBool("video.computerSound", recordComputerSound);
+    recordMicrophone = file.GetBool("video.microphone", recordMicrophone);
+    recordPointer = file.GetBool("video.pointer", recordPointer);
     showWindowAfterSnip = file.GetBool("snip.showWindowAfter", showWindowAfterSnip);
     takePrintKey = file.GetBool("snip.printKey", takePrintKey);
     magnifierEnabled = file.GetBool("display.magnifier.enabled", magnifierEnabled);
@@ -77,6 +81,9 @@ void UltraSnipSettings::Save() const {
     file.Set("video.format", videoFormat);
     file.Set("video.folder", videoFolder);
     file.Set("video.frameRate", frameRate);
+    file.Set("video.computerSound", recordComputerSound);
+    file.Set("video.microphone", recordMicrophone);
+    file.Set("video.pointer", recordPointer);
     file.Set("snip.showWindowAfter", showWindowAfterSnip);
     file.Set("snip.printKey", takePrintKey);
     file.Set("display.magnifier.enabled", magnifierEnabled);
@@ -99,6 +106,9 @@ void UltraSnipSettings::ResetVideos() {
     videoFormat = defaults.videoFormat;
     videoFolder = defaults.videoFolder;
     frameRate = defaults.frameRate;
+    recordComputerSound = defaults.recordComputerSound;
+    recordMicrophone = defaults.recordMicrophone;
+    recordPointer = defaults.recordPointer;
 }
 
 void UltraSnipSettings::ResetBehaviour() {

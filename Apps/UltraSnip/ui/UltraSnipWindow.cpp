@@ -1,5 +1,7 @@
 // Apps/UltraSnip/ui/UltraSnipWindow.cpp
 // See the header.
+// Version: 0.13.0 - a recording with the computer's sound, the microphone and the mouse pointer, as the
+//                   settings say; the status line says what of the sound is missing
 // Version: 0.12.2 - Save as: its Settings show a preview of the file
 // Version: 0.12.1 - the Print Screen key brings the bar up with Full screen as the shape too (it took
 //                   the screen at once: with several monitors the chooser over the dimmed screen,
@@ -55,6 +57,7 @@
 #include "UltraSnipWindow.h"
 
 #include "UltraSnipSettingsDialog.h"
+#include "UltraSnipSound.h"
 
 #include "UltraCanvasAlert.h"
 #include "UltraCanvasButton.h"
@@ -978,7 +981,12 @@ void UltraSnipWindow::BeginRecording(const Rect2Di& area) {
         };
         std::string error;
         const std::string path = settings_.NewRecordingPath();
-        if (!recorder_->Start(area, path, settings_.frameRate, &error)) {
+        UltraSnipRecorder::Options options;
+        options.frameRate = settings_.frameRate;
+        options.pointer = settings_.recordPointer;
+        options.computerSound = settings_.recordComputerSound && UltraSnipSound::CanRecordComputer();
+        options.microphone = settings_.recordMicrophone;
+        if (!recorder_->Start(area, path, options, &error)) {
             recorder_.reset();
             capturing_ = false;
             Fail(error);
@@ -1029,6 +1037,7 @@ void UltraSnipWindow::StopRecording() {
     const std::string path = recorder_->Path();
     const double seconds = recorder_->ElapsedSeconds();
     const int64_t frames = recorder_->FrameCount();
+    const std::string soundNote = recorder_->SoundNote();
     recorder_.reset();
     capturing_ = false;
     if (frames == 0) {
@@ -1045,7 +1054,7 @@ void UltraSnipWindow::StopRecording() {
     resultPath_ = path;
     ShowVideo(path);
     SetStatus(TrF("{0} recorded", FormatElapsed(seconds)) + "  \xC2\xB7  " + Tr("saved") +
-                  (complete ? "" : "  \xC2\xB7  " + error),
+                  (soundNote.empty() ? "" : "  \xC2\xB7  " + soundNote) + (complete ? "" : "  \xC2\xB7  " + error),
               !complete);
     if (settings_.showWindowAfterSnip || windowWasShown_ || !complete) ShowWindowAgain();
 }

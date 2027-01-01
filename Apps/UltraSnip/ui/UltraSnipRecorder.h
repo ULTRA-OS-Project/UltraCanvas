@@ -2,9 +2,11 @@
 // The screen recording: a thread that captures one rectangle of the screen
 // at the chosen rate (UltraCanvasDesktopShell::CaptureScreenArea) and hands
 // each frame, with the moment it was taken, to VideoFX's frame recorder,
-// which encodes it into the file as it comes. Pause stops the clock as well
-// as the capture, so the recording holds no still stretch; Stop finishes the
-// file. No sound in this version.
+// which encodes it into the file as it comes, with the sound of the computer
+// and the microphone (UltraSnipSound) where they are asked for. Pause stops
+// the clock as well as the capture, so the recording holds no still stretch;
+// Stop finishes the file.
+// Version: 0.2.0 - sound (the computer's, the microphone's) and the mouse pointer: Options
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -19,22 +21,34 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace VideoFX { class VideoFXFrameRecorder; }
 
 namespace UltraSnip {
 
+class UltraSnipSound;
+
 class UltraSnipRecorder {
 public:
+    struct Options {
+        int frameRate = 20;          // 5..60
+        bool pointer = true;         // the mouse pointer in the picture, where the system can draw it
+        bool computerSound = false;  // what the computer plays
+        bool microphone = false;
+    };
+
     UltraSnipRecorder();
     ~UltraSnipRecorder();                    // stops a running recording
 
     // Why a recording cannot start on this build: "" when it can
     static std::string UnavailableReason();
 
-    // Starts recording `area` (screen pixels) into `path` at `frameRate`
-    // frames a second; the file's folder is created. False with the reason.
-    bool Start(const UltraCanvas::Rect2Di& area, const std::string& path, int frameRate, std::string* error = nullptr);
+    // Starts recording `area` (screen pixels) into `path`; the file's folder
+    // is created. False with the reason - also when the microphone was asked
+    // for and is not there or switched off.
+    bool Start(const UltraCanvas::Rect2Di& area, const std::string& path, const Options& options,
+               std::string* error = nullptr);
     void Pause();
     void Resume();
     // Ends the capture, finishes the file; false with the reason when the
@@ -48,6 +62,9 @@ public:
     int64_t FrameCount() const { return frames_.load(); }
     const std::string& Path() const { return path_; }
     const UltraCanvas::Rect2Di& Area() const { return area_; }
+    // What of the sound asked for is not in the recording, for the user to
+    // read after Stop; "" when it is complete.
+    const std::string& SoundNote() const { return soundNote_; }
 
     // The capture or the encoder failed mid-way: called on the capture
     // thread with the reason; the recording has stopped itself (Stop still
@@ -56,8 +73,15 @@ public:
 
 private:
     void Run();
+    // The mixed sound up to `until` into the file; false when that failed
+    bool PushSound(double until);
+    // The time a sound heard now has in the recording; negative while paused
+    double SoundClock() const;
 
     std::unique_ptr<VideoFX::VideoFXFrameRecorder> recorder_;
+    std::unique_ptr<UltraSnipSound> sound_;      // null: a recording without sound
+    std::vector<float> soundChunk_;
+    std::string soundNote_;
     std::thread thread_;
     std::atomic<bool> running_{false};
     std::atomic<bool> stopRequested_{false};
@@ -66,6 +90,7 @@ private:
     UltraCanvas::Rect2Di area_;
     std::string path_;
     int frameRate_ = 20;
+    bool pointer_ = true;
 
     // The recording clock: active time only
     mutable std::mutex clockMutex_;
