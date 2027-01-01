@@ -1983,12 +1983,17 @@ was there is not shown it, and has to ask for it (`?help=1`, `kind=support`).
 - **Nobody answers over a colleague.** The team's application says which entry
   it read last; when somebody else wrote since, the answer is refused with 409
   `answered_meanwhile`. Who has a conversation open is told to the others.
+  `PUT /v1/admin/items/{id}` takes `assignee_was`, who had it when it was read:
+  what a colleague took since is answered 409 `assigned_meanwhile`.
+  `GET /v1/admin/items?assignee=<name>&or_nobody=1` lists one's own and nobody's.
 - **A solved one opens again** with the person's answer for 30 days, and after
   that a new one names it (`continues`).
 - **It is not kept for ever.** `HELP_KEEP_DAYS` (730) after it was solved the
   words, the files and the address are removed (`feedback maintain`, part of the
-  daily run); that there was a conversation, when and about what kind of thing
-  stays for the counting.
+  daily run), and so they are when nobody wrote a word in it for as long, solved
+  or not. That there was a conversation, when and about what kind of thing stays
+  for the counting. An erased account takes along what its address wrote without
+  a sign-in.
 
 The admin site lists the items read-only and edits the products and the
 standard replies.
@@ -2155,10 +2160,12 @@ A discount for the time left on the plan before is not there.
 ### One account
 
 The storage is the operator's, and so is the say over each account's part
-of it (`storage/accounts.py`, 0.32.0). `/operator/storage/accounts/` lists
-who keeps how much, the most first, with what each may keep and why so much;
-it shows the accounts that are nearly full, over their limit, have an amount
-of their own or are stopped, and finds any account by its address. On one
+of it (`storage/accounts.py`, 0.32.0). `/operator/storage/accounts/` opens
+one account by its *exact* address with a reason in words, which the audit log
+keeps, for an hour in that browser. Whoever reads the audit log as well -
+admins and auditors - sees the list of who keeps how much, the most first,
+with what each may keep and why so much, and of it the accounts that are nearly
+full, over their limit, have an amount of their own or are stopped. On one
 account's page the operator decides:
 
 | | |
@@ -2685,7 +2692,8 @@ names none does not start - and every call of the JSON service asks the same.
 (`/operator/staff/`; `accounts/staff.py`). Somebody is *invited*: the mail goes
 to their address, and whoever opens its link signed in with that address's
 account becomes an operator with the roles of the invitation, which is good
-for a week and once. An admin changes the roles of everybody but themselves,
+for a week and once, and only while whoever sent it may say who is an operator.
+An admin changes the roles of everybody but themselves,
 one admin always stays, and an operator without a role left is none any more -
 their sign-ins at the team's applications end. The page shows each operator's
 second factor and where they are signed in, and signs them out. Each change is
@@ -2714,16 +2722,19 @@ turning it off take the password again.
 **A lost second factor** is taken off by two operators and 72 hours, never by
 one of them alone (`accounts/factor_removal.py`):
 
-1. An operator with `people.help` asks for it, from the conversation with the
-   person who lost it.
+1. An operator with `people.help` asks for it, from a conversation in which the
+   person who lost it wrote - one the team began counts from their answer on.
 2. **Another** operator confirms it, with a code of their own second factor.
 3. The person is told by mail, in every browser that is signed in to the
    account, and in UltraFeedback - somebody who wants the account may read the
    mailbox as well.
 4. For 72 hours one click on *That was not me* ends it. So does a sign-in with
-   the second factor: who has it has not lost it.
+   the second factor, or changing it: who has it has not lost it.
 5. Then it is off, by the daily run or at the next sign-in. The password is
    still needed.
+
+The link *That was not me* is the person's alone: in the conversation the team
+reads that there was one, not where it leads.
 
 An operator's own second factor takes two admins. The address of an account is
 never changed for somebody: it would hand the account to whoever convinces the
@@ -2773,7 +2784,11 @@ one; 0.37.0). The rules are the portal's, not the application's.
   before counted. Above that it is asked for, and an operator with
   `money.manage` - `finance`, `admin` - makes it with exactly that amount or
   declines it; nobody decides on their own request. An order in another
-  currency is always asked for.
+  currency is always asked for, and so is one `support` paid for themselves.
+- **A refund is made once.** The request names itself (`once`, kept with the
+  payment): when its answer was lost and it comes again, it is answered and
+  nothing is given back a second time - 409 `already_made` when the amount is
+  another one.
 - **What cannot be undone asks for the operator's own second factor again**: a
   refund, taking off a second factor.
 - **Reports**: all a report says, what it is about, and the decision with a

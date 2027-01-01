@@ -562,10 +562,16 @@ else:
   every page where they are still signed in, and by mail. When somebody asks again
   within a day of *That was not me*, every administrator is warned.
 - **The refund limit holds for the order**, not for one refund: what was given back
-  before counts. Above it, whoever asked does not decide.
+  before counts. Above it, whoever asked does not decide, and of an order they paid
+  for themselves *support* gives back nothing alone.
+- **A lost second factor is asked for where the person wrote.** A conversation the
+  team began is not enough until they answer in it. Changing the second factor within
+  the 72 hours ends it as well.
+- **The storage pages in the browser follow the application's rule**: an exact
+  address and a reason; the list of everybody is for admins and auditors.
 - **A solved question opens again for 30 days**; a later one is new and names the old.
-  Two years after it was solved its words, files and address are removed, and a row for
-  the figures stays (L1, as proposed).
+  Two years after it was solved, or after the last word in it, its words, files and
+  address are removed, and a row for the figures stays (L1, as proposed).
 - **Downloads by the day are those of the store's pages.** The UltraStore application
   fetches the packages of free apps past the portal, so they are missing; §8.2 needs the
   web server's log for them.

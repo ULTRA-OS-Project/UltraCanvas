@@ -38,8 +38,8 @@ vorgeschrieben“ - in der rechtlichen Prüfung bestätigen]
   den Sie Ihrem Konto gegeben haben. Ihre E-Mail-Adresse wird dort nie gezeigt.
 - **Fragen an das Team (*Hilfe*), Anfragen und Berichte, die Sie als privat
   kennzeichnen**, lesen nur Sie und unser Team.
-- Zwei Jahre nachdem eine Frage gelöst wurde, löschen wir ihren Text, ihre
-  Dateien und Ihre Adresse.
+- Zwei Jahre nachdem eine Frage gelöst wurde oder nach dem letzten Wort darin
+  löschen wir ihren Text, ihre Dateien und Ihre Adresse.
 - Ein Mitglied unseres Teams öffnet die Seite Ihres Kontos **nur aus Ihrer
   Frage, einer Bestellung oder einer Meldung oder mit einer schriftlichen
   Begründung**. Jedes Öffnen wird protokolliert.
@@ -61,7 +61,7 @@ Die Kopie einer Datei wird nur geschrieben, wenn Sie *Speichern* wählen.
 | Daten | Was das ist | Wie lange |
 |---|---|---|
 | Ein Bericht, ein Wunsch, ein Vorschlag, eine Anfrage | Was Sie geschrieben haben, die angehängten Dateien, die Sprache der Anwendung, der Name Ihres Kontos, Ihre Stimmen und was Sie verfolgen. Ein Fehlerbericht enthält auch, was das Formular über Ihr System sagt; Sie können es vor dem Senden ändern oder entfernen | [Bis es gelöscht wird - eine Frist ist festzulegen]. Wird Ihr Konto gelöscht, bleibt es ohne Ihren Namen stehen, und Ihre Kontaktangabe wird entfernt |
-| Eine Frage an das Team (*Hilfe*) | Was Sie geschrieben haben und unsere Antworten, Ihre Dateien, worum es geht - etwa ein Kauf -, Ihr Konto oder die E-Mail-Adresse, die Sie nachgewiesen haben, und wann geschrieben, geantwortet und gelöst wurde | **Zwei Jahre**, nachdem sie gelöst wurde, oder bis Ihr Konto gelöscht wird. Dass es eine Frage gab, wann und zu welcher Art von Sache, bleibt für die Zählung stehen, ohne Sie |
+| Eine Frage an das Team (*Hilfe*) | Was Sie geschrieben haben und unsere Antworten, Ihre Dateien, worum es geht - etwa ein Kauf -, Ihr Konto oder die E-Mail-Adresse, die Sie nachgewiesen haben, und wann geschrieben, geantwortet und gelöst wurde | **Zwei Jahre**, nachdem sie gelöst wurde, oder nach dem letzten Wort darin, wenn sie es nie wurde, oder bis Ihr Konto gelöscht wird - dann auch, was Sie von seiner Adresse aus ohne Anmeldung geschrieben haben. Dass es eine Frage gab, wann und zu welcher Art von Sache, bleibt für die Zählung stehen, ohne Sie |
 | Was Sie tippen, bevor Sie eine Frage senden | Der Dienst sucht eine Antwort von uns, die passen könnte. Er erhält die Worte, ohne Ihr Konto | Nicht gespeichert |
 | Der Link, der Ihre Adresse nachweist | Eine E-Mail mit einem Link, der einen Tag gilt | Gespeichert wird nichts, bis Sie schreiben |
 | Zählungen gegen Missbrauch | Ein Fingerabdruck (Hash) Ihrer Adresse und Ihres Netzes, nicht die vollständige Adresse Ihres Anschlusses | Zwei Tage |

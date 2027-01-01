@@ -20,7 +20,8 @@ CMake `BUILD_ULTRAADMINSUPPORT`).
 - Files: `settings.json` in the application's data folder (`UltraAdminSupport`
   under the platform's application data root), written for the user alone: the
   portal's address, the session and the email last signed in with. Nothing of a
-  person who was helped is kept on the machine.
+  person who was helped is kept on the machine. Password and session go to an
+  `https://` address or to the machine itself, and nowhere else.
 - The design it follows: [`UltraAdminDesignProposal.md`](../Research/UltraAdminDesignProposal.md).
 
 ## Signing in
@@ -78,7 +79,12 @@ mail; *A note for the team* is read by the team alone. Standard replies fill the
 answer in, in the person's language. When a colleague answered while you were
 writing, the answer is **not** sent: their text appears, yours is kept, and a
 second *Send* sends it. The line at the top says who else has the conversation
-open.
+open. What a colleague took while you were reading stays theirs until you have
+read that.
+
+**An answer you have not sent stays** with its conversation while the
+application runs: when you open another one, when the list is read anew, and when
+the sign-in ended and you sign in again.
 
 Error reports, wishes and inquiries have the same triage as UltraFeedback
 Admin: status, priority, who has it, the release, merging and forwarding by
@@ -103,15 +109,20 @@ There is no way here to set a password, change an address or open a file.
 
 *Give money back...* asks for the amount, whether the licence goes with it, a note
 and the code of your own second factor. `support` gives back up to the portal's
-limit - 50 euros on one order, everything before counted. Above it the same
-dialog **asks for** the refund; an operator with the role `finance` or `admin`
-finds it under *Waiting* and makes it with exactly that amount, or declines it
+limit - 50 euros on one order, everything before counted; of an order they paid
+for themselves nothing. Above it the same dialog **asks for** the refund; an
+operator with the role `finance` or `admin` finds it under *Waiting*, reads what
+becomes of the licence, and makes it with exactly that amount, or declines it
 with a line that says why. Nobody decides on their own request.
+
+The dialog stays open until the store has answered. When the answer is lost on
+the way, the next try does not give the money back twice: it says what became of
+the first.
 
 ### A lost second factor
 
-1. *Second factor lost...* on the person's page, opened from the conversation with
-   them, asks for it.
+1. *Second factor lost...* on the person's page, opened from the conversation in
+   which they wrote, asks for it.
 2. Another operator finds it under *Waiting*, reads the conversation and
    confirms it with their own code.
 3. The person is told by mail, in every signed-in browser and in UltraFeedback.

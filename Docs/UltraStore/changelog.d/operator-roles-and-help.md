@@ -7,7 +7,9 @@
     *finance* or *admin* decides.
   - A lost second factor is taken off by two operators, and only 72 hours after the person was told, who can stop it.
 - **People ask the team for help, and get one conversation with an answer.** On the new page `/help/`, from UltraFeedback, or from *Get help* on a purchase, a
-  suspended app or stopped storage. Who cannot sign in, or has no account, proves their email address with a link. Two years after it was solved the words are
-  removed (`ULTRASTORE_PORTAL_HELP_KEEP_DAYS`).
+  suspended app or stopped storage. Who cannot sign in, or has no account, proves their email address with a link. Two years after it was solved, or after
+  the last word in it, the words are removed (`ULTRASTORE_PORTAL_HELP_KEEP_DAYS`).
+- **An account's storage is opened with its exact address and a reason**, which the audit log keeps; the list of who stores how much is for admins and auditors.
+- A refund whose answer was lost on the way is not made a second time.
 - **Two figures are kept by the day from now on**: when a subscription stopped being renewed and by whom, and how often an app was downloaded on the store's
   pages.

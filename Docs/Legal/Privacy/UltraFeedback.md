@@ -38,8 +38,8 @@ required" - confirm in legal review]
   your account. Your e-mail address is never shown there.
 - **Questions to the team (*Help*), inquiries and reports you mark as private**
   are read by you and our team only.
-- Two years after a question was solved we delete its words, its files and your
-  address.
+- Two years after a question was solved, or after the last word in it, we delete
+  its words, its files and your address.
 - A member of our team opens your account's page **only from your question, an
   order or a report, or with a reason in words**. Each opening is logged.
 - Our team never asks for your password or for a code, cannot see your password,
@@ -60,7 +60,7 @@ you press *Save*.
 | Data | What it is | How long |
 |---|---|---|
 | A report, a wish, a proposal, an inquiry | What you wrote, the files you attached, the language of the application, the name of your account, your votes and what you follow. An error report also has what the form says your system is; you can change or remove it before you send | [Until it is deleted - a period is to be decided]. When your account is erased it stays without your name, and how to reach you is removed |
-| A question to the team (*Help*) | What you wrote and our answers, your files, what it is about - for example a purchase -, your account or the e-mail address you proved, when it was written, answered and solved | **Two years** after it was solved, or until your account is erased. That there was a question, when and about what kind of thing stays for counting, without you |
+| A question to the team (*Help*) | What you wrote and our answers, your files, what it is about - for example a purchase -, your account or the e-mail address you proved, when it was written, answered and solved | **Two years** after it was solved, or after the last word in it when it never was, or until your account is erased - then also what you wrote from its address without signing in. That there was a question, when and about what kind of thing stays for counting, without you |
 | What you type before you send a question | The service looks for an answer of ours that may fit. It gets the words, without your account | Not kept |
 | The link that proves your address | A mail with a link that is good for one day | Nothing is kept until you write |
 | Counts that stop misuse | A fingerprint (hash) of your address and of your network, not the full address of your connection | Two days |
