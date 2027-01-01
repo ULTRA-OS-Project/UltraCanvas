@@ -2195,7 +2195,7 @@ resizing and deleting are each one undo step
 
 | Format | How a picture is kept |
 |---|---|
-| .xlsx | an `xdr:twoCellAnchor editAs="oneCell"` holding an `xdr:pic` - `cNvPr` with its `name` and `descr`, `a:blip r:embed` naming the drawing's image relationship - in `xl/drawings/drawingN.xml`, the drawing the sheet's charts share; the bytes as `xl/media/imageN.png` (`.jpeg`, `.svg` ...), each extension a `Default` of `[Content_Types].xml`; a one-cell anchor is read too |
+| .xlsx | an `xdr:twoCellAnchor editAs="oneCell"` holding an `xdr:pic` - `cNvPr` with its `name` and `descr`, `a:blip r:embed` naming the drawing's image relationship - in `xl/drawings/drawingN.xml`, the drawing the sheet's charts share; the bytes as `xl/media/imageN.png` (`.jpeg`, `.svg` ...), each extension a `Default` of `[Content_Types].xml`; an SVG as Excel keeps one - the blip names a PNG copy drawn as large as the picture is shown at 192 pixels an inch (`OfficeSvgPngCopy`), which programs without SVG draw, and its `a:extLst` names the SVG (`asvg:svgBlip`, `DrawingMLSvgBlipExtension`), which Excel 2016 and later draw; read back as the SVG (the PNG where the SVG's part is missing); a one-cell anchor is read too |
 | .ods | a `draw:frame` (`draw:name`, an `svg:desc` for the alt text) holding a `draw:image xlink:href="Pictures/imageN.png" draw:mime-type`, in the sheet's `table:shapes` with its end cell; each picture listed in `META-INF/manifest.xml`; a frame LibreOffice anchors in a cell is read too |
 
 <!-- doc-check: std::shared_ptr<UltraCanvasSpreadsheet> grid; std::vector<uint8_t> png; -->

@@ -66,6 +66,9 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.75.0 - the preview pane shows a file iCloud has not put on the device once the viewer
+//                  has downloaded it, rather than the folder's first picture in its place; a film,
+//                  a book or a larger file is left to be opened (iOS)
 // Version: 1.74.1 - the folder tree's scrollbar is the theme's, as the file view's beside it
 // Version: 1.74.0 - extensions are told of the built window and take part in Extras (UltraFilerExtension.h)
 // Version: 1.73.0 - a file's context menu takes the registered extensions' entries (UltraFilerExtension.h), of
@@ -252,7 +255,7 @@
 // Version: 1.30.1 - the New and Add-drive menus open anchored to their buttons
 //                  (OpenMenuAnchored): above them when there is no room below
 // Version: 1.30.0
-// Last Modified: 2026-12-30
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraFilerWindow.h"
@@ -1856,6 +1859,21 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
     // The filer provides the navigation; the preview shows only the media
     // (no breadcrumb / toolbar rows above the image).
     preview->SetTopBarsVisible(false);
+    // A file iCloud had not put on the device came while the pane showed
+    // it, or was browsed to in it: the display that lists its folder lists
+    // it again, as the file it now is (its cloud mark gone), and the pane
+    // does not take its arrival for a change to reopen it for.
+    preview->onFileDownloaded = [this](const std::string& path) {
+        if (path == previewOpenedPath) previewOpenedStamp = StampFile(path);
+        const std::string folder = PathToUtf8(PathFromUtf8(path).parent_path());
+        for (UltraCanvasFilerWidget* display : {PreviewSourceFiler(), filer.get()}) {
+            if (display && IsPathInside(folder, display->GetPath()) &&
+                IsPathInside(display->GetPath(), folder)) {
+                display->Refresh();
+                break;
+            }
+        }
+    };
     // Picking a backdrop colour from the strip under a transparent image is a
     // setting like any other: it is kept, so the next preview opens with it.
     preview->onTransparentBackgroundChanged =
@@ -12134,6 +12152,21 @@ void UltraFilerWindow::UpdatePreviewPane() {
                 // time, stays there.
                 ShowRemoteFileError(remoteFile, why, failure);
                 break;
+        }
+    }
+    if (!mediaPath.empty() && !mediaIsRemoteCopy && FolderAccess::NeedsDownload(mediaPath)) {
+        // A file iCloud (or another provider) keeps elsewhere and has not put
+        // on the device: the viewer downloads it under its loading ring and
+        // shows it when it is here (onFileDownloaded lists it again). Only
+        // what a drive's file is fetched for, though - a picture, a drawing,
+        // a PDF or a model, up to the size a drive's preview fetches. A film,
+        // a book or a larger file is not downloaded just because it is
+        // selected; opening it does that (FetchBeforeOpening).
+        const FilerEntry* e = SingleSelectedEntry();
+        if (!e || !IsRemotePreviewKind(mediaPath) || e->size > kRemotePreviewMaxBytes) {
+            previewNote = TrF("No preview of {0} - it is not on this device; open it to download it",
+                              PathToUtf8(PathFromUtf8(mediaPath).filename()));
+            mediaPath.clear();
         }
     }
     if (remotePreviewNote != previewNote) {

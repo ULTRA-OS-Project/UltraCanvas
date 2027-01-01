@@ -26,6 +26,8 @@
 //     against the .pptx reader and drawn as the .pptx is.
 // UC_PPTX_TEST_DUMP=<dir> writes the drawn slides there as .ppm, and the
 // written decks as .pptx, to look at (or open in PowerPoint / LibreOffice).
+// Version: 1.4.0 - an SVG picture: written with a PNG copy the blip names and the SVG in its
+//                  extension; read back as the SVG, or as the PNG where the SVG's part is missing
 // Version: 1.3.0 - the .odp reader's look: LibreOffice's pptx-features.odp against the .pptx; the
 //                  writer's .odp read back with its look and drawn as the original
 // Version: 1.2.0 - the OpenDocument writer: .odp, .fodp and .otp read back, a document saved as .odp
@@ -42,6 +44,7 @@
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasOfficeEncryption.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasImage.h"
 
 #include <filesystem>
 
@@ -525,6 +528,110 @@ void TestWriterFeatures() {
     }
 }
 
+// An SVG picture: a PNG copy the blip names, which a program without SVG
+// draws, the SVG in the blip's extension; read back as the SVG.
+void TestSvgPicture() {
+    std::cout << "\n=== Writer: an SVG picture with its PNG copy ===\n";
+    PptxPresentation deck;
+    std::string error;
+    if (!ReadPptxPresentation(Fixture("pptx-features.pptx"), deck, error, "", true) || deck.slides.size() != 3) {
+        Check(false, "the fixture reads (" + error + ")");
+        return;
+    }
+    PptxShape* picture = nullptr;
+    for (PptxShape& shape : deck.slides[2].shapes)
+        if (shape.kind == PptxShapeKind::Picture) picture = &shape;
+    if (!picture) {
+        Check(false, "the fixture's picture");
+        return;
+    }
+    const std::string svgText =
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"20\">"
+        "<rect width=\"40\" height=\"20\" fill=\"#00C000\"/></svg>";
+    const std::vector<uint8_t> svg(svgText.begin(), svgText.end());
+    picture->pictureTarget = "ppt/media/drawing.svg";
+    picture->cropLeft = picture->cropTop = picture->cropRight = picture->cropBottom = 0;
+    deck.pictures[picture->pictureTarget] = svg;
+
+    std::vector<uint8_t> package;
+    Check(WritePptxPresentationToPackage(deck, package, error, "pptx"), "written (" + error + ")");
+    UCZipPackageReader zip;
+    std::string slide, rels, types, svgPart, pngPart;
+    Check(zip.OpenFromMemory(package) && zip.ReadEntry("ppt/slides/slide3.xml", slide) &&
+              zip.ReadEntry("ppt/slides/_rels/slide3.xml.rels", rels) && zip.ReadEntry("[Content_Types].xml", types),
+          "the package's third slide and its relationships");
+    // The blip names the PNG; its extension the SVG.
+    const size_t blip = slide.find("<a:blip ");
+    const size_t svgBlip = slide.find("<asvg:svgBlip ");
+    Check(blip != std::string::npos && svgBlip != std::string::npos && svgBlip > blip &&
+              Contains(slide, "uri=\"{96DAC541-7B7A-43D3-8B79-37D633B846F1}\""),
+          "the blip holds the SVG extension");
+    auto target = [&](const std::string& element) {
+        const size_t at = slide.find("r:embed=\"", element == "blip" ? blip : svgBlip);
+        const std::string id = at == std::string::npos ? "" : slide.substr(at + 9, slide.find('"', at + 9) - at - 9);
+        const size_t rel = rels.find("Id=\"" + id + "\"");
+        const size_t to = rel == std::string::npos ? rel : rels.find("Target=\"../media/", rel);
+        return to == std::string::npos ? std::string() : rels.substr(to + 17, rels.find('"', to + 17) - to - 17);
+    };
+    const std::string pngName = target("blip"), svgName = target("svgBlip");
+    Check(pngName.size() > 4 && pngName.substr(pngName.size() - 4) == ".png" && svgName.size() > 4 &&
+              svgName.substr(svgName.size() - 4) == ".svg",
+          "the blip names a PNG (" + pngName + "), its extension the SVG (" + svgName + ")");
+    Check(zip.ReadEntry("ppt/media/" + svgName, svgPart) && svgPart == svgText, "the SVG kept as it was");
+    Check(zip.ReadEntry("ppt/media/" + pngName, pngPart) && pngPart.size() > 8 &&
+              pngPart.compare(0, 8, "\x89PNG\r\n\x1A\n") == 0,
+          "the PNG copy is a PNG (" + std::to_string(pngPart.size()) + " bytes)");
+    Check(Contains(types, "Extension=\"svg\" ContentType=\"image/svg+xml\"") &&
+              Contains(types, "Extension=\"png\" ContentType=\"image/png\""),
+          "both types are declared");
+    // The copy, drawn as the picture is shown, is green.
+    const std::shared_ptr<UCImage> copy = UCImage::LoadFromMemory(std::vector<uint8_t>(pngPart.begin(), pngPart.end()));
+    const int64_t shownW = picture->width * 192 / 914400, shownH = picture->height * 192 / 914400;
+    Check(copy && copy->IsValid() && std::abs(copy->GetWidth() - shownW) <= 1 && std::abs(copy->GetHeight() - shownH) <= 1,
+          "the copy is drawn as large as it is shown, at 192 pixels an inch (" +
+              (copy ? std::to_string(copy->GetWidth()) + " x " + std::to_string(copy->GetHeight()) : std::string("none")) +
+              ", shown " + std::to_string(shownW) + " x " + std::to_string(shownH) + ")");
+    if (copy && copy->IsValid()) {
+        const auto pixmap = copy->GetPixmap(copy->GetWidth(), copy->GetHeight());
+        Check(pixmap && Near(PixelAt(*pixmap, copy->GetWidth() / 2, copy->GetHeight() / 2), 0, 192, 0, 10),
+              "...and green, as the SVG");
+    }
+
+    PptxPresentation back;
+    Check(ReadPptxPresentationFromPackage(package, back, error, true) && back.slides.size() == 3, "read back");
+    const PptxShape* read = back.slides.size() == 3 ? OfKind(back.slides[2], PptxShapeKind::Picture) : nullptr;
+    Check(read && back.pictures.count(read->pictureTarget) &&
+              back.pictures[read->pictureTarget] == svg && read->pictureTarget.find(".svg") != std::string::npos,
+          "read back as the SVG, not its copy (" + (read ? read->pictureTarget : std::string("no picture")) + ")");
+
+    // A program that kept the PNG and dropped the SVG's part: the PNG.
+    std::string dropped = rels;
+    const size_t svgRel = dropped.find("Target=\"../media/" + svgName + "\"");
+    if (svgRel != std::string::npos) {
+        const size_t open = dropped.rfind("<Relationship ", svgRel);
+        dropped.erase(open, dropped.find("/>", svgRel) + 2 - open);
+    }
+    UCZipPackageWriter rewritten;
+    std::vector<uint8_t> edited;
+    bool copied = rewritten.OpenInMemory();
+    for (const std::string& name : zip.EntryNames()) {
+        std::string data;
+        if (name == "ppt/slides/_rels/slide3.xml.rels") data = dropped;
+        else if (!zip.ReadEntry(name, data)) copied = false;
+        copied = copied && rewritten.AddEntry(name, data, true);
+    }
+    copied = copied && rewritten.Finalize();
+    if (copied) edited = rewritten.TakeBytes();
+    PptxPresentation pngOnly;
+    Check(copied && ReadPptxPresentationFromPackage(edited, pngOnly, error, true) && pngOnly.slides.size() == 3,
+          "a copy without the SVG's relationship reads");
+    const PptxShape* fallback = pngOnly.slides.size() == 3 ? OfKind(pngOnly.slides[2], PptxShapeKind::Picture) : nullptr;
+    Check(fallback && pngOnly.pictures.count(fallback->pictureTarget) &&
+              std::string(pngOnly.pictures[fallback->pictureTarget].begin(), pngOnly.pictures[fallback->pictureTarget].end()) ==
+                  pngPart,
+          "...its picture the PNG copy");
+}
+
 void TestWriterSample() {
     std::cout << "\n=== Writer: the python-pptx sample, notes, a hidden slide, a password ===\n";
     PptxPresentation deck, back;
@@ -918,6 +1025,7 @@ int main() {
     TestRebuilt();
     TestWriterFeatures();
     TestWriterSample();
+    TestSvgPicture();
     TestDocumentAsDeck();
     TestOdpWriter();
     TestOdpLook();

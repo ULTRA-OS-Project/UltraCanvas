@@ -27,13 +27,14 @@
 // millimetres). Entities keep their real layers; layers that
 // are off or frozen, invisible entities and paper-space entities (when the
 // model space has content) are not imported; unsupported entity types are
-// counted and reported, never dropped silently.
-// Version: 1.5.1 - a declared page ($EXTMIN / $EXTMAX) that does not start at the origin
-//                  is taken where it is declared: its corner was set to zero for measuring
-//                  and not put back, so the page ran from the origin and the drawing sat in
-//                  a corner of it; a limit the reader stopped at (the budget, a recursive
-//                  reference, an array or a polyface too large) is reported as a limit
-//                  reached, not among the unsupported entity types
+// counted and reported, never dropped silently, and what a limit cut short
+// (an INSERT array's cap, the block reference budget, nesting and a block
+// inside itself, a polyface's size) is reported on a line of its own.
+// Version: 1.6.0 - a declared page ($EXTMIN / $EXTMAX) is compared with the drawing as the file
+//                  declares it: the measuring pass had zeroed $EXTMIN first, so a page off the
+//                  origin was refused, or taken from the origin with the drawing off its corner;
+//                  what a limit cut short is reported as "limits reached", apart from the
+//                  unsupported entity types
 // Version: 1.5.0 - the drawing is measured without being built: each block is measured once
 //                  and its outline placed wherever it is inserted, where the whole drawing
 //                  was built a first time only to be measured; an INSERT array of more than
@@ -276,18 +277,22 @@ public:
         ScanSpaces();
 
         // Pass 1: measure the drawing's real extents under a plain Y flip
-        // (block content, arcs and text included) - see MeasureDrawing.
-        // The measuring map has no origin, so the declared corner steps aside
-        // for it and comes back to be compared with what was measured.
-        quiet = true;
+        // (block content, arcs and text included) - see MeasureDrawing. The
+        // flip maps from the origin, so the page the header declares is kept
+        // aside to be compared with what is measured.
         const double declaredMinX = extMinX, declaredMinY = extMinY;
+        const double declaredMaxX = extMaxX, declaredMaxY = extMaxY;
+        auto takeDeclared = [&] {
+            extMinX = declaredMinX; extMinY = declaredMinY;
+            extMaxX = declaredMaxX; extMaxY = declaredMaxY;
+            declaredPage = true;
+        };
+        quiet = true;
         extMinX = extMinY = 0;
         pageH = unitsH = 0;
         unitScale = 1.0;
         double bx0 = 0, by0 = 0, bx1 = 0, by1 = 0;
         bool haveBounds = MeasureDrawing(bx0, by0, bx1, by1);
-        extMinX = declaredMinX;
-        extMinY = declaredMinY;
         if (haveBounds) {
             // Raw y = -docY under the flip-only mapping.
             double gx0 = bx0, gx1 = bx1, gy0 = -by1, gy1 = -by0;
@@ -295,19 +300,20 @@ public:
             if (margin < 1e-9) margin = 1;
             gx0 -= margin; gy0 -= margin; gx1 += margin; gy1 += margin;
             bool declaredContains = hasExtents &&
-                    extMinX <= gx0 + margin && extMinY <= gy0 + margin &&
-                    extMaxX >= gx1 - margin && extMaxY >= gy1 - margin &&
-                    (extMaxX - extMinX) < 4 * (gx1 - gx0) + 1 &&
-                    (extMaxY - extMinY) < 4 * (gy1 - gy0) + 1;
-            declaredPage = declaredContains;
-            if (!declaredContains) {
+                    declaredMinX <= gx0 + margin && declaredMinY <= gy0 + margin &&
+                    declaredMaxX >= gx1 - margin && declaredMaxY >= gy1 - margin &&
+                    (declaredMaxX - declaredMinX) < 4 * (gx1 - gx0) + 1 &&
+                    (declaredMaxY - declaredMinY) < 4 * (gy1 - gy0) + 1;
+            if (declaredContains) {
+                takeDeclared();
+            } else {
                 extMinX = gx0; extMinY = gy0; extMaxX = gx1; extMaxY = gy1;
                 hasExtents = true;
             }
         } else if (!hasExtents) {
             ComputeExtentsFromTags();
         } else {
-            declaredPage = true;
+            takeDeclared();
         }
         pageW = extMaxX - extMinX;
         pageH = extMaxY - extMinY;
@@ -345,7 +351,7 @@ public:
         // Pass 2: the real document.
         quiet = false;
         skipped.clear();
-        limits.clear();
+        limited.clear();
         expansionCost = 0;   // the measuring pass counted it; this pass draws the same
         warnedSplineApprox = warnedHatchPattern = false;
         doc = Build();
@@ -362,11 +368,11 @@ public:
             }
             warn(msg.str());
         }
-        if (!limits.empty()) {
+        if (!limited.empty()) {
             std::ostringstream msg;
             msg << "DXF import: limits reached:";
-            for (const auto& [limit, count] : limits) {
-                msg << " " << limit << " (x" << count << ")";
+            for (const auto& [what, count] : limited) {
+                msg << " " << what << " (x" << count << ")";
             }
             warn(msg.str());
         }
@@ -391,10 +397,8 @@ private:
     bool quiet = false;
     std::shared_ptr<VectorDocument> doc;
     std::map<std::string, std::shared_ptr<VectorLayer>> layerGroups;
-    std::map<std::string, int> skipped;
-    // What the reader can draw and stopped at, by limit: not a kind of
-    // entity it cannot read, so said apart from `skipped`.
-    std::map<std::string, int> limits;
+    std::map<std::string, int> skipped;   // entity types (and kinds) the reader does not read
+    std::map<std::string, int> limited;   // what a limit cut short: too large, too deep, too many
     bool warnedSplineApprox = false, warnedHatchPattern = false;
 
     struct MeasureSink;
@@ -486,7 +490,7 @@ private:
     // True while block references may still draw; counts `units` more.
     bool SpendExpansion(size_t units) {
         if (expansionCost >= maxExpansionCost) {
-            ++limits["INSERT(drawing too large)"];
+            ++limited["INSERT(drawing too large)"];
             ++measureRefusals;
             return false;
         }
@@ -1520,7 +1524,7 @@ private:
             }
         }
         if (verts.empty() || faces.empty()) return;
-        if (faces.size() > 200000) { ++limits["POLYLINE(polyface too large)"]; return; }
+        if (faces.size() > 200000) { ++limited["POLYLINE(polyface too large)"]; return; }
         for (const auto& f : faces) {
             std::vector<Point2Dd> pts;
             for (int idx : f) {
@@ -2027,7 +2031,7 @@ private:
         }
         if (ctx.depth > kMaxBlockDepth ||
             std::find(ctx.blockStack.begin(), ctx.blockStack.end(), *name) != ctx.blockStack.end()) {
-            ++limits["INSERT(recursive)"];
+            ++limited["INSERT(recursive)"];
             ++measureRefusals;
             return;
         }
@@ -2043,7 +2047,7 @@ private:
         if (static_cast<long long>(cols) * rows > 4096) {
             // Drawn once where it stands rather than not at all - and said.
             cols = rows = 1;
-            ++limits["INSERT(array of more than 4096 cells, drawn once)"];
+            ++limited["INSERT(array of more than 4096 cells, drawn once)"];
         }
         Affine ocs = OcsProjection(F(e, 210, 0), F(e, 220, 0), F(e, 230, 1));
         Affine rotate = Affine::Rotate(rot);
@@ -2067,7 +2071,7 @@ private:
         // its own block, would expand without end.
         if (ctx.depth > kMaxBlockDepth ||
             std::find(ctx.blockStack.begin(), ctx.blockStack.end(), *name) != ctx.blockStack.end()) {
-            ++limits["DIMENSION(recursive)"];
+            ++limited["DIMENSION(recursive)"];
             ++measureRefusals;
             return;
         }

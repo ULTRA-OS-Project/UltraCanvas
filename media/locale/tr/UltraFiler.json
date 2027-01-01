@@ -426,6 +426,7 @@
   "No match for \"{0}\".": "“{0}” için eşleşme yok.",
   "no name given": "ad belirtilmedi",
   "No preview of {0}": "{0} için önizleme yok",
+  "No preview of {0} - it is not on this device; open it to download it": "{0} için önizleme yok - bu cihazda değil; indirmek için açın",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "{0} için önizleme yok - yalnızca bakmak için getirilemeyecek kadar büyük; açmak için bu bilgisayara kopyalayın",
   "No preview of {0}: {1}": "{0} için önizleme yok: {1}",
   "No program could be found that locks a file on {0}. To find the programs that do, look as administrator - Windows asks for your permission first.": "{0} sürücüsündeki bir dosyayı kilitleyen program bulunamadı. Bunu yapan programları bulmak için yönetici olarak arayın - Windows önce izninizi ister.",

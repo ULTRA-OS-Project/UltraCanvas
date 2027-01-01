@@ -1164,7 +1164,9 @@ first page or a 3D model is stored as PNG, or as JPEG where the PNG would be
 large, no larger than 4096 pixels on its longer side; a file that is no picture
 is refused (`false`), whatever its name says. A large model takes seconds: an
 *Insert picture* reads it with `LoadOfficePictureInBackground` and passes the
-bytes to `InsertImageFromMemory`.
+bytes to `InsertImageFromMemory`. Saved as `.docx`, an SVG picture gets a PNG copy
+beside it, which Word before 2016 and other programs draw
+([UltraCanvasDrawingML](UltraCanvasDrawingML.md#an-svg-picture)).
 
 **A picture can sit in the text.** A run with `mediaIndex >= 0` *is* a picture -
 a logo mid-sentence, an icon in a heading - and its `text` is a single U+FFFC
