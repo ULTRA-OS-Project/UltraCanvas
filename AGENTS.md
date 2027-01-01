@@ -1403,6 +1403,16 @@ and never introduce a new literal copy of one:
    README, its mirror (`python3 scripts/generate_llms_txt.py`). Do **not**
    commit `llms.txt` / `llms-full.txt`: `main` regenerates them after the
    merge, and CI refuses a pull request that changes them.
+7. **A script under `scripts/` runs on Python 3.10**, the `python3` of the
+   `ubuntu-22.04` runners that the workflows run it on, even when your own
+   Python is newer. Use no syntax from 3.11 or later, such as a backslash or
+   the f-string's own quote inside an f-string's `{...}`, or `except*`.
+   Use no library added since 3.10, such as `tomllib` or `typing.Self`. On
+   2026-12-03 one such f-string in `generate_wiki.py` stopped
+   `llms-regenerate.yml` before it reached `llms.txt`. The source checks run
+   `scripts/tests/test_scripts_compile.py` on 3.10, which catches the syntax
+   but not a library call. Run a script you changed on 3.10 if you can
+   (`uv run --no-project --python 3.10 python scripts/<script>.py`).
 
 ## Reporting back (AI sessions)
 
