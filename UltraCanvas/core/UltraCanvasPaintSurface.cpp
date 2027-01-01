@@ -2,6 +2,7 @@
 // Editable raster view: zoom / pan, checkerboard, pixel grid, marching-ants
 // selection, brush cursor, and pointer events forwarded to the active tool
 // in image coordinates.
+// Version: 1.3.1 - Space with Ctrl, Alt or Super is a shortcut (the next keyboard layout), not the hand
 // Version: 1.3.0 - the loupe's diagonals run up to the corners of the image pixel at its centre,
 //                  whatever its size on the screen, and never over it
 // Version: 1.2.2 - the image is drawn from a whole device pixel (SnapOrigin): centred with an odd
@@ -12,7 +13,7 @@
 //                  re-centres an image smaller than itself) at once, not at the next edit
 // Version: 1.1.1 - the surfaces showing one document share one marching-ants clock
 // Version: 1.1.0 - loupe mode: a second surface that shows the pixels around a point magnified
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPaintSurface.h"
@@ -599,7 +600,9 @@ bool UltraCanvasPaintSurface::OnEvent(const UCEvent& event) {
         }
 
         case UCEventType::KeyDown: {
-            if (event.virtualKey == UCKeys::Space && !event.ctrl) {
+            // With a modifier it is somebody's shortcut (Super+Space is the next
+            // keyboard layout), not the hand.
+            if (event.virtualKey == UCKeys::Space && !event.ctrl && !event.alt && !event.meta) {
                 if (!spaceDown) { spaceDown = true; if (!alwaysPan) SetMouseCursor(UCMouseCursor::Hand); }
                 return true;
             }

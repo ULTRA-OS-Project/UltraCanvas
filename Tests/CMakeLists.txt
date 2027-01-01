@@ -3025,7 +3025,10 @@ endif()
 # focused element alone; Space alone still ticks, opens and picks. Every
 # element that acts on Space.
 # Opens a window, so it skips itself without a DISPLAY.
-if(TARGET UltraCanvas)
+# Uses these widgets' typed API: only with them compiled into the core (ULTRACANVAS_WIDGETS).
+get_property(uc_widgets_in GLOBAL PROPERTY ULTRACANVAS_WIDGETS_COMPILED_IN)
+if(TARGET UltraCanvas AND "ProfilePicture" IN_LIST uc_widgets_in AND "VectorCanvas" IN_LIST uc_widgets_in AND
+   "MediaViewer" IN_LIST uc_widgets_in)
     message(STATUS "  Building SpaceWithModifierTest...")
     add_executable(SpaceWithModifierTest
         ${CMAKE_CURRENT_SOURCE_DIR}/SpaceWithModifierTest.cpp
@@ -3040,7 +3043,7 @@ if(TARGET UltraCanvas)
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     message(STATUS "    Test registered: SpaceWithModifierTest")
 else()
-    message(STATUS "  SpaceWithModifierTest skipped (UltraCanvas target not present)")
+    message(STATUS "  SpaceWithModifierTest skipped (needs the core with ProfilePicture, VectorCanvas and MediaViewer in it)")
 endif()
 
 # ===== SPINNER DROPDOWN TEST =====

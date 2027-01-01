@@ -67,6 +67,7 @@ The keys and clicks are PowerPoint's:
 | A number, then Enter | That slide (Backspace takes a digit back); the digits show small in the corner as they are typed |
 | B or `.`, W or `,` | A black, a white screen; the same key again, or any other, brings the slide back |
 | Escape | Ends the show (`onShowEnd`) |
+| Shift, Ctrl, Alt or Super by itself; Space with Ctrl, Alt or Super held | Nothing: a shortcut is not the show's (Super+Space is the next keyboard layout) |
 
 ### Transitions
 
