@@ -92,7 +92,9 @@ session (the `token` of `POST /v1/operators/signin`) to use.
   event) leaves the widget and the lists then; its page stays.
 
 **Pictures.** Once a post is saved it takes pictures: **Add a picture...**
-chooses a PNG, JPEG or WebP file, which the portal converts (a WebP master
+chooses any picture, drawing or 3D model - a PNG, JPEG or WebP file is sent as
+it is, anything else as a PNG or JPEG made of it, at most 1920 pixels on its
+longer side - which the portal converts (a WebP master
 and smaller WebP / AVIF files - the file itself is never published). Each
 picture has a row: a small view of it, its **caption** - read out in place
 of the picture and shown under it in the text; it is kept when the field

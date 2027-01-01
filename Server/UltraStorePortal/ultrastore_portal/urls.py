@@ -36,6 +36,7 @@ from django.urls import include, path, re_path, register_converter, reverse
 from django.views.static import serve
 
 from .api import affiliates as referrals
+from .api import chatcube as chatcube_api
 from .api import billing as buying
 from .api import feedback, operators
 from .api import news as news_api
@@ -94,6 +95,7 @@ account_patterns = ([
     path("signup/", account_page(account.signup), name="signup"),
     path("verify/<str:token>/", account_page(account.verify), name="verify"),
     path("resend/", account_page(account.resend), name="resend"),
+    path("shield/", account_page(account.shield_ask), name="shield"),
     path("signin/", account_page(account.SignIn.as_view(), on_store=sso.start), name="signin"),
     path("signin/code/", account_page(account.signin_code), name="signin_code"),
     path("choose/", account_page(account.choose), name="choose"),
@@ -271,6 +273,8 @@ api_patterns = ([
     path("stripe/webhook", buying.stripe_webhook, name="stripe_webhook"),
     path("skrill/status", buying.skrill_status, name="skrill_status"),
     path("skrill/recurring", buying.skrill_recurring, name="skrill_recurring"),
+    # The pass a ChatCube relay takes for a paid plan (api/chatcube.py).
+    path("chatcube/plan-pass", chatcube_api.plan_pass, name="chatcube_plan_pass"),
     path("storage", storage_api.mine, name="storage"),
     path("storage/plans", storage_api.plans, name="storage_plans"),
     path("storage/list", storage_api.listing, name="storage_list"),

@@ -369,6 +369,22 @@ class Holdback(models.Model):
         return self.amount - self.taken
 
 
+class TextSent(models.Model):
+    """A text handed to the gateway: for whom, to which number, when. What
+    the limits count by (services.send_phone_code) - every text is the
+    operator's money, and a store that texts on request is paid for by its
+    operator to whoever asks often enough. The number is kept as a keyed
+    digest, never as itself; a row goes after a month."""
+
+    affiliate = models.ForeignKey(AffiliateProfile, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    number_digest = models.CharField(max_length=64, db_index=True)
+    sent = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-id"]
+        verbose_name_plural = "texts sent"
+
+
 class Sanction(models.Model):
     """A block, a ban, or a block lifted: one row each, never edited. What
     the operator keeps, and what the affiliate is given on request."""

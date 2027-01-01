@@ -49,7 +49,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `onPause` | `std::function<void()> onPause` | _Pause_ |
 | `onStop` | `std::function<void()> onStop` | _Stop_ |
 | `onSeek` | `std::function<void(double)> onSeek` | _Seek_ |
-| `onEnded` | `std::function<void()> onEnded` | _Ended_ |
+| `onEnded` | `std::function<void()> onEnded` | The clip ran to its end. On the UI thread, after the player is done with it: loading the next clip here, or destroying the player, is fine. Not called when another source was loaded, or this one played again, by then. |
 | `onFileOpened` | `std::function<void(const std::string& filePath)> onFileOpened` | _File opened_ |
 | `onOpenCancelled` | `std::function<void()> onOpenCancelled` | _Open cancelled_ |
 

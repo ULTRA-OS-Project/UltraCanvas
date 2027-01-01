@@ -5,6 +5,10 @@
 // MinContent/MaxContent/FitContent, gaps, justify-self / align-self.
 // Deferred (TODO): named lines, named areas, dense packing, subgrid, MinMax
 // proper resolution (currently approximated as Min..Max bounds).
+// Version: 1.6.0 - a grid measured at "at most this wide" sizes its rows at the
+//                 fr columns that width gives, as it is arranged: a wrapping
+//                 note in a form in a dialog's column was counted as one line,
+//                 and the form's last field was cut off
 // Version: 1.5.2 - the cached tracks belong to the padding and border they were
 //                 computed with (a change of either sizes them again)
 // Version: 1.5.1 - rows are sized after the columns, each item measured at the
@@ -25,7 +29,7 @@
 //                 derives its content extent from the constraint rather than its
 //                 own explicit size, so a grown/stretched grid lays out its tracks
 //                 against its USED size, not its specified size.
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "CSSLayout/CSSLayout.h"
@@ -366,8 +370,8 @@ namespace UltraCanvas {
             // Then rows, each item measured at the width of the columns it
             // spans - text wraps there, and its row is as tall as the
             // wrapped text, not as one unwrapped line. Where the column
-            // widths are not known yet (fr columns of a grid without a
-            // definite width) the max-content height stands in.
+            // widths are not known (fr columns of a grid asked with no width
+            // at all) the max-content height stands in.
             void resolveIntrinsicRows(std::vector<Track>& rows, const std::vector<Track>& cols,
                                       float colGap, bool columnsKnown,
                                       const std::vector<Placement>& placements,
@@ -572,12 +576,21 @@ namespace UltraCanvas {
                 float gapRowTotal = s.rowGap * std::max(0.f, (float)s.rows.size() - 1.f);
                 resolveIntrinsicColumns(s.cols, s.placements, ctx);
                 if (s.widthKnown)  resolveFrTracks(s.cols, s.availW, gapColTotal);
-                bool columnsKnown = s.widthKnown;
-                if (!columnsKnown) {
-                    columnsKnown = true;
-                    for (const auto& t : s.cols) if (t.hasFr) { columnsKnown = false; break; }
+                // "At most this wide" is how a column, or a block without a
+                // width, asks for the height of a child it then stretches: the
+                // fr columns share that width for the rows, or text that wraps
+                // in one is counted as a single line and the grid comes out
+                // too short. The columns' own sizes stay as they are - how wide
+                // the grid is remains the parent's to say.
+                const bool anyFr = std::any_of(s.cols.begin(), s.cols.end(), [](const Track& t) { return t.hasFr; });
+                std::vector<Track> offered;
+                if (!s.widthKnown && anyFr && std::isfinite(s.availW)) {
+                    offered = s.cols;
+                    resolveFrTracks(offered, s.availW, gapColTotal);
                 }
-                resolveIntrinsicRows(s.rows, s.cols, s.colGap, columnsKnown, s.placements, ctx);
+                const std::vector<Track>& rowCols = offered.empty() ? s.cols : offered;
+                const bool columnsKnown = s.widthKnown || !anyFr || !offered.empty();
+                resolveIntrinsicRows(s.rows, rowCols, s.colGap, columnsKnown, s.placements, ctx);
                 if (s.heightKnown) resolveFrTracks(s.rows, s.availH, gapRowTotal);
 
                 return s;

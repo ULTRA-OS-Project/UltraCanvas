@@ -15,6 +15,7 @@
 // copy of it: Show and Copy ask the owner for it by entry id.
 //
 // Built from catalogue elements only (container, labels, badges, buttons).
+// Version: 0.2.0 - copyUserName and copyPassword in place of a copy that told them apart by their name
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -32,8 +33,10 @@ namespace UltraPassword {
 struct EntryCardCallbacks {
     // Returns the entry's current password (empty when gone).
     std::function<std::string(const std::string& entryId)> passwordOf;
-    // Copy `text` to the clipboard; `what` names it for the status line.
-    std::function<void(const std::string& text, const std::string& what)> copy;
+    // Copy the entry's user name, or its password: a secret, which leaves the
+    // clipboard after a while.
+    std::function<void(const std::string& text)> copyUserName;
+    std::function<void(const std::string& text)> copyPassword;
     std::function<void(const std::string& entryId)> edit;
     std::function<void(const std::string& entryId)> remove;
     std::function<void(const std::string& url)> openWebsite;

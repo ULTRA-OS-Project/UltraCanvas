@@ -1,4 +1,5 @@
 // Apps/UltraCanvasStart/engine/StartGuide.cpp
+// Version: 0.2.8 - Linux: the SDK is for Ubuntu 22.04, a clone for every other one
 // Version: 0.2.7 - Linux: an application finds the SDK's libraries itself, no LD_LIBRARY_PATH
 // Version: 0.2.6 - the SDK by its address on start.ultraos.eu, fetched by Download
 // Version: 0.2.5 - MSYS2 is updated first
@@ -56,8 +57,11 @@ std::string PlatformGuide(Platform platform, const std::string& version,
             out += "2. Make sure a C++20 compiler is installed: " + Code("clang") + " 14 or newer, or " +
                    Code("gcc") + " 11 or newer.\n";
             out += "3. Get the framework, one of:\n";
-            out += "   - " + SdkLine(platform, version, architecture, "") + "\n";
-            out += "   - clone " + Link("the repository", kRepository) + " and build it with " + Code("cmake") + ".\n";
+            out += "   - " + SdkLine(platform, version, architecture,
+                                     "for Ubuntu " + std::string(kSdkUbuntuVersion) +
+                                     " and the distributions built on it") + "\n";
+            out += "   - clone " + Link("the repository", kRepository) + " and build it with " + Code("cmake") +
+                   ", on any distribution.\n";
             out += "4. Run the application from its build folder: it finds the SDK's " + Code("lib/") +
                    " by itself, with no " + Code("LD_LIBRARY_PATH") + ".\n";
             out += "5. For a standalone package, let " + Code("package-linux.sh") +

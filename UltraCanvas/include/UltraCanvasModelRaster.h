@@ -20,8 +20,9 @@
 // colour, no material and no texture. A build with GL still uses the real
 // viewer for interaction.
 //
+// Version: 2.1.0 - RenderMeshFramed: a view enlarged until the model fills the picture
 // Version: 2.0.0
-// Last Modified: 2026-09-13
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -82,6 +83,16 @@ std::shared_ptr<UCPixmap> RenderMeshPixmap(const Mesh3D& mesh, int w, int h,
                                            const ModelViewPose& pose,
                                            const Vec3& modelColor = kModelDefaultColor,
                                            float scale = 1.0f);
+
+// The same view, enlarged and moved until the model as seen in it - not the
+// sphere around it, which a flat or a long one leaves half empty - fills
+// `fill` of the picture on the side it reaches first, and stands in its
+// middle. Whole in every shape of picture, also an upright one. The
+// foreshortening stays that of `pose.distance`. For a picture of the model,
+// where the one above is for the viewer's own view.
+std::shared_ptr<UCPixmap> RenderMeshFramed(const Mesh3D& mesh, int w, int h, float fill = 0.8f,
+                                           const ModelViewPose& pose = ModelViewPose(),
+                                           const Vec3& modelColor = kModelDefaultColor);
 
 // ===== A MODEL FILE AS AN EDITABLE LAYER =====
 

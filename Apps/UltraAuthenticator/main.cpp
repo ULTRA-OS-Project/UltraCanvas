@@ -28,6 +28,7 @@
 // One UltraAuthenticator per user: a second start brings the running one
 // forward and quits (UltraCanvasSingleInstance.h).
 //
+// Version: 0.4.0 - the message for a vault that cannot be opened is translated
 // Version: 0.3.1 - the default vault folder comes from VaultLocation.h: Application
 //                  Support on macOS, %APPDATA% ahead of HOME on Windows, moved there once
 // Version: 0.3.0 - one UltraAuthenticator per user: a second start brings the
@@ -47,6 +48,7 @@
 #include "UltraCanvasSingleInstance.h"
 #include "UltraCanvasUtils.h"
 #include "UltraCrypt/UltraCryptCore.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #ifdef __linux__
 #include <X11/Xlib.h>
@@ -131,7 +133,7 @@ void OpenVaultThen(UltraCanvasApplication& app, AccountStore& store,
         StoreResult attached = store.Attach(vaultPath);
         if (!attached) {
             UltraCanvasDialogManager::ShowError(
-                attached.message, "Could not open the vault");
+                attached.message, Tr("The vault could not be opened"));
             app.RequestExit();
             return;
         }

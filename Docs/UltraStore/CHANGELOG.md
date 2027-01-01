@@ -1,3 +1,56 @@
+#### 2027-01-01 *0.1.60*
+- **Making an account, the confirmation link again and a new password have
+  limits that hold, and a price for asking often (UltraShield).** The three
+  pages take an address from anybody and mail it; each was limited to a few
+  an hour for one address and one of the portal's worker processes - nine in
+  practice, none from the next address, and nothing against mailing one
+  person all day or filling the table with accounts. They are now counted in
+  the database, the same for every worker:
+  - five mails a day to one address, whichever page and whoever asks;
+  - a network's first five requests of an hour are free, so a person who
+    makes an account notices nothing;
+  - after that each costs the browser a computing puzzle - the one ChatCube's
+    relay asks before it makes an ID - a tenth of a second to start and double
+    the work each time the network's requests double. The page's script asks
+    for it, solves it and sends the form; a browser without scripts is told
+    that it needs them, and only then;
+  - sixty requests an hour for one network at most.
+  It is a price, not proof of a person. Adds migration
+  `accounts.0004_counted`, `POST /account/shield/`, and request limits for
+  these pages in `deploy/nginx.conf`.
+- **Signing in is counted in the database too, and guessing at one account
+  from many places costs something.** The ten tries in a quarter of an hour
+  were for one address and one worker process; they are for the network now,
+  and the same for every worker. An account that has had five wrong passwords
+  in an hour - from anywhere - costs every further try the puzzle, harder as
+  the wrong ones go on. It is never locked: a stranger's guesses cannot keep
+  the owner out, whose browser computes for a moment. A network that gets
+  twenty passwords wrong in an hour, whichever accounts, pays the same, and
+  at two hundred waits for the hour. The second step of a sign-in and the
+  sign-in of the team's applications are counted the same way; the latter's
+  limit had only held because the old counter was not undone with a refused
+  request.
+- **An affiliate's phone code has limits that hold.** Every text is the
+  operator's money, and the only limit was three an hour for one address and
+  one of the portal's worker processes - nine in practice, and none at all
+  from the next address. The texts that went out are now written down and
+  counted in the database: three in a day to one number whichever profile
+  asks, ten in thirty days for one profile, and 100 in 24 hours all together
+  (`TEXTS_PER_DAY`), past which the store sends none, writes it into the audit
+  log and mails `TEXTS_ALERT_EMAIL` once a day. A text the gateway did not
+  take is not counted. `POST /v1/affiliates/me/phone` answers `429` when a
+  limit is used up. Adds migration `affiliates.0007_texts_sent`.
+- **The pass a ChatCube relay takes for a paid plan** (`POST
+  /v1/chatcube/plan-pass`). A ChatCube relay texts the code that confirms a
+  phone number only for a ChatCube ID whose owner pays for a plan - every SMS
+  is its operator's money - and it knows no accounts. The account says it: a
+  token signed with the key of the identity tokens, good for ten minutes,
+  naming the ChatCube ID the account vouches for, the last paid day, and the
+  account under a name of its own for the relays (not its number, and not
+  what any other service is told). The relay checks it against `/oauth/jwks`
+  alone; the portal keeps nothing. An account that pays for nothing is
+  answered `402 plan_required` with the page where it can.
+
 #### 2026-12-31 *0.1.59*
 - **The portal's catalog says how high each picture is** (`height` in `icon_variants` and `screenshot_variants`), so a page made from it keeps the picture's place
   while it loads.

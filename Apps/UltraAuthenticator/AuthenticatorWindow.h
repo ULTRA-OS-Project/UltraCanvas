@@ -54,6 +54,7 @@
 // tooltips, so a list of twenty accounts is not a wall of "Edit Show key
 // Remove".
 //
+// Version: 0.6.0 - rows instead of fixed places (AuthenticatorWindow.cpp)
 // Version: 0.5.1 - the copy button follows the code label's measured text
 // Version: 0.5.0 - copy button on every card, clipboard cleared after 30 s
 // Version: 0.4.0 - header band, monogram, countdown ring, icon actions, status bar
@@ -143,9 +144,6 @@ private:
     // and forgets that code either way.
     void ClearClipboardIfOurs();
     void RefreshCopyButtons(int64_t now);
-    // Puts the copy button (and the status words after it) right after the
-    // text the code label shows, from the label's own measurement.
-    void PlaceAfterCode(Row& row);
     void SetStatus(const std::string& text, bool isError = false);
     // The line under the app name: how many accounts, or that it is locked.
     void SetSummary(const std::string& text);
@@ -182,8 +180,7 @@ private:
     std::shared_ptr<UltraCanvasContainer> listContainer_;
     std::shared_ptr<UltraCanvasLabel>     summaryLabel_;
     std::shared_ptr<UltraCanvasLabel>     statusLabel_;
-    std::shared_ptr<UltraCanvasLabel>     emptyLabel_;
-    std::shared_ptr<UltraCanvasLabel>     emptyHint_;
+    std::shared_ptr<UltraCanvasContainer> emptyBox_;   // "No accounts yet", and how to begin
     std::vector<Row>                      rows_;
 
     TimerId refreshTimer_ = 0;
@@ -205,9 +202,7 @@ private:
     static constexpr long kWindowHeight = 640;
     // The white band with the logo, name, Settings and Lock.
     static constexpr long kBandHeight   = 76;
-    // The band plus the row of actions under it: where the list starts.
-    static constexpr long kHeaderHeight = 144;
-    // The status line at the foot of the window.
+    // The status line at the foot of the window, at one line.
     static constexpr long kFooterHeight = 32;
     // How long a click keeps a hidden code visible. Long enough to type it
     // into another window, short enough that a card left revealed does not

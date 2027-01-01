@@ -98,6 +98,7 @@
 // size, and writes with the type's save settings at the size chosen; a drawing
 // is drawn again at that size, sharp, rather than stretched.
 //
+// Version: 1.46.2 - Space scrolls an HTML page (SpaceTogglesSlideshow says whose key it is)
 // Version: 1.46.0 - GetSoundDuration: whether the sound on show was opened, and its length
 // Version: 1.45.0 - the Details panel's text and the note view stay dark under a light theme; the
 //                   picture surface takes a wheel event's measured travel (OnWheelTravel)
@@ -194,7 +195,7 @@
 // Version: 1.13.0 - one compact toolbar row (flat, 16 px icons, scrolls when
 //                   narrow); Details only in the info bar
 // Version: 1.12.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -1260,6 +1261,13 @@ private:
     // The active view uses the bare arrow keys itself (spreadsheet cells), so
     // browsing needs the Alt modifier while it is showing.
     bool ActiveViewUsesArrowKeys() const { return activeKind == MediaKind::Sheet; }
+    // Space starts and pauses the slideshow - but not on a spreadsheet, whose
+    // key it is, nor on an HTML page, which it scrolls; there it only pauses
+    // the slideshow that plays.
+    bool SpaceTogglesSlideshow() const {
+        if (ActiveViewUsesArrowKeys()) return false;
+        return slideshowPlaying || activeKind != MediaKind::Text || !webShown;
+    }
     // One labelled slider of the adjustments panel. The label carries the live
     // value, the slider is continuous over [minV, maxV], and the control
     // registers itself with `adjustResetters` so Reset puts it back.

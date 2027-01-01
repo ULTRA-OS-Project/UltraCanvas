@@ -1,3 +1,6 @@
+#### 2027-01-01 *0.1.3*
+- **Any picture, drawing or 3D model for a post.** *Add a picture...* offered PNG, JPEG and WebP only. It now offers everything FileLoader makes a picture of; what the portal does not take is sent as a PNG or JPEG made of it.
+
 #### 2026-12-26 *0.1.2*
 - **Help with signing in.** The sign-in window has a *Help with signing in*
   link that opens the guide's *Signing in* in the web browser: who may sign

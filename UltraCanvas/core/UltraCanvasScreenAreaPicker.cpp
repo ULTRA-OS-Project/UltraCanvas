@@ -1,5 +1,6 @@
 // core/UltraCanvasScreenAreaPicker.cpp
 // See the header.
+// Version: 1.6.1 - Space with Ctrl, Alt or Super is a shortcut (the next keyboard layout), not a choice
 // Version: 1.6.0 - the hint centred on the pointer's monitor or under the caller's bar
 //                  (SetHintCentre); the glass in a corner of the pointer's monitor
 // Version: 1.5.0 - a drag stays on the monitor it began on (the rectangle stops at its edges);
@@ -22,7 +23,7 @@
 //                  whole desktop while it is open (Windows, X11)
 // Version: 1.0.0 - from UltraSnip's overlay 0.4.0 and its capture helpers;
 //                  on macOS placed in points, above the menu bar (WindowType::Overlay)
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasScreenAreaPicker.h"
@@ -751,7 +752,10 @@ bool UltraCanvasScreenAreaPicker::Open(const DesktopScreenImage& shot, ScreenAre
             Finish(false, Rect2Di());
             return true;
         }
-        if (event.virtualKey == UCKeys::Return || event.virtualKey == UCKeys::Space) {
+        // Space with a modifier is somebody's shortcut (Super+Space is the next
+        // keyboard layout)
+        if (event.virtualKey == UCKeys::Return ||
+            (event.virtualKey == UCKeys::Space && !event.ctrl && !event.alt && !event.meta)) {
             marquee_->SelectCurrent();
             return true;
         }

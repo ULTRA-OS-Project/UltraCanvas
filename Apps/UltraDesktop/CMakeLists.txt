@@ -6,6 +6,7 @@
 # One target, the desktop application; the headless modes (--windows, --apps,
 # --devices, --screenshot) come from the module and need nothing this file adds.
 #
+# Version: 0.6.0 - the format plugins (UltraCanvasAllFormats): drawings and 3D models as the wallpaper
 # Version: 0.5.0 - one desktop per user (ultracanvas_single_instance)
 # Version: 0.4.0 - UltraNet for the widgets (ULTRADESKTOP_HAVE_NET)
 # Version: 0.3.0 - the sources from UltraDesktopSources.cmake, which MobilePC shares
@@ -42,6 +43,12 @@ target_include_directories(UltraDesktop PRIVATE
 target_link_libraries(UltraDesktop PRIVATE UltraClipboardHistory ${ULTRACANVAS_LIBRARY})
 if(TARGET fmt::fmt)
     target_link_libraries(UltraDesktop PRIVATE fmt::fmt)
+endif()
+# Every format plugin of this build, registered before main() with no code
+# here: the wallpaper is any file FileLoader makes a picture of, a drawing or
+# a 3D model included (UltraCanvasFileLoader::LoadPicture).
+if(TARGET UltraCanvasAllFormats)
+    target_link_libraries(UltraDesktop PRIVATE ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)
 endif()
 find_package(Threads REQUIRED)
 target_link_libraries(UltraDesktop PRIVATE Threads::Threads)

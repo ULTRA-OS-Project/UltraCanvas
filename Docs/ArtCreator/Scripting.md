@@ -251,7 +251,7 @@ panels show (or plain, with `plainStyle`), and is what the command returns:
 |---|---|
 | `name` | its name, one of its kind on the page and saved with the drawing |
 | `kind` *r*, `layer` *r* | `"rectangle"`, `"ellipse"`, `"path"`, `"text"`, `"picture"`, `"group"` ...; the layer it is on |
-| `x`, `y`, `width`, `height`, `centerX`, `centerY`, `bounds` *r* | without the thickness of its line; `paintBounds` *r* has the line in it, as the option bar's fields. A text is as wide as its letters are drawn, so `t.centerX = 300` puts its middle there |
+| `x`, `y`, `width`, `height`, `centerX`, `centerY`, `bounds` *r* | without the thickness of its line; `paintBounds` *r* has the line in it, as the option bar's fields. A text is as wide as its letters are drawn, so `t.centerX = 300` puts its middle there. Its height is that of a line of its font, the same for every word, with the capitals in the middle: `t.centerY = 200` centres them there, and names side by side stay on one line |
 | `rotation` | in degrees, anticlockwise |
 | `fill`, `line` | a colour, or `null` for none; `fillKind` *r* tells a gradient or a pattern |
 | `lineWidth`, `opacity`, `visible`, `selected` | the opacity goes from 0 to 1 |

@@ -34,7 +34,10 @@ steps:
 4. **Framework** - downloads the SDK package for your platform, verifies it
    against the published checksums and unpacks it. You can also point it at
    an archive you downloaded yourself, or choose to build the framework from
-   a clone of the source instead.
+   a clone of the source instead. The Linux SDK is for Ubuntu 22.04: on
+   another release, such as Ubuntu 24.04, the step says so and asks before it
+   downloads, because an application does not build with it there. Choose the
+   clone on such a system.
 5. **Project** - writes a new application: `CMakeLists.txt`, `main.cpp`,
    `CMakePresets.json`, a `README.md`, and the instruction file for your AI
    assistant.
@@ -87,7 +90,7 @@ framework build first.
 
 | Package | Built for |
 |---|---|
-| `UltraCanvas-SDK-Linux-<version>-x86_64.tar.xz`, `-arm64` | Linux, Ubuntu 22.04 library ABI and newer |
+| `UltraCanvas-SDK-Linux-<version>-x86_64.tar.xz`, `-arm64` | Ubuntu 22.04 and the distributions built on it (Linux Mint 21, Pop!_OS 22.04) |
 | `UltraCanvas-SDK-Windows-<version>-x86_64.zip`, `-arm64` | Windows with the MSYS2 CLANG64 / CLANGARM64 toolchain |
 | `UltraCanvas-SDK-MacOS-<version>-arm64.tar.gz`, `-x86_64` | macOS, Apple silicon and Intel |
 

@@ -1,5 +1,6 @@
 # The ChatCube relay (Server/ChatCubeRelay): its tests, on every change
-# to it. Pure Python, no system packages. On main - and when started by hand
+# to it - on its database file, and on the PostgreSQL server the runner's
+# image has (14, the oldest the relay takes). On main - and when started by hand
 # (Run workflow) - the tested sources are then copied to the live server, to
 # ~/chatcube-relay-src of the deploy user, and nothing more: the operator
 # logs in and runs deploy/update.sh there themselves (database backed up,
@@ -31,6 +32,14 @@ jobs:
           python-version: '3.12'
       - run: pip install -e '.[test]'
       - run: python -m pytest -q
+      - name: The same on PostgreSQL
+        run: |
+          sudo systemctl start postgresql
+          sudo -u postgres psql -qc "CREATE ROLE \"$USER\" LOGIN SUPERUSER" -c "CREATE DATABASE relaytest OWNER \"$USER\""
+          psql -qAtc "SELECT version()" "$CHATCUBE_RELAY_TEST_POSTGRES"
+          python -m pytest -q
+        env:
+          CHATCUBE_RELAY_TEST_POSTGRES: postgresql:///relaytest?host=/var/run/postgresql
 
   deploy:
     needs: test

@@ -1,6 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeCloud.cpp
+// Version: 0.2.0 - AskPlanPass
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeCloud.h"
@@ -513,6 +514,30 @@ std::string CloudStorage::RefreshNow() {
     return std::string();
 }
 
+void CloudStorage::AskPlanPass(const std::string& chatCubeId, PlanPassAnswer done) {
+    if (!done) return;
+    Post([this, chatCubeId, done]() {
+        PlanPass state = PlanPass::NotSignedIn;
+        std::string pass;
+        std::error_code ec;
+        // (Who never had an account in it gets no record of one either.)
+        const auto cloud = fs::exists(UltraCanvas::PathFromUtf8(folder_) / kAccountsFile, ec) ? service_->Open(folder_)
+                                                                                              : nullptr;
+        const std::string account = cloud ? service_->Account().accountId : std::string();
+        if (!account.empty()) {
+            const Result r = cloud->GetPlanPass(account, chatCubeId, pass);
+            state = r                                   ? PlanPass::Given
+                    : r.code == ResultCode::NotInPlan   ? PlanPass::NotPaid
+                    : SignInEnded(r)                    ? PlanPass::NotSignedIn
+                                                        : PlanPass::NotAnswered;
+            if (!r) pass.clear();
+        }
+        if (closing_) return;
+        if (toUI_) toUI_([done, state, pass]() { done(state, pass); });
+        else done(state, pass);
+    });
+}
+
 // ============================================================================
 // THE ACCOUNT
 // ============================================================================
@@ -684,6 +709,9 @@ UltraIMResult NoCloud() {
 
 void CloudStorage::Refresh(Answer done) { Tell(done, std::string()); }
 std::string CloudStorage::RefreshNow() { return std::string(); }
+void CloudStorage::AskPlanPass(const std::string&, PlanPassAnswer done) {
+    if (done) done(PlanPass::NotSignedIn, std::string());
+}
 void CloudStorage::SignIn(std::function<void(const std::string& url)>, Answer done) { Tell(done, NoCloud().message); }
 void CloudStorage::CancelSignIn() {}
 void CloudStorage::SignOut(Answer done) { Tell(done, std::string()); }

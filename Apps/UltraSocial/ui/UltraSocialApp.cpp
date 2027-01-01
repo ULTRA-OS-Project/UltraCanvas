@@ -1,4 +1,7 @@
 // Apps/UltraSocial/ui/UltraSocialApp.cpp
+// Version: 0.5.0 - any picture, drawing or 3D model can be attached
+//                  (FileLoader's list); what the networks do not take is
+//                  attached as a PNG or JPEG made of it
 // Version: 0.4.0 - a dark look: the window's ground is the look's, and
 //                  changes with it
 // Version: 0.3.0 - set up as standard: the servers and app registrations
@@ -9,11 +12,12 @@
 //                  reaches the connector; the data folder is made private
 //                  and the database is ultrasocial.db
 // Version: 0.1.0 (Phase 1)
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialApp.h"
 
 #include "UltraSocialComposer.h"
+#include "UltraSocialPictures.h"
 #include "UltraSocialConnector.h"
 #include "UltraSocialPaths.h"
 #include "UltraSocialPublisher.h"
@@ -74,6 +78,11 @@ bool UltraSocialApp::Initialize(const std::string& dataDir) {
     signInSettings_ = LoadSignInSettings(vault_);
 
     store_.ListAccounts(accounts_);
+
+    // The pictures made for posts that have been sent, cancelled or never
+    // posted - only when the queue could be read, which names the others.
+    std::vector<OutboxEntry> queued;
+    if (store_.ListOutbox(queued)) PrunePictures(dataDir, queued);
     return true;
 }
 
@@ -322,13 +331,23 @@ void UltraSocialApp::HandleAddMedia() {
     FileDialogOptions options;
     options.title = "Attach image";
     options.parentWindow = window_.get();
-    options.filters = {
-        FileFilter("Images", {"png", "jpg", "jpeg", "gif", "webp"})};
+    UltraCanvasFileLoader::AddPictureLoadTypes(options);
     UltraCanvasFileLoader::OpenFileDialog(
         options, [this](DialogResult result, const std::string& path) {
-            if (result == DialogResult::OK && !path.empty()) {
-                composeView_.AddMedia(path);
-            }
+            if (result != DialogResult::OK || path.empty()) return;
+            // On a worker: a large 3D model takes seconds to draw.
+            std::thread([this, path, dataDir = dataDir_]() {
+                std::string media, error;
+                const bool ok = PreparePicture(path, dataDir, media, error);
+                RunOnUiThread([this, ok, media, error]() {
+                    if (ok) {
+                        composeView_.AddMedia(media);
+                    } else {
+                        UltraCanvasDialogManager::ShowError(
+                            error, "Attach image", nullptr, window_.get());
+                    }
+                });
+            }).detach();
         });
 }
 

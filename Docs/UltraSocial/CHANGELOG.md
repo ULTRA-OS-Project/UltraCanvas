@@ -1,3 +1,6 @@
+#### 2027-01-01 *0.2.6*
+- **Any picture, drawing or 3D model in a post.** *Add image...* offered PNG, JPEG, GIF and WebP only. It now offers everything FileLoader makes a picture of. What the networks do not take is attached as a PNG or JPEG made of it, within Bluesky's 1 MB, and kept in the data folder (`pictures/`) as long as a scheduled post needs it.
+
 #### 2026-12-13 *0.2.5*
 - **A dark look.** Under a dark desktop, or with Settings > Display > Theme
   set to Dark, UltraSocial kept its near-white window and white cards, and

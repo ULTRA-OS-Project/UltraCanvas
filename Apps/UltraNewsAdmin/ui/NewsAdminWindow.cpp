@@ -1,4 +1,6 @@
 // Apps/UltraNewsAdmin/ui/NewsAdminWindow.cpp
+// Version: 0.4.0 - a post's picture is any picture, drawing or 3D model (FileLoader's list); what the
+//                  service does not take is sent as PNG or JPEG
 // Version: 0.3.1
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NewsAdminWindow.h"
@@ -988,8 +990,8 @@ void NewsAdminWindow::ShowPictures() {
         auto button = Ui::MakePill("naePicturesAddButton", Tr("Add a picture..."), 120);
         button->onClick = [this]() { AddPicture(); };
         add->AddChild(button);
-        auto hint = Ui::MakeWrapped("naePicturesHint", editing_.pictures.empty() ? Tr("PNG, JPEG or WebP. The first one is the cover.")
-                                                                                 : Tr("PNG, JPEG or WebP."),
+        auto hint = Ui::MakeWrapped("naePicturesHint", editing_.pictures.empty() ? Tr("A photo, a drawing or a 3D model. The first one is the cover.")
+                                                                                 : Tr("A photo, a drawing or a 3D model."),
                                     Ui::SizeSmall(), LabelVariant::Faint);
         hint->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
         add->AddChild(hint);
@@ -1002,20 +1004,24 @@ void NewsAdminWindow::ShowPictures() {
 void NewsAdminWindow::AddPicture() {
     if (editing_.id == 0 || !staff_.mayWrite) return;
     FileDialogOptions options;
-    options.SetTitle(Tr("Add a picture"))
-        .AddFilter(Tr("Pictures"), std::vector<std::string>{"png", "jpg", "jpeg", "webp"})
-        .SetParentWindow(window_.get());
+    options.SetTitle(Tr("Add a picture")).SetParentWindow(window_.get());
+    UltraCanvasFileLoader::AddPictureLoadTypes(options);
     UltraCanvasFileLoader::OpenFileDialog(options, [this, postId = editing_.id](DialogResult result, const std::string& path) {
         if (result != DialogResult::OK || path.empty()) return;
-        FileBytesResult file = UltraCanvasFileLoader::LoadFile(path, false);
-        if (!file.success) {
-            SetNotice(TrF("The picture could not be read: {0}", file.error));
-            return;
-        }
-        const std::string name = PathToUtf8(PathFromUtf8(path).filename());
         SetNotice(Tr("Sending the picture..."));
-        async_.Run([service = Service(), postId, bytes = std::string(file.bytes.begin(), file.bytes.end()), name]() {
-                       return service.AddPicture(postId, bytes, name, "");
+        async_.Run([service = Service(), postId, path]() {
+                       // The service takes PNG, JPEG and WebP and keeps a
+                       // picture at most 1920 pixels wide.
+                       FilePictureFormats formats;
+                       formats.types = {"png", "jpg", "webp"};
+                       formats.maxSide = formats.drawnSide = 1920;
+                       formats.maxBytes = 7 * 1024 * 1024;
+                       FilePictureFile picture;
+                       std::string reason;
+                       if (!UltraCanvasFileLoader::LoadPictureAs(path, formats, picture, reason))
+                           return Result<Picture>::Fail(Error{"unreadable", reason, 0});
+                       return service.AddPicture(postId, std::string(picture.bytes.begin(), picture.bytes.end()),
+                                                 picture.name, "");
                    },
                    [this, postId](const Result<Picture>& added) {
                        if (!added) {

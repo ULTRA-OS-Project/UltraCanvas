@@ -3212,6 +3212,7 @@ jobs:
             FilerDeleteDialogTest FilerFollowsUploadsTest FilerRescanKeepsThumbnailsTest
             ImageFileWatchDisplayTest LabelNaturalTextWidthTest
             LabelSelectionTest MediaViewerLoadingTest MediaViewerPathMenuTest MediaViewerPhoneLayoutTest MediaViewerSwipeTest
+            MediaViewerVideoEndTest
             MediaViewerWordDocumentTest MouseClickBubblingTest
             QRreaderWindowTest
             PopupOwnWindowTest RichTextEditElementTest ScriptWindowTest SessionLockTest
@@ -3226,6 +3227,7 @@ jobs:
             TextInputSpellCheckTest
             TextAreaSyntaxStateTest TextAreaUndoStepsTest
             TextMetricsScreenshotTest UltraAlbumWindowTest UltraScriptApplicationsTest
+            UltraAuthenticatorWindowTest
             TimecodeFieldElementTest ToolGroupButtonTest
             ToolPanelStackElementTest TooltipOwnWindowTest TouchHoldTest TouchScrollTest
             VideoTimelineElementTest WindowCurrentDesktopTest WindowExposeTest WindowPositionX11Test

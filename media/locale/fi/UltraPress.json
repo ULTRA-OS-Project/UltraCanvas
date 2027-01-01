@@ -41,6 +41,7 @@
   "block kept as rich text: {0}": "lohko säilytetty muotoiltuna tekstinä: {0}",
   "BLOCKS OF {0}": "SIVUN {0} LOHKOT",
   "Blocks side by side; each child is one column.": "Lohkot rinnakkain; kukin alilohko on yksi sarake.",
+  "Browsers do not show {0} in a page. Make a picture of it for the pages? With No it is added as it is, for a download.": "Selaimet eivät näytä tiedostoa {0} sivulla. Tehdäänkö siitä kuva sivuja varten? Valinnalla Ei se lisätään sellaisenaan ladattavaksi.",
   "Buttons": "Painikkeet",
   "Buttons: title, url or page, primary": "Painikkeet: title, url tai page, primary",
   "cannot copy media: {0}": "mediaa ei voi kopioida: {0}",

@@ -99,6 +99,9 @@ Callbacks: `onLoaded`, `onPlaybackStateChanged`, `onFrameReady`,
 `Unload()`, loading another source and destroying the player wait for a frame
 callback that is running, and none comes after them. So a callback must not
 wait for the thread that closes the player, and must not close it itself.
+The same holds for `onEnded`: it comes on whichever thread the decoder reports
+on, and loading the next clip in it is closing the player. The UI element's
+`onEnded` is the one to do that in.
 
 ### File facts — `UltraCanvasVideoFileInfo.h`
 
@@ -268,7 +271,8 @@ the camera. On macOS and iOS the file is finished a moment after `Stop()`, and
 record branch so the file contains only footage between `Start()` and `Stop()`.
 Preview frames: `GetPreviewFrame()`.
 Callbacks: `onRecordingStateChanged`, `onPreviewFrame`, `onSaved`,
-`onMaxDurationReached`, `onError`, `onPermissionChanged`.
+`onMaxDurationReached`, `onError`, `onPermissionChanged`. A camera that fails
+while `Open` runs is reported once, by `Open` on its caller's thread.
 
 **Light and zoom.** A phone's camera has a light beside it and can zoom; the
 open camera says what it has, and both are in the preview and in a recording:
@@ -308,6 +312,22 @@ inset and fit, and the picture stays put. `showSafeArea` draws a dashed
 title-safe guide over the picture, `safeAreaInset` (5 % by default) of its
 width and height in from each edge, in `safeAreaColor`.
 
+**The clip's end.** The element's `onEnded` comes on the UI thread, from the
+event loop, so it may load the next clip, change a label or destroy the
+player. It is about the clip that is loaded: when another one was loaded, the
+clip was closed or it was played again before the event loop came to it, it
+does not come.
+
+<!-- doc-check: std::vector<std::string> clips; size_t at = 0; -->
+```cpp
+auto screen = CreateVideoPlayer("screen", 10, 10, 640, 400);
+screen->onEnded = [&, player = screen.get()]() {
+    at = (at + 1) % clips.size();
+    player->LoadFromFile(clips[at]);
+    player->Play();
+};
+```
+
 **Full screen.** With `VideoPlayerStyle::showFullScreenButton` the bar ends
 in a full-screen button, and a double click on the picture does the same.
 The player does not take the screen itself: it calls `onFullScreenRequested`,
@@ -336,6 +356,12 @@ video->onFullScreenRequested = [video](bool on) {
 `UltraCanvasVideoRecorderElement` — live camera preview with a REC/stop button,
 elapsed-time readout, blinking record indicator, and a camera picker popup.
 `OpenCamera()`, `StartRecording()/StopRecording()`, `ShowSaveDialog()`.
+Its callbacks (`onRecordStarted`, `onRecordStopped`, `onSaved`,
+`onPermissionChanged`, `onError`, `onZoomChanged`) come on the UI thread, so
+they may change a label or close a dialog; what the camera reports on a thread
+of its own comes with the event loop's next turn, and an error of a camera
+closed since does not come at all. The recorder's own callbacks, on
+`UltraCanvasVideoRecorder`, come on whichever thread the camera reports on.
 
 ```cpp
 auto player = CreateVideoPlayer("player", 10, 10, 640, 400);

@@ -998,6 +998,9 @@ set(ULTRACANVAS_CORE_SOURCES
         # pictures through text recognition, recordings through speech to text).
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileLoaderText.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileLoaderConvert.cpp
+        # LoadPicture: any file - bitmap, layered image, drawing, 3D model -
+        # as a picture of the size a place needs.
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileLoaderPicture.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSupportedFormats.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMediaCodecRegistry.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasNewDocumentDialog.cpp
@@ -5266,6 +5269,7 @@ if(TARGET UltraIM AND TARGET UltraRTC AND TARGET UltraNet AND TARGET UltraDataba
         ${_ultraim_direct_dir}/DirectLan.cpp
         ${_ultraim_direct_dir}/DirectLargeFiles.cpp
         ${_ultraim_direct_dir}/DirectLinks.cpp
+        ${_ultraim_direct_dir}/DirectPuzzle.cpp
         ${_ultraim_direct_dir}/DirectProvider.cpp)
     set_target_properties(UltraIMDirectCore PROPERTIES POSITION_INDEPENDENT_CODE ON)
     target_compile_features(UltraIMDirectCore PUBLIC cxx_std_20)

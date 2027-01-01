@@ -11,14 +11,17 @@
 //     order->SetValue(settings.toolOrder);
 //     order->onChosen = [this](const std::string& value) { ... };
 //
+// Version: 0.2.0 - PictureOption::picture: a picture made already
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
 #include "UltraCanvasGalleryPicker.h"
+#include "UltraCanvasImage.h"
 
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -28,7 +31,8 @@ struct PictureOption {
     std::string value;                      // what is written to the settings
     std::string title;                      // under the picture, translated
     std::function<std::string()> drawing;   // an SVG (UOSSettingsPictures.h), or
-    std::string file;                       // a picture file
+    std::string file;                       // a picture file, or
+    std::shared_ptr<UltraCanvas::UCPixmap> picture;   // one made already; none of the three: an empty tile
 };
 
 class PictureChoice : public UltraCanvas::UltraCanvasGalleryPicker {

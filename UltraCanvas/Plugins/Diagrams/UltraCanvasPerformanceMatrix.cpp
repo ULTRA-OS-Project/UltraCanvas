@@ -1,11 +1,12 @@
 // Plugins/Diagrams/UltraCanvasPerformanceMatrix.cpp
 // The performance matrix element: layout, text fitting, the four designs,
 // hover, selection and tooltips, moving items by drag and by key.
+// Version: 1.2.1 - Space with Ctrl, Alt or Super is a shortcut (the next keyboard layout), not a click on the cell
 // Version: 1.2.0 - drag an item to another cell with a veto, the keyboard, the
 //   selected item, the overflow list callback
 // Version: 1.1.0 - the population, the group legend, ByCount, level bars, totals
 // Version: 1.0.0
-// Last Modified: 2026-11-03
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasPerformanceMatrix.h"
@@ -1339,6 +1340,9 @@ namespace UltraCanvas {
 
     bool UltraCanvasPerformanceMatrix::HandleKeyDown(const UCEvent& event) {
         if (model.Rows() == 0 || model.Columns() == 0) return false;
+        // Space with a modifier is somebody's shortcut (Super+Space is the next
+        // keyboard layout).
+        if (event.virtualKey == UCKeys::Space && (event.ctrl || event.alt || event.meta)) return false;
         int dx = 0, dy = 0;
         switch (event.virtualKey) {
             case UCKeys::Left:  dx = -1; break;

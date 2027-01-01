@@ -1,4 +1,6 @@
 // Apps/UltraPassword/ui/StartPage.cpp
+// Version: 0.4.0 - every text goes through Tr
+// Version: 0.3.0 - the colours follow the look
 // Version: 0.2.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (Theme.h)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -30,7 +32,7 @@ constexpr float kPageTextWidth = 420.0f;
 
 std::shared_ptr<UltraCanvasContainer> StartPage::Build() {
     page_ = CreateContainer("upwStartPage", 0, 0, 0, 0);
-    page_->SetBackgroundColor(Theme::PageBackground());
+    Theme::SetFill(page_, Theme::PageBackground);
     page_->layout.SetFlexColumn()
                  .SetFlexJustifyContent(CSSLayout::JustifyContent::Center)
                  .SetFlexAlignItems(CSSLayout::AlignItems::Center)
@@ -45,7 +47,7 @@ std::shared_ptr<UltraCanvasContainer> StartPage::Build() {
     auto title = CreateLabel("upwStartTitle", "UltraPassword");
     title->SetFontSize(kTitleSize);
     title->SetFontWeight(FontWeight::Bold);
-    title->SetTextColor(Theme::TextPrimary());
+    Theme::SetInk(title, Theme::TextPrimary);
     title->SetAlignment(TextAlignment::Center);
     page_->AddChild(title);
 
@@ -53,7 +55,7 @@ std::shared_ptr<UltraCanvasContainer> StartPage::Build() {
     // 14 pt desktop font does not clip the second line.
     subtitle_ = CreateLabel("upwStartSubtitle", 0, 0, kPageTextWidth, Theme::SizeBody() * 2.6f + 4.0f, "");
     subtitle_->SetFontSize(Theme::SizeBody());
-    subtitle_->SetTextColor(Theme::TextSecondary());
+    Theme::SetInk(subtitle_, Theme::TextSecondary);
     subtitle_->SetAlignment(TextAlignment::Center);
     subtitle_->SetWrap(TextWrap::WrapWord);
     page_->AddChild(subtitle_);
@@ -93,7 +95,7 @@ std::shared_ptr<UltraCanvasContainer> StartPage::Build() {
 
     error_ = CreateLabel("upwStartError", 0, 0, kPageTextWidth, 30, "");
     error_->SetFontSize(Theme::SizeBody());
-    error_->SetTextColor(Theme::Danger());
+    Theme::SetInk(error_, Theme::Danger);
     error_->SetAlignment(TextAlignment::Center);
     error_->SetWrap(TextWrap::WrapWord);
     page_->AddChild(error_);
@@ -122,8 +124,8 @@ void StartPage::SetMode(Mode mode, const std::string& detail) {
     unlockRow_->SetVisible(!create);
     if (create) {
         subtitle_->SetText(detail.empty()
-            ? "Keep every password in one vault, encrypted with a master password "
-              "only you know."
+            ? Tr("Keep every password in one vault, encrypted with a master password "
+                 "only you know.")
             : detail);
     } else {
         subtitle_->SetText(detail.empty() ? Tr("Enter your master password to unlock the vault.")
@@ -142,7 +144,7 @@ void StartPage::SetError(const std::string& text) {
 
 void StartPage::SetBusy(const std::string& text) {
     if (!unlockButton_) return;
-    unlockButton_->SetText(text.empty() ? "Unlock" : text);
+    unlockButton_->SetText(text.empty() ? Tr("Unlock") : text);
     unlockButton_->SetDisabled(!text.empty());
     password_->SetDisabled(!text.empty());
 }
