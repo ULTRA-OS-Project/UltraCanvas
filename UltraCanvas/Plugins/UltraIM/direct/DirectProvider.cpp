@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.28.0 - "history-wait": the history given later than at linking is the owner's to allow
 // Version: 0.27.3 - somebody who let the owner in while the contacts were being read stays online: the older list no
 //                   longer undoes the news (PresenceNews, TakePresence)
 // Version: 0.27.2 - a file is put together once (assembleMutex_): opened as its last part came, it was written by
@@ -2918,6 +2919,10 @@ void DirectProvider::HandleOwnBody(const Envelope& envelope, const JSONValue& bo
         HandleHistoryAnswer(envelope, body);
         return;
     }
+    if (type == "history-wait") {
+        HandleHistoryWait(envelope, body);
+        return;
+    }
     // A file of an earlier message, asked for and given (DirectOwnFiles.cpp).
     if (type == "file-request") {
         HandleFileRequest(envelope, body);
@@ -4765,6 +4770,7 @@ void DirectProvider::WorkerLoop() {
         TendSession(NowMs());
         if (HasRelaySession()) NoteOnline(NowMs(), false);
         TendHistory(NowMs());
+        TendHistoryAsks(NowMs());
         TendFiles(NowMs());
         Pump();
     }

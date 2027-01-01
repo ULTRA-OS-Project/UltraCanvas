@@ -41,6 +41,7 @@
   "block kept as rich text: {0}": "khối được giữ dưới dạng văn bản định dạng: {0}",
   "BLOCKS OF {0}": "CÁC KHỐI CỦA {0}",
   "Blocks side by side; each child is one column.": "Các khối nằm cạnh nhau; mỗi khối con là một cột.",
+  "Browsers do not show {0} in a page. Make a picture of it for the pages? With No it is added as it is, for a download.": "Trình duyệt không hiển thị {0} trong trang. Tạo ảnh từ tệp này cho các trang? Nếu chọn Không, tệp được thêm nguyên trạng để tải xuống.",
   "Buttons": "Nút",
   "Buttons: title, url or page, primary": "Nút: title, url hoặc page, primary",
   "cannot copy media: {0}": "không thể sao chép phương tiện: {0}",

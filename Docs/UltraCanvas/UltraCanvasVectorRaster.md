@@ -206,6 +206,14 @@ bitmap types through `UltraCanvasFileLoader::SaveVectorDocument`, which
 draws the page with `RasterizeVectorDocument`
 (`Apps/ArtCreator/ArtCreatorWindow.cpp`, `core/UltraCanvasFileLoader.cpp`).
 
+## On a worker thread
+
+Drawn on a worker thread, everything here takes its turn: hold
+`LockVectorDrawing()` around the call, since the text in a drawing goes through
+the process-wide font machinery. The Filer's thumbnails and
+`UltraCanvasFileLoader::LoadPicture`, which draws any file as a picture for one
+place, do.
+
 ## Tests
 
 `Tests/VectorRasterTest.cpp` (CTest target `VectorRasterTest`): the natural

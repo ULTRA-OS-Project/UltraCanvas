@@ -1,5 +1,6 @@
 // core/UltraIM/UltraIMManager.cpp
 // UltraIM - provider registry, event bus and the UltraIM_* entry points
+// Version: 0.1.28 - UltraIM_AnswerHistoryAsk
 // Version: 0.1.27 - UltraIM_CancelRecovery
 // Version: 0.1.26 - UltraIM_AcceptTerms, UltraIM_DeleteAccount; UltraIMProviderInfo::accountDeletion
 // Version: 0.1.25 - UltraIM_EditMessage keeps new words for a message still being sent and gives them to it, or
@@ -2015,6 +2016,13 @@ void UltraIM_RequestHistory(const std::string& providerId, UltraIMHistoryScope s
 UltraIMHistoryState UltraIM_GetHistoryState(const std::string& providerId) {
     ProviderPtr provider = FindProvider(providerId);
     return provider ? provider->GetHistoryState() : UltraIMHistoryState();
+}
+
+void UltraIM_AnswerHistoryAsk(const std::string& providerId, const std::string& deviceId, bool allow,
+                              UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.AnswerHistoryAsk(deviceId, allow, std::move(cb));
+    });
 }
 
 void UltraIM_MakeSpareKey(const std::string& providerId, const std::string& deviceId,

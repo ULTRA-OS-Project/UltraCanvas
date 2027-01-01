@@ -21,6 +21,7 @@
 // by a recovery (StartRecovery), or links it (StartDeviceLink) - with the ID
 // and the chats it has.
 //
+// Version: 0.4.2 - a device off the list: what it was allowed of the earlier chats is forgotten
 // Version: 0.4.1 - LoginToRelay: an ID that was deleted (OnIdDeleted); the terms the owner accepted (NoteTerms)
 // Version: 0.4.0 - a device that holds the ID and is not on its list says so (mainElsewhere_), and only when the
 //                  relay has another list; the ID's list taken in the place of one begun here is no news
@@ -293,6 +294,7 @@ void DirectProvider::KeepOwnDevices(const DeviceListState& state, const std::vec
         // keeps no spare key any more as far as this device is concerned.
         PassOnOutbox(DeviceAddress(identity_.userId, device.id), state.seq);
         ForgetDevice(DeviceAddress(identity_.userId, device.id));
+        ForgetHistoryGrant(device.id);
         for (const char* mark : {"spare_device", "spare_pending"}) {
             if (start_.Get(mark) == device.id) start_.Set(mark, std::string());
         }

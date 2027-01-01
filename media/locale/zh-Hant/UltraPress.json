@@ -41,6 +41,7 @@
   "block kept as rich text: {0}": "區塊保留為格式化文字：{0}",
   "BLOCKS OF {0}": "區塊：{0}",
   "Blocks side by side; each child is one column.": "並排的區塊；每個子區塊為一欄。",
+  "Browsers do not show {0} in a page. Make a picture of it for the pages? With No it is added as it is, for a download.": "瀏覽器無法在頁面中顯示 {0}。要為頁面製作它的圖片嗎？選擇「否」則按原樣加入，供下載使用。",
   "Buttons": "按鈕",
   "Buttons: title, url or page, primary": "按鈕：title、url 或 page、primary",
   "cannot copy media: {0}": "無法複製媒體：{0}",

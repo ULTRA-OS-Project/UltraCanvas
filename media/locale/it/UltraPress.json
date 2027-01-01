@@ -41,6 +41,7 @@
   "block kept as rich text: {0}": "blocco mantenuto come testo formattato: {0}",
   "BLOCKS OF {0}": "BLOCCHI DI {0}",
   "Blocks side by side; each child is one column.": "Blocchi affiancati; ogni elemento figlio è una colonna.",
+  "Browsers do not show {0} in a page. Make a picture of it for the pages? With No it is added as it is, for a download.": "I browser non mostrano {0} in una pagina. Farne un'immagine per le pagine? Con No viene aggiunto così com'è, per il download.",
   "Buttons": "Pulsanti",
   "Buttons: title, url or page, primary": "Pulsanti: title, url o page, primary",
   "cannot copy media: {0}": "impossibile copiare i contenuti multimediali: {0}",

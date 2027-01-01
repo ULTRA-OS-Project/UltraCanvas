@@ -1,5 +1,6 @@
 // include/UltraIM/UltraIMCore.h
 // UltraIM - the public instant-messaging API (UltraIM_* functions)
+// Version: 0.1.27 - UltraIM_AnswerHistoryAsk
 // Version: 0.1.26 - UltraIM_CancelRecovery: a recovery given up by the computer that asked for it
 // Version: 0.1.25 - UltraIM_ShowPlanPass, UltraIM_StopRecovery, UltraIM_GetPendingRecovery: a phone number is
 //                   confirmed only with a paid plan, and an account comes back by a link texted to it
@@ -553,6 +554,13 @@ void UltraIM_DeleteAccount(const std::string& providerId, const std::string& cod
 // stays). Ok says it was begun, not that anything has arrived.
 void UltraIM_RequestHistory(const std::string& providerId, UltraIMHistoryScope scope, UltraIMResultCallback onResult);
 UltraIMHistoryState UltraIM_GetHistoryState(const std::string& providerId);
+// On a device that has the messages: the owner's answer to another of the
+// account's devices that asks for those from before it was linked and
+// waits (UltraIMHistoryState::asks). Allowed, it is given them - as far back
+// as it asked, from now on without a question; refused, it is told so and
+// asks no more. NotFound: that device does not ask.
+void UltraIM_AnswerHistoryAsk(const std::string& providerId, const std::string& deviceId, bool allow,
+                              UltraIMResultCallback onResult);
 
 // The spare key: so that a lost main device does not cost the account, one
 // linked device keeps a copy of the account's key that only a passphrase

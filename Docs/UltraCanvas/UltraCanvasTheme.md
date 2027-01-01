@@ -53,7 +53,7 @@ The theme, its two presets, the current theme and its change handlers are
 in place. Every panel element reads it: the button, label, dropdown,
 slider, switch, text input, toolbar, split pane and album, and the input
 elements - checkbox, radio, segmented control, spinner, stepper, rating,
-the calendar view and the date, date range and time pickers with the
+the password checklist and strength meter, the calendar view and the date, date range and time pickers with the
 clock view - the lists - the scrollbar, list view, columns tree view and
 filer widget - and the containers and pickers - the container's
 scrollbars, group box, breadcrumb, pagination, the colour picker, swatch
@@ -244,7 +244,10 @@ follows the same rule for its type sizes: a style that changes only sizes
 the file display's and the Save settings' dialogs set) keeps the dialog
 following, and every theme change after keeps those sizes; a style that
 changes the message or details colour stops the following, as any
-`SetStyle` by hand does. A dialog left open while the theme changes is
+`SetStyle` by hand does. The password checklist's and strength meter's
+`SetConfig` follow it as well: a config that sets the style, the sizes or the
+level colours keeps them following, one that chooses a text, an unmet or a
+track colour stops it. A dialog left open while the theme changes is
 re-styled whole - its surface, message, buttons by their role and the
 elements added to it.
 
@@ -297,7 +300,10 @@ An element with a colour of its own that no shared role fits names an
 checkbox's mark and the radio's dot (`checkbox.mark`, `radio.dot`, the
 accent), a filled rating symbol with its hover and outline (`rating.on`,
 `rating.hover`, `rating.border`, the amber the struct defaults to on any
-window), a stepper's error glyph (`stepper.on-error`, white), the
+window), a met and an unmet rule of the password checklist
+(`password-rule.met`, its green; `password-rule.unmet`, the danger role) and
+the strength meter's empty track (`password-strength.track`, a quiet grey of
+the look), a stepper's error glyph (`stepper.on-error`, white), the
 calendar's weekends (`calendar.weekend`, its red), the clock's dial
 (`time-picker.clock-face`, the pressed fill), a scrollbar's track and
 thumb (`scrollbar.track`, `scrollbar.thumb`, the panel and the control

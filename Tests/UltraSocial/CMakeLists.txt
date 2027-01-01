@@ -13,6 +13,7 @@ set(ULTRASOCIAL_TEST_SOURCES
     test_tier3_connectors.cpp
     test_outbox.cpp
     test_paths.cpp
+    test_pictures.cpp
     test_settings.cpp
     test_discord_connector.cpp
 )

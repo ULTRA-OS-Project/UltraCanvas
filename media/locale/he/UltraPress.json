@@ -41,6 +41,7 @@
   "block kept as rich text: {0}": "הבלוק נשמר כטקסט מעוצב: {0}",
   "BLOCKS OF {0}": "הבלוקים של {0}",
   "Blocks side by side; each child is one column.": "בלוקים זה לצד זה; כל בלוק צאצא הוא עמודה אחת.",
+  "Browsers do not show {0} in a page. Make a picture of it for the pages? With No it is added as it is, for a download.": "דפדפנים אינם מציגים את {0} בדף. ליצור ממנו תמונה עבור הדפים? עם לא הוא נוסף כמות שהוא, להורדה.",
   "Buttons": "לחצנים",
   "Buttons: title, url or page, primary": "לחצנים: title, url או page, primary",
   "cannot copy media: {0}": "לא ניתן להעתיק מדיה: {0}",

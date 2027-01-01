@@ -52,6 +52,7 @@
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
 // Version: 1.81.0 - the tiles', notices' and buttons' corners are the theme's
+// Version: 1.80.1 - a drawing's thumbnail takes the shared turn (LockVectorDrawing)
 // Version: 1.80.0 - the scrollbars are UltraCanvasScrollbarPainter's (LayoutScrollbars), the files end six pixels
 //                  before the bar whatever its width
 // Version: 1.79.0 - a thumbnail or text page of a file iCloud has not put on the device downloads
@@ -1397,15 +1398,14 @@ namespace UltraCanvas {
         // folder of photos) and keeps that promise unbroken.
         std::shared_ptr<UCPixmap> RenderVectorDrawingPixmap(const std::string& path,
                                                             int w, int h, float scale) {
-            static std::mutex renderMutex;
-            std::lock_guard<std::mutex> lock(renderMutex);
+            const auto lock = LockVectorDrawing();
             if (auto pm = RenderVectorPreviewPixmap(path, w, h, scale)) return pm;
             // Formats no reader turns into a document, but a registered
             // graphics plugin can draw: the CorelDRAW files libcdr parses,
             // and anything else a plugin claims. The plugin's own element is
             // rendered into an offscreen context by UltraCanvasVectorRaster
-            // and handed back as pixels, which is why this shares the mutex
-            // above rather than getting one of its own.
+            // and handed back as pixels, which is why this is under the lock
+            // above, too.
             if (!IsVectorGraphicsPath(path)) return nullptr;
             VectorRasterOptions options;
             options.width = DeviceEdge(w, scale);

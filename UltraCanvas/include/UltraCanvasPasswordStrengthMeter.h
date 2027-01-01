@@ -1,8 +1,14 @@
 // include/UltraCanvasPasswordStrengthMeter.h
 // Visual password strength indicator component
+// Version: 1.3.0 - the text shows: LayoutBar puts it under the bar where the element is tall enough and
+//                  beside the bar where it is not (it was drawn below the element's edge and cut away),
+//                  the ring leaves room for the word under it; GetContentHeight; the words in the
+//                  person's language; SetStrength sets the word and the colour too
+// Version: 1.2.0 - StrengthMeterConfig::FromTheme, ApplyTheme: the meter follows the theme (its track was
+//                  near white and its text dark grey under a dark look too)
 // Version: 1.1.1 - the usage notes drop the numeric id the factories do not take
 // Version: 1.1.0
-// Last Modified: 2026-10-07
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -10,6 +16,7 @@
 #include "UltraCanvasUIElement.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasTheme.h"
 #include <string>
 #include <memory>
 #include <functional>
@@ -49,6 +56,24 @@ namespace UltraCanvas {
         Color veryStrongColor = Color(25, 135, 84);  // Dark Green
         Color backgroundColor = Color(240, 240, 240); // Empty segment color
         Color textColor = Color(60, 60, 60);         // Label text color
+
+        // The theme's roles: ink for the text; the empty track the default
+        // pale grey, turned over to a dark grey under a dark theme, unless
+        // the theme names its own ("password-strength.track"). The colours of
+        // the strength levels say something and stay. Style, sizes and
+        // thresholds are the base's.
+        static StrengthMeterConfig FromTheme(const UltraCanvasTheme& theme, const StrengthMeterConfig& base);
+        static StrengthMeterConfig FromTheme(const UltraCanvasTheme& theme) { return FromTheme(theme, StrengthMeterConfig()); }
+        static StrengthMeterConfig FromTheme() { return FromTheme(UltraCanvasTheme::Current()); }
+    };
+
+// ===== WHERE THE BAR AND ITS TEXT GO =====
+    // In the element's own coordinates. The label's rectangle is empty when
+    // there is no text to show, or no room for it.
+    struct StrengthMeterBarLayout {
+        Rect2Di bar;
+        Rect2Di label;
+        bool labelBeside = false;   // right of the bar, not under it
     };
 
 // ===== PASSWORD STRENGTH METER COMPONENT =====
@@ -86,7 +111,12 @@ namespace UltraCanvas {
         virtual ~UltraCanvasPasswordStrengthMeter() = default;
 
         // ===== CONFIGURATION =====
+        // A config that chooses a text or a track colour of its own stops the
+        // meter following the theme; one that sets only the style, the sizes
+        // or the level colours (those two the defaults, or the ones in use)
+        // keeps it following, in the theme's colours.
         void SetConfig(const StrengthMeterConfig& newConfig);
+        void ApplyTheme(const UltraCanvasTheme& theme) override { SetConfig(StrengthMeterConfig::FromTheme(theme, config)); }
 
         StrengthMeterConfig GetConfig() const { return config; }
 
@@ -98,6 +128,20 @@ namespace UltraCanvas {
 
         void SetAnimationEnabled(bool enabled);
 
+        // ===== SIZE =====
+        // The height at which the text ("Weak (45%)") stands under the bar,
+        // or under the ring at the element's width: what to give the element
+        // where there is room. A lower bar shows its text beside the bar.
+        float GetContentHeight() const;
+
+        // The bar and its text in an element of `size`: the two as one block,
+        // the text under the bar, where the height allows it; else the text
+        // at the right end, `textSize.width` wide, and the bar in what is
+        // left. An element too narrow for both keeps the bar alone.
+        // `textSize` is the widest text the meter can show, so the bar keeps
+        // its length as the word changes; a zero width means no text. Pure.
+        static StrengthMeterBarLayout LayoutBar(const Size2Di& size, int barHeight, const Size2Di& textSize);
+
         // ===== LINK TO TEXT INPUT =====
         void LinkToInput(UltraCanvasTextInput* input);
 
@@ -106,12 +150,15 @@ namespace UltraCanvas {
         }
 
         // ===== MANUAL STRENGTH UPDATE =====
+        // 0 to 100, with the word and the colour of that strength
         void SetStrength(float strength);
 
         void UpdateFromPassword(const std::string& password);
 
         // ===== GETTERS =====
         float GetCurrentStrength() const { return currentStrength; }
+        // The level in English ("Weak"), as onStrengthLevelChanged gives it;
+        // what is drawn is in the person's language.
         std::string GetStrengthLabel() const { return strengthLabel; }
         Color GetStrengthColor() const { return currentColor; }
 
@@ -140,7 +187,10 @@ namespace UltraCanvas {
 
         void DrawCircularStyle(IRenderContext* ctx, const Rect2Di& bounds);
 
-        void DrawLabel(IRenderContext* ctx, const Rect2Di& bounds, int y);
+        // The text the meter shows for a level: the word, the percentage or both
+        std::string DisplayText(const std::string& level, int percent) const;
+        // The widest and tallest of the texts it can show, in the font set on ctx
+        Size2Di WidestText(IRenderContext* ctx) const;
     };
 
 // ===== FACTORY FUNCTIONS =====
@@ -171,8 +221,8 @@ namespace UltraCanvas {
 // Create password input
 auto passwordInput = CreatePasswordInput("password", 10, 10, 300, 30);
 
-// Create bar-style strength meter
-auto strengthMeter = CreateBarStrengthMeter("strength", 10, 50, 300, 20);
+// Create bar-style strength meter: 30 high has the text under the bar, 20 beside it
+auto strengthMeter = CreateBarStrengthMeter("strength", 10, 50, 300, 30);
 strengthMeter->LinkToInput(passwordInput.get());
 strengthMeter->SetShowLabel(true);
 

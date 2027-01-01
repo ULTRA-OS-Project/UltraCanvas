@@ -1,4 +1,8 @@
 // Apps/UltraPassword/ui/PasswordApp.cpp
+// Version: 0.5.0 - every text goes through Tr, whole sentences where they were put together from pieces
+//                  the toolbar breaks into a second line where the language needs it
+// Version: 0.4.0 - the open window follows a change of the look (its texts stayed on the earlier look's colours,
+//                  unreadable after the Theme button); the selected row's text reads on its colour
 // Version: 0.3.0 - a Theme button in the toolbar: System, Light or Dark for UltraPassword alone
 // Version: 0.2.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (Theme.h)
 // Version: 0.1.0
@@ -67,9 +71,26 @@ std::string HomeDirectory() {
     return GetEnvUtf8("USERPROFILE");
 }
 
-std::string Plural(size_t n, const char* one, const char* many) {
-    return std::to_string(n) + " " + (n == 1 ? one : many);
+std::string PasswordCount(size_t n) {
+    return TrN("{n} password", "{n} passwords", static_cast<long long>(n));
 }
+
+std::string GroupCount(size_t n) {
+    return TrN("{n} group", "{n} groups", static_cast<long long>(n));
+}
+
+std::string WaitMessage(uint32_t seconds) {
+    return TrN("Too many wrong passwords. Try again in {n} second.",
+               "Too many wrong passwords. Try again in {n} seconds.", static_cast<long long>(seconds));
+}
+
+std::string ImportedMessage(size_t passwords, const std::string& group) {
+    return TrF(TrN("Imported {n} password into \"{0}\".", "Imported {n} passwords into \"{0}\".",
+                   static_cast<long long>(passwords)), group);
+}
+
+// "Export failed." and, on its own line, why.
+std::string Because(const std::string& what, const std::string& why) { return what + "\n" + why; }
 
 UltraCryptSecureBuffer AdoptPassword(const std::string& typed) {
     std::string copy = typed;
@@ -100,6 +121,7 @@ bool PasswordApp::Create() {
     config.backgroundColor = Theme::PageBackground();
     window_ = CreateWindow(config);
     if (!window_) return false;
+    Theme::SetFill(window_, Theme::PageBackground);
 
     auto start = startPage_.Build();
     startPage_.onCreate    = [this]() { BeginCreateVault(); };
@@ -159,11 +181,14 @@ void PasswordApp::ResizeViews(float width, float height) {
 }
 
 std::shared_ptr<UltraCanvasContainer> PasswordApp::BuildToolbar() {
-    auto bar = CreateContainer("upwToolbar", 0, 0, 0, Theme::kToolbarHeight + 12);
-    bar->SetBackgroundColor(Theme::CardBackground());
-    bar->SetBorders(0.0f, Theme::CardBorder(), 0.0f);
-    bar->SetPadding(6, Theme::kPagePadding);
+    // As tall as its buttons: where the language's are too wide for one line,
+    // the last ones go into a second (Lock was outside the window in Greek).
+    auto bar = CreateContainer("upwToolbar", 0, 0, 0, 0);
+    bar->size.height = CSSLayout::Dimension::Auto();
+    Theme::SetFill(bar, Theme::CardBackground);
+    bar->SetPadding(8, Theme::kPagePadding);
     bar->layout.SetFlexRow()
+               .SetFlexWrap(CSSLayout::FlexWrap::Wrap)
                .SetFlexGap(Theme::kInnerGap)
                .SetFlexAlignItems(CSSLayout::AlignItems::Center);
     bar->layoutItem.SetFlexShrink(0);
@@ -191,6 +216,9 @@ std::shared_ptr<UltraCanvasContainer> PasswordApp::BuildToolbar() {
     Theme::StyleInput(searchInput_);
     searchInput_->onTextChanged = [this](const std::string& text) { SetSearch(text); };
     searchInput_->layoutItem.SetFlexShrink(1);
+    CSSLayout::BoxConstraints searchLimits;
+    searchLimits.minWidth = CSSLayout::Dimension::Px(160);
+    searchInput_->boxConstraints = searchLimits;
     bar->AddChild(searchInput_);
 
     bar->AddStretchSpacer(1);
@@ -216,40 +244,46 @@ std::shared_ptr<UltraCanvasContainer> PasswordApp::BuildToolbar() {
     bar->AddChild(look);
 
     auto lock = Theme::MakeButton("upwLock", Tr("Lock"), 60);
-    lock->onClick = [this]() { Lock("Locked."); };
+    lock->onClick = [this]() { Lock(Tr("Locked.")); };
     bar->AddChild(lock);
     return bar;
 }
 
 std::shared_ptr<UltraCanvasContainer> PasswordApp::BuildVaultView() {
     auto view = CreateContainer("upwVaultView", 0, 0, 0, 0);
-    view->SetBackgroundColor(Theme::PageBackground());
+    Theme::SetFill(view, Theme::PageBackground);
     view->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
 
     view->AddChild(BuildToolbar());
 
     auto split = std::make_shared<UltraCanvasSplitPane>("upwSplit", SplitOrientation::Horizontal);
     split->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    SplitPaneStyle splitStyle;
-    splitStyle.splitterThickness = 6;
-    splitStyle.splitterHitMargin = 3;
-    splitStyle.splitterColor     = Theme::Divider();
-    split->SetSplitPaneStyle(splitStyle);
+    UltraCanvasThemeFollow::Style(split, "style", [](UltraCanvasSplitPane& s, const UltraCanvasTheme&) {
+        SplitPaneStyle splitStyle;
+        splitStyle.splitterThickness = 6;
+        splitStyle.splitterHitMargin = 3;
+        splitStyle.splitterColor     = Theme::Divider();
+        s.SetSplitPaneStyle(splitStyle);
+    });
 
     // ----- left: the group tree -----
     auto treePane = split->AddPane(1.0);
     split->SetPaneFixedSize(0, kTreeWidth);
     split->SetPaneMinSize(0, 180);
     treePane->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    treePane->SetBackgroundColor(Theme::Sidebar());
+    Theme::SetFill(treePane, Theme::Sidebar);
 
     tree_ = std::make_shared<UltraCanvasTreeView>("upwTree");
     tree_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     tree_->SetRowHeight(24);
     tree_->SetFontSize(Theme::SizeBody());
     tree_->SetSelectionMode(TreeSelectionMode::Single);
-    tree_->SetSelectionColor(Theme::RowSelected());
-    tree_->SetHoverColor(Theme::RowHover());
+    UltraCanvasThemeFollow::Style(tree_, "rows", [](UltraCanvasTreeView& t, const UltraCanvasTheme&) {
+        t.SetSelectionColor(Theme::RowSelected());
+        t.SetSelectionTextColor(Theme::TextPrimary());
+        t.SetHoverColor(Theme::RowHover());
+        t.RequestRedraw();
+    });
     tree_->SetShowFirstChildOnExpand(false);
     tree_->onNodeSelected  = [this](TreeNode* node) { OnTreeSelection(node); };
     tree_->onNodeExpanded  = [this](TreeNode* node) { if (node) expandedNodes_.insert(node->data.nodeId); };
@@ -262,11 +296,11 @@ std::shared_ptr<UltraCanvasContainer> PasswordApp::BuildVaultView() {
     cardsSide->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     cardsSide->SetPadding(Theme::kPagePadding);
 
-    paneTitle_ = Theme::MakeLine("upwPaneTitle", "", 24, Theme::SizeTitle(), Theme::TextPrimary(),
+    paneTitle_ = Theme::MakeLine("upwPaneTitle", "", 24, Theme::SizeTitle(), Theme::TextPrimary,
                                  FontWeight::Bold);
     paneTitle_->layoutItem.SetFlexShrink(0);
     cardsSide->AddChild(paneTitle_);
-    paneSummary_ = Theme::MakeLine("upwPaneSummary", "", 20, Theme::SizeBody(), Theme::TextSecondary());
+    paneSummary_ = Theme::MakeLine("upwPaneSummary", "", 20, Theme::SizeBody(), Theme::TextSecondary);
     paneSummary_->layoutItem.SetFlexShrink(0);
     cardsSide->AddChild(paneSummary_);
 
@@ -284,7 +318,7 @@ std::shared_ptr<UltraCanvasContainer> PasswordApp::BuildVaultView() {
     view->AddChild(split);
 
     // ----- status line -----
-    statusLabel_ = Theme::MakeLine("upwStatus", "", 22, Theme::SizeSmall(), Theme::TextMuted());
+    statusLabel_ = Theme::MakeLine("upwStatus", "", 22, Theme::SizeSmall(), Theme::TextMuted);
     statusLabel_->SetPadding(0, Theme::kPagePadding);
     statusLabel_->layoutItem.SetFlexShrink(0);
     view->AddChild(statusLabel_);
@@ -331,8 +365,8 @@ void PasswordApp::BeginCreateVault() {
 void PasswordApp::CreateVault(const std::string& name, const std::string& password,
                               KdfProfile profile) {
     startPage_.SetError("");
-    startPage_.SetMode(StartPage::Mode::Create, "Creating the vault - deriving the key "
-                                                "from your master password…");
+    startPage_.SetMode(StartPage::Mode::Create, Tr("Creating the vault - deriving the key "
+                                                   "from your master password…"));
     auto secret = std::make_shared<UltraCryptSecureBuffer>(AdoptPassword(password));
     RunAfterPaint([this, name, profile, secret]() {
         PasswordVault fresh;
@@ -358,12 +392,11 @@ void PasswordApp::CreateVault(const std::string& name, const std::string& passwo
 void PasswordApp::Unlock(const std::string& password) {
     const uint32_t wait = throttle_.SecondsToWait(NowSeconds());
     if (wait > 0) {
-        startPage_.SetError("Too many wrong passwords. Try again in " +
-                            Plural(wait, "second", "seconds") + ".");
+        startPage_.SetError(WaitMessage(wait));
         return;
     }
     startPage_.SetError("");
-    startPage_.SetBusy("Unlocking…");
+    startPage_.SetBusy(Tr("Unlocking…"));
     auto secret = std::make_shared<UltraCryptSecureBuffer>(AdoptPassword(password));
     RunAfterPaint([this, secret]() {
         PasswordVault opened;
@@ -435,9 +468,9 @@ void PasswordApp::RebuildTree() {
     TreeRebuildScope keepTheView(*tree_);
     rebuildingTree_ = true;
     TreeNodeData root(GroupNode(kRootGroupId),
-                      vault_.GetName().empty() ? "Vault" : vault_.GetName());
+                      vault_.GetName().empty() ? Tr("Vault") : vault_.GetName());
     root.leftIcon = TreeNodeIcon(Icon("folder-open.svg"), 16, 16);
-    root.textColor = Theme::TextPrimary();
+    root.leftIcon.drawnInTextColor = true;   // a black outline: light in the dark look
     root.showFirstChildOnExpand = false;
     tree_->SetRootNode(root);
     AddGroupNodes(kRootGroupId, GroupNode(kRootGroupId));
@@ -462,7 +495,6 @@ void PasswordApp::AddGroupNodes(const std::string& parentGroupId, const std::str
     for (const PasswordGroup* g : vault_.ChildGroups(parentGroupId)) {
         TreeNodeData data(GroupNode(g->id), g->name);
         data.leftIcon = TreeNodeIcon(Icon("folder.png"), 16, 16);
-        data.textColor = Theme::TextPrimary();
         data.showFirstChildOnExpand = false;
         tree_->AddNode(parentNodeId, data);
         AddGroupNodes(g->id, data.nodeId);
@@ -470,9 +502,10 @@ void PasswordApp::AddGroupNodes(const std::string& parentGroupId, const std::str
     for (const PasswordEntry* e : vault_.EntriesIn(parentGroupId)) {
         TreeNodeData data(EntryNode(e->id), e->title);
         data.leftIcon = TreeNodeIcon(Icon("key.svg"), 14, 14);
-        const auto& info = GetSignInMethodInfo(e->method);
-        data.textColor = Theme::TextSecondary();
-        data.tooltip = std::string(info.name) + " - " + SecurityLevelName(info.level);
+        data.leftIcon.drawnInTextColor = true;
+        const auto info = GetSignInMethodInfo(e->method);
+        data.dimmed = true;   // quieter than a group; the tree's own colour, so it follows the look
+        data.tooltip = info.name + " - " + SecurityLevelName(info.level);
         tree_->AddNode(parentNodeId, data);
     }
 }
@@ -509,7 +542,8 @@ void PasswordApp::RebuildCards() {
         const PasswordEntry* e = vault_.FindEntry(entryId);
         return e ? e->password : std::string();
     };
-    cb.copy        = [this](const std::string& text, const std::string& what) { CopyToClipboard(text, what); };
+    cb.copyUserName = [this](const std::string& text) { CopyToClipboard(text, false); };
+    cb.copyPassword = [this](const std::string& text) { CopyToClipboard(text, true); };
     cb.edit        = [this](const std::string& entryId) { EditEntry(entryId); };
     cb.remove      = [this](const std::string& entryId) { DeleteEntry(entryId); };
     cb.openWebsite = [this](const std::string& url) { OpenWebsite(url); };
@@ -528,22 +562,23 @@ void PasswordApp::RebuildCards() {
         shown = {vault_.FindEntry(selectedEntry_)};
         title = shown.front()->title;
         const std::string path = vault_.GroupPath(shown.front()->groupId);
-        summary = "In " + (path.empty() ? vault_.GetName() + " (top level)" : path) + ".";
+        summary = TrF("In {0}.", path.empty() ? TrF("{0} (top level)", vault_.GetName()) : path);
     } else {
         if (!vault_.GroupExists(selectedGroup_)) selectedGroup_ = kRootGroupId;
         shown = vault_.EntriesIn(selectedGroup_);
         title = selectedGroup_ == kRootGroupId ? vault_.GetName() : vault_.GroupPath(selectedGroup_);
         const size_t subgroups = vault_.ChildGroups(selectedGroup_).size();
-        summary = Plural(shown.size(), "password", "passwords");
-        if (subgroups > 0) summary += ", " + Plural(subgroups, "group", "groups");
+        summary = PasswordCount(shown.size());
+        if (subgroups > 0) summary += ", " + GroupCount(subgroups);
         size_t weak = 0;
         for (const PasswordEntry* e : shown)
             if (GetSignInMethodInfo(e->method).level == SecurityLevel::Weak) ++weak;
         if (weak > 0)
-            summary += "  ·  " + std::to_string(weak) + " rel" + (weak == 1 ? "ies" : "y") +
-                       " on a password alone";
+            summary += "  ·  " + TrN("{n} relies on a password alone", "{n} rely on a password alone",
+                                     static_cast<long long>(weak));
         if (selectedGroup_ == kRootGroupId)
-            summary += "  ·  " + Plural(vault_.EntryCount(), "password", "passwords") + " in the vault";
+            summary += "  ·  " + TrN("{n} password in the vault", "{n} passwords in the vault",
+                                     static_cast<long long>(vault_.EntryCount()));
     }
     paneTitle_->SetText(title);
     paneSummary_->SetText(summary);
@@ -555,7 +590,7 @@ void PasswordApp::RebuildCards() {
     if (shown.empty() && searchText_.empty()) {
         auto hint = Theme::MakeLine("upwEmptyHint",
             Tr("No passwords here yet. \"New password\" adds one to this group; "
-               "\"New group\" adds a group inside it."), 40, Theme::SizeBody(), Theme::TextMuted());
+               "\"New group\" adds a group inside it."), 40, Theme::SizeBody(), Theme::TextMuted);
         hint->SetWrap(TextWrap::WrapWord);
         cardsPane_->AddChild(hint);
     }
@@ -579,7 +614,7 @@ void PasswordApp::AddEntry() {
         expandedNodes_.insert(GroupNode(entry.groupId));
         RebuildTree();
         RebuildCards();
-        SetStatus("Added \"" + entry.title + "\".");
+        SetStatus(TrF("Added \"{0}\".", entry.title));
     });
 }
 
@@ -594,7 +629,7 @@ void PasswordApp::EditEntry(const std::string& entryId) {
         expandedNodes_.insert(GroupNode(entry.groupId));
         RebuildTree();
         RebuildCards();
-        SetStatus("Saved \"" + entry.title + "\".");
+        SetStatus(TrF("Saved \"{0}\".", entry.title));
     });
     copy.Wipe();
 }
@@ -603,25 +638,26 @@ void PasswordApp::DeleteEntry(const std::string& entryId) {
     const PasswordEntry* e = vault_.FindEntry(entryId);
     if (!e) return;
     const std::string title = e->title;
-    UltraCanvasAlert::Confirm("Delete \"" + title + "\"? This cannot be undone.",
-                              "Delete password",
+    UltraCanvasAlert::Confirm(TrF("Delete \"{0}\"? This cannot be undone.", title),
+                              Tr("Delete password"),
                               [this, entryId, title](bool yes) {
         if (!yes || !vault_.RemoveEntry(entryId)) return;
         if (!SaveVault()) return;
         if (selectedEntry_ == entryId) selectedEntry_.clear();
         RebuildTree();
         RebuildCards();
-        SetStatus("Deleted \"" + title + "\".");
+        SetStatus(TrF("Deleted \"{0}\".", title));
     }, window_.get());
 }
 
 void PasswordApp::AddGroup() {
     if (!unlocked_) return;
     const std::string parent = selectedGroup_;
-    const std::string where = parent == kRootGroupId ? "at the top level"
-                                                     : "inside \"" + vault_.GroupPath(parent) + "\"";
+    const std::string question = parent == kRootGroupId
+        ? Tr("Name of the new group, at the top level:")
+        : TrF("Name of the new group, inside \"{0}\":", vault_.GroupPath(parent));
     UltraCanvasDialogManager::ShowInputDialog(
-        "Name of the new group, " + where + ":", Tr("New group"), "", InputType::Text,
+        question, Tr("New group"), "", InputType::Text,
         [this, parent](DialogResult result, const std::string& name) {
             if (result != DialogResult::OK || name.empty()) return;
             const std::string id = vault_.AddGroup(name, parent);
@@ -632,7 +668,7 @@ void PasswordApp::AddGroup() {
             selectedEntry_.clear();
             RebuildTree();
             RebuildCards();
-            SetStatus("Group \"" + name + "\" added.");
+            SetStatus(TrF("Group \"{0}\" added.", name));
         },
         window_.get());
 }
@@ -644,8 +680,8 @@ void PasswordApp::RenameGroup() {
     const std::string current = isVault ? vault_.GetName()
                                         : (vault_.FindGroup(id) ? vault_.FindGroup(id)->name : "");
     UltraCanvasDialogManager::ShowInputDialog(
-        isVault ? "New name for the vault:" : "New name for the group:",
-        isVault ? "Rename vault" : "Rename group", current, InputType::Text,
+        isVault ? Tr("New name for the vault:") : Tr("New name for the group:"),
+        isVault ? Tr("Rename vault") : Tr("Rename group"), current, InputType::Text,
         [this, id, isVault](DialogResult result, const std::string& name) {
             if (result != DialogResult::OK || name.empty()) return;
             if (isVault) vault_.SetName(name);
@@ -674,21 +710,21 @@ void PasswordApp::DeleteGroup() {
         entries += vault_.EntriesIn(current).size();
         for (const PasswordGroup* c : vault_.ChildGroups(current)) { ++groups; stack.push_back(c->id); }
     }
-    std::string message = Tr("Delete the group \"") + g->name + "\"";
-    if (entries + groups > 0)
-        message += " with " + Plural(entries, "password", "passwords") +
-                   (groups ? " and " + Plural(groups, "sub-group", "sub-groups") : "") + " in it";
-    message += "? This cannot be undone.";
+    std::string inside = entries > 0 ? PasswordCount(entries) : std::string();
+    if (groups > 0) inside += (inside.empty() ? "" : ", ") + GroupCount(groups);
+    const std::string message = inside.empty()
+        ? TrF("Delete the group \"{0}\"? This cannot be undone.", g->name)
+        : TrF("Delete the group \"{0}\" and everything in it ({1})? This cannot be undone.", g->name, inside);
     const std::string name = g->name;
     const std::string parent = g->parentId;
-    UltraCanvasAlert::Confirm(message, "Delete group", [this, id, name, parent](bool yes) {
+    UltraCanvasAlert::Confirm(message, Tr("Delete group"), [this, id, name, parent](bool yes) {
         if (!yes || !vault_.RemoveGroup(id)) return;
         if (!SaveVault()) return;
         selectedGroup_ = parent;
         selectedEntry_.clear();
         RebuildTree();
         RebuildCards();
-        SetStatus("Group \"" + name + "\" deleted.");
+        SetStatus(TrF("Group \"{0}\" deleted.", name));
     }, window_.get());
 }
 
@@ -710,15 +746,15 @@ void PasswordApp::ExportCopy() {
     FileDialogOptions opts;
     opts.SetInitialDirectory(HomeDirectory());
     opts.SetTitle(Tr("Export the vault"))
-        .SetDefaultFileName(vault_.GetName() + " export." + kVaultExtension)
+        .SetDefaultFileName(TrF("{0} export", vault_.GetName()) + "." + kVaultExtension)
         .AddFilter(Tr("UltraPassword vault"), kVaultExtension)
         .SetRegisterAsRecent(false)
         .SetParentWindow(window_.get());
     UltraCanvasFileLoader::SaveFileDialog(opts, [this](DialogResult result, const std::string& path) {
         if (result != DialogResult::OK || path.empty() || !unlocked_) return;
         VaultResult r = file_.ExportCopy(path, vault_);
-        if (!r) { Alert("Export failed.\n" + r.message); return; }
-        SetStatus("Exported to " + path + " - it opens with your master password.");
+        if (!r) { Alert(Because(Tr("Export failed."), r.message)); return; }
+        SetStatus(TrF("Exported to {0} - it opens with your master password.", path));
     });
 }
 
@@ -748,7 +784,7 @@ void PasswordApp::ExportWithPassword() {
                     FileDialogOptions opts;
                     opts.SetInitialDirectory(HomeDirectory());
     opts.SetTitle(Tr("Export the vault"))
-                        .SetDefaultFileName(vault_.GetName() + " shared." + kVaultExtension)
+                        .SetDefaultFileName(TrF("{0} shared", vault_.GetName()) + "." + kVaultExtension)
                         .AddFilter(Tr("UltraPassword vault"), kVaultExtension)
                         .SetRegisterAsRecent(false)
                         .SetParentWindow(window_.get());
@@ -765,8 +801,8 @@ void PasswordApp::ExportWithPassword() {
                             RunAfterPaint([this, secret, path, cost]() {
                                 VaultResult r = VaultFile::ExportWithPassword(path, *secret, vault_, cost);
                                 secret->Clear();
-                                if (!r) { Alert("Export failed.\n" + r.message); return; }
-                                SetStatus("Exported to " + path + " under its own password.");
+                                if (!r) { Alert(Because(Tr("Export failed."), r.message)); return; }
+                                SetStatus(TrF("Exported to {0} under its own password.", path));
                             });
                         });
                 },
@@ -780,13 +816,13 @@ void PasswordApp::ExportCsv() {
         Tr("A CSV file is NOT encrypted. Every password in it can be read by anyone and "
            "any program that gets the file. Use it only to import into another password "
            "manager, and delete it afterwards.") + "\n\n" + Tr("Export as plain CSV anyway?"),
-        "Unencrypted export",
+        Tr("Export as plain CSV"),
         [this](bool yes) {
             if (!yes) return;
             FileDialogOptions opts;
             opts.SetInitialDirectory(HomeDirectory());
     opts.SetTitle(Tr("Export as plain CSV"))
-                .SetDefaultFileName(vault_.GetName() + " passwords.csv")
+                .SetDefaultFileName(TrF("{0} export", vault_.GetName()) + ".csv")
                 .AddFilter(Tr("CSV file"), "csv")
                 .SetRegisterAsRecent(false)
                 .SetParentWindow(window_.get());
@@ -794,7 +830,7 @@ void PasswordApp::ExportCsv() {
                 if (result != DialogResult::OK || path.empty() || !unlocked_) return;
                 std::string error;
                 if (!WriteCsvFile(path, vault_, error)) { Alert(error); return; }
-                SetStatus("Plain CSV written to " + path + " - delete it when you are done.");
+                SetStatus(TrF("Plain CSV written to {0} - delete it when you are done.", path));
             });
         },
         window_.get());
@@ -821,18 +857,18 @@ void PasswordApp::Import() {
 
 void PasswordApp::ImportVaultFile(const std::string& path) {
     UltraCanvasDialogManager::ShowInputDialog(
-        "Password of \"" + FileNameOf(path) + "\":", Tr("Import vault"), "", InputType::Password,
+        TrF("Password of \"{0}\":", FileNameOf(path)), Tr("Import vault"), "", InputType::Password,
         [this, path](DialogResult result, const std::string& typed) {
             if (result != DialogResult::OK || typed.empty()) return;
             auto secret = std::make_shared<UltraCryptSecureBuffer>(AdoptPassword(typed));
-            SetStatus("Opening " + FileNameOf(path) + "…");
+            SetStatus(TrF("Opening {0}…", FileNameOf(path)));
             RunAfterPaint([this, path, secret]() {
                 PasswordVault other;
                 VaultResult r = VaultFile::ReadFile(path, *secret, other);
                 secret->Clear();
-                if (!r) { Alert("Import failed.\n" + r.message); SetStatus(""); return; }
-                const std::string name = "Imported - " + (other.GetName().empty() ? StemOf(path)
-                                                                                   : other.GetName());
+                if (!r) { Alert(Because(Tr("Import failed."), r.message)); SetStatus(""); return; }
+                const std::string name = TrF("Imported - {0}", other.GetName().empty() ? StemOf(path)
+                                                                                      : other.GetName());
                 const std::string group = vault_.ImportFrom(other, name);
                 if (group.empty() || !SaveVault()) return;
                 selectedGroup_ = group;
@@ -840,21 +876,20 @@ void PasswordApp::ImportVaultFile(const std::string& path) {
                 expandedNodes_.insert(GroupNode(group));
                 RebuildTree();
                 RebuildCards();
-                SetStatus("Imported " + Plural(other.EntryCount(), "password", "passwords") +
-                          " into \"" + name + "\".");
+                SetStatus(ImportedMessage(other.EntryCount(), name));
             });
         },
         window_.get());
 }
 
 void PasswordApp::ImportCsvFile(const std::string& path) {
-    const std::string name = "Imported - " + StemOf(path);
+    const std::string name = TrF("Imported - {0}", StemOf(path));
     const std::string group = vault_.AddGroup(name, kRootGroupId);
     std::string error;
     const int added = ReadCsvFile(path, vault_, group, error);
     if (added < 0) {
         vault_.RemoveGroup(group);
-        Alert("Import failed.\n" + error);
+        Alert(Because(Tr("Import failed."), error));
         return;
     }
     if (!SaveVault()) return;
@@ -863,15 +898,14 @@ void PasswordApp::ImportCsvFile(const std::string& path) {
     expandedNodes_.insert(GroupNode(group));
     RebuildTree();
     RebuildCards();
-    SetStatus("Imported " + Plural(static_cast<size_t>(added), "password", "passwords") +
-              " into \"" + name + "\". Consider deleting the CSV file now.");
+    SetStatus(ImportedMessage(static_cast<size_t>(added), name) + " " +
+              Tr("Consider deleting the CSV file now."));
 }
 
 void PasswordApp::ChangeMasterPassword() {
     if (!unlocked_) return;
     UltraCanvasDialogManager::ShowInputDialog(
-        "New master password (at least " + std::to_string(kMinMasterPasswordLength) +
-            " characters):",
+        TrF("New master password (at least {0} characters):", std::to_string(kMinMasterPasswordLength)),
         Tr("Change master password"), "", InputType::Password,
         [this](DialogResult result, const std::string& first) {
             if (result != DialogResult::OK) return;
@@ -907,12 +941,11 @@ void PasswordApp::ChangeMasterPassword() {
         window_.get());
 }
 
-void PasswordApp::CopyToClipboard(const std::string& text, const std::string& what) {
+void PasswordApp::CopyToClipboard(const std::string& text, bool isPassword) {
     if (text.empty()) return;
     // A password goes out marked secret, so no clipboard history keeps it -
     // the desktop's included. The 30-second clear only empties the clipboard;
     // a history that had recorded it would keep it.
-    const bool isPassword = what == "Password";
     if (!SetClipboardText(text, isPassword ? ClipboardHint::Secret : ClipboardHint::Normal)) {
         SetStatus(Tr("The clipboard is not available."), true);
         return;
@@ -924,7 +957,7 @@ void PasswordApp::CopyToClipboard(const std::string& text, const std::string& wh
         SetStatus(TrN("Password copied. The clipboard is cleared in {n} second.",
                       "Password copied. The clipboard is cleared in {n} seconds.", kClipboardSeconds));
     } else {
-        SetStatus(what + " copied.");
+        SetStatus(Tr("User name copied."));
     }
 }
 
@@ -945,8 +978,7 @@ void PasswordApp::Tick() {
         // Keep the lock screen's countdown honest after repeated failures.
         const uint32_t wait = throttle_.SecondsToWait(now);
         if (wait > 0) {
-            startPage_.SetError("Too many wrong passwords. Try again in " +
-                                Plural(wait, "second", "seconds") + ".");
+            startPage_.SetError(WaitMessage(wait));
             showingWait_ = true;
         } else if (showingWait_) {
             startPage_.SetError("");
@@ -955,13 +987,13 @@ void PasswordApp::Tick() {
         return;
     }
     if (lockPending_ && UltraCanvasDialogManager::GetActiveDialogCount() == 0) {
-        Lock("Locked because the window was minimised.");
+        Lock(Tr("Locked because the window was minimised."));
         return;
     }
     // A dialog that is open is not idleness: do not lock under a half-filled form.
     if (UltraCanvasDialogManager::GetActiveDialogCount() > 0) return;
     if (now - lastActivity_ >= kAutoLockSeconds)
-        Lock("Locked after 5 minutes without input.");
+        Lock(Tr("Locked after 5 minutes without input."));
 }
 
 void PasswordApp::NoteActivity() {
@@ -983,7 +1015,7 @@ void PasswordApp::ClearClipboardIfOurs() {
 void PasswordApp::SetStatus(const std::string& text, bool isError) {
     if (!statusLabel_) return;
     statusLabel_->SetText(text);
-    statusLabel_->SetTextColor(isError ? Theme::Danger() : Theme::TextMuted());
+    Theme::SetInk(statusLabel_, isError ? Theme::Danger : Theme::TextMuted);
 }
 
 void PasswordApp::Alert(const std::string& message, bool isError) {

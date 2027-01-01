@@ -19,6 +19,7 @@
 // minimising all wipe the decrypted vault and the derived key from memory and
 // return to the start page in unlock mode. A password copied to the
 // clipboard is cleared from it 30 seconds later, if it is still there.
+// Version: 0.2.0 - CopyToClipboard is told whether it copies a password, not a name to compare
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -91,7 +92,7 @@ private:
     void ImportVaultFile(const std::string& path);
     void ImportCsvFile(const std::string& path);
     void ChangeMasterPassword();
-    void CopyToClipboard(const std::string& text, const std::string& what);
+    void CopyToClipboard(const std::string& text, bool isPassword);
     void OpenWebsite(const std::string& url);
 
     // ----- housekeeping -----

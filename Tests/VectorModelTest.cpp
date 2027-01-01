@@ -8,6 +8,7 @@
 //
 // Usage: VectorModelTest
 // Exit code is the number of failed checks.
+// Version: 1.7.0 - and as tall as its font's line (TestMeasuredHeight)
 // Version: 1.6.0 - a text's box is as wide as the text is drawn (TestMeasuredText)
 // Version: 1.5.0 - Xara's stock arrowheads at Xara's own size (a third of what was tested);
 //                 VectorMould::AffineAt, the straight map nearest a mould; Xara's diamond fill
@@ -185,10 +186,15 @@ void TestTextBounds() {
     SetTextRunMeasurer(measurer);
 }
 
-// The columns the drawing's ink covers when it is drawn `scale` pixels to the
-// unit: the first and one past the last, in the drawing's units. The ViewBox
-// starts at 0, 0.
-struct Ink { double left = 0, right = 0; bool any = false; double Centre() const { return (left + right) / 2; } };
+// The columns and rows the drawing's ink covers when it is drawn `scale`
+// pixels to the unit: the first and one past the last, in the drawing's units.
+// The ViewBox starts at 0, 0.
+struct Ink {
+    double left = 0, right = 0, top = 0, bottom = 0;
+    bool any = false;
+    double Centre() const { return (left + right) / 2; }
+    double Middle() const { return (top + bottom) / 2; }
+};
 Ink InkColumns(const VectorDocument& doc, double scale) {
     const int w = static_cast<int>(std::lround(doc.ViewBox.width * scale));
     const int h = static_cast<int>(std::lround(doc.ViewBox.height * scale));
@@ -207,9 +213,10 @@ Ink InkColumns(const VectorDocument& doc, double scale) {
     for (int x = 0; x < w; ++x)
         for (int y = 0; y < h; ++y) {
             if (((pixmap.GetPixel(x, y) >> 24) & 0xFF) < 40) continue;
-            if (!ink.any) { ink.left = x / scale; ink.any = true; }
+            if (!ink.any) { ink.left = x / scale; ink.top = y / scale; ink.any = true; }
             ink.right = (x + 1) / scale;
-            break;
+            ink.top = std::min(ink.top, y / scale);
+            ink.bottom = std::max(ink.bottom, (y + 1) / scale);
         }
     return ink;
 }
@@ -379,6 +386,121 @@ void TestMeasuredText() {
     }
 }
 
+// The box of a text is as tall as the line of its font, whatever the word, the
+// capitals in its middle: a word put with the middle of its box on a point
+// stands around it, words side by side keep one baseline, and no letter reaches
+// out of the box. The box was 1.2 of the size, 1.0 above the baseline, so a
+// word centred by it stood too low.
+void TestMeasuredHeight() {
+    auto of = [](const std::string& words, const char* family, float size, double x = 20, double y = 120) {
+        auto t = MakeText(words, x, y, size);
+        t->BaseStyle.FontFamily = t->Spans[0].Style.FontFamily = family;
+        return t;
+    };
+    const char* families[] = {"Sans", "Serif", "Monospace"};
+
+    for (const char* family : families) {
+        // Capitals and figures centred by the box, as a script's centerY and
+        // the Align panel do it: exactly, but for the pixels' rows and the
+        // round figures' (3.5 to 8 of 100 before, by the font).
+        for (const char* words : {"EMMA", "2027"}) {
+            auto t = of(words, family, 100);
+            const Rect2Dd box = t->GetBoundingBox();
+            t->Position.y += 100 - (box.y + box.height / 2);
+            const Ink ink = InkColumns(DocumentWith(t, 500, 200), 2);
+            Check(ink.any && std::fabs(ink.Middle() - 100) <= 1.5, std::string(words) + " in " + family + " centred by its box stands around the point: " +
+                  std::to_string(ink.Middle()));
+        }
+        // One line for every word.
+        const Rect2Dd emma = of("Emma", family, 40)->GetBoundingBox();
+        bool same = true;
+        for (const char* words : {"anna", "Jonny", ".", " "}) {
+            const Rect2Dd other = of(words, family, 40)->GetBoundingBox();
+            same = same && Near(other.y, emma.y, 1e-6) && Near(other.height, emma.height, 1e-6);
+        }
+        Check(same, std::string("every word in ") + family + " has the same line: " + std::to_string(emma.y) + ", " + std::to_string(emma.height));
+        // The letters are in the box, at any size, two accents on a capital
+        // and a letter from another font too.
+        for (const char* words : {"\xC3\x89g\xC3\xA7", "\xE1\xBA\xA4g", "\xE6\x97\xA5\xE6\x9C\xAC", "Qj|_"})
+            for (float size : {7.5f, 40.0f, 100.0f}) {
+                auto t = of(words, family, size);
+                const Rect2Dd box = t->GetBoundingBox();
+                // Within three rows of pixels: a font's hints put its edges on
+                // whole ones, and a row half covered counts.
+                const Ink ink = InkColumns(DocumentWith(t, 500, 200), 4);
+                Check(ink.any && box.y <= ink.top + 0.76 && box.y + box.height >= ink.bottom - 0.76, std::string(words) + " in " + family + " at " +
+                      std::to_string(size) + " is in its box: " + std::to_string(box.y) + " to " + std::to_string(box.y + box.height) + ", ink " +
+                      std::to_string(ink.top) + " to " + std::to_string(ink.bottom));
+            }
+    }
+
+    // As much room above the capitals as the font's letters have below the
+    // baseline, at every size.
+    {
+        const auto ctx = CreateRenderContext(Size2Di(4, 4), nullptr);
+        bool same = true;
+        for (float size : {0.5f, 3.3f, 12.0f, 37.7f, 250.0f}) {
+            const auto t = of("Line", "Sans", size);
+            FontStyle font = t->Spans[0].Style.ToFontStyle();
+            font.fontSize *= 72.0f / 96.0f;
+            const auto layout = ctx->CreateDocumentTextLayout("Line");
+            layout->SetFontStyle(font);
+            const Rect2Dd box = t->GetBoundingBox();
+            const double below = layout->GetLayoutHeight() - layout->GetBaseline();
+            t->Spans[0].Text = "H";
+            const Rect2Dd letter = t->GetBoundingBox();
+            layout->SetText("H");
+            const double capital = layout->GetBaseline() - layout->GetLayoutExtents().ink.y;
+            same = same && Near(box.y, letter.y, 1e-6 * size) && Near(box.y + box.height - 120, below, 0.01 * size) &&
+                   Near(120 - box.y, capital + below, 0.02 * size + 1.0 / 16);
+        }
+        Check(same, "as much above the capitals as below the baseline, at five sizes");
+    }
+
+    // Several lines: from the first one's top to the last one's foot, an empty
+    // line counted; a larger word makes its line taller.
+    {
+        const Rect2Dd one = of("Emma", "Sans", 40)->GetBoundingBox();
+        auto three = of("Emma", "Sans", 40);
+        for (int line = 1; line < 3; ++line) {
+            TextSpanData next = three->Spans[0];
+            next.Text = line == 1 ? "Jonas" : "";
+            next.Position = Point2Dd(20, 120 + line * 50);
+            three->Spans.push_back(next);
+        }
+        const Rect2Dd box = three->GetBoundingBox();
+        Check(Near(box.y, one.y, 1e-6) && Near(box.height, one.height + 100, 1e-6), "three lines, the last one empty: " + std::to_string(box.height));
+        auto mixed = of("small ", "Sans", 20);
+        TextSpanData large = mixed->Spans[0];
+        large.Text = "LARGE";
+        large.Style.FontSize = 40;
+        mixed->Spans.push_back(large);
+        Check(NearRect(mixed->GetBoundingBox(), 20, one.y, mixed->GetBoundingBox().width, one.height, 1e-4), "a line is as tall as its largest word's");
+        auto empty = of("", "Sans", 40);
+        const Rect2Dd none = empty->GetBoundingBox();
+        empty->Spans.clear();
+        const Rect2Dd spanless = empty->GetBoundingBox();
+        Check(NearRect(none, 20, one.y, 0, one.height, 1e-6) && NearRect(spanless, 20, one.y, 0, one.height, 1e-6), "a text with no words has the height of its line");
+    }
+
+    // A letter past the line is in the box, so a view it reaches into draws
+    // it: the accents of this capital stand above the font's own line.
+    {
+        auto t = of("\xE1\xBA\xA4", "Sans", 100, 20, 200);
+        const Rect2Dd box = t->GetBoundingBox();
+        VectorDocument doc = DocumentWith(t, 200, 300);
+        VectorRenderer renderer;
+        VectorRenderOptions options = renderer.GetOptions();
+        options.EnableCulling = options.ClipToViewport = true;
+        const Ink ink = InkColumns(doc, 2);
+        options.ViewportBounds = Rect2Dd(0, 0, 200, ink.top + 2);
+        renderer.SetOptions(options);
+        const auto ctx = CreateRenderContext(Size2Di(200, 300), nullptr);
+        renderer.RenderDocument(ctx.get(), doc);
+        Check(ink.any && box.y <= ink.top + 0.5 && renderer.GetStats().ElementsCulled == 0, "a view that only the accents reach into draws the letter");
+    }
+}
+
 // A word of a text in its own colour (VectorTextStyle::FillColor): the
 // renderer paints that span in it, the rest in the text's fill; the outline
 // view paints every span alike.
@@ -470,6 +592,7 @@ int main() {
     TestPathBounds();
     TestTextBounds();
     TestMeasuredText();
+    TestMeasuredHeight();
     TestDisplayQuality();
     TestSpanColours();
     // ===== Matrix3x3 =====

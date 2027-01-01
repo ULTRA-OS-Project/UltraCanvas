@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/ui/DbAdminConnectionDialog.cpp
+// Version: 0.7.1 - a checkbox whose text is longer than the line takes a second one
 // Version: 0.7.0 - DuckDB files: their library, and whether SQL reaches other files
 // Version: 0.6.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.5.0 - Microsoft SQL Server and MongoDB servers, each with its default port
@@ -587,6 +588,10 @@ void ShowConnectionDialog(UltraCanvasWindowBase* parent, const ConnectionSpec* e
         Tr("As phpMyAdmin does. A deletion, and any change on a production connection, still asks first."));
     AddFormWideRow(grid, autoCommit);
     form->autoCommit = autoCommit.get();
+    for (const auto& box : {readOnly, production, autoCommit}) {
+        box->SetLabelWrap(true);
+        GrowWithText(box, 24);
+    }
 
     dialog->AddChild(grid);
 

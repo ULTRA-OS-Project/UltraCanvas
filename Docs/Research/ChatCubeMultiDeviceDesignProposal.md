@@ -856,6 +856,7 @@ with no pull request open, and one pull request when the phase is complete
 | 3d | At linking: *Copy my chats to this device?* - everything, the last 30 days, or nothing; its progress; and saying when no device is there to give it | done |
 | 3e | Files on demand: a file of an older message is fetched from another of the owner's devices when it is opened | done |
 | 3f | Catching up after a long absence | done |
+| 3g | The history from before a device was linked is the owner's to give: later than at linking, the device that has it asks first | done |
 
 Step 3a, as built:
 
@@ -1011,6 +1012,63 @@ Step 3f, as built:
 - Nothing is said while it goes; when no other device is there to ask, the
   same line as for the history says so.
 - A device that was away for less asks nobody: what it missed waited for it.
+
+Step 3g, as built:
+
+- **Why.** Until this step any of the owner's devices gave the whole
+  history to any other that asked. A linked device that came into the
+  wrong hands, and was not yet logged out, could so fetch years of chats
+  that were never sent to it.
+- **What was written since a device was linked is its own**: it was sent
+  to it, too. It is given that whenever it asks - which is all a device
+  catching up needs (3f; it asks for nothing of before its own linking) -
+  and is shown the chats of that, not which others there were before.
+- **What was written before is given unasked in one case**: by the main
+  device, to a device it linked itself within the last quarter of an hour
+  (`historyAllowMs`). The owner stood at both and compared the number
+  (§5), and the main device's own clock made the entry's time. That is
+  kept as the owner's word: how far back the device may be given
+  (`history-grant/<device>` in the record).
+- **Otherwise the device that has the chats asks its owner first**: later
+  than that; on a linked device, which did not do the linking; and for a
+  device that did not come by being linked at all - one that became the
+  main device by recovery (§11.1) is given nothing of before unasked,
+  however new it is. The rule is one function, `HistoryGivingFor`
+  (`DirectHistory.h`).
+- **On the wire** a request says how far back its round reaches (`since`,
+  now of the list of chats too), its word for what it began (`ask`) and
+  that it understands a "not now" (`waits`). The answer to one that is not
+  given is `{"type": "history-wait", "why": "approval"}`; the owner's
+  answer follows as `"allowed"` or `"refused"`, at once when the link
+  stands. A ChatCube from before this step says none of the three: it is
+  told nothing, which it takes for a lost answer, and asks again - so it
+  is given the history as soon as the owner allowed it, and a no holds for
+  an hour.
+- **The device that asks turns to the main device first**, where there is
+  a way to it - also when it has a link with another device already and
+  none with that one: the main device may give unasked what another would
+  ask the owner about, and a question that needs no answer is not put. It
+  waits for that link once, for as long as it takes to open or to fail.
+- **The device that asked** says that it waits (`awaitsApproval`, and on
+  which device), asks that device again every quarter of a minute, and
+  meanwhile tries the owner's other devices - the main one may give it
+  unasked, and one the owner allowed it on does. A no ends what it began
+  (`refused`); asked for again by the owner, it asks under a new word, and
+  the owner is asked again.
+- **The owner's word is forgotten** when the device is logged out (§11.2)
+  or leaves the list: let back in, it asks anew. A question nobody asks
+  any more - the device was given the chats by another, or is gone - goes
+  by itself.
+- **Not asked about**: a file of a message the device already has (3e).
+  It names the file by an id it can only know from the message.
+- **What it does not close**: "written since it was linked" is told by a
+  message's place (3a), which follows the time its sender's clock gave it.
+  Where somebody's clock in a chat runs ahead, the messages of that chat
+  written in the hours before a linking can count as written after it.
+- **In the application**: the question on the device that has the chats
+  (*Let "Laptop" copy your earlier chats?* - Enter says no), also in
+  *Settings > Networks > Devices* beside the device that asks; on the
+  device that asked, the line that it waits, or that it was not allowed.
 
 **Tests**, as 1634 set the bar: a `DirectDeviceTests` suite beside
 `DirectSessionTests` - two and three devices of one ID against a contact
