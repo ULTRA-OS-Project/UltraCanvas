@@ -659,6 +659,10 @@ def admin_comment(request, item_id: int):
             raise Refused(409, "answered_meanwhile", f"{newer.author_name} wrote here meanwhile: read it first")
     entry = services.add_entry(found, kind=Entry.NOTE if internal else Entry.COMMENT, author_name=who["name"], staff=True, body=said.strip(),
                                operator=who["id"])
+    # Somebody who was answered does not read "New" on their question; the
+    # answer says enough, a line about the status beside it is not written.
+    if status is None and found.kind == SUPPORT and not internal and found.status == "new":
+        services.update_item(found, status="in_progress")
     if status is not None and status != found.status:
         services.set_status(found, who, status)
     if found.kind == SUPPORT:

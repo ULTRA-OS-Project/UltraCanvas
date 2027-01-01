@@ -31,6 +31,7 @@ std::string TrustText(const std::string& trust);     // who is talking, and what
 std::string AboutKindText(const std::string& kind);  // what a question is about: "A purchase"
 // The portal's own words (`name`) for a state there is no text for here.
 std::string OrderStatusText(const std::string& status, const std::string& name = {});
+std::string PaymentText(const std::string& kind, const std::string& name = {});   // "Refund"
 std::string ReportStateText(const std::string& state, const std::string& name = {});
 std::string ReportAboutText(const std::string& kind, const std::string& name = {});   // "App", "Review"
 std::string HistoryText(const HistoryLine& line);    // "order.refund  ·  amount: 5.00"

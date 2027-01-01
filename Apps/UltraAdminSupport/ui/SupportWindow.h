@@ -141,6 +141,7 @@ private:
     // (SupportReports.cpp)
     void LoadReport(int64_t id);
     void ShowReport(const Report& report);
+    void StopShared();
     void DecideReport(const Report& report, bool resolve);
     void ChangeReported(const Report& report, const std::string& title, const std::string& intro, const std::string& button, bool needsReason,
                         std::function<Result<Done>(const Portal&, const std::string& reason)> change);

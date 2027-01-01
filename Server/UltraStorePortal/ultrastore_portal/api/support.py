@@ -183,7 +183,7 @@ def person_factor(request, pk: int):
 def factors(request):
     user = _who(request, "people")
     rows = [*factor_removal.to_confirm(), *factor_removal.running()]
-    return {"factors": [{**support.removal_object(row), "email": row.user.email, "yours": row.started_by_id == user.pk} for row in rows]}
+    return {"factors": [support.removal_object(row, user) for row in rows]}
 
 
 def factor_confirm(request, pk: int):
@@ -191,7 +191,7 @@ def factor_confirm(request, pk: int):
     wrong = _again(request, user, body_of(request), needed=True)
     if wrong is not None:
         return wrong
-    return support.removal_object(_do(factor_removal.confirm, pk, user))
+    return support.removal_object(_do(factor_removal.confirm, pk, user), user)
 
 
 def factor_stop(request, pk: int):
@@ -320,7 +320,7 @@ def _report(row: Report, user) -> dict:
     app = App.objects.select_related("publisher").filter(app_id=row.target).first()
     review = reviews.named(row.target) if row.target_kind == "review" else None
     publisher = Publisher.objects.filter(slug=row.target).first() if row.target_kind == "merchant" else None
-    return {**support.report_row(row), "text": row.text, "reporter": row.reporter, "findings": row.findings, "outcome": row.outcome,
+    return {**support.report_rows([row])[0], "text": row.text, "reporter": row.reporter, "findings": row.findings, "outcome": row.outcome,
             "handled_by": row.handled_by.display_name if row.handled_by else "", "handled_at": iso(row.handled_at),
             "app": _app(app, user) if app is not None else None, "review": _review(review, user) if review is not None else None,
             "publisher": {"slug": publisher.slug, "name": publisher.name, "state": publisher.state} if publisher is not None else None,
@@ -339,7 +339,7 @@ def reports(request):
     state, (offset, limit) = request.GET.get("state", ""), page(request)
     found = Report.objects.filter(state=state) if state in dict(Report.STATES) else Report.objects.all()
     found = found.order_by("created", "pk") if state == Report.OPEN else found.order_by("-created", "-pk")   # what waits: the longest first
-    return {"reports": [support.report_row(row) for row in found[offset:offset + limit]], "total": found.count()}
+    return {"reports": support.report_rows(found[offset:offset + limit]), "total": found.count()}
 
 
 def report(request, pk: int):

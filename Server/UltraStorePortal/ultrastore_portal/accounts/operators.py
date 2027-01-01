@@ -122,6 +122,8 @@ def again(user: User, code: str, address: str, *, needed: bool = False) -> None:
     if shield.tries("operator-code", str(user.pk), address, 10, shield.QUARTER):
         raise Refused(429, "too_many", "Too many attempts. Wait fifteen minutes and try again")
     if not two_factor.check(user, code):
+        if code.strip():
+            raise Refused(401, "two_factor_required", "That code is not good. Each is good once: wait for the next one your authenticator app shows, or take another recovery code")
         raise Refused(401, "two_factor_required", "This cannot be undone: the six-digit code your authenticator app shows now, or a recovery code. A code is good once - after a sign-in wait for the next one")
 
 

@@ -118,6 +118,7 @@ void AnswerBox::Build(UltraCanvasContainer& pane, const Item& item, const std::s
 
     text_ = std::make_shared<UltraCanvasTextArea>("cvAnswer", 0, 0, 0, 96);
     text_->SetWordWrap(true);
+    text_->SetBorders(1, Ui::Roles().line, 4);
     text_->SetShowLineNumbers(false);
     text_->SetHighlightSyntax(false);
     text_->SetPlaceholder(item.isPrivate ? Tr("Answer the sender") : Tr("Answer - the sender is told, and the board shows it"));

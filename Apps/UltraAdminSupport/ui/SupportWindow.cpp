@@ -67,7 +67,7 @@ bool SupportWindow::Create() {
 
     window->AddChild(BuildTopBar());
     notice_ = Ui::MakeWrapped("suNotice", "", Ui::SizeBody());
-    notice_->SetVisible(false);
+    SetNotice("");
     window->AddChild(notice_);
 
     auto body = CreateContainer("suBody", 0, 0, 0, 0);
@@ -163,6 +163,7 @@ Container SupportWindow::BuildSidebar() {
 void SupportWindow::AddNav(const Container& side, View view, const std::string& text) {
     auto button = CreateButton("suNav" + std::to_string(static_cast<int>(view)), 0, 0, 0, Ui::kControlHeight + 4, text);
     button->layoutItem.SetFlexShrink(0);
+    button->SetTextAlign(TextAlignment::Left);
     button->SetFollowTheme(true);
     button->SetThemeVariant(view == view_ ? ButtonVariant::Selected : ButtonVariant::Ghost);
     button->onClick = [this, view]() { app_.PostToUIThread([this, view]() { ShowView(view); }); };
@@ -174,8 +175,8 @@ void SupportWindow::AddNav(const Container& side, View view, const std::string& 
 // Showing
 // ===========================================================================
 void SupportWindow::SetNotice(const std::string& text) {
-    notice_->SetText(text);
-    notice_->SetVisible(!text.empty());
+    // The line keeps its place when it says nothing: what is clicked next does not move.
+    notice_->SetText(text.empty() ? "\xC2\xA0" : text);
 }
 
 void SupportWindow::UpdateAccount() {
@@ -220,6 +221,7 @@ void SupportWindow::UpdateNav() {
     if (me_.Opens("orders")) AddNav(side_, View::Orders, counted(Tr("Orders"), "refunds"));
     side_->AddStretchSpacer(1);
     auto portal = CreateButton("suPortal", 0, 0, 0, Ui::kControlHeight + 4, Tr("Operator pages..."));
+    portal->SetTextAlign(TextAlignment::Left);
     portal->layoutItem.SetFlexShrink(0);
     portal->SetFollowTheme(true);
     portal->SetThemeVariant(ButtonVariant::Ghost);

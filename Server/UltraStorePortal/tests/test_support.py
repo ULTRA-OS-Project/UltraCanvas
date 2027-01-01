@@ -209,7 +209,7 @@ class FactorTests(Support):
 
     def test_two_operators_and_72_hours(self):
         page = self.good(self.ask())
-        self.assertEqual((page["factor_removal"]["waits_for"], page["factor_removal"]["asked_by"]), ("operator", "Sam"))
+        self.assertEqual((page["factor_removal"]["waits_for"], page["factor_removal"]["asked_by"], page["factor_removal"]["yours"]), ("operator", "Sam", True))
         self.assertEqual(mail.outbox, [], "nobody is told before a second operator looked")
         self.assertEqual(Help.objects.filter(item__author=self.anna).count(), 0)
         # It waits for the others, not for Sam.
@@ -473,6 +473,10 @@ class ReportTests(Support):
         review = AppReview.objects.create(app=app, author=self.anna, rating=1, title="Bad", text="Names a person.", name="Anna")
         report = Report.objects.create(target_kind="review", target=review.target, kind="privacy", text="That is me.")
         self.assertEqual(self.good(self.get(f"reports/{report.pk}", "sam"))["review"]["title"], "Bad")
+        # A list says what it is about, not only the number it is kept under.
+        gone = Report.objects.create(target_kind="app", target="org.gone.app", kind="other", text="Where is it?")
+        names = {row["id"]: row["target_name"] for row in self.good(self.get("reports", "sam", state="open"))["reports"]}
+        self.assertEqual((names[report.pk], names[gone.pk]), ("Nord Paint", "org.gone.app"))
         self.refused(self.post(f"reviews/{review.pk}/remove", "sam", {}), 400, "invalid")
         self.assertEqual(self.good(self.post(f"reviews/{review.pk}/remove", "sam", {"reason": "It names a person"}))["may"], ["restore"])
         self.assertEqual(self.good(self.post(f"reviews/{review.pk}/restore", "sam"))["removed_at"], "")

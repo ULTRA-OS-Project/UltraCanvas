@@ -671,7 +671,7 @@ Build dispatch names the app in its `apps` input; then they are ON and the
 app's tests run on every row built. An entry can be a group: `admin` is the
 team's back-office tools (UltraStoreAdmin, UltraFeedback Admin, UltraAI
 ServerAdmin, since 2026-12-16; ULTRA OS News Admin, since 2026-12-25;
-UltraCloud Admin, since 2026-12-29), label
+UltraCloud Admin, since 2026-12-29; UltraAdminSupport, since 2027-01-01), label
 `ci:admin`, and is marked
 `"packaged": false` - it never ships: main leaves it off, the gate refuses a
 release dispatch that names it, and `package-win.sh` skips its programs by
@@ -1047,6 +1047,7 @@ the suite's packages, `UltraCanvas-<OS>-<ULTRACANVAS_VERSION>-<arch>`.
 | `Docs/UltraVerify/CHANGELOG.md` | UltraVerify — who somebody is, how old they are and whom they act for, proven once; and the check of a code somebody shows |
 | `Docs/UltraFeedback/CHANGELOG.md` | UltraFeedback — error reports, feature wishes, proposals and programming inquiries, with a public board |
 | `Docs/UltraFeedbackAdmin/CHANGELOG.md` | UltraFeedback Admin — the team's triage, answers, merges and product list |
+| `Docs/UltraAdminSupport/CHANGELOG.md` | UltraAdminSupport — where the team helps people: what waits, conversations, accounts, orders and refunds, reports |
 | `Docs/UltraNewsAdmin/CHANGELOG.md` | ULTRA OS News Admin — the team writes, schedules and publishes the posts of ULTRA OS News |
 | `Docs/UltraCloudAdmin/CHANGELOG.md` | UltraCloud Admin — the team sees what ULTRA OS Cloud earns and costs, and keeps its plans and the storage hosters' prices |
 | `Docs/UltraCleaner/CHANGELOG.md` | UltraCleaner |

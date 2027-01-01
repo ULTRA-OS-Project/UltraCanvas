@@ -68,9 +68,9 @@ void SupportWindow::ShowConversation(const Item& item, const std::string& alsoOp
                   {[this]() { SaveTriage(); },
                    [this]() {
                        AdminDialogs::Merge(window_.get(), async_, Talk(), item_, products_, [this](const Item& into) {
-                           SetNotice(TrF("Merged into item {0}, \"{1}\".", into.id, into.title));
                            Reload();
                            Open({Opened::Kind::Conversation, std::to_string(into.id), {}});
+                           SetNotice(TrF("Merged into item {0}, \"{1}\".", into.id, into.title));
                        });
                    },
                    [this]() {
@@ -132,7 +132,8 @@ void SupportWindow::ShowAbout(const Item& item) {
 }
 
 void SupportWindow::ShowAboutOrder(const Order& order) {
-    auto box = MakeBox("suAboutOrder", TrF("Order {0}", order.id));
+    auto box = MakeBox("suAboutOrder", Tr("Order"));
+    AddText(box, "suAoNumber", order.id, LabelVariant::Muted);
     auto facts = MakeFacts("suAboutOrderFacts");
     AddFact(facts, "suAoAmount", Tr("Price"), MoneyText(order.amount, order.currency));
     AddFact(facts, "suAoState", Tr("Status"), OrderStatusText(order.status, order.statusName));
@@ -220,8 +221,8 @@ void SupportWindow::WriteTo(const Person& person) {
         window_.get(), async_, action,
         [talk = Talk(), account = person.id](const Values& values) { return talk.Begin(account, values.at("title"), values.at("text"), "account"); },
         [this](const Item& item) {
-            SetNotice(Tr("Sent."));
             OpenFrom({Opened::Kind::Conversation, std::to_string(item.id), {}});
+            SetNotice(Tr("Sent."));
         });
 }
 

@@ -26,7 +26,7 @@ void SupportWindow::LoadReport(int64_t id) {
 
 void SupportWindow::ShowReport(const Report& report) {
     auto& pane = StartDetail();
-    pane.AddChild(Ui::MakeWrapped("suReportTitle", TrF("{0}: {1}", ReportAboutText(report.about, report.aboutName), report.target), Ui::SizeHeading(), LabelVariant::Heading,
+    pane.AddChild(Ui::MakeWrapped("suReportTitle", TrF("{0}: {1}", ReportAboutText(report.about, report.aboutName), report.targetName), Ui::SizeHeading(), LabelVariant::Heading,
                                   FontWeight::Bold));
     pane.AddChild(Ui::MakeWrapped("suReportLine", TrF("Report {0}", report.id) + "  ·  " + report.kind + "  ·  " + MomentText(report.at) + "  ·  " +
                                                       ReportStateText(report.state, report.stateName),
@@ -125,6 +125,22 @@ void SupportWindow::DecideReport(const Report& report, bool resolve) {
             if (view_ != View::Waiting) Reload();
             RefreshWaiting();
         });
+}
+
+// Whose the file is, and what it is called, is not answered.
+void SupportWindow::StopShared() {
+    Action action;
+    action.id = "sh";
+    action.title = Tr("A shared file");
+    action.intro = Tr("Nobody fetches it any more, until it is allowed again. Whose it is, and what it is called, is not shown.");
+    action.button = Tr("Do it");
+    action.fields = {{"word", Tr("Its link"), FieldKind::Line, {}, Tr("The whole address, or the word at its end"), Tr("Enter the link."), {}},
+                     {"do", Tr("What to do"), FieldKind::Choice, {}, {}, {}, {{"stop", Tr("Stop it")}, {"allow", Tr("Allow it again")}}},
+                     {"why", Tr("Why"), FieldKind::Line, {}, Tr("The audit log keeps it"), {}, {}}};
+    AskFor<Done>(
+        window_.get(), async_, action,
+        [store = Store()](const Values& values) { return store.SetSharedStopped(values.at("word"), values.at("do") == "stop", values.at("why")); },
+        [this](const Done&) { SetNotice(Tr("Done.")); });
 }
 
 // Something done to what a report is about; the report is read anew then.

@@ -153,3 +153,11 @@ Support for UltraAdminSupport: people, orders and reports under /v1/support/, re
 ## Server/UltraStorePortal/ultrastore_portal/billing/migrations/0009_day_counts.py
 ## Server/UltraStorePortal/ultrastore_portal/store/migrations/0014_day_counts.py
 The day a subscription is cancelled and why, and downloads by the day
+
+## Apps/UltraFeedbackAdmin/ui/AdminWindow.cpp
+## Apps/UltraFeedbackAdmin/ui/AdminWindow.h
+## Apps/UltraFeedbackAdmin/ui/AdminDialogs.cpp
+## Apps/UltraFeedbackAdmin/ui/AdminDialogs.h
+## Apps/UltraFeedbackAdmin/CMakeLists.txt
+## Apps/UltraFeedbackAdmin/main.cpp
+the sign-in, the conversation with its answer and the triage come from Apps/UltraAdminShared, which UltraAdminSupport uses too

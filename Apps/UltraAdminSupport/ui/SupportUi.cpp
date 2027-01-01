@@ -104,6 +104,14 @@ std::string OrderStatusText(const std::string& status, const std::string& name) 
     return name.empty() ? status : name;
 }
 
+std::string PaymentText(const std::string& kind, const std::string& name) {
+    if (kind == "sale") return TrC("a payment", "Sale");
+    if (kind == "renewal") return TrC("a payment", "Renewal");
+    if (kind == "refund") return TrC("a payment", "Refund");
+    if (kind == "chargeback") return TrC("a payment", "Charged back");
+    return name.empty() ? kind : name;
+}
+
 std::string ReportStateText(const std::string& state, const std::string& name) {
     if (state == "open") return TrC("reports", "Open");
     if (state == "resolved") return TrC("reports", "Resolved");
@@ -120,10 +128,63 @@ std::string ReportAboutText(const std::string& kind, const std::string& name) {
     return name.empty() ? kind : name;
 }
 
+// What is written down about an account or an order, in words; an action
+// that came later stands as the portal names it.
 std::string HistoryText(const HistoryLine& line) {
-    std::string text = line.action;
-    for (const auto& part : line.detail)
-        if (!part.second.empty() && part.second != "null") text += "  ·  " + part.first + ": " + part.second;
+    const std::string& action = line.action;
+    std::string text = action;
+    if (action == "person.open") text = TrC("what was done", "The account was opened");
+    else if (action == "person.search") text = TrC("what was done", "Found in a search");
+    else if (action == "account.signed_out" || action == "account.signed_out_everywhere") text = TrC("what was done", "Signed out everywhere");
+    else if (action == "account.close") text = TrC("what was done", "The account was closed");
+    else if (action == "account.reactivate") text = TrC("what was done", "The account was opened again by its owner");
+    else if (action == "account.delete_requested") text = TrC("what was done", "The owner asked for the account to be erased");
+    else if (action == "account.delete_cancelled") text = TrC("what was done", "The owner keeps the account after all");
+    else if (action == "account.factor_removal_asked") text = TrC("what was done", "Taking off a lost second factor was asked for");
+    else if (action == "account.factor_removal_confirmed") text = TrC("what was done", "Taking off the second factor was confirmed");
+    else if (action == "account.factor_removal_stopped") text = TrC("what was done", "The second factor stays on");
+    else if (action == "account.factor_removed") text = TrC("what was done", "The second factor was taken off");
+    else if (action == "storage.account.stop") text = TrC("what was done", "The cloud storage was stopped");
+    else if (action == "storage.account.allow") text = TrC("what was done", "The cloud storage was allowed again");
+    else if (action == "storage.account.amount") text = TrC("what was done", "An amount of storage was given");
+    else if (action == "storage.account.no_amount") text = TrC("what was done", "The storage is the plan's again");
+    else if (action == "order.open") text = TrC("what was done", "Ordered");
+    else if (action == "order.paid") text = TrC("what was done", "Paid");
+    else if (action == "order.renewed") text = TrC("what was done", "Renewed");
+    else if (action == "order.claim") text = TrC("what was done", "Joined to the buyer's account");
+    else if (action == "order.refund") text = TrC("what was done", "Money given back");
+    else if (action == "order.refund_asked") text = TrC("what was done", "A refund was asked for");
+    else if (action == "order.refund_approved") text = TrC("what was done", "The refund was made");
+    else if (action == "order.refund_declined") text = TrC("what was done", "The refund was declined");
+    else if (action == "order.refund_withdrawn") text = TrC("what was done", "The request for a refund was taken back");
+    else if (action == "order.refund_failed") text = TrC("what was done", "The payment provider did not give the money back");
+    else if (action == "order.disputed") text = TrC("what was done", "The payment is disputed");
+    else if (action == "order.chargeback") text = TrC("what was done", "Charged back");
+    else if (action == "order.subscription_cancel") text = TrC("what was done", "Cancelled by the buyer");
+    else if (action == "order.recurring_ended") text = TrC("what was done", "The recurring payment was ended");
+
+    // What goes with it: the reason and the amount as they are, the rest under its name.
+    std::string from, which;
+    for (const auto& part : line.detail) {
+        const std::string& name = part.first;
+        const std::string& value = part.second;
+        // Who it was stands in the line above, and the page is about that account or app.
+        if (value.empty() || value == "null" || value == "false" || name == "app" || name == "by" || name == "asked_by" || name == "confirmed_by") continue;
+        if (name == "conversation") {
+            if (value == "0") continue;
+            from = name;
+            which = value;
+        } else if (name == "opened_from") from = value;
+        else if (name == "which") which = value;
+        else if (name == "message" || name == "note" || name == "reason" || name == "why" || name == "amount") text += "  ·  " + value;
+        else if (name == "again") text += "  ·  " + Tr("for the second time within a day");
+        else if (name == "due" || name == "erase_after") text += "  ·  " + TrF("due on {0}", MomentText(value));
+        else if (name == "revoked") text += "  ·  " + Tr("the licence went with it");
+        else text += "  ·  " + name + ": " + value;
+    }
+    if (from == "conversation") text += "  ·  " + TrF("from conversation {0}", which);
+    else if (from == "order") text += "  ·  " + TrF("from order {0}", which);
+    else if (from == "report") text += "  ·  " + TrF("from report {0}", which);
     return text;
 }
 

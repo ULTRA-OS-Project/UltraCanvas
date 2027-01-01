@@ -32,6 +32,7 @@ void SupportWindow::AskForAccount(const std::string& account, const std::string&
             return person ? Result<Answer>::Succeed({person.Value(), from}) : Result<Answer>::Fail(person.error);
         },
         [this](const Answer& answer) {
+            SetNotice("");
             trail_.clear();
             kept_.clear();
             open_ = {Opened::Kind::Person, answer.person.id, answer.from};

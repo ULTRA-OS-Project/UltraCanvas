@@ -416,6 +416,15 @@
    "components": []
   },
   {
+   "id": "app.ultraadminsupport",
+   "name": "UltraAdminSupport",
+   "kind": "app",
+   "description": "Support administration",
+   "icon": "",
+   "internal": true,
+   "components": []
+  },
+  {
    "id": "app.ultrafeedbackadmin",
    "name": "UltraFeedback Admin",
    "kind": "app",

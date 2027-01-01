@@ -116,7 +116,7 @@ void SupportWindow::ShowOrder(const UltraAdmin::Order& order) {
         auto payments = MakeBox("suPayments", Tr("Payments"));
         int n = 0;
         for (const Payment& payment : order.payments) {
-            std::string line = DayText(payment.at) + "  ·  " + payment.name + "  ·  " + MoneyText(payment.amount, payment.currency);
+            std::string line = DayText(payment.at) + "  ·  " + PaymentText(payment.kind, payment.name) + "  ·  " + MoneyText(payment.amount, payment.currency);
             if (payment.receiptNo > 0) line += "  ·  " + TrF("receipt {0}", payment.receiptNo);
             if (!payment.note.empty()) line += "  ·  " + payment.note;
             AddText(payments, "suPayment" + std::to_string(n++), line);

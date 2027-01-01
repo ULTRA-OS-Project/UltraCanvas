@@ -83,6 +83,7 @@ void Ask(UltraCanvasWindowBase* parent, Async& async, const Action& action, std:
             area->SetShowLineNumbers(false);
             area->SetHighlightSyntax(false);
             area->SetPlaceholder(field.hint);
+            area->SetBorders(1, Ui::Roles().line, 4);
             area->SetText(field.text, false);
             read = [in = area.get()]() { return Trimmed(in->GetText()); };
             element = area;

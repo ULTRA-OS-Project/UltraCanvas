@@ -360,6 +360,17 @@ def set_app_featured(app: App, actor, featured: bool) -> App:
     return app
 
 
+def report_names(reports) -> dict[int, str]:
+    """What each report is about, by its name: a report's target is an
+    app's id, a review's "<app id>/<number>" or a publisher's address, which
+    says little to whoever reads the list. What is not there any more, and
+    an ad's target, stands as it was written."""
+    rows = list(reports)
+    apps = dict(App.objects.filter(app_id__in={r.target.partition("/")[0] for r in rows if r.target_kind in ("app", "release", "review")}).values_list("app_id", "name"))
+    publishers = dict(Publisher.objects.filter(slug__in={r.target for r in rows if r.target_kind == "merchant"}).values_list("slug", "name"))
+    return {r.pk: (publishers if r.target_kind == "merchant" else apps).get(r.target if r.target_kind == "merchant" else r.target.partition("/")[0]) or r.target for r in rows}
+
+
 @transaction.atomic
 def handle_report(report: Report, actor, action: str, findings: str, outcome: str) -> Report:
     if action not in ("resolve", "dismiss"):

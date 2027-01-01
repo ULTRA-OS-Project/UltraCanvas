@@ -3599,6 +3599,21 @@ if (BUILD_TESTS)
                  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     endif()
 
+    # The client of the calls for the team (Apps/UltraAdminShared/core): who is
+    # signed in, what waits, people, orders and refunds, reports, and what the
+    # conversations tell the team. Headless, no network.
+    if(TARGET UltraAdminCore)
+        add_executable(UltraAdminPortalClientTests Tests/UltraAdminPortalClientTests.cpp)
+        target_include_directories(UltraAdminPortalClientTests PRIVATE ${ULTRACANVAS_INCLUDE_DIRS})
+        target_link_libraries(UltraAdminPortalClientTests PRIVATE UltraAdminCore)
+        target_compile_features(UltraAdminPortalClientTests PRIVATE cxx_std_20)
+        set_target_properties(UltraAdminPortalClientTests PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME UltraAdminPortalClientTests COMMAND UltraAdminPortalClientTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+
     # Password vault core: model, encrypted vault file / export round trips,
     # wrong-password refusal, tamper detection, CSV exchange and the
     # generator. Links only UltraCrypt and UltraLocalisation, so it runs headless.

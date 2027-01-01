@@ -160,7 +160,7 @@ Order OrderOf(const JSONValue& v) {
         o.endDue = s.Get("end_due").GetBoolean(false);
     }
     o.payments = ListOf<Payment>(v.Get("payments"), [](const JSONValue& p) {
-        return Payment{p.Get("at").GetString(), p.Get("name").GetString(), p.Get("amount").GetString(), p.Get("currency").GetString(),
+        return Payment{p.Get("at").GetString(), p.Get("kind").GetString(), p.Get("name").GetString(), p.Get("amount").GetString(), p.Get("currency").GetString(),
                        p.Get("transaction").GetString(), p.Get("note").GetString(), p.Get("receipt_no").GetInteger(0)};
     });
     o.left = v.Get("left").GetString();
@@ -237,6 +237,7 @@ void ReadRow(const JSONValue& v, ReportRow& row) {
     row.id = v.Get("id").GetInteger(0);
     row.about = v.Get("about").GetString();
     row.aboutName = v.Get("about_name").GetString();
+    row.targetName = v.Get("target_name").GetString();
     row.target = v.Get("target").GetString();
     row.kind = v.Get("kind").GetString();
     row.text = v.Get("text").GetString();
@@ -458,7 +459,10 @@ Result<Done> Portal::SetReviewRemoved(int64_t review, bool on, const std::string
     return Nothing(Ask("POST", "/v1/support/reviews/" + std::to_string(review) + (on ? "/remove" : "/restore"), Body().Set("reason", reason).Text()));
 }
 
-Result<Done> Portal::SetSharedStopped(const std::string& word, bool on, const std::string& because) const {
+Result<Done> Portal::SetSharedStopped(const std::string& link, bool on, const std::string& because) const {
+    std::string word = link.substr(0, link.find_first_of("?#"));
+    while (!word.empty() && word.back() == '/') word.pop_back();
+    word = word.substr(word.rfind('/') + 1);   // npos + 1: the word alone
     return Nothing(Ask("POST", on ? "/v1/support/shared/stop" : "/v1/support/shared/allow", Body().Set("word", word).Set("because", because).Text()));
 }
 

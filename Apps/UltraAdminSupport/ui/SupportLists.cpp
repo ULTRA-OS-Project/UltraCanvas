@@ -90,6 +90,12 @@ void SupportWindow::FillFilter() {
         row->AddChild(filter_);
         listHead_->AddChild(row);
     }
+    // A file somebody shared is reported by its link: it has no page here.
+    if (view_ == View::Reports && me_.May("reports.handle")) {
+        auto shared = Ui::MakePill("suSharedFile", Tr("Stop a shared file..."), 160);
+        shared->onClick = [this]() { StopShared(); };
+        listHead_->AddChild(shared);
+    }
     listHead_->SetVisible(view_ == View::People || !choices.empty());
 }
 
@@ -194,7 +200,7 @@ void SupportWindow::AddConversationRow(const ConversationRow& row) {
 }
 
 void SupportWindow::AddReportRow(const ReportRow& row) {
-    AddRow({Opened::Kind::Report, std::to_string(row.id), {}}, TrF("{0}: {1}", ReportAboutText(row.about, row.aboutName), row.target), row.kind + "  ·  " + AgeText(row.at),
+    AddRow({Opened::Kind::Report, std::to_string(row.id), {}}, TrF("{0}: {1}", ReportAboutText(row.about, row.aboutName), row.targetName), row.kind + "  ·  " + AgeText(row.at),
            row.state == "open" ? std::string() : ReportStateText(row.state, row.stateName));
 }
 
@@ -366,7 +372,10 @@ void SupportWindow::ShowFound(const Found& found) {
 // What is open
 // ===========================================================================
 void SupportWindow::Open(const Opened& what, bool again) {
-    if (!again && !(what == open_)) kept_.clear();
+    if (!again && !(what == open_)) {
+        kept_.clear();
+        SetNotice("");   // it was about what was open before
+    }
     open_ = what;
     ++openTurn_;
     MarkOpen();

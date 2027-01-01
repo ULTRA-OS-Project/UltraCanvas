@@ -27,6 +27,7 @@ from .promote import direct, listing_ads
 from .promote.models import PolicyVersion
 from .shops import services as shops
 from .store.models import Publisher, Release, Report
+from .store.services import report_names
 from .verify import services as verify
 
 ITEMS = 20   # of each kind; the count says how many there are
@@ -127,8 +128,10 @@ def groups() -> list[Group]:
         out.append(Group("verify", "Checks to decide", "verify", "verify.decide", verify.waiting_count(), reverse("operator:verify"), [
             Entry(f"verify-{c.public_id}-{c.since:%Y%m%d%H%M%S}", *_check(c), c.since, reverse("operator:verify_case", args=[c.public_id]), ("verify", c.public_id)) for c in verify.waiting()[:ITEMS]]))
     reports = Report.objects.filter(state=Report.OPEN).order_by("created", "id")
+    open_reports = list(reports[:ITEMS])
+    names = report_names(open_reports)
     out.append(Group("reports", "Open reports", "reports", "reports.handle", reports.count(), reverse("operator:home"), [
-        Entry(f"report-{r.pk}", f"{r.kind}: {r.target}", r.text[:120], r.created, reverse("operator:report", args=[r.pk]), ("report", str(r.pk))) for r in reports[:ITEMS]]))
+        Entry(f"report-{r.pk}", f"{r.kind}: {names[r.pk]}", r.text[:120], r.created, reverse("operator:report", args=[r.pk]), ("report", str(r.pk))) for r in open_reports]))
     return out
 
 

@@ -95,7 +95,7 @@ struct OrderRow {
 };
 
 struct Payment {
-    std::string at, name, amount, currency, transaction, note;
+    std::string at, kind, name, amount, currency, transaction, note;
     int64_t receiptNo = 0;
 };
 
@@ -189,7 +189,7 @@ struct FoundPerson {
 
 struct ReportRow {
     int64_t id = 0;
-    std::string about, aboutName, target, kind, text, state, stateName, at;
+    std::string about, aboutName, target, targetName, kind, text, state, stateName, at;   // targetName: the app's or publisher's
 };
 
 // What was found: exactly this address, order, receipt, licence,
@@ -271,7 +271,8 @@ public:
     Result<Report> DecideReport(int64_t id, bool resolve, const std::string& findings, const std::string& outcome) const;
     Result<Done> SetAppSuspended(const std::string& app, bool on, const std::string& reason) const;
     Result<Done> SetReviewRemoved(int64_t review, bool on, const std::string& reason) const;
-    Result<Done> SetSharedStopped(const std::string& word, bool on, const std::string& because) const;
+    // `link`: a shared file's address, or the word at its end.
+    Result<Done> SetSharedStopped(const std::string& link, bool on, const std::string& because) const;
 
 private:
     Result<std::string> Ask(const std::string& method, const std::string& path, const std::string& jsonBody = {}) const;

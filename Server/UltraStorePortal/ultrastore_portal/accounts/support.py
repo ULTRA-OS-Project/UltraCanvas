@@ -33,6 +33,7 @@ from ..feedback import conversations
 from ..feedback import services as feedback
 from ..feedback.constants import SUPPORT
 from ..feedback.models import Item
+from ..store.services import report_names
 from . import factor_removal, operators, staff, two_factor
 from .models import User
 
@@ -199,7 +200,7 @@ def page(operator, source: Source, subject: User) -> dict:
         "last_sign_in": feedback.iso(subject.last_login), "operator": subject.is_staff,
         "two_factor": {"on": factor is not None and factor.enabled_at is not None, "since": feedback.iso(factor.enabled_at) if factor is not None else "",
                        "recovery_codes_left": len(factor.recovery) if factor is not None else 0},
-        "factor_removal": removal_object(removal) if removal is not None else None,
+        "factor_removal": removal_object(removal, operator) if removal is not None else None,
         "signed_in": {"browsers": len(now["browsers"]), "applications": len(now["applications"]), "services": _services(subject)},
         "source": {"kind": source.kind, "id": source.ref, "trust": source.trust},
         "may": [action for action in ACTIONS if refusal(operator, source, subject, action) is None],
@@ -236,8 +237,8 @@ def _storage(subject) -> dict:
             "until": own.until.isoformat() if own is not None and own.until else ""}
 
 
-def removal_object(row) -> dict:
-    return {"id": row.pk, "account": str(row.user_id), "conversation": row.conversation, "again": row.again,
+def removal_object(row, operator) -> dict:
+    return {"email": row.user.email, "yours": row.started_by_id == operator.pk, "id": row.pk, "account": str(row.user_id), "conversation": row.conversation, "again": row.again,
             "asked_by": _name(row.started_by), "asked_at": feedback.iso(row.started_at), "confirmed_by": _name(row.confirmed_by),
             "confirmed_at": feedback.iso(row.confirmed_at), "due_at": feedback.iso(row.due_at), "waits_for": "person" if row.confirmed_at else "operator"}
 
@@ -252,8 +253,14 @@ def order_row(order) -> dict:
             "receipt_no": order.receipt_no or 0, "refunded": f"{order.refunded:.2f}"}
 
 
-def report_row(report) -> dict:
-    return {"id": report.pk, "about": report.target_kind, "about_name": report.get_target_kind_display(), "target": report.target, "kind": report.kind, "text": report.text[:200],
+def report_rows(reports) -> list[dict]:
+    rows = list(reports)
+    names = report_names(rows)
+    return [_report_row(row, names[row.pk]) for row in rows]
+
+
+def _report_row(report, name: str) -> dict:
+    return {"id": report.pk, "about": report.target_kind, "about_name": report.get_target_kind_display(), "target": report.target, "target_name": name, "kind": report.kind, "text": report.text[:200],
             "state": report.state, "state_name": report.get_state_display(), "at": feedback.iso(report.created)}
 
 
@@ -287,5 +294,5 @@ def search(operator, text: str) -> dict:
                                 for item in items.order_by("-updated_at")[:20]]
     if operators.opens(operator, "reports") and text:
         reports = Report.objects.filter(Q(public_id=text) | Q(pk=number) if number is not None else Q(public_id=text) | Q(target=text))
-        out["reports"] = [report_row(row) for row in reports[:20]]
+        out["reports"] = report_rows(reports[:20])
     return out

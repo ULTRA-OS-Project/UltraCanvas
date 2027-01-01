@@ -101,6 +101,18 @@ class ApplicationTests(HelpCase):
         self.assertEqual(self.waits(), [])
         self.assertIsNotNone(self.one(item).help.solved_at)
 
+    def test_whoever_was_answered_does_not_read_new(self):
+        item = self.ask()
+        path = f"/v1/admin/items/{item['id']}/comments"
+        self.post(path, {"body": "For us.", "internal": True}, self.sam)
+        self.assertEqual(self.one(item).status, "new")
+        self.post(path, {"body": "We look into it."}, self.sam)
+        self.assertEqual((self.one(item).status, self.waits()), ("in_progress", []))
+        # What the team set is the team's: an answer changes no other status.
+        self.put(f"/v1/admin/items/{item['id']}", {"status": "solved"}, self.sam)
+        self.post(path, {"body": "One more thing."}, self.sam)
+        self.assertEqual(self.one(item).status, "solved")
+
     def test_a_solved_one_opens_again_for_thirty_days(self):
         item = self.ask()
         self.put(f"/v1/admin/items/{item['id']}", {"status": "solved"}, self.sam)
