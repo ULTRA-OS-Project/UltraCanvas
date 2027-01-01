@@ -245,6 +245,7 @@ struct AdminListing {
     Listing listing;           // sort also takes "old"
     bool byAssignee = false;   // only the items of `assignee` ("" is nobody's)
     std::string assignee;
+    bool orNobody = false;     // with `byAssignee`: nobody's too
     bool help = false;         // the questions to the team too, which the service names only to who asks
 };
 
@@ -252,6 +253,9 @@ struct AdminListing {
 struct ItemChange {
     std::optional<std::string> status, priority, assignee, releaseTarget, kind, product, productOther, component, title;
     std::optional<bool> isPrivate;
+    // With `assignee`: who had it when it was read. Somebody else who took it
+    // since keeps it ("assigned_meanwhile").
+    std::optional<std::string> assigneeWas;
     bool Empty() const {
         return !status && !priority && !assignee && !releaseTarget && !kind && !product && !productOther && !component && !title && !isPrivate;
     }
@@ -287,6 +291,12 @@ struct Stats {
     std::vector<std::pair<std::string, int>> byKind, openByKind, byStatus;   // in the kinds' and the statuses' own order
     std::vector<ProductCount> byProduct;                                      // the most open items first
 };
+
+// A sign-in goes to an https:// address or to this machine: the refusal of
+// any other, and an address as it was typed made one - https:// where there
+// is no scheme.
+std::optional<Error> RefuseAddress(const std::string& url);
+std::string FullAddress(const std::string& typed);
 
 class AdminClient {
 public:

@@ -222,7 +222,11 @@ static void TestOrders() {
     Check(made && made.Value().made && Has(portal.Last().body, "revoke"), "made; the licence stays when that was said");
 
     const Result<std::vector<RefundRequest>> requests = portal.Make(kRequests).RefundRequests();
-    Check(requests && requests.Value().size() == 1 && requests.Value()[0].askedBy == "Sam Porter", "the refunds that wait");
+    Check(requests && requests.Value().size() == 1 && requests.Value()[0].askedBy == "Sam Porter" && !requests.Value()[0].revoke, "the refunds that wait");
+    std::string keeps = kRequests;
+    keeps.replace(keeps.find("\"revoke\": null"), 14, "\"revoke\": false");
+    const Result<std::vector<RefundRequest>> kept = portal.Make(keeps).RefundRequests();
+    Check(kept && kept.Value()[0].revoke == false, "whoever decides reads that the licence stays");
     portal.Make(kOrder).DecideRefund(1, false, "Already given back", "");
     Check(portal.Last().url == kPortal + "/v1/support/refunds/1/decide" && Has(portal.Last().body, "false") && Has(portal.Last().body, "Already given back"), "one declined");
 
@@ -314,7 +318,54 @@ static void TestAskingTheTeam() {
     Check(UltraFeedback::Help{}.About().empty(), "a question about nothing in particular");
 }
 
+// A sign-in is sent to an https:// address or to this machine, and nowhere else.
+static void TestWhereASignInGoes() {
+    FakePortal portal;
+    portal.reply = {200, R"({"id": "5"})", ""};
+    for (const char* unsafe : {"http://store.ultraos.example", "http://127.0.0.1.evil.example", "http://localhost.evil.example", "ftp://store.ultraos.example", "store.ultraos.example", ""}) {
+        const auto me = Portal(unsafe, "secret", portal.Call()).Me();
+        const auto items = UltraFeedback::AdminClient(unsafe, "secret", portal.Call()).Me();
+        const auto mine = UltraFeedback::Client(unsafe, portal.Call()).AddComment("secret", 5, "Hello");
+        const auto in = UltraFeedback::AdminClient::SignIn(unsafe, "sam@example.org", "a password", {}, portal.Call());
+        Check(!me && me.error.code == "address" && !items && items.error.code == "address" && !mine && mine.error.code == "address" && !in && in.error.code == "address",
+              std::string("nothing is sent to ") + unsafe);
+    }
+    Check(!UltraFeedback::AdminClient::SignOut("http://store.ultraos.example", "secret", portal.Call()), "nor the end of a session");
+    Check(portal.asked.empty(), "nobody was asked");
+    for (const char* safe : {"https://store.ultraos.example", "http://127.0.0.1:8124", "http://localhost:8124"})
+        Check(static_cast<bool>(Portal(safe, "secret", portal.Call()).Me()), std::string("asked: ") + safe);
+    Check(UltraFeedback::FullAddress("store.ultraos.example") == "https://store.ultraos.example", "an address without its scheme");
+    Check(UltraFeedback::FullAddress("127.0.0.1:8124") == "http://127.0.0.1:8124" && UltraFeedback::FullAddress("http://a.example") == "http://a.example" && UltraFeedback::FullAddress("").empty(),
+          "this machine, one with its scheme, and none");
+}
+
+// What a colleague has is neither listed as mine nor taken from them unseen.
+static void TestWhoHasIt() {
+    FakePortal portal;
+    portal.reply = {200, R"({"items": [], "total": 0})", ""};
+    const UltraFeedback::AdminClient talk(Portal::FeedbackUrl(kPortal), "secret", portal.Call());
+    UltraFeedback::AdminListing asked;
+    asked.byAssignee = true;
+    asked.assignee = "Sam P";
+    talk.Items(asked);
+    Check(Has(portal.Last().url, "assignee=Sam%20P") && !Has(portal.Last().url, "or_nobody"), "only mine");
+    asked.orNobody = true;
+    talk.Items(asked);
+    Check(Has(portal.Last().url, "or_nobody=1"), "mine and nobody's");
+    UltraFeedback::ItemChange change;
+    change.assigneeWas = "Sue";
+    Check(change.Empty(), "who had it is no change");
+    change.status = "new";
+    talk.Update(5, change);
+    Check(!Has(portal.Last().body, "assignee"), "nor is it said beside another one");
+    change.assignee = "Sam P";
+    talk.Update(5, change);
+    Check(Has(portal.Last().body, R"("assignee_was":"Sue")") && Has(portal.Last().body, R"("assignee":"Sam P")"), "taken from whom it was read of");
+}
+
 int main() {
+    TestWhoHasIt();
+    TestWhereASignInGoes();
     TestWhoAndWhatWaits();
     TestPeople();
     TestOrders();

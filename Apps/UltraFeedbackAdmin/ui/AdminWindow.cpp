@@ -486,6 +486,7 @@ void AdminWindow::SelectItem(int64_t id) {
 }
 
 void AdminWindow::ShowEmptyDetail(const std::string& text) {
+    drafts_.Keep(detail_.id, answer_);
     detail_ = Item{};
     triage_.Clear();
     answer_.Clear();
@@ -508,9 +509,11 @@ void AdminWindow::ShowDetail(const Item& item) {
                             [service = Service(), id = item.id](const Attachment& a) { return service.GetAttachment(id, a.id); },
                             [this](const std::string& text) { SetNotice(text); });
     UltraAdmin::AddThread(pane, item);
-    if (write)
+    if (write) {
         answer_.Build(pane, item, ProductText(products_, item), replies_, [this](const std::string& text) { SetNotice(text); },
                       [this]() { SendAnswer(); });
+        drafts_.Show(item.id, answer_);
+    }
 }
 
 void AdminWindow::ShowDashboard(const Stats& stats) {
@@ -608,7 +611,7 @@ void AdminWindow::OpenSignIn() {
     UltraAdmin::SignInFor here;
     here.application = "UltraFeedback Admin";
     here.intro = Tr("Sign in with your operator account at the UltraStore portal. The roles it has there decide what you may do here: "
-                    "an auditor reads, whoever answers people also answers and changes.");
+                    "an auditor only reads, whoever answers people also changes what is here.");
     here.ownService = true;
     UltraAdmin::SignIn(window_.get(), async_, here, settings_, [this](const AdminSettings& signedIn) {
         settings_ = signedIn;
@@ -644,6 +647,7 @@ void AdminWindow::SignOut() {
     widePane_->ClearChildren();
     listInfo_->SetText("");
     ShowEmptyDetail("");
+    drafts_.Forget();
     UpdateAccount();
     UpdateNav();
     SetNotice(Tr("Signed out on this machine."));
@@ -651,12 +655,14 @@ void AdminWindow::SignOut() {
 
 void AdminWindow::Connect() {
     async_.Run([service = Service()]() { return service.Me(); },
-               [this](const Result<Staff>& me) {
+               [this, token = settings_.token](const Result<Staff>& me) {
+                   if (token != settings_.token) return;   // somebody else's answer by now
                    if (!me) {
                        Failed(me.error);
                        return;
                    }
                    staff_ = me.Value();
+                   drafts_.Of(staff_.id);   // after a session that was over the same person finds what they wrote
                    UpdateAccount();
                    ShowView(view_);
                });
@@ -693,6 +699,12 @@ void AdminWindow::SaveTriage() {
     async_.Run([service = Service(), id, change]() { return service.Update(id, change); },
                [this, id](const Result<Item>& item) {
                    if (!item) {
+                       if (item.error.code == "assigned_meanwhile" && selected_ == id) {
+                           SelectItem(id);
+                           Reload();
+                           SetNotice(Tr("A colleague took this meanwhile: nothing was changed. Who has it now stands here."));
+                           return;
+                       }
                        Failed(item.error);
                        return;
                    }
@@ -704,18 +716,21 @@ void AdminWindow::SaveTriage() {
 }
 
 void AdminWindow::SendAnswer() {
-    const std::string text = answer_.Text();
-    if (text.empty() || detail_.id == 0) return;
+    const UltraAdmin::AnswerBox::Draft draft = answer_.Written();
+    if (draft.text.empty() || detail_.id == 0) return;
     const int64_t id = detail_.id;
-    const bool internal = answer_.IsNote();
-    const std::string status = answer_.ThenStatus();
-    async_.Run([service = Service(), id, text, internal, status]() { return service.AddComment(id, text, internal, status); },
-               [this, id, changed = !status.empty()](const Result<Entry>& entry) {
+    answer_.SetBusy(true);
+    drafts_.Sending(id);
+    async_.Run([service = Service(), id, draft]() { return service.AddComment(id, draft.text, draft.note, draft.status); },
+               [this, id, changed = !draft.status.empty()](const Result<Entry>& entry) {
+                   drafts_.Ended(id, static_cast<bool>(entry));
+                   if (detail_.id == id) answer_.SetBusy(false);
                    if (!entry) {
                        Failed(entry.error);
                        return;
                    }
                    SetNotice("");
+                   if (detail_.id == id) answer_.Write({});
                    if (selected_ == id) SelectItem(id);
                    if (changed) {
                        // The lists are by status: the item may have left this one.

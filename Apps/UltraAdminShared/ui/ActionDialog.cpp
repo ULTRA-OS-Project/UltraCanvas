@@ -161,10 +161,16 @@ void Ask(UltraCanvasWindowBase* parent, Async& async, const Action& action, std:
     dialog->AddChild(buttons);
 
     auto open = std::make_shared<bool>(true);   // off when the dialog is gone: an answer still on its way is dropped
+    auto running = std::make_shared<bool>(false);
+    dialog->onWindowClosing = [running, errorOut = error.get()]() {
+        if (*running) errorOut->SetText(Tr("It is on its way: wait a moment, and you read what became of it."));
+        return !*running;
+    };
     UltraCanvasLabel* errorOut = error.get();
     UltraCanvasButton* goIn = go.get();
+    UltraCanvasButton* cancelIn = cancel.get();
     // The dialog's own elements hold `attempt`, so it holds nothing that holds them.
-    *attempt = [dlg, fields, open, &async, work = std::move(work), errorOut, goIn]() {
+    *attempt = [dlg, fields, open, running, &async, work = std::move(work), errorOut, goIn, cancelIn]() {
         if (goIn->IsDisabled()) return;   // asked already
         Values values;
         for (const Filled& field : *fields) {
@@ -175,10 +181,14 @@ void Ask(UltraCanvasWindowBase* parent, Async& async, const Action& action, std:
             }
         }
         errorOut->SetText("");
+        *running = true;
         goIn->SetDisabled(true);
+        cancelIn->SetDisabled(true);
         async.Run([work, values]() { return work(values); },
-                  [dlg, errorOut, goIn](const Error& refused) {
+                  [dlg, running, errorOut, goIn, cancelIn](const Error& refused) {
+                      *running = false;
                       goIn->SetDisabled(false);
+                      cancelIn->SetDisabled(false);
                       if (!refused.code.empty()) errorOut->SetText(refused.message);
                       else dlg->CloseDialog(DialogResult::OK);
                   },

@@ -16,8 +16,11 @@
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasTextArea.h"
 
+#include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -46,12 +49,16 @@ public:
                const std::vector<UltraFeedback::StandardReply>& replies, Notice notice, std::function<void()> send);
     void SetReplies(const std::vector<UltraFeedback::StandardReply>& replies);
     void Clear();                              // the item is closed: the elements are gone
-    void SetBusy(bool busy);                   // an answer is on its way: not sent twice
+    void SetBusy(bool busy);                   // an answer is on its way: neither sent twice nor changed
 
-    std::string Text() const;                  // "" when there is no box, or nothing in it
-    void SetText(const std::string& text);     // what was written before the thread was read anew
-    bool IsNote() const;
-    std::string ThenStatus() const;            // the status that goes with it; "": left as it is
+    // An answer as it stands in the box, and put back into one.
+    struct Draft {
+        std::string text;                      // without blanks around it; "" when there is no box, or nothing in it
+        bool note = false;                     // only for the team
+        std::string status;                    // the status that goes with it; "": left as it is
+    };
+    Draft Written() const;
+    void Write(const Draft& draft);
 
 private:
     void FillReplies();
@@ -65,6 +72,23 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasTextArea> text_;
     std::shared_ptr<UltraCanvas::UltraCanvasCheckbox> note_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> send_;
+};
+
+// What was written and not sent yet, of every item that was open: it is in
+// the box again when the item is, a note as a note.
+class Drafts {
+public:
+    void Of(const std::string& operatorId);         // who writes here now: somebody else's are not theirs
+    void Keep(int64_t item, const AnswerBox& box);  // before the box goes
+    void Show(int64_t item, AnswerBox& box) const;  // closed while its answer is on its way
+    void Sending(int64_t item) { sending_.insert(item); }
+    void Ended(int64_t item, bool sent);            // the service answered; sent: nothing is left to keep
+    void Forget();                                  // nobody writes here any more
+
+private:
+    std::string operator_;
+    std::map<int64_t, AnswerBox::Draft> written_;
+    std::set<int64_t> sending_;
 };
 
 } // namespace UltraAdmin

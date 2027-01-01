@@ -113,7 +113,7 @@ void SupportWindow::DecideReport(const Report& report, bool resolve) {
     Action action;
     action.id = "rd";
     action.title = resolve ? Tr("Close the report as resolved") : Tr("Dismiss the report");
-    action.button = resolve ? Tr("Resolved") : Tr("Dismiss");
+    action.button = resolve ? Tr("Close as resolved") : TrC("a report", "Dismiss");
     action.fields = {{"outcome", Tr("The reporter reads"), FieldKind::Line, {}, Tr("One line about how it ended"), Tr("Write the line the reporter reads."), {}},
                      {"findings", Tr("Findings"), FieldKind::Area, report.findings, Tr("For the team only"), {}, {}}};
     AskFor<Report>(
@@ -135,7 +135,7 @@ void SupportWindow::StopShared() {
     action.intro = Tr("Nobody fetches it any more, until it is allowed again. Whose it is, and what it is called, is not shown.");
     action.button = Tr("Do it");
     action.fields = {{"word", Tr("Its link"), FieldKind::Line, {}, Tr("The whole address, or the word at its end"), Tr("Enter the link."), {}},
-                     {"do", Tr("What to do"), FieldKind::Choice, {}, {}, {}, {{"stop", Tr("Stop it")}, {"allow", Tr("Allow it again")}}},
+                     {"do", Tr("What to do"), FieldKind::Choice, {}, {}, {}, {{"stop", TrC("a shared file", "Stop it")}, {"allow", TrC("a shared file", "Allow it again")}}},
                      {"why", Tr("Why"), FieldKind::Line, {}, Tr("The audit log keeps it"), {}, {}}};
     AskFor<Done>(
         window_.get(), async_, action,

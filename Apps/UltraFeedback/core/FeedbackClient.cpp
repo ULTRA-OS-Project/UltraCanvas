@@ -275,6 +275,8 @@ Client::Client(std::string serviceUrl, HttpCall call) : url_(TrimSlash(std::move
 
 Result<std::string> Client::Ask(const std::string& method, const std::string& path, const std::string& token,
                                 const std::string& jsonBody) const {
+    if (!token.empty())
+        if (const auto refused = RefuseAddress(url_)) return Result<std::string>::Fail(*refused);
     const HttpReply reply = call_({method, url_ + path, token.empty() ? std::string() : "Bearer " + token, jsonBody, {}});
     if (!reply.error.empty() && reply.status == 0)
         return Result<std::string>::Fail(Error{"network", Tr("The feedback service could not be reached"), 0});
@@ -459,9 +461,22 @@ bool IsClosed(const std::string& status) {
 AdminClient::AdminClient(std::string serviceUrl, std::string token, HttpCall call)
     : url_(TrimSlash(std::move(serviceUrl))), token_(std::move(token)), call_(std::move(call)) {}
 
+std::optional<Error> RefuseAddress(const std::string& url) {
+    if (UltraAccount::MayCarryASignIn(url)) return std::nullopt;
+    return Error{"address", Tr("The service's address has to begin with https://, because your sign-in is sent to it"), 0};
+}
+
+std::string FullAddress(const std::string& typed) {
+    if (typed.empty() || typed.find("://") != std::string::npos) return typed;
+    for (const char* here : {"127.0.0.1", "localhost"})
+        if (typed.rfind(here, 0) == 0) return "http://" + typed;
+    return "https://" + typed;
+}
+
 Result<std::string> AdminClient::Ask(const std::string& method, const std::string& path, const std::string& jsonBody) const {
     if (token_.empty())
         return Result<std::string>::Fail(Error{"unauthorized", Tr("Sign in with your operator account first"), 401});
+    if (const auto refused = RefuseAddress(url_)) return Result<std::string>::Fail(*refused);
     const HttpReply reply = call_({method, url_ + path, "Bearer " + token_, jsonBody, {}});
     if (!reply.error.empty() && reply.status == 0)
         return Result<std::string>::Fail(Error{"network", Tr("The feedback service could not be reached"), 0});
@@ -479,6 +494,7 @@ Result<std::string> AdminClient::Ask(const std::string& method, const std::strin
 Result<StaffSession> AdminClient::SignIn(const std::string& signInUrl, const std::string& email, const std::string& password,
                                          const std::string& code, const HttpCall& call) {
     using R = Result<StaffSession>;
+    if (const auto refused = RefuseAddress(signInUrl)) return R::Fail(*refused);
     JSONValue body = JSONValue::MakeObject();
     body.Set("email", JSONValue(email));
     body.Set("password", JSONValue(password));
@@ -517,6 +533,7 @@ Result<StaffSession> AdminClient::SignIn(const std::string& signInUrl, const std
 Result<bool> AdminClient::SignOut(const std::string& signInUrl, const std::string& token, const HttpCall& call) {
     using R = Result<bool>;
     if (token.empty() || TrimSlash(signInUrl).empty()) return R::Succeed(false);
+    if (const auto refused = RefuseAddress(signInUrl)) return R::Fail(*refused);
     const HttpReply reply = call({"POST", TrimSlash(signInUrl) + "/v1/operators/signout", "Bearer " + token, "{}", {}});
     if (!reply.error.empty() && reply.status == 0)
         return R::Fail(Error{"network", Tr("The sign-in service could not be reached"), 0});
@@ -562,6 +579,7 @@ Result<ItemPage> AdminClient::Items(const AdminListing& asked) const {
         // Nobody's items are asked for with an empty value, which AddQuery leaves out.
         path += path.find('?') == std::string::npos ? '?' : '&';
         path += "assignee=" + Escaped(asked.assignee);
+        if (asked.orNobody) AddQuery(path, "or_nobody", "1");
     }
     if (asked.help) AddQuery(path, "help", "1");
     if (listing.offset > 0) AddQuery(path, "offset", std::to_string(listing.offset));
@@ -581,6 +599,7 @@ Result<Item> AdminClient::Update(int64_t id, const ItemChange& change) const {
     set("status", change.status);
     set("priority", change.priority);
     set("assignee", change.assignee);
+    if (change.assignee) set("assignee_was", change.assigneeWas);
     set("release_target", change.releaseTarget);
     set("kind", change.kind);
     set("product", change.product);

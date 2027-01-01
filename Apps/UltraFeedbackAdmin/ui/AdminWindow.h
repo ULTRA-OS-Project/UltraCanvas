@@ -111,6 +111,7 @@ private:
     // The open item's triage and answer; gone with the item.
     UltraAdmin::TriageBox triage_;
     UltraAdmin::AnswerBox answer_;
+    UltraAdmin::Drafts drafts_;      // the answers that were not sent
 
     // Last: its destructor waits for the calls still under way.
     Async async_;

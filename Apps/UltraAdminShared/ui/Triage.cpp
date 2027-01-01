@@ -234,6 +234,7 @@ ItemChange TriageBox::Change() const {
     if (!change.kind) differs(ValueOf(status_), item_.status, change.status);
     differs(ValueOf(priority_), item_.priority, change.priority);
     differs(TextOf(assignee_), item_.assignee, change.assignee);
+    if (change.assignee) change.assigneeWas = item_.assignee;
     if (release_) differs(TextOf(release_), item_.releaseTarget, change.releaseTarget);
     if (product_) {
         const std::string product = ValueOf(product_);

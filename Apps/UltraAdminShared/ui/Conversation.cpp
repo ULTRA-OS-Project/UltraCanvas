@@ -145,7 +145,12 @@ void AnswerBox::Clear() {
 }
 
 void AnswerBox::SetBusy(bool busy) {
-    if (send_) send_->SetDisabled(busy);
+    if (!send_) return;
+    send_->SetDisabled(busy);
+    text_->SetReadOnly(busy);
+    note_->SetDisabled(busy);
+    reply_->SetDisabled(busy);
+    status_->SetDisabled(busy);
 }
 
 void AnswerBox::SetReplies(const std::vector<StandardReply>& replies) {
@@ -187,11 +192,49 @@ void AnswerBox::UseReply() {
     }
 }
 
-std::string AnswerBox::Text() const { return text_ ? Trimmed(text_->GetText()) : std::string(); }
-void AnswerBox::SetText(const std::string& text) {
-    if (text_) text_->SetText(text, false);
+AnswerBox::Draft AnswerBox::Written() const {
+    if (!text_) return {};
+    return {Trimmed(text_->GetText()), note_->IsChecked(), ValueOf(status_)};
 }
-bool AnswerBox::IsNote() const { return note_ && note_->IsChecked(); }
-std::string AnswerBox::ThenStatus() const { return ValueOf(status_); }
+
+void AnswerBox::Write(const Draft& draft) {
+    if (!text_) return;
+    text_->SetText(draft.text, false);
+    note_->SetChecked(draft.note);
+    int index = 0;   // a status the item has by now, or its kind no more, is left out
+    for (int i = 0; i < status_->GetItemCount(); ++i)
+        if (const DropdownItem* choice = status_->GetItem(i); choice && choice->value == draft.status) index = i;
+    status_->SetSelectedIndex(index, false);
+}
+
+// ===========================================================================
+// What was written and not sent
+// ===========================================================================
+void Drafts::Of(const std::string& operatorId) {
+    if (operatorId != operator_) written_.clear();
+    operator_ = operatorId;
+}
+
+void Drafts::Keep(int64_t item, const AnswerBox& box) {
+    if (item == 0) return;
+    const AnswerBox::Draft draft = box.Written();
+    if (draft.text.empty()) written_.erase(item);
+    else written_[item] = draft;
+}
+
+void Drafts::Show(int64_t item, AnswerBox& box) const {
+    if (const auto at = written_.find(item); at != written_.end()) box.Write(at->second);
+    if (sending_.count(item)) box.SetBusy(true);
+}
+
+void Drafts::Ended(int64_t item, bool sent) {
+    sending_.erase(item);
+    if (sent) written_.erase(item);
+}
+
+void Drafts::Forget() {
+    written_.clear();
+    operator_.clear();
+}
 
 } // namespace UltraAdmin

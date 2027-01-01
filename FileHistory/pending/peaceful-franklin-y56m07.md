@@ -220,3 +220,50 @@ A draft is seen ahead by who reads the news area
 
 ## Server/UltraStorePortal/ultrastore_portal/web/account.py
 Changing two-factor sign-in ends a removal that was asked for
+
+## Apps/UltraAccount/core/UltraAccountClient.cpp
+## Apps/UltraAccount/core/UltraAccountClient.h
+MayCarryASignIn: which address a password or a session may be sent to, now for every client
+
+## Apps/UltraFeedback/core/FeedbackClient.cpp
+## Apps/UltraFeedback/core/FeedbackClient.h
+A sign-in goes only to https:// or this machine; the team asks for its own and nobody's items, and says who had one before it takes it
+
+## Apps/UltraFeedback/ui/FeedbackWindow.cpp
+## Apps/UltraFeedback/ui/FeedbackWindow.h
+An answer on its way is neither sent twice nor changed
+
+## Apps/UltraAdminShared/ui/ActionDialog.cpp
+## Apps/UltraAdminShared/ui/ActionDialog.h
+The dialog stays until the service answered
+
+## Apps/UltraAdminShared/ui/Conversation.cpp
+## Apps/UltraAdminShared/ui/Conversation.h
+Drafts: an answer that was not sent is kept for its item, a note as a note
+
+## Apps/UltraAdminShared/ui/Triage.cpp
+## Apps/UltraAdminShared/ui/AdminSignIn.cpp
+## Apps/UltraAdminShared/core/AdminPortal.cpp
+## Apps/UltraAdminShared/core/AdminPortal.h
+Who had an item, what becomes of a refund's licence, and only safe addresses for a sign-in
+
+## Apps/UltraAdminSupport/ui/SupportWindow.cpp
+## Apps/UltraAdminSupport/ui/SupportWindow.h
+## Apps/UltraAdminSupport/ui/SupportConversation.cpp
+Answers that were not sent stay, also over a session that ended; the second factor is read again before it is asked for
+
+## Apps/UltraAdminSupport/ui/SupportLists.cpp
+Long lists go on with Show more and keep their place; the waiting list is rebuilt only when it changed
+
+## Apps/UltraAdminSupport/ui/SupportOrders.cpp
+## Apps/UltraAdminSupport/ui/SupportPeople.cpp
+## Apps/UltraAdminSupport/ui/SupportReports.cpp
+## Apps/UltraAdminSupport/main.cpp
+A refund whose answer was lost is not made twice; the licence's fate is read before the decision; clearer buttons
+
+## Apps/UltraFeedbackAdmin/ui/AdminWindow.cpp
+## Apps/UltraFeedbackAdmin/ui/AdminWindow.h
+An answer that was not sent stays with its item, and is not sent twice
+
+## Tests/UltraAdminPortalClientTests.cpp
+Where a sign-in may go, whose an item is, what becomes of a licence

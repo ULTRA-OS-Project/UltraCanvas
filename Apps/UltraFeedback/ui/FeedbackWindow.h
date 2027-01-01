@@ -120,6 +120,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> roadmapColumns_[3];
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> kindFilter_, productFilter_, statusFilter_, sortFilter_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextArea> comment_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> commentSend_;
     std::shared_ptr<UltraCanvas::UltraCanvasCheckbox> mail_;
 
     // Last: its destructor waits for the calls still under way, and their

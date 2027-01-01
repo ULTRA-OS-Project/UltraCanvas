@@ -15,8 +15,14 @@ namespace UltraAdminSupport {
 
 namespace {
 
-// The same for a repeat of the same click, another for the next: a refund
-// whose answer was lost is not made twice.
+// What becomes of the licence, as it was asked for.
+std::string LicenceText(const std::optional<bool>& revoke) {
+    if (!revoke) return Tr("Taken back when everything is given back");
+    return *revoke ? TrC("a licence", "Taken back") : Tr("Stays with the buyer");
+}
+
+// A refund keeps its own until the store says it is made, also when the
+// dialog is opened again: one whose answer was lost is not made twice.
 std::string Once() {
     static const char* const digits = "0123456789abcdef";
     std::random_device device;
@@ -44,10 +50,10 @@ void SupportWindow::LoadOrder(const std::string& id) {
 std::vector<Act> SupportWindow::OrderActs(const UltraAdmin::Order& order, const Source& from) {
     std::vector<Act> acts;
     if (order.request && order.May("decide")) {
-        acts.push_back({"suOrMake", Tr("Make the refund..."), [this, request = *order.request]() { DecideRefund(request, true); }, ButtonVariant::Primary});
+        acts.push_back({"suOrMake", Tr("Make the refund..."), [this, request = *order.request]() { WithFactor([this, request]() { DecideRefund(request, true); }); }, ButtonVariant::Primary});
         acts.push_back({"suOrDecline", Tr("Decline it..."), [this, request = *order.request]() { DecideRefund(request, false); }});
     } else if (!order.request && order.May("refund")) {
-        acts.push_back({"suOrRefund", Tr("Give money back..."), [this, order, from]() { GiveBack(order, from); }});
+        acts.push_back({"suOrRefund", Tr("Give money back..."), [this, order, from]() { WithFactor([this, order, from]() { GiveBack(order, from); }); }});
     }
     if (order.request && order.request->yours)
         acts.push_back({"suOrWithdraw", Tr("Take the request back"), [this, id = order.request->id]() {
@@ -76,6 +82,7 @@ void SupportWindow::ShowOrder(const UltraAdmin::Order& order) {
         auto facts = MakeFacts("suOrRequestFacts");
         AddFact(facts, "suOqAmount", Tr("Amount"), MoneyText(request.amount, request.currency));
         AddFact(facts, "suOqBy", Tr("Asked for by"), TrF("{0}, {1}", request.askedBy, MomentText(request.askedAt)));
+        AddFact(facts, "suOqLicence", Tr("Licence"), LicenceText(request.revoke));
         AddFact(facts, "suOqWhy", Tr("Why"), request.note);
         box->AddChild(facts);
         if (request.yours) AddText(box, "suOqYours", Tr("You asked for it: somebody who manages the money decides."), LabelVariant::Muted);
@@ -140,29 +147,40 @@ void SupportWindow::GiveBack(const UltraAdmin::Order& order, const Source& from)
     action.title = TrF("Give money back for {0}", order.name);
     action.intro = TrF("{0} can be given back.", MoneyText(order.left, order.currency));
     if (order.limit)
-        action.intro += " " + TrF("You give back up to {0} in all for one order; more than that is asked for, and somebody who manages the money decides.", MoneyText(*order.limit, "EUR"));
+        action.intro += " " + (*order.limit == "0.00" ? Tr("It is asked for, and somebody who manages the money decides.")
+                                                      : TrF("You can give back up to {0} yourself now; more than that is asked for, and somebody who manages the money decides.",
+                                                            MoneyText(*order.limit, "EUR")));
     action.button = Tr("Give it back");
     action.dangerous = true;
     action.fields = {
         {"amount", TrF("Amount in {0}", order.currency), FieldKind::Line, NumberText(order.left), {}, Tr("Say how much."), {}},
         {"licence", Tr("Licence"), FieldKind::Choice, {}, {}, {},
-         {{"", Tr("Taken back when everything is given back")}, {"revoke", Tr("Taken back")}, {"keep", Tr("Stays with the buyer")}}},
+         {{"", LicenceText(std::nullopt)}, {"revoke", LicenceText(true)}, {"keep", LicenceText(false)}}},
         {"note", Tr("Why"), FieldKind::Line, {}, Tr("The audit log keeps it"), order.limit ? Tr("Say why.") : std::string(), {}},
     };
     if (me_.twoFactor) action.fields.push_back(CodeField());
+    std::shared_ptr<std::string>& once = refundOnce_[me_.id + "/" + order.id];
+    if (!once) once = std::make_shared<std::string>(Once());
     AskFor<RefundDone>(
         window_.get(), async_, action,
-        [store = Store(), id = order.id, from, once = Once()](const Values& values) {
+        [store = Store(), id = order.id, from, once](const Values& values) {
             Refund refund;
             refund.amount = NumberFrom(values.at("amount"));
             if (!values.at("licence").empty()) refund.revoke = values.at("licence") == "revoke";
             refund.note = values.at("note");
-            refund.once = once;
+            refund.once = *once;
             if (values.count("code")) refund.code = values.at("code");
             refund.from = from;
-            return store.GiveBack(id, refund);
+            Result<RefundDone> done = store.GiveBack(id, refund);
+            if (!done && done.error.code == "already_made") {
+                // The earlier one, whose answer was lost, was made with another amount: what is asked for next is a new one.
+                *once = Once();
+                done.error.message = Tr("The refund you asked for before was made, though its answer was lost. Close this and read the order again before you give back more.");
+            }
+            return done;
         },
         [this](const RefundDone& done) {
+            refundOnce_.erase(me_.id + "/" + done.order.id);
             SetNotice(done.made ? Tr("The money is given back.") : Tr("That is more than you give back alone: it was asked for, and waits for whoever manages the money."));
             GotOrder(done.order);
         });
@@ -172,7 +190,7 @@ void SupportWindow::EndRecurring(const UltraAdmin::Order& order) {
     Action action;
     action.id = "er";
     action.title = Tr("End the recurring payment");
-    action.intro = TrF("{0} is not charged again. What is paid for runs until its day.", order.name);
+    action.intro = TrF("Nothing more is charged for {0}. What is paid for runs until its day.", order.name);
     action.button = Tr("End it");
     AskFor<UltraAdmin::Order>(window_.get(), async_, action, [store = Store(), id = order.id](const Values&) { return store.EndRecurring(id); },
                               [this](const UltraAdmin::Order& now) {
@@ -186,6 +204,7 @@ void SupportWindow::DecideRefund(const RefundRequest& request, bool make) {
     action.id = "dr";
     action.title = make ? Tr("Make the refund") : Tr("Decline the refund");
     action.intro = TrF("{0} for {1}, asked for by {2}: {3}", MoneyText(request.amount, request.currency), request.name, request.askedBy, request.note);
+    if (make) action.intro += "\n" + TrF("The licence: {0}", LicenceText(request.revoke));
     action.button = make ? Tr("Give it back") : Tr("Decline");
     action.dangerous = make;
     action.fields = {{"answer", Tr("To your colleague"), FieldKind::Line, {}, {}, make ? std::string() : Tr("Say why."), {}}};

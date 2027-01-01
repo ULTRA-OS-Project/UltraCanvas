@@ -134,6 +134,7 @@ RefundRequest RequestOf(const JSONValue& v) {
     r.note = v.Get("note").GetString();
     r.askedBy = v.Get("asked_by").GetString();
     r.askedAt = v.Get("asked_at").GetString();
+    if (v.Get("revoke").IsBoolean()) r.revoke = v.Get("revoke").GetBoolean(false);
     r.yours = v.Get("yours").GetBoolean(false);
     return r;
 }
@@ -298,6 +299,7 @@ std::string Portal::FeedbackUrl(const std::string& portalUrl) { return TrimSlash
 Result<std::string> Portal::Ask(const std::string& method, const std::string& path, const std::string& jsonBody) const {
     using R = Result<std::string>;
     if (token_.empty()) return R::Fail(Error{"unauthorized", Tr("Sign in with your operator account first"), 401});
+    if (const auto refused = UltraFeedback::RefuseAddress(url_)) return R::Fail(*refused);
     const HttpReply reply = call_({method, url_ + path, "Bearer " + token_, jsonBody, {}});
     if (!reply.error.empty() && reply.status == 0) return R::Fail(Error{"network", Tr("The store could not be reached"), 0});
     if (reply.status >= 200 && reply.status < 300) return R::Succeed(reply.body);

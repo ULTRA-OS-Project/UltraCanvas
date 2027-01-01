@@ -62,8 +62,8 @@ void SignIn(UltraCanvasWindowBase* parent, Async& async, const SignInFor& applic
                 return at == values.end() ? std::string() : at->second;
             };
             AdminSettings next = settings;
-            next.signInUrl = value("store");
-            next.url = value("url").empty() ? Portal::FeedbackUrl(next.signInUrl) : value("url");
+            next.signInUrl = UltraFeedback::FullAddress(value("store"));
+            next.url = value("url").empty() ? Portal::FeedbackUrl(next.signInUrl) : UltraFeedback::FullAddress(value("url"));
             next.token = value("token");
             if (next.token.empty()) {
                 next.email = value("email");

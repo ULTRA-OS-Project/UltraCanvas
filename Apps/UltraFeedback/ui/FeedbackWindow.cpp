@@ -505,6 +505,7 @@ void FeedbackWindow::SelectItem(int64_t id) {
 void FeedbackWindow::ShowEmptyDetail(const std::string& text) {
     detail_ = Item{};
     comment_.reset();
+    commentSend_.reset();
     detailPane_->ClearChildren();
     if (!text.empty()) detailPane_->AddChild(Ui::MakeWrapped("fbDetailEmpty", text, Ui::SizeBody(), LabelVariant::Muted));
 }
@@ -512,6 +513,7 @@ void FeedbackWindow::ShowEmptyDetail(const std::string& text) {
 void FeedbackWindow::ShowDetail(const Item& item) {
     detail_ = item;
     comment_.reset();
+    commentSend_.reset();
     detailPane_->ClearChildren();
     auto& pane = *detailPane_;
 
@@ -628,9 +630,9 @@ void FeedbackWindow::ShowDetail(const Item& item) {
     pane.AddChild(comment_);
     auto foot = Ui::MakeRow("fbdFoot");
     foot->AddStretchSpacer(1);
-    auto send = Ui::MakePill("fbdSend", Tr("Send"), 100, ButtonVariant::Primary);
-    send->onClick = [this]() { SendComment(); };
-    foot->AddChild(send);
+    commentSend_ = Ui::MakePill("fbdSend", Tr("Send"), 100, ButtonVariant::Primary);
+    commentSend_->onClick = [this]() { SendComment(); };
+    foot->AddChild(commentSend_);
     pane.AddChild(foot);
 }
 
@@ -891,12 +893,17 @@ void FeedbackWindow::AttachFiles() {
 }
 
 void FeedbackWindow::SendComment() {
-    if (!comment_) return;
+    if (!comment_ || commentSend_->IsDisabled()) return;
     const std::string text = Trimmed(comment_->GetText());
     if (text.empty()) return;
     const int64_t id = detail_.id;
+    // On its way it is neither sent twice nor changed.
+    comment_->SetReadOnly(true);
+    commentSend_->SetDisabled(true);
     async_.Run([client = client_, token = session_.token, id, text]() { return client.AddComment(token, id, text); },
-               [this, id, text, item = detail_](const Result<Entry>& entry) {
+               [this, id, text, item = detail_, area = comment_, send = commentSend_](const Result<Entry>& entry) {
+                   area->SetReadOnly(static_cast<bool>(entry));   // it stays closed once it is sent: the thread is read anew
+                   send->SetDisabled(static_cast<bool>(entry));
                    if (!entry && entry.error.code == "solved_long_ago") {
                        // Solved a while ago: what was typed becomes a new question that names this one.
                        NewItemPreset preset;

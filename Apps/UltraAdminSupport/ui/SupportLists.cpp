@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <utility>
 
 using namespace UltraCanvas;
 using UltraFeedback::AdminListing;
@@ -20,10 +21,24 @@ namespace UltraAdminSupport {
 
 namespace {
 
+constexpr int kPage = 50;   // entries a list is read by
+
 std::shared_ptr<UltraCanvasDropdown> MakeFilter(const std::string& id) {
     auto filter = CreateDropdown(id, 0, 0, 0, Ui::kControlHeight);
     filter->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
     return filter;
+}
+
+// The first `pages` pages of a list as one.
+template <typename P, typename Ask>
+Result<P> Pages(int pages, int size, Ask ask) {
+    Result<P> all = ask(0);
+    for (int n = 1; n < pages && all && static_cast<int>(all.value->rows.size()) < all.value->total; ++n) {
+        Result<P> next = ask(n * size);
+        if (!next) return next;
+        all.value->rows.insert(all.value->rows.end(), next.value->rows.begin(), next.value->rows.end());
+    }
+    return all;
 }
 
 } // namespace
@@ -37,6 +52,8 @@ void SupportWindow::ShowView(View view) {
         return;
     }
     view_ = view;
+    newList_ = true;
+    pages_ = 1;
     SetNotice("");
     for (const auto& nav : navs_) nav.second->SetThemeVariant(nav.first == view_ ? ButtonVariant::Selected : ButtonVariant::Ghost);
     FillFilter();
@@ -84,6 +101,8 @@ void SupportWindow::FillFilter() {
         filter_->SetSelectedIndex(index, false);
         filter_->onSelectionChanged = [this](int, const DropdownItem& item) {
             chosen_[view_] = item.value;
+            newList_ = true;
+            pages_ = 1;
             Reload();
         };
         auto row = Ui::MakeRow("suFilterRow");
@@ -114,7 +133,9 @@ void SupportWindow::Reload() {
         case View::Inquiries: LoadConversations(); return;
         case View::Reports:
             listInfo_->SetText(Tr("Loading…"));
-            async_.Run([store = Store(), state = chosen_[view_]]() { return store.Reports(state); },
+            async_.Run([store = Store(), state = chosen_[view_], pages = pages_]() {
+                           return Pages<Page<ReportRow>>(pages, kPage, [&](int offset) { return store.Reports(state, offset, kPage); });
+                       },
                        [this, turn](const Result<Page<ReportRow>>& page) {
                            if (turn != listTurn_) return;
                            if (page) ShowReports(page.Value());
@@ -124,9 +145,9 @@ void SupportWindow::Reload() {
         case View::Orders:
             listInfo_->SetText(Tr("Loading…"));
             async_.Run(
-                [store = Store(), state = chosen_[view_]]() {
+                [store = Store(), state = chosen_[view_], pages = pages_]() {
                     // The refunds that wait stand over the orders; a refusal of either is the list's.
-                    return std::make_pair(store.RefundRequests(), store.Orders(state));
+                    return std::make_pair(store.RefundRequests(), Pages<OrderPage>(pages, kPage, [&](int offset) { return store.Orders(state, offset, kPage); }));
                 },
                 [this, turn](const std::pair<Result<std::vector<RefundRequest>>, Result<OrderPage>>& got) {
                     if (turn != listTurn_) return;
@@ -160,9 +181,26 @@ void SupportWindow::Reload() {
 // The entries
 // ===========================================================================
 void SupportWindow::ClearList(const std::string& info) {
+    listPlace_ = std::exchange(newList_, false) ? 0 : list_->GetVerticalScrollPosition();
     list_->ClearChildren();
     cards_.clear();
+    waitingShown_.clear();
     listInfo_->SetText(info);
+}
+
+void SupportWindow::ListFilled(int shown, int total) {
+    if (total > shown && shown > 0) {
+        auto row = Ui::MakeRow("suMoreRow");
+        auto more = Ui::MakePill("suMore", Tr("Show more"), 120);
+        more->onClick = [this]() {
+            ++pages_;
+            app_.PostToUIThread([this]() { Reload(); });
+        };
+        row->AddChild(more);
+        row->AddStretchSpacer(1);
+        list_->AddChild(row);
+    }
+    if (listPlace_ > 0) list_->ScrollToVertical(listPlace_);
 }
 
 void SupportWindow::AddGroup(const std::string& id, const std::string& text) {
@@ -218,7 +256,24 @@ void SupportWindow::ShowWaiting() {
         for (const WaitingEntry& entry : group.entries) rows.push_back({&group, &entry});
     }
     std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.entry->since < b.entry->since; });
+    const auto lineOf = [](const Row& row) {
+        std::string line = WaitingKindText(*row.group);
+        if (!row.entry->by.empty()) line += "  ·  " + row.entry->by;
+        return line + "  ·  " + AgeText(row.entry->since);
+    };
+    // It is read every minute. What is the same stays as it is, under the
+    // mouse and with the keyboard on it; only how long it waits goes on.
+    std::string now = me_.id;
+    for (const Row& row : rows)
+        for (const std::string& part : {row.entry->id, row.entry->title, row.entry->by, row.entry->target.kind, row.entry->target.id}) now += part + '\n';
+    for (const std::string& notice : waiting_.notices) now += notice + '\n';
+    now += std::to_string(total);
+    if (now == waitingShown_ && cards_.size() == rows.size()) {
+        for (size_t i = 0; i < rows.size(); ++i) cards_[i].second->SetSubtitle(lineOf(rows[i]));
+        return;
+    }
     ClearList("");
+    waitingShown_ = now;
     for (const Row& row : rows) {
         const Target& target = row.entry->target;
         Opened what{Opened::Kind::Elsewhere, row.entry->id, {}};
@@ -226,13 +281,11 @@ void SupportWindow::ShowWaiting() {
         else if (target.kind == "refund") what = {Opened::Kind::Order, target.id, {}};
         else if (target.kind == "report") what = {Opened::Kind::Report, target.id, {}};
         else if (target.kind == "factor") what = {Opened::Kind::Factor, target.id, {}};
-        std::string line = WaitingKindText(*row.group);
-        if (!row.entry->by.empty()) line += "  ·  " + row.entry->by;
-        line += "  ·  " + AgeText(row.entry->since);
-        AddRow(what, row.entry->title, line);
+        AddRow(what, row.entry->title, lineOf(row));
     }
     for (size_t i = 0; i < waiting_.notices.size(); ++i)
         list_->AddChild(Ui::MakeWrapped("suWaitNote" + std::to_string(i), waiting_.notices[i], Ui::SizeSmall(), LabelVariant::Muted));
+    ListFilled();
     if (me_.id.empty()) return;
     listInfo_->SetText(rows.empty() ? Tr("Nothing waits for you.")
                        : total > static_cast<int>(rows.size())
@@ -256,42 +309,37 @@ void SupportWindow::LoadConversations() {
     asked.help = true;
     asked.listing.status = chosen == "ours" ? "open" : chosen;
     asked.listing.sort = chosen.empty() ? "new" : "old";   // what is open: the longest first
-    asked.listing.limit = 100;
-    if (view_ == View::Mine) {
-        asked.byAssignee = true;
-        asked.assignee = me_.AssigneeName();
-    }
+    asked.listing.limit = kPage;
+    // What a colleague has taken is theirs.
+    asked.byAssignee = view_ == View::Mine || chosen == "ours";
+    asked.assignee = asked.byAssignee ? me_.AssigneeName() : std::string();
+    asked.orNobody = chosen == "ours";
     async_.Run(
-        [talk = Talk(), asked, kinds]() mutable {
+        [talk = Talk(), asked, kinds, pages = pages_]() mutable {
             ItemPage all;
             for (const std::string& kind : kinds) {
                 asked.listing.kind = kind;
-                Result<ItemPage> page = talk.Items(asked);
-                if (!page) return page;
-                all.total += page.Value().total;
-                all.items.insert(all.items.end(), page.Value().items.begin(), page.Value().items.end());
+                int total = 0;
+                for (int n = 0; n < pages && (n == 0 || n * kPage < total); ++n) {
+                    asked.listing.offset = n * kPage;
+                    Result<ItemPage> page = talk.Items(asked);
+                    if (!page) return page;
+                    total = page.Value().total;
+                    all.items.insert(all.items.end(), page.Value().items.begin(), page.Value().items.end());
+                }
+                all.total += total;
             }
             const bool old = asked.listing.sort == "old";
             std::stable_sort(all.items.begin(), all.items.end(),
                              [old](const Item& a, const Item& b) { return old ? a.createdAt < b.createdAt : a.createdAt > b.createdAt; });
+            // Of two kinds only so many as each was read: after them one that was not read yet may come first.
+            if (all.items.size() > static_cast<size_t>(pages * kPage)) all.items.resize(static_cast<size_t>(pages * kPage));
             return Result<ItemPage>::Succeed(std::move(all));
         },
-        [this, turn, ours = chosen == "ours"](const Result<ItemPage>& page) {
+        [this, turn](const Result<ItemPage>& page) {
             if (turn != listTurn_) return;
-            if (!page) {
-                Failed(page.error);
-                return;
-            }
-            std::vector<Item> items = page.Value().items;
-            int total = page.Value().total;
-            if (ours) {
-                // What a colleague has taken is theirs.
-                const std::string me = me_.AssigneeName();
-                const size_t before = items.size();
-                items.erase(std::remove_if(items.begin(), items.end(), [&me](const Item& item) { return !item.assignee.empty() && item.assignee != me; }), items.end());
-                total -= static_cast<int>(before - items.size());
-            }
-            ShowConversations(items, total);
+            if (page) ShowConversations(page.Value().items, page.Value().total);
+            else Failed(page.error);
         });
 }
 
@@ -310,6 +358,7 @@ void SupportWindow::ShowConversations(const std::vector<Item>& items, int total)
                pressing ? PriorityLabel(item.priority) : UltraFeedback::StatusLabel(item, true),
                pressing ? PriorityVariant(item.priority) : UltraFeedback::StatusVariant(item.status));
     }
+    ListFilled(static_cast<int>(items.size()), total);
     if (items.empty()) listInfo_->SetText(view_ == View::Mine ? Tr("No open conversation is assigned to you.") : Tr("Nothing here."));
     else if (total > static_cast<int>(items.size())) listInfo_->SetText(TrF("The first {0} of {1}.", items.size(), total));
     else listInfo_->SetText(TrN("{n} conversation", "{n} conversations", static_cast<long long>(items.size())));
@@ -318,6 +367,7 @@ void SupportWindow::ShowConversations(const std::vector<Item>& items, int total)
 void SupportWindow::ShowReports(const Page<ReportRow>& page) {
     ClearList("");
     for (const ReportRow& row : page.rows) AddReportRow(row);
+    ListFilled(static_cast<int>(page.rows.size()), page.total);
     if (page.rows.empty()) listInfo_->SetText(Tr("Nothing here."));
     else if (page.total > static_cast<int>(page.rows.size())) listInfo_->SetText(TrF("The first {0} of {1}.", page.rows.size(), page.total));
     else listInfo_->SetText(TrN("{n} report", "{n} reports", static_cast<long long>(page.rows.size())));
@@ -335,6 +385,7 @@ void SupportWindow::ShowOrders(const std::vector<RefundRequest>& requests, const
                request.yours ? TrF("You asked for it  ·  {0}", AgeText(request.askedAt)) : TrF("{0} asked for it  ·  {1}", request.askedBy, AgeText(request.askedAt)));
     if (!requests.empty()) AddGroup("suOrdersHead", Tr("Orders"));
     for (const OrderRow& order : page.rows) AddOrderRow(order);
+    ListFilled(static_cast<int>(page.rows.size()), page.total);
     if (page.rows.empty() && requests.empty()) listInfo_->SetText(Tr("Nothing here."));
     else if (page.total > static_cast<int>(page.rows.size())) listInfo_->SetText(TrF("The latest {0} of {1}.", page.rows.size(), page.total));
     else listInfo_->SetText(TrN("{n} order", "{n} orders", static_cast<long long>(page.rows.size())));
@@ -348,7 +399,7 @@ void SupportWindow::ShowPeople(const std::vector<FactorRemoval>& factors) {
         AddRow({Opened::Kind::Factor, std::to_string(removal.id), {}}, removal.email,
                removal.waitsFor == "person" ? TrF("Off on {0}, unless they stop it", MomentText(removal.dueAt))
                                             : TrF("{0} asked for it  ·  {1}", removal.askedBy, AgeText(removal.askedAt)),
-               removal.waitsFor == "person" ? Tr("Confirmed") : Tr("To confirm"), removal.waitsFor == "person" ? BadgeVariant::Neutral : BadgeVariant::Warning);
+               removal.waitsFor == "person" ? TrC("a lost second factor", "Confirmed") : Tr("To confirm"), removal.waitsFor == "person" ? BadgeVariant::Neutral : BadgeVariant::Warning);
 }
 
 void SupportWindow::ShowFound(const Found& found) {
@@ -372,16 +423,13 @@ void SupportWindow::ShowFound(const Found& found) {
 // What is open
 // ===========================================================================
 void SupportWindow::Open(const Opened& what, bool again) {
-    if (!again && !(what == open_)) {
-        kept_.clear();
-        SetNotice("");   // it was about what was open before
-    }
+    if (!again && !(what == open_)) SetNotice("");   // it was about what was open before
     open_ = what;
     ++openTurn_;
     MarkOpen();
     switch (what.kind) {
         case Opened::Kind::Nothing: ShowNothing(""); return;
-        case Opened::Kind::Conversation: LoadConversation(std::atoll(what.id.c_str()), again); return;
+        case Opened::Kind::Conversation: LoadConversation(std::atoll(what.id.c_str())); return;
         case Opened::Kind::Person: LoadPerson(what.id, what.from); return;
         case Opened::Kind::Order: LoadOrder(what.id); return;
         case Opened::Kind::Report: LoadReport(std::atoll(what.id.c_str())); return;
@@ -437,6 +485,7 @@ std::string SupportWindow::NameOf(const Opened& what) const {
 
 // The pane emptied for what opens in it, with the way back.
 UltraCanvasContainer& SupportWindow::StartDetail(bool withAbout) {
+    drafts_.Keep(item_.id, answer_);
     triage_.Clear();
     answer_.Clear();
     item_ = Item{};

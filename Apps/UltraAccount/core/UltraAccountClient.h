@@ -76,6 +76,11 @@ struct HttpReply {
 using HttpCall = std::function<HttpReply(const HttpRequest& request)>;
 HttpCall UltraNetCall();
 
+// Whether a password or a session may be sent there, and the browser opened
+// on it: an https:// address, or http:// on this machine for a developer's
+// portal, and nothing in it an address is not written with.
+bool MayCarryASignIn(const std::string& url);
+
 // ----- what a call returns -----
 // `code` is the account's error ("bad_code", "code_sent", "no_such_key",
 // "invalid_token", ...), or one of this client's: "network" when the account

@@ -34,7 +34,6 @@ void SupportWindow::AskForAccount(const std::string& account, const std::string&
         [this](const Answer& answer) {
             SetNotice("");
             trail_.clear();
-            kept_.clear();
             open_ = {Opened::Kind::Person, answer.person.id, answer.from};
             ++openTurn_;
             MarkOpen();
@@ -83,7 +82,7 @@ void SupportWindow::ShowPerson(const Person& person) {
     if (person.May("write")) acts.push_back({"suPeWrite", Tr("Write to them..."), [this, person]() { WriteTo(person); }});
     if (person.May("sign_out")) acts.push_back({"suPeOut", Tr("Sign out everywhere..."), [this, person]() { SignOutEverywhere(person); }});
     if (person.May("factor") && person.twoFactor && !person.removal)
-        acts.push_back({"suPeFactorOff", Tr("Second factor lost..."), [this, person]() { AskFactorOff(person); }});
+        acts.push_back({"suPeFactorOff", Tr("Second factor lost..."), [this, person]() { WithFactor([this, person]() { AskFactorOff(person); }); }});
     AddActs(account, "suPeActs", acts);
     pane.AddChild(account);
 
@@ -98,7 +97,7 @@ void SupportWindow::ShowPerson(const Person& person) {
                 "  ·  " + TrN("{n} file", "{n} files", person.storageFiles));
     if (!person.storageOwn.empty())
         AddFact(used, "suStOwn", Tr("An amount of their own"),
-                person.storageUntil.empty() ? TrF("{0} GB", person.storageOwn) : TrF("{0} GB until {1}", person.storageOwn, DayText(person.storageUntil)));
+                person.storageUntil.empty() ? TrF("{0} GB", NumberText(person.storageOwn)) : TrF("{0} GB until {1}", NumberText(person.storageOwn), DayText(person.storageUntil)));
     AddFact(used, "suStStopped", Tr("Stopped"), person.storageStopped);
     storage->AddChild(used);
     acts.clear();
@@ -186,7 +185,7 @@ void SupportWindow::ChangeStorage(const Person& person, const std::string& what)
         action.fields.push_back({"until", Tr("Until"), FieldKind::Day, {}, Tr("Until it is taken back"), {}, {}});
     } else {
         action.title = Tr("Back to the plan's amount");
-        action.button = Tr("Take it back");
+        action.button = TrC("an amount of storage", "Take it back");
     }
     action.fields.push_back(why);
     AskFor<Person>(
@@ -269,7 +268,7 @@ void SupportWindow::AddRemoval(UltraCanvasContainer& pane, const FactorRemoval& 
                             Action action;
                             action.id = "fs";
                             action.title = Tr("Leave the second factor on");
-                            action.button = Tr("Stop it");
+                            action.button = Tr("Leave it on");
                             action.fields = {{"why", Tr("Why"), FieldKind::Line, {}, {}, Tr("Say why."), {}}};
                             AskFor<UltraFeedback::Done>(
                                 window_.get(), async_, action, [store = Store(), id](const Values& values) { return store.StopFactor(id, values.at("why")); },

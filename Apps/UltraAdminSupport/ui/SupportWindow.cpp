@@ -241,6 +241,7 @@ void SupportWindow::Failed(const Error& error) {
         // The session is over (an operator's lasts some hours), or a role
         // was taken away: sign in again.
         settings_.token.clear();
+        afterSignIn_ = open_;
         UpdateAccount();
         app_.PostToUIThread([this]() { OpenSignIn(); });
     }
@@ -267,8 +268,8 @@ void SupportWindow::Forget() {
     toldKnown_ = false;
     factors_.clear();
     found_.clear();
-    kept_.clear();
     trail_.clear();
+    pages_ = 1;
     ++listTurn_;
     ++openTurn_;
     listHead_->ClearChildren();
@@ -299,35 +300,53 @@ void SupportWindow::SignOut() {
     settings_.token.clear();
     settings_.Save(AdminSettings::DefaultPath("UltraAdminSupport"));
     Forget();
+    drafts_.Forget();
+    afterSignIn_ = Opened{};
     SetNotice(Tr("Signed out on this machine."));
 }
 
-void SupportWindow::Connect() {
+void SupportWindow::ReadMe(std::function<void()> then) {
     async_.Run([store = Store()]() { return store.Me(); },
-               [this](const Result<Operator>& me) {
+               [this, token = settings_.token, then = std::move(then)](const Result<Operator>& me) {
+                   if (token != settings_.token) return;   // somebody else's answer by now
                    if (!me) {
                        Failed(me.error);
                        return;
                    }
                    me_ = me.Value();
-                   if (!me_.twoFactor && !me_.twoFactorDue.empty())
-                       SetNotice(TrF("Every operator needs two-factor sign-in. Set it up on your account's page in the browser until {0}: after that day your roles are closed.",
-                                     DayText(me_.twoFactorDue)));
                    UpdateAccount();
                    UpdateNav();
-                   if (me_.Opens("feedback")) LoadReplies();
-                   ShowView(view_);
-                   RefreshWaiting();
+                   if (then) then();
                });
+}
+
+void SupportWindow::WithFactor(std::function<void()> then) {
+    if (me_.twoFactor) then();
+    else ReadMe(std::move(then));
+}
+
+void SupportWindow::Connect() {
+    ReadMe([this]() {
+        // After a session that was over the same person goes on where they were; to another one nothing of it is shown.
+        drafts_.Of(me_.id);
+        const Opened before = std::exchange(afterSignIn_, Opened{});
+        if (me_.Opens("feedback")) LoadReplies();
+        ShowView(view_);
+        if (!me_.twoFactor && !me_.twoFactorDue.empty())
+            SetNotice(TrF("Every operator needs two-factor sign-in. Set it up on your account's page in the browser until {0}: after that day your roles are closed.",
+                          DayText(me_.twoFactorDue)));
+        if (before.kind != Opened::Kind::Nothing && before.kind != Opened::Kind::Elsewhere) Open(before, true);
+    });
     async_.Run([talk = Talk()]() { return talk.Products(); },
-               [this](const Result<std::vector<Product>>& products) {
-                   if (products && !products.Value().empty()) products_ = products.Value();
+               [this, token = settings_.token](const Result<std::vector<Product>>& products) {
+                   if (token == settings_.token && products && !products.Value().empty()) products_ = products.Value();
                });
 }
 
 void SupportWindow::Refresh() {
     if (!SignedIn()) return;
     SetNotice("");
+    ReadMe(nullptr);
     RefreshWaiting();
     if (view_ != View::Waiting) Reload();
     if (open_.kind != Opened::Kind::Nothing) Open(open_, true);

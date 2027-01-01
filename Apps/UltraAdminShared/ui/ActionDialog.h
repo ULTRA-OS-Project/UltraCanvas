@@ -2,7 +2,8 @@
 // A dialog that asks for what an action needs - a reason, an amount, the
 // operator's second factor - and does it: the call runs on the window's
 // worker while the dialog stays, a refusal is read in the dialog with
-// everything still filled in, and it closes when the thing is done.
+// everything still filled in, and it closes when the thing is done. It does
+// not close before the answer is there: what was done is never left unsaid.
 //
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once

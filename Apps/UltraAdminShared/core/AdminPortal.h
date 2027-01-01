@@ -109,6 +109,7 @@ struct HistoryLine {
 struct RefundRequest {
     int64_t id = 0, conversation = 0;
     std::string order, name, amount, currency, note, askedBy, askedAt;
+    std::optional<bool> revoke;                // whether the licence goes too; unset: when everything is given back
     bool yours = false;                        // asked by whoever is signed in: somebody else decides
 };
 
@@ -119,7 +120,7 @@ struct Order : OrderRow {
     bool endDue = false;                       // the recurring payment has not been ended at the provider yet
     std::vector<Payment> payments;
     std::string left;                          // what can still be given back
-    std::optional<std::string> limit;          // what this operator gives back alone, in euros; none: no limit
+    std::optional<std::string> limit;          // what this operator still gives back of it alone, in euros; none: no limit
     std::optional<RefundRequest> request;
     std::vector<std::string> may;              // "refund", "end_recurring", "decide"
     std::vector<HistoryLine> history;

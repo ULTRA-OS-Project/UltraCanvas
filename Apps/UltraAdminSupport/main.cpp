@@ -62,6 +62,7 @@ int main(int argc, char* argv[]) {
     app.SetDefaultWindowIcon(UltraCanvas::NormalizePath(UltraCanvas::GetResourcesDir() + "media/appicon/UltraAdminSupport.png"));
 
     UltraFeedback::AdminSettings settings = UltraFeedback::AdminSettings::Load(UltraFeedback::AdminSettings::DefaultPath("UltraAdminSupport"));
+    store = UltraFeedback::FullAddress(store);
     if (!store.empty() && store != settings.signInUrl) {
         // A session is good at the portal it is from, and is sent to no other.
         settings.signInUrl = store;

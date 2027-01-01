@@ -77,6 +77,10 @@ private:
     void SignOut();
     void Forget();                       // nothing of the last session is left in the window
     void Connect();
+    void ReadMe(std::function<void()> then);   // the roles and the second factor as they are now
+    // Two-factor sign-in may have been turned on since the sign-in: before
+    // something that asks for its code, that is read again.
+    void WithFactor(std::function<void()> then);
     void Refresh();
     void RefreshWaiting();
     void NotifyNew(const Waiting& waiting);
@@ -87,6 +91,7 @@ private:
     void Reload();
     void FillFilter();
     void ClearList(const std::string& info);
+    void ListFilled(int shown = 0, int total = 0);   // the list is as it is read: where it stood, and "Show more"
     void ShowWaiting();
     void LoadConversations();
     void ShowConversations(const std::vector<UltraFeedback::Item>& items, int total);
@@ -110,7 +115,7 @@ private:
     std::string NameOf(const Opened& what) const;
 
     // (SupportConversation.cpp)
-    void LoadConversation(int64_t id, bool again);
+    void LoadConversation(int64_t id);
     void ShowConversation(const UltraFeedback::Item& item, const std::string& alsoOpen);
     void ShowAbout(const UltraFeedback::Item& item);
     void ShowAboutOrder(const Order& order);
@@ -165,7 +170,13 @@ private:
     std::vector<Opened> trail_;                  // what "Back" leads to, the last first at the end
     std::vector<std::pair<Opened, UltraCanvas::UltraCanvasCard*>> cards_;
     UltraFeedback::Item item_;                   // the open conversation
-    std::string kept_;                           // an answer that was not sent, while its conversation is read anew
+    UltraAdmin::Drafts drafts_;                  // the answers that were not sent
+    Opened afterSignIn_;                         // what was open when the session ended
+    std::map<std::string, std::shared_ptr<std::string>> refundOnce_;   // an operator's refund of an order, the same until it is known to be made
+    int pages_ = 1;                              // how much of a long list is shown
+    bool newList_ = true;                        // the next list is another one: it starts at its top
+    int listPlace_ = 0;                          // how far it was scrolled
+    std::string waitingShown_;                   // the entries of the waiting list as they stand there
     int listTurn_ = 0;                           // counts the lists asked for: an answer to an older one is dropped
     int openTurn_ = 0;
     int themeHandler_ = -1;

@@ -22,10 +22,8 @@ namespace AdminDialogs = UltraFeedback::AdminDialogs;
 
 namespace UltraAdminSupport {
 
-void SupportWindow::LoadConversation(int64_t id, bool again) {
+void SupportWindow::LoadConversation(int64_t id) {
     const int turn = openTurn_;
-    // Read anew, what was written and not sent is kept.
-    if (again && item_.id == id && !answer_.Text().empty()) kept_ = answer_.Text();
     struct Got {
         Result<Item> item;
         std::string alsoOpen;
@@ -61,7 +59,7 @@ void SupportWindow::ShowConversation(const Item& item, const std::string& alsoOp
     AddHeading(pane, item, products_);
     if (!alsoOpen.empty()) {
         auto other = MakeBox("suAlsoOpen", TrF("{0} has this open now", alsoOpen));
-        AddText(other, "suAlsoOpenText", Tr("If you answer as well, the person gets two answers. Write a note, or ask them first."), LabelVariant::Muted);
+        AddText(other, "suAlsoOpenText", TrF("If you answer as well, the person gets two answers. Write a note, or ask {0} first.", alsoOpen), LabelVariant::Muted);
         pane.AddChild(other);
     }
     triage_.Build(pane, item, products_, me_.AssigneeName(), write,
@@ -86,8 +84,7 @@ void SupportWindow::ShowConversation(const Item& item, const std::string& alsoOp
     if (write) {
         answer_.Build(pane, item, UltraFeedback::ProductText(products_, item), replies_, [this](const std::string& text) { SetNotice(text); },
                       [this]() { SendAnswer(); });
-        if (!kept_.empty()) answer_.SetText(kept_);
-        kept_.clear();
+        drafts_.Show(item.id, answer_);
     }
     if (item.kind == kHelp) ShowAbout(item);
 }
@@ -153,8 +150,8 @@ void SupportWindow::ShowAboutOrder(const Order& order) {
 // ===========================================================================
 void SupportWindow::LoadReplies() {
     async_.Run([talk = Talk()]() { return talk.Replies(true); },
-               [this](const Result<std::vector<StandardReply>>& replies) {
-                   if (!replies) return;
+               [this, token = settings_.token](const Result<std::vector<StandardReply>>& replies) {
+                   if (!replies || token != settings_.token) return;
                    replies_ = replies.Value();
                    answer_.SetReplies(replies_);
                });
@@ -170,6 +167,12 @@ void SupportWindow::SaveTriage() {
     async_.Run([talk = Talk(), id = item_.id, change]() { return talk.Update(id, change); },
                [this, id = item_.id](const Result<Item>& item) {
                    if (!item) {
+                       if (item.error.code == "assigned_meanwhile" && item_.id == id) {
+                           Open(open_, true);
+                           Reload();
+                           SetNotice(Tr("A colleague took this meanwhile: nothing was changed. Who has it now stands here."));
+                           return;
+                       }
                        Failed(item.error);
                        return;
                    }
@@ -180,15 +183,17 @@ void SupportWindow::SaveTriage() {
 }
 
 void SupportWindow::SendAnswer() {
-    const std::string text = answer_.Text();
-    if (text.empty() || item_.id == 0) return;
+    const UltraAdmin::AnswerBox::Draft draft = answer_.Written();
+    if (draft.text.empty() || item_.id == 0) return;
     const int64_t id = item_.id;
     int64_t last = 0;   // the last entry that was read
     for (const Entry& entry : item_.entries) last = std::max(last, entry.id);
     answer_.SetBusy(true);
-    async_.Run([talk = Talk(), id, text, note = answer_.IsNote(), status = answer_.ThenStatus(), last]() { return talk.AddComment(id, text, note, status, last); },
-               [this, id, text](const Result<Entry>& entry) {
+    drafts_.Sending(id);
+    async_.Run([talk = Talk(), id, draft, last]() { return talk.AddComment(id, draft.text, draft.note, draft.status, last); },
+               [this, id](const Result<Entry>& entry) {
                    const bool open = item_.id == id;
+                   drafts_.Ended(id, static_cast<bool>(entry));
                    if (open) answer_.SetBusy(false);
                    if (!entry) {
                        if (entry.error.code == "answered_meanwhile" && open) {
@@ -202,7 +207,7 @@ void SupportWindow::SendAnswer() {
                    }
                    SetNotice("");
                    if (open) {
-                       answer_.SetText("");
+                       answer_.Write({});
                        Open(open_, true);
                    }
                    if (view_ != View::Waiting) Reload();
