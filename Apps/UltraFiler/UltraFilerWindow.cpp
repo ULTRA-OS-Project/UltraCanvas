@@ -11054,7 +11054,10 @@ void UltraFilerWindow::ApplyFolderView(FilerTabState* tab, const std::string& pa
     // carrying the last view forward is what makes browsing feel continuous.
     if (!stored) return;
     applyingFolderView = true;
-    tab->filer->SetViewType(stored->view);
+    // A type only an extension draws, remembered while there was one: without
+    // it the folder is shown as one not set up yet, and the choice is kept.
+    const bool extensions = stored->view == FilerViewType::GourceTree || stored->view == FilerViewType::View3D;
+    if (!extensions || tab->filer->GetHostView(stored->view)) tab->filer->SetViewType(stored->view);
     tab->filer->SetSort(stored->sort, stored->ascending);
     applyingFolderView = false;
     // SetViewType / SetSort fire onViewTypeChanged / onSortChanged themselves,
