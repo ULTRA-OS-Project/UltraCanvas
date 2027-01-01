@@ -378,7 +378,11 @@ jobs:
             --diffusion test-model/diffusion.gguf --text-encoder test-model/text-encoder.gguf \
             --vae test-model/vae.safetensors --out test-picture.png "${extra[@]}"
 
+      # Also when the test failed: the build takes half an hour, and what is
+      # wrong with it is found by running it. Only a run whose every row
+      # passed is published.
       - name: Archive
+        if: ${{ !cancelled() && env.EXE != '' }}
         shell: bash
         working-directory: stage
         run: |
@@ -389,6 +393,7 @@ jobs:
           fi
 
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && env.EXE != '' }}
         with:
           name: ${{ env.NAME }}
           path: |
