@@ -68,7 +68,9 @@ def test_a_pairing_is_found_by_its_link_too(client):
     pairing = start(client)
     r = client.post("/v1/link/join", headers=alice.auth, json={"link_id": pairing["link_id"]})
     assert r.status_code == 200 and r.json()["link_id"] == pairing["link_id"]
-    for wrong in ({"link_id": pairing["link_id"][:-1] + "_"}, {"code": "ZZZZZZZZ"}, {"code": ""}, {}):
+    link = pairing["link_id"]
+    other = link[:-1] + ("B" if link.endswith("A") else "A")    # an id ends in any of 64 characters
+    for wrong in ({"link_id": other}, {"code": "ZZZZZZZZ"}, {"code": ""}, {}):
         r = client.post("/v1/link/join", headers=alice.auth, json=wrong)
         assert r.status_code == 404 and r.json()["error"] == "unknown_link"
 
