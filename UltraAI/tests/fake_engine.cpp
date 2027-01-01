@@ -13,6 +13,12 @@
 // naming the language, translate flag and file it was given, or
 // verbose_json with a segment and its words.
 //
+// Started as sd-server (--listen-port, --diffusion-model, --llm, --vae), it
+// answers nothing without the key and keeps picture jobs as
+// stable-diffusion.cpp's server does: each look at a job moves it on, from
+// loading the model over the steps to the finished picture. A prompt with
+// "fail" in it fails, one with "forever" in it runs until it is cancelled.
+//
 // One request per connection, single threaded: enough for a test, and
 // what libcurl's "Connection: close" handling expects.
 
@@ -98,7 +104,8 @@ bool ReadRequest(SocketHandle s, Request& out) {
 }
 
 void Respond(SocketHandle s, int status, const std::string& body) {
-    const char* reason = status == 200 ? "OK" : status == 401 ? "Unauthorized" : "Not Found";
+    const char* reason = status == 200 ? "OK" : status == 202 ? "Accepted" : status == 400 ? "Bad Request"
+                       : status == 401 ? "Unauthorized" : "Not Found";
     std::string response = "HTTP/1.1 " + std::to_string(status) + " " + reason + "\r\n"
                            "Content-Type: application/json\r\n"
                            "Content-Length: " + std::to_string(body.size()) + "\r\n"
@@ -111,10 +118,78 @@ void Respond(SocketHandle s, int status, const std::string& body) {
     }
 }
 
+// A picture of one point, as the engine would send it.
+const char* const kPicture =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+
+struct PictureJob {
+    std::string prompt;
+    int pictures = 1;
+    bool preview = false;
+    int looks = 0;
+    bool cancelled = false;
+};
+
+// sd-server's job API. `path` is /sdcpp/v1/...
+void AnswerPictures(SocketHandle client, const Request& req, std::vector<PictureJob>& jobs) {
+    const std::string jobsPath = "/sdcpp/v1/jobs/job_";
+    if (req.path == "/sdcpp/v1/img_gen" && req.method == "POST") {
+        const json body = json::parse(req.body, nullptr, false);
+        if (!body.is_object() || body.value("prompt", "").empty()) {
+            Respond(client, 400, R"({"error":"prompt required"})");
+            return;
+        }
+        PictureJob job;
+        job.prompt   = body.value("prompt", "");
+        job.pictures = body.value("batch_count", 1);
+        job.preview  = body.value("preview", "none") != "none";
+        jobs.push_back(job);
+        const std::string id = "job_" + std::to_string(jobs.size() - 1);
+        Respond(client, 202, json{{"id", id}, {"kind", "img_gen"}, {"status", "queued"},
+                                  {"poll_url", "/sdcpp/v1/jobs/" + id}}.dump());
+        return;
+    }
+    const size_t number = req.path.rfind(jobsPath, 0) == 0
+                              ? static_cast<size_t>(std::atoi(req.path.c_str() + jobsPath.size())) : jobs.size();
+    if (number >= jobs.size()) {
+        Respond(client, 404, R"({"error":"job not found"})");
+        return;
+    }
+    PictureJob& job = jobs[number];
+    if (req.method == "POST") {             // .../cancel
+        job.cancelled = true;
+        Respond(client, 200, "{}");
+        return;
+    }
+    json state = {{"id", "job_" + std::to_string(number)}, {"status", "generating"}, {"result", nullptr}, {"error", nullptr}};
+    const int look = job.looks++;
+    if (job.cancelled) {
+        state["status"] = "cancelled";
+        state["error"]  = {{"code", "cancelled"}, {"message", "job cancelled by client"}};
+    } else if (look == 0) {
+        state["progress"] = {{"stage", "loading"}, {"pass", 0}, {"completed", 1}, {"total", 2}};
+    } else if (job.prompt.find("fail") != std::string::npos) {
+        state["status"] = "failed";
+        state["error"]  = {{"code", "generation_failed"}, {"message", "not enough memory"}};
+    } else if (look < 4 || job.prompt.find("forever") != std::string::npos) {
+        const int step = look < 4 ? look : 3;
+        state["progress"] = {{"stage", "sampling"}, {"pass", 1}, {"completed", step}, {"total", 4}};
+        if (job.preview) state["preview"] = {{"pass", 1}, {"step", step}, {"total_steps", 4}, {"b64_json", kPicture}};
+    } else {
+        state["status"] = "completed";
+        json images = json::array();
+        for (int i = 0; i < job.pictures; ++i) images.push_back({{"index", i}, {"b64_json", kPicture}});
+        state["result"] = {{"output_format", "png"}, {"images", images}};
+    }
+    Respond(client, 200, state.dump());
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
     std::string host = "127.0.0.1", apiKeyFile, model, alias = "fake", inferencePath, language = "en";
+    std::vector<std::string> parts;     // sd-server's files
+    bool pictures = false;              // started as sd-server
     int port = 0;
     for (int i = 1; i + 1 < argc; ++i) {
         const std::string a = argv[i];
@@ -125,18 +200,23 @@ int main(int argc, char** argv) {
         else if (a == "--alias") alias = argv[++i];
         else if (a == "--inference-path") inferencePath = argv[++i];
         else if (a == "--language") language = argv[++i];
+        else if (a == "--listen-ip") host = argv[++i];
+        else if (a == "--listen-port") { port = std::atoi(argv[++i]); pictures = true; }
+        else if (a == "--diffusion-model" || a == "--llm" || a == "--vae") parts.push_back(argv[++i]);
     }
     if (alias == "crash-me") {
         std::fprintf(stderr, "fake engine: asked to crash\n");
         return 2;
     }
-    if (!model.empty()) {
-        std::ifstream in(model, std::ios::binary);
+    if (!model.empty()) parts.push_back(model);
+    for (const std::string& part : parts) {
+        std::ifstream in(part, std::ios::binary);
         if (!in) {
-            std::fprintf(stderr, "fake engine: cannot open model %s\n", model.c_str());
+            std::fprintf(stderr, "fake engine: cannot open model %s\n", part.c_str());
             return 1;
         }
     }
+    std::vector<PictureJob> jobs;
     std::string apiKey;
     if (!apiKeyFile.empty()) {
         std::ifstream in(apiKeyFile);
@@ -172,10 +252,12 @@ int main(int argc, char** argv) {
         if (client == INVALID_SOCKET) continue;
         Request req;
         if (ReadRequest(client, req)) {
-            if (req.path == "/health" || req.path == "/v1/health") {
+            if (!pictures && (req.path == "/health" || req.path == "/v1/health")) {
                 Respond(client, 200, R"({"status":"ok"})");
             } else if (!apiKey.empty() && req.Header("authorization") != "Bearer " + apiKey) {
                 Respond(client, 401, R"({"error":{"message":"Invalid API Key","type":"authentication_error","code":401}})");
+            } else if (pictures && req.path.rfind("/sdcpp/v1/", 0) == 0) {
+                AnswerPictures(client, req, jobs);
             } else if (!inferencePath.empty() && req.path == inferencePath && req.method == "POST") {
                 // A form field's value, or "" when the form has none.
                 auto field = [&req](const std::string& name) -> std::string {

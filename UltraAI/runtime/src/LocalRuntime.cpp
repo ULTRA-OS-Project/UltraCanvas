@@ -2,6 +2,7 @@
 // The facade: inventory, install jobs, engine supervision and the shared
 // record of running engines (runtime.json), composed from the parts in
 // LocalRuntimeInternal.h.
+// Version: 0.8.0 - sd-server; a file another installed model has is linked, not downloaded again
 // Version: 0.7.0 - engines started for others are marked and give way to the owner's use
 // Version: 0.5.0 - catalogue sources (RefreshCatalogueSources, the copies under catalogues/),
 //                  Hugging Face search, the accelerator per engine, ProbeModel, installed
@@ -10,7 +11,7 @@
 // Version: 0.3.0 - signed galleries (RefreshGallery verifies, keys pinned)
 // Version: 0.2.0 - topics: topics.json, the topic preferences, new models
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2027-01-01
 // Author: UltraAI Module
 
 #include "UltraAILocalRuntime.h"
@@ -309,6 +310,14 @@ public:
                            uint64_t expectedSize, const std::shared_ptr<Job>& job,
                            uint64_t doneBefore, uint64_t totalAll);
     Error DoInstallModel(const std::string& modelId, const std::shared_ptr<Job>& job);
+    // Where installed models keep a file of this content (by its SHA-256):
+    // models whose lists name it, `exceptModelId` left out.
+    std::vector<fs::path> InstalledCopiesLocked(const LocalModelFile& file, const std::string& exceptModelId) const;
+    // Put an installed model's copy at `dest`: linked, so it takes the room
+    // once and stays when either model is removed, or copied on a disk
+    // without links. Hashed first; false when it is not that content.
+    bool TakeInstalledCopy(const std::vector<fs::path>& copies, const LocalModelFile& file, const fs::path& dest,
+                           const std::shared_ptr<Job>& job);
     Error DoInstallEngine(const std::string& engineId, const std::string& accelerator,
                           const std::shared_ptr<Job>& job);
     // Ask the file's host for its size and hash (Hugging Face's tree API);
@@ -324,7 +333,7 @@ public:
     // ----- supervision -----
     std::vector<RunningRecord> ReadRecords() const;
     bool WriteRecords(const std::vector<RunningRecord>& records) const;
-    bool Healthy(const std::string& baseUrl, int timeoutMs) const;
+    bool Healthy(const RunningRecord& record, int timeoutMs) const;
     std::string ApiKey() const;      // read or create runtime.key
     Error StartEngineLocked(const EngineInfo& engine, const std::string& exe,
                             const std::string& accelerator, const LocalModelInfo& model,
@@ -507,7 +516,7 @@ bool LocalRuntime::Impl::IsModelInstalled(const LocalModelInfo& model, std::stri
     outPrimary.clear();
     for (const auto& f : model.files) {
         if (!fs::is_regular_file(folder / PathFromUtf8(f.name), ec)) return false;
-        if (outPrimary.empty() && !IsProjectorFile(f)) {
+        if (outPrimary.empty() && !IsPartFile(f)) {
             outPrimary = PathToUtf8(folder / PathFromUtf8(f.name));
         }
     }
@@ -622,6 +631,35 @@ std::vector<LocalModelInfo> LocalRuntime::Impl::AllModelsLocked() const {
         if (it == runsHere.end()) it = runsHere.emplace(m.engineId, EngineRunsHereLocked(m.engineId)).first;
         return !it->second;
     }), out.end());
+
+    // What of a model is here already, in an installed one.
+    std::map<std::string, std::string> here;        // hash -> a model that has it
+    for (const auto& m : out) {
+        if (!m.installed || m.source == LocalModelSource::File) continue;
+        for (const auto& f : m.files) {
+            if (!f.sha256.empty()) here.emplace(f.sha256, m.id);
+        }
+    }
+    for (auto& m : out) {
+        m.sharedBytes = 0;
+        if (m.installed || m.source == LocalModelSource::File) continue;
+        for (const auto& f : m.files) {
+            if (!f.sha256.empty() && here.count(f.sha256)) m.sharedBytes += f.sizeBytes;
+        }
+    }
+    return out;
+}
+
+std::vector<fs::path> LocalRuntime::Impl::InstalledCopiesLocked(const LocalModelFile& file,
+                                                                const std::string& exceptModelId) const {
+    std::vector<fs::path> out;
+    if (file.sha256.empty()) return out;
+    for (const auto& m : AllModelsLocked()) {
+        if (!m.installed || m.source == LocalModelSource::File || m.id == exceptModelId) continue;
+        for (const auto& f : m.files) {
+            if (f.sha256 == file.sha256) out.push_back(ModelFolder(m.id) / PathFromUtf8(f.name));
+        }
+    }
     return out;
 }
 
@@ -1009,6 +1047,35 @@ Error LocalRuntime::Impl::DoInstallEngine(const std::string& engineId, const std
     return {};
 }
 
+bool LocalRuntime::Impl::TakeInstalledCopy(const std::vector<fs::path>& copies, const LocalModelFile& file,
+                                           const fs::path& dest, const std::shared_ptr<Job>& job) {
+    for (const fs::path& from : copies) {
+        std::error_code ec;
+        const uintmax_t size = fs::file_size(from, ec);
+        if (ec || (file.sizeBytes && size != file.sizeBytes)) continue;
+        if (job) {
+            job->progress.state = InstallProgress::State::Verifying;
+            Report(job);
+        }
+        std::string actual, hashError;
+        if (!Sha256File(from, actual, hashError) || actual != file.sha256) continue;
+        fs::create_directories(dest.parent_path(), ec);
+        fs::remove(dest, ec);
+        fs::create_hard_link(from, dest, ec);
+        if (!ec) return true;
+        // No links on this disk (FAT, some network folders): a copy, under
+        // another name until it is whole.
+        fs::path part = dest;
+        part += ".part";
+        fs::copy_file(from, part, fs::copy_options::overwrite_existing, ec);
+        if (!ec) fs::rename(part, dest, ec);
+        if (!ec) return true;
+        std::error_code ignored;
+        fs::remove(part, ignored);
+    }
+    return false;
+}
+
 Error LocalRuntime::Impl::DoInstallModel(const std::string& modelId, const std::shared_ptr<Job>& job) {
     LocalModelInfo model;
     EngineInfo engine;
@@ -1076,8 +1143,16 @@ Error LocalRuntime::Impl::DoInstallModel(const std::string& modelId, const std::
         std::lock_guard<std::mutex> lock(mutex_);
         SaveFileFactsLocked();
     }
+    // What another installed model has is taken from there.
+    std::vector<std::vector<fs::path>> copies(model.files.size());
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (size_t i = 0; i < model.files.size(); ++i) copies[i] = InstalledCopiesLocked(model.files[i], model.id);
+    }
     uint64_t total = 0;
-    for (const auto& f : model.files) total += f.sizeBytes;
+    for (size_t i = 0; i < model.files.size(); ++i) {
+        if (copies[i].empty()) total += model.files[i].sizeBytes;
+    }
     if (job) { job->progress.bytesTotal = total; Report(job); }
 
     // Room on disk, against the cap.
@@ -1089,14 +1164,21 @@ Error LocalRuntime::Impl::DoInstallModel(const std::string& modelId, const std::
     }
 
     uint64_t done = 0;
-    for (const auto& f : model.files) {
+    for (size_t i = 0; i < model.files.size(); ++i) {
+        const LocalModelFile& f = model.files[i];
         if (f.url.empty()) {
             return MakeError(ErrorCode::InvalidRequest, "file \"" + f.name + "\" has no download URL");
         }
         const fs::path dest = folder / PathFromUtf8(f.name);
         if (fs::is_regular_file(dest, ec) && fs::file_size(dest, ec) > 0) {
-            done += f.sizeBytes;
+            if (copies[i].empty()) done += f.sizeBytes;
             continue;
+        }
+        if (!copies[i].empty()) {
+            if (TakeInstalledCopy(copies[i], f, dest, job)) continue;
+            // Not that content after all: downloaded like the others.
+            total += f.sizeBytes;
+            if (job) { job->progress.bytesTotal = total; Report(job); }
         }
         Error error = DownloadVerified(f.url, dest, f.sha256, f.sizeBytes, job, done, total);
         if (!error.IsOk()) return error;
@@ -1139,12 +1221,14 @@ bool LocalRuntime::Impl::WriteRecords(const std::vector<RunningRecord>& records)
     return WriteFileAtomic(paths_.runtimeJson, SerializeRecords(records), error);
 }
 
-bool LocalRuntime::Impl::Healthy(const std::string& baseUrl, int timeoutMs) const {
+bool LocalRuntime::Impl::Healthy(const RunningRecord& record, int timeoutMs) const {
     if (!transport_) return false;
     TransportRequest req;
     req.method    = "GET";
-    req.url       = baseUrl + "/health";
+    req.url       = record.baseUrl + EngineHealthPath(record.engineId);
     req.timeoutMs = timeoutMs;
+    // sd-server answers nothing without the key; the others are asked as before.
+    if (record.engineId == "sd-server") req.headers.emplace_back("Authorization", "Bearer " + ApiKey());
     Error error;
     const TransportResponse resp = transport_->Request(req, &error);
     return error.IsOk() && resp.statusCode == 200;
@@ -1247,7 +1331,7 @@ Error LocalRuntime::Impl::StartEngineLocked(const EngineInfo& engine, const std:
             StopEngineProcess(pid, 300);
             return GaveWay();
         }
-        if (Healthy(record.baseUrl, 2000)) {
+        if (Healthy(record, 2000)) {
             outRecord = record;
             return {};
         }
@@ -1722,7 +1806,7 @@ Error LocalRuntime::Ensure(const std::string& modelId, EngineEndpoint& outEndpoi
     for (auto& r : records) {
         if (r.modelId != modelId || !r.pid) continue;
         if (!lent) r.lent = false;          // lent so far, the owner's from now on
-        if (impl_->Healthy(r.baseUrl, 3000)) {
+        if (impl_->Healthy(r, 3000)) {
             r.lastUsedUnix = NowUnix();
             impl_->WriteRecords(records);
             outEndpoint.baseUrl    = r.baseUrl;
@@ -1738,7 +1822,7 @@ Error LocalRuntime::Ensure(const std::string& modelId, EngineEndpoint& outEndpoi
             const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(
                 StartTimeoutSeconds(model, impl_->settings_));
             while (std::chrono::steady_clock::now() < deadline && IsEngineProcessAlive(r.pid)) {
-                if (impl_->Healthy(r.baseUrl, 2000)) {
+                if (impl_->Healthy(r, 2000)) {
                     r.lastUsedUnix = NowUnix();
                     impl_->WriteRecords(records);
                     outEndpoint.baseUrl    = r.baseUrl;

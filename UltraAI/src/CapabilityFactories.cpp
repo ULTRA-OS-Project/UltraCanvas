@@ -3,10 +3,11 @@
 // every capability except TextLLM (kept in TextLLMFactory.cpp for clarity).
 // Each capability owns a small registry; mock adapters self-register when
 // the corresponding ULTRAAI_HAS_*_ADAPTER macro is defined.
+// Version: 0.3.0 - pictures: the local provider and stable-diffusion-cpp
 // Version: 0.2.0 - the qwen-cloud provider (hosted Qwen): embeddings, speech,
 //                  images
 // Version: 0.1.0
-// Last Modified: 2026-12-31
+// Last Modified: 2027-01-01
 // Author: UltraAI Module
 
 #include "UltraAIEmbeddings.h"
@@ -59,6 +60,9 @@
 #endif
 #ifdef ULTRAAI_HAS_COMFYUI_ADAPTER
 #include "UltraAIComfyUI.h"
+#endif
+#ifdef ULTRAAI_HAS_SDCPP_ADAPTER
+#include "UltraAIStableDiffusionCpp.h"
 #endif
 #ifdef ULTRAAI_HAS_MOONSHINE_ADAPTER
 #include "UltraAIMoonshine.h"
@@ -313,6 +317,24 @@ Registry<IImageGen, ImageGenConfig>& ImgReg() {
             if (!r.providers.count("mock")) {
                 r.providers["mock"] = [](const ImageGenConfig&, Error*) {
                     return CreateMockImageGen();
+                };
+            }
+#endif
+#ifdef ULTRAAI_HAS_LOCAL_ADAPTER
+#ifdef ULTRAAI_HAS_SDCPP_ADAPTER
+            if (!r.providers.count("local")) {
+                r.providers["local"] = [](const ImageGenConfig& cfg,
+                                          Error* err) {
+                    return CreateLocalImageGen(cfg, err);
+                };
+            }
+#endif
+#endif
+#ifdef ULTRAAI_HAS_SDCPP_ADAPTER
+            if (!r.providers.count("stable-diffusion-cpp")) {
+                r.providers["stable-diffusion-cpp"] = [](const ImageGenConfig& cfg,
+                                                         Error* err) {
+                    return CreateStableDiffusionCppImageGen(cfg, err);
                 };
             }
 #endif

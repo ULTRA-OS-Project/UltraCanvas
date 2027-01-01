@@ -16,6 +16,7 @@
 // reaches further: its files must come over https and land under plain
 // names inside the model's own folder, and the arguments it hands the
 // engine are cut down to a few that name no file.
+// Version: 0.2.0 - picture models of our own catalogue format (sd-server)
 // Version: 0.1.1 - a catalogue may set --reasoning-effort
 // Version: 0.1.0
 // Last Modified: 2027-01-01
@@ -932,9 +933,14 @@ bool AdoptSourceModel(LocalModelInfo& model, const CatalogueSource& source) {
     for (unsigned char c : model.id) {
         if (c < 0x20 || c == 0x7F) return false;
     }
-    const bool speech = model.capability == "speechtotext";
-    if (!speech && model.capability != "textllm" && model.capability != "embeddings") return false;
-    if (model.engineId != (speech ? "whisper-server" : "llama-server")) return false;
+    const bool pictures = model.capability == "imagegen";
+    if (pictures) {
+        if (model.engineId != "sd-server") return false;
+    } else {
+        const bool speech = model.capability == "speechtotext";
+        if (!speech && model.capability != "textllm" && model.capability != "embeddings") return false;
+        if (model.engineId != (speech ? "whisper-server" : "llama-server")) return false;
+    }
     if (model.files.empty()) return false;
     std::set<std::string> names;
     for (LocalModelFile& f : model.files) {
@@ -942,7 +948,10 @@ bool AdoptSourceModel(LocalModelInfo& model, const CatalogueSource& source) {
         f.url = ResolveSourceUrl(f.url);
         if (f.url.empty()) return false;
         if (!f.sha256.empty() && !IsSha256(f.sha256)) return false;
+        // A role this version has no use for: the model would start without it.
+        if (!f.role.empty() && !(pictures && (f.role == "textencoder" || f.role == "vae"))) return false;
     }
+    if (std::all_of(model.files.begin(), model.files.end(), IsPartFile)) return false;
     model.id         = source.id + ":" + model.id;
     model.source     = LocalModelSource::Gallery;
     model.gallery    = source.id;
@@ -1038,6 +1047,10 @@ bool IsProjectorFile(const LocalModelFile& file) {
     return file.projector || file.name.rfind("mmproj", 0) == 0;
 }
 
+bool IsPartFile(const LocalModelFile& file) {
+    return IsProjectorFile(file) || !file.role.empty();
+}
+
 bool IsSafeModelFileName(const std::string& name) {
     if (name.empty() || name == "." || name == ".." || name.size() > 200) return false;
     for (unsigned char c : name) {
@@ -1104,6 +1117,10 @@ std::vector<std::string> SafeEngineArgs(const std::vector<std::string>& args) {
     auto isNumber = [](const std::string& s) {
         return !s.empty() && s.size() <= 9 && s.find_first_not_of("0123456789") == std::string::npos;
     };
+    auto isDecimal = [&](const std::string& s) {
+        const size_t dot = s.find('.');
+        return dot == std::string::npos ? isNumber(s) : isNumber(s.substr(0, dot)) && isNumber(s.substr(dot + 1));
+    };
     auto isWord = [](const std::string& s) {
         if (s.empty() || s.size() > 32) return false;
         for (unsigned char c : s) {
@@ -1116,8 +1133,11 @@ std::vector<std::string> SafeEngineArgs(const std::vector<std::string>& args) {
         const std::string& a = args[i];
         if (a == "--embeddings" || a == "--jinja") {
             out.push_back(a);
-        } else if ((a == "--ctx-size" || a == "--parallel" || a == "--batch-size" || a == "--ubatch-size") &&
-                   i + 1 < args.size() && isNumber(args[i + 1])) {
+        } else if ((a == "--ctx-size" || a == "--parallel" || a == "--batch-size" || a == "--ubatch-size" ||
+                    a == "--steps") && i + 1 < args.size() && isNumber(args[i + 1])) {
+            out.push_back(a);
+            out.push_back(args[++i]);
+        } else if (a == "--cfg-scale" && i + 1 < args.size() && isDecimal(args[i + 1])) {
             out.push_back(a);
             out.push_back(args[++i]);
         } else if ((a == "--pooling" || a == "--reasoning-format" || a == "--reasoning" ||

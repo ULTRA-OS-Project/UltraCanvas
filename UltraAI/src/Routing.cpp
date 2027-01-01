@@ -1,10 +1,11 @@
 // UltraAI/src/Routing.cpp
 // Implementation of the default-provider routing policy.
+// Version: 0.6.0 - "local" first for imagegen too (sd-server)
 // Version: 0.5.0 - "colibri" (a colibri server the user runs) for textllm and translator
 // Version: 0.4.0 - "local" first for speechtotext too (whisper-server)
 // Version: 0.3.0 - "local" ranks first among the local providers
 // Version: 0.2.0
-// Last Modified: 2026-12-13
+// Last Modified: 2027-01-01
 // Author: UltraAI Module
 
 #include "UltraAIRouting.h"
@@ -43,7 +44,7 @@ std::vector<std::string> KnownLocalProviders(const std::string& capability) {
     if (capability == "translator")   return {"local", "llama-cpp", "colibri", "qwen"};   // text-LLM translator
     if (capability == "speechtotext") return {"local", "whisper-cpp"};
     if (capability == "texttospeech") return {"piper"};
-    if (capability == "imagegen")     return {"comfyui", "stable-diffusion-cpp"};
+    if (capability == "imagegen")     return {"local", "comfyui", "stable-diffusion-cpp"};
     if (capability == "videogen")     return {"comfyui"};
     return {};
 }

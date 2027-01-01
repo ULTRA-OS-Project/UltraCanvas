@@ -2,12 +2,13 @@
 // The `local` provider: the runtime supplies an engine endpoint for the
 // model, the OpenAI adapter speaks to it. Resolution is lazy and per
 // model: a request naming another installed model gets its own engine.
+// Version: 0.5.0 - pictures on sd-server
 // Version: 0.4.0 - an engine that was ended meanwhile is started again; the owner's
 //                  requests end what was started for others (UltraAIOwnUse.h)
 // Version: 0.3.0 - speech to text on whisper-server
 // Version: 0.2.0 - providerOptions["topic"]: the model the user set for a topic
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2027-01-01
 // Author: UltraAI Module
 
 #include "UltraAILocal.h"
@@ -16,7 +17,14 @@
 #include "UltraAIOpenAI.h"
 #include "UltraAIOwnUse.h"
 #include "UltraAIStreamHandleBase.h"
+#ifdef ULTRAAI_HAS_SDCPP_ADAPTER
+#include "UltraAIStableDiffusionCpp.h"
+#endif
+#ifdef ULTRAAI_HAS_ULTRANET
+#include "UltraAIUltraNetTransport.h"
+#endif
 
+#include <algorithm>
 #include <future>
 #include <map>
 #include <memory>
@@ -120,7 +128,7 @@ protected:
                 *outError = createError;
                 if (outError->IsOk()) {
                     outError->code    = ErrorCode::ProviderError;
-                    outError->message = "could not create the OpenAI-compatible delegate for the local engine";
+                    outError->message = "could not create the delegate for the local engine";
                 }
             }
             return nullptr;
@@ -403,6 +411,135 @@ protected:
     }
 };
 
+#ifdef ULTRAAI_HAS_SDCPP_ADAPTER
+
+// ---------------------------------------------------------------------
+// IImageGen
+// ---------------------------------------------------------------------
+
+// Every exchange with the engine counts as use of it: a picture on a slow
+// computer may take longer than the time after which an unused engine is
+// ended, and while it is made only questions about the job go out.
+class UsingTransport : public ITransport {
+public:
+    UsingTransport(std::shared_ptr<ITransport> inner, LocalRuntime* runtime, std::string baseUrl)
+        : inner_(std::move(inner)), runtime_(runtime) {
+        endpoint_.baseUrl = std::move(baseUrl);
+    }
+    TransportResponse Request(const TransportRequest& request, Error* outError) override {
+        runtime_->Touch(endpoint_);
+        return inner_->Request(request, outError);
+    }
+    CancelFn SseStream(const TransportRequest& request, SseEventCallback onEvent,
+                       SseCompleteCallback onComplete) override {
+        return inner_->SseStream(request, std::move(onEvent), std::move(onComplete));
+    }
+
+private:
+    std::shared_ptr<ITransport> inner_;
+    LocalRuntime* runtime_;
+    EngineEndpoint endpoint_;
+};
+
+class LocalImageGen : public IImageGen, public LocalBase<IImageGen, ImageGenConfig> {
+public:
+    LocalImageGen(ImageGenConfig config, LocalRuntime* runtime, std::shared_ptr<ITransport> transport)
+        : LocalBase(std::move(config), runtime, std::move(transport), "imagegen") {
+        if (topic_.empty()) topic_ = "images";
+    }
+
+    ImageGenProviderCapabilities GetCapabilities() const override {
+        ImageGenProviderCapabilities caps;
+        caps.providerId    = "local";
+        caps.outputFormats = {ImageFormat::Png, ImageFormat::Jpeg};
+        for (int pass = 0; pass < 2; ++pass) {
+            for (const LocalModelInfo& m : runtime_->ListModels("imagegen")) {
+                if ((pass == 0) != m.installed) continue;
+                if (m.fit == ModelFit::TooLarge) continue;
+                ImageGenModelInfo info;
+                info.id             = m.id;
+                info.displayName    = m.installed ? m.displayName : m.displayName + " (not installed)";
+                info.supportedModes = {ImageGenMode::TextToImage, ImageGenMode::Inpaint};
+                // Changing a whole picture by words is the model's own skill.
+                if (std::find(m.tags.begin(), m.tags.end(), "editing") != m.tags.end()) {
+                    info.supportedModes.push_back(ImageGenMode::ImageToImage);
+                    info.supportedModes.push_back(ImageGenMode::Variation);
+                    info.supportedControls = {ControlType::Reference};
+                }
+                info.supportedSizes = {{512, 512}, {768, 768}, {1024, 1024}, {1216, 832}, {832, 1216}};
+                info.maxBatch       = 8;
+                info.runsLocally    = true;
+                caps.models.push_back(std::move(info));
+            }
+        }
+        return caps;
+    }
+
+    ImageGenResponse Generate(const ImageGenRequest& request) override {
+        ImageGenResponse out;
+        ImageGenRequest resolved = request;
+        IImageGen* inner = Prepare(resolved, &out.error);
+        if (!inner) return out;
+        return inner->Generate(resolved);
+    }
+
+    std::future<ImageGenResponse> GenerateAsync(const ImageGenRequest& request) override {
+        return std::async(std::launch::async, [this, request] { return Generate(request); });
+    }
+
+    StreamHandle GenerateJob(const ImageGenRequest& request, ImageJobCallback onEvent) override {
+        ImageGenRequest resolved = request;
+        Error error;
+        IImageGen* inner = Prepare(resolved, &error);
+        if (!inner) {
+            auto handle = std::make_shared<StreamHandleBase>();
+            if (onEvent) {
+                ImageJobEvent event;
+                event.kind  = ImageJobEventKind::Error;
+                event.error = error;
+                onEvent(event);
+            }
+            handle->MarkDone();
+            return handle;
+        }
+        return inner->GenerateJob(resolved, std::move(onEvent));
+    }
+
+    void* RawProvider() override {
+        Error ignored;
+        const std::string modelId = ResolveModelId("", &ignored);
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto it = delegates_.find(modelId);
+        return it == delegates_.end() ? nullptr : it->second.inner.get();
+    }
+
+protected:
+    std::unique_ptr<IImageGen> Create(const ImageGenConfig& config, Error* outError) const override {
+        std::shared_ptr<ITransport> transport = transport_;
+#ifdef ULTRAAI_HAS_ULTRANET
+        if (!transport) transport = std::make_shared<UltraNetTransport>();
+#endif
+        if (transport) transport = std::make_shared<UsingTransport>(std::move(transport), runtime_, config.baseUrl);
+        return CreateStableDiffusionCppImageGen(config, outError, std::move(transport));
+    }
+
+private:
+    IImageGen* Prepare(ImageGenRequest& request, Error* outError) const {
+        const std::string modelId = ResolveModelId(request.model, outError);
+        if (modelId.empty()) return nullptr;
+        IImageGen* inner = DelegateFor(modelId, outError);
+        if (!inner) return nullptr;
+        request.model = modelId;
+        LocalModelInfo model;
+        if (runtime_->FindModel(modelId, model) && !model.displayName.empty()) {
+            request.options["model_name"] = model.displayName;      // named in the picture's note
+        }
+        return inner;
+    }
+};
+
+#endif
+
 } // namespace
 
 std::unique_ptr<ITextLLM> CreateLocalTextLLM(const TextLLMConfig& config, Error* outError,
@@ -424,6 +561,22 @@ std::unique_ptr<ISpeechToText> CreateLocalSpeechToText(const SpeechToTextConfig&
                                                        std::shared_ptr<ITransport> transport) {
     if (outError) *outError = Error{};
     return std::make_unique<LocalSpeechToText>(config, runtime, std::move(transport));
+}
+
+std::unique_ptr<IImageGen> CreateLocalImageGen(const ImageGenConfig& config, Error* outError,
+                                               LocalRuntime* runtime,
+                                               std::shared_ptr<ITransport> transport) {
+    if (outError) *outError = Error{};
+#ifdef ULTRAAI_HAS_SDCPP_ADAPTER
+    return std::make_unique<LocalImageGen>(config, runtime, std::move(transport));
+#else
+    (void)config; (void)runtime; (void)transport;
+    if (outError) {
+        outError->code    = ErrorCode::UnsupportedFormat;
+        outError->message = "this build makes no pictures (ULTRAAI_ADAPTER_SDCPP=OFF)";
+    }
+    return nullptr;
+#endif
 }
 
 } // namespace UltraAI
