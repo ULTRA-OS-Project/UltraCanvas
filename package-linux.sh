@@ -312,16 +312,21 @@ while IFS= read -r -d '' f; do
     fi
 done < <(find "$PKG/bin" "$PKG/lib" -type f -print0)
 
-# --- libvips' loader modules and libheif's codec plug-ins ---------------------
-# Both are opened at run time (g_module_open / dlopen), so ldd below never
+# --- libvips' loader modules, libheif's and libmariadb's plug-ins -------------
+# All are opened at run time (g_module_open / dlopen), so ldd below never
 # sees them: without this a package built on a system whose libvips keeps
 # HEIF and JPEG XL in modules (8.13 on, Ubuntu 24.04) or whose libheif keeps
 # its decoders in plug-ins would read neither HEIC, AVIF nor JXL. Copied
 # under lib/ with their layout; the launcher points libvips (VIPSHOME) and
 # libheif (LIBHEIF_PLUGIN_PATH) at them, and the closure pass picks up what
 # they link.
+#
+# libmariadb's are ways to sign in, and caching_sha2_password - what MySQL 8
+# and later give every account - is one of them: without the folder a PC that
+# has no libmariadb3 of its own connects to no such account. The launcher
+# names it in MARIADB_PLUGIN_DIR.
 
-log "Bundling libvips modules and libheif plug-ins ..."
+log "Bundling libvips modules, libheif and libmariadb plug-ins ..."
 for moddir in "/usr/lib/$MULTIARCH"/vips-modules-*; do
     if [ -d "$moddir" ]; then
         mkdir -p "$PKG/lib/$MULTIARCH"
@@ -333,6 +338,15 @@ if [ -d "/usr/lib/$MULTIARCH/libheif/plugins" ]; then
     mkdir -p "$PKG/lib/libheif"
     cp -a "/usr/lib/$MULTIARCH/libheif/plugins" "$PKG/lib/libheif/"
     log "  libheif plug-ins ($(ls -1 "$PKG/lib/libheif/plugins"/*.so 2>/dev/null | wc -l))"
+fi
+if [[ "$(ldd "$PKG"/lib/libUltraCanvas.so* 2>/dev/null || true)" == *libmariadb.so* ]]; then
+    if [ ! -f "/usr/lib/$MULTIARCH/libmariadb3/plugin/caching_sha2_password.so" ]; then
+        echo "Error: the core links libmariadb, and /usr/lib/$MULTIARCH/libmariadb3/plugin has no caching_sha2_password.so - the package could not sign in to MySQL 8" >&2
+        exit 1
+    fi
+    mkdir -p "$PKG/lib/mariadb"
+    cp -a "/usr/lib/$MULTIARCH/libmariadb3/plugin" "$PKG/lib/mariadb/"
+    log "  libmariadb plug-ins ($(ls -1 "$PKG/lib/mariadb/plugin"/*.so | wc -l))"
 fi
 
 # --- GStreamer's plug-ins ------------------------------------------------------
@@ -400,13 +414,17 @@ HERE="$(dirname "$(readlink -f "$0")")"
 export LD_LIBRARY_PATH="$HERE/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 IM_LIB="$(ls -d "$HERE"/lib/ImageMagick-* 2>/dev/null | head -1)"
 # libvips finds its loader modules under $VIPSHOME/lib/<multiarch>/vips-modules-*
-# and libheif its codec plug-ins in LIBHEIF_PLUGIN_PATH (see the bundling
-# step): nothing is set where the package carries none.
+# and libheif its codec plug-ins in LIBHEIF_PLUGIN_PATH, and libmariadb its
+# sign-in plug-ins in MARIADB_PLUGIN_DIR (see the bundling step): nothing is
+# set where the package carries none.
 if ls -d "$HERE"/lib/*/vips-modules-* >/dev/null 2>&1; then
     export VIPSHOME="$HERE"
 fi
 if [ -d "$HERE/lib/libheif/plugins" ]; then
     export LIBHEIF_PLUGIN_PATH="$HERE/lib/libheif/plugins"
+fi
+if [ -d "$HERE/lib/mariadb/plugin" ]; then
+    export MARIADB_PLUGIN_DIR="$HERE/lib/mariadb/plugin"
 fi
 if [ -n "$IM_LIB" ]; then
     export MAGICK_HOME="$HERE"

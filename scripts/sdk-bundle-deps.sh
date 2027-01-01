@@ -316,9 +316,18 @@ if [ "$PLATFORM" = windows ]; then
                 if [ -f "$PREFIX/bin/$name" ] && [ ! -f "$DEPS/bin/$name" ]; then
                     cp "$PREFIX/bin/$name" "$DEPS/bin/$name"
                     echo "$DEPS/bin/$name" >> "$WORK/dllqueue"
+                    # Its sign-in plug-in, opened by name (see package-win.sh).
+                    if [ "$name" = libmariadb.dll ]; then
+                        cp "$PREFIX/lib/mariadb/plugin/parsec.dll" "$DEPS/bin/"
+                        echo "$DEPS/bin/parsec.dll" >> "$WORK/dllqueue"
+                    fi
                 fi
             done || true
         done
+        if [ -f "$DEPS/bin/libmariadb.dll" ] && [ ! -f "$DEPS/bin/parsec.dll" ]; then
+            echo "Error: libmariadb.dll's sign-in plug-in parsec.dll is not in $PREFIX/lib/mariadb/plugin" >&2
+            exit 1
+        fi
     fi
 
     # Relocate the .pc files: prefix from the file's own place, no /clang64.

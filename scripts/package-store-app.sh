@@ -460,9 +460,10 @@ copy_plugins() {
 
 # copy_modules DEST: the modules the libraries in DEST/lib open at run time,
 # which ldd cannot see - libvips' loaders and libheif's codec plug-ins
-# (HEIC, AVIF, JPEG XL), GStreamer's (every audio and video codec),
-# ImageMagick's coders behind libvips' magick loader - with their layout,
-# where the launcher points libvips (VIPSHOME), libheif (LIBHEIF_PLUGIN_PATH)
+# (HEIC, AVIF, JPEG XL), libmariadb's sign-in plug-ins, GStreamer's (every
+# audio and video codec), ImageMagick's coders behind libvips' magick loader -
+# with their layout, where the launcher points libvips (VIPSHOME), libheif
+# (LIBHEIF_PLUGIN_PATH), libmariadb (MARIADB_PLUGIN_DIR)
 # and ImageMagick (MAGICK_*) at them and the core points GStreamer at the ones
 # beside it, when the library that opens them is in DEST/lib; then their own
 # closure.
@@ -483,6 +484,11 @@ copy_modules() {
         mkdir -p "$dest/lib/libheif"
         cp -a "$SOURCE/lib/libheif/plugins" "$dest/lib/libheif/"
         dirs+=("$dest/lib/libheif/plugins")
+    fi
+    if has_lib 'libmariadb.so*' && [ -d "$SOURCE/lib/mariadb/plugin" ]; then
+        mkdir -p "$dest/lib/mariadb"
+        cp -a "$SOURCE/lib/mariadb/plugin" "$dest/lib/mariadb/"
+        dirs+=("$dest/lib/mariadb/plugin")
     fi
     if has_lib 'libgstreamer-1.0.so*' && [ -d "$SOURCE/lib/gstreamer-1.0" ]; then
         cp -a "$SOURCE/lib/gstreamer-1.0" "$dest/lib/"
@@ -530,7 +536,7 @@ stage_linux_runtime() {
 }
 
 # The launcher of an app: lib/ on the library path, then the module folders
-# of libvips, libheif and ImageMagick from the app's own folder or, on a
+# of libvips, libheif, libmariadb and ImageMagick from the app's own folder or, on a
 # runtime, from the runtime's (ULTRACANVAS_RUNTIME_DIR, which the store sets).
 write_launcher() {
     local dest="$1"
@@ -549,6 +555,9 @@ for R in "\$HERE" "\${ULTRACANVAS_RUNTIME_DIR:-}"; do
     fi
     if [ -z "\${LIBHEIF_PLUGIN_PATH:-}" ] && [ -d "\$R/lib/libheif/plugins" ]; then
         export LIBHEIF_PLUGIN_PATH="\$R/lib/libheif/plugins"
+    fi
+    if [ -z "\${MARIADB_PLUGIN_DIR:-}" ] && [ -d "\$R/lib/mariadb/plugin" ]; then
+        export MARIADB_PLUGIN_DIR="\$R/lib/mariadb/plugin"
     fi
     IM_LIB="\$(ls -d "\$R"/lib/ImageMagick-* 2>/dev/null | head -1)"
     if [ -z "\${MAGICK_HOME:-}" ] && [ -n "\$IM_LIB" ]; then

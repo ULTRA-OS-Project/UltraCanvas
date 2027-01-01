@@ -418,7 +418,19 @@ fi
 # including the vips modules, ImageMagick coders and libheif codec plugins in
 # subdirectories. Repeat full passes until one adds nothing new; objdump keeps
 # each pass fast and hang-free even over the 130+ coder modules.
+#
+# With libmariadb.dll goes parsec.dll, the sign-in of MariaDB's PARSEC
+# accounts and the one plug-in MSYS2 builds as a file of its own (the other
+# sign-ins are inside the library). The library opens it by name when a server
+# asks for it, so no import table has it, and looks beside the programs.
 while : ; do
+    if [ -f "$DIST_DIR/libmariadb.dll" ] && [ ! -f "$DIST_DIR/parsec.dll" ]; then
+        if ! cp "$MSYS_PREFIX/lib/mariadb/plugin/parsec.dll" "$DIST_DIR/"; then
+            echo "Error: libmariadb.dll is in the package and its plug-in parsec.dll is not in $MSYS_PREFIX/lib/mariadb/plugin - MariaDB accounts that sign in with PARSEC could not connect" >&2
+            exit 1
+        fi
+        echo "  parsec.dll (libmariadb.dll's sign-in plug-in)"
+    fi
     before=$(find "$DIST_DIR" -name '*.dll' | wc -l)
     while IFS= read -r dll; do
         pe_deps "$dll" | while read -r dep; do

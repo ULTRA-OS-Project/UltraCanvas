@@ -433,12 +433,16 @@ if(IOS)
         "Prefix of the iOS apps' bundle identifiers (e.g. com.example)")
     # The privacy manifest (OS/iOS/packaging/PrivacyInfo.xcprivacy) into an
     # app bundle's root, after each link: App Store Connect refuses an app
-    # whose required-reason APIs it does not explain.
+    # whose required-reason APIs it does not explain. Beside it the notices of
+    # the third-party libraries and fonts, which go with every copy.
     function(ultracanvas_ios_privacy_manifest target)
         add_custom_command(TARGET ${target} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy
                 "${CMAKE_SOURCE_DIR}/UltraCanvas/OS/iOS/packaging/PrivacyInfo.xcprivacy"
                 "$<TARGET_BUNDLE_DIR:${target}>/PrivacyInfo.xcprivacy"
+            COMMAND ${CMAKE_COMMAND} -E copy
+                "${CMAKE_SOURCE_DIR}/THIRD_PARTY_LICENSES.md"
+                "$<TARGET_BUNDLE_DIR:${target}>/THIRD_PARTY_LICENSES.md"
             VERBATIM)
     endfunction()
     # The home screen icon, from a picture of any size: an asset catalog

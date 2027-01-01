@@ -107,6 +107,20 @@ class CopyApp(unittest.TestCase):
             })
             self.assertEqual(count, 4)
 
+    def test_what_a_library_opens_by_name_goes_with_it(self):
+        with tempfile.TemporaryDirectory() as root:
+            dist = make_dist(root)
+            write(os.path.join(dist, "parsec.dll"), build_pe(["bcrypt.dll"]))
+            # No program of this dist links libmariadb: its plug-in stays.
+            alone = os.path.join(root, "alone")
+            layout.copy_app(dist, alone, "Texter", [])
+            self.assertNotIn("parsec.dll", files(alone))
+            write(os.path.join(dist, "libUltraCanvas.dll"), build_pe(["LIBMARIADB.dll"]))
+            write(os.path.join(dist, "libmariadb.dll"), build_pe(["KERNEL32.dll"]))
+            target = os.path.join(root, "layout")
+            layout.copy_app(dist, target, "Texter", [])
+            self.assertLessEqual({"libmariadb.dll", "parsec.dll"}, files(target))
+
     def test_a_dist_without_the_notices_fails(self):
         with tempfile.TemporaryDirectory() as root:
             dist = make_dist(root)

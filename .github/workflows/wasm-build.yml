@@ -379,7 +379,7 @@ jobs:
           CONFIGURE: ${{ matrix.configure }}
         run: |
           mkdir wasm-demo
-          cp UltraCanvas/OS/WASM/demo/serve.py wasm-demo/
+          cp UltraCanvas/OS/WASM/demo/serve.py THIRD_PARTY_LICENSES.md wasm-demo/
           for page in UltraCanvasDemo wasm-demo ultraos-frontpage wasm-filedialogs; do
             cp "build-wasm/$page".{html,js,wasm,data} wasm-demo/
             [ -f "build-wasm/$page.ww.js" ] && cp "build-wasm/$page.ww.js" wasm-demo/
@@ -425,6 +425,8 @@ jobs:
           from=build-wasm/Apps/UltraWeb/browser
           mkdir ultraweb-runtime
           cp -r "$from/site" "$from/ultraweb-extension" ultraweb-runtime/
+          # The notices in both: each is handed on without the other.
+          for part in site ultraweb-extension; do cp THIRD_PARTY_LICENSES.md "ultraweb-runtime/$part/"; done
           test -s ultraweb-runtime/site/runtime/ultraweb-runtime.wasm
           test -s ultraweb-runtime/site/hello.wasm
           test -s ultraweb-runtime/ultraweb-extension/runtime/ultraweb-runtime.wasm
@@ -471,6 +473,7 @@ jobs:
           from=build-wasm/UltraCanvas/OS/WASM/runtime
           mkdir ultracanvas-runtime
           cp -r "$from/site" "$from/ultracanvas-extension" ultracanvas-runtime/
+          for part in site ultracanvas-extension; do cp THIRD_PARTY_LICENSES.md "ultracanvas-runtime/$part/"; done
           test -s ultracanvas-runtime/site/runtime/ultracanvas-runtime.wasm
           test -s ultracanvas-runtime/site/hello-app.wasm
           test -s ultracanvas-runtime/site/UltraPaint.wasm
@@ -544,6 +547,7 @@ jobs:
           from=build-wasm/Apps/UltraStore/web
           mkdir ultrastore-web
           cp -r "$from/site" ultrastore-web/site
+          cp THIRD_PARTY_LICENSES.md ultrastore-web/
           node Apps/UltraStore/web/test/stage-store.mjs "$from" ultrastore-web/preview
           test -s ultrastore-web/site/ultrastore-web.wasm
           test -s ultrastore-web/site/runtime/ultracanvas-runtime.wasm

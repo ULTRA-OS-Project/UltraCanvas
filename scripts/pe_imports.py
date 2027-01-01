@@ -30,6 +30,18 @@ import struct
 import sys
 
 
+# What a library opens by name at run time, which its import table does not
+# show: with the library goes the file, where the folder copied from has it.
+# libmariadb.dll looks for a sign-in plug-in beside the program when a server
+# asks for it; parsec.dll is the one that is not inside the library.
+LOADED_BY_NAME = {"libmariadb.dll": ["parsec.dll"]}
+
+
+def needs(path):
+    """What a PE file imports, and what it is known to open by name."""
+    return imports(path) + LOADED_BY_NAME.get(os.path.basename(path).lower(), [])
+
+
 def imports(path):
     """The DLL names `path` imports, in import-table order; [] when it is
     not a PE image or has no import directory."""
@@ -97,7 +109,7 @@ def imports(path):
 
 
 def closure(root, source, into):
-    """Copy into `into` every DLL `root` imports that `source` carries, and
+    """Copy into `into` every DLL `root` needs that `source` carries, and
     theirs in turn. Returns the names copied, in the order found."""
     carried = {}
     for entry in os.listdir(source):
@@ -108,7 +120,7 @@ def closure(root, source, into):
     seen = set()
     while queue:
         current = queue.pop(0)
-        for name in imports(current):
+        for name in needs(current):
             actual = carried.get(name.lower())
             if actual is None or actual.lower() in seen:
                 continue

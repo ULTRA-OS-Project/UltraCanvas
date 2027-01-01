@@ -830,6 +830,15 @@ idea* above).
   `credentials` means the server's own ways of knowing the user: libpq's
   peer / trust / `.pgpass`, MariaDB's `unix_socket` and MySQL's
   `auth_socket` over the server's socket file (a `host` that is a path).
+- **Sign-in plug-ins of MySQL and MariaDB.** Connector/C keeps some ways to
+  sign in as files of their own, opened when a server asks for one. On
+  Windows that is `parsec.dll` (MariaDB's PARSEC accounts), looked for beside
+  the program; on Debian and Ubuntu it is all of them but the oldest -
+  `caching_sha2_password`, MySQL 8's own, too - in `libmariadb3/plugin`. The
+  Windows and Linux packages and the Windows SDK carry them; an application
+  that ships `libmariadb` itself has to bring them along, on Linux with
+  `MARIADB_PLUGIN_DIR` naming their folder. PARSEC needs Connector/C 3.4,
+  which Ubuntu 22.04 and 24.04, and so the portable Linux package, do not have.
 - **No client files for the server.** The MySQL driver turns `LOAD DATA
   LOCAL` off: with it on, a server could ask for any file the program can
   read.

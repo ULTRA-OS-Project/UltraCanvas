@@ -139,6 +139,44 @@ TEST(mysql_signs_in_with_a_password) {
     UltraDb_CloseConnection("signin_my_admin");
 }
 
+// PARSEC, MariaDB's newest way to sign in (11.6): the client keeps it in a
+// plug-in file beside the library, which a package has to bring along. Ubuntu's
+// client is older than it, so CI's Linux skips; MSYS2's and Debian 13's have it.
+TEST(mariadb_signs_in_with_parsec) {
+    if (!ultradb_test::OpenMysqlTestConnection("signin_my_admin")) return;
+    if (!ultradb_test::ServerIsMariaDb("signin_my_admin")) {
+        std::printf("         [SKIP] the server is MySQL\n");
+        UltraDb_CloseConnection("signin_my_admin");
+        return;
+    }
+    UltraDb_Exec("signin_my_admin", "INSTALL SONAME 'auth_parsec'");   // fails where it already is
+    UltraDb_Exec("signin_my_admin", "DROP USER IF EXISTS 'ultradb_parsec'@'%'");
+    if (!UltraDb_Exec("signin_my_admin", std::string("CREATE USER 'ultradb_parsec'@'%' IDENTIFIED VIA parsec "
+                                                     "USING PASSWORD('") + kPassword + "')")) {
+        std::printf("         [SKIP] this server has no PARSEC\n");
+        UltraDb_CloseConnection("signin_my_admin");
+        return;
+    }
+    UltraDbConnectionConfig cfg;
+    cfg.name   = "signin_parsec";
+    cfg.driver = "mariadb";
+    cfg.host   = TcpHost(ultradb_test::MysqlEnv("ULTRADB_TEST_MYSQL_HOST", "/run/mysqld/mysqld.sock"));
+    cfg.port   = std::atoi(ultradb_test::MysqlEnv("ULTRADB_TEST_MYSQL_PORT", "0"));
+    cfg.user   = "ultradb_parsec";
+    cfg.tls    = UltraDbTls::Disable;
+    const UltraDbResult opened = SignIn(cfg, kPassword);
+    if (!opened && opened.message.find("parsec could not be loaded") != std::string::npos) {
+        std::printf("         [SKIP] this client library has no PARSEC\n");
+    } else {
+        REQUIRE(opened.success);
+        REQUIRE(FirstValue(cfg.name, "SELECT CURRENT_USER() AS u", "u").rfind("ultradb_parsec@", 0) == 0);
+        RequireWrongPasswordRefused(cfg);
+    }
+    UltraDb_CloseConnection(cfg.name);
+    REQUIRE(UltraDb_Exec("signin_my_admin", "DROP USER 'ultradb_parsec'@'%'").success);
+    UltraDb_CloseConnection("signin_my_admin");
+}
+
 TEST(mongo_signs_in_with_a_password) {
     const bool required = std::getenv("ULTRADB_TEST_MONGO_REQUIRED") != nullptr;
     const std::string database = ultradb_test::ServerEnv("ULTRADB_TEST_MONGO_DB", "");

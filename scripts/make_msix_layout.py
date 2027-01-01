@@ -403,7 +403,8 @@ def copy_dist(dist: str, layout: str) -> None:
 #
 # What the package of one application holds besides its .exe, the way
 # scripts/package-store-app.sh cuts an application out of dist/ for UltraStore:
-#   - the DLLs its import table reaches inside dist/, and theirs in turn;
+#   - the DLLs its import table reaches inside dist/, and theirs in turn, with
+#     what a library among them opens by name (pe_imports.LOADED_BY_NAME);
 #   - every plug-in family under Plugins/ (an application finds them beside
 #     its .exe) but one that belongs to another application, with theirs;
 #   - lib/ and etc/: the modules libraries open at run time, which no import
@@ -544,7 +545,7 @@ def copy_app(dist: str, layout: str, exe: str, companions: List[str]) -> int:
     queue = list(roots)
     while queue:
         current = queue.pop()
-        for name in pe_imports.imports(current):
+        for name in pe_imports.needs(current):
             actual = carried.get(name.lower())
             if actual is None or actual.lower() in copied:
                 continue

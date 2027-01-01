@@ -11,3 +11,8 @@
     and, where the server offers it, with TLS required.
 - **`UltraDatabaseDuckdbExit.exe`, a test program, is no longer in the Windows
   package.**
+- **The packages carry the sign-in plug-ins of the MySQL / MariaDB client**,
+  which it opens by name when a server asks for one: `parsec.dll` in the
+  Windows packages and SDK, `lib/mariadb/plugin` in the Linux package and the
+  store's Linux packages, where MySQL 8's standard sign-in is one of them. A
+  package that has the client and not its plug-ins is no longer made.

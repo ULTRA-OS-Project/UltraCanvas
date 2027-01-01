@@ -48,7 +48,9 @@
 #            media/locale (scripts/locale_bundle.py), never the whole folder
 #
 # An adi-registration.properties beside the manifest goes into assets/ as it
-# is: what Google asks for to register the app (packaging/README.md).
+# is: what Google asks for to register the app (packaging/README.md). So does
+# THIRD_PARTY_LICENSES.md, the notices of the libraries and fonts carried, in
+# every APK.
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
@@ -187,6 +189,8 @@ for path in media/fonts media/icons media/appicon media/images media/vector \
 done
 cp "$repo"/Apps/DemoApp/*.cpp "$repo"/Apps/DemoApp/*.h "$assets/DemoApp/"
 fi
+# The third-party notices and the licence texts that go with every copy.
+cp "$repo/THIRD_PARTY_LICENSES.md" "$assets/"
 # Google's proof that this app's name and signing key belong together, when the
 # app has one beside its manifest (packaging/README.md, *Registering an app
 # with Google*).
