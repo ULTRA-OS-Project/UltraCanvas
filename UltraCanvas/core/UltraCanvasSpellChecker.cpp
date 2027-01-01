@@ -120,6 +120,14 @@ static bool IsInnerJoiner(uint32_t cp) {
 
 static bool IsApostrophe(uint32_t cp) { return cp == '\'' || cp == 0x2019; }
 
+// Whether the text stops inside a word, or right behind one: as it is typed,
+// that word may be half written.
+static bool EndsInWord(const std::string& text) {
+    if (text.empty()) return false;
+    size_t byteCount = 1;
+    return IsWordCodepoint(DecodeCodepoint(text, PreviousCodepoint(text, text.size()), byteCount));
+}
+
 static bool IsSpaceCodepoint(uint32_t cp) {
     return cp == ' ' || (cp >= '\t' && cp <= '\r') || cp == 0xA0 || (cp >= 0x2000 && cp <= 0x200B) ||
            cp == 0x2028 || cp == 0x2029 || cp == 0x202F || cp == 0x205F || cp == 0x3000;
@@ -2374,12 +2382,17 @@ void UltraCanvasSpellChecker::SuggestLanguageForResult(const SpellCheckJob& job,
                              static_cast<double>(result.checkedWordCount);
     if (errorRate <= options.triggerErrorRate) return;
 
+    const int wholeWordCount = result.checkedWordCount - (SpellCheckText::EndsInWord(job.text) ? 1 : 0);
+
     {
         std::lock_guard<std::mutex> lock(jobMutex);
         auto it = detectionMemos.find(job.contextId);
         if (it != detectionMemos.end() &&
             it->second.checkedLanguage == result.languageCode &&
-            result.checkedWordCount < it->second.checkedWordCount * 3 / 2) {
+            result.checkedWordCount < it->second.checkedWordCount * 3 / 2 &&
+            !(it->second.suggestedLanguage.empty() &&
+              it->second.wholeWordCount < it->second.checkedWordCount &&
+              it->second.wholeWordCount < wholeWordCount)) {
             // Detected recently against this same language. Its finding is
             // repeated rather than recomputed - the result that first carried
             // it may have been dropped as stale while the user kept typing.
@@ -2399,6 +2412,7 @@ void UltraCanvasSpellChecker::SuggestLanguageForResult(const SpellCheckJob& job,
     LanguageDetectionMemo memo;
     memo.checkedLanguage = result.languageCode;
     memo.checkedWordCount = result.checkedWordCount;
+    memo.wholeWordCount = wholeWordCount;
     if (!guess.languageCode.empty() && guess.languageCode != result.languageCode &&
         guess.errorRate < options.acceptErrorRate) {
         memo.suggestedLanguage = guess.languageCode;

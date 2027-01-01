@@ -686,7 +686,9 @@ textArea->onSpellLanguageSuggested = [](const std::string& languageCode) {
 ```
 
 A detection is not repeated at every keystroke: per element, its finding is
-remembered until the text has grown by half or the language changes. Switch
+remembered until the text has grown by half or the language changes. One that
+found no language while the last word was still being typed is repeated as soon
+as that word is whole, because half a word is in no dictionary. Switch
 only for the element the user is working in - two open documents in two
 languages would otherwise take turns switching the shared dictionary back and
 forth. UltraTexter acts only on the active tab.

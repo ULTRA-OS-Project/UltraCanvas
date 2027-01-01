@@ -1022,6 +1022,16 @@ int main() {
         TEST("A few names do not stop the suggestion", result.suggestedLanguage == "de-DE");
         service.CancelContext(8805);
 
+        // The fifth word as it is typed: half of it is in no dictionary, which
+        // says nothing of the language - and must not put the search off until
+        // the text has grown by half.
+        const std::string fourWords = "Wir k\xC3\xB6nnen dabei nicht ";
+        TEST("German text with half a word at its end completes", checkOnWorker(8806, fourWords + "zuse", result));
+        TEST("With half a word no other language fits yet", result.suggestedLanguage.empty());
+        TEST("The same text with the word whole completes", checkOnWorker(8806, fourWords + "zusehen ", result));
+        TEST("And is detected as German at once", result.suggestedLanguage == "de-DE");
+        service.CancelContext(8806);
+
         detection.enabled = false;
         service.SetLanguageDetectionOptions(detection);
         TEST("With detection off a German check completes", checkOnWorker(8804, german, result));
