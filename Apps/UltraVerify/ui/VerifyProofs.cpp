@@ -9,6 +9,7 @@
 #include "UltraCanvasAlert.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include <algorithm>
 #include <ctime>
 
 using namespace UltraCanvas;
@@ -16,7 +17,8 @@ using namespace UltraCanvas;
 namespace UltraVerify {
 
 namespace {
-constexpr float kCodeSide = 260.0f;
+constexpr int kCodeSide = 300;      // about: a code's squares are whole pixels
+constexpr int kQuietSquares = 4;      // the white around it a camera needs
 }
 
 void VerifyWindow::BuildProofs() {
@@ -100,10 +102,14 @@ void VerifyWindow::AddShow(UltraCanvasContainer& pane) {
 void VerifyWindow::ShowTheCode(const ShownCode& code) {
     if (!shownPane_) return;
     shownPane_->ClearChildren();
-    auto row = Ui::MakeRow("uvCodeRow", kCodeSide);
-    auto picture = std::make_shared<UltraCanvasQRCode>("uvCode", 0, 0, static_cast<int>(kCodeSide), static_cast<int>(kCodeSide));
+    auto picture = std::make_shared<UltraCanvasQRCode>("uvCode", 0, 0, kCodeSide, kCodeSide);
     picture->layoutItem.SetFlexShrink(0);
     picture->SetContent(code.url);
+    const int squares = picture->GetModuleCount() + 2 * kQuietSquares;
+    const float side = static_cast<float>(squares * std::max(4, kCodeSide / squares));
+    picture->SetQuietZoneModules(kQuietSquares);
+    picture->SetElementSize(CSSLayout::Dimension::Px(side), CSSLayout::Dimension::Px(side));
+    auto row = Ui::MakeRow("uvCodeRow", side);
     picture->SetAccessibleName(Tr("The code to show"));
     row->AddChild(picture);
     auto words = Ui::Grow(Ui::MakeColumn("uvCodeWords", 6));

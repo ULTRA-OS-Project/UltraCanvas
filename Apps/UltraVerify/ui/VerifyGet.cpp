@@ -56,7 +56,7 @@ void VerifyWindow::AddIdentity(UltraCanvasContainer& pane) {
         met && !me_->endsSoon ? TrF("It is checked until {0}. There is nothing more to do.", DayText(identity->until))
         : met                 ? Tr("It ends soon. Ask for a new check, with your new document.")
         : identity            ? Tr("A video call makes it worth more: selling in the store, acting for an organisation and being paid need it.")
-                              : TrF("From {0} on. It proves how old you are, too, and costs nothing. A picture of your document is the quicker way and worth less: some services want the call.", me_->youngest),
+                              : TrF("You have to be {0} or older. It proves your age as well, and costs nothing. A picture of your document is the quicker way and worth less: some services want the call.", me_->youngest),
         Ui::SizeBody()));
     if (!met || me_->endsSoon) {
         const auto ask = [this](const std::string& way) {
@@ -186,7 +186,7 @@ void VerifyWindow::ActOnCase(const std::string& action, const Fields& fields, co
 void VerifyWindow::BuildCase() {
     const Case check = *case_;       // a copy: what is pressed replaces it
     UltraCanvasContainer& pane = NewPane(TitleOf(check));
-    auto section = Ui::MakeSection("uvCase", "");
+    auto section = Ui::MakeSection("uvCase", Tr("Where it stands"));
     section->SetTrailing(MakeBadge("uvCaseState", StateText(check), StateVariant(check)));
     std::string text;
     if (check.state == "confirmed") text = check.aboutAPerson ? Tr("Your identity is checked, and your age with it.") : TrF("{0} is confirmed.", check.organisation);
@@ -194,7 +194,7 @@ void VerifyWindow::BuildCase() {
     else if (check.state == "refused") text = check.mayReply ? Tr("This check was refused. You may reply once: somebody who did not decide before looks at it, and decides for good.")
                                                              : Tr("This check was refused. You can ask for a new one when something has changed.");
     else if (check.forYou.empty()) text = Tr("It is with us now. We write to you as soon as something changes.");
-    else text = Tr("It waits for you. This is what to do:");
+    else text = Tr("It waits for you: what to do is below.");
     section->AddContent(Ui::MakeWrapped("uvCaseText", text, Ui::SizeBody()));
     int n = 0;
     for (const Question& question : check.questions) {
@@ -361,7 +361,7 @@ void VerifyWindow::AddPicture(UltraCanvasContainer& pane, const Case& check) {
                                   },
                                   pane_alive_);
                    });
-    }, 130.0f);
+    }, 130.0f)->SetThemeVariant(ButtonVariant::Primary);
 
     pictureRoom_ = Ui::MakeColumn("uvDocumentRoom");
     pictureRoom_->AddChild(Ui::MakeWrapped("uvDocumentHow",

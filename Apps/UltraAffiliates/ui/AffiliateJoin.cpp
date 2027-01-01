@@ -285,11 +285,27 @@ void AffiliateWindow::AddReview(UltraCanvasContainer& pane) {
     }
     pane.AddChild(phone);
 
+    AddIdentity(pane);
+}
+
+// Who somebody is, is checked by UltraVerify where the store has it, and by
+// the store itself where it has not.
+void AffiliateWindow::AddIdentity(UltraCanvasContainer& pane) {
+    const Profile& profile = *me_->profile;
     auto identity = Ui::MakeSection("uaIdentity", Tr("Your identity"));
-    identity->AddContent(Ui::MakeWrapped("uaIdentityText",
-                                         TrF("The store checks an identity document and writes down what it says; no picture of it is kept. "
-                                             "It writes to {0} how. Then your profile is active.", me_->email),
-                                         Ui::SizeBody()));
+    std::string text;
+    if (!profile.identityUrl.empty() && profile.Waiting())
+        text = Tr("UltraVerify checks it once, in a video call: you have to be 18 or older. The store learns that you were checked, not your birthday. Then your profile is active.");
+    else if (!profile.identityUrl.empty())
+        text = TrF("UltraVerify checks who an affiliate is, once, in a video call. Please have it done by {0}. Your links count and you are paid meanwhile.", DayText(profile.identityBy));
+    else if (profile.identityChecked)
+        text = Tr("It is checked. The store looks at your application now, and writes to you.");
+    else
+        text = TrF("The store checks an identity document and writes down what it says; no picture of it is kept. "
+                   "It writes to {0} how. Then your profile is active.", me_->email);
+    identity->AddContent(Ui::MakeWrapped("uaIdentityText", text, Ui::SizeBody()));
+    if (!profile.identityUrl.empty())
+        identity->AddActionButton("uaIdentityGo", Tr("Open UltraVerify"), [url = profile.identityUrl]() { OpenURL(url); }, 130.0f)->SetThemeVariant(ButtonVariant::Primary);
     pane.AddChild(identity);
 }
 

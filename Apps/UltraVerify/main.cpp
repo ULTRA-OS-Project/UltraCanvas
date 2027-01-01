@@ -12,6 +12,7 @@
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasSingleInstance.h"
+#include "UltraCanvasThumbnailDiskCache.h"
 #include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -55,6 +56,10 @@ int main(int argc, char* argv[]) {
     // (AffiliateUi) are in those applications' own catalogues.
     UltraCanvas::UltraLocalisation::AddSet("UltraAccount");
     UltraCanvas::UltraLocalisation::AddSet("UltraAffiliates");
+    // A file dialog shows small pictures of what is in a folder and keeps them
+    // on the disk. Here somebody opens the picture of their passport: none of
+    // it is kept (core/DocumentPicture.h is made with the same care).
+    UltraCanvas::ThumbnailDiskCache::SetEnabled(false);
     UltraCanvas::UltraCanvasApplication app;
     if (!app.Initialize("UltraVerify")) {
         std::cerr << "Failed to initialize UltraCanvas application\n";

@@ -32,7 +32,7 @@ void VerifyWindow::BuildOrganisation() {
         auto section = Ui::MakeSection("uvNoOrganisation", Tr("You act for no organisation here"));
         section->AddContent(Ui::MakeWrapped("uvNoOrganisationText",
             Tr("A company, an association, a school, a university or an authority can be confirmed: it gets a public page that says what was checked, and its people can act for it. "
-               "Whoever has one confirmed already can ask you to act for it as well."),
+               "Whoever acts for one that is confirmed already can ask you to act for it as well."),
             Ui::SizeBody()));
         section->AddActionButton("uvToApplication", Tr("Get an organisation confirmed"), [this]() { app_.PostToUIThread([this]() { ShowPage(Page::Get); }); }, 120.0f)
             ->SetThemeVariant(ButtonVariant::Primary);

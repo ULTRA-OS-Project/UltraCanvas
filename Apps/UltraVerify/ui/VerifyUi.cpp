@@ -49,7 +49,7 @@ BadgeVariant StateVariant(const CaseShort& check) {
 std::string TitleOf(const CaseShort& check) { return check.organisation.empty() || check.aboutAPerson ? Tr("Your identity") : check.organisation; }
 
 std::string QuestionText(const Question& question) {
-    if (question.key == "identity") return Tr("Who is this person?");
+    if (question.key == "identity") return Tr("Who are you?");
     if (question.key == "exists") return Tr("Does it exist?");
     if (question.key == "them") return Tr("Is it really them?");
     if (question.key == "acts") return Tr("May somebody act for it?");

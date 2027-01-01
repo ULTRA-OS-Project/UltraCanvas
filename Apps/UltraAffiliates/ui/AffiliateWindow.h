@@ -109,6 +109,7 @@ private:
     void AddTerms(UltraCanvas::UltraCanvasContainer& pane);
     void SendApplication();
     void AddReview(UltraCanvas::UltraCanvasContainer& pane);   // what an applicant still has to do
+    void AddIdentity(UltraCanvas::UltraCanvasContainer& pane);
     void AddSanction(UltraCanvas::UltraCanvasContainer& pane, const Sanction& sanction, bool mayAnswer);
     void BuildDetails();
     void SaveDetails();

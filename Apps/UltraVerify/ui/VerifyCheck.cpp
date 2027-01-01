@@ -186,7 +186,7 @@ void VerifyWindow::ShowChecked(const CheckedCode& checked) {
         return;
     }
     Say(StatementText(checked.what, checked.organisation),
-        checked.name + "\n\n" + Tr("Is that their name? Ask them, or look at something it stands on: a code can be shown on somebody else's telephone.") + "\n\n" +
+        checked.name + "\n\n" + Tr("Is that their name? Ask them, or let them show you something with their name on it: a code can be shown on somebody else's telephone.") + "\n\n" +
             TrF("Signed by UltraVerify. {0}.", HowText(checked.strength)),
         true);
     checkedUntil_ = checked.until;
