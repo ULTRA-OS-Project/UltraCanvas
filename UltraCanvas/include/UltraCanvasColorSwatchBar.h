@@ -60,7 +60,7 @@ struct ColorSwatchBarStyle {
     float padding        = 4.0f;    // gap to the element's edges
     float borderWidth    = 1.0f;
     float selectedBorderWidth = 2.0f;
-    float cornerRadius   = 2.0f;
+    float cornerRadius   = ThemeRadius::Mark;   // or a number of pixels
     float checkerCell    = 4.0f;    // checkerboard square size
 
     // The theme's roles over a base's own metrics: a filled bar takes the

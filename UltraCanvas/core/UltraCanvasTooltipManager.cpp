@@ -256,12 +256,13 @@ namespace UltraCanvas {
     // corners outside a rounded body would be painted on it in black, not
     // blended over what is beneath. (A compositing window manager gives a
     // tooltip window a shadow of its own.)
-    static TooltipStyle DrawnStyle(const TooltipStyle& style, bool inOwnWindow) {
+    static TooltipStyle DrawnStyle(const TooltipStyle& style, bool inOwnWindow, double width, double height) {
         TooltipStyle drawn = style;
         if (inOwnWindow) {
             drawn.hasShadow = false;
             drawn.cornerRadius = 0.0f;
         }
+        drawn.cornerRadius = ThemeCorners(drawn.cornerRadius, width, height);
         return drawn;
     }
 
@@ -671,7 +672,7 @@ namespace UltraCanvas {
             return renderCtx.get();
         }
 
-        const TooltipStyle drawn = DrawnStyle(style, shownInOwnWindow);
+        const TooltipStyle drawn = DrawnStyle(style, shownInOwnWindow, tooltipRect.width, tooltipRect.height);
         int marginLeft, marginTop, marginRight, marginBottom;
         GetShadowMargins(drawn, marginLeft, marginTop, marginRight, marginBottom);
 

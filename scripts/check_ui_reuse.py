@@ -36,6 +36,17 @@ produce by accident:
       An application with a theme of its own takes the host's fonts
       (TakeHostFonts) and not the person's scrollbars (TakeHostShape).
 
+  own-corners
+      A framework style whose corner radius starts at a number. It is
+      ThemeRadius::Control, Surface or Mark (UltraCanvasTheme.h): then the
+      corners are those of the controls beside it, and the person's choice.
+      What is round by nature (a pill, a picture's frame) says so on the line:
+      "own corners: <why>".
+
+  own-focus-line
+      The line round what has the keyboard, stroked by hand. DrawControlFrame
+      and DrawFocusLine (UltraCanvasControlFrame.h) draw the one there is.
+
 They are heuristics. A file that is legitimately an exception (the element
 itself, or a self-rendered view whose *content* is drawn directly) opts out
 with a marker comment naming the reason:
@@ -130,6 +141,21 @@ TRACK_SIZE_READ_RE = re.compile(r"[\w)\]]\s*(?:\.|->)\s*trackSize\b(?!\s*=[^=])"
 # --- own-theme-without-shape ------------------------------------------------
 HOST_FONTS_RE = re.compile(r"\.TakeHostFonts\s*\(")
 HOST_SHAPE_RE = re.compile(r"\.TakeHostShape\s*\(")
+
+
+# --- own-corners ------------------------------------------------------------
+CORNER_DEFAULT_RE = re.compile(
+    r"^[ \t]*(?:float|int|double)\s+(?P<name>\w*(?:[cC]orner|[bB]order)Radius)\s*=\s*[1-9][^\n]*$",
+    re.MULTILINE,
+)
+OWN_CORNERS_RE = re.compile(r"//.*\bown corners\b", re.IGNORECASE)
+
+# --- own-focus-line ---------------------------------------------------------
+FOCUS_IF_RE = re.compile(
+    r"\bif\s*\((?:[^(){};]|\([^(){};]*\))*\bIsFocused\(\)(?:[^(){};]|\([^(){};]*\))*\)\s*\{"
+)
+STROKE_WIDTH_RE = re.compile(r"\bSetStrokeWidth\s*\(")
+STROKED_BOX_RE = re.compile(r"\bDraw(?:Rounded)?Rectangle\s*\(|\bRoundedRect\s*\(")
 
 
 def body_from(text: str, brace: int) -> str:
@@ -232,6 +258,8 @@ def check_file(path: Path) -> list[Finding]:
                 "scrollbars — call TakeHostShape(host) beside TakeHostFonts",
             )
         )
+    if not {"Apps", "SmartHome", "Plugins"} & set(path.parts):
+        findings.extend(check_shape(path, text))
     if reasons:
         return findings
 
@@ -304,6 +332,38 @@ def check_scrollbars(path: Path, text: str) -> list[Finding]:
                 symbol="trackSize",
             )
         )
+    return findings
+
+
+def check_shape(path: Path, text: str) -> list[Finding]:
+    findings: list[Finding] = []
+    for match in CORNER_DEFAULT_RE.finditer(text):
+        if OWN_CORNERS_RE.search(match.group()):
+            continue
+        findings.append(
+            Finding(
+                path,
+                line_of(text, match.start("name")),
+                "own-corners",
+                f"{match.group('name')} starts at a number — ThemeRadius::Control, "
+                "Surface or Mark is the theme's (\"own corners: <why>\" on the "
+                "line for what is round by nature)",
+                symbol=match.group("name"),
+            )
+        )
+    for match in FOCUS_IF_RE.finditer(text):
+        body = body_from(text, match.end() - 1)
+        if STROKE_WIDTH_RE.search(body) and STROKED_BOX_RE.search(body):
+            findings.append(
+                Finding(
+                    path,
+                    line_of(text, match.start()),
+                    "own-focus-line",
+                    "a line round what has the keyboard, stroked by hand — "
+                    "DrawControlFrame / DrawFocusLine (UltraCanvasControlFrame.h)",
+                    symbol="IsFocused",
+                )
+            )
     return findings
 
 

@@ -153,8 +153,8 @@ constexpr float kGap           = 8.0f;    // gap between cards / rows
 constexpr float kInnerGap      = 6.0f;    // gap inside a row
 constexpr float kCardPadV      = 12.0f;   // a card's inner padding, top/bottom
 constexpr float kCardPadH      = 14.0f;   // ... and left/right
-constexpr float kCardRadius    = 8.0f;
-constexpr float kControlRadius = 5.0f;
+constexpr float kCardRadius    = UltraCanvas::ThemeRadius::Surface;
+constexpr float kControlRadius = UltraCanvas::ThemeRadius::Control;
 constexpr float kControlHeight = 24.0f;   // buttons and inputs
 constexpr float kToolbarHeight = 28.0f;
 constexpr float kAvatarSize    = 26.0f;   // the network initial in an account row
@@ -384,7 +384,7 @@ inline void StyleCheckbox(const std::shared_ptr<UltraCanvas::UltraCanvasCheckbox
                 s.base.textColor      = TextPrimary();
                 s.base.textHoverColor = TextPrimary();
             }
-            s.cornerRadius        = 4.0f;
+            s.cornerRadius        = kControlRadius;
             s.checkmarkThickness  = 2.0f;
             s.base.fontFamily.clear();   // the UI font, like every label (the element's default is Arial)
             s.base.fontSize       = kSizeBody + 0.5f;

@@ -55,7 +55,7 @@ namespace UltraCanvas {
         Color closeHoverBg      = Color(0, 0, 0, 30);
 
         float height        = 28.0f;     // the least: a chip is as tall as its text needs (RowHeight)
-        float cornerRadius  = 14.0f;     // pill; set < height/2 for rounded-rect
+        float cornerRadius  = 14.0f;     // own corners: a pill; < height/2 is a rounded rectangle
         float paddingH      = 10.0f;
         float iconSize      = 18.0f;
         float closeSize     = 16.0f;
@@ -174,7 +174,7 @@ namespace UltraCanvas {
         ChipStyle chipStyle;
 
         float borderWidth   = 1.0f;
-        float cornerRadius  = 4.0f;
+        float cornerRadius  = ThemeRadius::Control;   // or a number of pixels
         float padding       = 6.0f;
         float chipSpacing   = 6.0f;
         float rowSpacing    = 6.0f;

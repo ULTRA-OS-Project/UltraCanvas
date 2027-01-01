@@ -46,7 +46,7 @@ namespace {
     constexpr float kFormWidth     = 280.0f;
     constexpr float kButtonHeight  = 34.0f;
     constexpr float kButtonFont    = 11.0f;
-    constexpr float kButtonRadius  = 6.0f;
+    constexpr float kButtonRadius  = ThemeRadius::Control;
 
     constexpr float kTextFontSize  = 10.0f;
     constexpr float kTranscriptFontSize = 11.0f;

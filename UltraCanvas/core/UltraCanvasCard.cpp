@@ -208,7 +208,7 @@ namespace UltraCanvas {
             const Rect2Dd tile(hb.x, cy - style.iconSize / 2.0f, style.iconSize, style.iconSize);
             if (style.iconBackgroundColor.a > 0) {
                 ctx->DrawFilledRectangle(tile, style.iconBackgroundColor, 0, Colors::Transparent,
-                                         style.iconCornerRadius);
+                                         ThemeCorners(style.iconCornerRadius));
             }
             const double inset = std::clamp<double>(style.iconPadding, 0.0, style.iconSize / 2.0);
             ctx->DrawImage(*iconImage,

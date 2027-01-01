@@ -1368,7 +1368,6 @@ namespace {
                 "SpellLanguageButton", -1, statusBarHeight - 4, Tr("Spelling: off"));
         spellLanguageButton->SetFontSize(10);
         spellLanguageButton->SetPadding(0, 6);
-        spellLanguageButton->SetCornerRadius(2);
         spellLanguageButton->SetAcceptsFocus(false);
         spellLanguageButton->SetTooltip(Tr("Spell Check Language"));
         spellLanguageButton->SetOnClick([this]() { ShowSpellLanguageMenu(); });

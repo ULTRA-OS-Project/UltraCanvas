@@ -363,7 +363,7 @@ void UltraDesktopAppStarter::Open(UltraCanvasWindowBase* over) {
         style.hoverColor = Roles().hover;
         style.pressedColor = Roles().pressed;
         style.borderWidth = 0;
-        style.cornerRadius = 6;
+        style.cornerRadius = ThemeRadius::Control;
         settingsButton_->SetStyle(style);
         settingsButton_->SetTooltip(Tr("Settings of the Apps window"));
         settingsButton_->layoutItem.SetFlexShrink(0.0f);
@@ -769,7 +769,7 @@ float UltraDesktopAppStarter::BuildGroupBoxes(UltraCanvasContainer* scroll, cons
     const UltraCanvasTheme& theme = UltraCanvasTheme::Current();
     GroupBoxVisualStyle look = GroupBoxVisualStyle::FromTheme(theme);
     look.contentPadding = kBoxPadding;
-    look.cornerRadius = 4.0f;
+    look.cornerRadius = ThemeRadius::Control;
     look.titleFont.fontSize = 12.0f;
 
     // One grid of columns for every box: a box across the window holds

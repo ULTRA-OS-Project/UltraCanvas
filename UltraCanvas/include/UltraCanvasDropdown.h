@@ -109,10 +109,16 @@ namespace UltraCanvas {
 
         // Dimensions
         float borderWidth = 1.0f;
-        float cornerRadius = 2.0f;
+        float cornerRadius = ThemeRadius::Control;   // of the button; the open list has a menu's
         float paddingLeft = 8.0f;
         float paddingRight = 20.0f;
-        float itemHeight = 24.0f;
+        // A row of the open list. 0: UltraCanvasTheme::RowHeight, one height
+        // for every list and menu, growing with the text; RowHeight() is
+        // the height either way.
+        float itemHeight = 0.0f;
+        float RowHeight() const {
+            return itemHeight > 0.0f ? itemHeight : static_cast<float>(UltraCanvasTheme::Current().RowHeight());
+        }
         float maxItemWidth = 400;
         int maxVisibleItems = 8;
         float arrowSize = 8.0f;

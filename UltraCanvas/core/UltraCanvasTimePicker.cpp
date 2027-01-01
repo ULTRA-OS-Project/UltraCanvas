@@ -3,6 +3,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTimePicker.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasWindow.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasButton.h"
@@ -304,7 +305,16 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasTimeClockView::RenderHeader(IRenderContext* ctx, const Layout& l) {
+        // In the popup the header fills its top edge: cut to its corners.
+        const auto* panel = GetParentContainer();
+        const float radius = panel && panel->IsPopupElement() ? std::max(0.0f, ThemeCorners(ThemeRadius::Surface) - 1.0f) : 0.0f;
+        ctx->PushState();
+        if (radius > 0.0f) {
+            ctx->ClipRoundedRectangle(Rect2Dd(l.header.x, l.header.y, l.header.width, l.header.height),
+                                      radius, radius, 0.0f, 0.0f);
+        }
         ctx->DrawFilledRectangle(l.header, style.clockHeaderColor);
+        ctx->PopState();
 
         FontStyle fs;
         fs.fontFamily = style.fontFamily;
@@ -600,7 +610,9 @@ namespace UltraCanvas {
             CommitTextInput();
             return true;
         };
-        textInput->onFocusLost = [this]() { CommitTextInput(); };
+        // The picker's frame shows that the field in it has the keyboard.
+        textInput->onFocusGained = [this]() { RequestRedraw(); };
+        textInput->onFocusLost = [this]() { CommitTextInput(); RequestRedraw(); };
         AddChild(textInput);
         SyncTextInputFromValue();
     }
@@ -726,8 +738,14 @@ namespace UltraCanvas {
 
         Color bg = IsDisabled() ? style.disabledColor
                                 : (IsHovered() ? style.hoverColor : style.backgroundColor);
-        Color border = (IsFocused() || popupOpen) ? style.focusBorderColor : style.borderColor;
-        ctx->DrawFilledRectangle(b, bg, style.borderWidth, border, style.cornerRadius);
+        ControlFrame frame;
+        frame.face = bg;
+        frame.border = style.borderColor;
+        frame.borderWidth = style.borderWidth;
+        frame.radius = style.cornerRadius;
+        frame.focused = IsFocused() || (textInput && textInput->IsFocused()) || popupOpen;
+        frame.focusColor = style.focusBorderColor;
+        DrawControlFrame(ctx, b, frame);
 
         // The text, caret and selection belong to the editor child; this
         // widget renders its own content, so it draws the child itself.
@@ -795,7 +813,7 @@ namespace UltraCanvas {
 
         popup = std::make_shared<UltraCanvasContainer>("TimePickerPopup", 0, 0, popupW, popupH);
         popup->SetBackgroundColor(style.popupBackgroundColor);
-        popup->SetBorders(1.0f, style.popupBorderColor, 4.0f);
+        popup->SetBorders(1.0f, style.popupBorderColor, ThemeRadius::Surface);
 
         auto makeSpinner = [&](const std::string& id, int lo, int hi, int step) {
             auto sp = CreateIntSpinner(id, x, rowY, spinW, spinH, lo, hi, lo, step);
@@ -865,7 +883,7 @@ namespace UltraCanvas {
 
         popup = std::make_shared<UltraCanvasContainer>("TimePickerPopup", 0, 0, popupW, popupH);
         popup->SetBackgroundColor(style.popupBackgroundColor);
-        popup->SetBorders(1.0f, style.popupBorderColor, 4.0f);
+        popup->SetBorders(1.0f, style.popupBorderColor, ThemeRadius::Surface);
 
         hourSpin.reset();
         minuteSpin.reset();

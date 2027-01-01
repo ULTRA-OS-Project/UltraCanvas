@@ -286,7 +286,7 @@ int main() {
         CHECK(Same(cb.boxColor, r.well) && Same(cb.boxBorderColor, r.lineStrong) && Same(cb.boxHoverColor, r.hover) && Same(cb.boxPressedColor, r.pressed)
               && Same(cb.boxDisabledColor, r.panel) && Same(cb.boxBorderDisabledColor, r.line), "checkbox: the well with the control border, hover, pressed, the panel disabled");
         CHECK(Same(cb.checkmarkColor, r.accent) && Same(cb.checkmarkHoverColor, r.accent) && Same(cb.checkmarkDisabledColor, r.inkFaint)
-              && Same(cb.base.textColor, r.ink) && Same(cb.base.textDisabledColor, r.inkFaint) && Same(cb.base.focusRingColor, r.focus.WithAlpha(128)),
+              && Same(cb.base.textColor, r.ink) && Same(cb.base.textDisabledColor, r.inkFaint) && Same(cb.base.focusRingColor, r.focus),
               "checkbox: the mark in the accent, the label in ink, the focus ring");
         CHECK(cb.base.fontFamily == own.fonts.ui.fontFamily && Near(cb.base.fontSize, bodySize, 1e-6) && cb.boxSize == 20 && cb.base.textSpacing == 9,
               "checkbox: the body font; the base's box size and spacing stay");
@@ -607,6 +607,8 @@ int main() {
           Same(menu.shortcutColor, r.inkMuted) && Same(menu.disabledTextColor, r.inkFaint) && Same(menu.selectedColor, r.accentSoft),
           "menu: the raised panel, hairlines, hover, ink, shortcuts, disabled, selected");
     CHECK(menu.itemHeight == MenuStyle::Default().itemHeight && menu.borderRadius == MenuStyle::Default().borderRadius, "menu: Default's shape");
+    CHECK(menu.itemHeight == 0 && menu.borderRadius == static_cast<int>(ThemeRadius::Surface) &&
+          menu.itemCornerRadius == static_cast<int>(ThemeRadius::Mark), "menu: rows and corners the theme's");
     const TooltipStyle tip = TooltipStyle::FromTheme(own);
     CHECK(tip.backgroundColor.r == r.raised.r && tip.backgroundColor.a == TooltipStyle::Dark().backgroundColor.a && Same(tip.textColor, r.ink) &&
           Same(tip.secondaryTextColor, r.inkMuted) && Same(tip.borderColor, r.line), "tooltip: the raised panel at Dark's translucency, ink, muted ink");

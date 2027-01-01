@@ -124,7 +124,7 @@ namespace UltraCanvas {
         float padding = 10.0f;
         float ringThickness = 26.0f;     // hue ring thickness (Ring style)
         float hueBarHeight = 18.0f;      // hue bar height (Bar style)
-        float cornerRadius = 4.0f;
+        float cornerRadius = ThemeRadius::Control;   // or a number of pixels, scaled with uiScale
         float rowHeight = 22.0f;
         float rowGap = 6.0f;
         float tabHeight = 24.0f;
@@ -605,6 +605,7 @@ namespace UltraCanvas {
 
         // ----- Layout -----
         void RecalculateLayout();
+        float CornerRadius() const { return Scaled(ThemeCorners(style.cornerRadius)); }
         float Scaled(float v) const { return v * std::max(0.1f, style.uiScale); }
         bool SlidersVisible() const { return !slidersCollapsible || slidersExpanded; }
         // The HSV/HSL/RGB tab bar belongs to the channel section: shown in

@@ -244,7 +244,8 @@ struct SliderVisualStyle {
     float trackHeight = 6.0f;
     float handleSize = 16.0f;
     float borderWidth = 1.0f;           // the track's outline and the handle's border; 0 for none
-    float cornerRadius = 3.0f;          // rounds the track, its fill and the bar (at most half its thickness)
+    float cornerRadius = ThemeRadius::Control;   // the theme's: a track with round ends, a Field slider as
+                                                 // the fields beside it; or a number of pixels
     SliderHandleShape handleShape = SliderHandleShape::Circle;
     bool handleShadow = false;          // a soft shadow under the handle
     float handleGap = 0.0f;             // space clear of the track either side of a Bar handle

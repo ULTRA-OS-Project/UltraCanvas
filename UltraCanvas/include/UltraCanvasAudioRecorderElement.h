@@ -126,7 +126,7 @@ struct AudioRecorderStyle {
     Color iconColor = Color(60, 60, 60);
     Color disabledColor = Color(180, 180, 180);
 
-    int   cornerRadius = 4;
+    int   cornerRadius = static_cast<int>(ThemeRadius::Control);   // or a number of pixels
     int   buttonSize = 36;
     int   meterHeight = 10;
 

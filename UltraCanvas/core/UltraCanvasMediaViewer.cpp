@@ -2518,7 +2518,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
         look.backgroundColor       = panelBg;
         look.headerBackgroundColor = Color(34, 34, 42, 255);
         look.borderColor           = Color(255, 255, 255, 50);
-        look.cornerRadius          = 8.0f;
+        look.cornerRadius          = ThemeRadius::Surface;
         look.titleFont.fontSize    = 12.0f;
         look.titleFont.fontWeight  = FontWeight::Bold;
         look.titleColor            = Color(232, 232, 238, 255);

@@ -401,13 +401,13 @@ namespace UltraCanvas {
                 : visualStyle.trackCornerRadius;
 
         Rect2Df focusRect(
-                track.x - base.focusRingWidth,
-                track.y - base.focusRingWidth,
-                track.width + 2 * base.focusRingWidth,
-                track.height + 2 * base.focusRingWidth);
+                track.x - base.FocusRingWidth(),
+                track.y - base.FocusRingWidth(),
+                track.width + 2 * base.FocusRingWidth(),
+                track.height + 2 * base.FocusRingWidth());
         ctx->DrawFilledRectangle(focusRect, Colors::Transparent,
-                                 base.focusRingWidth, base.focusRingColor,
-                                 baseRadius + base.focusRingWidth);
+                                 base.FocusRingWidth(), base.focusRingColor,
+                                 baseRadius + base.FocusRingWidth());
     }
 
     std::shared_ptr<UltraCanvasSwitch> UltraCanvasSwitch::Create(
@@ -443,7 +443,7 @@ namespace UltraCanvas {
         s.base.textColor = r.ink;
         s.base.textHoverColor = r.ink;
         s.base.textDisabledColor = r.inkFaint;
-        s.base.focusRingColor = r.focus.WithAlpha(128);
+        s.base.focusRingColor = r.focus;
         s.trackOffColor = r.pressed;
         s.trackOnColor = r.accent;
         s.trackBorderColor = r.lineStrong;

@@ -163,6 +163,16 @@ FontStyle UltraCanvasTheme::Font(ThemeTextRole role) const {
     return font;
 }
 
+int UltraCanvasTheme::RowHeight() const {
+    const double line = FontSize(ThemeTextRole::Body) * 96.0 / 72.0 * 1.15;   // points to the line's pixels
+    return static_cast<int>(std::lround(line + 10.0));
+}
+
+float ThemeCorners(float stated, double width, double height) {
+    const double most = std::max(0.0, std::min(width, height) / 2.0);
+    return static_cast<float>(std::min<double>(ThemeCorners(stated), most));
+}
+
 // ===== FROM THE HOST =====
 
 double UltraCanvasTheme::Luminance(const Color& color) {
@@ -240,12 +250,19 @@ void UltraCanvasTheme::TakeHostFonts(const HostAppearance& host) {
     if (host.textScale > 0) fonts.scale = host.textScale;
 }
 
+void ThemeShape::SetCorners(CornerStyle choice) {
+    corners = choice;
+    scrollbar.round = choice != CornerStyle::Square;
+    controlRadius = choice == CornerStyle::Square ? 0.0f : choice == CornerStyle::Round ? 8.0f : 4.0f;
+    surfaceRadius = choice == CornerStyle::Square ? 0.0f : choice == CornerStyle::Round ? 12.0f : 8.0f;
+    markRadius = choice == CornerStyle::Square ? 0.0f : choice == CornerStyle::Round ? 5.0f : 3.0f;
+}
+
 ThemeShape ThemeShape::FromHost(const HostAppearance& host) {
     ThemeShape shape;
-    shape.corners = host.corners;
+    shape.SetCorners(host.corners);
     ThemeScrollbar& bar = shape.scrollbar;
     bar.thumb = host.scrollbarWidth == ScrollbarWidth::Slim ? 6 : host.scrollbarWidth == ScrollbarWidth::Wide ? 12 : 8;
-    bar.round = host.corners != CornerStyle::Square;
     bar.alwaysShown = host.scrollbarShow == ScrollbarShow::Shown
                       || (host.scrollbarShow == ScrollbarShow::AsDesktop && !host.overlayScrollbars);
     return shape;

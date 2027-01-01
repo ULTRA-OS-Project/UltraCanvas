@@ -114,7 +114,12 @@ namespace UltraCanvas {
         std::string fontFamily;      // the interface's font: "" the system's
         float fontSize = 11.0f;      // ... and its size (the captions, the box)
         float previewSize = 14.0f;   // every name drawn in its own font at this size
-        float rowHeight = 26.0f;
+        // A row of the two lists. 0: UltraCanvasTheme::RowHeight, one height
+        // for every list and menu, growing with the text; RowHeight() is
+        // the height either way.
+        float rowHeight = 0.0f;
+        float RowHeight() const;
+        float cornerRadius = ThemeRadius::Control;   // of the box
         float listWidth = 300.0f;    // the open list; at least the box's width
         float stylesWidth = 220.0f;  // the styles list, at least
         int maxVisibleRows = 18;

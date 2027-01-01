@@ -252,14 +252,18 @@ namespace UltraCanvas {
         // the row, rounded by itemCornerRadius, and its contents start
         // paddingLeft inside it and end paddingRight before its right end.
         // A menubar has no panel padding or inset: its items run edge to edge.
-        int itemHeight = 28;
+        // itemHeight 0: UltraCanvasTheme::RowHeight, one height for every menu
+        // and list, growing with the text; RowHeight() is the height either
+        // way. The two radii are the theme's too, or a number of pixels.
+        int itemHeight = 0;
+        int RowHeight() const { return itemHeight > 0 ? itemHeight : UltraCanvasTheme::Current().RowHeight(); }
         int iconSize = 16;
         int paddingLeft = 10;
         int paddingRight = 12;
         int paddingTop = 4;
         int paddingBottom = 4;
         int itemInset = 4;          // Gap between the panel's border and a row's highlight
-        int itemCornerRadius = 4;   // Rounding of a row's highlight
+        int itemCornerRadius = static_cast<int>(ThemeRadius::Mark);   // Rounding of a row's highlight
         int iconSpacing = 10;
         // Every icon drawn in the label's colour, as a mask - coloured ones
         // too: the same as iconTint = MenuIconTint::AllIcons. Off (the
@@ -269,7 +273,7 @@ namespace UltraCanvas {
         int shortcutSpacing = 24;
         int separatorHeight = 9;
         int borderWidth = 1;
-        int borderRadius = 8;       // Rounding of the popup / submenu panel
+        int borderRadius = static_cast<int>(ThemeRadius::Surface);    // Rounding of the popup / submenu panel
         int minWidth = 0;       // Minimum menu width (0 = no minimum)
         int maxWidth = 0;       // Maximum menu width (0 = no maximum, items ellipsize when exceeded)
         MenuRadioShape radioShape = MenuRadioShape::Round;   // Outline of a Radio item's indicator
@@ -588,7 +592,7 @@ namespace UltraCanvas {
         int GetContentTop() const { return style.borderWidth + style.paddingTop; }
         // Height of a row: separators have their own.
         int GetRowHeight(const MenuItemData& item) const {
-            return item.type == MenuItemType::Separator ? style.separatorHeight : style.itemHeight;
+            return item.type == MenuItemType::Separator ? style.separatorHeight : style.RowHeight();
         }
 
         // ===== UTILITY METHODS =====
@@ -757,8 +761,8 @@ namespace UltraCanvas {
     // low-contrast border, a few pixels of padding inside it, rows whose
     // highlight is a rounded rectangle inset from the panel's edges in a
     // neutral shade, shortcuts in a muted secondary colour and separators as
-    // faint hairlines. Sizes follow Windows 11's mouse metrics (8 px panel
-    // radius, 4 px padding and inset, 4 px highlight radius).
+    // faint hairlines. The corners and the height of a row are the theme's
+    // (ThemeRadius, UltraCanvasTheme::RowHeight), 4 px the padding and inset.
     inline MenuStyle MenuStyle::Default() {
         MenuStyle style;
         style.backgroundColor = Color(249, 249, 249, 255);
@@ -773,13 +777,11 @@ namespace UltraCanvas {
         style.headerTextColor = Color(64, 64, 64, 255);
         style.headerBackgroundColor = Color(0, 0, 0, 22);
 
-        style.itemHeight = 28;
         style.paddingTop = 4;
         style.paddingBottom = 4;
         style.paddingLeft = 10;
         style.paddingRight = 12;
         style.itemInset = 4;
-        style.itemCornerRadius = 4;
 
         style.iconSize = 16;
         style.iconSpacing = 10;
@@ -789,7 +791,6 @@ namespace UltraCanvas {
         // the neighbouring items and reads as a hairline rather than a divider.
         style.separatorHeight = 9;
         style.borderWidth = 1;
-        style.borderRadius = 8;
         style.font.fontSize = 11.0f;
 
         style.showShadow = true;

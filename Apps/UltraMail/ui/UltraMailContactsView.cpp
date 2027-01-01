@@ -286,7 +286,7 @@ std::shared_ptr<UltraCanvasContainer> ContactsView::Build() {
     d->binIcon  = NormalizePath(GetResourcesDir() + "media/icons/delete.svg");
     delegate_ = d;
     list_->SetDelegate(delegate_);
-    Theme::SetFrame(list_, 1.0f, Theme::CardBorder, 8.0f);
+    Theme::SetFrame(list_, 1.0f, Theme::CardBorder, ThemeRadius::Surface);
 
     list_->onItemDoubleClicked = [this](int row) {
         if (row >= 0 && row < static_cast<int>(shown_.size()))

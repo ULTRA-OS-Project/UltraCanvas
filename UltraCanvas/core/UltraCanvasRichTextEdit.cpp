@@ -4021,7 +4021,8 @@ void UltraCanvasRichTextEdit::RenderBlock(IRenderContext* ctx, const std::vector
     if (bl.checkbox) {
         const Rect2Df box = CheckboxRect(block, bl);
         const Rect2Dd rect(originX + box.x, originY + box.y, box.width, box.height);
-        ctx->DrawFilledRectangle(rect, style.backgroundColor, 1.0f, style.listMarkerColor, 2.0f);
+        ctx->DrawFilledRectangle(rect, style.backgroundColor, 1.0f, style.listMarkerColor,
+                                 ThemeCorners(ThemeRadius::Mark, rect.width, rect.height));
         if (bl.checked) {
             // A tick: down to the lower third, then up to the far corner.
             ctx->PushState();

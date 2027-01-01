@@ -64,7 +64,6 @@ std::shared_ptr<UltraCanvasButton> PlainButton(const std::string& id, const std:
     auto button = CreateButton(id, 0, 0, width, 32, text);
     button->SetFont(kFont, 14, primary ? FontWeight::Bold : FontWeight::Normal);
     button->SetBorder(primary ? 0 : 1, Colors::Transparent);
-    button->SetCornerRadius(6);
     FollowTheme(button, primary ? ButtonVariant::Primary : ButtonVariant::Standard);
     button->SetElementSize(CSSLayout::Dimension::Px(width), CSSLayout::Dimension::Px(32));
     button->layoutItem.SetFlexShrink(0);
