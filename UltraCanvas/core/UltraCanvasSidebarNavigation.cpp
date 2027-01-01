@@ -1,6 +1,7 @@
 // core/UltraCanvasSidebarNavigation.cpp
 // The navigation column: sections, items, selection, keyboard, scrolling,
 // compact mode (UltraCanvasSidebarNavigation.h).
+// Version: 1.2.1 - Space and Return with Super, Ctrl or Alt held do not activate the item
 // Version: 1.2.0 - rows, section headers and badges as tall as their text needs (SidebarStyle::ItemHeight ...)
 // Version: 1.1.0 - icons as a mask in the item's text colour (SidebarStyle::iconsAsMask), but an item's whose
 //                  iconInOwnColors is set
@@ -491,6 +492,8 @@ namespace UltraCanvas {
                     }
                     case UCKeys::Return:
                     case UCKeys::Space:
+                        // With a modifier it is somebody's shortcut.
+                        if (event.ctrl || event.alt || event.meta) return false;
                         if (!selectedId.empty() && onItemActivated) onItemActivated(selectedId);
                         return true;
                     default:

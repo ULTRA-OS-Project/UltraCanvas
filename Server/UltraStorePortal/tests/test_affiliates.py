@@ -15,6 +15,7 @@ from unittest import mock
 from urllib.error import URLError
 from urllib.parse import parse_qs, urlsplit
 
+from django.core import mail
 from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured
 from django.core.management import call_command
@@ -28,7 +29,7 @@ from ultrastore_portal.accounts import closure
 from ultrastore_portal.accounts.models import User
 from ultrastore_portal.affiliates import documents, services, stats, texts
 from ultrastore_portal.affiliates.models import (AffiliatePayout, AffiliateProfile, AffiliateReport, Attribution, Binding, Boost, Click, ClickDay,
-                                                Commission, Holdback, OrderVisit, Sanction)
+                                                Commission, Holdback, OrderVisit, Sanction, TextSent)
 from ultrastore_portal.billing import payouts
 from ultrastore_portal.billing import services as billing
 from ultrastore_portal.identity import provider
@@ -431,6 +432,58 @@ class IdentityTests(AffiliateCase):
             services.activate(twin, self.operator, id_name="anna example", id_birth_date=BORN, id_document="passport", id_country="de",
                               id_expires=None, phone_confirmed=True)
         self.assertIn("anna", str(refused.exception))
+
+    def test_few_texts_go_to_one_number_and_for_one_profile(self):
+        """Every text is the operator's money: three a day to one number
+        whoever asks, ten in thirty days for one profile."""
+        people = [self.affiliate(name, active=False) for name in ("ben", "cleo", "dan", "eve")]
+        for person in people[:3]:                                                # the same number, three profiles
+            services.send_phone_code(person)
+        with self.assertRaises(services.TooManyTexts) as refused:
+            services.send_phone_code(people[3])
+        self.assertIn("this number", str(refused.exception))
+        self.assertEqual(len(texts.outbox), 3)
+        # Another number is another matter - and the number is not kept as itself.
+        AffiliateProfile.objects.filter(pk=people[3].pk).update(phone="+491709999999")
+        people[3].refresh_from_db()
+        services.send_phone_code(people[3])
+        self.assertFalse(TextSent.objects.filter(number_digest__contains="1709999999").exists())
+        self.assertEqual(TextSent.objects.count(), 4)
+        # A day later the number takes texts again; the profile's ten of a month do not come back with it.
+        ben = people[0]
+        TextSent.objects.update(sent=timezone.now() - dt.timedelta(days=2))
+        for n in range(9):
+            AffiliateProfile.objects.filter(pk=ben.pk).update(phone=f"+4917088800{n:02d}")
+            ben.refresh_from_db()
+            services.send_phone_code(ben)
+        AffiliateProfile.objects.filter(pk=ben.pk).update(phone="+491708880099")
+        ben.refresh_from_db()
+        with self.assertRaises(services.TooManyTexts) as refused:
+            services.send_phone_code(ben)
+        self.assertIn("month", str(refused.exception))
+        # What is older than a month is forgotten, and counts no more.
+        TextSent.objects.filter(affiliate=ben).update(sent=timezone.now() - dt.timedelta(days=32))
+        services.send_phone_code(ben)
+        self.assertEqual(TextSent.objects.filter(affiliate=ben).count(), 1)
+
+    @override_settings(TEXTS_PER_DAY=2, TEXTS_ALERT_EMAIL="ops@example.org")
+    def test_all_texts_of_a_day_have_an_end_and_the_operator_is_told_once(self):
+        people = [self.affiliate(name, active=False) for name in ("ben", "cleo", "dan", "eve")]
+        for n, person in enumerate(people):
+            AffiliateProfile.objects.filter(pk=person.pk).update(phone=f"+49170777000{n}")
+            person.refresh_from_db()
+        services.send_phone_code(people[0])
+        services.send_phone_code(people[1])
+        mail.outbox.clear()
+        for person in people[2:]:
+            with self.assertRaises(services.TooManyTexts):
+                services.send_phone_code(person)
+        self.assertEqual(len(texts.outbox), 2)
+        self.assertEqual([m.to for m in mail.outbox], [["ops@example.org"]])
+        self.assertIn("2 text messages", mail.outbox[0].body)
+        self.assertEqual(AuditEntry.objects.filter(action="affiliate.texts_paused").count(), 1)
+        # Nothing was written down for a text that did not go.
+        self.assertEqual(TextSent.objects.count(), 2)
 
     def test_the_code_runs_out_and_five_tries_are_all(self):
         ben = self.affiliate("ben", active=False)

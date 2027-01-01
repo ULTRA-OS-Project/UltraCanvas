@@ -31,9 +31,9 @@ from __future__ import annotations
 from django.conf import settings
 
 from .. import waiting as queue
-from ..accounts import operators
-from ..web.utils import too_many
-from .feedback import Refused, bearer, body_of, optional_text, route, text
+from ..accounts import operators, shield
+from ..web.utils import client_address
+from .feedback import Refused, bearer, body_of, optional_text, refusal, route, text
 
 __all__ = ["route", "signin", "signout", "me", "waiting"]
 
@@ -42,13 +42,16 @@ def signin(request):
     body = body_of(request)
     email, password = text(body, "email", 254, 3), text(body, "password", 1024, 1)
     code = optional_text(body, "totp", 16) or optional_text(body, "recovery_code", 32) or ""
-    # Ten tries a quarter of an hour for an address at one account, as at the sign-in page.
-    if too_many(request, "operator-signin", 10, 900, key=email.strip().lower()):
-        raise Refused(429, "too_many", "Too many attempts. Wait fifteen minutes and try again")
+    # Ten tries a quarter of an hour for a network at one account, as at the
+    # sign-in page, counted in the database (accounts/shield.py).
+    # Answered, not raised, here and below: raising would take the count of
+    # this try back with everything else the request wrote.
+    if shield.tries("operator-signin", email.strip().lower(), client_address(request), 10, shield.QUARTER):
+        return refusal(request, 429, "too_many", "Too many attempts. Wait fifteen minutes and try again")
     try:
         token, user = operators.sign_in(request, email, password, code)
     except operators.Refused as refused:
-        raise Refused(refused.status, refused.code, refused.description) from None
+        return refusal(request, refused.status, refused.code, refused.description)
     return {"token": token, "hours": settings.OPERATOR_SESSION_HOURS, "operator": operators.describe(user)}
 
 

@@ -145,8 +145,10 @@ files:
   (`OpenURL`) - the viewer fetches nothing from the network;
 - forms are drawn but send nothing, and `<video>` / `<audio>` show their
   fallback content; no script runs (the web view never runs JavaScript);
-- Up / Down / Page Up / Page Down / Space scroll it, and Left / Right keep
-  browsing the folder, as with a text file.
+- Up / Down / Page Up / Page Down / Space scroll it (Shift+Space back), and
+  Left / Right keep browsing the folder, as with a text file. Space starts no
+  slideshow here, so its button and its menu entry name no key; a slideshow
+  that is playing is still paused by it.
 
 Moving to another file lets the page go (`UltraCanvasWebView::Clear`).
 
@@ -968,7 +970,8 @@ an unknown extension answers `Image`, so check `IsSupportedMedia` first.
 UltraFiler uses it to preview pictures, vector drawings and 3D models from
 FTP and cloud drives without downloading videos or documents. Keyboard: Left / Right (or a left / right click on a picture;
 where the viewer shows its own toolbar the right click opens its menu instead)
-(a finger's tap does not) browse, Space toggles the slideshow, F11 full screen,
+(a finger's tap does not) browse, Space toggles the slideshow (on an HTML page it scrolls; not with Ctrl, Alt or
+Super held: Super+Space is the next keyboard layout), F11 full screen,
 Ctrl+S *Save as* and Ctrl+P *Print* (where the viewer shows its own toolbar); the widget claims the window keyboard
 focus when attached (`SetGrabFocusOnAttach(false)` opts out) and filters the
 window's key events so browsing works while a display view holds the focus.

@@ -6,9 +6,10 @@
 // Built from the application's own sources. The settings folder is the
 // test's own (XDG_CONFIG_HOME in a temporary folder).
 // Runs headless under Xvfb; skips when there is no display.
+// Version: 1.2.0 - a text is as wide as it is drawn, and centred so
 // Version: 1.1.0 - Record Script (ArtCreatorScriptRecorderTest.cpp)
 // Version: 1.0.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorScript.h"
@@ -318,6 +319,13 @@ int main() {
     b.Is("[document.polygon([[0, 0], [10, 0], point(5, 8)]).kind, document.polyline([[0, 0], [10, 10]]).fill, document.line(0, 0, 20, 0).width].join(\" \")", "polygon null 20");
     b.Is("const e = document.rectangle(5, 5, 10, 10).convertToPath(); e.kind", "path");
     b.Is("const t = document.text(\"Hello\", 20, 60, 18); t.bold = true; t.text += \" there\"; t.fontFamily = \"Sans\"; [t.kind, t.text, t.fontSize, t.bold, t.italic, t.fontFamily].join(\"|\")", "text|Hello there|18|true|false|Sans");
+    // A text is as wide as it is drawn, not so many letters: its middle can be
+    // put somewhere. Which font "Sans" is, and so the width, is the machine's:
+    // 259 in Inter, 268.3 in DejaVu Sans, where every letter counted as 0.6 of
+    // the size made it 268.8 in all of them.
+    b.Is("const narrow = document.text(\"iiiiiiii\", 20, 60, 40); const wide = document.text(\"WWWWWWWW\", 20, 120, 40); const r = narrow.width * 2 < wide.width; narrow.delete(); wide.delete(); r", "true");
+    b.Is("const t = document.text(\"Emma and Jonas\", 100, 150, 32); t.fontFamily = \"Sans\"; const w = t.width; t.centerX = 300; const c = document.text(\"Emma and Jonas\", 300, 200, 32); c.fontFamily = \"Sans\"; c.align = \"center\";\n"
+         "const r = [round(t.centerX), abs(t.x - c.x) < 0.01, w > 130 && w < 400].join(\" \"); t.delete(); c.delete(); r", "300 true true");
     b.Is("const a = document.rectangle(0, 0, 10, 10); const c = document.rectangle(20, 0, 10, 10); const g = document.group([a, c]); g.fill = \"blue\";\n"
          "const same = g.fill == kids(g)[1].fill; const parts = g.ungroup(); [same, parts.length, parts[0].fill, parts[1].fill].join(\" \");\nfunction kids(group) { return group.shapes; }\n"
          "[same, parts.length, parts[0].fill, parts[1].fill].join(\" \")", "true 2 #0000FF #0000FF");

@@ -2,6 +2,7 @@
 which are here too while the account has no host of its own, and in
 urls_account.py when it has (identity/hosts.py).
 
+Version: 0.18.0 - an app's reviews (web/reviews.py)
 Version: 0.17.0 - v1/storage/admin/: the offers
 Version: 0.16.0 - v1/storage/admin/: the figures UltraCloud Admin shows, the hosters and their prices
 Version: 0.15.0 - v1/purchases; admin/login/ leads somebody who is no operator to the account chooser
@@ -33,6 +34,7 @@ from django.urls import include, path, re_path, register_converter, reverse
 from django.views.static import serve
 
 from .api import affiliates as referrals
+from .api import chatcube as chatcube_api
 from .api import billing as buying
 from .api import feedback, operators
 from .api import news as news_api
@@ -46,7 +48,7 @@ from .api import views as api
 from .identity import sso
 from .identity import views as oidc
 from .identity.hosts import account_page, on_account_host
-from .web import account, affiliates, console, direct_ads, news, operator, pay, promote, shops, shops_console, storage, storage_accounts, storefront
+from .web import account, affiliates, console, direct_ads, news, operator, pay, promote, reviews, shops, shops_console, storage, storage_accounts, storefront
 
 
 class AppId:
@@ -75,6 +77,10 @@ store_patterns = ([
     path("apps/<appid:app_id>/download/<int:pk>/", storefront.download, name="download"),
     path("apps/<appid:app_id>/report/", storefront.report, name="report"),
     path("apps/<appid:app_id>/buy/", pay.buy, name="buy"),
+    path("apps/<appid:app_id>/reviews/", reviews.all_reviews, name="app_reviews"),
+    path("apps/<appid:app_id>/reviews/<int:pk>/helpful/", reviews.helpful, name="review_helpful"),
+    path("apps/<appid:app_id>/reviews/<int:pk>/report/", reviews.report, name="review_report"),
+    path("apps/<appid:app_id>/review/", reviews.write, name="review_write"),
     path("reports/<str:public_id>/", storefront.report_outcome, name="report_outcome"),
     path("publisher/<slug:slug>/", storefront.publisher_page, name="publisher"),
     path("terms/", storefront.terms, name="terms"),
@@ -86,6 +92,7 @@ account_patterns = ([
     path("signup/", account_page(account.signup), name="signup"),
     path("verify/<str:token>/", account_page(account.verify), name="verify"),
     path("resend/", account_page(account.resend), name="resend"),
+    path("shield/", account_page(account.shield_ask), name="shield"),
     path("signin/", account_page(account.SignIn.as_view(), on_store=sso.start), name="signin"),
     path("signin/code/", account_page(account.signin_code), name="signin_code"),
     path("choose/", account_page(account.choose), name="choose"),
@@ -186,6 +193,7 @@ console_patterns = ([
     path("quotes/<int:pk>/", shops_console.quote_answer, name="quote_answer"),
     path("reviews/", shops_console.reviews, name="reviews"),
     path("reviews/<int:pk>/reply/", shops_console.review_reply, name="review_reply"),
+    path("reviews/apps/<int:pk>/reply/", reviews.answer, name="app_review_reply"),
     path("apps/<appid:app_id>/", console.app_overview, name="app"),
     path("apps/<appid:app_id>/listing/", console.app_listing, name="listing"),
     path("apps/<appid:app_id>/icon/", console.icon_upload, name="icon_upload"),
@@ -210,6 +218,7 @@ operator_patterns = ([
     path("apps/<appid:app_id>/<slug:action>/", operator.app_action, name="app_action"),
     path("products/<appid:app_id>/", operator.product, name="product"),
     path("reports/<int:pk>/", operator.report, name="report"),
+    path("reviews/<int:pk>/", reviews.operator_review, name="review"),
     path("orders/", operator.orders, name="orders"),
     path("orders/<int:pk>/", operator.order, name="order"),
     path("tax/", operator.tax_page, name="tax"),
@@ -259,6 +268,8 @@ api_patterns = ([
     path("stripe/webhook", buying.stripe_webhook, name="stripe_webhook"),
     path("skrill/status", buying.skrill_status, name="skrill_status"),
     path("skrill/recurring", buying.skrill_recurring, name="skrill_recurring"),
+    # The pass a ChatCube relay takes for a paid plan (api/chatcube.py).
+    path("chatcube/plan-pass", chatcube_api.plan_pass, name="chatcube_plan_pass"),
     path("storage", storage_api.mine, name="storage"),
     path("storage/plans", storage_api.plans, name="storage_plans"),
     path("storage/list", storage_api.listing, name="storage_list"),

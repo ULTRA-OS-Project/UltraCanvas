@@ -36,6 +36,7 @@
 // straight away; there is nothing to confirm. In ChatCube's own colours, the
 // light or the dark look.
 //
+// Version: 0.12.1 - kTranslationPage, for Show
 // Version: 0.12.0 - the hooks deleteId (kDeleteIdPage) and openLink
 // Version: 0.11.1 - the hook deviceNote: the Devices page says when a call could not take the device chosen
 // Version: 0.11.0 - Calls and sounds: the microphone, speaker and camera chosen and tried (Devices, Test), what
@@ -59,7 +60,7 @@
 // Version: 0.1.2 - General > Startup: manually, or when the computer starts
 // Version: 0.1.1 - the look applies at once too
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -89,6 +90,8 @@ public:
     static constexpr const char* kCloudPage = "networks/cloud";
     // Extras > Delete my ID.
     static constexpr const char* kDeleteIdPage = "extras/delete-id";
+    // Handling > Translation.
+    static constexpr const char* kTranslationPage = "handling/translation";
 
     // One network on the Accounts page.
     struct Account {

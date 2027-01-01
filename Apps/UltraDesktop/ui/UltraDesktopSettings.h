@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.47.0 - ChooseLayoutIn: a layout put into a settings file without opening the desktop
 // Version: 0.46.0 - shortcuts: the key combinations that work from any program (ShortcutActions), and
 //                  HoldShortcuts, which lets them go while UOS-Settings waits for a new one
 // Version: 0.45.0 - DesktopWidget::period: how far back an Earth card looks
@@ -692,6 +693,14 @@ struct DesktopSettings {
     // the defaults and returns false with the reason in `error`.
     bool Load(const std::string& path, std::string* error = nullptr);
     bool Save(const std::string& path, std::string* error = nullptr) const;
+
+    // Puts the main screen's bars into `layout` in the settings file at
+    // `path`, everything else in it kept; a missing file is made, with the
+    // defaults. What the Windows installer's choice of a layout runs
+    // (`UltraDesktop --set-layout`), before the desktop first opens. False
+    // with the reason in `error` for an unknown layout, and for a file that
+    // cannot be read, which is left as it is.
+    static bool ChooseLayoutIn(const std::string& path, const std::string& layout, std::string* error = nullptr);
 
     std::string ToJson() const;
     bool FromJson(const std::string& json, std::string* error = nullptr);

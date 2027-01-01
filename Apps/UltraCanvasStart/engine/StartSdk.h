@@ -2,6 +2,7 @@
 // The prebuilt SDK: the artifact CI publishes for each platform
 // (Docs/UltraCanvasSDK.md), how it is named, where it is found, and how an
 // archive of it is unpacked into a prefix an application's CMake can use.
+// Version: 0.6.0 - SdkFitsSystem / SdkSystemWarning: the Linux SDK is for Ubuntu 22.04
 // Version: 0.5.0 - an SDK is offered from the newest version that has this
 //                  machine's archive (pub/LATEST-<OS>-<arch>) when the newest of
 //                  all lacks it (SdkPlatformLatestUrl, SdkUpdateCheck::available,
@@ -36,6 +37,25 @@ std::string SdkArtifactName(Platform platform, const std::string& version,
 // The archive's file name: .tar.xz on Linux, .tar.gz on macOS, .zip on Windows.
 std::string SdkArchiveName(Platform platform, const std::string& version,
                            const std::string& architecture);
+
+// The Ubuntu release the Linux SDK is built on: the ubuntu-22.04 rows of
+// .github/workflows/build.yml (scripts/tests/test_build_rows.py holds the two
+// together). The SDK links that release's libraries by their versions - ICU 70,
+// fmt 8, tinyxml2 9, dav1d 5, OpenLDAP 2.5 - which no other release packages
+// together: on Ubuntu 24.04 the skeleton does not link, and an application
+// that does link does not start.
+inline constexpr const char* kSdkUbuntuVersion  = "22.04";
+inline constexpr const char* kSdkUbuntuCodename = "jammy";
+
+// Whether an application can be built with the prebuilt SDK on this machine.
+// False on a Linux other than that Ubuntu release and the distributions built
+// on it; true where the distribution could not be read, and on the other
+// platforms, whose SDKs carry the libraries they need.
+bool SdkFitsSystem(const SystemProfile& profile);
+
+// What to say before such an SDK is fetched, and what to do instead; empty
+// where the SDK fits. Plain text, one paragraph.
+std::string SdkSystemWarning(const SystemProfile& profile);
 
 // Where the SDKs are published. Every release build of main uploads its six
 // archives, with a SHA256SUMS beside them, to the UltraOS server

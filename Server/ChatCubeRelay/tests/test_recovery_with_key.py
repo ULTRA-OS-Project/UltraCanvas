@@ -104,12 +104,11 @@ def test_it_takes_the_key(mailing):
     assert len(sent(mailing, "email", ERIN, 2, timeout=0.5)) == 1                      # no link went out
 
 
-def test_it_takes_the_confirmed_address_of_that_id(mailing):
+def test_it_takes_the_address_of_that_id(mailing):
     erin, frank = Person(mailing, "Erin").join(), Person(mailing, "Frank").join()
     r = ask(mailing, erin)
-    assert r.status_code == 409 and r.json()["error"] == "not_verified"
-    mailing.put("/v1/profile", headers=erin.auth, json={"email": ERIN})                # given, not confirmed
-    assert ask(mailing, erin).json()["error"] == "not_verified"
+    assert r.status_code == 409 and r.json()["error"] == "not_verified"                 # nowhere to send a link
+    assert "no e-mail address" in r.json()["error_description"]
     confirmed(mailing, frank, "frank@example.org")
     confirmed(mailing, erin, "erin2@example.org")
     r = ask(mailing, erin, "frank@example.org")

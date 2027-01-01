@@ -100,6 +100,7 @@
 //
 // Version: 1.47.0 - a folder's files iCloud has not put on the device are browsed too, each
 //                  downloaded when it is reached (iOS); onFileDownloaded
+// Version: 1.46.2 - Space scrolls an HTML page (SpaceTogglesSlideshow says whose key it is)
 // Version: 1.46.0 - GetSoundDuration: whether the sound on show was opened, and its length
 // Version: 1.45.0 - the Details panel's text and the note view stay dark under a light theme; the
 //                   picture surface takes a wheel event's measured travel (OnWheelTravel)
@@ -1271,6 +1272,13 @@ private:
     // The active view uses the bare arrow keys itself (spreadsheet cells), so
     // browsing needs the Alt modifier while it is showing.
     bool ActiveViewUsesArrowKeys() const { return activeKind == MediaKind::Sheet; }
+    // Space starts and pauses the slideshow - but not on a spreadsheet, whose
+    // key it is, nor on an HTML page, which it scrolls; there it only pauses
+    // the slideshow that plays.
+    bool SpaceTogglesSlideshow() const {
+        if (ActiveViewUsesArrowKeys()) return false;
+        return slideshowPlaying || activeKind != MediaKind::Text || !webShown;
+    }
     // One labelled slider of the adjustments panel. The label carries the live
     // value, the slider is continuous over [minV, maxV], and the control
     // registers itself with `adjustResetters` so Reset puts it back.

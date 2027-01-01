@@ -1,5 +1,6 @@
 // include/UltraCanvasBaseApplication.h
 // Main UltraCanvas Framework Entry Point - Unified System
+// Version: 1.26.0 - WindowDecoratedBy: whose title bar a window is, so a modal window's is not blocked
 // Version: 1.25.0 - the views the pointer enters and leaves are drawn again (RedrawPointedViews); another
 //                  shape of the theme lays the windows out again
 // Version: 1.24.0 - SetOpenFilesHandler / DeliverOpenFiles: the files another app opens with this one or
@@ -38,7 +39,7 @@
 // Version: 1.8.0 - keys aimed at a blocked window go to the modal
 // Version: 1.7.0 - a theme change reaches every window
 // Version: 1.6.0
-// Last Modified: 2026-12-30
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -509,6 +510,15 @@ namespace UltraCanvas {
         // True when the event is swallowed; a key aimed at a blocked window is
         // redirected to the modal (targetWindow changed) and not swallowed
         bool HandleModalWindowEvents(const UCEvent& event, UltraCanvasWindow*& targetWindow);
+        // The window `window` is the title bar of, where title bars are
+        // windows of their own (an embedded window manager's:
+        // UltraCanvasEmbeddedWindowFrame); nullptr for any other window. A
+        // modal window's title bar is part of it: presses on it are not
+        // blocked. The backend that makes the title bars answers.
+        virtual UltraCanvasWindowBase* WindowDecoratedBy(UltraCanvasWindowBase* window) {
+            (void)window;
+            return nullptr;
+        }
         bool HasActiveModalWindow();
         UltraCanvasWindowBase* GetCurrentModalWindow();
         void RegisterModalWindow(const std::shared_ptr<UltraCanvasWindowBase>& window);

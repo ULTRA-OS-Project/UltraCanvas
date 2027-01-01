@@ -312,6 +312,8 @@ def send_code(request):
         raise Refused(429, "too_many_requests", "Three texts an hour are enough. Try again later.")
     try:
         services.send_phone_code(profile)
+    except services.TooManyTexts as refused:
+        raise Refused(429, "too_many_requests", str(refused)) from refused
     except (services.AffiliateError, texts.TextError) as refused:
         raise Refused(503, "not_sent", str(refused)) from refused
     return {"sent": True, "phone": profile.phone}

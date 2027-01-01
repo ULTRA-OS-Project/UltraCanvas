@@ -1,6 +1,6 @@
 """ultrastore-portal seed_demo: a store to look at on a developer's machine
 - an operator, a publisher with its owner, a handful of published apps with
-drawn icons and screenshots and small packages, one release waiting for
+drawn icons and screenshots, small packages and a few reviews, one release waiting for
 review and one publisher application. Refused outside DEBUG: the accounts
 have a known password."""
 
@@ -16,6 +16,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management.base import BaseCommand, CommandError
 from PIL import Image, ImageDraw
 
+from ultrastore_portal.reviews import services as reviews
 from ultrastore_portal.store import catalog, services
 from ultrastore_portal.store.models import App, Package, Publisher, Release, Screenshot, TermsVersion
 from ultrastore_portal.store.packages import store_upload
@@ -31,6 +32,20 @@ APPS = [
     ("UltraPassword", "security", "The password vault that stays on your machine", "#B45309", "9.90", False),
     ("ChatCube", "communication", "The ULTRA OS messenger, end to end encrypted", "#4F46E5", None, False),
     ("UltraSnip", "utilities", "Screenshots and screen recordings with annotations", "#DC2626", None, False),
+]
+# Invented, as everything here: what a page with reviews looks like.
+REVIEWERS = ["Jonas Meyer", "Sofia Keller", "Tomas Ruiz", "Mira Lindqvist", "Paul Okafor", "Ines Duarte"]
+REVIEWS = [
+    # app, stars, title, text, the publisher's reply
+    ("UltraPaint", 5, "Opens before I have picked up the pen", "I sketch on the train and need something that is there at once. Layers, brushes and a sensible undo, and the file is on my own disk. The brush editor took me an evening to understand, but now I would not go back.", ""),
+    ("UltraPaint", 4, "Good brushes, the text tool needs work", "Everything about painting is right. Setting a line of text along a curve is not there yet, so posters still go through another program.", "Text on a path is in the next release, and the beta channel has it already. Tell us how it works for you."),
+    ("UltraPaint", 5, "", "", ""),
+    ("UltraPaint", 2, "Lost my palette after the update", "The update to the newest version started with the standard palette. My own was still in the settings folder, but it took me an hour to find it.", "Sorry about that. The update after this one looks for your palette and brings it back by itself."),
+    ("UltraPaint", 5, "Same on both of my machines", "Linux at home, Windows at work, and I do not have to relearn a single shortcut.", ""),
+    ("UltraPaint", 4, "Calm and quick", "No account, no news, no offers. It paints.", ""),
+    ("UltraFiler", 5, "Tabs and previews as they should be", "Looks into archives without unpacking them, and copies a large folder without freezing.", ""),
+    ("UltraFiler", 4, "", "", ""),
+    ("ChatCube", 5, "My parents use it as well", "That is the whole review.", ""),
 ]
 DESCRIPTION = """{name} is part of the ULTRA OS application family, built on UltraCanvas.
 
@@ -131,9 +146,20 @@ class Command(BaseCommand):
             services.submit_release(release, owner)
             if name != "UltraSnip":   # one stays in the review queue
                 services.decide_release(release, operator, "approve", "")
+        people = [User.objects.filter(email=f"{name.split()[0].lower()}@example.org").first() or User.objects.create_user(
+            f"{name.split()[0].lower()}@example.org", PASSWORD, name=name, email_verified=True) for name in REVIEWERS]
+        for n, (name, stars, title, text, reply) in enumerate(REVIEWS):
+            app, author = App.objects.get(app_id=f"org.ultraos.{name.lower()}"), people[n % len(people)]
+            if reviews.of(app, author) is None:
+                review, _ = reviews.write(app, author, rating=stars, title=title, text=text)
+                reviews.answer(review, reply)
+                for voter in people[:(n * 5) % 4]:
+                    if voter != author and text:
+                        reviews.vote(review, voter)
         snapshot, _ = catalog.publish_catalog(operator)
         self.stdout.write(self.style.SUCCESS(f"Demo store ready, catalog {snapshot.sequence}."))
         self.stdout.write(f"Operator:  operator@example.org / {PASSWORD}")
         self.stdout.write(f"Publisher: dev@example.org / {PASSWORD}")
         self.stdout.write(f"Applicant: newcomer@example.org / {PASSWORD}")
+        self.stdout.write(f"Reviewer:  jonas@example.org / {PASSWORD}")
 

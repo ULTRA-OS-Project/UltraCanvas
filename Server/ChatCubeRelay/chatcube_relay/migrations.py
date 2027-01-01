@@ -1,7 +1,12 @@
 """The relay database's schema, as numbered migrations.
 
-The version a database is at is SQLite's `PRAGMA user_version`. Opening one
-brings it to the newest version, a step at a time: each migration runs in a
+The same steps make the schema in a file (SQLite) and on a PostgreSQL server
+(database.py): they are written in SQLite's words, which database.py turns
+into the server's. Ask for a table's columns with `_columns`, for the tables
+with `_tables`, and use what both databases know.
+
+The version a database is at is SQLite's `PRAGMA user_version`, or on a server
+the one row of the table `relay_schema`. Opening one brings it to the newest version, a step at a time: each migration runs in a
 transaction of its own that also records its number, so a step that fails
 leaves the database as it was, at the version before. A database at a version
 newer than this relay knows (written by a later relay) is refused rather than
@@ -21,6 +26,8 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Callable
 
+from .database import Postgres
+
 
 @dataclass(frozen=True)
 class Migration:
@@ -37,11 +44,22 @@ def _run(db: sqlite3.Connection, statements: str) -> None:
             db.execute(statement)
 
 
+class _Server:
+    """A PostgreSQL server as a migration sees it."""
+
+    def __init__(self, db: Postgres) -> None:
+        self.execute, self.columns, self.tables = db.change, db.columns, db.tables
+
+
 def _columns(db: sqlite3.Connection, table: str) -> set[str]:
+    if isinstance(db, _Server):
+        return db.columns(table)
     return {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
 
 
 def _tables(db: sqlite3.Connection) -> set[str]:
+    if isinstance(db, (Postgres, _Server)):
+        return db.tables()
     return {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 
 
@@ -407,6 +425,27 @@ CREATE TABLE IF NOT EXISTS reports (
 CREATE INDEX IF NOT EXISTS reports_by_reported ON reports(reported)""")
 
 
+def _v18_plans_and_phone_recovery(db: sqlite3.Connection) -> None:
+    # The paid plan an ID's owner showed a pass for (plans.py): which account
+    # pays - one account vouches for one ID - and until when. And a recovery
+    # by the link texted to the phone: which way it was asked for, from when
+    # the ID is handed over, and whether its owner stopped it.
+    _run(db, """
+CREATE TABLE IF NOT EXISTS plans (
+    user_id    TEXT PRIMARY KEY REFERENCES users(user_id),
+    account    TEXT NOT NULL UNIQUE,
+    paid_until INTEGER NOT NULL,
+    checked_at INTEGER NOT NULL
+)""")
+    columns = _columns(db, "recoveries")
+    if "channel" not in columns:
+        db.execute("ALTER TABLE recoveries ADD COLUMN channel TEXT NOT NULL DEFAULT 'email'")
+    if "release_at" not in columns:
+        db.execute("ALTER TABLE recoveries ADD COLUMN release_at INTEGER")
+    if "cancelled_at" not in columns:
+        db.execute("ALTER TABLE recoveries ADD COLUMN cancelled_at INTEGER")
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "accounts, contacts, groups and the offline queue (relay 1.0)", _v1_accounts_and_messages),
     Migration(2, "the owner's e-mail address and phone number (relay 1.1)", _v2_recovery_contacts),
@@ -427,6 +466,8 @@ MIGRATIONS: list[Migration] = [
     Migration(16, "a recovery by a computer that has the ID's key (relay 1.17)", _v16_recovery_with_the_key),
     Migration(17, "the accepted terms, deleted and blocked IDs, reports (relay 1.18)",
               _v17_terms_deletions_and_reports),
+    Migration(18, "the paid plan of an ID; a recovery by the link texted to the phone (relay 1.19)",
+              _v18_plans_and_phone_recovery),
 ]
 LATEST = MIGRATIONS[-1].version
 
@@ -436,7 +477,18 @@ class SchemaTooNew(RuntimeError):
 
 
 def current_version(db: sqlite3.Connection) -> int:
+    if isinstance(db, Postgres):
+        row = db.execute("SELECT version FROM relay_schema").fetchone()
+        return int(row["version"]) if row else 0
     return int(db.execute("PRAGMA user_version").fetchone()[0])
+
+
+def _set_version(db: sqlite3.Connection, version: int) -> None:
+    if isinstance(db, Postgres):
+        db.execute("DELETE FROM relay_schema")
+        db.execute("INSERT INTO relay_schema(version) VALUES (?)", (version,))
+    else:
+        db.execute(f"PRAGMA user_version = {version}")
 
 
 def baseline_version(db: sqlite3.Connection) -> int:
@@ -450,13 +502,16 @@ def baseline_version(db: sqlite3.Connection) -> int:
 
 
 def migrate(db: sqlite3.Connection) -> list[int]:
-    """Brings `db` (opened with isolation_level=None) to LATEST. Answers the
-    versions applied, oldest first."""
+    """Brings `db` (opened with isolation_level=None, or a server's) to
+    LATEST. Answers the versions applied, oldest first."""
+    server = isinstance(db, Postgres)
+    if server:
+        db.execute("CREATE TABLE IF NOT EXISTS relay_schema (version BIGINT NOT NULL)")
     version = current_version(db)
-    if version == 0:
+    if version == 0 and not server:         # (a server's always had one)
         version = baseline_version(db)
         if version:
-            db.execute(f"PRAGMA user_version = {version}")
+            _set_version(db, version)
     if version > LATEST:
         raise SchemaTooNew(f"the database is at schema version {version}; this relay knows up to {LATEST} - "
                            "run the relay that wrote it, or a newer one")
@@ -466,8 +521,13 @@ def migrate(db: sqlite3.Connection) -> list[int]:
             continue
         db.execute("BEGIN IMMEDIATE")
         try:
-            migration.apply(db)
-            db.execute(f"PRAGMA user_version = {migration.version}")
+            if server:                      # one program at a time: the relay, or moderate.py beside it
+                db.execute("LOCK TABLE relay_schema")
+                if current_version(db) >= migration.version:
+                    db.execute("COMMIT")
+                    continue
+            migration.apply(_Server(db) if server else db)
+            _set_version(db, migration.version)
             db.execute("COMMIT")
         except BaseException:
             db.execute("ROLLBACK")
