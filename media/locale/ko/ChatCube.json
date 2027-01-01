@@ -860,7 +860,7 @@
   "The colours of the ChatCube window:": "ChatCube 창의 색:",
   "The connection ended - sign in again.": "연결이 종료되었습니다 - 다시 로그인하십시오.",
   "The connection was lost - reconnecting…": "연결이 끊겼습니다 - 다시 연결하는 중…",
-  "The Copy icon in the bar over a message": "메시지 위에 뜨는 막대의 '복사' 아이콘",
+  "The Copy icon in the bar over a message always copies that message at once.": "메시지 위에 뜨는 막대의 '복사' 아이콘은 항상 그 메시지를 바로 복사합니다.",
   "The data folder holds your ChatCube ID's key vault, your contacts and the history of your conversations, the Matrix, Telegram and Mastodon sessions, and in cache/ the pictures and files of the messages.": "데이터 폴더에는 ChatCube ID의 키 보관함, 연락처와 대화 기록, Matrix, Telegram 및 Mastodon 세션, 그리고 cache/에 메시지의 사진과 파일이 들어 있습니다.",
   "The description is too long - at most {0} characters.": "설명이 너무 깁니다 - 최대 {0}자입니다.",
   "The devices your ChatCube ID is used on:": "ChatCube ID를 사용 중인 기기:",

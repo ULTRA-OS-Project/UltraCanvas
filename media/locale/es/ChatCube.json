@@ -865,7 +865,7 @@
   "The colours of the ChatCube window:": "Los colores de la ventana de ChatCube:",
   "The connection ended - sign in again.": "La conexión ha terminado - inicie sesión de nuevo.",
   "The connection was lost - reconnecting…": "Se ha perdido la conexión - reconectando…",
-  "The Copy icon in the bar over a message": "El icono Copiar de la barra sobre un mensaje",
+  "The Copy icon in the bar over a message always copies that message at once.": "El icono Copiar de la barra sobre un mensaje copia siempre ese mensaje al instante.",
   "The data folder holds your ChatCube ID's key vault, your contacts and the history of your conversations, the Matrix, Telegram and Mastodon sessions, and in cache/ the pictures and files of the messages.": "La carpeta de datos contiene el almacén de claves de su ChatCube ID, sus contactos y el historial de sus conversaciones, las sesiones de Matrix, Telegram y Mastodon y, en cache/, las imágenes y archivos de los mensajes.",
   "The description is too long - at most {0} characters.": "La descripción es demasiado larga: como máximo {0} caracteres.",
   "The devices your ChatCube ID is used on:": "Los dispositivos en los que se usa su ChatCube ID:",

@@ -9857,12 +9857,9 @@ void ChatCubeWindow::OnMessageAction(int row, MessageAction action, const Point2
                 CopyPicture(message);
                 return;
             }
-            // Its words: this message chosen, and more by a click on them -
-            // the bar's Copy puts them on the clipboard (Settings > Handling >
-            // Copy messages). Or at once, as it was.
-            if (settings_.copyChoosesFromBar) {
-                StartCopying(message);
-            } else if (SetClipboardText(message.text)) {
+            // Its words, at once. Several messages are chosen from Copy text
+            // in the message's menu.
+            if (SetClipboardText(message.text)) {
                 messageList_->FlashAction(row, MessageAction::Copy);
                 SetStatus(Tr("The text is on the clipboard."));
             }

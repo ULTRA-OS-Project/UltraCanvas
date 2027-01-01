@@ -865,7 +865,7 @@
   "The colours of the ChatCube window:": "Färgerna i ChatCube-fönstret:",
   "The connection ended - sign in again.": "Anslutningen avslutades - logga in igen.",
   "The connection was lost - reconnecting…": "Anslutningen bröts - ansluter igen…",
-  "The Copy icon in the bar over a message": "Ikonen Kopiera i knappraden över ett meddelande",
+  "The Copy icon in the bar over a message always copies that message at once.": "Ikonen Kopiera i knappraden över ett meddelande kopierar alltid det meddelandet direkt.",
   "The data folder holds your ChatCube ID's key vault, your contacts and the history of your conversations, the Matrix, Telegram and Mastodon sessions, and in cache/ the pictures and files of the messages.": "Datamappen innehåller nyckelvalvet för ditt ChatCube ID, dina kontakter och historiken för dina konversationer, Matrix-, Telegram- och Mastodon-sessionerna, och i cache/ meddelandenas bilder och filer.",
   "The description is too long - at most {0} characters.": "Beskrivningen är för lång - högst {0} tecken.",
   "The devices your ChatCube ID is used on:": "Enheterna som ditt ChatCube ID används på:",

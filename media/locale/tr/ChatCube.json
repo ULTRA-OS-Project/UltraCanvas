@@ -865,7 +865,7 @@
   "The colours of the ChatCube window:": "ChatCube penceresinin renkleri:",
   "The connection ended - sign in again.": "Bağlantı sona erdi - yeniden oturum açın.",
   "The connection was lost - reconnecting…": "Bağlantı koptu - yeniden bağlanılıyor…",
-  "The Copy icon in the bar over a message": "Bir mesajın üzerindeki çubukta yer alan Kopyala simgesi",
+  "The Copy icon in the bar over a message always copies that message at once.": "Bir mesajın üzerindeki çubukta yer alan Kopyala simgesi o mesajı her zaman hemen kopyalar.",
   "The data folder holds your ChatCube ID's key vault, your contacts and the history of your conversations, the Matrix, Telegram and Mastodon sessions, and in cache/ the pictures and files of the messages.": "Veri klasörü ChatCube ID'nizin anahtar kasasını, kişilerinizi ve konuşmalarınızın geçmişini, Matrix, Telegram ve Mastodon oturumlarını, cache/ içinde de iletilerin resimlerini ve dosyalarını tutar.",
   "The description is too long - at most {0} characters.": "Açıklama çok uzun - en fazla {0} karakter.",
   "The devices your ChatCube ID is used on:": "ChatCube ID'nizin kullanıldığı cihazlar:",

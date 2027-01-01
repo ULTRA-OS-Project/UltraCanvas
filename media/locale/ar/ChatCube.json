@@ -885,7 +885,7 @@
   "The colours of the ChatCube window:": "ألوان نافذة ChatCube:",
   "The connection ended - sign in again.": "انتهى الاتصال - سجّل الدخول مجددًا.",
   "The connection was lost - reconnecting…": "انقطع الاتصال - جارٍ إعادة الاتصال…",
-  "The Copy icon in the bar over a message": "أيقونة «نسخ» في الشريط فوق الرسالة",
+  "The Copy icon in the bar over a message always copies that message at once.": "أيقونة «نسخ» في الشريط فوق الرسالة تنسخ تلك الرسالة دائمًا فورًا.",
   "The data folder holds your ChatCube ID's key vault, your contacts and the history of your conversations, the Matrix, Telegram and Mastodon sessions, and in cache/ the pictures and files of the messages.": "يحوي مجلد البيانات خزنة مفاتيح ChatCube ID الخاص بك، وجهات اتصالك وسجل محادثاتك، وجلسات Matrix وTelegram وMastodon، وفي cache/ صور الرسائل وملفاتها.",
   "The description is too long - at most {0} characters.": "الوصف طويل جدًا - {0} حرف على الأكثر.",
   "The devices your ChatCube ID is used on:": "الأجهزة التي يُستخدم عليها ChatCube ID الخاص بك:",

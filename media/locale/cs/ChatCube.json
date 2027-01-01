@@ -870,7 +870,7 @@
   "The colours of the ChatCube window:": "Barvy okna ChatCube:",
   "The connection ended - sign in again.": "Spojení bylo ukončeno – přihlaste se znovu.",
   "The connection was lost - reconnecting…": "Spojení bylo ztraceno – opětovné připojování…",
-  "The Copy icon in the bar over a message": "Ikona „Kopírovat“ v liště nad zprávou",
+  "The Copy icon in the bar over a message always copies that message at once.": "Ikona „Kopírovat“ v liště nad zprávou tu zprávu vždy zkopíruje ihned.",
   "The data folder holds your ChatCube ID's key vault, your contacts and the history of your conversations, the Matrix, Telegram and Mastodon sessions, and in cache/ the pictures and files of the messages.": "Datová složka obsahuje trezor klíčů vašeho ChatCube ID, vaše kontakty a historii konverzací, relace Matrix, Telegram a Mastodon a v cache/ obrázky a soubory ze zpráv.",
   "The description is too long - at most {0} characters.": "Popis je příliš dlouhý - nejvýše {0} znaků.",
   "The devices your ChatCube ID is used on:": "Zařízení, na kterých se používá vaše ChatCube ID:",

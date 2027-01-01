@@ -937,7 +937,7 @@
   "The colours of the ChatCube window:": "The colours of the ChatCube window:",
   "The connection ended - sign in again.": "The connection ended - sign in again.",
   "The connection was lost - reconnecting…": "The connection was lost - reconnecting…",
-  "The Copy icon in the bar over a message": "The Copy icon in the bar over a message",
+  "The Copy icon in the bar over a message always copies that message at once.": "The Copy icon in the bar over a message always copies that message at once.",
   "The data folder holds your ChatCube ID's key vault, your contacts and the history of your conversations, the Matrix, Telegram and Mastodon sessions, and in cache/ the pictures and files of the messages.": "The data folder holds your ChatCube ID's key vault, your contacts and the history of your conversations, the Matrix, Telegram and Mastodon sessions, and in cache/ the pictures and files of the messages.",
   "The description is too long - at most {0} characters.": "The description is too long - at most {0} characters.",
   "The devices your ChatCube ID is used on:": "The devices your ChatCube ID is used on:",
