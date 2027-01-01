@@ -182,7 +182,7 @@ void SupportWindow::ChangeStorage(const Person& person, const std::string& what)
         action.title = Tr("Give an amount of storage");
         action.intro = Tr("Instead of what their plan has, until the day you name or until it is taken back.");
         action.button = Tr("Give it");
-        action.fields.push_back({"gigabytes", Tr("Gigabytes"), FieldKind::Line, person.storageOwn, {}, Tr("Say how many gigabytes."), {}});
+        action.fields.push_back({"gigabytes", Tr("Gigabytes"), FieldKind::Line, NumberText(person.storageOwn), {}, Tr("Say how many gigabytes."), {}});
         action.fields.push_back({"until", Tr("Until"), FieldKind::Day, {}, Tr("Until it is taken back"), {}, {}});
     } else {
         action.title = Tr("Back to the plan's amount");
@@ -196,7 +196,7 @@ void SupportWindow::ChangeStorage(const Person& person, const std::string& what)
                 const auto at = values.find(name);
                 return at == values.end() ? std::string() : at->second;
             };
-            return store.SetStorage(id, from, what, value("why"), value("gigabytes"), value("until"));
+            return store.SetStorage(id, from, what, value("why"), NumberFrom(value("gigabytes")), value("until"));
         },
         [this](const Person& now) {
             SetNotice(Tr("Done."));

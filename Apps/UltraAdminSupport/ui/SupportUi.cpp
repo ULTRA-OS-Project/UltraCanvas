@@ -3,10 +3,10 @@
 #include "SupportUi.h"
 
 #include "UltraCanvasFormLayout.h"
+#include "UltraCanvasTextUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cstdio>
-#include <cstdlib>
 #include <ctime>
 #include <optional>
 
@@ -30,6 +30,14 @@ std::optional<std::time_t> TimeOf(const std::string& iso) {
     return static_cast<std::time_t>(days * 86400 + hour * 3600 + minute * 60 + second);
 }
 
+// A number of the portal's with as many places as it has there: a yen has none.
+std::string Written(const std::string& number, bool grouped) {
+    double value = 0;
+    if (!TryParseFloat(number, value)) return number;
+    const auto point = number.find('.');
+    return UltraLocalisation::FormatNumber(value, point == std::string::npos ? 0 : static_cast<int>(number.size() - point - 1), grouped);
+}
+
 } // namespace
 
 std::string MomentText(const std::string& iso) {
@@ -48,11 +56,14 @@ std::string AgeText(const std::string& iso) {
 }
 
 std::string MoneyText(const std::string& amount, const std::string& currency) {
-    if (amount.empty()) return {};
-    // As many places as the portal writes; a yen has none.
-    const auto point = amount.find('.');
-    const int places = point == std::string::npos ? 0 : static_cast<int>(amount.size() - point - 1);
-    return UltraLocalisation::FormatNumber(std::strtod(amount.c_str(), nullptr), places) + "\xC2\xA0" + currency;   // a no-break space
+    return amount.empty() ? std::string() : Written(amount, true) + "\xC2\xA0" + currency;   // a no-break space
+}
+
+std::string NumberText(const std::string& number) { return Written(number, false); }
+
+std::string NumberFrom(const std::string& typed) {
+    double value = 0;
+    return UltraLocalisation::ParseNumber(typed, value) ? FormatFloatClassic(value, 12) : typed;
 }
 
 std::string WaitingKindText(const WaitingGroup& group) {

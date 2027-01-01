@@ -144,7 +144,7 @@ void SupportWindow::GiveBack(const UltraAdmin::Order& order, const Source& from)
     action.button = Tr("Give it back");
     action.dangerous = true;
     action.fields = {
-        {"amount", TrF("Amount in {0}", order.currency), FieldKind::Line, order.left, {}, Tr("Say how much."), {}},
+        {"amount", TrF("Amount in {0}", order.currency), FieldKind::Line, NumberText(order.left), {}, Tr("Say how much."), {}},
         {"licence", Tr("Licence"), FieldKind::Choice, {}, {}, {},
          {{"", Tr("Taken back when everything is given back")}, {"revoke", Tr("Taken back")}, {"keep", Tr("Stays with the buyer")}}},
         {"note", Tr("Why"), FieldKind::Line, {}, Tr("The audit log keeps it"), order.limit ? Tr("Say why.") : std::string(), {}},
@@ -154,7 +154,7 @@ void SupportWindow::GiveBack(const UltraAdmin::Order& order, const Source& from)
         window_.get(), async_, action,
         [store = Store(), id = order.id, from, once = Once()](const Values& values) {
             Refund refund;
-            refund.amount = values.at("amount");
+            refund.amount = NumberFrom(values.at("amount"));
             if (!values.at("licence").empty()) refund.revoke = values.at("licence") == "revoke";
             refund.note = values.at("note");
             refund.once = once;

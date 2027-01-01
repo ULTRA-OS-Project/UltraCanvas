@@ -26,6 +26,11 @@ using UltraFeedback::DayText;
 std::string MomentText(const std::string& iso);      // "2 Jan 2027 14:05", in the person's time and format; a day alone as a day
 std::string AgeText(const std::string& iso);         // how long ago: "5 minutes", "3 hours", "2 days"
 std::string MoneyText(const std::string& amount, const std::string& currency);   // "12,90 EUR"
+// A number of the portal's ("89.50") as the person writes one ("89,50"), for a
+// field, and what they typed there as the portal reads it. What is no number
+// goes as it was typed: the portal says so.
+std::string NumberText(const std::string& number);
+std::string NumberFrom(const std::string& typed);
 std::string WaitingKindText(const WaitingGroup& group);   // what a group of the waiting list is: "Refunds to decide"
 std::string TrustText(const std::string& trust);     // who is talking, and what that allows
 std::string AboutKindText(const std::string& kind);  // what a question is about: "A purchase"

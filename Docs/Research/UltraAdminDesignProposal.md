@@ -1,8 +1,12 @@
 # UltraAdminSupport and UltraAdminAnalytics — one place to act, one place to look (Investigation and Proposal)
 
 **Date:** 2027-01-01
-**Status:** proposed. Nothing of it is built. §11 lists the decisions, each with
-a recommended answer.
+**Status:** Phase 1 is built (2027-01-01, portal 0.37.0 and
+[UltraAdminSupport](../UltraAdminSupport/README.md)); phases 2 to 4 are
+proposed. The owner accepted every recommended answer of §11. How it works and
+is set up: the portal's
+[README, *The operator's staff*](../../Server/UltraStorePortal/README.md).
+Where it differs from this text: §14.
 **Scope:** two applications for the team. **UltraAdminSupport** holds every
 action that helps, answers or protects somebody using ULTRA OS.
 **UltraAdminAnalytics** shows how cloud storage, the plans and the store are
@@ -539,3 +543,33 @@ request.
   [pull request 1785](https://github.com/ULTRA-OS-Project/UltraCanvas/pull/1785)
   changes the heads of UltraCloud Admin's files. Phase 3 should begin after it is
   merged.
+
+---
+
+## 14. Phase 1 as built
+
+What was decided while building, where this document said nothing or something
+else:
+
+- **One sign-in on a machine** holds for UltraAdminSupport and UltraFeedback Admin.
+  UltraCloud Admin, ULTRA OS News Admin and UltraStoreAdmin keep their own until their
+  phases. The account, its roles and its second factor are the same in all of them, and
+  the Django site asks for the second factor too.
+- **How a question came decides what may be done to an account** (§7.4), and the
+  server holds to it, whatever a request says. A link that proves an address is good
+  for one day.
+- **The 72 hours count from the second operator's confirmation.** The person sees it on
+  every page where they are still signed in, and by mail. When somebody asks again
+  within a day of *That was not me*, every administrator is warned.
+- **The refund limit holds for the order**, not for one refund: what was given back
+  before counts. Above it, whoever asked does not decide.
+- **A solved question opens again for 30 days**; a later one is new and names the old.
+  Two years after it was solved its words, files and address are removed, and a row for
+  the figures stays (L1, as proposed).
+- **Downloads by the day are those of the store's pages.** The UltraStore application
+  fetches the packages of free apps past the portal, so they are missing; §8.2 needs the
+  web server's log for them.
+
+**Still to be seen:** how many questions come, and whether 50 euros, 72 hours and 30
+days are right. The refund limit, the days to set the second factor up and how long a
+question is kept are settings; the 72 hours and the 30 days stand in the code.
