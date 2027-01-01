@@ -16,11 +16,14 @@ Standard library only.
 """
 
 import argparse
+import array
 import base64
 import json
+import math
 import os
 import pathlib
 import secrets
+import shutil
 import struct
 import subprocess
 import sys
@@ -30,11 +33,73 @@ import urllib.error
 import urllib.request
 import zlib
 
-# The catalogue's for FLUX.2 klein: nine weights of its file are BF16, which
-# not every graphics unit computes with (the one of GitHub's Mac runners does
-# not, and the server aborts). They become F16 as they are read.
-F16_RULE = (r"(modulation[a-z_.]*\.(lin|1)|final_layer\.linear|(img|txt)_in|in_layer|out_layer)"
-            r"\.weight$=f16")
+
+GGUF_F16, GGUF_BF16 = 1, 30
+# Bytes of a GGUF value by its type number; 8 is a string, 9 an array.
+GGUF_VALUE_SIZE = {0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1, 10: 8, 11: 8, 12: 8}
+
+
+def bf16_to_f16_table():
+    """The F16 number nearest to each of the 65536 BF16 ones."""
+    table = array.array("H", bytes(2 * 65536))
+    for bits in range(65536):
+        value = struct.unpack("<f", struct.pack("<HH", 0, bits))[0]
+        try:
+            table[bits] = struct.unpack("<H", struct.pack("<e", value))[0]
+        except OverflowError:       # larger than F16 reaches: infinity of that sign
+            table[bits] = (bits & 0x8000) | 0x7C00
+    return table
+
+
+def write_without_bf16(source, target):
+    """Copies a GGUF file with its BF16 tensors rewritten as F16; how many there were.
+
+    Both take two bytes a number, so nothing else in the file moves.
+    """
+    shutil.copyfile(source, target)
+    with open(target, "r+b") as f:
+        def read(fmt):
+            return struct.unpack("<" + fmt, f.read(struct.calcsize("<" + fmt)))
+
+        def skip_value(kind):
+            if kind == 8:
+                f.seek(read("Q")[0], 1)
+            elif kind == 9:
+                inner, count = read("IQ")
+                for _ in range(count):
+                    skip_value(inner)
+            else:
+                f.seek(GGUF_VALUE_SIZE[kind], 1)
+
+        if f.read(4) != b"GGUF":
+            raise ValueError(f"{source} is not a GGUF file")
+        _, tensors, values = read("IQQ")
+        alignment = 32
+        for _ in range(values):
+            name = f.read(read("Q")[0])
+            kind = read("I")[0]
+            if name == b"general.alignment" and kind == 4:
+                alignment = read("I")[0]
+            else:
+                skip_value(kind)
+        found = []
+        for _ in range(tensors):
+            f.seek(read("Q")[0], 1)
+            count = math.prod(read("Q" * read("I")[0]))
+            at = f.tell()
+            kind, offset = read("IQ")
+            if kind == GGUF_BF16:
+                found.append((at, offset, count))
+        data = (f.tell() + alignment - 1) // alignment * alignment
+        table = bf16_to_f16_table()
+        for at, offset, count in found:
+            f.seek(at)
+            f.write(struct.pack("<I", GGUF_F16))
+            f.seek(data + offset)
+            numbers = array.array("H", f.read(2 * count))
+            f.seek(data + offset)
+            f.write(array.array("H", map(table.__getitem__, numbers)).tobytes())
+    return len(found)
 
 
 def request(url, key=None, body=None, timeout=60):
@@ -108,6 +173,9 @@ def main():
     ap.add_argument("--size", type=int, default=256, help="edge of the square picture, a multiple of 16")
     ap.add_argument("--steps", type=int, default=2)
     ap.add_argument("--cpu", action="store_true", help="a build without a GPU part: with the option the runtime gives it")
+    ap.add_argument("--no-bf16", action="store_true",
+                    help="the picture model without BF16 weights, for a graphics device that cannot compute with them "
+                         "(the virtual one of GitHub's Mac runners; every real Apple silicon can)")
     ap.add_argument("--timeout", type=int, default=1800, help="seconds for the whole picture")
     ap.add_argument("--expect", default="", help="text the server's log must hold (the GPU backend's name)")
     ap.add_argument("--out", type=pathlib.Path, help="write the picture here")
@@ -117,14 +185,17 @@ def main():
     key = secrets.token_hex(32)
     key_file, log_file = work / "key", work / "server.log"
     key_file.write_text(key + "\n")
+    if args.no_bf16:
+        changed = write_without_bf16(args.diffusion, work / "diffusion-f16.gguf")
+        print(f"{changed} BF16 weights of the picture model rewritten as F16", flush=True)
+        args.diffusion = work / "diffusion-f16.gguf"
     server = args.server.resolve()
     command = [str(server), "--listen-ip", "127.0.0.1", "--listen-port", str(args.port),
                "--api-key-file", str(key_file), "--disable-image-metadata",
                "--diffusion-model", str(args.diffusion.resolve()),
                "--llm", str(args.text_encoder.resolve()),
                "--vae", str(args.vae.resolve()),
-               "--threads", str(args.threads), "--cfg-scale", "1.0", "--steps", "4",
-               "--tensor-type-rules", F16_RULE]
+               "--threads", str(args.threads), "--cfg-scale", "1.0", "--steps", "4"]
     if args.cpu:
         command += ["--conv-direct", "auto,vae=on"]
     print(" ".join(command), flush=True)
@@ -216,6 +287,9 @@ def main():
             process.wait(10)
         except subprocess.TimeoutExpired:
             process.kill()
+            process.wait()
+        if args.no_bf16:
+            args.diffusion.unlink()     # gigabytes; the log stays
 
 
 if __name__ == "__main__":

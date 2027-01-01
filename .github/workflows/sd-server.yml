@@ -370,6 +370,9 @@ jobs:
             extra+=(--size 128 --steps 1 --expect Vulkan)
           fi
           [ "${{ matrix.accel }}" = cpu ] && extra+=(--cpu)
+          # The virtual graphics device of GitHub's Macs knows no BF16; every
+          # real one does.
+          [ "${{ matrix.accel }}" = metal ] && extra+=(--no-bf16)
           python=python3; [ "${{ runner.os }}" = Windows ] && python=python
           "$python" -I repo/scripts/sd_server_smoke_test.py --server "$EXE" \
             --diffusion test-model/diffusion.gguf --text-encoder test-model/text-encoder.gguf \

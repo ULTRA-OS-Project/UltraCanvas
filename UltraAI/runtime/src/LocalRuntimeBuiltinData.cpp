@@ -29,8 +29,10 @@
 // bundles are the entries the published release carries. While there are none,
 // no picture model is offered.
 //
-// FLUX.2 klein's --tensor-type-rules: nine weights of the file are BF16, which
-// not every graphics unit computes with; they become F16 as they are read.
+// Nine weights of FLUX.2 klein's file are BF16. Every Mac with Apple silicon
+// computes with them; on a Metal device that does not (the virtual one of
+// GitHub's runners) sd-server aborts, and its --tensor-type-rules is no way
+// out: the loader never converts six of the nine, whatever a rule says.
 //
 // Try a new entry on the pinned engine before it goes in: a GGUF newer than
 // the engine may not load on it, as Qwen4's did not on b11669.
@@ -423,7 +425,7 @@ const char* BuiltinCatalogueJson() {
         {"name": "full_encoder_small_decoder.safetensors", "url": "https://huggingface.co/black-forest-labs/FLUX.2-small-decoder/resolve/main/full_encoder_small_decoder.safetensors", "sha256": "ea4273f02d1fafbf8e1d1c2cf6018ed8748652eb0bf34f2dd91171f16f15ab62", "size": 249519092, "role": "vae"}
       ],
       "requires": {"memoryBytes": 8000000000, "gpuMemoryBytes": 5500000000},
-      "engineArgs": ["--cfg-scale", "1.0", "--steps", "4", "--tensor-type-rules", "(modulation[a-z_.]*\\.(lin|1)|final_layer\\.linear|(img|txt)_in|in_layer|out_layer)\\.weight$=f16"],
+      "engineArgs": ["--cfg-scale", "1.0", "--steps", "4"],
       "tags": ["images", "editing", "recommended"]
     }
   ]
