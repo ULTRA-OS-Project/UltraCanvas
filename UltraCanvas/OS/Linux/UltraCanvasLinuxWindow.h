@@ -1,5 +1,7 @@
 // OS/Linux/UltraCanvasX11Window.h
 // Linux platform implementation for UltraCanvas Framework
+// Version: 1.10.0 - a standing popup is a dock to the window manager, transparent where a compositing
+//                  manager runs; SetNativeInputRegion
 // Version: 1.9.0 - the window's picture is a pixmap of its own, copied to the window (picture,
 //                  CopyPictureToWindow), instead of the X server's backing store
 // Version: 1.8.0 - SetBadgeCount: the number on the application's icon in the panel or dock
@@ -13,7 +15,7 @@
 // Version: 1.3.0 - a destructor, which releases the native half
 // Version: 1.2.0 - SetNativeWindowShape
 // Version: 1.1.0 - per-monitor HiDPI (deviceScale) support
-// Last Modified: 2026-12-25
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 #pragma once
 

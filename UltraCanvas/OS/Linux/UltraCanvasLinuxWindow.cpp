@@ -1,5 +1,6 @@
 // OS/Linux/UltraCanvasLinuxWindow.cpp
 // Complete Linux window implementation with all methods
+// Version: 1.17.0 - a standing popup: _NET_WM_WINDOW_TYPE_DOCK, a visual with transparency, the input shape
 // Version: 1.16.0 - the window's picture is a pixmap of its own: frames are put together in it and copied to
 //                   the window (InvalidateWindowNative), and what comes to light is copied from it (Expose).
 //                   No backing store is asked for any more: the X server's own copy did not reach the
@@ -43,7 +44,7 @@
 // Version: 1.3.0 - WindowType::Notification: EWMH notification type, above,
 //                  sticky, out of taskbars, input hint off
 // Version: 1.2.0 - per-monitor HiDPI: physical surface/window, hybrid DPI detect
-// Last Modified: 2026-12-25
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

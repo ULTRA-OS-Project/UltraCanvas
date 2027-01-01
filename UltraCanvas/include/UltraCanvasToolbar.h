@@ -29,6 +29,8 @@
 // fills it from a ToolbarLayout - groups of command ids - and a command
 // registry, and RefreshCommandStates re-reads each command's enabled, checked
 // and label state into its button.
+// Version: 1.19.0 - 2027-01-01 - the items grow under the pointer (enableMagnification, which did nothing);
+//                  Magnify, IsMagnified, GetItemRestBounds
 // Version: 1.18.1 - 2026-12-27 - removing an item that is in the overflow menu takes it off the menu's list
 // Version: 1.18.0 - 2026-12-15 - SetItemBadgeGrowInward: every item badge of the bar grows
 //                  towards its item's middle when it is wider than tall ("99+", "100"), so a
@@ -58,7 +60,7 @@
 // Version: 1.9.0 - ToolbarAppearance::IconPixelSize(); buttons use it
 // Version: 1.8.0 - AddToolGroup: several tools sharing one slot, with a fold-out bar
 // Version: 1.7.0
-// Last Modified: 2026-12-13
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 #pragma once
 

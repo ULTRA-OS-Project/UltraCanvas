@@ -1024,7 +1024,7 @@ and panels are the ones described above - only where they sit differs.
 | `layout` | What is where |
 |---|---|
 | `bars` | The taskbar on its edge and the right bar, as above. |
-| `dock` | **Top strip and dock.** A strip along the top, as thick as a horizontal taskbar: the ULTRA OS settings, the desktop organiser, the info panel (anchored to the right, folding into its chevron when the strip is too short) and the clock. The Applications button, the running applications and the pins are a dock with rounded corners floating 12 px above the screen's foot, with 48 px buttons and 32 px icons; it is as long as what it holds and stays centred (`PlaceDock`), and when it would be wider than the screen the running band takes what is left and scrolls. Window pictures open above the dock, the bars' panels under the icon that opens them. |
+| `dock` | **Top strip and dock.** A strip along the top, as thick as a horizontal taskbar: the ULTRA OS settings, the desktop organiser, the info panel (anchored to the right, folding into its chevron when the strip is too short) and the clock. The Applications button, the running applications and the pins are a dock with rounded corners floating above the screen's foot - see [The dock](#the-dock). Window pictures open above the dock, the bars' panels under the icon that opens them. |
 | `panel` | **One panel with labels.** One panel 264 px wide on the left: the ULTRA OS settings and the clock; an **Applications** row; **Desktops** - the desktops as wide buttons over the organiser's tools; **Running** - a row per application with its icon and its window's title (the application's name and a count for several), taking the room left and scrolling; **Pinned**; Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their state (the words of their tooltips, `SyncInfoRows`); the other services as small icons, the least used in the chevron's menu. Window pictures and the panels open to the right of the panel. |
 
 In `dock` and `panel`, and on a toolbar along the top or the bottom, the clock
@@ -1032,9 +1032,51 @@ lies: a dial has the name of the day and the date beside it, figures have them
 in one line under the time (`ClockPlace`). **Taskbar position** is
 there in `bars` only; `dock` keeps `taskbarEdge` for the return, and `panel`
 reads *right* from it. `RoomOfBars` says how much room each layout's bars
-take - the strip and the dock's band (top 52, bottom 88), the panel's 264 px -
-which `ReserveBarEdges` reserves, so maximised windows stop short of them, and
+take - the strip's 52 px at the top and the dock's own height at the bottom
+(`DockSettings::Reserves`: 44 px with small icons, nothing where the dock
+hides), the panel's 264 px - which `ReserveBarEdges` reserves, so maximised windows stop short of them, and
 `PlaceNotifications` keeps the toasts clear of.
+
+### The dock
+
+`UltraDesktopDock` (`ui/UltraDesktopDock.h`) is the dock of the `dock` layout,
+in a window of its own above the programs' windows: a standing popup of the
+desktop's window (`PopupElementSettings::standing`). It is as long as what it
+holds and stays centred; when it would be wider than the screen the running
+band takes what is left and scrolls, and its icons keep their size then.
+
+What a person can choose is `DesktopSettings::dock` (`DockSettings`), the same
+on every screen with a dock - in *UOS-Settings > Desktop > Dock*, and under
+**Dock** in the right-click menu of the dock and of the wallpaper:
+
+| `dock` | What it does |
+|---|---|
+| `size` | `small` (the default): 24 px icons, the dock 44 px high. `medium`: 32 px icons, 56 px. `large`: 48 px icons, 80 px. `DockMeasures` has the numbers. |
+| `magnify` | How large the icon under the pointer grows, in percent of its size, the ones beside it less: 100 (they keep their size) to 250; the menus offer 100, 150 and 200 (the default). They begin to grow as the pointer comes near on the wallpaper, and grow upwards, out of the dock - over the windows, which lose nothing for it. |
+| `names` | The application's name over the icon pointed at (`true`, the default); else the tooltip says it after the usual wait. |
+| `show` | `always` (the default): the windows end above the dock. `dodge`: it goes below the edge while a window is where it would be. `hide`: it is seen while the pointer is at the screen's foot. In the last two the windows have the whole height. |
+
+**What it takes from the windows.** With `always` the windows leave the dock
+its own height and nothing for the gap under it. While no window reaches down
+to it, it floats (6 px above the edge with small icons); one that does - a
+maximised one - has it lie down on the edge as a bar across the whole width,
+until none is there. Up to version 0.4.71 the dock was part of the desktop's
+window and both gaps were kept free of windows as well: 88 px of the screen.
+
+**What takes the pointer.** The dock's window is as wide as the screen, with
+room above the dock for grown icons and the name. Only what is seen of it
+takes the pointer (`UltraCanvasWindowBase::SetPopupInputRegion`); a click
+beside or above it goes to the window there. A hidden dock keeps a 3 px strip
+at the screen's edge: the pointer resting there for 0.12 s calls it, and it
+goes 0.45 s after the pointer left. Without a compositing manager on X11 the
+window is cut to the dock's outline instead, and a hidden dock leaves a 2 px
+line in sight to be called by. Where popups have no window of their own
+(Android) the dock is drawn on the desktop, under the windows, and never hides.
+
+A program with the whole screen (a film, a game) has the dock hidden. The
+icons stay as they are while a menu or the window pictures opened from the
+dock are open. With the system's *reduce motion* on, everything changes at
+once rather than gradually.
 
 The pictures UOS-Settings shows are `media/images/desktop/layout-bars.svg`,
 `layout-dock.svg` and `layout-panel.svg`, named by
@@ -1108,6 +1150,7 @@ earlier versions kept under `~/.config` is moved on the first start):
   "screens": [ { "screen": "HDMI-1", "layout": "bars", "taskbar": true, "taskbarEdge": "bottom",
                  "toolbar": false, "toolbarEdge": "right" } ],
   "appsShown": "all",
+  "dock": { "size": "small", "magnify": 200, "names": true, "show": "always" },
   "appOrder": "automatic",
   "appOrderVertical": "top",
   "appOrderHorizontal": "right",

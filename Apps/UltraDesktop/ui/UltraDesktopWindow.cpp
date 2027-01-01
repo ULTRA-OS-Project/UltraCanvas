@@ -2,6 +2,8 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.32.0 - the dock is a window of its own (UltraDesktopDock): the windows leave it its own height or
+//                  nothing, and its icons grow under the pointer
 // Version: 0.31.0 - the wallpaper is any file FileLoader makes a picture of: every bitmap type, layered images,
 //                  drawings and 3D models, drawn in the screen's size (ChooseWallpaper, LoadWallpaper,
 //                  TickWallpaperPictures)

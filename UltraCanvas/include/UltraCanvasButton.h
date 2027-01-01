@@ -1,5 +1,6 @@
 // include/UltraCanvasButton.h
 // Interactive button component with styling options
+// Version: 2.19.0 - SetIconScale: the icon larger for the moment, without a new layout
 // Version: 2.18.1 - PrimaryStyle / DangerStyle / SuccessStyle under a dark theme: a disabled button is the
 //                  panel with faint ink, not a near-white block louder than the active one
 // Version: 2.18.0 - SetFocusOnClick: a button the Tab key still reaches, but that a click leaves the
@@ -26,7 +27,7 @@
 // Version: 2.7.1 - GetIconWidth / GetIconHeight
 // Version: 2.7.0 - onDoubleClick
 // Version: 2.6.0
-// Last Modified: 2026-12-29
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,5 +1,7 @@
 // include/UltraCanvasWindowBase.h
 // Enhanced abstract base window interface inheriting from UltraCanvasContainer
+// Version: 2.23.0 - WindowConfig::standing: a popup's window that stands above the other programs' windows;
+//                  SetPopupInputRegion, ShowsTransparency, TakesInputRegion
 // Version: 2.22.1 - the size a window gave itself is told from one a person gave it (_fittedFrom, _fittedTo)
 // Version: 2.22.0 - MoveToScreenArea / MoveToScreenOfWindow; the first window opens on the monitor the
 //                   application was started from (UltraCanvasLaunchScreen.h), SetRequestedScreen
@@ -54,7 +56,7 @@
 //                  beneath it, so one can fade in or out as a whole
 // Version: 2.3.0 - WindowType::Notification (a toast: above everything, never focused)
 // Version: 2.2.0 - window drag overlay (content drawn above all elements)
-// Last Modified: 2026-12-30
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #pragma once

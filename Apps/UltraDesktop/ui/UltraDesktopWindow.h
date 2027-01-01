@@ -41,6 +41,8 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
+// Version: 0.30.0 - the dock is a window of its own (DeskScreen::dock, UltraDesktopDock), its look and when it
+//                  is seen in the Dock menu (DockItems); CheckDock: what is in front of it
 // Version: 0.29.0 - a drawing or a 3D model as the wallpaper (wallpaperPictures_, TickWallpaperPictures,
 //                  DeskScreen::wallpaperSize)
 // Version: 0.28.0 - DeskScreen::speakerSymbol: the loudspeaker's item shows a headset while the sound goes to one

@@ -1,5 +1,6 @@
 // include/UltraCanvasToolbar.cpp
 // Implementation of comprehensive toolbar component
+// Version: 1.16.0 - 2027-01-01 - magnification: the items grow under the pointer
 // Version: 1.15.1 - 2026-12-27 - an item (or its badge) removed while it is in the overflow menu leaves
 //                  the menu's list too: the next layout read it after it was gone
 // Version: 1.15.0 - 2026-12-15 - SetItemBadgeGrowInward: the bar's item badges grow inward
@@ -26,7 +27,7 @@
 //                  coordinates, with the mouse captured, and stays where it
 //                  is dropped (its CSS position moves, not just its bounds)
 // Version: 1.6.0
-// Last Modified: 2026-12-27
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasToolbar.h"

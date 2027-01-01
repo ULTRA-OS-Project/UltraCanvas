@@ -1,5 +1,7 @@
 // UltraCanvasWindowBase.cpp
 // Fixed implementation of cross-platform window management system
+// Version: 1.18.0 - standing popups: under the menus, closed by their owner alone, cut anew as they change;
+//                  a popup's window takes the pointer where its input region says
 // Version: 1.17.1 - a window that follows its content (autoResizeToContent) goes on doing so on X11: the late report
 //                  of the size before its own resize was taken for a person's drag, and its next, taller content
 //                  was cut off; a size the window manager refuses is asked for a few times, not at every frame
@@ -47,7 +49,7 @@
 // Version: 1.4.0 - popups composite at their opacity (SetPopupOpacity), mixed with
 //                  the window content beneath, so a popup can fade as a whole
 // Version: 1.3.3 - PerformClose() closes transient child windows so no orphaned modal survives its parent
-// Last Modified: 2026-12-30
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWindow.h"

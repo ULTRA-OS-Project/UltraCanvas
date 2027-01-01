@@ -193,6 +193,12 @@ void SetPadding(float vertical, float horizontal);
 void SetPadding(float top, float right, float bottom, float left);
 void SetIconSpacing(int spacing);
 void SetIconSize(int width, int height);   // the size the icon is drawn at
+// The icon at `scale` times that size, without a new layout of what is around
+// the button: for an item that grows and shrinks (a dock's). `largest` is the
+// scale it goes up to - the picture is made once for it, so it stays sharp
+// and is not read again at every step.
+void SetIconScale(float scale, float largest = 1.0f);
+float GetIconScale() const;
 void SetCornerRadius(float radius);
 
 // The icon's size as set with SetIconSize - what a twin of the button

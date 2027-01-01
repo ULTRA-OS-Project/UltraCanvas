@@ -118,7 +118,12 @@ with. There are two more, with the same buttons in other places:
 - **Top strip and dock**: the ULTRA OS settings, the desktops, the tools,
   the service icons and the clock on a strip along the top; **Applications**,
   the running applications and your pins on a dock at the foot of the
-  screen, which grows and shrinks with what is running.
+  screen, which grows and shrinks with what is running. Its icons are small
+  and grow as the pointer comes to them, with the program's name over the
+  one you point at. When a window comes down to the dock, the dock lies down
+  on the screen's edge; it floats again when the window is gone. Right-click
+  it and choose **Dock** for larger icons, icons that keep their size, no
+  names, or a dock that hides (section 5).
 - **One panel with labels**: everything in one panel on the left, with
   words - each running application as a row with its window's title, and
   Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their
@@ -511,6 +516,9 @@ Right-click the **wallpaper** for the desktop's menu:
   pictures - follow it.
 - **Desktop layout**: **Taskbar and toolbar**, **Top strip and dock** or
   **One panel with labels** (section 3).
+- **Dock** (with the top strip and dock layout): when the dock is seen, the
+  size of its icons, how far they grow under the pointer, and the names over
+  them (section 5). Also on the dock's own right-click menu.
 - **Taskbar position**: on the left, at the top, at the bottom or on the
   right (with the taskbar and toolbar layout). With several screens, this
   and the layout are the choice of the screen you right-clicked.
@@ -877,6 +885,18 @@ its picture.
 | **Horizontal bar**, **Vertical bar** | Where the one used last goes under **Automatic**: on the right or the left of a horizontal bar, on top or at the bottom of a vertical one. |
 | **Apps shown** | **All apps** on every taskbar, or on each **Only apps on the same screen**. |
 | **Tool applications** | *Only on the tool group* (the default): UltraClipboard, UltraSnip and UltraToDo keep their windows off the taskbar and show only on their buttons under the desktop numbers. *On the taskbar too*: their windows are listed on the taskbar as well. Also on the wallpaper's right-click menu. |
+
+**Desktop > Dock**
+
+For the dock of the layout **Top strip and dock**, on every screen that has
+one. The desktop takes a choice over at once.
+
+| Setting | What it does |
+|---|---|
+| **Visibility** | **Always visible** (the default): windows end above the dock. **Hide when a window needs the space**: the dock goes out of the way of a window that would lie under it. **Hide until the pointer is at the edge**: it comes when you move the pointer to the foot of the screen. With the last two, windows have the whole height. |
+| **Icon size** | **Small icons** (the default), **Medium icons** or **Large icons**. The small dock takes 44 pixels of the screen's height, the medium one 56, the large one 80. |
+| **Icons under the pointer** | They grow to twice their size (the default) or to one and a half times, the ones beside them a little less, or keep their size. |
+| **Names** | The program's name over the icon you point at (the default), or none - its tooltip says it then, a moment later. |
 
 **Desktop > Toolbar**
 

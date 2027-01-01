@@ -625,4 +625,16 @@ loudspeaker stay the `null` backend's.
   shows every tooltip in, so the tooltips of the bars in the desktop window
   are not covered by the windows above it; and `WindowType::Popup` the window
   every popup - the bars' menus among them - is shown in, for the same reason
-  (`UltraCanvasWindowBase::SetPopupsInOwnWindows`).
+  (`UltraCanvasWindowBase::SetPopupsInOwnWindows`). A part of the desktop that
+  has to be above the programs' windows for good - a dock - is such a popup
+  with `PopupElementSettings::standing`: nothing closes it but its owner, menus
+  open above it, and the window manager is told it is a dock. What of its window
+  takes the pointer is set with `SetPopupInputRegion`; the rest lets a click
+  through to the window behind.
+
+  ```cpp
+  PopupElementSettings settings;
+  settings.standing = true;
+  desktopWindow->OpenPopup(Point2Di(0, height - dockHeight), *dock, settings);
+  desktopWindow->SetPopupInputRegion(*dock, {Rect2Di(left, 30, width, 44)});   // the element's own coordinates
+  ```

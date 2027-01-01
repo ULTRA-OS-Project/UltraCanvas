@@ -1,5 +1,6 @@
 // core/UltraCanvasButton.cpp
 // Interactive button component implementation with secondary icon support
+// Version: 2.19.0 - SetIconScale
 // Version: 2.18.1 - Super+Space, Ctrl+Return and the like are no press of the button: a keyboard layout
 //                  switched with Super+Space clicked whichever button had the focus
 // Version: 2.18.0 - a wrapped text's height is that of all its lines when the button is given no height
@@ -28,7 +29,7 @@
 // Version: 2.8.0 - icons are drawn on whole pixels (SnapToPixelGrid): an icon
 //                  centred half a pixel off was resampled and blurred
 // Version: 2.7.0
-// Last Modified: 2026-12-13
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasButton.h"
