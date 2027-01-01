@@ -137,12 +137,14 @@ database:
       brew: "unixodbc"
       license: "LGPL-2.1-or-later"    # unixODBC
     libmongoc:
-      min_version: "1.0"              # the 1.x API
+      min_version: "1.0"              # 1.x and 2.x; the driver uses what both have
       purpose: "The MongoDB driver: MongoDB's C driver with libbson"
       required: false
       platforms: ["all"]
-      pkg_config: "libmongoc-1.0"
+      pkg_config: "libmongoc-1.0"     # "mongoc2" from 2.0 on
       apt: "libmongoc-dev"
+      brew: "mongo-c-driver"
+      msys2: "mingw-w64-x86_64-mongo-c-driver"
       license: "Apache-2.0"
     libduckdb:
       min_version: "1.4"

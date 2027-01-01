@@ -118,6 +118,9 @@ pacman -S mingw-w64-clang-x86_64-libcdr mingw-w64-clang-x86_64-librevenge \
     mingw-w64-clang-x86_64-boost                                       # CDR plug-in
 pacman -S mingw-w64-clang-x86_64-mupdf mingw-w64-clang-x86_64-libmupdf # PDF plug-in
 pacman -S mingw-w64-clang-x86_64-leptonica mingw-w64-clang-x86_64-tesseract-ocr  # OCR
+pacman -S mingw-w64-clang-x86_64-postgresql \
+    mingw-w64-clang-x86_64-libmariadbclient \
+    mingw-w64-clang-x86_64-mongo-c-driver                              # UltraDatabase's servers
 ```
 
 On Windows on ARM replace `mingw-w64-clang-x86_64-` with

@@ -28,8 +28,9 @@
 //  6. **Threads.** A client pool: every call takes a client of its own, so a
 //     cursor, a cancel and a query run side by side.
 //
-// Built only when libmongoc is found (ULTRADATABASE_HAS_MONGO); without it
-// the driver is not registered, and a "mongodb" connection says so.
+// Built only when libmongoc is found (ULTRADATABASE_HAS_MONGO), 1.x or 2.x;
+// without it the driver is not registered, and a "mongodb" connection says so.
+// Version: 0.2.3 - libmongoc 2 (MSYS2's), and MinGW's printf switch its headers ask for
 // Version: 0.2.2 - a filter, projection, sort, command or index keys that is a JSON array is refused;
 //                 only an update may be one (a pipeline)
 // Version: 0.2.1 - a replace refuses a JSON array as its replacement, as an insert does
@@ -37,6 +38,13 @@
 //                 a JSON array is not taken as a document to insert
 // Version: 0.1.1
 // Author: UltraCanvas Framework / ULTRA OS
+
+// libbson's headers refuse a MinGW build without the C99 printf ("is required
+// for correct PRI* macros"), and the first system header settles it: before
+// every include.
+#if defined(__MINGW32__) && !defined(__USE_MINGW_ANSI_STDIO)
+  #define __USE_MINGW_ANSI_STDIO 1
+#endif
 
 #include "UltraDatabase/UltraDatabaseCore.h"
 #include "UltraDatabase/UltraDatabaseDocument.h"

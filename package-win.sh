@@ -65,8 +65,8 @@ mkdir -p "$DIST_DIR"
 # Test and diagnostic binaries (UltraNetTests, UltraNetApiStatus, *Test(s),
 # ultraai_test_*, ConsoleCompanionTest's probe and its .com, and the test
 # programs not named *Test - UltraRtcApiStatus, SystemPowerProbe,
-# UltraDatabaseExitClose, VectorExportFixtures, ultraai_fake_engine, all
-# in the 0.9.711 package) must NOT ship: they are unsigned dev tools that open sockets
+# UltraDatabaseExitClose, UltraDatabaseDuckdbExit, VectorExportFixtures,
+# ultraai_fake_engine, all once in a package) must NOT ship: they are unsigned dev tools that open sockets
 # and load plug-in DLLs, which behaviour-based AV heuristics flag — AVG's
 # Verhaltensschutz quarantined UltraNetApiStatus.exe from the 0.3.50 package
 # as IDP.Generic. End users have no use for them anyway.
@@ -83,7 +83,7 @@ for exe in ./build/*.exe ./build/bin/*.exe ./build/*.com ./build/bin/*.com; do
         *Test.exe|*Tests.exe|*Test.com|*Tests.com|ultraai_test_*.exe|UltraNetApiStatus.exe|\
         ConsoleCompanionProbe.exe|ConsoleCompanionProbe.com|\
         UltraRtcApiStatus.exe|SystemPowerProbe.exe|UltraDatabaseExitClose.exe|\
-        VectorExportFixtures.exe|ultraai_fake_engine.exe)
+        UltraDatabaseDuckdbExit.exe|VectorExportFixtures.exe|ultraai_fake_engine.exe)
             echo "  Skipping test/diagnostic binary: $(basename "$exe")"
             continue ;;
         # UltraFIBU is out of the package for the moment (BUILD_ULTRAFIBU is

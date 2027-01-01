@@ -39,7 +39,7 @@ the app code hard-codes.
 > is built whenever an ODBC driver manager is found, and uses Microsoft's
 > ODBC Driver 18 / 17 for SQL Server or FreeTDS, whichever is installed. The
 > **MongoDB** driver (`UltraDatabaseMongoDriver.cpp`, over the MongoDB C
-> driver) is built whenever libmongoc is found; MongoDB is a document store,
+> driver) is built whenever libmongoc, 1.x or 2.x, is found; MongoDB is a document store,
 > used through the document calls of `UltraDatabaseDocument.h`. CI tests both
 > against a real server. The **DuckDB** driver (`UltraDatabaseDuckdbDriver.cpp`),
 > for analytics on local data, is in every build but the browser's and loads

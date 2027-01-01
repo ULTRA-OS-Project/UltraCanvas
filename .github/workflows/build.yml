@@ -770,6 +770,9 @@ jobs:
             ${{ matrix.msys_prefix }}-zbar
             ${{ matrix.msys_prefix }}-libsodium
             ${{ matrix.msys_prefix }}-sqlite3
+            ${{ matrix.msys_prefix }}-postgresql
+            ${{ matrix.msys_prefix }}-libmariadbclient
+            ${{ matrix.msys_prefix }}-mongo-c-driver
             ${{ matrix.msys_prefix }}-mupdf
             ${{ matrix.msys_prefix }}-libmupdf
             ${{ matrix.msys_prefix }}-curl-winssl
@@ -1928,6 +1931,21 @@ jobs:
           done
           echo "UltraDatabase verified: SQLite + PostgreSQL + MySQL/MariaDB + SQL Server + MongoDB"
 
+      # The same four on Windows, where UltraDBAdmin is installed from the
+      # package this job makes: until 2026-12 the MSYS2 packages were not
+      # installed, and the package opened SQLite and SQL Server alone.
+      - name: Verify UltraDatabase built with its server drivers (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          set -eu
+          for driver in PostgreSQL "MySQL/MariaDB" "SQL Server" MongoDB; do
+            if ! grep -q "UltraDatabase - ENABLED.*+ $driver" configure.log; then
+              echo "::error::UltraDatabase configured without its $driver driver (one of the MSYS2 packages postgresql, libmariadbclient, mongo-c-driver missing?) - the Windows package could not open such a server"
+              exit 1
+            fi
+          done
+          echo "UltraDatabase verified: SQLite + PostgreSQL + MySQL/MariaDB + SQL Server + MongoDB"
+
       # Spell checking also degrades quietly: no Hunspell and every text widget
       # still builds, with no dictionaries and no red underlines. That passed
       # CI unnoticed until 2026-10-15, so configure has to say it found it.
@@ -2611,14 +2629,75 @@ jobs:
 
       # UltraDBAdmin's other suites on Windows: the connection list and its
       # vault, the exports, dumps, the SQL log and the import's files under
-      # names and folders spelled the Windows way, on SQLite. No database
-      # server is here, so the parts against one skip; Linux runs those in
-      # its full pass. Left out: the tunnel suite, which without a bastion
+      # names and folders spelled the Windows way, on SQLite. No server is
+      # named here, so the parts against one skip; on x86_64 the steps below
+      # run those too. Left out: the tunnel suite, which without a bastion
       # would pass on nothing, and the relay's, which is a Unix program.
       - name: Run UltraDBAdmin's tests (Windows)
         if: runner.os == 'Windows'
         working-directory: build
         run: ctest --output-on-failure --no-tests=error -R "^UltraDBAdmin(Engine|Operations|Schema|Servers)$"
+
+      # The server drivers on Windows against real servers. MSYS2 builds the
+      # client libraries its own way - Connector/C and libmongoc on Windows'
+      # TLS and cryptography instead of OpenSSL - so that a password is
+      # accepted and a connection encrypted is not shown by the Linux run.
+      # The x86_64 image carries all three servers: PostgreSQL and MongoDB as
+      # services that are switched off, MySQL as programs without a data
+      # folder. They listen on this machine alone; PostgreSQL's password is
+      # the image's own. The ARM image has none, and runs the suites above.
+      - name: Start PostgreSQL, MySQL and MongoDB for the database tests (Windows x86_64)
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $pg = (Get-Service 'postgresql-x64-*' | Select-Object -First 1).Name
+          foreach ($service in $pg, 'MongoDB') {
+            Set-Service -Name $service -StartupType Manual
+            Start-Service -Name $service
+          }
+
+          # PostgreSQL: a UTF-8 database (the image's own are in Windows'
+          # code page), and TLS with a certificate made here.
+          $env:PGPASSWORD = 'root'
+          $login = '-h', '127.0.0.1', '-U', 'postgres'
+          $data = & "$env:PGBIN\psql.exe" @login -Atc 'SHOW data_directory'
+          & 'C:\Program Files\Git\usr\bin\openssl.exe' req -new -x509 -nodes -days 2 -subj /CN=localhost -out "$data/server.crt" -keyout "$data/server.key"
+          & "$env:PGBIN\psql.exe" @login -qc 'ALTER SYSTEM SET ssl = on'
+          Restart-Service -Name $pg
+          & "$env:PGBIN\createdb.exe" @login -T template0 -E UTF8 --locale=C ultradb_ci
+
+          # MySQL: a data folder, and a service, which Start-Service waits for.
+          $bin = (Get-ChildItem 'C:\Program Files\MySQL\MySQL Server *\bin\mysqld.exe' | Select-Object -First 1).DirectoryName
+          $folder = "$env:RUNNER_TEMP\mysql".Replace('\', '/')
+          New-Item -ItemType Directory -Force $folder | Out-Null
+          "[mysqld]", "datadir=$folder/data", "log-error=$folder/error.log", 'port=3306', 'bind-address=127.0.0.1', 'mysqlx=OFF' | Set-Content "$folder/my.ini"
+          & "$bin\mysqld.exe" "--defaults-file=$folder/my.ini" --initialize-insecure
+          & "$bin\mysqld.exe" --install-manual UltraDbTestMySQL "--defaults-file=$folder/my.ini"
+          Start-Service -Name UltraDbTestMySQL
+          & "$bin\mysql.exe" --no-defaults -h 127.0.0.1 -u root -e 'CREATE DATABASE ultradb_ci; SELECT VERSION()'
+
+      - name: Run the database tests against PostgreSQL, MySQL and MongoDB (Windows x86_64)
+        if: matrix.os == 'windows-latest'
+        working-directory: build
+        env:
+          ULTRAFIBU_TEST_PG_HOST: 127.0.0.1
+          ULTRAFIBU_TEST_PG_PORT: 5432
+          ULTRAFIBU_TEST_PG_USER: postgres
+          ULTRAFIBU_TEST_PG_DB: ultradb_ci
+          ULTRAFIBU_TEST_PG_REQUIRED: 1
+          PGPASSWORD: root
+          ULTRADB_TEST_MYSQL_HOST: 127.0.0.1
+          ULTRADB_TEST_MYSQL_PORT: 3306
+          ULTRADB_TEST_MYSQL_USER: root
+          ULTRADB_TEST_MYSQL_DB: ultradb_ci
+          ULTRADB_TEST_MYSQL_REQUIRED: 1
+          ULTRADB_TEST_MONGO_HOST: 127.0.0.1
+          ULTRADB_TEST_MONGO_PORT: 27017
+          ULTRADB_TEST_MONGO_DB: ultradb_ci
+          ULTRADB_TEST_MONGO_REQUIRED: 1
+        run: ctest --output-on-failure --no-tests=error --timeout 600 -R "^(UltraDatabase|UltraDBAdmin(Engine|Operations|Schema|Servers))$"
 
       # Trusting a device's self-signed certificate on first use rests on
       # libcurl pinning a public key and handing back the server's

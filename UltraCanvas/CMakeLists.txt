@@ -4670,10 +4670,11 @@ if(ULTRACANVAS_ENABLE_DATABASE)
         # Server driver is installed - Microsoft's "ODBC Driver 18/17 for SQL
         # Server", or FreeTDS. Optional and soft-failing as libpq is.
         find_package(ODBC QUIET)
-        # MongoDB, over the MongoDB C driver (libmongoc 1.x, Apache-2.0).
-        # Optional and soft-failing too.
+        # MongoDB, over the MongoDB C driver (libmongoc, Apache-2.0): 1.x, as
+        # Ubuntu has it, or 2.x, MSYS2's - the calls the driver makes are the
+        # same in both. Optional and soft-failing too.
         if(PkgConfig_FOUND)
-            pkg_check_modules(LIBMONGOC libmongoc-1.0)
+            pkg_search_module(LIBMONGOC libmongoc-1.0 mongoc2)
         endif()
         # The archive is uc-database; UltraDatabase is its home (see
         # "MODULE HOMES" above).

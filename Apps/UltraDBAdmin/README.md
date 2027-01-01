@@ -597,9 +597,10 @@ with other files out of reach until the connection lets SQL use them.
 `ULTRADB_TEST_DUCKDB_REQUIRED=1` makes a missing one a failure.
 
 CI runs every suite on Linux, with the servers. On Windows it runs the engine,
-operations, schema and server suites without a server - SQLite, files and the
-vault - and the DuckDB suite; the tunnel's needs a bastion and the relay's a
-Unix system.
+operations, schema and server suites twice on x86_64 - without a server
+(SQLite, files and the vault) and against PostgreSQL, MySQL and MongoDB - on
+ARM the first way alone, and the DuckDB suite on both; the tunnel's needs a
+bastion and the relay's a Unix system.
 
 The browser build is tested end to end by the WebAssembly workflow's
 `dbadmin-browser` job (`Tests/UltraDBAdmin/e2e/run_e2e.sh`): the baseline's

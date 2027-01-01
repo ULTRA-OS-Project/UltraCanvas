@@ -27,6 +27,7 @@ REM                                                   WebAssembly engine: wasmti
 REM                                                   is built from source here)
 REM   pacman -S mingw-w64-clang-x86_64-mupdf mingw-w64-clang-x86_64-libmupdf
 REM   pacman -S mingw-w64-clang-x86_64-leptonica mingw-w64-clang-x86_64-tesseract-ocr
+REM   pacman -S mingw-w64-clang-x86_64-postgresql mingw-w64-clang-x86_64-libmariadbclient mingw-w64-clang-x86_64-mongo-c-driver  (UltraDatabase's servers)
 REM The complete, current list is the "Setup MSYS2 (Windows)" step in
 REM .github/workflows/build.yml. The CDR plug-in is ON, as in CI; pass
 REM -DULTRACANVAS_PLUGIN_CDR=OFF if libcdr is not installed.

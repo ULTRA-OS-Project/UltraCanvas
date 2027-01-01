@@ -817,7 +817,7 @@ namespace UltraCanvas {
         dep(Tr("Networked drivers (Stage 2)"),
             "libpq (PostgreSQL)\nMariaDB Connector/C (LGPL 2.1)\nlibmongoc (Apache 2)\nunixODBC (LGPL 2.1) (all optional)",
             "libpq, MariaDB Connector/C,\nlibmongoc, unixODBC\n(where installed; in no package)",
-            "ODBC (system)\nlibpq, MariaDB Connector/C,\nlibmongoc\n(where installed; in no package)");
+            "ODBC (system)\nlibpq (PostgreSQL)\nMariaDB Connector/C (LGPL 2.1)\nlibmongoc (Apache 2) (all optional)");
         same("DuckDB", "DuckDB (MIT)\n(loaded at run time;\nin no package)");
 
         header(TrF("{0} module", "UltraIM"));

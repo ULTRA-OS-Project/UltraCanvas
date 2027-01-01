@@ -694,6 +694,10 @@ one MPL file stays under it and its source is published here.
   (`UltraCanvas/core/UltraDatabase/UltraDatabaseMysqlDriver.cpp`), and so by
   every program that opens a `mysql` connection (UltraDBAdmin). Optional: a
   build without it has no MySQL driver and says so.
+- **In the packages:** the Linux packages carry `libmariadb.so.3` and the
+  Windows packages `libmariadb.dll` (MSYS2's build, unmodified; its source is
+  the release tag of its version below, its recipe MSYS2's
+  `mingw-w64-libmariadbclient`). The macOS packages have neither.
 - **Upstream:** https://github.com/mariadb-corporation/mariadb-connector-c
 - **Linked, not vendored, and dynamically:** the system package is used
   (`libmariadb-dev`; Homebrew's `mariadb-connector-c`, vcpkg's `libmariadb`,
@@ -718,7 +722,8 @@ one MPL file stays under it and its source is published here.
 
 - **Used by:** UltraDatabase's drivers (`UltraCanvas/core/UltraDatabase/`).
 - **Linked, not vendored:** the system's packages. Every one but SQLite is
-  optional; without it that one driver reports that it is missing.
+  optional; without it that one driver reports that it is missing. The Linux
+  and Windows packages carry SQLite, libpq and libmongoc with libbson.
 - **Licenses:** SQLite — public domain (https://www.sqlite.org/copyright.html);
   libpq — PostgreSQL License, Copyright (c) 1996-2026 The PostgreSQL Global
   Development Group; unixODBC — LGPL 2.1 or later (Windows' ODBC is part of the
