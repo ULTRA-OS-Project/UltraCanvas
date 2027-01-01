@@ -1636,6 +1636,8 @@ if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
     add_executable(UltraDesktopDockTest
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopDockTest.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopDock.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopEdgeBar.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopHidingBar.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
     )
     target_include_directories(UltraDesktopDockTest PRIVATE

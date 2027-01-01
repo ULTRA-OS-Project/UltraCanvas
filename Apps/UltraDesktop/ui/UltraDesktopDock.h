@@ -1,13 +1,18 @@
 // Apps/UltraDesktop/ui/UltraDesktopDock.h
 // The dock of the "dock" layout: the Applications button, the running
 // applications and the pins, at the foot of the screen in a window of its own
-// above the programs' windows (a standing popup of the desktop's window). Its
-// icons grow under the pointer, the one pointed at shows its name, and it
-// goes out of the windows' way as DockSettings::show says.
+// above the programs' windows (UltraDesktopEdgeBar, which also hides it as
+// DockSettings::show says). Its icons grow under the pointer, and the one
+// pointed at shows its name.
 //
 // The windows leave the dock its own height and no more. It floats a little
 // above the screen's edge while nothing is near; a window that comes down to
 // it has it lie down on the edge as a bar across the screen, without a gap.
+//
+// It keeps its height however many applications run, so no window changes its
+// size for one that starts: where they would make the dock longer than the
+// screen, the icons stand closer together first and shrink then (Fit), and
+// under the pointer grow to the same size as ever.
 //
 // The element is larger than what is seen of it: as wide as the screen, with
 // room above for the grown icons and the name. What is not seen takes no
@@ -15,19 +20,19 @@
 // Contains() where it is drawn on the desktop (a system without one).
 // Everything lies where Fit() worked it out, at rest; Place() moves it from
 // there for the pointer, the gap and the hiding, without a layout pass.
+// Version: 0.2.0 - the icons shrink where there are too many for the screen; its window and its hiding are
+//                  UltraDesktopEdgeBar's
 // Version: 0.1.0
 // Last Modified: 2027-01-01
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
+#include "UltraDesktopEdgeBar.h"
 #include "UltraDesktopSettings.h"
 
-#include "UltraCanvasContainer.h"
 #include "UltraCanvasItemMagnification.h"
-#include "UltraCanvasTimer.h"
 #include "UltraCanvasToolbar.h"
 
-#include <chrono>
 #include <functional>
 #include <memory>
 #include <string>
@@ -40,7 +45,7 @@ namespace UltraCanvas {
 
 namespace UltraDesktop {
 
-class UltraDesktopDock : public UltraCanvas::UltraCanvasContainer {
+class UltraDesktopDock : public UltraDesktopEdgeBar {
 public:
     // The bars' colours (BarPalette)
     struct Look {
@@ -52,8 +57,7 @@ public:
         UltraCanvas::Color line;     // round the ground: it lies over windows of any colour
     };
 
-    explicit UltraDesktopDock(const std::string& identifier);
-    ~UltraDesktopDock() override;
+    explicit UltraDesktopDock(const std::string& identifier) : UltraDesktopEdgeBar(identifier) {}
 
     // What is on it, in place of what was: the groups, with their items, on
     // clear grounds - the dock has the grounds. `spacing`: between two items.
@@ -64,50 +68,47 @@ public:
     // Opens it at the foot of the desktop's window, `width` x `height`, or
     // follows that window's size.
     void OpenOn(UltraCanvas::UltraCanvasWindowBase& desktop, int width, int height);
-    void CloseDock();
-    bool IsOpen() const { return desktop_ != nullptr; }
 
-    // The places at rest for the items there are now, the whole centred.
-    // Called when an item joined or left; cheap when nothing changed. A dock
-    // that would be wider than the screen gives its running band what is
-    // left, and the band scrolls - its icons keep their size then.
+    // The places at rest for the items there are now, the whole centred, and
+    // the items' size (ItemSize) - with room for what the pointer makes them
+    // grow. Called when an item joined or left; cheap when nothing changed.
+    // Where even the smallest icons are too many for the screen, the running
+    // band scrolls, and its icons keep their size under the pointer.
     void Fit();
 
-    // What is in front of it, from the desktop's timer: a window reaches
-    // into the dock's place; a program has the whole screen.
-    void SetSurroundings(bool covered, bool fullscreenInFront);
-    // The dock's place while it floats, in the desktop window's coordinates:
-    // what a window reaches into or not.
-    UltraCanvas::Rect2Df FloatingPlace() const;
+    // While it floats
+    UltraCanvas::Rect2Df PlaceInSight() const override;
 
-    // Whether something opened from the dock is still open beside it: it
-    // stays as it is then, its icons grown, until that closes.
-    std::function<bool()> staysOpen;
+    // An item's measures, from the setting's down to what the screen has
+    // room for.
+    struct ItemSize {
+        int icon = 24;
+        int button = 36;
+        int spacing = 6;    // to the next
+        bool operator==(const ItemSize& o) const {
+            return icon == o.icon && button == o.button && spacing == o.spacing;
+        }
+    };
+    const ItemSize& Items() const { return item_; }
+
     // A right click on its ground, beside the items: at the place in the
     // desktop's window, on the release.
     std::function<void(int x, int y)> onMenu;
 
-    // Where it is: in a window of its own, above the others.
-    bool HasOwnWindow() const;
-    bool IsHidden() const { return hidden_.target > 0.5f; }
     bool IsGrown() const { return grown_.target > 0.0f; }
 
     // ===== ELEMENT =====
-    void Arrange(const UltraCanvas::Rect2Df& finalRect, const UltraCanvas::CSSLayout::LayoutContext& ctx) override;
-    bool Contains(const UltraCanvas::Point2Df& point) override;
     bool OnEvent(const UltraCanvas::UCEvent& event) override;
-    void SetWindow(UltraCanvas::UltraCanvasWindowBase* window) override;
+
+protected:
+    void Place() override;
+    bool FollowPointer(const UltraCanvas::Point2Df* at, bool over) override;
+    bool Decide() override;
+    void Animate(float seconds, bool still) override;
+    bool Moving() const override { return UltraDesktopEdgeBar::Moving() || grown_.Moving() || settled_.Moving(); }
+    void AtRest() override { ShowName(); }
 
 private:
-    using Clock = std::chrono::steady_clock;
-    // A value on its way from 0 to 1 or back
-    struct Eased {
-        float now = 0.0f;
-        float target = 0.0f;
-        bool Moving() const { return now != target; }
-        void Step(float seconds, float duration);
-        float Smooth() const { return now * now * (3.0f - 2.0f * now); }
-    };
     // From-to along the dock, at rest
     struct Span {
         float from = 0.0f, to = 0.0f;
@@ -115,29 +116,22 @@ private:
         bool operator==(const Span& o) const { return from == o.from && to == o.to; }
     };
 
-    void OnPointer(const UltraCanvas::UCEvent& event);
-    // What the dock should look like now, from the pointer and what is in
-    // front of it. True: it has to be looked at again soon (a wait runs).
-    bool Decide();
-    void Step();
-    void Place();
-    void StartStepping();
-    void StopStepping();
     void ShowName();
     void SetPlates(bool on);
-    bool Held() const;
-    // The pointer is the menu's that is open, not the dock's.
-    bool MenuOpen() const;
+    // Every item in `item_`'s size. False: they were.
+    bool SizeItems();
     UltraCanvas::ItemMagnification Magnification() const;
+    // The same of items in another size, grown in full.
+    UltraCanvas::ItemMagnification FullMagnification(const ItemSize& item) const;
     std::vector<UltraCanvas::UltraCanvasToolbar*> Groups() const;
     Span SpanOf(const UltraCanvas::UltraCanvasToolbar* group) const;
 
     DockSettings settings_;
     DockMeasures size_;
     Look look_;
-    float spacing_ = 2.0f;
+    ItemSize full_;              // as the setting has them
+    ItemSize item_;              // as they are (Fit)
 
-    UltraCanvas::UltraCanvasWindowBase* desktop_ = nullptr;   // the window it is open on
     int desktopWidth_ = 0, desktopHeight_ = 0;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> ground_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> band_;
@@ -153,22 +147,13 @@ private:
     bool fitted_ = false;
 
     // Now
-    Eased grown_, settled_, hidden_;
-    bool covered_ = false;
-    bool fullscreen_ = false;
-    bool pointerInside_ = false;    // over what is seen of it
-    bool pressed_ = false;
+    Eased grown_, settled_;
     bool menuPressed_ = false;
     float pointerNear_ = 0.0f;      // 1 over it, less on the wallpaper beside it, 0 away
     float pointerAt_ = 0.0f;        // along the dock
-    Clock::time_point pointerSince_{};   // entered or left
     bool plates_ = true;
     std::string nameShown_;
-    std::vector<UltraCanvas::Rect2Di> seen_;   // what takes the pointer
     float radiusNow_ = -1.0f;
-
-    UltraCanvas::TimerId timer_ = 0;
-    Clock::time_point lastStep_{};
 };
 
 } // namespace UltraDesktop

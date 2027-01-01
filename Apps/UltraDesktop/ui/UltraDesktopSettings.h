@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.50.0 - taskbarShow: the taskbar hides as the dock does (kBarShows, IsBarShow, BarShowLabel)
 // Version: 0.49.0 - dock (DockSettings): the dock's size, how far its icons grow under the pointer, their
 //                  names, and when it is seen
 // Version: 0.48.0 - WidgetSettings::FindPlace, LeastHeight, BoardBottom: where a new card goes among the others
@@ -419,6 +420,17 @@ struct DockMeasures {
     static DockMeasures Of(const std::string& size);   // "small" | "medium" | "large"
 };
 
+// When a bar at the screen's edge is seen - the dock (DockSettings::show), and
+// the taskbar of the "bars" layout (DesktopSettings::taskbarShow):
+//   "always" - the windows end at it
+//   "dodge"  - it goes out of the way of a window that would be under it
+//   "hide"   - it shows while the pointer is at the edge
+// The windows have the whole screen with the last two, and the pointer at the
+// edge brings back a bar that is out of sight.
+inline constexpr const char* kBarShows[] = {"always", "dodge", "hide"};
+bool IsBarShow(const std::string& show);
+std::string BarShowLabel(const std::string& show);   // in the person's language
+
 // The dock of the "dock" layout, the same on every screen that has one.
 // Chosen in UOS-Settings > Desktop > Dock, and under Dock in the menu of the
 // dock and of the desktop.
@@ -430,13 +442,9 @@ struct DockSettings {
     // The name of the application over the icon the pointer is on; else its
     // tooltip says it, after the usual wait.
     bool names = true;
-    // When the dock is seen:
-    //   "always" - the windows end above it. A window that comes down to it
-    //              has it lie down as a bar along the edge, and it floats
-    //              again when none does.
-    //   "dodge"  - it goes out of the way of a window that would be under it
-    //   "hide"   - it shows while the pointer is at the edge
-    // The windows have the whole height with the last two.
+    // When the dock is seen (kBarShows). Always: a window that comes down to
+    // it has it lie down as a bar along the edge, and it floats again when
+    // none does.
     std::string show = "always";
 
     DockMeasures Measures() const { return DockMeasures::Of(size); }
@@ -445,7 +453,6 @@ struct DockSettings {
 
     static bool IsSize(const std::string& size);
     static bool IsMagnify(int percent);
-    static bool IsShow(const std::string& show);
     bool operator==(const DockSettings& o) const {
         return size == o.size && magnify == o.magnify && names == o.names && show == o.show;
     }
@@ -456,10 +463,8 @@ struct DockSettings {
 // order, and one in the person's language.
 inline constexpr const char* kDockSizes[] = {"small", "medium", "large"};
 inline constexpr int kDockMagnify[] = {100, 150, 200};
-inline constexpr const char* kDockShows[] = {"always", "dodge", "hide"};
 std::string DockSizeLabel(const std::string& size);
 std::string DockMagnifyLabel(int percent);
-std::string DockShowLabel(const std::string& show);
 
 struct DesktopSettings {
     // How the desktop is arranged:
@@ -485,6 +490,10 @@ struct DesktopSettings {
     TaskbarEdge toolbarEdge = TaskbarEdge::Right;
     bool taskbarShown = true;
     bool toolbarShown = true;
+    // When the taskbar of the "bars" layout is seen (kBarShows), the same on
+    // every screen that has one. Chosen in UOS-Settings > Desktop > Taskbar,
+    // and under Taskbar in the menu of the bar and of the desktop.
+    std::string taskbarShow = "always";
     // The other screens' bars, one entry per screen that was given any; a
     // screen without an entry shows the wallpaper alone. An entry of a
     // screen that is not connected is kept for when it is again. Chosen in

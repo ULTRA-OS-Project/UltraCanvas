@@ -1,12 +1,12 @@
 // Apps/UltraDesktop/ui/UltraDesktopDock.cpp
 // The dock of the "dock" layout. See the header.
+// Version: 0.2.0 - icons that shrink (Fit); the window, the pointer and the hiding are in UltraDesktopEdgeBar
 // Version: 0.1.0
 // Last Modified: 2027-01-01
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopDock.h"
 
-#include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasWaveSeparator.h"
@@ -26,21 +26,17 @@ constexpr float kWaveOfHeight  = 0.5625f;   // a wave's length, of the dock's he
 constexpr float kWaveGap       = 4;      // from the icon beside a wave to the wave
 constexpr float kNameHeight    = 24;
 constexpr float kNameGap       = 6;      // from the icon to its name
-constexpr float kEdgeStrip     = 3;      // what calls a hidden dock, along the screen's edge
-constexpr float kPeek          = 2;      // ... and is seen of it where nothing unseen takes the pointer
+// The least of an item, where there are many (Fit)
+constexpr int   kLeastSpacing  = 2;
+constexpr int   kLeastFrame    = 4;      // the button beyond its icon
+constexpr int   kLeastIcon     = 16;
 // How far the icons beside the pointer grow with it, and from how far above
 // the dock a pointer on the wallpaper has them begin to, in items.
 constexpr float kReachItems    = 2.6f;
 constexpr float kNearItems     = 1.2f;
 
-constexpr unsigned kStepMs     = 16;
 constexpr float kGrowSeconds   = 0.12f;
 constexpr float kSettleSeconds = 0.20f;
-constexpr float kHideSeconds   = 0.20f;
-// The pointer at the screen's edge this long calls the dock - not one that
-// only brushes it - and the dock stays this long after the pointer left it.
-constexpr std::chrono::milliseconds kCallAfter{120};
-constexpr std::chrono::milliseconds kHideAfter{450};
 
 float Between(float from, float to, float part) {
     return from + (to - from) * part;
@@ -53,22 +49,6 @@ void PutAt(UltraCanvasUIElement& element, float x, float y, float width, float h
 
 } // namespace
 
-void UltraDesktopDock::Eased::Step(float seconds, float duration) {
-    if (now == target) return;
-    const float step = duration > 0.0f ? seconds / duration : 1.0f;
-    now = now < target ? std::min(target, now + step) : std::max(target, now - step);
-}
-
-UltraDesktopDock::UltraDesktopDock(const std::string& identifier)
-    : UltraCanvasContainer(identifier, 0, 0, 0, 0) {
-    SetBackgroundColor(Colors::Transparent);
-}
-
-UltraDesktopDock::~UltraDesktopDock() {
-    StopStepping();
-    if (auto* window = GetWindow()) window->UnInstallWindowEventFilter("UltraDesktopDock." + GetIdentifier());
-}
-
 // ===== WHAT IS ON IT =====
 
 void UltraDesktopDock::Fill(const DockSettings& settings, const Look& look, float spacing,
@@ -78,7 +58,9 @@ void UltraDesktopDock::Fill(const DockSettings& settings, const Look& look, floa
     settings_ = settings;
     size_ = settings.Measures();
     look_ = look;
-    spacing_ = spacing;
+    show_ = settings.show;
+    full_ = {size_.icon, size_.button, static_cast<int>(spacing)};
+    item_ = full_;
     ClearChildren();
     fitted_ = false;
     plates_ = true;
@@ -155,76 +137,77 @@ void UltraDesktopDock::OpenOn(UltraCanvasWindowBase& desktop, int width, int hei
     const float above = std::ceil(grown) + (settings_.names ? kNameHeight + kNameGap : 0.0f) + 2.0f;
     restTop_ = above;
     const int high = static_cast<int>(above) + size_.Thickness() + size_.gap;
-    const Point2Df at(0.0f, static_cast<float>(height - high));
-    SetElementSize(Size2Df(static_cast<float>(std::max(1, width)), static_cast<float>(high)));
-    if (desktop_ == &desktop && IsPopupElement()) {
-        SetElementAbsolutePosition(at);
-        Fit();
-        return;
-    }
-    desktop_ = &desktop;
-    pointerSince_ = Clock::now();   // one that hides is seen for a moment first
-    PopupElementSettings opened;
-    opened.standing = true;
-    // Its size now, ahead of the first layout: its window is made with it.
-    SetBounds(Rect2Df(at.x, at.y, static_cast<float>(std::max(1, width)), static_cast<float>(high)));
-    desktop.OpenPopup(Point2Di(0, height - high), *this, opened);
+    OpenAt(desktop, Rect2Df(0.0f, static_cast<float>(height - high), static_cast<float>(width), static_cast<float>(high)));
     Fit();
 }
 
-void UltraDesktopDock::CloseDock() {
-    StopStepping();
-    UltraCanvasWindowBase* desktop = desktop_;
-    desktop_ = nullptr;
-    if (desktop && IsPopupElement()) desktop->ClosePopup(*this, ClosePopupReason::Manual);
-}
-
-bool UltraDesktopDock::HasOwnWindow() const {
-    return desktop_ && desktop_->GetPopupWindow(*this) != nullptr;
-}
-
-void UltraDesktopDock::SetWindow(UltraCanvasWindowBase* window) {
-    const std::string filter = "UltraDesktopDock." + GetIdentifier();
-    UltraCanvasWindowBase* before = GetWindow();
-    if (window == before) {
-        UltraCanvasContainer::SetWindow(window);
-        return;
-    }
-    if (before) before->UnInstallWindowEventFilter(filter);
-    UltraCanvasContainer::SetWindow(window);
-    if (!window) {
-        StopStepping();
-        desktop_ = nullptr;
-        return;
-    }
-    // Every event of the desktop's window, and so those over the dock's: the
-    // pointer on the wallpaper beside it is coming towards it.
-    window->InstallEventFilter(filter, [this](const UCEvent& event) {
-        OnPointer(event);
-        return false;
-    }, {UCEventType::MouseEnter, UCEventType::MouseMove, UCEventType::MouseDown, UCEventType::MouseUp,
-        UCEventType::MouseLeave});
-}
-
 // ===== AT REST =====
+
+bool UltraDesktopDock::SizeItems() {
+    bool changed = false;
+    for (UltraCanvasToolbar* group : Groups()) {
+        bool resized = false;
+        // Every item, not only on a change: one just added comes in the
+        // setting's size.
+        for (const auto& item : group->GetItems()) {
+            auto button = std::dynamic_pointer_cast<UltraCanvasButton>(item);
+            if (!button) continue;
+            const Size2Df size = button->GetOriginalSize();   // as set, not as last laid out
+            if (static_cast<int>(size.width) == item_.button && static_cast<int>(size.height) == item_.button) continue;
+            button->SetElementSize(Size2Df(static_cast<float>(item_.button), static_cast<float>(item_.button)));
+            button->SetIconSize(item_.icon, item_.icon);
+            resized = true;
+        }
+        if (resized) group->InvalidateLayout();
+        changed = changed || resized;
+    }
+    return changed;
+}
 
 void UltraDesktopDock::Fit() {
     if (!desktop_ || !apps_ || !running_ || !pinned_ || desktopWidth_ <= 0) return;
     const float width = static_cast<float>(desktopWidth_);
     const float pad = static_cast<float>(size_.pad);
-    const auto items = [this](int count) {
-        return count > 0 ? static_cast<float>(count * size_.button) + static_cast<float>(count - 1) * spacing_ : 0.0f;
+    const auto items = [](const UltraCanvasToolbar& group, const ItemSize& item) {
+        const int count = group.GetItemCount();
+        return count > 0 ? static_cast<float>(count * item.button + (count - 1) * item.spacing) : 0.0f;
     };
     // [pad|Applications] wave [pad|running|pad] wave [pins|pad], each wave
     // tucked `reach` over the button beside it, up to its icon.
-    const float reach = static_cast<float>(size_.button - size_.icon) / 2.0f - kWaveGap;
+    const auto tuck = [](const ItemSize& item) { return static_cast<float>(item.button - item.icon) / 2.0f - kWaveGap; };
     const float wave = waveIn_->GetLength();
-    const float apps = pad + items(apps_->GetItemCount());
-    const float pinned = items(pinned_->GetItemCount()) + pad;
-    float running = 2.0f * pad + items(running_->GetItemCount());
-    const float most = width - 2.0f * kSideMargin - apps - pinned - 2.0f * (wave - reach);
+    // All of it but the running applications.
+    const auto ends = [&](const ItemSize& item) {
+        return items(*apps_, item) + items(*pinned_, item) + 2.0f * pad + 2.0f * (wave - tuck(item));
+    };
+    const float room = width - 2.0f * kSideMargin;
+    // The size of the items: the setting's, or the first that fits on the way
+    // down - also while the pointer makes some grow, or the ends would be
+    // pushed off the screen. First they stand closer together, then the
+    // ground around the icon goes, the icon's own size last.
+    ItemSize item = full_;
+    const auto fits = [&](const ItemSize& its) {
+        return ends(its) + 2.0f * pad + items(*running_, its) + FullMagnification(its).LengthAdded() <= room;
+    };
+    while (!fits(item)) {
+        if (item.spacing > kLeastSpacing) --item.spacing;
+        else if (item.button > item.icon + kLeastFrame) --item.button;
+        else if (item.icon > kLeastIcon) --item.icon, --item.button;
+        else break;
+    }
+    const bool resized = !(item == item_);
+    item_ = item;
+    if (resized) {
+        for (UltraCanvasToolbar* group : Groups()) group->layout.SetFlexGap(static_cast<float>(item.spacing));
+    }
+    const bool sized = SizeItems();
+    const float reach = tuck(item);
+    const float apps = pad + items(*apps_, item);
+    const float pinned = items(*pinned_, item) + pad;
+    float running = 2.0f * pad + items(*running_, item);
+    const float most = room - ends(item);
     const bool capped = running > most;
-    if (capped) running = std::max(most, static_cast<float>(size_.button));
+    if (capped) running = std::max(most, static_cast<float>(item.button));
 
     Span at;
     const auto next = [&at](float length, float back) {
@@ -240,7 +223,7 @@ void UltraDesktopDock::Fit() {
     const Span waveOut = next(wave, 0);
     const Span pinnedSpan = next(pinned, reach);
     const Span ground{left, at.to};
-    if (fitted_ && capped == capped_ && ground == groundSpan_ && appsSpan == appsSpan_ &&
+    if (fitted_ && !resized && !sized && capped == capped_ && ground == groundSpan_ && appsSpan == appsSpan_ &&
         runningSpan == runningSpan_ && pinnedSpan == pinnedSpan_ && fittedTop_ == restTop_) {
         return;
     }
@@ -267,15 +250,17 @@ void UltraDesktopDock::Fit() {
     // Scrolling is for a dock that is too long alone: a badge past the last
     // item's corner counts as more to scroll to.
     running_->SetOverflowMode(capped_ ? ToolbarOverflowMode::Scroll : ToolbarOverflowMode::OverflowNone);
+    // Smaller items stand in the middle of the dock's height, which stays.
+    const float beside = std::floor((thickness - static_cast<float>(item.button)) / 2.0f);
     for (UltraCanvasToolbar* group : Groups()) {
         const Span span = SpanOf(group);
         const float before = group == pinned_.get() ? 0.0f : pad;
         const float after = group == apps_.get() ? 0.0f : pad;
         if (capped_) {
-            group->SetPadding(pad, after, pad, before);
+            group->SetPadding(beside, after, beside, before);
             lie(*group, span);
         } else {
-            group->SetPadding(restTop_ + pad, after, pad, before);
+            group->SetPadding(restTop_ + thickness - beside - static_cast<float>(item.button), after, beside, before);
             PutAt(*group, span.from, 0, span.Length(), restTop_ + thickness);
         }
     }
@@ -284,23 +269,28 @@ void UltraDesktopDock::Fit() {
     RequestRedraw();
 }
 
-Rect2Df UltraDesktopDock::FloatingPlace() const {
+Rect2Df UltraDesktopDock::PlaceInSight() const {
     const float thickness = static_cast<float>(size_.Thickness());
     return Rect2Df(groundSpan_.from, static_cast<float>(desktopHeight_ - size_.gap) - thickness,
                    groundSpan_.Length(), thickness);
 }
 
-void UltraDesktopDock::Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) {
-    UltraCanvasContainer::Arrange(finalRect, ctx);
-    Place();   // from where the layout put it at rest to where it is now
-}
-
 // ===== NOW =====
 
-ItemMagnification UltraDesktopDock::Magnification() const {
+// Under the pointer an icon is as large as ever, however small it is at
+// rest: that is what it grows for.
+ItemMagnification UltraDesktopDock::FullMagnification(const ItemSize& item) const {
     ItemMagnification magnification;
     magnification.scale = static_cast<float>(settings_.magnify) / 100.0f;
-    magnification.radius = static_cast<float>(size_.button) * kReachItems;
+    if (magnification.scale > 1.0f) {
+        magnification.scale *= static_cast<float>(full_.icon) / static_cast<float>(std::max(1, item.icon));
+    }
+    magnification.radius = static_cast<float>(item.button) * kReachItems;
+    return magnification;
+}
+
+ItemMagnification UltraDesktopDock::Magnification() const {
+    ItemMagnification magnification = FullMagnification(item_);
     magnification.amount = capped_ ? 0.0f : grown_.Smooth();
     magnification.pointer = pointerAt_;
     return magnification;
@@ -312,11 +302,8 @@ void UltraDesktopDock::Place() {
     const ItemMagnification magnification = Magnification();
     const float settled = settled_.Smooth(), hidden = hidden_.Smooth();
     const float thickness = static_cast<float>(size_.Thickness());
-    UltraCanvasWindowBase* own = desktop_ ? desktop_->GetPopupWindow(*this) : nullptr;
-    // Where only what is seen of a window takes the pointer, a dock that
-    // hides lies on the edge without a gap, and a line of it stays in sight
-    // there to call it back: the pointer at the edge would be beside it.
-    const bool seenOnly = own && !(own->ShowsTransparency() && own->TakesInputRegion());
+    // A dock that hides lies on the edge without a gap there (SeenOnly).
+    const bool seenOnly = SeenOnly();
     const float gap = static_cast<float>(size_.gap);
     const float peek = seenOnly && !fullscreen_ ? kPeek : 0.0f;
     const float lying = (seenOnly && settings_.show != "always" ? 1.0f : settled) * gap;
@@ -348,15 +335,8 @@ void UltraDesktopDock::Place() {
     along(*waveOut_, waveOutSpan_);
 
     std::vector<Rect2Di> seen;
-    const auto see = [&seen, width, height](float x, float y, float right, float bottom) {
-        const int left = static_cast<int>(std::floor(std::max(0.0f, x)));
-        const int over = static_cast<int>(std::floor(std::max(0.0f, y)));
-        const Rect2Di rect(left, over, static_cast<int>(std::ceil(std::min(width, right))) - left,
-                           static_cast<int>(std::ceil(std::min(height, bottom))) - over);
-        if (rect.width > 0 && rect.height > 0) seen.push_back(rect);
-    };
     // With the gap below it: the screen's edge is the easiest place to hit.
-    see(ground.x, ground.y, ground.x + ground.width, height);
+    AddSeen(seen, ground.x, ground.y, ground.x + ground.width, height);
     for (UltraCanvasToolbar* group : Groups()) {
         const Span span = SpanOf(group);
         const float from = magnification.Place(span.from);
@@ -368,25 +348,14 @@ void UltraDesktopDock::Place() {
         if (!magnification.IsActive()) continue;
         for (const auto& item : group->GetItems()) {
             const Rect2Df bounds = item->GetBounds();
-            if (bounds.y + down < top) see(from + bounds.x, bounds.y + down, from + bounds.x + bounds.width, top);
+            if (bounds.y + down < top) AddSeen(seen, from + bounds.x, bounds.y + down, from + bounds.x + bounds.width, top);
         }
     }
-    if (own && !fullscreen_ && hidden_.target > 0.5f) {
-        see(groundSpan_.from, height - kEdgeStrip, groundSpan_.to, height);
+    if (HasOwnWindow() && !fullscreen_ && IsHidden()) {
+        AddSeen(seen, groundSpan_.from, height - kEdgeStrip, groundSpan_.to, height);
     }
-    if (seen.empty()) seen.emplace_back(0, 0, 0, 0);   // nothing, not everything
-    if (seen != seen_) {
-        seen_ = std::move(seen);
-        if (desktop_) desktop_->SetPopupInputRegion(*this, seen_);
-    }
+    TakePointerIn(std::move(seen));
     ShowName();
-}
-
-bool UltraDesktopDock::Contains(const Point2Df& point) {
-    return std::any_of(seen_.begin(), seen_.end(), [&point](const Rect2Di& r) {
-        return point.x >= static_cast<float>(r.x) && point.x < static_cast<float>(r.x + r.width) &&
-               point.y >= static_cast<float>(r.y) && point.y < static_cast<float>(r.y + r.height);
-    });
 }
 
 bool UltraDesktopDock::OnEvent(const UCEvent& event) {
@@ -415,8 +384,9 @@ void UltraDesktopDock::ShowName() {
             if (pointerAt_ < magnification.Place(span.from) || pointerAt_ >= magnification.Place(span.to)) continue;
             for (const auto& item : group->GetItems()) {
                 const Rect2Df bounds = item->GetBoundsInWindow();
-                const float from = bounds.x - origin.x - spacing_ / 2.0f;
-                if (pointerAt_ < from || pointerAt_ >= from + bounds.width + spacing_) continue;
+                const float gap = static_cast<float>(item_.spacing);
+                const float from = bounds.x - origin.x - gap / 2.0f;
+                if (pointerAt_ < from || pointerAt_ >= from + bounds.width + gap) continue;
                 name = item->GetAccessibleName();
                 over = Rect2Df(bounds.x - origin.x, bounds.y - origin.y, bounds.width, bounds.height);
             }
@@ -457,116 +427,37 @@ void UltraDesktopDock::SetPlates(bool on) {
 
 // ===== THE POINTER, THE WINDOWS =====
 
-bool UltraDesktopDock::MenuOpen() const {
-    return desktop_ && desktop_->GetActivePopupElement() != nullptr;
-}
-
-bool UltraDesktopDock::Held() const {
-    return pressed_ || MenuOpen() || (staysOpen && staysOpen());
-}
-
-void UltraDesktopDock::OnPointer(const UCEvent& event) {
-    if (!desktop_) return;
-    bool inside = false;
-    float close = 0.0f, at = pointerAt_;
-    if (event.type != UCEventType::MouseLeave) {
-        // (A leave is also the pointer going from one item to the next: the
-        // move that follows it says so, before anything is decided.)
-        const Point2Df origin = GetPositionInWindow();
-        const float x = static_cast<float>(event.pointerWindow.x) - origin.x;
-        const float y = static_cast<float>(event.pointerWindow.y) - origin.y;
-        inside = Contains(Point2Df(x, y));
-        if (event.type == UCEventType::MouseDown && inside) {
-            pressed_ = true;
-            // A menu follows, whose keys come to the desktop's window: the
-            // dock's own never takes the focus from the program in use.
-            if (event.button == UCMouseButton::Right) desktop_->RaiseAndFocus();
-        }
-        if (event.type == UCEventType::MouseUp) pressed_ = false;
-        if (!MenuOpen()) {
-            const float beside = std::max({0.0f, groundSpan_.from - x, x - groundSpan_.to});
-            const float above = std::max(0.0f, restTop_ - y);
-            const float reach = static_cast<float>(size_.button) * kNearItems;
-            close = inside ? 1.0f : std::clamp(1.0f - std::hypot(beside, above) / reach, 0.0f, 1.0f);
-            if (close > 0.0f) at = std::clamp(x, groundSpan_.from, groundSpan_.to);
-        } else {
-            close = pointerNear_;
-        }
+bool UltraDesktopDock::FollowPointer(const Point2Df* at, bool over) {
+    float close = 0.0f, along = pointerAt_;
+    if (at && MenuOpen()) {
+        close = pointerNear_;
+    } else if (at) {
+        const float beside = std::max({0.0f, groundSpan_.from - at->x, at->x - groundSpan_.to});
+        const float above = std::max(0.0f, restTop_ - at->y);
+        const float reach = static_cast<float>(size_.button) * kNearItems;
+        close = over ? 1.0f : std::clamp(1.0f - std::hypot(beside, above) / reach, 0.0f, 1.0f);
+        if (close > 0.0f) along = std::clamp(at->x, groundSpan_.from, groundSpan_.to);
     }
-    const bool changed = inside != pointerInside_ || close != pointerNear_ || at != pointerAt_;
-    if (inside != pointerInside_) {
-        pointerInside_ = inside;
-        pointerSince_ = Clock::now();
-    }
+    const bool changed = close != pointerNear_ || along != pointerAt_;
     pointerNear_ = close;
-    pointerAt_ = at;
-    if (changed || event.type == UCEventType::MouseUp) StartStepping();
-}
-
-void UltraDesktopDock::SetSurroundings(bool covered, bool fullscreenInFront) {
-    covered_ = covered;
-    fullscreen_ = fullscreenInFront;
-    // And what was open beside the dock may have closed since.
-    if (Decide() || grown_.Moving() || settled_.Moving() || hidden_.Moving()) StartStepping();
-    else ShowName();
+    pointerAt_ = along;
+    return changed;
 }
 
 bool UltraDesktopDock::Decide() {
-    const auto now = Clock::now();
-    const bool held = Held();
-    const bool own = HasOwnWindow();   // else it lies under every window: no getting out of their way
-    bool waits = false;
-
-    settled_.target = own && covered_ && settings_.show == "always" ? 1.0f : 0.0f;
-
-    const bool hides = own && (settings_.show == "hide" || (settings_.show == "dodge" && covered_));
-    if (own && fullscreen_) {
-        hidden_.target = 1.0f;
-    } else if (!hides) {
-        hidden_.target = 0.0f;
-    } else if (pointerInside_) {
-        if (hidden_.target > 0.5f) {
-            if (now - pointerSince_ >= kCallAfter) hidden_.target = 0.0f;
-            else waits = true;
-        }
-    } else if (hidden_.target < 0.5f && !held) {
-        if (now - pointerSince_ >= kHideAfter) hidden_.target = 1.0f;
-        else waits = true;
-    }
-
-    if (hidden_.target > 0.5f || capped_ || settings_.magnify <= 100) grown_.target = 0.0f;
-    else if (pointerInside_ || !held) grown_.target = pointerNear_;   // else as it was when that opened
+    const bool waits = UltraDesktopEdgeBar::Decide();
+    settled_.target = HasOwnWindow() && covered_ && show_ == "always" ? 1.0f : 0.0f;
+    if (IsHidden() || capped_ || settings_.magnify <= 100) grown_.target = 0.0f;
+    else if (pointerInside_ || !Held()) grown_.target = pointerNear_;   // else as it was when that opened
     return waits;
 }
 
-void UltraDesktopDock::Step() {
-    const auto now = Clock::now();
-    const float seconds = std::min(0.1f, std::chrono::duration<float>(now - lastStep_).count());
-    lastStep_ = now;
-    auto* app = UltraCanvasApplication::GetInstance();
-    const bool still = app && app->GetHostAppearance().reduceMotion;
-    const bool waits = Decide();
+void UltraDesktopDock::Animate(float seconds, bool still) {
+    UltraDesktopEdgeBar::Animate(seconds, still);
     grown_.Step(seconds, still ? 0.0f : kGrowSeconds);
     settled_.Step(seconds, still ? 0.0f : kSettleSeconds);
-    hidden_.Step(seconds, still ? 0.0f : kHideSeconds);
     const bool plates = grown_.now <= 0.0f && grown_.target <= 0.0f;
     if (plates != plates_) SetPlates(plates);
-    Place();
-    if (!waits && !grown_.Moving() && !settled_.Moving() && !hidden_.Moving()) StopStepping();
-}
-
-void UltraDesktopDock::StartStepping() {
-    if (timer_ != 0) return;
-    auto* app = UltraCanvasApplication::GetInstance();
-    if (!app) return;
-    lastStep_ = Clock::now();
-    timer_ = app->StartTimer(kStepMs, true, [this](TimerId) { Step(); });
-}
-
-void UltraDesktopDock::StopStepping() {
-    if (timer_ == 0) return;
-    if (auto* app = UltraCanvasApplication::GetInstance()) app->StopTimer(timer_);
-    timer_ = 0;
 }
 
 } // namespace UltraDesktop

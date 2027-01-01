@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.53.0 - taskbarShow (kBarShows, the dock's too)
 // Version: 0.52.0 - dock (DockSettings)
 // Version: 0.51.0 - WidgetSettings::FindPlace, LeastHeight, BoardBottom
 // Version: 0.49.2 - the first board leaves room for the widest scrollbar
@@ -199,6 +200,7 @@ std::string DesktopSettings::ToJson() const {
     root.Set("layout", layout);
     root.Set("taskbarEdge", TaskbarEdgeName(taskbarEdge));
     root.Set("taskbarShown", taskbarShown);
+    root.Set("taskbarShow", taskbarShow);
     root.Set("toolbarEdge", TaskbarEdgeName(toolbarEdge));
     root.Set("toolbarShown", toolbarShown);
     JSONValue otherScreens = JSONValue::MakeArray();
@@ -412,6 +414,8 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     if (ParseTaskbarEdge(root.Get("toolbarEdge").GetString(), edge)) loaded.toolbarEdge = edge;
     loaded.taskbarShown = root.Get("taskbarShown").GetBoolean(true);
     loaded.toolbarShown = root.Get("toolbarShown").GetBoolean(true);
+    const std::string taskbarSeen = root.Get("taskbarShow").GetString(loaded.taskbarShow);
+    if (IsBarShow(taskbarSeen)) loaded.taskbarShow = taskbarSeen;
     const JSONValue& screenList = root.Get("screens");
     for (size_t i = 0; i < screenList.GetSize(); ++i) {
         const JSONValue& one = screenList.At(i);
@@ -436,7 +440,7 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
         if (DockSettings::IsMagnify(magnify)) loaded.dock.magnify = magnify;
         loaded.dock.names = dockJson.Get("names").GetBoolean(loaded.dock.names);
         const std::string show = dockJson.Get("show").GetString(loaded.dock.show);
-        if (DockSettings::IsShow(show)) loaded.dock.show = show;
+        if (IsBarShow(show)) loaded.dock.show = show;
     }
     const std::string order = root.Get("appOrder").GetString(loaded.appOrder);
     if (IsAppOrder(order)) loaded.appOrder = order;
@@ -785,8 +789,8 @@ bool DockSettings::IsMagnify(int percent) {
     return percent >= 100 && percent <= 250;
 }
 
-bool DockSettings::IsShow(const std::string& show) {
-    return std::any_of(std::begin(kDockShows), std::end(kDockShows), [&show](const char* s) { return show == s; });
+bool IsBarShow(const std::string& show) {
+    return std::any_of(std::begin(kBarShows), std::end(kBarShows), [&show](const char* s) { return show == s; });
 }
 
 std::string DockSizeLabel(const std::string& size) {
@@ -800,7 +804,7 @@ std::string DockMagnifyLabel(int percent) {
     return TrF("Icons grow to {0}% under the pointer", percent);
 }
 
-std::string DockShowLabel(const std::string& show) {
+std::string BarShowLabel(const std::string& show) {
     if (show == "hide") return Tr("Hide until the pointer is at the edge");
     if (show == "dodge") return Tr("Hide when a window needs the space");
     return Tr("Always visible");

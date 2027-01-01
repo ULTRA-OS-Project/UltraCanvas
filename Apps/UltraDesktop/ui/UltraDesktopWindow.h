@@ -41,6 +41,9 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
+// Version: 0.31.0 - the taskbar hides as the dock does (DeskScreen::hidingTaskbar, UltraDesktopHidingBar), chosen
+//                  in the Taskbar menu (TaskbarItems); EdgeBar, CheckEdgeBar: the one or the other;
+//                  RoomOverWorkArea, FreeWorkArea
 // Version: 0.30.0 - the dock is a window of its own (DeskScreen::dock, UltraDesktopDock), its look and when it
 //                  is seen in the Dock menu (DockItems); CheckDock: what is in front of it
 // Version: 0.29.0 - a drawing or a 3D model as the wallpaper (wallpaperPictures_, TickWallpaperPictures,
@@ -166,6 +169,8 @@ class UltraDesktopDesktopIcons;
 class UltraDesktopCategoryBoard;
 class UltraDesktopTasksWindow;
 class UltraDesktopDock;
+class UltraDesktopEdgeBar;
+class UltraDesktopHidingBar;
 class UltraDesktopPopupPanel;
 class UltraDesktopWindowPreviews;
 class UltraDesktopWindowSwitcher;
@@ -367,6 +372,14 @@ private:
         int left = 0, top = 0, right = 0, bottom = 0;
     };
     EdgeRoom RoomOfBars(const ScreenBars& bars) const;
+    // ... and what a bar in a window of its own covers of the work area while
+    // it is in sight, which the windows do not leave free: the dock, a
+    // taskbar that goes out of their way. Nothing for one that shows at the
+    // pointer's call alone.
+    EdgeRoom RoomOverWorkArea(const ScreenBars& bars) const;
+    // The work area of a screen without that, in its window: where the boards
+    // go, and a panel that no item of the bars opened.
+    UltraCanvas::Rect2Df FreeWorkArea(const DeskScreen& screen) const;
     int  DesiredDesktopCount() const;
     // The layouts (ScreenBars::layout): "bars" - the taskbar and the
     // toolbar, each on its edge; "dock" - a strip along the top and a dock
@@ -378,9 +391,16 @@ private:
     void BuildPanelLayout();
     void NameDockItems(const std::shared_ptr<UltraCanvas::UltraCanvasToolbar>& group);
     std::string ApplicationName(const UltraCanvas::DesktopWindowInfo& window);
-    // Tells the dock what the windows do on its screen: one in its place, a
-    // program that has the whole screen.
-    void CheckDock();
+    // The bar of the screen in use that has a window of its own - the dock,
+    // the hiding taskbar - or none; opened at its place in the desktop's
+    // window, `width` x `height`; and told what the windows do on its screen:
+    // one in its place, a program that has the whole screen.
+    UltraDesktopEdgeBar* EdgeBar() const;
+    void PlaceEdgeBar(int width, int height);
+    void CheckEdgeBar();
+    // Whether something the running applications' buttons opened is open on
+    // the screen in use: its bar stays then (UltraDesktopEdgeBar::staysOpen).
+    std::function<bool()> PreviewsOpenHere();
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildTaskbar(bool vertical);
     // The toolbar: upright, the clock at its head; or lying (BuildStrip),
     // the clock at its right end. `withSystem`: the ULTRA OS settings lead
@@ -423,15 +443,16 @@ private:
     void SetLayout(const std::string& screen, const std::string& layout);
     // The bars' colours in the settings' theme (dark or light).
     const BarPalette& Bars() const;
-    // The menu entries that move the taskbar to another edge, and the
-    // theme's; shared by the desktop's menu and the bars'.
-    std::vector<UltraCanvas::MenuItemData> TaskbarEdgeItems();
+    // The menu entries that move the taskbar to another edge and say when it
+    // is seen, and the theme's; shared by the desktop's menu and the bars'.
+    std::vector<UltraCanvas::MenuItemData> TaskbarItems();
     std::vector<UltraCanvas::MenuItemData> ThemeItems();
     // A right click on the bars' ground (not on a button): the taskbar's
     // edge, the theme and the desktop's settings.
     void ShowBarMenu(int windowX, int windowY);
     void InstallBarMenu(const std::shared_ptr<UltraCanvas::UltraCanvasToolbar>& group);
     void SetTaskbarEdge(const std::string& screen, TaskbarEdge edge);
+    void SetTaskbarShow(const std::string& show);   // kBarShows
     // The look of every application ("dark", "light", "system"), written to
     // Appearance.conf; FollowLook rebuilds the bars when the look in force
     // changes, wherever it was changed.
@@ -918,8 +939,9 @@ private:
         // The panel layout's services with words (Wi-Fi, Bluetooth, ...).
         std::shared_ptr<UltraCanvas::UltraCanvasToolbar> infoRows;
         std::string speakerSymbol;   // the icon the loudspeaker's item shows: "speaker.svg" or "headset.svg"
-        // The dock layout's dock
+        // The dock layout's dock; the bars layout's taskbar while it hides
         std::shared_ptr<UltraDesktopDock> dock;
+        std::shared_ptr<UltraDesktopHidingBar> hidingTaskbar;
         // The clock with the day and the date, as DesktopSettings::clock says.
         std::unique_ptr<UltraDesktopToolbarClock> clock;
         std::shared_ptr<UltraCanvas::UltraCanvasContainer> weatherItem;
@@ -973,7 +995,7 @@ private:
     bool idleOnBattery_ = false;
     bool idleInhibited_ = false;
     std::map<uint64_t, std::string> runningTitles_;
-    // The windows on the screens now, of this desktop (CheckDock)
+    // The windows on the screens now, of this desktop (CheckEdgeBar)
     struct FrontWindow {
         uint64_t id = 0;
         bool active = false, maximized = false;
