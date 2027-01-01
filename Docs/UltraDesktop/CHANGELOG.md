@@ -1,3 +1,22 @@
+#### 2027-01-01 *0.4.71*
+- **Radio stations' names have their umlauts again.** A few stood in the list as
+  "WDR 4 S�dwestfalen": the directory the stations come from had lost the letter
+  itself. The desktop now puts it back where another station's name or the
+  station's own address tells which it was ("Südwestfalen", "Münsterland", "Köln").
+- **A new widget goes where there is room for it on the screen**, before it goes
+  under the others. On a board in rows - after *Arrange*, or from an earlier
+  version - it always went to the end, below the edge, whatever room was in sight;
+  it now takes the first gap it fits in, and the other cards stay where they are.
+  A card with a list (news, radio, prices) is made a little lower when the gap is
+  not as tall as it usually is.
+- **The radio's stations of a country can be filtered by language.** With a country
+  chosen, the globe's menu lists the languages its stations use: *Switzerland*,
+  then *Deutsch*.
+
+#### 2027-01-01 *0.4.70*
+- **The clock settings' preview shows the day's name whole.** "Donnerstag" was cut
+  to "Donnerst…" there, although the bar showed it in full.
+
 #### 2027-01-01 *0.4.69*
 - **The wallpaper can be any picture, drawing or 3D model**: *Change wallpaper...* offered only bitmap files. It now offers everything FileLoader makes a picture of - every bitmap format, layered images, drawings (SVG, DXF, DWG, CorelDRAW, Xara, Illustrator, EPS, EMF, WMF, ODG), PDFs and 3D models (STL, OBJ, STEP, 3DS, COLLADA and more).
 - A drawing or a model is made into a picture of exactly each screen's size and sharpness, by *Wallpaper size*, in the background: what the screen showed stays until it is there. It is made anew when the screen's size changes, and is there at once at the next start.

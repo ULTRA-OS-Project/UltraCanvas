@@ -5,8 +5,6 @@
 // written anew from those left. In a statement an object is a mark round its
 // key (Object, Objects); the writer puts in its place what the script calls
 // it by then.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraScript/UltraScriptRecorder.h"

@@ -1,7 +1,5 @@
 // OS/Android/UltraCanvasAndroidAssets.cpp
 // Unpacks the APK's assets/ tree into the app sandbox on first launch.
-// Version: 1.0.0
-// Last Modified: 2026-09-01
 // Author: UltraCanvas Framework
 
 // The public headers first: they define the base classes and then pull in the

@@ -5,7 +5,6 @@
 // is handed to a callback on the worker thread; the window moves it to the UI
 // thread itself. Keeps the history of what was run. Also runs an imported
 // SQL file, which is not kept in the history and can run as one transaction.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

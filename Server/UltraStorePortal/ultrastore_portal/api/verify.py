@@ -37,9 +37,6 @@ While UltraVerify is off every call is a 404.
 
 The words of the calls are those of the pages: the same forms and the same
 functions stand behind both (web/verify.py).
-
-Version: 0.2.0 - the application's calls, the keys
-Version: 0.1.0
 """
 
 from __future__ import annotations

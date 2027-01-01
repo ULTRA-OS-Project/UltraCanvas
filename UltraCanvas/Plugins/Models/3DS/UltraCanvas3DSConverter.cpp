@@ -6,8 +6,6 @@
 // and a warning, never an out-of-bounds access. Chunk lengths are treated as
 // untrusted — a length that overruns its parent ends that parent's scan.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 
 #include "Models/3DS/UltraCanvas3DSConverter.h"

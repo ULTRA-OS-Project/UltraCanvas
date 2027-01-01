@@ -6,8 +6,6 @@
 //
 //   TrF("cannot open the credential vault: {0}", UltraVault::UnlockStatusText(vault.GetLastUnlockStatus()))
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -9,8 +9,6 @@
 // once, with the cut edges marked so the renderer can dash them and suppress
 // the shared border.
 //
-// Version: 1.0.0
-// Last Modified: 2026-07-31
 // Author: UltraCanvas Framework
 #pragma once
 

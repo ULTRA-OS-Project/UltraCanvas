@@ -27,8 +27,6 @@
 //       // saved.mode, saved.host ... - already in force
 //   });
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #pragma once
 

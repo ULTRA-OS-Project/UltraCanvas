@@ -9,10 +9,6 @@ on a developer's machine and in the tests the text is kept in `outbox`, and
 in production an affiliate's number is confirmed by the operator at the
 review instead. Every text is the operator's money: `used_up` tells the
 operator, once a day, that all of a day's went out (TEXTS_PER_DAY).
-
-Version: 0.36.0 - the portal's, not the affiliate programme's alone: moved here; used_up
-Version: 0.29.0 - BudgetSMS, in place of a gateway of the operator's own (TEXT_GATEWAY_URL)
-Version: 0.10.0
 """
 
 from __future__ import annotations

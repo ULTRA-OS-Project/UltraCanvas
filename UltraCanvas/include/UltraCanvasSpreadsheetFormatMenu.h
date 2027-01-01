@@ -3,10 +3,6 @@
 // presets, font style, colours and column/row sizing, applied to the current
 // selection. The grid opens it on a right-click; applications can also drop it
 // behind a toolbar button.
-// Version: 1.1.0 - BuildSpreadsheetCellMenuItems (the right-click on a cell: clipboard, clear, insert and
-//                  delete rows and columns, the format entries, spelling), BuildSpreadsheetHeaderMenuItems
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 

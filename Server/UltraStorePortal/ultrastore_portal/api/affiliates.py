@@ -45,9 +45,6 @@ is a text with two places, a percentage a text, a day "YYYY-MM-DD". Errors
 are {"error", "error_description"}; a form that is not right (400,
 `invalid`) names each field as well: {"fields": {name: {code, message}}}.
 While the programme is switched off, every call is a 404.
-
-Version: 0.30.0 - what the UltraAffiliates application asks
-Version: 0.13.0
 """
 
 from __future__ import annotations

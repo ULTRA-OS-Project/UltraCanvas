@@ -5,8 +5,6 @@
 // middle), and - where a GeoClue answers on the system bus (Linux) - one
 // position asked of the platform backend. Without a location service that
 // part is skipped, not failed: CI machines have none.
-// Version: 0.2.0 - markers: where they are hit, across the date line too, and clicked
-// Version: 0.1.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasGeolocation.h"

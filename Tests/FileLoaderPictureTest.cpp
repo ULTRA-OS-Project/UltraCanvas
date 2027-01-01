@@ -18,9 +18,6 @@
 //
 // Headless. The drawing and 3D readers come from the format plugins
 // (UltraCanvasAllFormats); without them only SVG and STL are checked.
-// Version: 1.1.0 - LoadPictureAs
-// Version: 1.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"

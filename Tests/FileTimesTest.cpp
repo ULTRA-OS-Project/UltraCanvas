@@ -6,8 +6,6 @@
 // over to the copy, to the nanosecond. Built against the platform backend
 // where the build has one, otherwise against the core fallback. Works in a
 // private temporary folder. Exits non-zero on any failure.
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileTimes.h"

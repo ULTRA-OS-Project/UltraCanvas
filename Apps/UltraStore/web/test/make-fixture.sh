@@ -12,7 +12,6 @@
 #
 # Run it again whenever the fixture should change (a new key each time);
 # commit the result. Needs python3 with Pillow for the screenshots.
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 set -euo pipefail
 build=${1:?usage: make-fixture.sh <build dir>}

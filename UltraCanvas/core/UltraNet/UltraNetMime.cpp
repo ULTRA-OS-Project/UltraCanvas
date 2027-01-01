@@ -4,14 +4,6 @@
 // building. Pure C++ / STL — no libcurl or platform dependency; other
 // charsets than UTF-8 and Latin-1 go through iconv where the build has it
 // (ULTRANET_HAS_ICONV).
-// Version: 0.5.1 - UltraNet_MimeBuildMailMessage returns a message's rawMessage unchanged
-// Version: 0.5.0 - UltraNet_ConvertToUtf8 (the body charset conversion, public)
-// Version: 0.4.0 - UltraNet_ImapUtf7Encode (a typed mailbox name for the wire)
-// Version: 0.3.1 - MimeBuild takes a Message-ID passed among the extra headers
-// Version: 0.3.0 - HTML messages with a text alternative and cid: pictures
-//                  (multipart/alternative + related)
-// Version: 0.2.0 - every iconv charset (ISO-2022-JP, Shift_JIS, EUC-*, GB*,
-//                  KOI8-R, windows-125x, ...), and raw ISO-2022-JP header text.
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraNet/UltraNetMime.h"
 #include "UltraNet/UltraNetPlugins.h"   // UltraNetMailMessage

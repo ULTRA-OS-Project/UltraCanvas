@@ -2,8 +2,6 @@
 // The shared half of UltraCanvasTrayIcon: the menu's callbacks, taking the
 // backend's events to the UI thread, and the fallback for a platform with no
 // backend. See include/UltraCanvasTrayIcon.h.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTrayIcon.h"

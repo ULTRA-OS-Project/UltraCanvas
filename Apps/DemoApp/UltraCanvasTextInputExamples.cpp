@@ -1,17 +1,5 @@
 // Apps/DemoApp/UltraCanvasTextInputExamples.cpp
 // Implementation of all component example creators
-// Version: 1.6.0 - the page in a dark look: the search box and the text areas' frames take the
-//                  theme's field colours, the search button its accent; the strength meters as
-//                  high as their text
-// Version: 1.5.0 - a field with its own action button, built as UltraFiler's
-//                  Filter / Search box (framed row, borderless field, button)
-// Version: 1.4.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                  example in a wrapping row, inputs as wide as their card,
-//                  every text and checkbox sized to fit
-// Version: 1.3.0 - In-field buttons: the clear cross, and the same button as "Reset";
-//                 the text areas get a frame, and no title is cut off
-// Version: 1.2.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

@@ -2,7 +2,6 @@
 // Demonstration of UltraCanvasSidebarNavigation: sections of items with
 // icons and badges beside a page that follows the selection, the compact
 // icons-only mode, and the keyboard.
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

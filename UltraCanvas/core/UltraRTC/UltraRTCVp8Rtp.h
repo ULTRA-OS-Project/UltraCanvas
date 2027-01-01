@@ -1,8 +1,6 @@
 // core/UltraRTC/UltraRTCVp8Rtp.h
 // UltraRTC - VP8 over RTP (RFC 7741) as libdatachannel media handlers
 // (internal; libdatachannel ships packetizers for H.264, H.265 and AV1 only)
-// Version: 0.1.0
-// Last Modified: 2026-10-21
 // Author: UltraCanvas Framework
 #pragma once
 

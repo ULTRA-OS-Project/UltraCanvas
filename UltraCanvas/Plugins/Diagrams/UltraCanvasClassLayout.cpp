@@ -1,7 +1,5 @@
 // Plugins/Diagrams/UltraCanvasClassLayout.cpp
 // Automatic layout for class diagrams
-// Version: 1.0.0
-// Last Modified: 2026-08-02
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasClassLayout.h"

@@ -1,7 +1,5 @@
 // UltraCanvasDirtyRectManager.cpp
 // Implementation of dirty rectangle collection and optimization system
-// Version: 3.0.0
-// Last Modified: 2026-04-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDirtyRectManager.h"

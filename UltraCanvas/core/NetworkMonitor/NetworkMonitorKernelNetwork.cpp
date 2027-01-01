@@ -4,8 +4,6 @@
 // the whole length checked first. Ports are in network order in the
 // payload (the manifest's win:Port), integers in the host's.
 //
-// Version: 0.9.0
-// Last Modified: 2026-11-11
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NetworkMonitor/NetworkMonitorKernelNetwork.h"
 #include "NetworkMonitor/NetworkMonitorAddress.h"

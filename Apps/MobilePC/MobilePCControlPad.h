@@ -4,8 +4,6 @@
 // of two fingers is a right click), left and right buttons, the keyboard
 // button (the phone's keyboard types into the window in front on the TV), the
 // Apps button and a line saying where the desktop is.
-// Version: 0.1.1 - its colours follow the phone's dark mode while it runs (ApplyLook)
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

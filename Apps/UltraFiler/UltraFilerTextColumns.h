@@ -8,8 +8,6 @@
 //
 // Header-only and without a framework dependency, so
 // Tests/FilerConnectionLogTest.cpp checks it on any build.
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 

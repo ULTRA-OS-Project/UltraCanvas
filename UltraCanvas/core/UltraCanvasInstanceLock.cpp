@@ -2,8 +2,6 @@
 // Platform-independent half of the single-instance lock: the InstanceLock
 // class and the fallback for platforms with no backend. Every operating
 // system call lives in OS/<Platform>/.
-// Version: 1.0.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasInstanceLock.h"

@@ -1,10 +1,6 @@
 """The pages a buyer sees around a payment: the hand-off to the provider,
 where the provider sends them back, the order with its licence and
 downloads; and buying from an app's web page.
-
-Version: 0.23.0 - whichever provider the store sells through (send_on, billing/providers/)
-Version: 0.22.0 - an order of the store's cloud storage: nothing to install (_then)
-Version: 0.1.0
 """
 
 from __future__ import annotations

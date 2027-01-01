@@ -1,8 +1,5 @@
 // core/UltraRTC/UltraRTCVideoCodec.cpp
 // UltraRTC - the VP8 codec for call video, on FFmpeg
-// Version: 0.1.1 - Vp8Encoder::Close
-// Version: 0.1.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraRTCVideoCodec.h"

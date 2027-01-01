@@ -1,9 +1,6 @@
 """UltraVerify's addresses: its pages, its JSON service, and its part of the
 operator's pages. Where they are is said in urls.py (<root>/verify/) and in
 urls_verify.py (a host of its own).
-
-Version: 0.2.0 - a person's proofs, the code to show, the calls of the application
-Version: 0.1.0
 """
 
 from django.urls import path

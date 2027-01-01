@@ -1,8 +1,5 @@
 // Plugins/Charts/UltraCanvasContourSurface3D.cpp
 // Software-rendered 3D contour surface.
-// Version: 1.1.0
-// Last Modified: 2026-08-20
-// V1.1.0: legend: migrated to the shared ChartLegend ColorBar mode.
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasContourSurface3D.h"
 #include "Plugins/Charts/UltraCanvasChartNumber.h"

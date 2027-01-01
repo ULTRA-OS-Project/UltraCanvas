@@ -25,14 +25,6 @@
 //   UltraCanvas::ApplyHostAppearanceOverride(host, "dark,font=Noto Sans 14");   // host.dark, host.uiFont Noto Sans 14
 //   const std::string line = UltraCanvas::HostAppearanceReport(host);           // for a start-up report
 //
-// Version: 1.3.0 - the scrollbar's width, when it shows, and the corners (ScrollbarWidth, ScrollbarShow,
-//                  CornerStyle); overlayScrollbars, what the desktop does; "scrollbar=", "scrollbarshow=", "corners="
-// Version: 1.2.0 - firmLightText: light text drawn firmer on a dark ground, "lighttext=firm|plain"
-// Version: 1.1.0 - the Linux readers (HostAppearanceLinux): the XSETTINGS decoder, the
-//                  theme-name, colour-scheme, kdeglobals and GNOME accent rules, and the
-//                  composer with the sources' precedence; T2 of the proposal
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 

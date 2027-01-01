@@ -20,11 +20,6 @@ The signing key is an Ed25519 seed (ULTRASTORE_PORTAL_SIGNING_SEED, or one
 made on the first publish and kept in the database); its public half is
 what a store compiles in (Apps/UltraStore/keys/) or learns from
 trusted_keys.
-
-Version: 0.3.1 - a release's "published": the moment, beside its day
-Version: 0.3.0 - promote_url
-Version: 0.2.0 - the pictures as WebP, with icon_variants and screenshot_variants (pictures.py)
-Version: 0.1.0
 """
 
 from __future__ import annotations

@@ -19,12 +19,6 @@
 //
 // UIAutomationCore.dll is loaded at run time, so there is no import library
 // to link and nothing changes for a process no client ever asks.
-// Version: 1.3.0 - parts as fragments; the Grid and Table patterns, GridItem and TableItem for cells;
-//                  the focused part has the focus
-// Version: 1.2.1 - a text field with its own IAccessibleText is not sent a second TextChanged on ValueChanged
-// Version: 1.2.0 - the roles TableRow, TableCell (data items) and Canvas (a pane)
-// Version: 1.1.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWindowsAccessibility.h"

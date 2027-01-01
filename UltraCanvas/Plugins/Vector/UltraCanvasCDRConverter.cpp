@@ -21,9 +21,6 @@
 // Y-up system; the document tree is flattened with transforms baked into
 // the points (same walk as the XAR and EPS writers, sharing PathOps).
 // Objects are written topmost-first because libcdr draws them in reverse.
-// Version: 1.1.0 - a non-zero shape is written by the subpaths that bound its fill (CorelDRAW fills even-odd)
-// Version: 1.0.0
-// Last Modified: 2026-08-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCDRConverter.h"

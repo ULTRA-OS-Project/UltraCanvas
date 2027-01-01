@@ -14,8 +14,6 @@ makes the check here, for a telephone without the application.
 
 What it cannot do is stop somebody from handing a friend their telephone. The
 name on it is there to be asked for.
-
-Version: 0.2.0
 """
 
 from __future__ import annotations

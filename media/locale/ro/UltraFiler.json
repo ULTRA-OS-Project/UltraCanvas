@@ -431,6 +431,7 @@
   "No match for \"{0}\".": "Nicio potrivire pentru „{0}”.",
   "no name given": "nu a fost indicat niciun nume",
   "No preview of {0}": "Nu există previzualizare pentru {0}",
+  "No preview of {0} - it is not on this device; open it to download it": "Nicio previzualizare pentru {0} - nu se află pe acest dispozitiv; deschideți-l pentru a-l descărca",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Nicio previzualizare pentru {0} - este prea mare pentru a fi preluat doar pentru vizualizare; copiați-l pe acest computer pentru a-l deschide",
   "No preview of {0}: {1}": "Nu există previzualizare pentru {0}: {1}",
   "No program could be found that locks a file on {0}. To find the programs that do, look as administrator - Windows asks for your permission first.": "Nu s-a găsit niciun program care să blocheze un fișier de pe {0}. Pentru a găsi programele care o fac, folosiți Căutare ca administrator - Windows vă cere mai întâi permisiunea.",

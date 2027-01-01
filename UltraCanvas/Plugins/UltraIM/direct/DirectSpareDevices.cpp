@@ -26,8 +26,6 @@
 //            sessions and its chats: to everybody else it is the device it
 //            was, and now the main one.
 //
-// Version: 0.1.0
-// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"

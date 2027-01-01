@@ -20,8 +20,6 @@ New affiliates are met in a video call first. Those there before are asked to
 be, within VERIFY_PUBLISHER_MONTHS (6) from the day UltraVerify was first on, as
 the publishers are (store/verification.py). **Nothing of theirs stops for it**:
 their links count and they are paid; the operator's list says who is overdue.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

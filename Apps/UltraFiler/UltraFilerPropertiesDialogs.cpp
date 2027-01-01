@@ -6,14 +6,6 @@
 // matrix (special bits like setuid are preserved), reduced to a single
 // "Read-only" switch on Windows, where only the write bits map onto the
 // filesystem attribute.
-// Version: 1.2.0 - both windows are in the user's language throughout - titles, labels, sizes and
-//                  dates; the label column and the check boxes are as wide as their words
-// Version: 1.1.1 - the buttons name every state's colour: a disabled one is not a light grey block in dark
-// Version: 1.1.0 - the colours are the theme's (UltraFilerLook.h)
-// Version: 1.0.3 - the texts the wrapping tool 1.1.0 finds (the page kit's buttons, dropdown items, dialog buttons, tree nodes) go through Tr
-// Version: 1.0.2 - the interface strings go through Tr (UltraLocalisation)
-// Version: 1.0.1 - Read-only works on a name outside the Windows code page
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraFilerPropertiesDialogs.h"

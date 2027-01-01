@@ -25,7 +25,6 @@
 // whenever libpq is found. A build without it still compiles, and OpenServer()
 // then reports that the driver is missing rather than falling back to a local
 // file.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

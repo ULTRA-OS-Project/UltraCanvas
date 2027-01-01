@@ -2,7 +2,6 @@
 // Entry point for UltraNetApiStatus — walks the public UltraNet surface and
 // prints, per function, whether it is WORKING here, merely IMPLEMENTED, or
 // NOT IMPLEMENTED.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ApiStatus.h"

@@ -4,8 +4,6 @@
 // module never resolves registry symbols itself. Compiled only into the
 // ultracanvas-chart-parallel-coordinate MODULE target, never into the core.
 //
-// Version: 1.0.0
-// Last Modified: 2026-08-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasElementPlugins.h"

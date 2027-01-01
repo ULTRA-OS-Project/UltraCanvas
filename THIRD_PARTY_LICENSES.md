@@ -332,7 +332,7 @@ the adapter option is enabled; no sources are modified.
 
 The UltraAI local runtime (`UltraAI/runtime/`, `ULTRAAI_LOCAL_RUNTIME`)
 also uses llama.cpp, in another way: it downloads the project's own
-prebuilt `llama-server` release archive (build b11669, pinned by SHA-256 in
+prebuilt `llama-server` release archive (build b13171, pinned by SHA-256 in
 `UltraAI/runtime/src/LocalRuntimeBuiltinData.cpp`) onto the user's machine
 when a model is first asked for, unpacks it with its `LICENSE` file beside
 the executable, and runs it as a child process. Nothing of it is linked or
@@ -1042,6 +1042,10 @@ here so the boundary is on the record.
   a hosted service used under the user's own account and terms, or under
   the operator's account when a hosted relay fronts it. No ElevenLabs code
   or SDK is linked; the adapter speaks the HTTP API only.
+- **Alibaba Cloud Model Studio (DashScope) API** (`ULTRAAI_ADAPTER_QWENCLOUD`) —
+  https://www.alibabacloud.com/product/modelstudio, a hosted service used
+  under the user's own account and terms. No DashScope code or SDK is linked;
+  the adapter speaks the HTTP API only.
 - **Ollama, vLLM, llama.cpp server, LM Studio** (`ULTRAAI_ADAPTER_QWEN`) —
   local OpenAI-compatible servers the user installs and runs. The adapter
   speaks the HTTP API only.

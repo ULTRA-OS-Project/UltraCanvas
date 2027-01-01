@@ -3,8 +3,6 @@
 // the header. The classes follow libvips' own foreign-load / foreign-save
 // shape (as VipsQOILoader.cpp and VipsGifPlugin.cpp do): an abstract base
 // holding the VipsSource / VipsTarget, and a subclass per way in or out.
-// Version: 1.0.0
-// Last Modified: 2026-11-02
 // Author: UltraCanvas Framework
 
 #include "VipsJxlPlugin.h"

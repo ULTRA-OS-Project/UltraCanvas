@@ -4,8 +4,6 @@
 // "0100007F" is the bytes 7F 00 00 01 read back from a little-endian word,
 // i.e. 127.0.0.1 - not 1.0.0.127.
 //
-// Version: 0.2.0
-// Last Modified: 2026-09-19
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NetworkMonitor/NetworkMonitorProcfs.h"
 #include "NetworkMonitor/NetworkMonitorAddress.h"

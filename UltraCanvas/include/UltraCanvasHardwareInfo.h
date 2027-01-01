@@ -2,22 +2,6 @@
 // Read-only hardware inventory and sensor readings: CPU (caches, temperature),
 // GPU, NPU, memory, storage (temperature, connector), network (Ethernet/Wi-Fi),
 // USB controllers and attached devices, Bluetooth adapters and connections.
-// Version: 0.8.0 - the report is in the interface's language (UltraLocalisation), its rows have an id that
-//                  is the same in every one; HardwareSnapshot::warnings says which value is missing
-//                  (HardwareWarning, HardwareNote) beside the technical reason
-// Version: 0.7.0 - MemoryInfo::installedBytes: the memory in the machine, of which the system can use
-//                  totalBytes; ListProcessMemory, GroupProcessMemory: the memory each program holds
-// Version: 0.6.0 - ComputerForm, GetComputerForm: a laptop, a tablet, an all-in-one or a desktop
-// Version: 0.5.0 - SystemInfo::productFamily; GetComputerModelName: the model as its owner knows it
-//                  ("ThinkPad X1 Carbon Gen 9", not "20XW004AGE")
-// Version: 0.4.0 - ListNetworkTraffic, TotalNetworkTraffic: what went over the network, each byte
-//                  once (a VPN's bytes are its network card's too)
-// Version: 0.3.0 - MemoryInfo::usage: what the memory is used for (applications, the system, the
-//                  file cache, nothing), read again by RefreshSensors; DivideMemory
-// Version: 0.2.0 - CPUInfo::utilizationPercent: the share of time the processors were busy between
-//                  two readings (a snapshot and its RefreshSensors), from the platform's CPU time counters
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASHARDWAREINFO_H

@@ -20,8 +20,6 @@
 //     int under = outline.HeadingAt(outline.headings[1].blockIndex);   // 1
 //     (void)parent; (void)under;
 //
-// Version: 1.0.0 - headings, tables, pictures, charts, comments, bookmarks, notes and tracked changes
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #pragma once
 

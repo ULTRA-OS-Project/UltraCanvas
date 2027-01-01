@@ -17,17 +17,20 @@
 //    content type; Pictures/ + a manifest entry);
 //  - a picture Excel anchors to one cell with a size (oneCellAnchor) and one
 //    LibreOffice anchors in a cell (a draw:frame inside table:table-cell)
-//    are read where they stand.
+//    are read where they stand;
+//  - an SVG picture in .xlsx: a PNG copy as large as it is shown, which the
+//    blip names for a program that draws no SVG, the SVG in the blip's
+//    extension (asvg:svgBlip); read back as the SVG, or as the copy where
+//    the SVG's part is missing.
 // The grid is drawn on an off-screen raster (RasterPageTarget): no window,
 // no display. The pictures are made here: plain PNGs of one colour.
 //
 // Usage: SpreadsheetPictureTest
 // Exit code is the number of failed checks.
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "IODeviceManager/UltraCanvasIODevicePrinterRasterTarget.h"
+#include "UltraCanvasImage.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasSpreadsheet.h"
@@ -559,6 +562,86 @@ int main() {
                       "in C2, half a centimetre into it, 60 x 30 " + Box(at) + " (C2 at " + Box(c2) + ")");
             }
         }
+    }
+
+    // 13. An SVG in .xlsx: the blip names a PNG copy, which Excel before
+    //     2016 and other programs draw; its extension names the SVG.
+    {
+        const std::string svgText =
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"40\">"
+            "<rect width=\"80\" height=\"40\" fill=\"#00C000\"/></svg>";
+        const std::vector<uint8_t> svg(svgText.begin(), svgText.end());
+        auto svgBook = std::make_shared<UltraCanvasSpreadsheet>("svg", 0, 0, 1000, 700);
+        SpreadsheetPicture drawing = MakeSpreadsheetPicture(svg);
+        Check(drawing.mimeType == "image/svg+xml", "an SVG's type read from its bytes (" + drawing.mimeType + ")");
+        PlaceSpreadsheetPicture(*svgBook->GetSheet(0), drawing, 1, 1);
+        const Rect2Di shown = SpreadsheetChartBox(*svgBook->GetSheet(0), drawing.anchor);
+        svgBook->InsertPicture(drawing);
+        const std::string svgXlsx = PathToUtf8(dir / "svg.xlsx");
+        Check(svgBook->SaveToFile(svgXlsx), "a sheet with an SVG saved as .xlsx " + svgBook->GetLastError());
+        UCZipPackageReader package;
+        std::string sheetDrawing, rels, types, svgPart, pngPart;
+        Check(package.Open(svgXlsx) && package.ReadEntry("xl/drawings/drawing1.xml", sheetDrawing) &&
+                  package.ReadEntry("xl/drawings/_rels/drawing1.xml.rels", rels) &&
+                  package.ReadEntry("[Content_Types].xml", types),
+              "its drawing and relationships");
+        Check(sheetDrawing.find("<a:blip r:embed=\"rId2\"><a:extLst><a:ext uri=\"{96DAC541-7B7A-43D3-8B79-37D633B846F1}\">"
+                                "<asvg:svgBlip xmlns:asvg=\"http://schemas.microsoft.com/office/drawing/2016/SVG/main\" "
+                                "r:embed=\"rId1\"/></a:ext></a:extLst></a:blip>") != std::string::npos,
+              "the blip names the PNG copy (rId2), its extension the SVG (rId1)");
+        Check(rels.find("Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" "
+                        "Target=\"../media/image1.svg\"") != std::string::npos &&
+                  rels.find("Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" "
+                            "Target=\"../media/image2.png\"") != std::string::npos,
+              "rId1 is xl/media/image1.svg, rId2 xl/media/image2.png");
+        Check(package.ReadEntry("xl/media/image1.svg", svgPart) && svgPart == svgText, "the SVG kept as it was");
+        Check(types.find("<Default Extension=\"svg\" ContentType=\"image/svg+xml\"/>") != std::string::npos &&
+                  types.find("<Default Extension=\"png\" ContentType=\"image/png\"/>") != std::string::npos,
+              "both types are declared");
+        Check(package.ReadEntry("xl/media/image2.png", pngPart) && pngPart.compare(0, 8, "\x89PNG\r\n\x1A\n") == 0,
+              "the copy is a PNG (" + std::to_string(pngPart.size()) + " bytes)");
+        // As large as it is shown, two pixels to the screen's one, and green.
+        const std::shared_ptr<UCImage> copy = UCImage::LoadFromMemory(std::vector<uint8_t>(pngPart.begin(), pngPart.end()));
+        Check(copy && copy->IsValid() && copy->GetWidth() == shown.width * 2 && copy->GetHeight() == shown.height * 2,
+              "the copy is " + std::to_string(shown.width * 2) + " x " + std::to_string(shown.height * 2) + " (" +
+                  (copy ? std::to_string(copy->GetWidth()) + " x " + std::to_string(copy->GetHeight()) : std::string("none")) + ")");
+        if (copy && copy->IsValid()) {
+            const auto pixmap = copy->GetPixmap(copy->GetWidth(), copy->GetHeight());
+            const uint32_t middle = pixmap ? pixmap->GetPixel(copy->GetWidth() / 2, copy->GetHeight() / 2) : 0;
+            const int r = (middle >> 16) & 0xFF, g = (middle >> 8) & 0xFF, b = middle & 0xFF;
+            Check(r < 10 && g > 180 && g < 200 && b < 10, "...and green as the SVG (" + std::to_string(r) + ", " +
+                                                             std::to_string(g) + ", " + std::to_string(b) + ")");
+        }
+        package.Close();
+        auto loaded = std::make_shared<UltraCanvasSpreadsheet>("svg-loaded", 0, 0, 1000, 700);
+        const SpreadsheetSheet* sheet = loaded->LoadFromFile(svgXlsx) ? loaded->GetSheet(0) : nullptr;
+        Check(sheet && sheet->GetPictures().size() == 1, "read back: one picture");
+        if (sheet && sheet->GetPictures().size() == 1) {
+            const SpreadsheetPicture& p = sheet->GetPictures()[0];
+            Check(p.mimeType == "image/svg+xml" && p.HasData() && *p.data == svg,
+                  "...the SVG, not its copy (" + p.mimeType + ")");
+            Check(SameAnchor(p.anchor, drawing.anchor), "...where it stood");
+        }
+        // Saved again, still one SVG and one copy.
+        const std::string again = PathToUtf8(dir / "svg-again.xlsx");
+        UCZipPackageReader second;
+        Check(loaded->SaveToFile(again) && second.Open(again) && second.HasEntry("xl/media/image1.svg") &&
+                  second.HasEntry("xl/media/image2.png") && !second.HasEntry("xl/media/image3.png"),
+              "saved again: the SVG and one copy");
+        second.Close();
+        // A program that kept the copy and dropped the SVG's part: the PNG.
+        std::string dropped = rels;
+        const size_t svgRel = dropped.find("<Relationship Id=\"rId1\"");
+        if (svgRel != std::string::npos) dropped.erase(svgRel, dropped.find("/>", svgRel) + 2 - svgRel);
+        const std::string pngOnly = PathToUtf8(dir / "png-only.xlsx");
+        Check(RewriteEntry(svgXlsx, pngOnly, "xl/drawings/_rels/drawing1.xml.rels", dropped),
+              "an .xlsx whose SVG relationship is gone");
+        auto fallback = std::make_shared<UltraCanvasSpreadsheet>("png-only", 0, 0, 1000, 700);
+        const SpreadsheetSheet* kept = fallback->LoadFromFile(pngOnly) ? fallback->GetSheet(0) : nullptr;
+        Check(kept && kept->GetPictures().size() == 1 && kept->GetPictures()[0].mimeType == "image/png" &&
+                  kept->GetPictures()[0].HasData() &&
+                  std::string(kept->GetPictures()[0].data->begin(), kept->GetPictures()[0].data->end()) == pngPart,
+              "...reads its PNG copy");
     }
 
     fs::remove_all(dir, ec);

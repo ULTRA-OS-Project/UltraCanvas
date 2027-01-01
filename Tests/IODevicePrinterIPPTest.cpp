@@ -8,7 +8,6 @@
 // written here from the specification (PWG 5102.4), not from the writer - a
 // round trip through the writer's own idea of the format would pass however
 // wrong that idea was.
-// Version: 1.2.0
 // Author: UltraCanvas Framework
 
 #include "IODeviceManager/UltraCanvasIODevicePrinterIPPProtocol.h"

@@ -12,9 +12,6 @@ nothing new.
 - **What the staff sees** is how much an account keeps and in how many files;
   no name of a file.
 - Every change is in the audit log, with its reason.
-
-Version: 0.2.0 - the mail names the address to write to
-Version: 0.1.0
 """
 
 from __future__ import annotations

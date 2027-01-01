@@ -33,10 +33,6 @@
 // rebuilds them and says what each holds). That msoffcrypto-tool decrypts
 // what EncryptOfficePackage writes was checked when the writer was made; the
 // test cannot run Python, so it checks the format against the reader here.
-// Version: 1.6.0 - mc:AlternateContent in a deck: Choice, else Fallback, never both
-// Version: 1.5.0 - the slide's drawing: inherited places, text sizes, theme colours, RenderPptxSlide
-// Version: 1.4.0
-// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCompoundFile.h"

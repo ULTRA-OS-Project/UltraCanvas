@@ -19,8 +19,6 @@
 // measured (its parent opened through TreeNode::Expand) is reached.
 //
 // Runs headless: no application, so nothing glides.
-// Version: 1.0.0
-// Last Modified: 2026-11-13
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTreeView.h"

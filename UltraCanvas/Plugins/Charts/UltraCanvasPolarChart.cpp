@@ -1,10 +1,6 @@
 // Plugins/Charts/UltraCanvasPolarChart.cpp
 // Comprehensive polar chart element: scatter, line, spline, area and column
 // series plotted on a configurable angle/radius coordinate system
-// Version: 1.1.1 - InvalidateLayout() overrides the layout engine's and calls it; the cache alone is DropLayoutCache()
-// Version: 1.1.0
-// Last Modified: 2026-10-08
-// V1.1.0: legend: migrated to the shared ChartLegend component
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasPolarChart.h"
 #include "Plugins/Charts/UltraCanvasChartNumber.h"

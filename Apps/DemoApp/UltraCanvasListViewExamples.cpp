@@ -12,12 +12,6 @@
 // list view paints only the rows on screen, so "Add 1,000 domains" costs
 // nothing to scroll.
 //
-// Version: 1.2.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                 list, the lists as wide as their cards, every text sized to
-//                 fit, the status lines grow with their messages
-// Version: 1.1.0 - the domain dashboard, until now a page of its own
-//                 (UltraCanvasListViewDashboardExamples.cpp), is section 5
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

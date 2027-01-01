@@ -1,6 +1,4 @@
 // Apps/EmailCleaner/ui/EmailCleanerAccountsDialog.cpp
-// Version: 0.2.0 - the server name is trimmed of spaces before it is checked
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerAccountsDialog.h"
 

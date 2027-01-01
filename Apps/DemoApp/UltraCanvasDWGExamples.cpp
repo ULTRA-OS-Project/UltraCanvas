@@ -6,11 +6,6 @@
 // reader and shown in an UltraCanvasVectorElement; a click opens the drawing
 // in the demo's media viewer window. The status line reports what the reader
 // found and any entity types it skipped.
-// Version: 1.2.0 - the shared page look (UltraCanvasDemoPageKit): the tiles in a card
-//                  that wraps, tile captions and the status line sized to their text,
-//                  the info and how-it-works panels as cards
-// Version: 1.1.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

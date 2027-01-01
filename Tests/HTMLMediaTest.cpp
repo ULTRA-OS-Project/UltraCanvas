@@ -10,8 +10,6 @@
 // leaving the page lets go; and an http video on an https page is refused.
 //
 // Headless: built on an offscreen render context, laid out by CSSLayout.
-// Version: 0.1.0
-// Last Modified: 2026-10-22
 // Author: UltraCanvas Framework
 
 #include "HTMLReader/HTMLElementBuilder.h"

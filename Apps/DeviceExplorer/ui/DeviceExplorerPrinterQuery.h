@@ -5,7 +5,6 @@
 // whose implementation pulls in the whole print stack (renderers, rasteriser,
 // transports): the model test links nothing but the IODeviceManager core, and
 // this is the one place DeviceExplorer needs more.
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -19,8 +19,6 @@
 // verbatim strings (@".."); C# 11 raw strings (""".."""); preprocessor
 // lines that keep their strings and comments; and the whole-text Tokenize, which
 // must give the same tokens.
-// Version: 1.1.0
-// Last Modified: 2026-11-11
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSyntaxTokenizer.h"

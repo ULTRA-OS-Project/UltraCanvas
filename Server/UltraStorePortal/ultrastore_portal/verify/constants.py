@@ -1,8 +1,5 @@
 """What UltraVerify knows about each kind of organisation, and how long
 things last (Docs/Research/UltraVerifyDesignProposal.md, 5.3 and 5.7).
-
-Version: 0.2.0 - people: the ages a service may ask for, pictures, phone numbers, codes to show, what a scope says
-Version: 0.1.0
 """
 
 from __future__ import annotations

@@ -21,19 +21,6 @@
 // by a recovery (StartRecovery), or links it (StartDeviceLink) - with the ID
 // and the chats it has.
 //
-// Version: 0.4.1 - LoginToRelay: an ID that was deleted (OnIdDeleted); the terms the owner accepted (NoteTerms)
-// Version: 0.4.0 - a device that holds the ID and is not on its list says so (mainElsewhere_), and only when the
-//                  relay has another list; the ID's list taken in the place of one begun here is no news
-// Version: 0.3.3 - what waited for a device that is out goes to those that came (KeepOwnDevices)
-// Version: 0.3.2 - ReadOwnDevicesThen: the list read again for a device that is new here, and whoever waits told
-// Version: 0.3.1 - a sign-in that is let in ends the device's being logged out
-// Version: 0.3.0 - a linked device writes nothing into the list, and is told when it is no longer on it; a
-//                  change to the list is told (NoteOwnDevicesChanged)
-// Version: 0.2.0 - this device signs in with its own key (LoginToRelay); one the ID's list does not name is
-//                  written there first where it may be (EnrollDevice): a list's first entry, or a new main
-//                  device after a recovery (AdoptRecoveredDevices)
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -293,6 +280,7 @@ void DirectProvider::KeepOwnDevices(const DeviceListState& state, const std::vec
         // keeps no spare key any more as far as this device is concerned.
         PassOnOutbox(DeviceAddress(identity_.userId, device.id), state.seq);
         ForgetDevice(DeviceAddress(identity_.userId, device.id));
+        ForgetHistoryGrant(device.id);
         for (const char* mark : {"spare_device", "spare_pending"}) {
             if (start_.Get(mark) == device.id) start_.Set(mark, std::string());
         }

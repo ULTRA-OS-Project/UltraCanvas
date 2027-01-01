@@ -3,10 +3,6 @@
 // legacy financial, heatmap and Mekko charts next to their engine ports, fed
 // the same data, with the options that matter for the comparison applied to
 // both sides at once.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): checkboxes and
-//                  buttons as wide as their text, the old width as a minimum
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasEngineComparison.h"

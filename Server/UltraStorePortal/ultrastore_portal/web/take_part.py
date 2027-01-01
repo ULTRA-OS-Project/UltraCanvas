@@ -17,8 +17,6 @@ kept apart because they are two offers:
     {% advertise_strip "market" "home" %}        "Be seen in Home and kitchen"
     {% take_part "market" %}                     both panels
     {% direct_card ad %}                         a direct ad's own card (promote/models.py DirectAd)
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

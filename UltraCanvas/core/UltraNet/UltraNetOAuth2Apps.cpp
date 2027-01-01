@@ -3,8 +3,6 @@
 // built-in, then the alias chain - and the sign-in service through the same
 // tiers. Pure bookkeeping over a few maps behind one mutex; no networking, no
 // crypto. See the header for the contract.
-// Version: 0.2.0 - the sign-in service is a setting of the registry
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraNet/UltraNetOAuth2Apps.h"
 

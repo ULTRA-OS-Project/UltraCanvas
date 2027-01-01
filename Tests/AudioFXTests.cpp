@@ -7,11 +7,6 @@
 //
 // Self-contained: no test framework, no UI stack, links only AudioFX.
 //
-// Version: 1.3.0 - the gate and the time stretch
-// Version: 1.2.0 - loudness and noise reduction
-// Version: 1.1.0 - the limiter, the equalisers, the high shelf
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #include "AudioFX/AudioFX.h"
 

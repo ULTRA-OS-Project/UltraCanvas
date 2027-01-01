@@ -20,7 +20,6 @@
 //
 // FetchAsset may run on several worker threads at once; Refresh and
 // LoadCached belong to one thread (the UI's) and run while no FetchAsset is.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

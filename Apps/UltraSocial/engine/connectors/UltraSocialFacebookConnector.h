@@ -7,7 +7,6 @@
 // which is exactly why this network is Tier 3). Text goes to
 // /{page-id}/feed, a single photo with caption to /{page-id}/photos
 // (multipart `source`, so no public URL is needed). Phase 3.
-// Version: 0.1.0 (Phase 3)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -9,8 +9,6 @@
 // untitled document from it, so saving asks for a name and the template is
 // never written over (Docs/Research/UltraOfficeDesignProposal.md, §6).
 //
-// Version: 0.1.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

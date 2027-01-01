@@ -7,8 +7,6 @@ number, and its last two digits, by which the person knows it again.
 Every text costs money and can be made to cost a lot of it, so few go to one
 number in a day, few to one account in thirty days, and all of a day together
 have an end (the settings the affiliate programme had them in).
-
-Version: 0.2.0
 """
 
 from __future__ import annotations

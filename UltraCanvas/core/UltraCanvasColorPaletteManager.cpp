@@ -1,13 +1,6 @@
 // core/UltraCanvasColorPaletteManager.cpp
 // The palette rows under a colour picker, the palette manager (the gallery),
 // the palette-entry editor and the palette creator.
-// Version: 1.2.1 - the cards end before the theme's scrollbar, whatever its width
-// Version: 1.2.0 - Make/Register descriptor: "color-palette-manager" in the element registry, bundled or as a runtime module
-// Version: 1.1.0 - popups with a title bar to drag them by; the palette
-//                  creator and the user's own palettes; the hovered swatch
-//                  floods the rows; fuller presets
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasColorPaletteManager.h"

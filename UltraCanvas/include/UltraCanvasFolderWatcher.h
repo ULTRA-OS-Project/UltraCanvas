@@ -43,11 +43,6 @@
 // and refuses new ones there until it ends. Each released watch reports
 // itself failed, as if its volume had gone, so its owner falls back to
 // polling the same path and hears when it is gone.
-// Version: 1.2.0 - UltraCanvasFolderWatchHold: the process's watches let go of a
-//                  folder about to be deleted, renamed or moved
-// Version: 1.1.0 - macOS backend (FSEvents); a change right after Watch() is never missed
-// Version: 1.0.0
-// Last Modified: 2026-11-04
 // Author: UltraCanvas Framework
 #pragma once
 

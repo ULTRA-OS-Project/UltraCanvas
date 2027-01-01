@@ -1,7 +1,5 @@
 // ChatCube/core/ChatCubeProviderManager.cpp
 // Implementation of the ChatCube provider manager singleton.
-// Version: 1.0.0
-// Last Modified: 2026-04-13
 // Author: UltraCanvas Framework
 
 #include "ChatCubeProviderManager.h"

@@ -16,11 +16,6 @@
 //
 // New examples appear automatically when a .tex file is dropped into the
 // media/LaTex folder.
-// Version: 3.2.0 - the shared page look (UltraCanvasDemoPageKit): the page
-//                  fills the area, the tabs in a card, every header label as
-//                  tall as its wrapped text
-// Version: 3.1.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

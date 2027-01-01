@@ -8,8 +8,6 @@
 #                       sizes - so the CLI and the test suite link it on its own.
 #   UltraCleaner        the GUI application on top of it.
 #
-# Version: 0.1.1 - the engine links UltraLocalisation (sizes in the person's formats)
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 set(ULTRACLEANER_ENGINE_SOURCES

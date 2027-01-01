@@ -18,9 +18,6 @@
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
-// Version: 1.1.0 - the text told with the caret; Markdown read as shown; misspelled runs
-// Version: 1.0.0
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

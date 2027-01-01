@@ -7,8 +7,6 @@ somebody shows has "Dana B." on it (show.py), and the mark beside a name needs
 the surname in it (people.py). Both are sealed, with the birthday; the kind of
 document, its country and the day it ends stay readable. The document's
 number is not asked for: there is no field for it anywhere.
-
-Version: 0.2.0
 """
 
 from __future__ import annotations

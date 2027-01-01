@@ -3,8 +3,6 @@ https://verify.ultraos.eu): its pages at the root, its JSON service under
 /v1/, the sign-in through the account, and nothing of the store. A request to
 that host is answered from here (identity/hosts.py, AccountHostMiddleware).
 Without a host of its own the same pages are under <root>/verify/ (urls.py).
-
-Version: 0.1.0
 """
 
 from django.urls import include, path

@@ -20,12 +20,6 @@
 //
 // Rows hidden with SetVisible(false) leave the grid entirely (display:none),
 // so a form can show a different set of rows without leaving gaps.
-// Version: 1.3.0 - HoldFormCaptionColumn: the caption column as wide as every caption, hidden
-//                 rows' too, so controls stay put as rows come and go
-// Version: 1.2.0 - the grid asks for its horizontal stretch (the engine no
-//                 longer stretches by default)
-// Version: 1.1.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #pragma once
 

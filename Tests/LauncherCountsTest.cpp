@@ -16,7 +16,6 @@
 // connection leaves the bus; Stop joins (no callback after it), is safe
 // twice, and the listener starts again; a listener destroyed while it runs
 // stops.
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #include "UltraCanvasDesktopShell.h"
 #include "UltraCanvasLinuxLauncherEntry.h"

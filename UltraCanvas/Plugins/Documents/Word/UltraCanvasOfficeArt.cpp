@@ -1,9 +1,5 @@
 // Plugins/Documents/Word/UltraCanvasOfficeArt.cpp
 // OfficeArt records shared by the .doc and .ppt readers (UltraCanvasOfficeArt.h).
-// Version: 1.1.0 - a freeform's formulas (pGuides) worked out; an unstated geometry space;
-//                  LibreOffice's arcs
-// Version: 1.0.0 - moved here from the .doc reader, for the .ppt reader
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasOfficeArt.h"

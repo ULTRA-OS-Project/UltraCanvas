@@ -42,8 +42,6 @@
 // they do no I/O, so they are tested without a relay, and with somebody in
 // the middle.
 //
-// Version: 0.1.0
-// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 #pragma once
 

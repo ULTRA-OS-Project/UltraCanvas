@@ -1,7 +1,5 @@
 // Plugins/Charts/UltraCanvasHexbinChart.cpp
 // Hexagonal heatmap / hexbin chart.
-// Version: 1.0.0
-// Last Modified: 2026-06-18
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasHexbinChart.h"
 #include "Plugins/Charts/UltraCanvasChartNumber.h"

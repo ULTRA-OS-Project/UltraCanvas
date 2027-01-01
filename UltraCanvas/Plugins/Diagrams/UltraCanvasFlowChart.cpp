@@ -1,8 +1,5 @@
 // Plugins/Diagrams/UltraCanvasFlowChart.cpp
 // Interactive Flow Chart diagram component implementation
-// Version: 2.4.0 - selection, hover and viewport in the theme's accent where the style keeps the stock blue
-// Version: 2.3.0
-// Last Modified: 2026-07-30
 //
 // Changelog:
 //   2.3.0 - Routing extracted to UltraCanvasDiagramRouter (see

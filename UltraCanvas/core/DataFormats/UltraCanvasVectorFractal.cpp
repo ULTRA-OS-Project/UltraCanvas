@@ -1,7 +1,5 @@
 // core/DataFormats/UltraCanvasVectorFractal.cpp
 // Fractal clouds: see include/DataFormats/UltraCanvasVectorFractal.h.
-// Version: 1.0.0
-// Last Modified: 2026-11-29
 // Author: UltraCanvas Framework
 
 #include "DataFormats/UltraCanvasVectorFractal.h"

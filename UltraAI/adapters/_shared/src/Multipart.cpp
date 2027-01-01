@@ -1,7 +1,5 @@
 // UltraAI/adapters/_shared/src/Multipart.cpp
 // Implementation of BuildMultipartBody (RFC 7578).
-// Version: 0.1.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 
 #include "UltraAIMultipart.h"

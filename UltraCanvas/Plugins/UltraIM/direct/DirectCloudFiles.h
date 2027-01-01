@@ -30,9 +30,6 @@
 // file itself - for as long as its message does, so that a device of the
 // owner's which gets the message with the history (DirectOwnHistory.cpp) can
 // fetch the file too. With the message the key goes.
-// Version: 0.2.0 - the key is kept with the message; WhereIs
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -4,7 +4,6 @@
 // many values were bound (never the values), its rows, whether it ran in a
 // transaction, its time and its outcome - and nothing more once the observer
 // is removed. An observer may run statements itself.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

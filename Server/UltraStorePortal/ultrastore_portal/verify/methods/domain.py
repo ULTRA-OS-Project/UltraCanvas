@@ -9,8 +9,6 @@ only an address of the public internet connected to - the one that was
 checked, so that the name cannot point elsewhere a moment later - no more than
 a few lines read, and after SECONDS it is over: a site that answers a byte at a
 time does not hold a worker of the portal.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

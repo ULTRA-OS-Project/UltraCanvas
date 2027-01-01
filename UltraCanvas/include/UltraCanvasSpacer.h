@@ -1,8 +1,6 @@
 // include/UltraCanvasSpacer.h
 // Invisible widget that takes layout space. Used to replace the old
 // `AddSpacing(n)` / `AddStretch(n)` phantom items with real children.
-// Version: 1.1.1
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 #pragma once
 

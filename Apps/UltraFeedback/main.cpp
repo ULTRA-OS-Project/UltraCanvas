@@ -11,7 +11,6 @@
 // With --kind or --product the form opens at once, filled in that far: what
 // another application's "Report a problem" starts.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ui/FeedbackWindow.h"
 

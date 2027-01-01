@@ -22,10 +22,6 @@ hosters' prices and an amount for one account - and the two programmes (the
 affiliates' admission and sanctions, advertising's prices and stops) are an
 admin's alone. Who is an operator, and in which role, is set in the
 admin site, which is a superuser's.
-
-Version: 0.3.0 - the verifier (verify.decide)
-Version: 0.2.0 - news.post: writing and publishing ULTRA OS News (admin, reviewer)
-Version: 0.1.0
 """
 
 from __future__ import annotations

@@ -23,7 +23,6 @@
 // UltraNet_DnsParseServer: empty means the backend's own configuration. The
 // libresolv and dnsapi backends take IPv4 servers on port 53 and report
 // Unsupported for anything else; c-ares takes any entry.
-// Version: 0.4.0 - per-call servers, timeouts bound the platform backends
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -1,9 +1,4 @@
 // UltraAI/adapters/marian/src/MarianModels.cpp
-// Version: 0.4.0 - Japanese and Chinese; MarianLanguageOf
-// Version: 0.3.0 - 21 more languages
-// Version: 0.2.0 - several addresses, tried in order, a release of UltraCanvas first; waits when a server asks to come back later
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "MarianModels.h"

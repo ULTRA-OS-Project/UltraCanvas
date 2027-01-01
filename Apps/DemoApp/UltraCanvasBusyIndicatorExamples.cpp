@@ -3,11 +3,6 @@
 // Dots, Bar, Pulse, DotRing), each at a small and a large size and in a second
 // colour, DotRing's three fades side by side, a status line as an app would
 // use one, and Start / Stop for all of them.
-// Version: 1.2.0 - the shared page look (UltraCanvasDemoPageKit): the kinds as a
-//                  table of rows in a card, fades / status line / buttons in
-//                  cards, every text sized to fit, buttons as wide as their text
-// Version: 1.1.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

@@ -1,9 +1,5 @@
 // Apps/DemoApp/UltraCanvasDendrogramExamples.cpp
 // Demo — UltraCanvasDendrogram showcase, 6 styles
-// Version: 1.7.0 - the shared page look (UltraCanvasDemoPageKit): the tabs in a
-//                  card filling the page area, control bars that wrap
-// Version: 1.6.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 //
 // Changelog:

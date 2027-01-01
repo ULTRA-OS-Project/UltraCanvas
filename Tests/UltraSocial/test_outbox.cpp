@@ -3,7 +3,6 @@
 // selection, and FlushDueOutbox end-to-end through a real connector
 // against a loopback fake — success, retry with backoff, giving up, and
 // the account-removed path.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "fake_http_server.h"
 #include "test_framework.h"

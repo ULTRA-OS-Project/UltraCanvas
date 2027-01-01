@@ -1,11 +1,5 @@
 // Plugins/UltraIM/direct/DirectCrypto.cpp
 // ChatCube Direct - identity keys, the end-to-end message envelope, signed signalling
-// Version: 0.4.0 - SignalMessage names both devices ("chatcube-signal-v2")
-// Version: 0.3.0 - an envelope names its two devices, sealed in with the rest; a device's login message
-// Version: 0.2.1 - SecurityCode
-// Version: 0.2.0 - envelope version 2
-// Version: 0.1.0
-// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "DirectCrypto.h"

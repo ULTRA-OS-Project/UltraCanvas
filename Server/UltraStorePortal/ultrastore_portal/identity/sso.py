@@ -15,9 +15,6 @@ With one host none of this is used: the account's session is the store's.
 
 UltraVerify's host (hosts.verify_split) does the same as a client of its own,
 "ultraverify", so that its session is no other host's.
-
-Version: 0.5.0 - UltraVerify's host
-Version: 0.4.0
 """
 
 from __future__ import annotations

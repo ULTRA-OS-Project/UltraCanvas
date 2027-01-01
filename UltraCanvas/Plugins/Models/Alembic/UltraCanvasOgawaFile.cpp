@@ -2,8 +2,6 @@
 // The Ogawa container and Alembic's object/property model. Declared in
 // UltraCanvasOgawaFile.h.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 
 #include "Models/Alembic/UltraCanvasOgawaFile.h"

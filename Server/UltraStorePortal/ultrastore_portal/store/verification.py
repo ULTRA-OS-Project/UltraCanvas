@@ -17,8 +17,6 @@ that closes a security hole; what waits is a new app or a new product.
 Whoever only advertises is not asked: each of their ads is looked at.
 
 With UltraVerify off everybody counts as verified and nobody has a mark.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

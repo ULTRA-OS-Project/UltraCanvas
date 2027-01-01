@@ -1,7 +1,5 @@
 // core/UltraCanvasTextEditorHelpers.cpp
 // Helper utilities for text editor components with status bar integration
-// Version: 1.1.0
-// Last Modified: 2026-02-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTextEditorHelpers.h"

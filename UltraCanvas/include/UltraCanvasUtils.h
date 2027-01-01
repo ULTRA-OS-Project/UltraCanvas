@@ -1,17 +1,5 @@
 // include/UltraCanvasUtils.h
 // Utils
-// Version: 1.7.0 - OpenAppSettings: this app's page in a phone's settings, where its permissions are
-// Version: 1.6.0 - RunsInMacAppSandbox (a Mac App Store program); OpenURLMacOS, OpenURL's half there
-// Version: 1.5.0 - OpenURL: never through a shell; OpenURLAndroid, its Android half
-// Version: 1.4.0 - ShellLaunchProcess (a program or shortcut as administrator, with extra
-//                  variables), CanLaunchElevated
-// Version: 1.3.1 - OpenURLiOS: OpenURL's iOS half
-// Version: 1.3.0 - UltraCanvas_LibraryVersion()
-// Version: 1.2.1 - GetWellKnownUserFolders: its paths are UTF-8 (comment)
-// Version: 1.2.0 - RunProcessCaptured takes an onOutput callback: the output as it comes
-// Version: 1.1.1 - NormalizePath: '\' is a separator only on Windows (comment)
-// Version: 1.1.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #pragma once

@@ -9,8 +9,6 @@
 // long list. Every one is a job of two parts on the worker: the work - the
 // call - and the answer, the callback, given Cancelled instead when the job
 // was cancelled before its turn.
-// Version: 0.2.0 - any work in a connection's line (UltraDb_RunAsync); the document calls' own
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDatabaseInternal.h"
 

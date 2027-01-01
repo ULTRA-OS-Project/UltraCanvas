@@ -1,10 +1,6 @@
 // Plugins/UltraIM/direct/DirectHistory.cpp
 // ChatCube Direct - the history from one of the owner's devices to another:
 // how a conversation and a message are written for the way (DirectHistory.h)
-// Version: 0.3.0 - where a large file is stored
-// Version: 0.2.0 - a sender is a person's ID, a file's id what a sender makes: or the message is not taken
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "DirectHistory.h"

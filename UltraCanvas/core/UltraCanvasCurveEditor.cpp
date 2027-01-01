@@ -2,11 +2,6 @@
 // The interactive curve editor element. The curve model it edits lives in
 // core/UltraCanvasToneCurve.cpp.
 // See include/UltraCanvasCurveEditor.h for the API and the interaction rules.
-// Version: 1.1.0 - SetHistograms (UltraCanvasHistogramModel)
-// Version: 1.0.1 - a press of a button other than left or right leaves the
-//                  focus where it is and goes on to the elements around
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCurveEditor.h"

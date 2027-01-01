@@ -1,7 +1,5 @@
 // UltraAI/adapters/comfyui/src/ComfyUIWorkflows.cpp
 // The built-in templates and node-binding helpers.
-// Version: 0.2.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 
 #include "ComfyUIWorkflows.h"

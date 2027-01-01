@@ -1,11 +1,6 @@
 // Apps/DemoApp/UltraCanvasWaveformExamples.cpp
 // Demo page for the amplitude Waveform chart (UltraCanvasWaveformElement),
 // wired to an audio player that ships with a sample track pre-selected.
-// Version: 1.2.0 - the shared page look (UltraCanvasDemoPageKit): the waveform as
-//                  wide as the page in a card, the player and the pickers in a
-//                  wrapping row under it, every label sized to its text
-// Version: 1.1.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

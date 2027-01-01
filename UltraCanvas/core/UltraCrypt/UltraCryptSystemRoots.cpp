@@ -24,9 +24,6 @@
 // X509_NAME and friends are macros that collide with OpenSSL's types) nor
 // Apple's frameworks meet OpenSSL's headers in one file.
 //
-// Version: 0.2.0 - iOS: PlatformTrustsChain, the system's verdict on a chain through SecTrust
-// Version: 0.1.1 - builds for iOS, with no roots there
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include <algorithm>
 #include <cstdint>

@@ -2,10 +2,6 @@
 // On-disk Git repository reader: refs, loose objects, packfiles and delta
 // chains. Uses the vendored miniz for zlib inflate.
 //
-// Version: 1.0.1 - the walk hands out commits of the same second children first; by their sha, a parent that is
-//                  a branch's tip came before its child
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasGitRepository.h"

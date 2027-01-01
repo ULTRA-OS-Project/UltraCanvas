@@ -1,6 +1,5 @@
 // Apps/AnchorPoint/gui/AnchorPointApp.h
 // AnchorPoint - UltraCanvas GUI (M2, LAN direct transfer).
-// Version: 0.2.0
 // Author: AnchorPoint
 #pragma once
 

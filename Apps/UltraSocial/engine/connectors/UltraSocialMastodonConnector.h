@@ -5,7 +5,6 @@
 // in AuthInput.secret skips the browser entirely. Publishing uploads media
 // via /api/v2/media and posts through /api/v1/statuses with an
 // Idempotency-Key.
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

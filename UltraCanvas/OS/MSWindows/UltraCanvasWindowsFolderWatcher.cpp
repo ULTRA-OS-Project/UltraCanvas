@@ -24,11 +24,6 @@
 // change, since what happened meanwhile was not seen; if the drive goes
 // (REMOVEPENDING / REMOVECOMPLETE) the watch is over and `onFailed` runs, as
 // for a stick pulled out.
-// Version: 1.2.0 - the watch closes its handle when the drive it is on is to be removed
-//                  (CM_Register_Notification), so it no longer vetoes "Safely remove"
-// Version: 1.1.0 - the first read is issued before Start() returns
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 // CM_NOTIFY_FILTER and the rest are declared from Windows 8 on.

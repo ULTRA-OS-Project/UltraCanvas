@@ -1,7 +1,4 @@
 // Apps/UltraMail/ui/UltraMailAlerts.cpp
-// Version: 0.4.0 - every text goes through Tr
-// Version: 0.3.0 - the result-to-text helpers moved to engine/UltraMailResultText.cpp
-// Version: 0.2.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailAlerts.h"
 

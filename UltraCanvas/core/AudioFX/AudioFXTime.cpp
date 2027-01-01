@@ -1,7 +1,5 @@
 // core/AudioFX/AudioFXTime.cpp
 // AudioFX: the tape-style speed change and playing backwards.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "AudioFXInternal.h"

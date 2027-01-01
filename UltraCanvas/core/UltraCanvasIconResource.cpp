@@ -10,12 +10,6 @@
 // frame nearest the requested size is the one picked - upscaling a 16px
 // frame into a 128px tile looks like a mistake, while a 256px frame drawn
 // into a details row costs memory for detail nobody sees.
-// Version: 1.0.2 - only a PNG or a JPEG 2000 goes to the image pipeline: anything else was
-//                  taken for whatever format would have it
-// Version: 1.0.1 - a PNG (or other pipeline) frame larger than 4096 px a side is refused
-//                  before it is decoded (found by IconReaderFuzzer)
-// Version: 1.0.0
-// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 #include "UltraCanvasIconResource.h"
 

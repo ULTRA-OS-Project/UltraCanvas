@@ -1,6 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopEarthMovie.cpp
 // The kept pictures of the Earth as a video file (UltraDesktopEarthMovie.h).
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopEarthMovie.h"

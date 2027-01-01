@@ -197,6 +197,17 @@ void TestSpeakPcmAndOverrides() {
                           "&enable_logging=false"));
 }
 
+// "Gr\xFC dich" is Latin-1, not UTF-8: the byte reaches the wire as U+FFFD
+// instead of throwing.
+void TestInvalidUtf8() {
+    auto transport = std::make_shared<ScriptedTransport>();
+    transport->ScriptResponse(BytesResponse(200, "mp3", {{"content-type", "audio/mpeg"}}));
+    auto tts = CreateElevenLabsTextToSpeech(Config(), nullptr, transport);
+    EXPECT_TRUE(tts->Speak(Request("Gr\xFC dich")).error.IsOk());
+    EXPECT_EQ(json::parse(transport->Requests()[0].body)["text"],
+              std::string("Gr\xEF\xBF\xBD dich"));
+}
+
 void TestSpeakErrors() {
     auto transport = std::make_shared<ScriptedTransport>();
     transport->ScriptResponse(JsonResponse(
@@ -518,6 +529,7 @@ void TestFactoryRegistration() {
 int main() {
     TestSpeak();
     TestSpeakPcmAndOverrides();
+    TestInvalidUtf8();
     TestSpeakErrors();
     TestSpeakRejections();
     TestCredentialsAndRelay();

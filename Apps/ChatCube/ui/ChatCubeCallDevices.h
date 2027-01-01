@@ -21,11 +21,6 @@
 // - unplugged - leaves the choice as it is and the system's default in use:
 // plugged in again, it is the chosen one again.
 //
-// Version: 0.3.0 - SilentCallDevices: the microphone or speaker of a call that was unplugged
-// Version: 0.2.0 - ResolveDevice; the calls get the devices' names with their ids, the tests a DeviceChoice;
-//                  ApplyCallDevices answers what became of a call's devices, DeviceMoveNote says it
-// Version: 0.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

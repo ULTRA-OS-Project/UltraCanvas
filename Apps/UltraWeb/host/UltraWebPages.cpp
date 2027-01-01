@@ -1,13 +1,5 @@
 // Apps/UltraWeb/host/UltraWebPages.cpp
 // The page services and the app-or-page decision (UltraWebPages.h).
-// Version: 0.10.0 - errors in the user's language (Tr)
-// Version: 0.9.0 - cookies (UltraWebCookies.h), redirects followed hop by hop
-// Version: 0.8.3 - ToPageUrl turns '\' into '/' only on Windows
-// Version: 0.5.0 - downloads: Content-Disposition and the size limit reported
-// Version: 0.4.1 - AcceptExtensions for file uploads
-// Version: 0.4.0 - forms: POST through UltraNet
-// Version: 0.3.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebPages.h"

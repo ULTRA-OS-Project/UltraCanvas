@@ -13,8 +13,6 @@
 // Without the module (not built, not found, no math font) IsAvailable() is
 // false and Typeset() returns null, so callers keep their text-only path.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-09
 // Author: UltraCanvas Framework
 #pragma once
 

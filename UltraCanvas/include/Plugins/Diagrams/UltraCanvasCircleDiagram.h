@@ -3,8 +3,6 @@
 // equally sized labelled nodes threaded onto that ring, each carrying a fan of
 // satellites on leader lines. Presentation-only - authored from code, rendered,
 // hover/tooltip/click only.
-// Version: 1.0.0
-// Last Modified: 2026-08-08
 // Author: UltraCanvas Framework
 #pragma once
 

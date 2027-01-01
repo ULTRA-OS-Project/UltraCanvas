@@ -34,9 +34,6 @@ no price entered: the cost is more than it says. An amount of null is not
 known.
 
 Errors are {"error", "error_description"} with a 4xx status.
-
-Version: 0.2.0 - the offers: made, changed, ended and deleted
-Version: 0.1.0
 """
 
 from __future__ import annotations

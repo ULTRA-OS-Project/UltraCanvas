@@ -7,7 +7,6 @@
 // reachable DNS server, so they report IMPLEMENTED unless --network is given.
 // The per-call server probe needs none: a black-hole server proves the option
 // through its deadline.
-// Version: 0.2.0 - per-call servers probe
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ApiStatus.h"

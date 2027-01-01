@@ -5,8 +5,6 @@
 // every answer is what the bus last said on the device's addresses - and
 // every action goes through KNXProtocol::SendCommand.
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 

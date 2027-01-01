@@ -2,14 +2,9 @@
 // PowerPoint (.pptx) writer - see UltraCanvasPresentationPptx.h: a
 // PptxPresentation written as a package PowerPoint, LibreOffice and the
 // reader open, and a word-processing document laid out as a deck.
-// Version: 1.2.0 - group shapes: p:grpSp round a groupPath's shapes, nested, chOff / chExt the group's box
-// Version: 1.1.0 - the deck's own masters and layouts (names, types, backgrounds, placeholders
-//                  with their look and prompt text), each slide on its layout; transitions
-//                  (p:transition, p14:dur in mc:AlternateContent for a length no speed names)
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #include "UltraCanvasDrawingML.h"
+#include "UltraCanvasOfficeClipboard.h"   // OfficeSvgPngCopy
 #include "UltraCanvasOfficeEncryption.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasPresentationPptx.h"
@@ -374,9 +369,10 @@ std::string TransitionXml(const PptxTransition& transition) {
 class SlideWriter {
 public:
     SlideWriter(const PptxPresentation& deck, int number, std::map<std::string, std::string>& media,
-                int& mediaCount, int& chartCount, std::vector<std::pair<std::string, std::string>>& extraParts)
+                int& mediaCount, int& chartCount, std::vector<std::pair<std::string, std::string>>& extraParts,
+                std::map<std::string, std::pair<std::string, std::vector<uint8_t>>>& svgCopies)
         : deck_(deck), number_(number), media_(media), mediaCount_(mediaCount), chartCount_(chartCount),
-          extraParts_(extraParts) {}
+          extraParts_(extraParts), svgCopies_(svgCopies) {}
 
     // The layout the slide is on (its part, from the slide's folder) and the
     // placeholders it offers; the standard Title and Content when not set.
@@ -430,6 +426,9 @@ private:
     int& mediaCount_;
     int& chartCount_;
     std::vector<std::pair<std::string, std::string>>& extraParts_;   // part name -> XML (charts)
+    // An SVG picture's PNG copy: picture target -> its part and bytes (no
+    // part where the SVG could not be drawn).
+    std::map<std::string, std::pair<std::string, std::vector<uint8_t>>>& svgCopies_;
     std::vector<std::pair<std::string, std::string>> rels_;
     std::map<std::string, std::string> linkIds_;
     int nextShapeId_ = 2;
@@ -837,10 +836,29 @@ private:
             part = "ppt/media/image" + std::to_string(++mediaCount_) + "." + PictureExtension(shape.pictureTarget, bytes->second);
         const std::string id = NewRelId();
         rels_.push_back({id, Rel("image", "../media/" + part.substr(part.rfind('/') + 1))});
+        // An SVG: the blip names a PNG copy of it, which every program draws,
+        // and its extension the SVG, which PowerPoint 2016 and later do.
+        std::string blipId = id, svgExtension;
+        if (part.size() > 4 && part.compare(part.size() - 4, 4, ".svg") == 0) {
+            auto copy = svgCopies_.find(shape.pictureTarget);
+            if (copy == svgCopies_.end()) {
+                std::vector<uint8_t> png;
+                std::string copyPart;
+                if (OfficeSvgPngCopy(bytes->second, shape.width / 12700.0, shape.height / 12700.0, png))
+                    copyPart = "ppt/media/image" + std::to_string(++mediaCount_) + ".png";
+                copy = svgCopies_.emplace(shape.pictureTarget, std::make_pair(copyPart, std::move(png))).first;
+            }
+            if (!copy->second.first.empty()) {
+                blipId = NewRelId();
+                rels_.push_back({blipId, Rel("image", "../media/" + copy->second.first.substr(copy->second.first.rfind('/') + 1))});
+                svgExtension = DrawingMLSvgBlipExtension(id);
+            }
+        }
         std::string xml = "<p:pic><p:nvPicPr>" +
                           NonVisual(shape, "Picture", "<p:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></p:cNvPicPr>", "",
                                     shape.altText) +
-                          "</p:nvPicPr><p:blipFill><a:blip r:embed=\"" + id + "\"/>";
+                          "</p:nvPicPr><p:blipFill><a:blip r:embed=\"" + blipId + "\"" +
+                          (svgExtension.empty() ? std::string("/>") : ">" + svgExtension + "</a:blip>");
         if (shape.cropLeft != 0 || shape.cropTop != 0 || shape.cropRight != 0 || shape.cropBottom != 0) {
             auto share = [](double v) { return Num(std::llround(v * 100000.0)); };
             xml += "<a:srcRect l=\"" + share(shape.cropLeft) + "\" t=\"" + share(shape.cropTop) + "\" r=\"" +
@@ -1323,6 +1341,7 @@ bool WritePptxPresentationToPackage(const PptxPresentation& deck, std::vector<ui
     std::map<std::string, std::string> media;                  // picture target -> part
     int mediaCount = 0, chartCount = 0;
     std::vector<std::pair<std::string, std::string>> charts;
+    std::map<std::string, std::pair<std::string, std::vector<uint8_t>>> svgCopies;   // SVG target -> PNG copy
     bool anyNotes = false;
     for (const PptxSlide& slide : deck.slides) anyNotes = anyNotes || HasNotes(slide);
 
@@ -1371,7 +1390,7 @@ bool WritePptxPresentationToPackage(const PptxPresentation& deck, std::vector<ui
                                    Relationships({{"rId1", Rel("slideMaster", "../slideMasters/slideMaster1.xml")}})});
             break;
         }
-        SlideWriter writer(sized, 0, media, mediaCount, chartCount, charts);
+        SlideWriter writer(sized, 0, media, mediaCount, chartCount, charts, svgCopies);
         std::string layoutIds;
         for (size_t k = 0; k < masterLayouts[m].size(); ++k) {
             const std::string rid = "rId" + std::to_string(k + 1);
@@ -1386,7 +1405,7 @@ bool WritePptxPresentationToPackage(const PptxPresentation& deck, std::vector<ui
                                              shapes, layoutIds)});
         designParts.push_back({"ppt/slideMasters/_rels/slideMaster" + n + ".xml.rels", writer.RelsXml()});
         for (size_t i : masterLayouts[m]) {
-            SlideWriter layoutWriter(sized, 0, media, mediaCount, chartCount, charts);
+            SlideWriter layoutWriter(sized, 0, media, mediaCount, chartCount, charts, svgCopies);
             layoutWriter.AddRel("rId1", Rel("slideMaster", "../slideMasters/slideMaster" + n + ".xml"));
             const std::string layoutShapes = layoutWriter.WriteDesign(layouts[i].placeholders, false);
             designParts.push_back({"ppt/slideLayouts/" + layoutPart(i), DeckLayoutXml(layouts[i], layoutShapes)});
@@ -1433,7 +1452,7 @@ bool WritePptxPresentationToPackage(const PptxPresentation& deck, std::vector<ui
     for (size_t i = 0; i < deck.slides.size(); ++i) {
         const PptxSlide& slide = deck.slides[i];
         const std::string n = std::to_string(i + 1);
-        SlideWriter writer(sized, static_cast<int>(i + 1), media, mediaCount, chartCount, charts);
+        SlideWriter writer(sized, static_cast<int>(i + 1), media, mediaCount, chartCount, charts, svgCopies);
         if (ownDesign) {
             const size_t layout = slide.layoutIndex >= 0 && slide.layoutIndex < static_cast<int>(deck.layouts.size())
                                       ? static_cast<size_t>(slide.layoutIndex)
@@ -1455,6 +1474,8 @@ bool WritePptxPresentationToPackage(const PptxPresentation& deck, std::vector<ui
     // [Content_Types].xml
     std::set<std::string> pictureTypes;
     for (const auto& [target, part] : media) pictureTypes.insert(part.substr(part.rfind('.') + 1));
+    for (const auto& [target, copy] : svgCopies)
+        if (!copy.first.empty()) pictureTypes.insert("png");
     std::string types = std::string(kXmlHead) +
         "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
         "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
@@ -1542,6 +1563,13 @@ bool WritePptxPresentationToPackage(const PptxPresentation& deck, std::vector<ui
         // Pictures are compressed already.
         if (!zip.AddEntry(part, data, false)) {
             error = "The presentation could not be written: " + part;
+            return false;
+        }
+    }
+    for (const auto& [target, copy] : svgCopies) {
+        if (copy.first.empty()) continue;
+        if (!zip.AddEntry(copy.first, std::string(copy.second.begin(), copy.second.end()), false)) {
+            error = "The presentation could not be written: " + copy.first;
             return false;
         }
     }

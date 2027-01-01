@@ -1,7 +1,5 @@
 """Names compared: whether a register, VIES and an application mean the same
 organisation, and whether a new name only looks like one that is confirmed.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

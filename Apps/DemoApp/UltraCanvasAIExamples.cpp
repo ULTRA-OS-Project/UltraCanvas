@@ -17,10 +17,6 @@
 // AIConverter declines it, and the MuPDF-backed UltraCanvasPDFView takes
 // over - which is what a file written by AIConverter itself (an export-only
 // path that emits the PDF writer's output) needs.
-// Version: 2.1.0 - the shared page look (UltraCanvasDemoPageKit): the viewer in a
-//                  card that fills the area, a wrapping toolbar, every text sized to fit
-// Version: 2.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

@@ -1,0 +1,35 @@
+# Apps/UltraDesktop/ui/UltraDesktopWindow.h
+
+- **0.29.0** a drawing or a 3D model as the wallpaper (wallpaperPictures_, TickWallpaperPictures, DeskScreen::wallpaperSize)
+- **0.28.0** DeskScreen::speakerSymbol: the loudspeaker's item shows a headset while the sound goes to one
+- **0.27.0** ApplyShortcuts, RunShortcut, ShortcutText in place of a member per shortcut
+- **0.26.0** the monitor in use (usedArea_, UseScreenAt, UsePointerScreen, FollowWindow)
+- **0.25.0** ToggleToDoBoard in place of OpenToDo
+- **0.24.0** BuildClock(place), OpenClockSettings, SetClock: the toolbar's clock and its window
+- **0.23.1** the network rates over the time between two readings (pendingAt_, lastActivityAt_)
+- **0.23.0** the live Earth as the background (liveWallpaper_), how a background fits the screen
+- **0.20.0** OpenTrafficPanel, ApplyTrafficIcons removed with the upload and download icons; traffic_ is the newest rates
+- **0.19.0** a taskbar shows every running application or its own screen's (appsShown): TaskbarScreens, windowScreens_, CheckWindowScreens
+- **0.18.0** bars on every screen, each screen's own (DeskScreen, ForEachScreen, OpenScreen); the toolbar on any edge (BuildToolbar, BuildStrip); the running applications ordered by last use (ArrangeRunning)
+- **0.17.0** a program's number from its desktop notice too (PublishNotice: ChatCube, UltraMail on every system), on a pinned button while the program has no running one (UpdatePinnedBadges); the info panel's Chat item (ChatCube's notice)
+- **0.16.0** the running buttons show the number a program puts on its icon (unread messages: UltraCanvasLauncherCounts, launcherCounts_), in red; the count of windows in grey
+- **0.15.0** SwitchWindows: Alt+Tab's overview of the open windows (UltraDesktopWindowSwitcher), the most recently used first (recentWindows_), where the desktop owns the session
+- **0.14.0** WatchIdle: the screen dimmed and the computer suspended while nobody is at it, where the desktop is the one that has to (UltraDesktopIdleWatch.h)
+- **0.13.0** WatchBattery: the battery warnings at two levels
+- **0.12.0** OpenTrayPanel: the other programs' tray icons behind the info bar's "Other" button
+- **0.11.1** InfoItemHeader: an info-bar icon's menu titled with its name, with an on/off switch
+- **0.11.0** the widgets: the weather beside the clock (BuildWeatherItem), the weather panel, the widget board (ToggleWidgetBoard), widgetHub_ feeding all three
+- **0.10.1** OpenTrafficPanel, traffic_: the download and upload icons open the traffic panel
+- **0.10.0** the layouts: BuildBarsLayout / BuildDockLayout / BuildPanelLayout from shared group builders, PlaceDock, OpenBeside
+- **0.9.1** OpenToDo, SetToolAppsOnTaskbar, OnDesktopButton
+- **0.9.0** files dropped on the wallpaper go to the Sticker board's "Unsorted" category or into the Desktop folder, shown as icons (DropFiles, SetDropTarget, UltraDesktopDesktopIcons)
+- **0.8.0** context menus on the wallpaper (wallpaper, theme, the taskbar's edge, display settings) and on the bars (the taskbar's edge); a light theme (BarPalette, Bars); the clock back at the top of the right bar
+- **0.7.0** an application's windows share one taskbar button with a count; resting the pointer on it shows the windows' pictures to choose from (UltraDesktopWindowPreviews)
+- **0.5.2** the screenshot button opens UltraSnip (OpenSnip, its menu of shapes and the recording, Super+Shift+S), the plain capture as the fallback
+- **0.6.0** the Wi-Fi and Bluetooth panels (join, pair, connect), and the USB, keyboard, webcam, microphone and battery panels behind the info panel's icons; the USB drives' "Safely remove"; on a short screen the info panel's items shrink and the least used fold into a menu (FitInfoPanel); programs that start with the desktop (StartStartupPrograms)
+- **0.5.1** on X11 the desktop covers the primary monitor and puts wallpaper windows on the others, as it does as the Windows shell; panels and toasts follow it, and so does the desktop itself when the primary moves
+- **0.5.0** the clock and the date, the clock panel; pinned applications; the volume panel; the lock; sign out, restart and shut down wherever the platform can; the Super tap and Super+L on Linux; tray icons' menus
+- **0.4.0** Windows: instead of Explorer - the tray icons, sign out, restart and shut down, the Win key, every screen
+- **0.3.0** Windows: in place of the Windows desktop and back
+- **0.2.0** the notification toasts
+- **0.1.0**

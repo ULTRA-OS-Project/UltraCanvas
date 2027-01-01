@@ -5,7 +5,6 @@
 // offered only where the cell can be edited, stages a file's bytes for it.
 // The dialog does neither itself: it hands the request back to the window,
 // which owns the file dialogs and the staged changes.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

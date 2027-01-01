@@ -1,7 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopTrayPanel.cpp
 // The other programs' tray icons, behind the info bar's "Other" button.
 // See the header.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopTrayPanel.h"

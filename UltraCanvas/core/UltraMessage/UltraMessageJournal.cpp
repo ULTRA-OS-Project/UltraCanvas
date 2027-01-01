@@ -3,8 +3,6 @@
 // UltraDb_Migrate, parameter binding throughout. Text search is a LIKE over
 // the extracted text column in this phase; an FTS5 index is a later step so
 // the journal does not depend on how the system sqlite3 was compiled.
-// Version: 0.2.0 - journal-v3: which application may drive which (permissions)
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraMessageJournal.h"

@@ -8,11 +8,6 @@
 //
 // Usage: VectorFormatsPluginTest [basename]
 // Exit code is the number of failed checks.
-// Version: 1.2.1 - XAR claims pages now (a spread a page)
-// Version: 1.2.0 - a PDF opens as a drawing on its own page format, and is not previewed
-// Version: 1.1.1 - XAR reading is expected only when the XAR plugin is built
-// Version: 1.1.0
-// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorFormatsPlugin.h"

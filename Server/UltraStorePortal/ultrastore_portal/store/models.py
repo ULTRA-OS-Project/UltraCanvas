@@ -7,8 +7,6 @@ One store, one catalog: there is no private or per-publisher catalog here.
 A publisher owns listings and releases; the operator's review decides what
 of it is public, and the one catalog.json is generated from that
 (catalog.py).
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

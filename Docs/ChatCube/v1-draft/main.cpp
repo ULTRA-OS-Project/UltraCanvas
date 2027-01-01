@@ -2,8 +2,6 @@
 // ChatCube application entry point.
 // Initialises the UltraCanvas application, registers provider plugins,
 // creates the main window, and starts the event loop.
-// Version: 1.0.0
-// Last Modified: 2026-04-13
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

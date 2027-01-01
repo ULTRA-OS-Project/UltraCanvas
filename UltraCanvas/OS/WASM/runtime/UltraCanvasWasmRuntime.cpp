@@ -13,10 +13,6 @@
 // an ordinary UltraCanvas main(): its Run() starts the browser main loop
 // and never returns, as in any Emscripten page.
 //
-// Version: 0.2.0 - the gio functions libvips brings in that glib's browser build lacks, as stubs
-//                  (the threaded runtime, with libvips)
-// Version: 0.1.0 - first version
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include <dlfcn.h>

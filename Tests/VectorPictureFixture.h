@@ -17,8 +17,6 @@
 //          about (190, 140)      green at (190, 140); white at (163, 113)
 //   turned the JPEG at (240, 120) 40 x 40 turned 30 degrees about its
 //          centre (260, 140)     green at (260, 140)
-// Version: 1.0.0 - pictures and crops for the writer tests
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 #pragma once
 

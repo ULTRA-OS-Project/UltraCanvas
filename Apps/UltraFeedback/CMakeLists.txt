@@ -11,7 +11,6 @@
 #                      (Apps/UltraFeedbackAdmin), whose client
 #                      (AdminClient) and settings are in it too.
 #   UltraFeedback      the window.
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT ULTRACANVAS_LIBRARY)

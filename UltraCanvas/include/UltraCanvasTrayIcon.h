@@ -46,8 +46,6 @@
 // of this class and never after it is destroyed. Without an application
 // they run on the thread that serves the icon. Call the methods from the UI
 // thread.
-// Version: 1.0.0 - the icon, its tooltip, its menu (items, check marks, separators) and its click
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASTRAYICON_H

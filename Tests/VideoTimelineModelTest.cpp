@@ -5,9 +5,6 @@
 // track, placement against neighbours on a free one), deleting with and
 // without ripple, duplicating, a free track's gaps and closing them, the
 // ruler's steps, timecode and snapping.
-// Version: 1.1.0 - gaps
-// Version: 1.0.0
-// Last Modified: 2026-11-01
 // Author: UltraCanvas Framework
 #include "UltraCanvasVideoTimelineModel.h"
 

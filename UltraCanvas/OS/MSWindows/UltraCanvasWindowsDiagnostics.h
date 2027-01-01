@@ -1,12 +1,5 @@
 // OS/MSWindows/UltraCanvasWindowsDiagnostics.h
 // Startup and crash diagnostics for Windows builds.
-// Version: 1.3.1 - a second process writes the crash dump (comment)
-// Version: 1.3.0 - the crash reporter also reports abort(), std::terminate(), a corrupted heap
-//                  and a stack overflow of the interface's thread
-// Version: 1.2.1 - the dump folder's rule is UltraCanvasCrashDumpFolder() (comment)
-// Version: 1.2.0 - ArmWindowsExitWatchdog / DisarmWindowsExitWatchdog
-// Version: 1.1.0 - the crash report names functions from the COFF symbol table too
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 //
 // Windows apps are linked with WIN32_EXECUTABLE (the GUI subsystem), which

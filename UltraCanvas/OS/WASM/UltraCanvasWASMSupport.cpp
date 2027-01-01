@@ -6,9 +6,6 @@
 // given, and the trampoline finds the C++ callback in the matching registry.
 // Buffers that JavaScript fills for C++ are allocated through
 // UltraCanvasWasmAlloc() so the C++ side owns and frees them.
-// Version: 2.1.0 - the History API: PushUrl, ReplaceUrl, GetPath, SetOnNavigate
-// Version: 2.0.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWASMSupport.h"

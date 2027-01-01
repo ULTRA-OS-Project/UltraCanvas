@@ -8,9 +8,6 @@
 // them all. Base32, whose only consumer is UltraCrypt, lives apart in
 // UltraCanvasBase32.cpp; see that file for why that split matters at link time.
 //
-// Version: 1.0.1 - Base64Decode: two or three characters ending in '=' no longer throw
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCanvasTextUtils.h"
 

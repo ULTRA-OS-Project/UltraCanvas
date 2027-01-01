@@ -10,8 +10,6 @@
 //   snip.ToString();                       // "Super+Shift+S"
 //   snip == KeyShortcut::Parse("Super+Shift+S");   // true
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 

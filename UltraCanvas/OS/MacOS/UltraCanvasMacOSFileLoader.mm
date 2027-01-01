@@ -11,9 +11,6 @@
 // which needs no run loop of the caller's and so answers on a worker thread.
 // Core Foundation objects are released by hand here, so the file reads the
 // same with and without ARC.
-// Version: 1.1.0 - ListSystemRecentFiles: Spotlight's "last used", newest first
-// Version: 1.0.0
-// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"

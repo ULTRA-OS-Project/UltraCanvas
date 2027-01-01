@@ -1,7 +1,5 @@
 // Apps/UltraVideo/UltraVideoProxies.cpp
 // Proxy media for the editor: see UltraVideoProxies.h.
-// Version: 0.2.1
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework
 
 #include "UltraVideoProxies.h"

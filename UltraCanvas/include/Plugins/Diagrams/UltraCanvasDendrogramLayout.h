@@ -1,8 +1,5 @@
 // UltraCanvasDendrogramLayout.h
 // Reingold-Tilford layout engine for dendrogram tree positioning
-// Version: 1.2.1 - default bodies mark unused parameters (void): no -Wunused-parameter
-// Version: 1.2.0
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
 //
 // CHANGELOG 1.2.0:

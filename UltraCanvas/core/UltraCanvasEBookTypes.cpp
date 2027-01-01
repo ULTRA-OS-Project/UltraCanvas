@@ -1,7 +1,5 @@
 // core/UltraCanvasEBookTypes.cpp
 // Implementation of eBook types and DocumentPageSize utilities
-// Version: 1.0.0
-// Last Modified: 2025-01-08
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasEBookTypes.h"

@@ -3,8 +3,6 @@
 // UltraCanvasStepFile.h produces and the B-rep that UltraCanvasBrepStorage.h
 // holds. Declared in UltraCanvasStepConverter.h.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 
 #include "Models/STEP/UltraCanvasStepConverter.h"

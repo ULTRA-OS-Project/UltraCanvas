@@ -11,9 +11,7 @@
 
    The server makes the picture anew once more and puts a line under it
    (verify/methods/picture.py). Without this script the page says to cover the
-   number before taking the picture. Apps/UltraVerify/ui does the same.
-
-   Version: 0.1.0 */
+   number before taking the picture. Apps/UltraVerify/ui does the same. */
 (function () {
   "use strict";
 

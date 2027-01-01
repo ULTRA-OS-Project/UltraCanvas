@@ -5,11 +5,6 @@
 // lives on its own tab with a selectable signal source, showing that the
 // standard line / area / bar charts cover audio-derived data with no dedicated
 // chart type needed.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the tabs in a card
-//                  as wide as the page, descriptions and the signal row wrap, the
-//                  charts take the width and the height the text leaves
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

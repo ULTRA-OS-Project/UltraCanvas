@@ -2,7 +2,6 @@
 // The real registry and filesystem behind RegistryStore and FileProbe, on
 // the Win32 W API. Everywhere else the factories return nullptr and the
 // registry page is not offered.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCleanerRegistry.h"
 

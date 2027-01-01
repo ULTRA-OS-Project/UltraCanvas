@@ -2,8 +2,6 @@
 // ComfyUI IVideoGen adapter. Same machinery as the image adapter — it only
 // builds a different graph and fills a different response; submitting,
 // progress and retrieval come from ComfyUIRun.cpp.
-// Version: 0.1.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 
 #include "UltraAIComfyUI.h"

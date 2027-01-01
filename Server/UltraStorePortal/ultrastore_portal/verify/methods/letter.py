@@ -8,8 +8,6 @@ Printing again makes another code, and the one before is worth nothing.
 
 It works once, for LETTER_DAYS (60), for its own case; LETTER_TRIES (5) wrong
 ones end it.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

@@ -1,7 +1,6 @@
 // Tests/UltraCloud/test_onedrive.cpp
 // OneDrive provider against a fake HTTP function: item URLs, paged listing,
 // simple vs. session upload (chunks with Content-Range), share links.
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "test_request_body.h"

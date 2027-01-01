@@ -8,8 +8,6 @@
 // or the error. The program's Info.plist must carry
 // NSLocationWhenInUseUsageDescription, or macOS refuses without asking
 // (package-macos.sh writes it for the apps that ask for a location).
-// Version: 1.0.0
-// Last Modified: 2026-11-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasGeolocation.h"

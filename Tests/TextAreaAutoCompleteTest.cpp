@@ -8,8 +8,6 @@
 //   - another key edits as usual and leaves the list open;
 //   - the keys are the editor's own again once the list is closed.
 // Runs headless under Xvfb; skips when there is no display.
-// Version: 1.0.0
-// Last Modified: 2026-10-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

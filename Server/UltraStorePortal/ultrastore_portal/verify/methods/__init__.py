@@ -11,9 +11,6 @@
 
 One more - the EU's identity wallet, a university's own sign-in - is one more
 module with its class in METHODS, and its settings.
-
-Version: 0.2.0 - picture, phone
-Version: 0.1.0
 """
 
 from __future__ import annotations

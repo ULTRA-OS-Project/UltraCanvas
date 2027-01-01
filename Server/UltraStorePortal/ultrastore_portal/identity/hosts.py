@@ -22,9 +22,6 @@ in through the account as the store does. Unset, they are under
 
 Everything here is read from the settings when asked, not once at import, so
 a test can run the same code as one host and as two.
-
-Version: 0.5.0 - UltraVerify's host: verify_root, verify_split, on_verify_host, verify_url, verify_page
-Version: 0.4.0
 """
 
 from __future__ import annotations

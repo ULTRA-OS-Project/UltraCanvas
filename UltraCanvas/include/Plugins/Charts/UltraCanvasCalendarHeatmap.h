@@ -3,8 +3,6 @@
 // rows, cell colour encoding a per-day value. A thin date-aware layer on top of
 // UltraCanvasHeatmapChart.
 //
-// Version: 1.0.0
-// Last Modified: 2026-06-18
 // Author: UltraCanvas Framework
 #pragma once
 

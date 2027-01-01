@@ -1,16 +1,5 @@
 // core/DataFormats/UltraCanvasVectorEdit.cpp
 // The editing layer over VectorStorage::VectorDocument: see the header.
-// Version: 1.5.0 - EndEdit reports whether the edit was joined to the step before (LastEditJoined) - coalesced, or made in a group
-// Version: 1.4.1 - GenerateId keeps clear of the Ids a loaded document holds (EnsureIds, ReserveId)
-// Version: 1.4.0 - VectorHistory groups: many edits as one undo step
-// Version: 1.3.0 - VectorHistory says what each change it reports was (LastChange): an edit, an undo, a
-//                  redo, a cancelled edit or a clear
-// Version: 1.2.2 - ConvertToPath keeps the element's effects (shadow, feather, contour, bevel)
-// Version: 1.2.1 - ElementsIn measures the elements' lines (PaintBounds)
-// Version: 1.2.0 - PaintBounds / OwnPaintBounds
-// Version: 1.1.0 - SnapToPixels / SnapToPixel
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "DataFormats/UltraCanvasVectorEdit.h"

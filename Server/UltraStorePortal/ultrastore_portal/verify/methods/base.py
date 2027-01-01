@@ -1,6 +1,4 @@
 """What a method is: one way to establish one thing.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

@@ -9,8 +9,6 @@
 // Internal to libspecific/Audio: the framework reaches it through
 // AudioCodecs::TryDecodePlatform, PlatformDecodes and PlatformDecoderName
 // (AudioCodecsExtra.h).
-// Version: 0.1.1 - Android
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 

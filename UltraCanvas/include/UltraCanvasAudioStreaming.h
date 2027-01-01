@@ -10,8 +10,6 @@
 // Threading contract: AudioFrameRing has exactly one writer and one reader;
 // each side may be any thread, and neither blocks or allocates after
 // construction. AudioFramePacketizer is single-threaded (the audio thread).
-// Version: 0.1.0
-// Last Modified: 2026-10-01
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASAUDIOSTREAMING_H

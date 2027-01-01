@@ -1,8 +1,5 @@
 // UltraCanvasMarkdownLineFormat.h
 // List, quote and heading markers in front of Markdown lines: read, switched on and off
-// Version: 1.1.0 - FindMarkdownCheckbox: the box of a task list item
-// Version: 1.0.0 - ParseMarkdownLine, MarkdownLineHasFormat, ToggleMarkdownLines
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 

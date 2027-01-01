@@ -6,9 +6,6 @@ people.py, told.py, show.py).
 
 They exist while ULTRASTORE_PORTAL_VERIFY is on: at its own host when it has
 one, under <root>/verify/ otherwise (identity/hosts.py, verify_page).
-
-Version: 0.2.0 - a person's proofs, the picture, the phone number, the mark, the code to show, who was told
-Version: 0.1.0
 """
 
 from __future__ import annotations

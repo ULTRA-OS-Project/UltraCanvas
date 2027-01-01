@@ -2,9 +2,6 @@
 // Platform-independent half of the file-lock probe: the public entry points,
 // the fallback for platforms with no backend, and the wording every display
 // of the result shares. Every operating system call lives in OS/<Platform>/.
-// Version: 1.0.1 - FileLockText is in the user's language (UltraLocalisation)
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLock.h"

@@ -26,13 +26,6 @@
 // type with it - the core links no video encoder of its own, so a module that
 // has one (VideoFX, on FFmpeg) registers it at start-up.
 //
-// Version: 0.4.0 - GetKnownMediaCodecs: the formats by name, without asking the system what it decodes
-// Version: 0.3.0 - rewrapVideo: a video's packets copied into a new file of its type, the
-//                  index written afresh (UltraCanvasFileLoader::RepairVideoFile)
-// Version: 0.2.0 - convertVideo: a video type written from another file
-//                  (UltraCanvasFileLoader::ConvertVideoFile)
-// Version: 0.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASMEDIACODECREGISTRY_H

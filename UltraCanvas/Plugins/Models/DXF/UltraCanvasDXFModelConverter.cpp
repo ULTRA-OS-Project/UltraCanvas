@@ -15,8 +15,6 @@
 // put both at risk. Unifying the two on one tag layer is recorded as a
 // follow-up in Docs/Research/UltraCanvas3DModelProposal.md.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 
 #include "Models/DXF/UltraCanvasDXFModelConverter.h"

@@ -1,0 +1,53 @@
+# Apps/UltraMail/ui/UltraMailApp.cpp
+
+- **0.17.0** (2026-12-28) every text goes through Tr; a failed check says why in the reader's language (ReasonOf), with the network's own words under the connection details
+- **0.16.0** an account just added asks, once it is connected, whether all its folders are to be downloaded in the background (AskFolderDownload), and does so one after the other behind the inbox (ContinueFolders); its threads are counted, and end before the program does (StartWorker, StopDownloads)
+- **0.15.0** an account just added can be used while its mail comes in: the folder tree shows its folders at once, a check brings the newest messages' text only and the older mail follows in the background (ContinueHistory), and clicking its tile or inbox does not start the download a second time; the messages around the one being read are fetched ahead (PrefetchBodies)
+- **0.14.1** the sender icons are fetched by UltraNet (UltraNetSiteIcon.h)
+- **0.14.0** an unsent message is kept in the Drafts folder on this computer when its window is closed with Yes (KeepDraft), and opened from there again; the compose window's spelling settings are remembered; a new folder of a JMAP account keeps its name as typed
+- **0.13.1** the compose, message source, Contacts and Outbox windows open over the window they were opened from, on its monitor
+- **0.13.0** a message being deleted shows it in the list at once (red, MarkDeleting) and leaves it as the server confirms it: RunMailboxAction's onStart / onFailure, RunMessagesAction's eachDone
+- **0.12.0** several messages selected in the list deleted, moved, marked as spam or as read together (RunMessagesAction): one connection, one refresh
+- **0.11.2** the quit-during-transfers dialog in whole translated sentences
+- **0.11.1** "Always from this sender" (pictures) keeps a no-reply address with a code per message as one sender (SenderLists::Normalize)
+- **0.11.0** the look follows a change of the theme while UltraMail is open: a theme change handler (ApplyLook) styles every open window again
+- **0.10.1** Settings > Display > Email warnings reach the reading pane's warning strip
+- **0.10.0** the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
+- **0.9.44** an earlier version's body directories moved to the case-safe layout at start
+- **0.9.43** a sent message is reported in a popup window or in the status bar (Settings > Handling > Email send notification)
+- **0.9.42** Import: .eml, .emlx and Outlook .msg files into the folder on show (uploaded to the server, synced back); an attachment that is a program or script is never opened, only offered to be saved
+- **0.9.41** Mail security per account (the security dialog: Account Settings and after adding an account); new messages start as it says
+- **0.9.40** the account bar's counters filter the list (New today, all unread mail, Waiting for reply); a click on the rest of the card, or "Show all emails" under it, shows all mail again
+- **0.9.39** the compose window opens wide enough for its toolbar in one row; Settings > Reading > Attachments reaches the reading pane and the compose windows
+- **0.9.38** a recipient suggestion's menu: Edit contact, Delete address, Set as SPAM; blocked senders are not suggested; Edit contact (here and for a message's sender) edits that address; a deleted address is forgotten; a known service is collected only with its domain proven; Contacts > Other > Remove collected contacts; services collected also from bodies downloaded later (CollectServices, CollectServiceOf)
+- **0.9.37** the new-mail notification carries where its click leads (launch), and UltraMail is the activator of its Windows toasts, so a click opens the mail after the broker host quit or with UltraMail closed
+- **0.9.36** the quit question says that what an upload to an FTP or SFTP account sent is removed the next time it is used
+- **0.9.35** the last-window test is the framework's (UltraCanvasApplicationBase::ClosingEndsApplication)
+- **0.9.34** quitting while a cloud upload or download runs asks first ("An upload is still running — quit anyway?")
+- **0.9.33** the cloud stores and service are shared, and the compose window gets the shared service for the cloud link picker
+- **0.9.32** after the computer was switched on (the last connection to a mail server more than ten minutes old), the alerts of failed background checks wait for Settings > Mail > Connection's period, and the accounts held back are checked again after it
+- **0.9.31** a password typed on the server settings page drops stored OAuth tokens, so the account switches to it
+- **0.9.30** trusted and blocked senders: set at start, changed from the sender menus or Settings, the changed senders' mail judged again; a trusted sender's pictures load like a contact's
+- **0.9.29** Settings > Spam/scam warnings: the scan's options set at start and on a change, which has the stored verdicts judged again
+- **0.9.28** the window first: only what the first frame shows is done before it (the mail list and the selected message); the mail plug-ins, the vault, the cloud accounts, the cache pruning and the first check follow (FinishStartup)
+- **0.9.27** the timing trace: the stages of the start and of an account switch, the mail checks, and the frames that follow, with their times, on the console and in trace.log
+- **0.9.26** new mail puts a notification on screen through UltraMessage (Settings > Display > Notifications); a click on it opens the mail
+- **0.9.25** sender icons are fetched by the icon cache's loader when the list paints a row that lacks one (no longer on the sync worker); website icons (Settings > Privacy > Sender icons)
+- **0.9.24** how often new mail is checked comes from Settings > Mail > New mail (20 seconds to 10 minutes); an account still syncing is not synced a second time beside it
+- **0.9.23** the senders of a sync's new mail go into the address book in one transaction (CollectSenders), not a search and a commit each
+- **0.9.22** recipient suggestions ranked by how often - and how lately - each address is written to
+- **0.9.21** the compose window's To / Cc / Bcc complete from the address book
+- **0.9.20** a mailto: link's cc and bcc go into the new message
+- **0.9.19** a clicked mail address in a message opens a new message to it
+- **0.9.18** Settings > Display > Links: a link's address in the status line or as a tooltip (ApplyLinkDisplay)
+- **0.9.17** the status line lists a message's links (summary, every link in its tooltip) and shows where the link under the pointer goes
+- **0.9.16** Edit and Delete in the Outbox window wait for a running send instead of refusing; a Drafts copy that cannot be deleted now is deleted by a later pass
+- **0.9.15** the Outbox window: the waiting messages with Send now, Edit and Delete (toolbar "Outbox (N)"); a sent message is filed in the Sent folder; outbox work runs in one queue
+- **0.9.14** Send queues the message, closes the compose window and sends in the background, keeping a copy in Drafts until it has gone out; a message not sent is reported with Retry and tried again by itself (OutboxRetryClock)
+- **0.9.13** a compose window per message: each has its own view, so a second one no longer takes over the first one's buttons
+- **0.9.12** a signature per account (Account Settings > Signature): put into new mail, replies and forwards
+- **0.9.11** and right after the computer wakes from sleep (WakeDetector)
+- **0.9.10** new mail is fetched right after start, not five minutes later
+- **0.9.9** a Settings window (gear at the right end of the toolbar, as in UltraFiler): layout, HTML / plain text, text size, remote-image policy with trusted websites, sender icons
+- **0.9.8** replies and forwards of HTML mail keep the formatting
+- **0.9.7** the vault auto-unlocks with a local device key (Thunderbird- style, no master-password prompt); old vaults migrate once

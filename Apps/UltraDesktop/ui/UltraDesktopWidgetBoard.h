@@ -45,30 +45,15 @@
 // grip gives the card its standard size back; the bar's Arrange puts the
 // cards back in rows, at the sizes they have. A card follows the pointer
 // freely and settles on a 16 px grid - the board's gap - when it is let go,
-// unless Shift is held then.
-// Version: 0.12.0 - the Earth card looks back at the pictures kept (UltraDesktopEarthPlayer, SetEarthPeriod)
-// Version: 0.11.0 - the radio card (AddRadio, FillRadio, ShowStationMenu)
-// Version: 0.10.0 - SetUpFirstBoard; WidgetBoardHooks::setPlace in place of choosePlace: a place is
-//                  searched for on the card, and a weather card can have its own (AddPlace);
-//                  the clock's designs (ShowClockMenu)
-// Version: 0.9.0 - news feeds chosen on a menu by language and country (FeedItems, ShowFeedMenu)
-// Version: 0.8.0 - the currencies card (FillCurrencies): exchange rates and a converter
-// Version: 0.7.0 - the commodities card (as the stock indexes'), the Earth card (FillEarth) and
-//                  the CO2 card (FillCo2)
-// Version: 0.6.0 - the stock indexes card (FillIndexes): values or graphs, chosen on a menu
-// Version: 0.5.0 - the memory card (BuildMemory, FillMemoryCard)
-// Version: 0.4.0 - the ULTRA OS News card (FillUltraNews)
-// Version: 0.3.1 - a card moved or sized settles on a 16 px grid on release (Shift: where let go)
-// Version: 0.3.0 - the cards dragged to a place of their own and sized at their corner; Arrange
-// Version: 0.2.0 - the system monitor and air quality cards; WidgetBoardHooks::traffic
-// Version: 0.1.1 - WidgetBoardHooks::openSettings (Add widget > Widget settings)
-// Version: 0.1.0
+// unless Shift is held then. A new card goes to the first free place in sight
+// (WidgetSettings::FindPlace), under the others only when there is none.
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
 #include "UltraCanvasContainer.h"
 #include "UltraDesktopPanelWork.h"
 #include "UltraDesktopRadio.h"
+#include "UltraDesktopSettings.h"
 #include "UltraDesktopTraffic.h"
 
 #include <chrono>
@@ -93,11 +78,8 @@ namespace UltraCanvas {
 namespace UltraDesktop {
 
 struct CurrencyRate;
-struct DesktopSettings;
-struct DesktopWidget;
 struct StockQuote;
 struct WeatherPlace;
-struct WidgetSettings;
 class UltraDesktopEarthPlayer;
 class UltraDesktopWidgetHub;
 class UsageGraph;
@@ -206,7 +188,7 @@ private:
     void AddRadio(const DesktopWidget& widget, CardView& view);
     void AddRadioActions(const DesktopWidget& widget, CardView& view);
     // The stations it lists (nullptr until they are there), and what its player says.
-    const RadioStations* StationsFor(const DesktopWidget& widget);
+    const RadioStations* StationsFor(const RadioQuery& query);
     void FillRadio(const DesktopWidget& widget, CardView& view);
     void ShowRadioState(const DesktopWidget& widget, CardView& view);
     void PlayStation(const std::string& id, const RadioStation& station);
@@ -266,6 +248,14 @@ private:
     // On a board whose cards have places of their own, a card that has none
     // (just added) gets a free spot.
     bool PlaceNewCards();
+    // Before a card of `kind` is added: a board in rows whose end is out of
+    // sight, but with room for it among the cards in sight, leaves the rows, so
+    // that PlaceNewCards puts it there.
+    void MakeRoomFor(const std::string& kind);
+    // The places of the cards on the board, in the settings' order.
+    std::vector<WidgetSettings::CardRect> TakenPlaces() const;
+    // Where the rows put a card, on the grid.
+    UltraCanvas::Point2Df PlaceInRows(const CardView& view) const;
     // Every card keeps the place the rows gave it: the first drag.
     void FreeCards();
     // The cards back in rows (the bar's Arrange).
@@ -274,6 +264,8 @@ private:
     std::string CardAt(const UltraCanvas::Point2Df& inWindow, bool& onGrip) const;
     // The width the cards can use, inside the board's padding.
     float BoardWidth() const;
+    // The height of the board in sight; 0 before it is laid out.
+    float BoardHeight() const;
 
     // A card being dragged or sized.
     struct CardDrag {

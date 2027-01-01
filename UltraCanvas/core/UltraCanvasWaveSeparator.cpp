@@ -7,8 +7,6 @@
 // between the separator and either neighbour whatever the pixel rounding.
 // A strip the separator's negative margin lays over the group before it is
 // left to that group, so a button's highlight there is not painted over.
-// Version: 1.0.1
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWaveSeparator.h"

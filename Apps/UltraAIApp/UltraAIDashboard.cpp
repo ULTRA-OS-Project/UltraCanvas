@@ -1,8 +1,4 @@
 // Apps/UltraAIApp/UltraAIDashboard.cpp
-// Version: 0.3.1 - the tiles, their tooltips, the header and Settings go through Tr
-// Version: 0.3.0 - the Agents tile; six tiles a row
-// Version: 0.2.0
-// Last Modified: 2026-12-14
 
 #include "UltraAIDashboard.h"
 #include "UltraAIDialogs.h"

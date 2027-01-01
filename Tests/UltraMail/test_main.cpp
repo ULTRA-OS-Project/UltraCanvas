@@ -1,8 +1,5 @@
 // Tests/UltraMail/test_main.cpp
 // Entry point for the UltraMail engine test binary.
-// Version: 0.1.1 - stdout unbuffered: under ctest it is a pipe, and a test
-//   that ends the process (abort, a crash) took every line before it along
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

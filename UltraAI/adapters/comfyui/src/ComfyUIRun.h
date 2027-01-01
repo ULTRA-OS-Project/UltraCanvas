@@ -7,8 +7,6 @@
 // the response type they fill, so everything between those two ends lives
 // here. Progress is reported through a capability-neutral event that each
 // adapter translates into its own ImageJobEvent / VideoJobEvent.
-// Version: 0.1.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 #pragma once
 

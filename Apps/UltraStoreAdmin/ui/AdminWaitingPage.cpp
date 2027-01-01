@@ -8,7 +8,6 @@
 // The questions run on threads of their own, not as the window's one job: a
 // slow portal keeps nobody from publishing. A thread holds the link below
 // and never the window, so the window may close while one is out.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "AdminWindow.h"
 

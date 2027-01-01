@@ -5,7 +5,6 @@
 // is checked here without a printer: the pages are drawn into an off-screen
 // page and into a recording target, and a job carrying the PDF and its pages
 // is handed to the renderers that take each.
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRichTextPrint.h"

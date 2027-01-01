@@ -1,3 +1,86 @@
+#### 2027-01-01 *0.9.834*
+- **What changed in a source file is kept beside it, in `FileHistory/`, not in its head.** Every change used to write a `// Version:` line at the top of each file it touched, so any two pull requests that touched one file conflicted there. A change now adds one small file of notes, `FileHistory/pending/<change>.md`; the numbers and dates are added on `main`, as for the changelogs.
+  - `scripts/file_history.py` shows a file's history, writes a note, and checks both; it replaces `scripts/check_version_history.py`.
+  - `scripts/merge_main.py` turns the lines an older branch wrote into such notes.
+
+#### 2027-01-01 *0.9.833*
+- **A DuckDB cursor whose query fails says why, and never that it was
+  cancelled.** DuckDB 1.5 stops its other workers with the connection's own
+  interrupt when a row cannot be computed, and a reader that looked at that
+  moment was told "Interrupted!", the error lost: one failing query in twenty,
+  reported as `Cancelled`, so an export or a comparison in UltraDBAdmin ended as
+  if someone had stopped it. The driver takes an interrupt nobody asked for as
+  a failed query and runs it again, its rows dropped, to read the error; one
+  that took more than five seconds to fail answers that the reason is lost.
+- **A damaged LibreOffice drawing could fill the memory or stop the program
+  that opened it.** An arc in a custom shape (the enhanced path's `G`) is
+  drawn as one curve for every quarter turn, and the file's angle had no
+  limit: 1e10 degrees made more than a hundred million curves, and 1e14
+  degrees are more quarter turns than an `int` counts (undefined; found by the
+  fuzzer on `main`). An arc of more than two turns is now drawn once round
+  plus what is left over (`BoundedSweep`): the same ellipse, ending at the
+  same place, so what follows it stays where it was. One up to two turns is
+  drawn as before.
+  - The same conversion without a check, in the same reader
+    (`UltraCanvasODGReader.cpp`): a picture fill with tiles of 1e-13 cm (now
+    stretched, with the note it already gave for too many tiles) and a hatched
+    shape of 1e308 cm (now without its lines). An arc of 1e308 degrees, which
+    is no number any more in radians, is left out.
+
+#### 2027-01-01 *0.9.832*
+- **DXF import: a page the file declares off the origin is its own again.**
+  The reader measures a drawing under a plain flip and then compares it with
+  the page `$EXTMIN` / `$EXTMAX` declare, but it had set `$EXTMIN` to zero
+  before measuring, so the declared page was compared from the origin. A page
+  from (100, 100) was taken as starting at (0, 0), with the drawing 100 units
+  in; a page from (1000, 2000), or below the origin, was refused and the
+  drawing's own outline used. The declared corner is now kept aside and
+  compared. `media/vector/DXF/women-body.dxf` now gets its declared
+  18.85 x 26.67 cm page.
+- **DXF import: what a limit cut short has a warning line of its own.** An
+  INSERT array past 4096 cells, the block reference budget, a block nested too
+  deep or inside itself, and a polyface past 200,000 faces were listed under
+  "unsupported entity types skipped". They are now reported as
+  `DXF import: limits reached: ...`; the unsupported line names only what the
+  reader does not read.
+- **An SVG picture in a .docx, .xlsx or .pptx file showed nothing in Excel,
+  Word or PowerPoint before 2016, or in other programs that draw no SVG.**
+  The writers kept only the SVG, which the picture named directly. Now they
+  keep it as Office does: a PNG copy, which the picture names and every
+  program draws, and the SVG in the picture's extension (`asvg:svgBlip`),
+  which Office 2016 and later draw instead.
+  - In a sheet or a slide the copy is drawn as large as the picture is shown,
+    at 192 pixels an inch; in a document, at its own size at that density
+    and at least 1,024 pixels on its longer side.
+  - The readers take the SVG where a picture's extension names one, so a
+    file read and saved again keeps one SVG and one copy; where the SVG's part
+    is missing, they read the PNG.
+  - `OfficeSvgPngCopy` (`UltraCanvasOfficeClipboard.h`) draws the copy;
+    `DrawingMLSvgBlipExtension` and `DrawingMLSvgBlipRelId`
+    (`UltraCanvasDrawingML.h`) write and read the extension.
+
+#### 2027-01-01 *0.9.831*
+- **UltraCanvasMediaViewer: files iCloud has not put on the device (iOS).**
+  A folder's files that iCloud keeps only as a hidden `.Name.icloud`
+  stand-in are in the viewer's list under their own names, so the arrow
+  keys, a swipe and the slideshow reach them. The one reached is downloaded
+  under the loading ring (`name · loading` in the info bar) and shown when
+  it is here; one that cannot come says why. Neighbours are not fetched
+  ahead, and the slideshow waits for a file on its way. `GetLoadingPath()`
+  names the file while it downloads, and `onFileDownloaded` tells a host
+  that lists the folder when a file has come.
+
+#### 2027-01-01 *0.9.830*
+- **UltraIM: the history from another device is the owner's to give**
+  (plug-in interface 32). `UltraIMHistoryState::asks` lists the account's
+  devices that ask this one for the messages from before they were linked
+  and wait (`UltraIMHistoryAsk`), `UltraIM_AnswerHistoryAsk` is the owner's
+  answer, and on the device that asked `awaitsApproval`, `approvalDeviceId`
+  and `refused` say where that stands. ChatCube Direct gives what was
+  written since a device was linked whenever it asks, and what was written
+  before unasked only on the main device, to a device it linked a moment
+  ago - see `Docs/Modules/UltraIM/README.md`.
+
 #### 2027-01-01 *0.9.829*
 - **FileLoader: any file as a picture for a place** - `UltraCanvasFileLoader::LoadPicture(path, request, error)` makes a bitmap, a layered image, a drawing, a PDF's first page or a 3D model into pixels of exactly the size a place needs (a desktop's background, a card, a slide's backdrop), a HiDPI screen's included: a photo is scaled as it is decoded, a drawing drawn and a model rendered at that size, cropped, whole or stretched, over a background of the caller's. It runs on a worker thread and keeps what it drew in the thumbnail cache on disk.
 - `AddPictureLoadTypes(opts)` gives the Open dialog's types for such a place - all pictures, drawings and 3D models this build reads, then each kind by itself; `GetPictureCategory`, `CanLoadPicture` and `GetPictureLoadExtensions` say what a file is as a picture. The FileLoader documentation has a chapter on it: *Any File as a Picture for a Place*.

@@ -10,8 +10,6 @@
 // android_main() calls, and the photos are the phone's gallery
 // (UltraCanvasPhotoLibrary). On a desktop it reads folders, which is how it
 // is developed and tested. Packaging: Apps/UltraAlbum/android/README.md.
-// Version: 0.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ui/UltraAlbumWindow.h"
 

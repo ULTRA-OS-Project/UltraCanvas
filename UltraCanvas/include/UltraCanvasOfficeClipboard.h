@@ -42,13 +42,6 @@
 //       PptxTableCells cells = PptxTableCellsFromRows(rows);   // a slide table's cells
 //   }
 //
-// Version: 1.2.0 - LoadOfficePicture reads drawings, layered images and 3D models too (UltraCanvasFileLoader::
-//                  LoadPictureAs), and a camera's raw file, which was kept as the TIFF it starts like;
-//                  LoadOfficePictureInBackground
-// Version: 1.1.0 - pictures: OfficePicture, IsOfficePictureFile, LoadOfficePicture, MakeOfficePicture,
-//                  GetClipboardPictures (a clipboard image, picture files copied in a file manager)
-// Version: 1.0.0 - tables, text and shapes between the flavours; the office clipboard's chart
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -179,5 +172,23 @@ void LoadOfficePictureInBackground(const std::string& path, OfficePictureUse use
 // no text beside it - cells copied in a spreadsheet come with a picture of
 // themselves, and there the cells are pasted. False when it holds neither.
 bool GetClipboardPictures(OfficePictureUse use, std::vector<OfficePicture>& pictures);
+
+// ===== AN SVG PICTURE IN AN OFFICE FILE =====
+// The PNG copy the .docx, .xlsx and .pptx writers keep beside an SVG picture
+// for the programs that draw no SVG (UltraCanvasDrawingML.h: how the blip
+// names both).
+//
+// doc-check: example
+//   std::vector<uint8_t> svg, png;   // svg: an SVG's bytes
+//   bool drawn = OfficeSvgPngCopy(svg, 120.0, 80.0, png);   // shown 120 x 80 points
+//
+// The PNG copy of an SVG's bytes, drawn `widthPt` x `heightPt` points as it
+// is shown at 192 pixels an inch (two pixels to the screen's one); without a
+// size (0), its own size at the same density, no less than
+// kOfficeSvgCopyMinSide pixels on its longer side. Never more than
+// kOfficePictureMaxSide pixels on its longer side. False when the bytes are
+// no SVG the image pipeline draws.
+constexpr int kOfficeSvgCopyMinSide = 1024;
+bool OfficeSvgPngCopy(const std::vector<uint8_t>& svg, double widthPt, double heightPt, std::vector<uint8_t>& png);
 
 } // namespace UltraCanvas

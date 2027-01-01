@@ -1,7 +1,5 @@
 // include/Plugins/Diagrams/UltraCanvasSequenceDiagram.h
 // UML sequence diagram element
-// Version: 1.0.0
-// Last Modified: 2026-08-07
 // Author: UltraCanvas Framework
 //
 // Renders an UltraCanvasSequenceModel as a UML 2 sequence diagram: lifeline

@@ -10,7 +10,6 @@
 //  - Plain CSV: unencrypted, for importing into a browser or another password
 //    manager. Marked as the dangerous choice, and confirmed again before any
 //    file is written.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

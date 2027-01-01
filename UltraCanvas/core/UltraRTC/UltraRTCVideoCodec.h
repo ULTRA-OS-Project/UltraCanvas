@@ -1,9 +1,6 @@
 // core/UltraRTC/UltraRTCVideoCodec.h
 // UltraRTC - the VP8 codec for call video (internal; FFmpeg's libavcodec
 // and libswscale, linked privately)
-// Version: 0.1.1 - Vp8Encoder::Close
-// Version: 0.1.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,7 +1,4 @@
 // Apps/UltraStoreAdmin/core/Finance.cpp
-// Version: 0.3.0 - SyncReversals removed with the payment service it read (2026-12-04)
-// Version: 0.2.0 - a period as a date range, the weeks, DaysAgoIso
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "Finance.h"
 

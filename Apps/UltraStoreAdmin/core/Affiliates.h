@@ -16,13 +16,6 @@
 // are signed up. The redemption itself - the purchase, the limit on uses,
 // the payout - is the UltraStore portal's; a sale made elsewhere is
 // recorded by hand (RecordSale), so the report and the payouts cover it.
-// Version: 0.3.0 - SyncSales removed with the payment service it read (2026-12-04): the portal keeps the sales
-// Version: 0.2.4 - DecimalCents / DecimalFromCents for Finance.h
-// Version: 0.2.3 - SyncSales takes the payment's `reference` (a renewal is a sale of its own)
-// Version: 0.2.2 - JoinPage and RetiredCodePage in the page frame (PageFrame.h), like CodeLandingPage
-// Version: 0.2.1 - JoinPage (the page behind the join link, with the store's contact; closed for a partner switched off), RetiredCodePage
-// Version: 0.2.0 - RecordSale with a reference; SyncSales from the payment service
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

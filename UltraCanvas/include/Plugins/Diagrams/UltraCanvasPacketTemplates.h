@@ -11,8 +11,6 @@
 // is the drift protection - it pins the template to the RFC rather than to
 // another module's private implementation.
 //
-// Version: 1.0.0
-// Last Modified: 2026-07-31
 // Author: UltraCanvas Framework
 #pragma once
 

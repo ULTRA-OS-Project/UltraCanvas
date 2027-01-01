@@ -1,7 +1,5 @@
 // Apps/UltraStore/core/PackageResolver.cpp
 // Target matching and install plans (PackageResolver.h).
-// Version: 0.1.1 - the messages through Tr, whole sentences
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "PackageResolver.h"
 

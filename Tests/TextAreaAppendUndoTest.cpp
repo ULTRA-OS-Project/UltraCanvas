@@ -7,8 +7,6 @@
 // its step, and the history from before an append goes with it, since undoing
 // it would take the appended text away too.
 // Runs headless under Xvfb; skips when there is no display.
-// Version: 1.0.0
-// Last Modified: 2026-12-09
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

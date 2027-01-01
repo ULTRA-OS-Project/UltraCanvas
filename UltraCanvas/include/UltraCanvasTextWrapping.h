@@ -23,8 +23,6 @@
 //     are allowed again — content beats typography (see Wrap);
 //   * text that fits its lines completely is re-broken balanced, so the lines
 //     come out near equal instead of the first taking all it can hold.
-// Version: 1.1.0
-// Last Modified: 2026-09-02
 // Author: UltraCanvas Framework
 #pragma once
 

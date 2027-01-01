@@ -29,8 +29,6 @@ ordinary library reads it:
 
 and is a list of these when what was asked for was established at different
 times or in different ways.
-
-Version: 0.2.0
 """
 
 from __future__ import annotations

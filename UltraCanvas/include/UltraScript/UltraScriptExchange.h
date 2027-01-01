@@ -24,8 +24,6 @@
 // "release", the numbers of objects nobody holds any more. The answer has
 // "value", in "classes" what is in it for the first time, and in "log" what
 // the command wrote.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -22,10 +22,6 @@
 //   Lcd            a digital watch: dark segments on a grey-green display
 //   Figures        the time as text, as large as it fits, and nothing else
 //
-// Version: 1.1.0 - Lcd; SevenSegments readable at 50 pixels
-// Version: 1.0.0 - the designs, from UltraDesktop's clock card, and Pilot, Bauhaus, DayAndNight,
-//                  SevenSegments and Figures
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 #pragma once
 

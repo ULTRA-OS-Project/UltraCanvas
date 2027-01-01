@@ -7,8 +7,6 @@ It says what the portal really does - what is marked, what an ad is chosen
 by, what is looked at, what is charged - so it is changed when that
 changes. What is not decided is not in it: whether an unused balance is
 paid back, for one.
-
-Version: 0.1.0
 """
 
 PREPARED = """1. What this is

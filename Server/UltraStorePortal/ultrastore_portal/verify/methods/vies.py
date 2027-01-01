@@ -19,8 +19,6 @@ number for it (`reference`), which proves that it was asked, and when.
 The answer's fields are read leniently (`valid` or `isValid`) and anything
 that does not say so plainly is "none": this module was written without the
 service in reach. `ultrastore-portal verify vat <VAT id>` shows what it says.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

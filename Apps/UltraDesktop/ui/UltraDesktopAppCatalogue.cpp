@@ -8,7 +8,6 @@
 // Windows 11 Start menu, read top to bottom. Add to it where an application
 // lands in the wrong category: in the section of the category it belongs to,
 // or near the top when its key must beat a broader one.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopAppCatalogue.h"

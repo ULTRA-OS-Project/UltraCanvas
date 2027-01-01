@@ -2,30 +2,6 @@
 which are here too while the account has no host of its own, and in
 urls_account.py when it has (identity/hosts.py). UltraVerify's are in
 verify/urls.py, and in urls_verify.py for a host of its own.
-
-Version: 0.19.0 - UltraVerify: verify/, operator verify/, v1/verify/
-Version: 0.18.0 - an app's reviews (web/reviews.py)
-Version: 0.17.0 - v1/storage/admin/: the offers
-Version: 0.16.0 - v1/storage/admin/: the figures UltraCloud Admin shows, the hosters and their prices
-Version: 0.15.0 - v1/purchases; admin/login/ leads somebody who is no operator to the account chooser
-Version: 0.14.0 - operator products/<id>/, promote/policy/; v1/operators/waiting
-Version: 0.13.0 - v1/storage/share, unshare, shared; operator storage/shared/
-Version: 0.12.0 - the cloud storage's files: v1/storage/list, folder, upload, finish, cancel, download, move, delete
-Version: 0.11.0 - v1/stripe/webhook
-Version: 0.10.0 - cloud storage: storage/, operator storage/, v1/storage, v1/storage/plans
-Version: 0.9.0 - ULTRA OS News: news/ (the pages, feed.atom, v1/posts, v1/categories, the team's v1/admin/),
-                 operator news/
-Version: 0.8.0 - the team's applications sign in: v1/operators/; the second factor: account signin/code/,
-                 two-factor/; admin/login/ is the account's sign-in
-Version: 0.7.0 - the feedback board's JSON service: feedback/
-Version: 0.6.0 - the account's JSON service: v1/me/recovery-keys, v1/recovery-keys/<id>;
-                 account/recovery-keys/<id>/remove/
-Version: 0.5.0 - advertising: promote/, console apps/<id>/promote/,
-                 operator promote/, v1/promote/
-Version: 0.4.0 - the OpenID Connect endpoints; the account's pages on the
-                 account's host; sso/callback
-Version: 0.3.0 - console: icon/, packages/<n>/edit/
-Version: 0.1.0
 """
 
 from django.conf import settings

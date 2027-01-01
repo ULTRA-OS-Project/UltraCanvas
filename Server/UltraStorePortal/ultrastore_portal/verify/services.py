@@ -35,9 +35,6 @@ What no call here gets around:
 Everything another module may ask is here too - `acts_for`, `may_act`,
 `identified`, `mark`, `public` - and takes an account's number and a public
 id. No other module reads the tables.
-
-Version: 0.2.0 - identity and age for everybody from 16, by call or picture; left_over
-Version: 0.1.0
 """
 
 from __future__ import annotations

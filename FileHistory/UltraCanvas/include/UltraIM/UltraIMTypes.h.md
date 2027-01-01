@@ -1,0 +1,41 @@
+# UltraCanvas/include/UltraIM/UltraIMTypes.h
+
+- **0.1.36** (2026-12-28) the history given later than at linking is the owner's to allow: UltraIMHistoryAsk; UltraIMHistoryState::awaitsApproval, refused, approvalDeviceId, asks
+- **0.1.35** UltraIMAccountProfile::waitsForEmail: no chat before the e-mail address is confirmed
+- **0.1.34** a phone number confirmed only with a paid plan, and an account back by a link texted to it: UltraIMAccountProfile::paidPlan, paidUntil, phoneRecoveryAvailable, recoveryWaitingUntil; UltraIMRecoveryChallenge::byPhone, waitSeconds; UltraIMPendingRecovery
+- **0.1.31** UltraIMAccountProfile::acceptedTerms; UltraIMProviderInfo::accountDeletion; UltraIMDeviceSafety::isDeletedAtService
+- **0.1.30** changing a message while it is still being sent: UltraIMEditSupport, the MessageEditFailed event
+- **0.1.29** UltraIMDeviceSafety::isNotListedHere: the account is on this device, which is none of its devices; UltraIMRecoveryChallenge::linkSent
+- **0.1.28** UltraIMAccountProfile::emailLinkFailed, phoneCodeFailed: the link for the e-mail address, the code for the phone number, could not be sent; the ProfileChange event
+- **0.1.27** IUltraIMFileStore, UltraIMFileStoreState, UltraIMStoredFile, UltraIMTransferWatch: a storage the application has for files too large for a network's own way
+- **0.1.13** the history from another device of the account: UltraIMHistoryScope, UltraIMHistoryState, the HistoryChange event
+- **0.1.12** UltraIMDeviceSafety: logOutByCode, canSetLogOutCode (a logout confirmed by an authenticator's code)
+- **0.1.26** a device removed, signed out or logged out, and the spare key: UltraIMDevice::isLoggedOut, loggedOutMs and keepsSpareKey; UltraIMDeviceSafety; UltraIMSpareKeyCallback; the AccountGone event
+- **0.1.25** an account on several devices: UltraIMDevice, UltraIMDeviceLink, UltraIMDeviceLinkRequest, the DeviceLinkChange and DevicesChange events, the notices about a contact's devices, UltraIMProviderInfo::deviceLinking
+- **0.1.24** UltraIMSecurityCode; UltraIMConversation::isVerified
+- **0.1.23** UltraIMEvent::isScreenShare: a call's pictures are the other side's screen
+- **0.1.22** reporting a chat or its messages to the network's moderators: UltraIMReportOption, UltraIMReportStep, UltraIMReportState, UltraIMReportCallback; UltraIMProviderInfo::reporting
+- **0.1.21** contact requests: UltraIMConversation::isRequest, UltraIMProviderInfo::contactRequests; UltraIMNotice, UltraIMMessage::notice, noticeNames: what a SystemEvent says
+- **0.1.20** lastSeenMs on UltraIMContact, UltraIMConversation and UltraIMEvent: when someone was last online; UltraIMAccountProfile::lastSeenSupported, lastSeenShared: whether others see the owner's
+- **0.1.19** UltraIMMessage::ownReactions, UltraIMReactionsCallback; the Reactions capability is giving them (UltraIM_SetReaction, UltraIM_FetchReactionChoices)
+- **0.1.18** UltraIMPictureHandling, UltraIMSendOptions::picture: a picture sent as the provider sees fit, as the application prepared it, or as the original file
+- **0.1.17** MessageDelivered: errorText, when Failed, says why (documented; the field was there)
+- **0.1.16** UltraIMAccountProfile::picturePath, pictureSupported, pictureChanged: the owner's profile picture
+- **0.1.15** UltraIMConversation::description, UltraIMPublicGroup::description
+- **0.1.14** UltraIMConversation::isPublic, UltraIMPublicGroup: public groups found and joined
+- **0.1.13** UltraIMAuthStep::Browser: a sign-in page to open in the browser (Mastodon)
+- **0.1.12** UltraIMEventType::TransferProgress; UltraIMSearchKind::Audio: a file's bytes on their way, up or down
+- **0.1.11** UltraIMSendOptions::durationSeconds: a voice note's or a video's length, sent along
+- **0.1.10** UltraIMConversation::memberCount: everyone in a group whose memberIds are a first page
+- **0.1.9** groups managed after they are made: UltraIMCapabilityFlags ManageGroups and LeaveConversation; UltraIMConversation::ownerId and memberNames
+- **0.1.8** deleting a message for oneself or for everyone: UltraIMDeleteScope, UltraIMDeleteChoices
+- **0.1.7** searching messages: UltraIMSearchKind, UltraIMMessageSearch, UltraIMSearchPage, UltraIMSearchCallback, the SearchMessages capability
+- **0.1.6** account recovery by a link e-mailed to the confirmed address (UltraIMRecoveryAnswer without codes); the e-mail address confirmed by a link, the phone by a code
+- **0.1.5** UltraIMPreviewMaker: the application's way of making a preview picture of a file to send
+- **0.1.4** UltraIMAttachment::thumbnailPath (a video's or a file's preview picture); UltraIMAttachmentCallback
+- **0.1.3** UltraIMAuthStep::OtherDevice: a sign-in confirmed on another device (a QR code scanned there)
+- **0.1.2** UltraIMProviderInfo::authResendHint: a sign-in code can be asked for another way
+- **0.1.3** the profile's verified flags and recovery state; UltraIMContactChannel, UltraIMRecoveryChallenge, UltraIMRecoveryAnswer: account recovery by codes to the e-mail and the phone
+- **0.1.2** UltraIMAccountProfile (name, e-mail, phone), UltraIMSignInProtection, credentials.email
+- **0.1.1** UltraIMSharedCredentialsCallback: credentials one provider's service keeps for another
+- **0.1.0**

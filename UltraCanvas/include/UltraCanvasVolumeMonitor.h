@@ -27,13 +27,6 @@
 // notifications). Where none exists the monitor polls the volume list on a
 // background thread instead, so Start() succeeds on every platform and the
 // caller never needs a fallback of its own.
-// Version: 1.3.0 - VolumeIdOf: which volume a path is on, to tell a deleted file from one whose
-//                  drive is away
-// Version: 1.2.0 - ReadVolumeName: a drive letter's own volume name
-// Version: 1.1.0 - ListGvfsVolumes: phones, cameras and shares a Linux desktop
-//                  mounted through GVFS are volumes too
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 

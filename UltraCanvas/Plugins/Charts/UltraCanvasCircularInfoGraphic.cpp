@@ -1,7 +1,5 @@
 // Plugins/Charts/UltraCanvasCircularInfoGraphic.cpp
 // Multi-ring circular infographic element.
-// Version: 1.0.0
-// Last Modified: 2026-07-29
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasCircularInfoGraphic.h"
 #include "Plugins/Charts/UltraCanvasChartNumber.h"

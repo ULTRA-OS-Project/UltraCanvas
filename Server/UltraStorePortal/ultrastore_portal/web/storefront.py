@@ -1,10 +1,5 @@
 """The store's public pages: the front page, browsing and searching, an
 app's page, a publisher's page.
-
-Version: 0.6.0 - the published posts of ULTRA OS News in the sitemap
-Version: 0.5.0 - the marked advertisements of a page (promote/): the Discover
-                 row, a search and a category list, beside a listing
-Version: 0.1.0
 """
 
 from __future__ import annotations

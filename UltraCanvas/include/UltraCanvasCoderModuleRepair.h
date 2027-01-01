@@ -24,8 +24,6 @@
 // folder and the "is this a system DLL's name" answer. On Windows,
 // RepairPackagedCoderModules finds the package's coder folders beside the
 // executable and asks System32; on every other platform it does nothing.
-// Version: 1.0.0
-// Last Modified: 2026-10-01
 // Author: UltraCanvas Framework
 #pragma once
 

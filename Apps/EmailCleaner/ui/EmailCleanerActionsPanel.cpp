@@ -1,5 +1,4 @@
 // Apps/EmailCleaner/ui/EmailCleanerActionsPanel.cpp
-// Version: 0.2.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerActionsPanel.h"
 

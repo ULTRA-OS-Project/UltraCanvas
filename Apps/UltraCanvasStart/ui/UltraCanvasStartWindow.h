@@ -22,15 +22,6 @@
 // The checks, the install and the build run a package manager or cmake and
 // block on it, so they run on a worker thread; results come back through a queue a UI timer
 // drains, the pattern UltraCleaner and UltraSocial use.
-// Version: 0.6.0 - the Framework step's warning where the SDK is not for this system
-// Version: 0.5.0 - the Framework step asks the server for the newest SDK
-//                  (pub/LATEST), downloads it, and moves a project to it
-// Version: 0.4.0 - step 6, Build: the skeleton compiled from the window, the
-//                  first prompt and the report after it
-// Version: 0.3.0 - the stepper: five steps, Back / Next, the Guide and the
-//                  Report as dialogs (the workflow proposal, implemented)
-// Version: 0.2.0 - UltraMail's look: theme header, cards, Markdown views
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

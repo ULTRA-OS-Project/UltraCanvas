@@ -16,9 +16,6 @@ does not hold the other.
     signer       the key the codes are signed with that people show (show.py)
 
 Without the key nothing here opens, and nothing else stops working.
-
-Version: 0.2.0 - phone_hash, name_hash, code_hash, signer
-Version: 0.1.0
 """
 
 from __future__ import annotations

@@ -12,8 +12,6 @@
 // runs keyed in the legend. Heikin-Ashi candles are computed properly
 // (HeikinAshiCandles) rather than drawn as plain candles.
 //
-// Version: 1.0.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 #pragma once
 

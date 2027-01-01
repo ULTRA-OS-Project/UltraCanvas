@@ -12,8 +12,6 @@
 // Every template uses core nodes only: shipping templates that depend on
 // custom nodes would make the adapter fail on a stock install, and custom
 // nodes are GPL-3.0 derivative works this repository does not redistribute.
-// Version: 0.2.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 #pragma once
 

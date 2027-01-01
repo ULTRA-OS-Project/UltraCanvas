@@ -9,8 +9,6 @@
 // Not available before Windows 10 1809, which reads no per-user fonts, nor
 // in an MSIX package, whose writes to HKCU and %LOCALAPPDATA% stay inside
 // the package where neither Windows nor other programs look.
-// Version: 1.0.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 #include "UltraCanvasUserFonts.h"
 #include "UltraCanvasUtils.h"          // Utf8ToWide / WideToUtf8

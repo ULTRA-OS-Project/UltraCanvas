@@ -1,7 +1,6 @@
 // include/IODeviceManager/UltraCanvasIODevicePrinter.h
 // PrinterDevice and the renderer/transport seam that lets an application
 // choose GutenPrint or the platform's own driver on any platform.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -5,8 +5,6 @@
 // foreign one refused - an earlier version's plain files converted, and the
 // mailbox database turned into an encrypted one in place and opened with its
 // key.
-// Version: 0.1.1 - two writers of one message
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

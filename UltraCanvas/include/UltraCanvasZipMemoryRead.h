@@ -13,8 +13,6 @@
 //
 // Header-only and without miniz.h, so a reader built on its own (the eBook
 // archive in its tests) needs nothing more than this file.
-// Version: 1.0.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 

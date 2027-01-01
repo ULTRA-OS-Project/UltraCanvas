@@ -10,8 +10,6 @@
 // of their own that is never written to disk (UltraFilerRemoteDrives keeps
 // it): a phone is a drive while it is plugged in, not a place the user
 // configured, and it goes when it is pulled out.
-// Version: 1.0.0
-// Last Modified: 2026-11-01
 // Author: UltraCanvas Framework
 #pragma once
 

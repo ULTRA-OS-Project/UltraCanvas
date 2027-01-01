@@ -1,10 +1,5 @@
 // Apps/UltraPress/hosting/UltraPressHosting.cpp
 // See UltraPressHosting.h.
-// Version: 0.6.1 - the reasons the host list cannot be opened through Tr
-// Version: 0.6.0 - the data folder rule; the settings folder of 0.5 adopted
-// Version: 0.5.1 - the remove verb for pruning
-// Version: 0.5.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressHosting.h"
 

@@ -1,8 +1,5 @@
 // core/CSSLayout/LayoutUtils.cpp
 // Shared helpers: dimension resolution, edge resolution, constraint clamping.
-// Version: 1.3.0 - hasSetSize, auditKeptSize
-// Version: 1.2.0 - resolveDimension adds a Dimension's offsetPx
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework
 
 #include "CSSLayout/LayoutUtils.h"

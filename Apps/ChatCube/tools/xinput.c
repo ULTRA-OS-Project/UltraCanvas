@@ -17,10 +17,6 @@
 // The verbs follow one another on one command line, in order.
 // Build: cc -O1 -o xinput xinput.c -lX11 -lXtst (screenshot.sh does it).
 //
-// Version: 0.1.2 - drag: a rectangle dragged with the left button (the screenshot picker)
-// Version: 0.1.1 - rclick and move: a right-click menu, and a hover that opens its submenus
-// Version: 0.1.0
-// Last Modified: 2026-11-23
 // Author: UltraCanvas Framework / ULTRA OS
 #include <X11/Xlib.h>
 #include <X11/keysym.h>

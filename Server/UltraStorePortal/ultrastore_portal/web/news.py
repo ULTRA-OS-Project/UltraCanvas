@@ -3,9 +3,6 @@ operator's pages where the staff write, publish and withdraw the posts
 (news/). Writing is the role's `news.post` (accounts/roles.py); every
 operator reads the list. A post's pictures are added, made its cover and
 removed on its page (`operator_news_picture`).
-
-Version: 0.2.0 - a post's pictures: the cover on its page and in the list, the pictures in its text
-Version: 0.1.0
 """
 
 from __future__ import annotations

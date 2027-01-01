@@ -8,11 +8,6 @@
 //
 // Backend: libcoap3 (libcoap-3-openssl or libcoap-3-notls). The plug-in
 // CMakeLists falls back to whichever is installed.
-// Version: 0.1.2 - every entry point is guarded (UltraNetPluginGuard.h): an
-//                  exception becomes a PluginError result or an invalid
-//                  handle, never ends the process
-// Version: 0.1.1
-// Last Modified: 2026-07-05
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include <UltraNet/UltraNetCore.h>

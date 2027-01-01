@@ -1,11 +1,4 @@
 // UltraCloud/core/UltraCloudRegistry.cpp
-// Version: 0.6.0 - Cloudflare R2
-// Version: 0.5.0 - SetThreadCredentialRenewal
-// Version: 0.4.0 - SetThreadTransferProgress
-// Version: 0.3.0 - the ULTRA OS Cloud
-// Version: 0.2.0 - SetThreadDownloadContinues / DownloadContinues
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudProvider.h>
 #include <UltraCloud/UltraCloudMemory.h>

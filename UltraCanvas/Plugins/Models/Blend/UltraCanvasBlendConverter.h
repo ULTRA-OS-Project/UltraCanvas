@@ -32,8 +32,6 @@
 // rather than implying otherwise. Read-only: writing a .blend would mean
 // writing Blender's structs for one specific build.
 //
-// Version: 2.0.0
-// Last Modified: 2026-09-11
 // Author: UltraCanvas Framework
 #pragma once
 

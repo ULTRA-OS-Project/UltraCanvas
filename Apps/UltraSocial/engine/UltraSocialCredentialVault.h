@@ -10,7 +10,6 @@
 // Layout in the vault folder: `ultrasocial.vault` (the encrypted store) and
 // `device.key` (the random passphrase that unlocks it without a prompt). Keys
 // are "social.ultrasocial.<accountId>".
-// Version: 0.2.0 - profile of UltraVault::DeviceKeyVault (was the 0.1 file format)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

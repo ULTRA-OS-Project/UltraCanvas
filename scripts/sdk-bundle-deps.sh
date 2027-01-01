@@ -76,9 +76,6 @@
 # builds Tests/PackageConsumer against the bundled files alone
 # (PKG_CONFIG_LIBDIR pointed at nothing) to prove they are enough.
 #
-# Version: 0.4.0 - Linux: FFmpeg's libraries from an LGPL build (UC_SDK_FFMPEG)
-# Version: 0.3.0 - Linux: GStreamer's plug-ins, with the libraries only they need
-# Version: 0.2.0
 # Author: UltraCanvas Framework / ULTRA OS
 set -eu
 

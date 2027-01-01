@@ -3,8 +3,6 @@ ULTRASTORE_PORTAL_VERIFY_DB set - one of their own. No table here has a
 foreign key into another module's, so either works; what this module does
 together with the portal's (the audit log, the queue of mails) runs in a
 transaction of each.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

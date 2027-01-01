@@ -24,14 +24,6 @@
 // ends an application that touches Bluetooth without it) and
 // NSLocationWhenInUseUsageDescription; package-macos.sh writes both for
 // UltraDesktop.
-// Version: 1.2.0 - the reasons a call fails with and a device's kind are
-//   translated (Tr); what macOS said (Describe) stays as macOS said it
-// Version: 1.1.1 - while macOS asks for Location Services the Wi-Fi panel says so,
-//                  instead of pointing to System Settings
-// Version: 1.1.0 - pairing codes: IOBluetoothDevicePair's passkey, comparison
-//                  and PIN requests go to the pairing handler
-// Version: 1.0.0
-// Last Modified: 2026-11-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWirelessBackend.h"

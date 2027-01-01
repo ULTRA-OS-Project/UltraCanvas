@@ -1600,6 +1600,72 @@ int main(int argc, char** argv) {
         CHECK(!WordFormatInternal::ParagraphIsOneInlineImage({lone}, promoted));
     }
 
+    // ===== 5g4b. An SVG picture in .docx: a PNG copy the blip names, the SVG in its extension =====
+    // (The copy here is Tests/OfficeSvgPngCopyStandIn.cpp's: this test builds
+    // without the image pipeline.)
+    {
+        UCRichDocument drawn;
+        const std::string svgText =
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"20\"><rect width=\"40\" height=\"20\"/></svg>";
+        const std::vector<uint8_t> svg(svgText.begin(), svgText.end());
+        const int media = drawn.AddMedia("drawing.svg", "image/svg+xml", svg);
+        RichDocBlock block;
+        RichTextRun picture;
+        picture.text = RichTextRun::kObjectReplacement;
+        picture.mediaIndex = media;
+        picture.imageWidthPt = 60.0f;
+        picture.imageHeightPt = 30.0f;
+        RichTextRun words;
+        words.text = "an svg";
+        block.runs = {picture, words};
+        drawn.blocks.push_back(block);
+        const std::string path = TmpPath("svg-picture.docx");
+        std::string err;
+        CHECK_MSG(UCWordDocumentIO::Save(path, drawn, err), err);
+        UCZipPackageReader zip;
+        std::string documentXml, rels, types, svgPart, pngPart;
+        CHECK(zip.Open(path) && zip.ReadEntry("word/document.xml", documentXml)
+              && zip.ReadEntry("word/_rels/document.xml.rels", rels) && zip.ReadEntry("[Content_Types].xml", types));
+        CHECK_MSG(documentXml.find("<a:blip r:embed=\"rIdImgPng1\"><a:extLst><a:ext uri=\"{96DAC541-7B7A-43D3-8B79-37D633B846F1}\">"
+                                   "<asvg:svgBlip xmlns:asvg=\"http://schemas.microsoft.com/office/drawing/2016/SVG/main\" "
+                                   "r:embed=\"rIdImg1\"/></a:ext></a:extLst></a:blip>") != std::string::npos,
+                  "the blip names the PNG copy, its extension the SVG");
+        CHECK(rels.find("Id=\"rIdImg1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" "
+                        "Target=\"media/image1.svg\"") != std::string::npos);
+        CHECK(rels.find("Id=\"rIdImgPng1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" "
+                        "Target=\"media/image1.png\"") != std::string::npos);
+        CHECK(zip.ReadEntry("word/media/image1.svg", svgPart) && svgPart == svgText);
+        CHECK(zip.ReadEntry("word/media/image1.png", pngPart) && pngPart.compare(0, 4, "\x89PNG") == 0);
+        CHECK(types.find("Extension=\"svg\" ContentType=\"image/svg+xml\"") != std::string::npos
+              && types.find("Extension=\"png\" ContentType=\"image/png\"") != std::string::npos);
+        // Read back: the SVG, not its copy; saved again, one copy.
+        UCRichDocument back;
+        CHECK_MSG(UCWordDocumentIO::Load(path, back, err), err);
+        CHECK_MSG(back.media.size() == 1 && back.media[0].mimeType == "image/svg+xml" && back.media[0].data == svg,
+                  "read back as the SVG (" + std::to_string(back.media.size()) + " pictures)");
+        // A program that kept the copy and dropped the SVG's relationship: the PNG.
+        std::string dropped = rels;
+        const size_t svgRel = dropped.find("<Relationship Id=\"rIdImg1\"");
+        if (svgRel != std::string::npos) dropped.erase(svgRel, dropped.find("/>", svgRel) + 2 - svgRel);
+        const std::string pngOnly = TmpPath("svg-picture-png-only.docx");
+        {
+            UCZipPackageWriter edited;
+            bool copied = edited.Open(pngOnly);
+            for (const std::string& name : zip.EntryNames()) {
+                std::string data;
+                if (name == "word/_rels/document.xml.rels") data = dropped;
+                else if (!zip.ReadEntry(name, data)) copied = false;
+                copied = copied && edited.AddEntry(name, data);
+            }
+            CHECK(copied && edited.Finalize());
+        }
+        UCRichDocument fallback;
+        CHECK_MSG(UCWordDocumentIO::Load(pngOnly, fallback, err), err);
+        CHECK_MSG(fallback.media.size() == 1 && fallback.media[0].mimeType == "image/png"
+                  && std::string(fallback.media[0].data.begin(), fallback.media[0].data.end()) == pngPart,
+                  "without the SVG's relationship, the PNG copy");
+    }
+
     // ===== 5g5. Named styles survive ODT and DOCX =====
     {
         auto styled = std::make_shared<UCRichDocument>();

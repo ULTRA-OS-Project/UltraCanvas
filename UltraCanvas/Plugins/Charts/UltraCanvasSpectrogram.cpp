@@ -1,7 +1,5 @@
 // Plugins/Charts/UltraCanvasSpectrogram.cpp
 // Audio spectrogram element (STFT in front of the heatmap element).
-// Version: 1.0.0
-// Last Modified: 2026-06-18
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasSpectrogram.h"
 #include "Plugins/Charts/UltraCanvasChartNumber.h"

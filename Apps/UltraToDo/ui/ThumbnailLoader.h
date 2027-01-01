@@ -7,7 +7,6 @@
 //
 // An element is held weakly: a list that is rebuilt, or a dialog that is
 // closed, while a picture is being made only drops the elements it had.
-// Version: 0.1.0 - out of UltraToDoWindow, for the task dialog too
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

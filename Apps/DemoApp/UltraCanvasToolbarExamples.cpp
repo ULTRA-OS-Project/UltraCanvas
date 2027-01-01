@@ -1,9 +1,5 @@
 // Apps/DemoApp/UltraCanvasToolbarExamples.cpp
 // Comprehensive demonstration of toolbar component functionality
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                  example, every text sized to fit, toolbars as wide as the page
-// Version: 1.0.2
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

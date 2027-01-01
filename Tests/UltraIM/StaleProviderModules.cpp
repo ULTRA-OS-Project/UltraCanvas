@@ -5,8 +5,6 @@
 //   ULTRAIM_STALE_OTHER  - says it was built for another version
 // Either one registering a provider makes UltraIMTests' count of the modules
 // loaded wrong. Its own vtable would not match the host's interface.
-// Version: 0.1.0
-// Last Modified: 2026-11-01
 // Author: UltraCanvas Framework
 
 #include "FakeProvider.h"

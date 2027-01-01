@@ -13,8 +13,6 @@ is opened in memory and written anew before it is encrypted:
 
 Then it is a paper like any other (document.py): encrypted with a key of its
 own, gone with the decision, after 14 days at the latest.
-
-Version: 0.2.0
 """
 
 from __future__ import annotations

@@ -1,11 +1,6 @@
 // core/UltraCanvasDiskCache.cpp
 // The retention policy shared by every cache UltraCanvas keeps on disk.
 // See UltraCanvasDiskCache.h for why it lives in one place.
-// Version: 1.1.0 - SweepFolders
-// Version: 1.0.1 - the cache folder's variables (LOCALAPPDATA, HOME, XDG_CACHE_HOME,
-//                  TMPDIR) read as UTF-8 (GetEnvUtf8)
-// Version: 1.0.0
-// Last Modified: 2026-09-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDiskCache.h"

@@ -1,6 +1,5 @@
 // include/Plugins/Diagrams/UltraCanvasPertChart.h
 // Interactive PERT (Program Evaluation and Review Technique) chart component
-// Version: 1.2.0
 //
 // Changelog:
 //   1.2.0 - Flexible node definition system: PertNodeTemplate describes a

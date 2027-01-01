@@ -20,9 +20,6 @@
 // media/3D, which was given the hull it never had. Without it only the
 // synthetic cases run.
 //
-// Version: 1.2.0 - the frame rate is written dot-decimal under a comma-decimal locale
-// Version: 1.1.0
-// Last Modified: 2026-10-15
 // Author: UltraCanvas Framework
 
 #include "Models/MS3D/UltraCanvasMS3DConverter.h"

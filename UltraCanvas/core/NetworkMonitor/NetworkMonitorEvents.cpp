@@ -12,8 +12,6 @@
 // accepted - and remembers what it found, so the Closed event that follows
 // a matched Opened is attributed too, though the socket is gone by then.
 //
-// Version: 0.8.0
-// Last Modified: 2026-09-29
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NetworkMonitor/NetworkMonitorEvents.h"
 #include "NetworkMonitor/NetworkMonitorBackend.h"

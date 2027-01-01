@@ -23,69 +23,6 @@
 // through, ULTRA OS's own by default), Extras > Data folder (where ChatCube keeps its identity, its
 // history and its settings, to open or copy) and Extras > About.
 //
-// Version: 0.20.2 - Handling > Translation: a long language name takes two lines
-// Version: 0.20.1 - Handling > Translation: English is in the list too, as Loaded; the switch says Translate messages,
-//                   and Download turns it on
-// Version: 0.20.0 - Extras > Delete my ID; Extras > About opens the terms of service and the privacy declaration
-// Version: 0.19.1 - Calls and sounds > Devices says when a call going on could not open a device chosen, and
-//                   what it uses instead (ShowDeviceNote); the tests find a device by its name once its id changed
-// Version: 0.19.0 - Calls and sounds: Devices (the microphone, the speaker, where the ring plays, the camera),
-//                   Test (five seconds of the microphone played back, the speaker, the camera's picture),
-//                   Incoming calls (to the front, a notification) and Sounds (each event's: ChatCube's, none,
-//                   or a file); Messages > New messages' sound switch is the Sounds page's choice
-// Version: 0.18.1 - Networks > Devices: says when the e-mail whose link logs a device out, or lets this one back
-//                   in, could not be sent, and that it is being sent
-// Version: 0.18.0 - Networks > Cloud storage: signing in to the ULTRA OS Cloud, what ChatCube keeps there, and
-//                   whether files over 64 MB go through it
-// Version: 0.17.0 - Networks > Devices: this device's menu copies the earlier chats from another device, and a
-//                   line says where that stands
-// Version: 0.16.0 - Handling > Translation: Translate in a message's menu, off until turned on; the language
-//                   it translates into; the languages on this device, each downloaded or removed by a click
-// Version: 0.15.0 - Networks > Devices: what confirms a logout - the e-mailed link, or the code of an authenticator
-//                   the main device sets up there; Log out now and Ask to be let back in ask for the code then
-// Version: 0.14.1 - Networks > Devices: a linked device calls and makes groups now, and the note says so
-// Version: 0.14.0 - Handling > Copy messages: whether Copy chooses several messages before it copies - from
-//                   the bar over a message, from its menu
-// Version: 0.13.0 - Networks > Devices: each device has a menu - rename, remove, sign out of this device, log
-//                   out now, let back in, keep a spare key, make this the main device; this device's name is
-//                   asked for in a dialog
-// Version: 0.12.0 - Networks > Devices: the devices of the ChatCube ID, this device's name, and one more
-//                   linked by its pairing code and the number both show
-// Version: 0.12.0 - Messages > Formatting: messages written in Markdown shown formatted, or as written
-// Version: 0.11.0 - Messages > Blocked people: who is blocked, each with Unblock
-// Version: 0.10.0 - Messages > Last online: whether others see when the owner was last online - the relay's to
-//                  keep, so asked of it when the page is shown and changed there (FillLastSeen, ShareLastSeen)
-// Version: 0.9.0 - Handling > Video previews: a video that came without a preview picture fetched in
-//                  the background for one - never, up to 10 MB, up to 50 MB or always
-// Version: 0.8.1 - Messages > New messages: on Linux the number is on ChatCube's icon in the panel or dock
-// Version: 0.8.0 - a narrow window (a phone): the pages' list fills it, a page opens in its place
-//                   under a way back, the texts and controls as wide as the window has room for;
-//                   General > Startup and the magnification glass not offered on a phone
-// Version: 0.7.0 - Handling > Transfer images: optimize without asking, ask with the sizes, or always
-//                  the original file
-// Version: 0.6.1 - Messages > New messages says that a call and a muted chat announce nothing
-// Version: 0.6.0 - Messages > New messages: the chime, the notification on the desktop, the taskbar
-// Version: 0.5.2 - Display > Mouse pointer magnification glass: the glass of the screenshot's
-//                  selection - shown or not, 2x to 6x, its size
-//                  (the tree is 280 wide for the page's name, the window 820); the overview
-//                  names it under Display
-// Version: 0.5.1 - General > Startup: manually, or when the computer starts (in the background)
-// Version: 0.4.8 - the XMPP note: TLS on its own, WebSocket only where that is all
-// Version: 0.4.7 - a note on the IRC account
-// Version: 0.4.6 - a note on the XMPP account
-// Version: 0.4.5 - a note on the Signal account (signal-cli)
-// Version: 0.4.4 - a note on the Mattermost and Zulip accounts
-// Version: 0.4.3 - Mastodon in the notes on accounts, the data folder and the networks
-// Version: 0.5.0 - Display > Feature icons: where each icon around the message field is - in the
-//                  field, behind the + button, or not shown
-// Version: 0.4.2 - the look follows a change while open (OnLook): a choice on the Look page shows at once
-// Version: 0.4.1 - every text a person reads through Tr (UltraLocalisation)
-// Version: 0.4.0 - Networks > Relay: the relay server, no longer asked on the sign-in page
-// Version: 0.3.0 - Appearance > Look: System beside Light and Dark
-// Version: 0.2.0 - Networks > Proxy: the proxy Matrix and the relay are
-//                  reached through, shared by every ULTRA OS application
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeSettingsWindow.h"
@@ -131,6 +68,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <set>
 #include <utility>
 
 using namespace UltraCanvas;
@@ -2289,6 +2227,23 @@ void OpenDeviceMenu(State* d, const DeviceRow& device, const UltraIMDeviceSafety
             item(Tr("Sign out of this device\xE2\x80\xA6"), [d, keeps]() { SignOutOfThisDevice(d, keeps); });
         }
     } else {
+        // It asks for the chats from before it was linked, and waits: the
+        // owner's word (the main window asked the same when it began).
+        if (d->hooks->historyState && d->hooks->answerHistoryAsk && !device.isLoggedOut) {
+            bool asks = false;
+            for (const UltraIMHistoryAsk& ask : d->hooks->historyState().asks) asks = asks || ask.deviceId == device.id;
+            if (asks) {
+                const auto answer = [d, device](bool allow) {
+                    d->hooks->answerHistoryAsk(device.id, allow, [d](const std::string& why) {
+                        if (d->closed) return;
+                        if (!why.empty()) UltraCanvasAlert::Error(why, DeviceTitle(), nullptr, d->window.get());
+                        FillDevices(d);
+                    });
+                };
+                item(Tr("Let it copy my earlier chats"), [answer]() { answer(true); });
+                item(Tr("Do not let it copy my chats"), [answer]() { answer(false); });
+            }
+        }
         if (device.isLoggedOut && safety.isMainDevice && d->hooks->letDeviceBackIn) {
             item(Tr("Let it back in"), [d, device]() { d->hooks->letDeviceBackIn(device.id, AfterDeviceAction(d)); });
         } else if (!device.isLoggedOut) {
@@ -2352,7 +2307,8 @@ void CloseLogoutSetup(State* d) {
 void ShowHistory(State* d) {
     if (!d->historyLine || !d->hooks->historyState) return;
     const UltraIMHistoryState state = d->hooks->historyState();
-    const std::string text = state.finished && !state.waiting ? std::string() : ChatCubeSettingsWindow::HistoryText(state);
+    const std::string text = state.finished && !state.waiting && !state.awaitsApproval
+                                 ? std::string() : ChatCubeSettingsWindow::HistoryText(state);
     if (d->historyLine->GetText() != text) d->historyLine->SetText(text);
     d->historyShown = !text.empty();
     PlaceDevicesPage(d);
@@ -2443,6 +2399,11 @@ void FillDevices(State* d) {
         // (Asked after the list: the list's answer says what the relay offers.)
         const UltraIMDeviceSafety safety = d->hooks->deviceSafety ? d->hooks->deviceSafety() : UltraIMDeviceSafety();
         constexpr int kManageWidth = 116;       // "Manage" is longer in other languages
+        // (The devices that ask this one for the earlier chats and wait for the owner's word.)
+        std::set<std::string> asksForChats;
+        if (d->hooks->historyState && d->hooks->answerHistoryAsk) {
+            for (const UltraIMHistoryAsk& ask : d->hooks->historyState().asks) asksForChats.insert(ask.deviceId);
+        }
         bool onMain = false;
         int n = 0;
         for (const ChatCubeSettingsWindow::Device& device : devices) {
@@ -2474,6 +2435,7 @@ void FillDevices(State* d) {
                 about += " \xC2\xB7 " + TrF("last online {0}, {1}", FormatDate(device.lastOnlineMs),
                                            FormatTime(device.lastOnlineMs));
             if (!device.isMain && device.addedMs > 0) about += " \xC2\xB7 " + TrF("linked {0}", FormatDate(device.addedMs));
+            if (asksForChats.count(device.id) != 0) about += " \xC2\xB7 " + Tr("asks for your earlier chats");
             if (device.keepsSpareKey) about += " \xC2\xB7 " + Tr("keeps the spare key");
             else if (safety.isMainDevice && !safety.spareKeyPendingId.empty() && safety.spareKeyPendingId == device.id)
                 about += " \xC2\xB7 " + Tr("a spare key is on its way");
@@ -3532,6 +3494,9 @@ std::string ChatCubeSettingsWindow::HistoryText(const UltraIMHistoryState& state
     // this device missed while it was away for long: said, so that the
     // owner can do something about it.
     if (state.waiting) return Tr("Open ChatCube on another of your devices to bring your earlier messages here.");
+    // The device that has them asks its owner first - or was told no.
+    if (state.refused) return Tr("Copying your chats to this device was not allowed on your other device.");
+    if (state.awaitsApproval) return Tr("Your other device asks whether this one may copy your chats: allow it there.");
     if (state.scope == UltraIMHistoryScope::Nothing) return std::string();
     if (state.finished)
         return state.scope == UltraIMHistoryScope::Everything

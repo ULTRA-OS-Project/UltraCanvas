@@ -19,9 +19,6 @@
 // display, so it stays usable on a bare CI machine. Under Xvfb there is no
 // window manager to activate the window, and a window that is never activated
 // draws no caret: the test activates it itself through DisplayTestSupport.h.
-// Version: 1.0.1 - the menu composited onto the window, which the checks read back
-// Version: 1.0.0
-// Last Modified: 2026-11-09
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

@@ -5,8 +5,6 @@
 // application does - the printers, scanners and cameras this computer has,
 // grouped by category, connection or backend, with everything each backend
 // reports, a printer's status and ink, and hot-plug changes as they happen.
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

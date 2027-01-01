@@ -3,8 +3,6 @@
 // the formats compiled into the framework are in
 // UltraCanvasFilePreviewsBuiltin.cpp, so this file depends on none of them.
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFilePreviews.h"

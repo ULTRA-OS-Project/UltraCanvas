@@ -1,8 +1,6 @@
 // VideoFX/OS/MacOS/VideoFXExecutableDir.cpp
 // Directory of the running executable (macOS, symlinks resolved): inside an
 // app bundle that is Contents/MacOS, next to Contents/Resources.
-// Version: 0.2.0
-// Last Modified: 2026-09-29
 // Author: UltraCanvas Framework
 
 #include "VideoFXPlatform.h"

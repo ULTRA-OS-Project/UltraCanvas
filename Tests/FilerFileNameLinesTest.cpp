@@ -10,8 +10,6 @@
 //     from a temporary folder here: 3 rows on a first start (earlier
 //     releases drew 2), each choice across a restart, and a hand
 //     edit outside 2..4 pulled into the range rather than dropped.
-// Version: 1.0.1
-// Last Modified: 2026-11-14
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFilerWidget.h"

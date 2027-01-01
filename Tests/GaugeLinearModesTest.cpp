@@ -25,8 +25,6 @@
 //
 // Each gauge is drawn into a canvas with a margin round it; a pixel in the
 // margin that is not white was drawn outside the element.
-// Version: 1.2.0 - the compact CircularRing as an inline marker
-// Version: 1.1.0 - pointer labels keep clear of the edge
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasGaugeDiagramElement.h"

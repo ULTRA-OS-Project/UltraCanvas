@@ -15,8 +15,6 @@
 // writes color-picker-save-space.ppm (tab bar and dropdown pickers side by
 // side). Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips
 // itself without a DISPLAY.
-// Version: 1.0.0
-// Last Modified: 2026-12-03
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

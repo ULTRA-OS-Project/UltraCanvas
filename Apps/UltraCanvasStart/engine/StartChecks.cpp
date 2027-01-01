@@ -1,6 +1,4 @@
 // Apps/UltraCanvasStart/engine/StartChecks.cpp
-// Version: 0.1.1 - package names from InstallingPackageManager (MSYS2's before it is installed)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "StartChecks.h"
 

@@ -7,7 +7,6 @@
 // Headless; it lives with the app rather than in the engine because the .msg
 // reader (UltraCanvasOutlookMessage.h) is part of the UltraCanvas library,
 // which only the app links.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -8,8 +8,6 @@ row is enough to make the file unreadable, in every backup of the disk as
 well. On its way there it is in memory only (`InMemory`): Django would write a
 large upload to /tmp first, as it came. It goes with the decision, and after EVIDENCE_DAYS (14) whether one was
 made or not.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

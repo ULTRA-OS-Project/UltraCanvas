@@ -3,7 +3,6 @@
 // path resolution, name validation, mapping-manifest parsing, and process
 // helpers. Not installed; include only from core/UltraWin/*.cpp and the
 // UltraWin test suite.
-// Version: 0.1.0 (Stage 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

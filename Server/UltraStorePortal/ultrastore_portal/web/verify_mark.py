@@ -11,9 +11,6 @@ With UltraVerify on (`verify_on`) the shops show this mark and not their own
 "Verified", which only ever meant that a VAT id was typed in.
 
 That somebody has no mark says nothing about them, and no page says so.
-
-Version: 0.2.0 - checked_people
-Version: 0.1.0
 """
 
 from __future__ import annotations

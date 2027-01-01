@@ -27,10 +27,6 @@
 // and follows the folder again once it is closed. It never did: the closed
 // menu went on counting as an open one, so a folder in which somebody had
 // right-clicked once was not refreshed by itself any more.
-// Version: 1.2.0 - the folder watch after a context menu
-// Version: 1.1.0 - the folder watch's news: onFolderChangedOnDisk
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

@@ -1,7 +1,5 @@
 // Plugins/Models/STL/UltraCanvasSTLLoader.cpp
 // Implementation of the self-contained STL loader/saver
-// Version: 1.0.0
-// Last Modified: 2026-06-21
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSTLLoader.h"

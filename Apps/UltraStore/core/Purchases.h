@@ -5,7 +5,6 @@
 // machine they sign in on. A purchase comes with its order's secret, so
 // the licence brought here is the same record as one bought here: it is
 // kept current (SyncLicences), downloads the app and ends a subscription.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

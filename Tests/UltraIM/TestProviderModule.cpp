@@ -1,8 +1,5 @@
 // Tests/UltraIM/TestProviderModule.cpp
 // A provider module (DSO) for UltraIM_RefreshProviders
-// Version: 0.1.1 - UltraIM_PluginAbiVersion; only a host of the version it was built for
-// Version: 0.1.0
-// Last Modified: 2026-10-21
 // Author: UltraCanvas Framework
 
 #include "FakeProvider.h"

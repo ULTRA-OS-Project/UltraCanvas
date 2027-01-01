@@ -5,8 +5,6 @@
 // and an overdue one. Then the daily check: whether it warns of the tasks to
 // start and the overdue ones, and whether UltraToDo starts with the computer
 // so that it can. Nothing changes until Save.
-// Version: 0.2.0 - the daily check, starting with the computer
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

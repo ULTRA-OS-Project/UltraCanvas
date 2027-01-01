@@ -1,0 +1,80 @@
+## Server/UltraStorePortal/ultrastore_portal/accounts/closure.py
+UltraVerify's checks, sealed names and papers go with the account
+
+## Server/UltraStorePortal/ultrastore_portal/accounts/roles.py
+the verifier (verify.decide)
+
+## Server/UltraStorePortal/ultrastore_portal/identity/hosts.py
+UltraVerify's host: verify_root, verify_split, on_verify_host, verify_url, verify_page
+
+## Server/UltraStorePortal/ultrastore_portal/identity/models.py
+what UltraVerify confirmed (VERIFIED), which a person says yes to each time it is new, and the scope of its application (verify)
+
+## Server/UltraStorePortal/ultrastore_portal/identity/provider.py
+verified_claims
+
+## Server/UltraStorePortal/ultrastore_portal/identity/sso.py
+UltraVerify's host
+
+## Server/UltraStorePortal/ultrastore_portal/identity/views.py
+the scopes of UltraVerify, each with a box of its own
+
+## Server/UltraStorePortal/ultrastore_portal/settings.py
+UltraVerify: VERIFY, VERIFY_URL, VERIFY_KEY, VERIFY_DB, VERIFY_VIES_URL, VERIFY_PUBLISHER_MONTHS
+
+## Server/UltraStorePortal/ultrastore_portal/shops/services.py
+a new product of a merchant whose months to get verified are over waits for that
+
+## Server/UltraStorePortal/ultrastore_portal/store/services.py
+a new publisher is verified before it is approved (verification.py)
+
+## Server/UltraStorePortal/ultrastore_portal/store/upkeep.py
+UltraVerify's
+
+## Server/UltraStorePortal/ultrastore_portal/texts.py
+the portal's, not the affiliate programme's alone: moved here; used_up
+
+## Server/UltraStorePortal/ultrastore_portal/urls.py
+UltraVerify: verify/, operator verify/, v1/verify/
+
+## Server/UltraStorePortal/ultrastore_portal/waiting.py
+UltraVerify's cases, named without a person's name
+
+## Server/UltraStorePortal/ultrastore_portal/web/operator.py
+whom UltraVerify confirmed a publisher to be
+
+## Server/UltraStorePortal/ultrastore_portal/api/verify.py
+the application's calls, the keys
+
+## Server/UltraStorePortal/ultrastore_portal/verify/constants.py
+people: the ages a service may ask for, pictures, phone numbers, codes to show, what a scope says
+
+## Server/UltraStorePortal/ultrastore_portal/verify/methods/__init__.py
+picture, phone
+
+## Server/UltraStorePortal/ultrastore_portal/verify/methods/call.py
+for everybody from 16; whoever acts for an organisation is 18
+
+## Server/UltraStorePortal/ultrastore_portal/verify/models.py
+people: AGE and PHONE, Case.way, PhoneCode, Mark, Disclosure
+
+## Server/UltraStorePortal/ultrastore_portal/verify/seal.py
+phone_hash, name_hash, code_hash, signer
+
+## Server/UltraStorePortal/ultrastore_portal/verify/services.py
+identity and age for everybody from 16, by call or picture; left_over
+
+## Server/UltraStorePortal/ultrastore_portal/verify/urls.py
+a person's proofs, the code to show, the calls of the application
+
+## Server/UltraStorePortal/ultrastore_portal/web/operator_verify.py
+the picture of a document
+
+## Server/UltraStorePortal/ultrastore_portal/web/verify.py
+a person's proofs, the picture, the phone number, the mark, the code to show, who was told
+
+## Server/UltraStorePortal/ultrastore_portal/web/verify_forms.py
+the picture, the phone number; the name in two parts
+
+## Server/UltraStorePortal/ultrastore_portal/web/verify_mark.py
+checked_people

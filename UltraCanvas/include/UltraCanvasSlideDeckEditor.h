@@ -22,16 +22,6 @@
 //   editor.MoveSelection(914400, 0);                             // an inch to the right
 //   editor.Undo();
 //
-// Version: 1.5.0 - InsertPictureAt: a picture with its middle at a point of the slide (a dropped file)
-// Version: 1.4.0 - groups (GroupSelection, UngroupSelection, EnterGroup, whole groups selected, moved,
-//                  resized and turned as one: RotateSelection); AlignSelection, DistributeSelection;
-//                  picture crops (SetPictureCrop, ResetPictureCrop, PictureFullBox); a chart's data
-//                  (SetShapeChart, ChartDataRows, ChartWithDataRows); SetSlideNotes with paragraphs
-// Version: 1.3.0 - pasting from other kinds: InsertTable with the cells' text, InsertFormattedTextBox,
-//                  InsertChart; CopiedShapes
-// Version: 1.2.0 - tables: InsertTable, TableCellBox, TableCellAt, rows and columns inserted and deleted
-// Version: 1.1.0 - FormatSelectedText, AllSelectedText
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #pragma once
 

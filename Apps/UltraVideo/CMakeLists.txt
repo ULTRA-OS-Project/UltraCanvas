@@ -3,7 +3,6 @@
 # UltraCanvasVideoTimeline element: media bin, viewer with scrubbing,
 # inspector, the timeline, undo, .ultravideo projects and an export dialog
 # (Docs/Research/UltraVideoDesignProposal.md).
-# Version: 0.1.0
 # Author: UltraCanvas Framework
 
 if(NOT ULTRACANVAS_LIBRARY OR NOT TARGET VideoFX)

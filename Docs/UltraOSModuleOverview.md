@@ -423,8 +423,8 @@ user chooses a cloud service or a local model.
 **Capabilities:**
 - Text LLMs, embeddings, speech-to-text, text-to-speech and vision.
 - Image, video and music generation, translation and code assist.
-- Adapters: Anthropic, OpenAI and OpenAI-compatible servers, Qwen,
-  llama.cpp, Ollama, vLLM, ComfyUI, ElevenLabs, MiniMax, and a mock for
+- Adapters: Anthropic, OpenAI and OpenAI-compatible servers, Qwen (local
+  and hosted), llama.cpp, Ollama, vLLM, ComfyUI, ElevenLabs, MiniMax, and a mock for
   tests.
 - API keys are resolved through UltraVault.
 

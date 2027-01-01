@@ -15,11 +15,6 @@
 //
 // X11 only (it reads the X server's stacking order and the screen's pixels);
 // runs headless under Xvfb. Skips - rather than fails - without a display.
-// Version: 1.2.0 - a tooltip asked of a window after it closed: none, and no crash
-// Version: 1.1.0 - the pointer leaving the window, or the window losing the focus, takes
-//                  its tooltip away (and a tooltip waiting for its delay is not shown)
-// Version: 1.0.0
-// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

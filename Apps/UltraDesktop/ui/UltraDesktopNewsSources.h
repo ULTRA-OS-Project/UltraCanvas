@@ -15,9 +15,6 @@
 // reads them all and names the ones that no longer answer, to be replaced or
 // taken out here (on GitHub: .github/workflows/news-feed-check.yml). A card
 // that already shows one keeps its address.
-// Version: 0.3.0 - every country: the list is by country (NewsCountries), a language's feeds are NewsIn
-// Version: 0.2.0 - FirstNewsSource
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

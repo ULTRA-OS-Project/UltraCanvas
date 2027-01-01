@@ -4,11 +4,6 @@
 // collect what nothing uses any more. Resolves with PackageResolver, fetches
 // with Downloader, unpacks with ArchiveInstaller, remembers in
 // SqliteRegistry; the layout is Installer.h's under one root.
-// Version: 0.5.0 - the installed apps in the application menu (ApplicationMenu.h)
-// Version: 0.4.0 - SyncLicences: renewed and revoked licences, with their files
-// Version: 0.3.0 - the update terms of a purchase, the licence file
-// Version: 0.2.0 - the URL signer for restricted packages
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

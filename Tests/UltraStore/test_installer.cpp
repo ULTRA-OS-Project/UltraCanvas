@@ -4,7 +4,6 @@
 // a second version beside it; removal moving `current`; components side by
 // side; the garbage collector following the dependencies; an unsupported
 // format and a missing file refused.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "helpers.h"

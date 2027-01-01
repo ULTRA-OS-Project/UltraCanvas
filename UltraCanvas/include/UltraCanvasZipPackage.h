@@ -4,11 +4,6 @@
 // library behind a pimpl so consumers never see miniz types.
 // The writer supports the ODF rule that the "mimetype" entry must be the
 // first entry and stored uncompressed.
-// Version: 1.4.0 - ReadEntry refuses an entry larger than the in-memory limit
-//                  (SetMaxEntrySize / GetMaxEntrySize), before allocating for it
-// Version: 1.3.0 - UCZipInflateRaw: a raw deflate stream, as an encrypted ODF entry holds
-// Version: 1.2.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,9 +1,5 @@
 // Plugins/Documents/eBook/EBookArchive.cpp
 // miniz-backed ZIP access and DEFLATE helpers.
-// Version: 1.1.1 - OpenFromMemory reads through UCZipReadMemory: miniz's own in-memory
-//                  callback adds an offset from a damaged directory to the buffer unchecked
-// Version: 1.1.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "EBookArchive.h"

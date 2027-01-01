@@ -18,9 +18,6 @@
 //
 // One copy per user (UltraCanvasSingleInstance): a later start brings the
 // running one forward.
-// Version: 0.3.0 - --board, --move-board, --hide-board
-// Version: 0.2.0 - the start is the window's (UltraToDoWindow::Begin)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "core/ToDoBoard.h"
 #include "ui/UltraToDoWindow.h"

@@ -4,8 +4,6 @@
 // iOS shows the user a "pasted from" notice the first time an app reads
 // another app's copy - which is why nothing here polls the content: a change
 // is noticed through the pasteboard's changeCount, which reads nothing.
-// Version: 1.0.0
-// Last Modified: 2026-11-24
 // Author: UltraCanvas Framework
 
 #pragma once

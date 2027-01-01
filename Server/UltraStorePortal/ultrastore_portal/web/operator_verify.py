@@ -5,9 +5,6 @@ a paper opened, and the confirmed organisations.
 Every operator reads the queue and a case; only a verifier with the second
 factor on changes one or opens what is sealed. That is checked in
 verify/services.py, whatever a page shows.
-
-Version: 0.2.0 - the picture of a document
-Version: 0.1.0
 """
 
 from __future__ import annotations

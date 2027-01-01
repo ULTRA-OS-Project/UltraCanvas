@@ -23,7 +23,6 @@
 // of an earlier open of a mistyped path - is replaced, because refusing it
 // would leave the user a file they cannot use and cannot get rid of here.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

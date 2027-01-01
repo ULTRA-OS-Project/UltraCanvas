@@ -5,14 +5,6 @@
 // the settings-folder override, the fallback walk, the base sets from a
 // catalogue and from code, Language.conf and the language choice, the
 // plural rules, the change handlers, and the catalogue's own round trip.
-// Version: 1.4.1 - Chinese named by the country
-// Version: 1.4.0 - TrBoth
-// Version: 1.3.0 - whole numbers, percent, file sizes, dates and times; formats= in Language.conf; the system's
-//                  formats (an override, the POSIX variables)
-// Version: 1.2.0 - numbers in the language: separators, grouping, FormatNumber, ParseNumber; TrF's double
-// Version: 1.1.0 - the added plural rules
-// Version: 1.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #include "UltraLocalisation/UltraLocalisation.h"
 

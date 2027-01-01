@@ -1,7 +1,5 @@
 // Apps/UltraSnip/ui/UltraSnipScreenChooser.cpp
 // See the header.
-// Version: 0.2.0 - the screens as what they are, with their names
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraSnipScreenChooser.h"

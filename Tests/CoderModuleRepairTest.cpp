@@ -4,8 +4,6 @@
 // renamed and its .la pointed at the new file; a coder with no .la goes;
 // everything else is untouched; a second run changes nothing; and the
 // platform entry point does nothing where there is no Windows.
-// Version: 1.0.0
-// Last Modified: 2026-10-01
 // Author: UltraCanvas Framework
 #include "UltraCanvasCoderModuleRepair.h"
 #include "UltraCanvasPathUtf8.h"   // PathToUtf8

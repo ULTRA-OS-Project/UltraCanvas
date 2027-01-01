@@ -1,7 +1,5 @@
 // OS/MacOS/UltraCanvasCursorMacOS.mm
 // macOS NSCursor implementation for custom cursor support
-// Version: 1.1.0 - system context-menu cursor; picture cursors loaded once
-// Last Modified: 2026-10-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWindow.h"

@@ -11,8 +11,6 @@
 // <meta name="cover">, the <guide> cover page), or failing that a manifest
 // image named "cover". ReadCoverImageFromFile finds it without loading the
 // book, for a file manager's thumbnails.
-// Version: 1.1.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework
 #pragma once
 

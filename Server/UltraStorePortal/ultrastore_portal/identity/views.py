@@ -29,11 +29,6 @@ told to no service, ours included, before the person ticked it on the consent
 page. A service hears nothing of a box that was left empty, and the answer
 is then the same as for somebody of whom there is nothing to tell
 (verify/told.py).
-
-Version: 0.36.0 - the scopes of UltraVerify, each with a box of its own
-Version: 0.5.0 - the account chooser (prompt=select_account, several
-                 accounts), prompt=create
-Version: 0.4.0
 """
 
 from __future__ import annotations

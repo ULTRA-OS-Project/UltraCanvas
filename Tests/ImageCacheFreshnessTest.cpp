@@ -23,9 +23,6 @@
 //   - GetFromMemory() answers by the bytes, not by their address: a buffer
 //     reused for another picture is that picture, and the same bytes in
 //     another buffer are the image already decoded.
-// Version: 1.2.0 - pictures that arrive as bytes
-// Version: 1.1.0
-// Last Modified: 2026-11-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasImage.h"

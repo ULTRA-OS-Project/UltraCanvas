@@ -4,9 +4,6 @@ tiers and the quote request, the watch page, the album, the book), a
 seller's page (the store, the supplier, the channel, the artist, the
 author), the basket and the checkout of several sellers at once, and what a
 buyer does on a paid order: the download, the review, the return.
-
-Version: 0.30.0 - the basket's checkout carries the affiliates' links
-Version: 0.1.0
 """
 
 from __future__ import annotations

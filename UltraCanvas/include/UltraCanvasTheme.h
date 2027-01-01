@@ -23,19 +23,6 @@
 // roles, its fonts - from what UltraCanvasHostAppearance read; the
 // application's theme policy (ThemePolicy, UltraCanvasApplication) applies
 // it at start and on every host change.
-// Version: 1.9.0 - ThemeShape: the scrollbar every element draws (ThemeScrollbar) and the choice of corners;
-//                  FromHost fills it, TakeHostShape for an Own provider
-// Version: 1.8.0 - AdaptDocumentColorToPage (from UltraCanvasRichTextEdit.h): the spreadsheet reads it too
-// Version: 1.7.0 - IsStockBlue / Accented: a style's stock blue read as the accent
-// Version: 1.6.0 - DeriveAccent: under a dark look accentSoft stands out from panel
-// Version: 1.5.0 - DeriveAccent: white text on any mid-tone accent, never black on Windows blue
-// Version: 1.4.0 - ForDarkLook: a colour chosen for the light look, its lightness turned over
-// Version: 1.3.0 - TakeHostFonts: the host's fonts and scale onto a theme, for an Own provider
-// Version: 1.2.0 - ThemeFonts and ThemeTextRole; LightHighContrast / DarkHighContrast;
-//                  FromHost with DeriveAccent; ThemePolicy (T3 of the host theme proposal)
-// Version: 1.1.0 - change handlers (AddChangeHandler / RemoveChangeHandler), called after SetCurrent
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 

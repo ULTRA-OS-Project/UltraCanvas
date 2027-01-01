@@ -4,7 +4,6 @@
 // unread on them, the items they follow, an item with its thread, and the
 // form (NewItemDialog.h).
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ULTRAFEEDBACK_FEEDBACKWINDOW_H

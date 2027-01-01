@@ -5,9 +5,6 @@
 // another key), the signed download URL, the restricted file of a package,
 // the registry's licences, the engine refusing a restricted package without
 // a signer and fetching it through one.
-// Version: 0.3.0 - subscriptions, revoked licences, SyncLicences
-// Version: 0.2.0 - the terms, the licence file
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "fixtures.h"

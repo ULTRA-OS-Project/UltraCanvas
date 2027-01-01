@@ -6,8 +6,6 @@
 // range that stops short of the last row is invisible until a font is open in
 // front of someone, and the painting itself cannot be checked without a
 // window - so what can be checked headlessly is checked here, thoroughly.
-// Version: 1.0.0
-// Last Modified: 2026-09-08
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFontViewer.h"

@@ -849,7 +849,8 @@ UOS-Settings is followed within a second.
   and since 1880, and a graph of every year since 1880 - `Co2History`: from ice
   cores up to 1958, measured in the air after it, the newest years from NOAA's
   daily file - or of the last ten years with and without the seasons), an
-  internet radio (the stations of a country or a language, or found by name, in
+  internet radio (the stations of a country, of a country in one language, or of a
+  language, or found by name, in
   the Radio Browser directory - radio-browser.info, open, no key - the most
   listened to first; a click plays one, with the title of what is on under its
   name; an MP3 stream, a stream's address typed in too; it goes on playing while
@@ -879,7 +880,10 @@ UOS-Settings is followed within a second.
   card after four pixels) and sized at a grip in its bottom-right corner;
   the first drag gives every card a place of its own (`position: absolute`
   in the board's padding box), a card added after that gets the first free
-  spot at its kind's `UsualHeight` and is scrolled to, and **Arrange** puts them back in the flex rows. A card follows the
+  place (`WidgetSettings::FindPlace`) at its kind's `UsualHeight` - for a list, when that is not in sight, the
+  tallest place that is, down to `LeastHeight` - and is scrolled to, and **Arrange** puts them back in the flex
+  rows. Added to a board in rows whose end is out of sight while there is room among the cards, it has the
+  others keep their places too (`MakeRoomFor`). A card follows the
   pointer and settles on a 16 px grid, the board's gap, on the release
   (Shift held then: where it was let go); the standard card is
   336 px, 21 steps, so the rows already sit on it. A card given a
@@ -1222,8 +1226,8 @@ converted, the others in `symbols`, all by their three-letter codes, and the sam
 how far back its slider goes, `week`, the default, `day` or `month`), `co2`
 (`display` `history`, the default, every year since 1880, or `recent`),
 `radio` (the `station` last played, by its stream's address, with its `stationName`
-and `stationId` in the directory; which stations are listed, by `country`, `language`
-or `search`; and the `volume`, 0 to 1),
+and `stationId` in the directory; which stations are listed, by `country`, `language`,
+both or `search`; and the `volume`, 0 to 1),
 `clock` (`display` one of the designs of the toolbar's clock, `classic` by
 default, and `seconds`), `system` (the system monitor), `memory`
 (what the memory is used for), `ultranews` (ULTRA OS News) and `air` (air

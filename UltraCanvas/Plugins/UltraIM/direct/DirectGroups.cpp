@@ -10,15 +10,6 @@
 // before there were logs gets one from the first ChatCube that can write it;
 // until then every change the relay makes is said in the chat.
 //
-// Version: 0.2.0 - a linked device makes a group and changes who is in it: it signs the entry with its own
-//                  key, and shows the ID's certificate for it (SignRosterEntry); with a relay before 1.14
-//                  it says that this is the main device's there
-// Version: 0.1.2 - a chat with one person that is deleted is deleted on the owner's other devices too
-//                  (LeaveConversation, TellOwnDevicesGone)
-// Version: 0.1.1 - a linked device signs no entry of a group's list: it says so (MainDeviceOnly); the notices
-//                  about a contact's devices
-// Version: 0.1.0 (the code was DirectProvider.cpp's until its 0.2.0)
-// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"

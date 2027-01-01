@@ -2,10 +2,6 @@
 // Decides which accounts are due for a background sync. Pure bookkeeping over
 // per-account intervals and last-sync timestamps; the app drives it from a UI
 // timer and runs the due accounts through the SyncService.
-// Version: 0.4.0 - SwitchOnQuiet holds back every failure alert for a while after the
-//                  computer was switched on; ReadLastConnected / WriteLastConnected
-// Version: 0.3.0 - WakeDetector notices the computer woke from sleep; OfflineGrace::Clear
-// Version: 0.2.0 - OfflineGrace holds back a not-yet-online failure
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

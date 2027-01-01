@@ -1,16 +1,6 @@
 // core/UltraCanvasImageViewer.cpp
 // Implementation of the reusable lightbox image viewer (zoom / pan image +
 // info panel in its own window). Shared by the markdown renderer and Album.
-// Version: 1.4.0 - ZoomPanImage: GetShownImageRect
-// Version: 1.3.0 - ZoomPanImage: sharp pixels from SetSharpPixelsFrom on - the natural-size
-//   pixmap drawn with smoothing off, rather than one rasterised at the display size
-// Version: 1.2.0 - ZoomPanImage: SetFitEnlarges, SetPanKeptInView (the pan
-//   clamped to the image's edges, applied after every drag, zoom and resize)
-// Version: 1.1.0
-// Last Modified: 2026-12-27
-// V1.1.0: Animated images (GIF / animated WebP) now play in the lightbox — the
-//   zoom / pan surface steps them with a UCImageAnimationController and draws
-//   the controller's current frame, so zoom / pan apply to the live animation.
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasImageViewer.h"

@@ -1,6 +1,4 @@
 // vtracer_c — C ABI shim around the VTracer raster-to-SVG tracer.
-// Version: 0.1.0
-// Last Modified: 2026-07-21
 // Author: UltraCanvas Framework
 
 #![allow(non_camel_case_types)]

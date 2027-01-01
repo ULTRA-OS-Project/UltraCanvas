@@ -2,9 +2,6 @@
 writes down what the document says (person.py). That is *met*.
 
 Nothing of the call is recorded.
-
-Version: 0.2.0 - for everybody from 16; whoever acts for an organisation is 18
-Version: 0.1.0
 """
 
 from __future__ import annotations

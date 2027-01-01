@@ -4,8 +4,6 @@
 // file dialog (engine/UltraPressMedia.h does the copying and naming), Remove
 // deletes an unused one, and in pick mode Choose hands the selected file's
 // media path back - what a block's picture property wants.
-// Version: 0.6.0
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

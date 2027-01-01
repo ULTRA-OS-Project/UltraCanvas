@@ -33,9 +33,6 @@
 // DXF has no alpha channel that pre-2011 consumers honour, so style opacity
 // is reported through the warning callback and colours are written at full
 // strength.
-// Version: 1.3.1 - when dwg2dxf is tried (comments only)
-// Version: 1.3.0
-// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 #pragma once
 

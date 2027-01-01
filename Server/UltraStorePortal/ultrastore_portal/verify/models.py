@@ -27,9 +27,6 @@ until when it holds.
 
 Only services.py, people.py and told.py write here; other modules call them
 and never read these tables.
-
-Version: 0.2.0 - people: AGE and PHONE, Case.way, PhoneCode, Mark, Disclosure
-Version: 0.1.0
 """
 
 from __future__ import annotations

@@ -1,7 +1,5 @@
 // UltraAI/include/UltraAIVideoGen.h
 // Provider-agnostic video generation / editing interface.
-// Version: 0.1.0
-// Last Modified: 2026-05-08
 // Author: UltraAI Module
 #pragma once
 

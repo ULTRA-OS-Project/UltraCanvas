@@ -1,3 +1,9 @@
+#### 2027-01-01 *0.21.0*
+- **SVG pictures in .docx, .xlsx and .pptx files now show in older Office
+  versions and in other programs.** UltraOffice saves a PNG copy beside each
+  SVG picture, as Office does. Excel, Word and PowerPoint 2016 and later still
+  draw the SVG.
+
 #### 2027-01-01 *0.20.0*
 - **Insert > Picture takes any picture, drawing or 3D model**, in documents,
   spreadsheets and presentations: DXF, CorelDRAW, Xara, Illustrator, a PDF's first

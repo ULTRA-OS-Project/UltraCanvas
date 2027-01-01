@@ -4,8 +4,6 @@
 // loopback listener (RFC 8252), exchange the code, refresh tokens. The
 // building blocks are exposed individually; UltraNet_OAuth2AuthorizeInteractive
 // runs the whole dance in one blocking call.
-// Version: 0.2.0 - the redirect wait can be called off (isCancelled)
-// Last Modified: 2026-10-14
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

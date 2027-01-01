@@ -3,9 +3,6 @@
 // highlighted and the leading zeros dimmed, the entry buffer that fills from
 // the right, relative entries, stepping, validation and the keys.
 // ui-reuse-exempt: UltraCanvasTimecodeField is the timecode input itself - four segments, no caret.
-// Version: 1.0.1 - the digits are centred on their capitals, not their line box
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #include "UltraCanvasTimecodeField.h"
 #include "UltraCanvasEvent.h"

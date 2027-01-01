@@ -809,7 +809,9 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `DownloadNow` (the same, waited for on a worker, with Cancel) - the file
   display lists them (`FilerEntry::notDownloaded`) and fetches them before an
   open, an *Open with* another application, a copy or a move, and for a
-  thumbnail or text page up to `SetPreviewDownloadLimit` (50 MB). Test:
+  thumbnail or text page up to `SetPreviewDownloadLimit` (50 MB); the media
+  viewer lists them among a folder's files and fetches the one it reaches
+  (`onFileDownloaded`). Test:
   `FolderAccessTest`.
   See `Docs/UltraCanvas/UltraCanvasFolderAccess.md`.
 
@@ -2434,7 +2436,12 @@ the price; `Docs/Modules/UltraAI/Batches.md`. Speech on this computer
 `InstallMoonshineVoice`, `ReviewedMoonshineVoices` /
 `IsReviewedMoonshineVoice`, `DefaultMoonshineVoice`) serves
 `ITextToSpeech` through Moonshine Voice in-process, with Kokoro voices and
-the licence-reviewed Piper ones; `Docs/Modules/UltraAI/Adapters.md`. Offline
+the licence-reviewed Piper ones; `Docs/Modules/UltraAI/Adapters.md`. Hosted
+Qwen (`UltraAIQwenCloud.h`, provider `qwen-cloud`, Alibaba Cloud's DashScope
+API: `CreateQwenCloudTextLLM`, `CreateQwenCloudEmbeddings`,
+`CreateQwenCloudImageGen`, `CreateQwenCloudTextToSpeech`,
+`CreateQwenCloudSpeechToText`) serves chat, embeddings, images and speech;
+`Docs/Modules/UltraAI/Adapters.md`. Offline
 translation with small models (`UltraAIMarianTranslator.h`, opt-in
 `ULTRAAI_ADAPTER_MARIAN`, provider `marian`: `CreateMarianTranslator`,
 `ListMarianModels`, `GuessMarianLanguage`, `HasWordsToTranslate`) between

@@ -3,9 +3,6 @@
 What they do not ask for is on purpose: an applicant is not asked for the
 address a letter goes to (it is the record's), and an operator has no field
 for the number of anybody's document.
-
-Version: 0.2.0 - the picture, the phone number; the name in two parts
-Version: 0.1.0
 """
 
 from __future__ import annotations

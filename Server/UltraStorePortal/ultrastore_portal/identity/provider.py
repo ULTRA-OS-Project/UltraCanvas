@@ -26,9 +26,6 @@ What is refused, and how:
     RedirectError   anything else about an authorization request: the
                     service is told, at its own address
     OAuthError      the token endpoint and its neighbours: a JSON error
-
-Version: 0.36.0 - verified_claims
-Version: 0.4.0
 """
 
 from __future__ import annotations

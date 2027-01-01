@@ -18,21 +18,6 @@
 // Rules for subresources: http(s) pages load http(s) and data: resources, an
 // https page no http ones (mixed content), and only a file: page loads file:
 // resources. Anything else is refused and logged in the page's warnings.
-// Version: 1.4.0 - PageLoaderServices::fetchResource: a subresource fetched
-//                  with the page it is for (a browser's cookie rules); media
-//                  addresses checked with AllowsResource
-// Version: 1.3.0 - downloads: LoadedPage keeps an Other answer's bytes and the
-//                  name to save it as (DownloadFileName); Content-Disposition:
-//                  attachment is a download; a non-page over the size limit is
-//                  a truncated download, not an error
-// Version: 1.2.0 - LoadPost and PageLoaderServices::post: the page a form's POST
-//                  answers with
-// Version: 1.1.0 - @import: the sheets a linked sheet or a <style> imports
-//                  are fetched before the page is ready too (up to 4 deep,
-//                  within maxStyleSheets), and RewriteCssUrls makes their
-//                  addresses absolute
-// Version: 1.0.0
-// Last Modified: 2026-10-22
 // Author: UltraCanvas Framework
 #pragma once
 

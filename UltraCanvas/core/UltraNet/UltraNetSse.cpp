@@ -2,7 +2,6 @@
 // SSE parser + HTTP streamers. The parser is the meaningful part; the two
 // streamer functions are thin wrappers that feed bytes from
 // UltraNet_HttpRequest / UltraNet_HttpRequestAsync into the parser.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNet/UltraNetSse.h"

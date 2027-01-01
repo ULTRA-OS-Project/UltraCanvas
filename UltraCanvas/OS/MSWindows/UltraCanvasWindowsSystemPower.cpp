@@ -5,8 +5,6 @@
 // runs on its battery (GetSystemPowerStatus). Windows dims the screen and
 // suspends by its own power settings, so the calls that would do either stay
 // "not available", as HasSystemPowerManager says.
-// Version: 1.0.0
-// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 #include "UltraCanvasSystemPowerBackend.h"
 

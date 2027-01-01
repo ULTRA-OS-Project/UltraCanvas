@@ -8,8 +8,6 @@ the checks themselves).
   that shows it opens anything sealed; an account that calls itself something
   else has no mark until the names match again.
 - **Nobody under 18 has a mark**, and no page says of an account why it has none.
-
-Version: 0.2.0
 """
 
 from __future__ import annotations

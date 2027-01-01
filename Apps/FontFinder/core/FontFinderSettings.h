@@ -2,8 +2,6 @@
 // What FontFinder remembers between starts (settings.json in its data
 // folder): the sample text and its size, the order, the script, the two
 // switches, and font servers the user added in front of the built-in ones.
-// Version: 0.2.0 - listShowsName: the cards show the names, the sample text on the page
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

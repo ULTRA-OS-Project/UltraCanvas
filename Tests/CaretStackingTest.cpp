@@ -10,9 +10,6 @@
 //
 // Runs headless under Xvfb. Skips - rather than fails - when there is no
 // display, so it stays usable on a bare CI machine.
-// Version: 1.0.1 - the menu composited onto the window: the order checked is the window's own
-// Version: 1.0.0
-// Last Modified: 2026-11-09
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

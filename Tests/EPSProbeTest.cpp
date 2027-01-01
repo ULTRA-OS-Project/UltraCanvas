@@ -16,8 +16,6 @@
 // render context into <outdir>/<stem>.png (longest side capped at 1600 px),
 // so the renderer's output can be compared against a ghostscript rendering
 // of the same file. Available when the build has cairo (EPSPROBE_HAVE_CAIRO).
-// Version: 1.0.0
-// Last Modified: 2026-08-26
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/Plugins/Vector/EPS/UltraCanvasEPSPlugin.h"

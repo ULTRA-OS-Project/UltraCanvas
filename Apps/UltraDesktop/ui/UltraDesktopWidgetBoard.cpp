@@ -1,51 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
 // The widget board. See the header.
-// Version: 0.17.2 - a card's scrollbar is the theme's
-// Version: 0.17.1 - a click on the Earth card's picture opens the large one in UltraViewer, and so does its
-//                  menu, which opened the browser
-// Version: 0.17.0 - the Earth card keeps its pictures: a slider over the last day, week or month, played as
-//                  a movie on the card and saved as one (UltraDesktopEarthPlayer)
-// Version: 0.16.0 - the clock card draws the framework's clock designs (GaugeClockDesign), with or without
-//                  the seconds
-// Version: 0.15.0 - the radio card (AddRadio, FillRadio): the stations of a country or a language, or found
-//                  by name, played on the card; news feeds of every country, chosen by its part of
-//                  the world or by language
-// Version: 0.14.0 - the first board laid out for the screen, with a news feed of the reader's language and
-//                  country; the bar's and the cards' buttons as pictures; a weather card for each
-//                  place, searched for on the card; the clock's designs on a menu; the size grip shows
-//                  the diagonal pointer over all the corner that sizes the card
-// Version: 0.13.0 - news feeds chosen on a menu, by language and country: for a new card, for one
-//                  beside another and for the card itself; any other feed by its address
-// Version: 0.12.0 - the currencies card: exchange rates as values or graphs, and an amount of one
-//                  currency in each of the others, reckoned as it is typed
-// Version: 0.11.0 - the news card: the logo of the feed's website at its top, icons that switch between
-//                  short headlines, whole ones and whole ones with their text, and Add feed, which puts
-//                  another news card beside it; every card is removed with a wastebasket
-// Version: 0.10.2 - the space around a globe on the Earth card is black (EarthImage)
-// Version: 0.10.1 - the Earth card's credit asks for the view it shows, not for its service
-// Version: 0.10.0 - the Earth over Europe and Africa and over Asia and Australia; a text too long for
-//                  its place is drawn smaller, not cut
-// Version: 0.9.0 - the CO2 card's every year since 1880, or the last years with the seasons
-// Version: 0.8.0 - the commodities card, which is the stock indexes' with units; the Earth card: a
-//                  picture from NASA chosen on a menu; the CO2 card
-// Version: 0.7.0 - the stock indexes card: values or graphs, switched on the card; the indexes
-//                  ticked on a menu by region, any other by its symbol
-// Version: 0.6.0 - the memory card: what the memory is used for, a line each for applications,
-//                  the system and the file cache, and the figures under them
-// Version: 0.5.0 - the ULTRA OS News card: a pinned post's cover beside its title
-// Version: 0.4.0 - the ULTRA OS News card: the project's posts from the store's server, each with
-//                  its category and day, pinned ones first; "All news" opens the news page
-// Version: 0.3.1 - a card moved or sized settles on a 16 px grid, the board's gap, when it is
-//                  released (Shift held then: where it was let go);
-//                  the standard card is 336 px wide, 21 steps of it, so the rows sit on the grid
-// Version: 0.3.0 - a card is dragged to a place of its own and sized at its corner grip; the
-//                  contents follow the card's width, a card given a height scrolls them; Arrange
-// Version: 0.2.1 - the cards' rows packed at the top: with few cards the board shared its
-//                  empty height out among the rows, opening gaps between them
-// Version: 0.2.0 - the system monitor card (rings, a load graph, updated in place) and the air quality
-//                  card; the cards are put back on the board only when their order changed
-// Version: 0.1.1 - the stocks card names the source its prices came from (Yahoo Finance, Finnhub)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopWidgetBoard.h"
@@ -122,6 +76,7 @@ constexpr size_t kMaxIndexes = 30;
 constexpr size_t kCountriesInOneMenu = 8;       // a language's feeds: more countries are submenus
 constexpr size_t kStations = 8;                 // on a radio card as tall as what it shows
 constexpr float kStationRow = 28;
+constexpr size_t kLanguagesOfCountry = 6;       // on the radio's menu; the others are in a submenu
 constexpr float kPlayButton = 40;
 constexpr auto kStationsAgain = std::chrono::seconds(60);   // a list that did not come is asked for again
 constexpr float kDragThreshold = 4;             // a press moves this far before the card follows
@@ -670,6 +625,7 @@ void UltraDesktopWidgetBoard::AddWidget(const std::string& kind) {
         AddPlace("");   // the desktop's place is on the board: this one is for another
         return;
     }
+    MakeRoomFor(kind);
     DesktopWidget& widget = settings_.widgets.AddWidget(kind);
     FillFirstContents(widget);
     const std::string id = widget.id;
@@ -704,6 +660,7 @@ void UltraDesktopWidgetBoard::ShowCard(const std::string& id) {
 // ===== THE WEATHER'S PLACES =====
 
 void UltraDesktopWidgetBoard::AddPlace(const std::string& after) {
+    if (after.empty()) MakeRoomFor("weather");
     DesktopWidget& widget = settings_.widgets.AddWidget("weather");
     widget.ownPlace = true;
     const std::string id = widget.id;
@@ -891,6 +848,7 @@ void UltraDesktopWidgetBoard::SetFeed(const std::string& id, const std::string& 
 }
 
 void UltraDesktopWidgetBoard::AddFeed(const std::string& after, const std::string& address) {
+    if (after.empty()) MakeRoomFor("news");
     DesktopWidget& widget = settings_.widgets.AddWidget("news");
     widget.feed = address;
     const std::string id = widget.id;
@@ -1148,51 +1106,72 @@ float UltraDesktopWidgetBoard::BoardWidth() const {
     return width > 0 ? width : 1200.0f;   // not laid out yet: a screen's width
 }
 
+float UltraDesktopWidgetBoard::BoardHeight() const { return cards_ ? cards_->GetHeight() : 0.0f; }
+
+Point2Df UltraDesktopWidgetBoard::PlaceInRows(const CardView& view) const {
+    // Its place in the board's padding box, which is where a positioned card is
+    // measured from. On the grid: the rows' second line starts wherever the
+    // first one's tallest card ends.
+    const Rect2Df bounds = view.card->GetBounds();
+    return Point2Df(std::max(0.0f, Snap(bounds.x - cards_->GetBorderLeftWidth())),
+                    std::max(0.0f, Snap(bounds.y - cards_->GetBorderTopWidth())));
+}
+
+std::vector<WidgetSettings::CardRect> UltraDesktopWidgetBoard::TakenPlaces() const {
+    std::vector<WidgetSettings::CardRect> taken;
+    for (const DesktopWidget& w : settings_.widgets.board) {
+        const auto found = views_.find(w.id);
+        const bool shown = found != views_.end() && found->second.card;
+        if (!w.IsPlaced() && !shown) continue;   // just added
+        const Point2Df at = w.IsPlaced() ? Point2Df(w.x, w.y) : PlaceInRows(found->second);
+        float height = w.height;
+        if (height <= 0 && shown) height = found->second.card->GetHeight();
+        if (height <= 0) height = 300;
+        taken.push_back({at.x, at.y, CardWidthOf(w), height});
+    }
+    return taken;
+}
+
+void UltraDesktopWidgetBoard::MakeRoomFor(const std::string& kind) {
+    const auto& board = settings_.widgets.board;
+    if (order_.empty() || BoardHeight() <= 0) return;   // nothing to put it between, or not laid out yet
+    if (std::any_of(board.begin(), board.end(), [](const DesktopWidget& w) { return w.IsPlaced(); })) return;
+    const std::vector<WidgetSettings::CardRect> taken = TakenPlaces();
+    if (taken.empty()) return;
+    const float width = BoardWidth() + 2 * kBoardPadding;
+    const float bottom = WidgetSettings::BoardBottom(BoardHeight());
+    const float usual = WidgetSettings::UsualHeight(kind);
+    // The rows' end, beside the last card or under them all: in sight, it goes there.
+    const WidgetSettings::CardRect& last = taken.back();
+    float top = last.y;
+    if (last.x + last.width + kGrid + kCardWidth + kBoardPadding > width) {
+        for (const auto& r : taken) top = std::max(top, r.y + r.height + kGrid);
+    }
+    if (top + usual <= bottom) return;
+    const auto place = WidgetSettings::FindPlace(taken, kCardWidth, usual, WidgetSettings::LeastHeight(kind), width,
+                                                 BoardHeight());
+    if (place.y + place.height <= bottom) FreeCards();
+}
+
 bool UltraDesktopWidgetBoard::PlaceNewCards() {
     auto& board = settings_.widgets.board;
     const bool freeBoard = std::any_of(board.begin(), board.end(), [](const DesktopWidget& w) { return w.IsPlaced(); });
     if (!freeBoard) return false;
-    // The rectangles taken, with a gap round each.
-    std::vector<Rect2Df> taken;
-    for (const DesktopWidget& w : board) {
-        if (!w.IsPlaced()) continue;
-        float height = w.height;
-        auto found = views_.find(w.id);
-        if (height <= 0 && found != views_.end() && found->second.card) height = found->second.card->GetHeight();
-        if (height <= 0) height = 300;
-        taken.emplace_back(w.x - kBoardPadding, w.y - kBoardPadding, CardWidthOf(w) + 2 * kBoardPadding,
-                           height + 2 * kBoardPadding);
-    }
-    const float boardWidth = BoardWidth() + 2 * kBoardPadding;   // positions are inside the padding box
+    std::vector<WidgetSettings::CardRect> taken;
     bool placed = false;
     for (DesktopWidget& w : board) {
         if (w.IsPlaced()) continue;
+        if (!placed) taken = TakenPlaces();
         // Among cards with places it needs a height too: one as tall as what it
         // shows would grow over the card under it when its answer arrives.
-        if (w.height <= 0) w.height = WidgetSettings::UsualHeight(w.kind);
-        const float width = CardWidthOf(w);
-        const float height = w.height;
-        float lowest = 0;
-        for (const Rect2Df& r : taken) lowest = std::max(lowest, r.y + r.height);
-        // The first free spot from the top left, row by row; under the
-        // lowest card when the board is full.
-        Point2Df spot(kBoardPadding, lowest);
-        bool found = false;
-        for (float y = kBoardPadding; y < lowest && !found; y += 16) {
-            for (float x = kBoardPadding; x + width <= boardWidth - kBoardPadding && !found; x += 16) {
-                // Up to a neighbour's gap is free, which Rect2D::Intersects counts as touching.
-                if (std::none_of(taken.begin(), taken.end(), [&](const Rect2Df& r) {
-                        return x < r.x + r.width && r.x < x + width && y < r.y + r.height && r.y < y + height;
-                    })) {
-                    spot = Point2Df(x, y);
-                    found = true;
-                }
-            }
-        }
-        w.x = spot.x;
-        w.y = spot.y;
-        taken.emplace_back(w.x - kBoardPadding, w.y - kBoardPadding, width + 2 * kBoardPadding,
-                           height + 2 * kBoardPadding);
+        const float usual = w.height > 0 ? w.height : WidgetSettings::UsualHeight(w.kind);
+        const float least = w.height > 0 ? w.height : WidgetSettings::LeastHeight(w.kind);
+        const auto place = WidgetSettings::FindPlace(taken, CardWidthOf(w), usual, least,
+                                                     BoardWidth() + 2 * kBoardPadding, BoardHeight());
+        w.x = place.x;
+        w.y = place.y;
+        w.height = place.height;
+        taken.push_back(place);
         placed = true;
     }
     if (placed && hooks_.save) hooks_.save();
@@ -1200,18 +1179,12 @@ bool UltraDesktopWidgetBoard::PlaceNewCards() {
 }
 
 void UltraDesktopWidgetBoard::FreeCards() {
-    // Each card where the rows put it: its place in the board's padding box,
-    // which is where a positioned card is measured from.
-    const float left = cards_->GetBorderLeftWidth();
-    const float top = cards_->GetBorderTopWidth();
     for (DesktopWidget& w : settings_.widgets.board) {
         auto found = views_.find(w.id);
         if (found == views_.end() || w.IsPlaced()) continue;
-        const Rect2Df bounds = found->second.card->GetBounds();
-        // On the grid: the rows' second line starts wherever the first one's
-        // tallest card ends.
-        w.x = std::max(0.0f, Snap(bounds.x - left));
-        w.y = std::max(0.0f, Snap(bounds.y - top));
+        const Point2Df at = PlaceInRows(found->second);
+        w.x = at.x;
+        w.y = at.y;
     }
     for (const DesktopWidget& w : settings_.widgets.board) {
         auto found = views_.find(w.id);
@@ -1767,7 +1740,7 @@ bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
     }
     if (widget.kind == "radio") {
         ShowRadioState(widget, view);
-        const RadioStations* list = StationsFor(widget);
+        const RadioStations* list = StationsFor({widget.country, widget.language, widget.search});
         signature << widget.country << '|' << widget.language << '|' << widget.search << '|' << widget.station << '|'
                   << (list != nullptr);
         if (list) {
@@ -2933,8 +2906,7 @@ void UltraDesktopWidgetBoard::AddRadioActions(const DesktopWidget& widget, CardV
 }
 
 // The stations a card lists; nullptr until they are there. Asked for once, and again later when that failed.
-const RadioStations* UltraDesktopWidgetBoard::StationsFor(const DesktopWidget& widget) {
-    const RadioQuery query{widget.country, widget.language, widget.search};
+const RadioStations* UltraDesktopWidgetBoard::StationsFor(const RadioQuery& query) {
     const auto known = std::find_if(stationLists_.begin(), stationLists_.end(),
                                     [&](const StationList& list) { return list.query == query; });
     if (known != stationLists_.end()) {
@@ -2959,14 +2931,14 @@ void UltraDesktopWidgetBoard::FillRadio(const DesktopWidget& widget, CardView& v
                        : !widget.country.empty()  ? CountryName(widget.country)
                                                   : Tr("The most popular stations");
     if (const NewsLanguage* language = widget.language.empty() ? nullptr : FindNewsLanguage(widget.language)) {
-        from = language->name;
+        from = widget.country.empty() ? language->name : CountryName(widget.country) + " · " + language->name;
     }
     view.card->SetSubtitle(from);
     if (!WidgetNetworkAvailable()) {
         view.data->AddChild(Note(id + ".Offline", Tr("This build has no network support"), view.inner));
         return;
     }
-    const RadioStations* list = StationsFor(widget);
+    const RadioStations* list = StationsFor({widget.country, widget.language, widget.search});
     if (!list) {
         view.data->AddChild(Note(id + ".Loading", Tr("Loading..."), view.inner));
         return;
@@ -3075,7 +3047,7 @@ void UltraDesktopWidgetBoard::PlayOrStop(const std::string& id) {
     station.name = widget->stationName;
     station.address = widget->station;
     if (station.address.empty()) {   // none yet: the first of the list
-        const RadioStations* list = StationsFor(*widget);
+        const RadioStations* list = StationsFor({widget->country, widget->language, widget->search});
         if (!list || list->stations.empty()) return;
         station = list->stations.front();
     }
@@ -3129,18 +3101,49 @@ void UltraDesktopWidgetBoard::ShowStationMenu(const std::string& id) {
     menu_->SetMenuType(MenuType::PopupMenu);
     menu_->AddItem(MenuItemData::Header(Tr("Stations")));
     const RadioQuery now{widget->country, widget->language, widget->search};
-    const auto entry = [this, id, now](const std::string& name, const RadioQuery& query) {
-        MenuItemData item = MenuItemData::Radio(name, 1, query == now, [this, id, query]() {
+    const auto choice = [this, id](const std::string& name, const RadioQuery& query, int group, bool current) {
+        MenuItemData item = MenuItemData::Radio(name, group, current, [this, id, query]() {
             Later([this, id, query]() { ShowStations(id, query.country, query.language, query.name); });
         });
         item.closesMenu = true;
         return item;
+    };
+    // A country stays marked with one of its languages chosen.
+    const auto entry = [choice, now](const std::string& name, const RadioQuery& query) {
+        return choice(name, query, 1, query.country.empty() ? query == now : query.country == now.country);
     };
     const std::string home = RegionOfLocale(UltraLocalisation::CurrentFormats().tag);
     if (!home.empty()) menu_->AddItem(entry(CountryName(home), {home, "", ""}));
     const std::string own = RadioLanguageOf(UltraLocalisation::CurrentLanguage());
     if (!own.empty()) menu_->AddItem(entry(FindNewsLanguage(own)->name, {"", own, ""}));
     menu_->AddItem(entry(Tr("The most popular stations"), {}));
+    if (!now.country.empty()) {
+        // The country's stations in one language: those its most popular ones send in, then every other.
+        const auto in = [choice, now](const std::string& name, const std::string& language) {
+            return choice(name, {now.country, language, ""}, 2, now.language == language);
+        };
+        menu_->AddItem(MenuItemData::Header(CountryName(now.country) + " · " + Tr("Language")));
+        menu_->AddItem(in(Tr("All languages"), ""));
+        const RadioStations* stations = StationsFor({now.country, "", ""});
+        if (!stations) stations = StationsFor(now);   // not asked for yet: those on the card
+        std::vector<std::string> there = stations ? LanguagesOf(*stations) : std::vector<std::string>();
+        if (there.size() > kLanguagesOfCountry) there.resize(kLanguagesOfCountry);
+        if (!now.language.empty() && std::find(there.begin(), there.end(), now.language) == there.end()) {
+            there.push_back(now.language);
+        }
+        for (const std::string& tag : there) {
+            if (const NewsLanguage* language = FindNewsLanguage(tag)) menu_->AddItem(in(language->name, tag));
+        }
+        menu_->AddItem(MenuItemData::Submenu(Tr("Other languages"), [in, there]() {
+            std::vector<MenuItemData> others;
+            for (const NewsLanguage& language : NewsLanguages()) {
+                if (IsRadioLanguage(language.tag) && std::find(there.begin(), there.end(), language.tag) == there.end()) {
+                    others.push_back(in(language.name, language.tag));
+                }
+            }
+            return others;
+        }));
+    }
     menu_->AddItem(MenuItemData::Header(Tr("By country or region")));
     for (const MenuItemData& part : CountriesByPart([entry](const Country& country) {
              return entry(country.name, {country.code, "", ""});

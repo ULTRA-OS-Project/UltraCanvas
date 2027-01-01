@@ -44,8 +44,6 @@
 //     and tessellated on the way in, and come back out as the meshes they
 //     became rather than as primitives again.
 //
-// Version: 1.1.0
-// Last Modified: 2026-09-13
 // Author: UltraCanvas Framework
 #pragma once
 

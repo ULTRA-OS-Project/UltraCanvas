@@ -25,10 +25,6 @@
 //
 // The test never touches the user's real cache: it points the cache at a
 // temporary directory of its own and removes it at the end.
-// Version: 1.3.0 - CarryOver: a copy, a move and a folder copy take the thumbnails along
-// Version: 1.2.0 - DiskCache::SweepFolders (a folder per entry: opened attachments)
-// Version: 1.1.0
-// Last Modified: 2026-10-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDiskCache.h"

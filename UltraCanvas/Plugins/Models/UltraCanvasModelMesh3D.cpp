@@ -1,7 +1,5 @@
 // Plugins/Models/UltraCanvasModelMesh3D.cpp
 // Implementation of the ModelDocument <-> Mesh3D bridge.
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 
 #include "Models/UltraCanvasModelMesh3D.h"

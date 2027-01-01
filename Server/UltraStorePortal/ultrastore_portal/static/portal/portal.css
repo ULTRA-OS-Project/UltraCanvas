@@ -4,12 +4,7 @@
    #0F172A, UltraStore blue #2563EB, cards with a 20 px radius (16 px in the
    console), pill buttons - and adds the few things Bootstrap has no component
    for: an app's icon, the front page's hero, the screenshot strip, a list of
-   facts, the upload areas, the pictures' detail view.
-
-   Version: 0.6.0 - ratings and reviews of the apps
-   Version: 0.5.0 - a direct ad's card, the invitations to publish and to advertise
-   Version: 0.4.0 - the pictures as <picture>, the detail view
-   Version: 0.3.0 - a theme on Bootstrap in place of the portal's own classes */
+   facts, the upload areas, the pictures' detail view. */
 :root, [data-bs-theme=light] {
   --us-ink: #0F172A; --us-soft: #F1F5F9; --us-admin-ground: #F8FAFC;
   --us-accent: #2563EB; --us-accent-pressed: #1E40AF; --us-tint: #DBEAFE; --us-tint-ink: #1D4ED8;

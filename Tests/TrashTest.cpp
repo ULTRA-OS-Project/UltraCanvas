@@ -17,8 +17,6 @@
 //     to the drive's top directory - never copied into the home trash.
 // The test points XDG_DATA_HOME at its own folder, so the user's real trash
 // is never touched.
-// Version: 1.0.0
-// Last Modified: 2026-09-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTrash.h"

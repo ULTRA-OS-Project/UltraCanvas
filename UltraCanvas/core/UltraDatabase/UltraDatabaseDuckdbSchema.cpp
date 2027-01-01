@@ -6,7 +6,6 @@
 // (duckdb_tables() and its siblings), every name a bound argument. They list
 // every database of the connection, DuckDB's own two included, so each query
 // keeps to current_database().
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDatabaseInternal.h"
 

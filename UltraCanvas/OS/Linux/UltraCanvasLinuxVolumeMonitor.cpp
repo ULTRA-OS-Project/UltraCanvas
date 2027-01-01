@@ -10,10 +10,6 @@
 //
 // One thread waits on that plus a self-pipe, so Stop() wakes it immediately
 // instead of leaving a thread parked in poll() until the next mount.
-// Version: 1.1.0 - a look every two seconds at the GVFS places (ListGvfsVolumes),
-//                  which change without the mount table changing
-// Version: 1.0.0
-// Last Modified: 2026-09-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVolumeMonitor.h"

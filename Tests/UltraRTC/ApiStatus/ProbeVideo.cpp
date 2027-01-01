@@ -1,9 +1,6 @@
 // Tests/UltraRTC/ApiStatus/ProbeVideo.cpp
 // UltraRtcApiStatus: video - the VP8 track, pictures in and decoded
 // pictures out, key-frame requests, and the camera.
-// Version: 0.2.0 - UltraRtc_SetVideoConfig: the track resized mid-call, the other side's pictures with it
-// Version: 0.1.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraRtcApiStatus.h"

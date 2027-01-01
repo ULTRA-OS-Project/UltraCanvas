@@ -2,8 +2,6 @@
 organisation the publisher is, or that it is a person whose identity was
 checked (store/verification.py). The check itself is UltraVerify's
 (web/verify.py).
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

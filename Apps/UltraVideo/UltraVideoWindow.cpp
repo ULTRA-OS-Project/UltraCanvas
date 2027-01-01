@@ -1,30 +1,5 @@
 // Apps/UltraVideo/UltraVideoWindow.cpp
 // The editor window (UltraVideoWindow.h).
-// Version: 0.16.2 - the scrollbars the person chose (TakeHostShape)
-// Version: 0.16.1 - the zoom slider is reached by Tab; dragging it leaves the keys with the timeline
-// Version: 0.16.0 - the eye opens the Theme choice - System, Light or Dark for UltraVideo alone
-//                  (the application's own look, kept across starts) - where it only flipped light and dark
-// Version: 0.7.0 - the theme under the Own policy: the provider picks the palette (the project's look or the desktop's) and takes the host's fonts; ApplyOwnLooks after the theme
-// Version: 0.15.0 - the text bar's font list (the framework's font picker): the project's title
-//                  fonts under "In this document", the recent fonts kept in the settings
-//                  (text.recentFonts in settings.json)
-// Version: 0.14.0 - the export's progress window names its size, frame rate, codec and sound; the
-//                  path in "Saved ..." keeps its backslashes (escaped for the Markdown message)
-// Version: 0.13.0 - selected words of a title take a letter spacing and a colour (the Clip
-//                  panel's, while words are selected) of their own; a size typed into the text
-//                  bar (or a font looked up by its letters) no longer finishes the title
-// Version: 0.12.0 - titles typed on the frame with the text bar, drawn by UltraCanvas as the engine's
-//                  text renderer (VideoFXUltraCanvasText) for the viewer and the export
-// Version: 0.11.0 - a tile's press arms the file drag as a button's arms the others: one filter, one cancel for all four
-// Version: 0.10.1 - the bin notes and the title styles' hints wrap to their width, as tall as their text
-// Version: 0.10.0 - one carried drag for files, effect presets and title styles; a title dragged onto its lane
-// Version: 0.9.0 - presets on overlay clips, by click or drop; a slider's drag one undo step
-// Version: 0.8.0 - an effect preset dragged from its bin button onto a clip
-// Version: 0.7.0 - the panels, controls, buttons, labels and dialogs follow the theme; the draft at the project's shape, its settings from the document
-// Version: 0.6.0 - OpenFiles: files handed over by a second start
-// Version: 0.5.0 - Import, the overlay and a sound on A2 offer FileLoader's types the engine reads
-// Version: 0.4.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #include "UltraVideoWindow.h"
 #include "UltraVideoFormats.h"

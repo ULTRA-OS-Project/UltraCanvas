@@ -1,17 +1,6 @@
 // Apps/UltraOffice/UltraOfficeSettings.cpp
 // See the header.
 //
-// Version: 0.8.0 - how the tabs look ("tabDesign")
-// Version: 0.7.0 - spelling in a document ("documentSpellCheck")
-// Version: 0.6.0 - misspelled words corrected as they are entered ("spellAutoCorrect")
-// Version: 0.5.0 - spelling ("sheetSpellCheck", "spellLanguage", "spellDetectLanguage")
-// Version: 0.4.0 - the Start tab's tools note dismissed ("toolPanelsNoteDismissed")
-// Version: 0.3.0 - the tools ("toolLayout", "toolRail") and each kind's panels ("documentPanels",
-//                  "spreadsheetPanels", "presentationPanels") and their width ("...PanelWidth")
-// Version: 0.3.0 - up to 50 recent files kept, 50 by default (the Start tab's "Show more recent files")
-// Version: 0.2.0 - the recent fonts ("recentFonts")
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeSettings.h"
 

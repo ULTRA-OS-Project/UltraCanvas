@@ -36,10 +36,6 @@
 // the screen on and whether the computer runs on its battery are read there
 // too, the brightness and suspending say "not available". Everywhere else
 // nothing is read (-1, false).
-// Version: 1.1.0 - GetIdleSeconds, IsIdleInhibited and IsOnBattery on
-//                  Windows and macOS
-// Version: 1.0.0
-// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASSYSTEMPOWER_H

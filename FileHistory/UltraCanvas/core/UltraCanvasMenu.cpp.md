@@ -1,0 +1,23 @@
+# UltraCanvas/core/UltraCanvasMenu.cpp
+
+- **1.23.1** (2026-12-30) Super+Space, Ctrl+Space and Alt+Space do not run the entry
+- **1.23.0** the room beside the scrollbar is ScrollbarStyle::Gutter()
+- **1.22.2** a click on a row with a submenu and an action of its own runs the action: hovering it opens the submenu, which as the topmost popup got the click and dropped it
+- **1.22.1** the scrollbar of a menu too long for the screen: the pointer over it is over no row (it opened the submenu of the row beside it), and a press or the wheel over it reaches it with a submenu open, which got every event as the topmost popup; a notch of the wheel turns it by a row (its glide stopped at the first step)
+- **1.22.0** HighlightFirstItem (the menu then stays clear of what it is about), ContextMenuEventAt; the arrow keys no longer spin for ever in a menu whose entries are all disabled
+- **1.21.0** a HeaderSwitch header: its switch drawn and measured, a click or Enter flips it, the menu stays open
+- **1.20.0** a Checkbox or Radio entry with closesMenu closes the menu after its toggle
+- **1.19.0** a menu opened at a point that fits the window moves up to fit it whole, rather than taking a scrollbar when it fits neither below nor above the point
+- **1.18.0** a header row on a band darker than the panel (headerBackgroundColor), reaching the border at the top; FromTheme: the header in the ink a shade lighter
+- **1.17.2** the scroll bar of a menu too long for the screen follows the theme (MenuStyle::FromTheme)
+- **1.17.1** the kept layout and width are one slot per entry, moved with the entries
+- **1.17.0** an entry's width is measured once and kept (CalculateItemWidth over MeasureItemWidth)
+- **1.16.0** the labels are shaped once and kept
+- **1.15.1** an item is measured in its own font, not the one the context was left in (a menu bar's first label was ellipsized to "...")
+- **1.15.0** MenuStyle::FromTheme
+- **1.14.0** OpenMenuAnchored (below a widget, or above it when there is no room below); menubar drop-downs flip above their item; symbolic icons painted in the entry's text colour (MenuStyle::iconTint); CloseAllSubmenus no longer walks childMenus while closing a child erases it from them
+- **1.13.0** MenuStyle::tintIcons draws an item's icon as a mask in its label's colour
+- **1.12.0** a current-desktop look for popups and submenus: a rounded panel with a soft drop shadow (painted by the window), inner padding, rounded highlights inset from the panel's edges, full-width hairline separators; separators no longer take the hover highlight
+- **1.11.0** the opening fade takes in the whole panel (background, border, shadow, entries): the menu steps its popup's opacity on the window instead of painting only its entries as a group
+- **1.10.0** enableAnimations fades the entries in when a popup opens (the progress was computed and never drawn); activating an item without an application no longer dereferences a null one
+- **1.9.0** round Checkbox indicators, aligned check and icon columns

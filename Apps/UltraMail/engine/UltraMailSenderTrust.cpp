@@ -1,9 +1,4 @@
 // Apps/UltraMail/engine/UltraMailSenderTrust.cpp
-// Version: 0.3.0 - every text goes through Tr
-// Version: 0.2.0 - the reason in the reader's language (Tr / TrF)
-// Version: 0.1.1 - a scam's reason names scams as well as phishing (romance, crypto)
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailSenderTrust.h"
 

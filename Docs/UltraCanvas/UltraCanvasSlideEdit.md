@@ -247,6 +247,7 @@ if (IsOfficePictureFile(path) && LoadOfficePicture(path, OfficePictureUse::Slide
 | `LoadOfficePicture(path, use, picture)` | the same from a file (a UTF-8 path), and a drawing, a PDF's first page, a 3D model or a camera's raw file as well: made a PNG, or a JPEG where the PNG would be large (`UltraCanvasFileLoader::LoadPictureAs`), drawn `kOfficePictureDrawnSide` (2048) pixels on the longer side with nothing painted behind it |
 | `LoadOfficePictureInBackground(path, use, onRead)` | the same on a worker thread, then `onRead(read, picture)` on the UI thread - for an *Insert picture*, since a large 3D model takes seconds |
 | `GetClipboardPictures(use, pictures)` | what a paste takes as pictures: copied picture files, else the clipboard's image when no text is beside it |
+| `OfficeSvgPngCopy(svg, widthPt, heightPt, png)` | the PNG copy the `.docx`, `.xlsx` and `.pptx` writers keep beside an SVG picture, for programs that draw no SVG: drawn `widthPt` x `heightPt` points at 192 pixels an inch, or (0) at its own size at that density and at least `kOfficeSvgCopyMinSide` (1024) pixels on its longer side; never more than 4096. `false` for bytes that are no SVG this build draws ([UltraCanvasDrawingML](UltraCanvasDrawingML.md#an-svg-picture)) |
 
 ```cpp
 #include "UltraCanvasOfficeClipboard.h"

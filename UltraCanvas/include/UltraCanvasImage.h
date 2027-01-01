@@ -1,8 +1,5 @@
 // include/UltraCanvasImage.h
 // Base interface for cross-platform image handling in UltraCanvas
-// Version: 1.1.1 - ImageExportOptions::preserveTransparency off writes what was see-through white
-// Version: 1.1.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASIMAGE_H

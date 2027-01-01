@@ -1,8 +1,6 @@
 // OS/MSWindows/UltraCanvasWindowsAccessibility.h
 // The UI Automation bridge: answers WM_GETOBJECT with providers for the
 // window and its elements, so Narrator, NVDA and JAWS can read them.
-// Version: 1.0.0
-// Last Modified: 2026-10-01
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -7,8 +7,6 @@
 // projection and its inverse, control-button role mapping and the snap grid.
 // No UI stack and no rendering - only the component under test.
 //
-// Version: 1.0.0
-// Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasDiagramViewport.h"

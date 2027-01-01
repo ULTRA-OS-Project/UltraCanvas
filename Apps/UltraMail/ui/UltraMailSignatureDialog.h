@@ -8,7 +8,6 @@
 //     elsewhere.
 // Both versions are kept whichever is chosen. A checkbox decides whether the
 // signature also goes under replies and forwards. Nothing is saved on Cancel.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

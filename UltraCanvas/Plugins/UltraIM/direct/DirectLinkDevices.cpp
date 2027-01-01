@@ -17,11 +17,6 @@
 // group's members, direct links and calls. Those move to a device's own key
 // with the next phase.
 //
-// Version: 0.2.0 - a device that holds the ID's key and is not on its list is linked too: it gives the key up and
-//                  keeps its chats
-// Version: 0.1.1 - what the owner writes while the entry for a new device is on its way is for that device too
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"

@@ -1,6 +1,5 @@
 /* A letter of UltraVerify (templates/operator/verify_letter.html): A4, the
-   address where a window envelope (DIN 5008, form B) shows it.
-   Version: 0.1.0 */
+   address where a window envelope (DIN 5008, form B) shows it. */
 @page { size: A4; margin: 0; }
 body { margin: 0; font: 11pt/1.45 Arial, Helvetica, sans-serif; color: #000; background: #fff; }
 .hint { margin: 0; padding: 10px 25mm; background: #fff3cd; font-size: 10pt; }

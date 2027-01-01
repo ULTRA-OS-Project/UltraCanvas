@@ -1,6 +1,5 @@
 // Tests/UltraStoreAdmin/admin_helpers.h
 // A temporary admin store per test, and a component the tests agree on.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

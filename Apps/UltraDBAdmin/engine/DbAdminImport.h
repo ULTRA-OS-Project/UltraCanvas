@@ -14,7 +14,6 @@
 // Values are bound as parameters, as Browse binds them, and the database
 // converts them to the column's type; a value a column refuses is the
 // database's error, naming the file row it came from.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

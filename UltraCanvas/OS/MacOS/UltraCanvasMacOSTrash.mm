@@ -3,8 +3,6 @@
 // which picks the right Trash for the volume (~/.Trash, or the volume's own
 // .Trashes/<uid>) and records the origin, so Finder's "Put Back" works - a
 // plain move into ~/.Trash would lose both.
-// Version: 1.0.0
-// Last Modified: 2026-09-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTrash.h"
