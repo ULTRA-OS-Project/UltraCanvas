@@ -39,8 +39,19 @@ it from the account at every call, so a changed role counts at once:
 
 | Role | May |
 |---|---|
-| admin, support, reviewer | read everything, change an item, answer, write notes, merge, edit the product list |
+| admin, support, moderator, reviewer, programmes | read everything, change an item, answer, write notes, merge, edit the product list |
 | auditor | read everything; the controls are shown and switched off |
+| finance, analyst, verifier | none of this: the feedback is not a part their roles open |
+
+An operator can have several roles; what one of them allows, they may. Every
+operator needs two-factor sign-in, 14 days after they became one: after that
+the sign-in here says where it is turned on.
+
+**Questions of people who need help** (*Help*) are not shown here: they are
+answered in [UltraAdminSupport](../UltraAdminSupport/README.md), which has
+UltraFeedback Admin's triage of reports, wishes and inquiries as well. This
+application stays until UltraAdminSupport has its last pages too (the standard
+replies, the product list, the numbers).
 
 Instead of an account, the service's **staff token**
 (`ULTRASTORE_PORTAL_FEEDBACK_STAFF_TOKEN`, when the portal has one set)

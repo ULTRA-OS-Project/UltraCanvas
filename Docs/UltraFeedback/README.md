@@ -4,7 +4,8 @@
 
 UltraFeedback is where a person tells the ULTRA OS project something: an
 error they hit, a feature they wish for, an app or service they propose, or
-a programming task they want to ask about. It ships as `Apps/UltraFeedback`,
+a programming task they want to ask about - and where they ask the team for
+help with their account, a purchase or their storage. It ships as `Apps/UltraFeedback`,
 a window built from UltraCanvas elements, and as `UltraFeedbackCore`, the
 client of the feedback service.
 
@@ -30,8 +31,9 @@ client of the feedback service.
 | Feature wish | how important it is; for the framework and the libraries the API it concerns | everyone |
 | App or service proposal | who it is for, what exists today, what it would do | everyone |
 | Programming inquiry | what the task is, time frame, budget, how to be reached | the sender and the team only |
+| Help | what it is about: the account, the cloud storage, a purchase, an app one publishes, a decision one got, or something else | the sender and the team only |
 
-Every item names what it is about, picked from one list:
+Every item but a question of *Help* names what it is about, picked from one list:
 
 - **Apps** - every application the project ships (internal tools are not
   listed);
@@ -52,6 +54,25 @@ Fields that describe the sender's machine or how to reach them (system,
 output, contact, budget) are never shown on the board, whatever the item's
 visibility.
 
+## Get help
+
+*Get help* beside *New feedback* - or *Help* in the form's list - asks the
+ULTRA OS team a question. Nobody else reads it, and it is never on the board.
+
+- **While it is written** the form shows up to three answers of the team's that
+  may fit, in the person's language. What is typed is sent to the service for
+  that, without the account's name on it, and not kept.
+- **The conversation** is under *My items*, with its state: *New*, *In
+  progress*, *Waiting for you* (the team asked something) or *Solved*.
+- **An answer to a solved one** opens it again for 30 days. Later the form opens
+  with what was typed and starts a new question that goes on with the old one.
+- **Without being signed in** the button offers the sign-in, or the help page in
+  the browser (`<store>/help/`), where an email address is enough - for
+  somebody who cannot sign in any more, that is the way.
+
+Two years after it was solved the words, the files and the address of a
+question are removed from the service.
+
 ## The window
 
 - **Board** - every public item, filtered by kind, by app or library and by
@@ -64,6 +85,7 @@ visibility.
   the entry in the side bar is the number with something unread.
 - **Following** - the items of others the person follows.
 - **New feedback** - the form.
+- **Get help** - the same form for a question to the team.
 
 ## Files
 
@@ -87,8 +109,20 @@ UltraFeedback --kind error --product app.ultratexter --app-version 1.4.2
 ```
 
 opens the form with the kind, the product and the version filled in:
-`--kind` is `error`, `feature`, `proposal` or `inquiry`; `--product` is an
-id from the list (`app.<name>`, `lib.<name>`) or `other`.
+`--kind` is `error`, `feature`, `proposal`, `inquiry` or `help`; `--product` is
+an id from the list (`app.<name>`, `lib.<name>`) or `other`.
+
+```
+UltraFeedback --about order:39da8074b53b42529ab66b89f300f122
+```
+
+opens it as a question to the team, with what it is about already chosen:
+`account`, `storage`, `order:<number>`, `app:<id>`,
+`decision:<publisher|app|release|review|affiliate|storage>:<id>`. The service
+takes only what is the person's own. A caller gives `--about` alone, without
+`--kind`: a version of UltraFeedback from before this option skips it and opens
+its window, where `--kind help` would open the form of a public report.
+*Get help* beside a purchase in UltraStore and in UltraAccount does this.
 
 *Report a problem* in the menus of ArtCreator, UltraTexter, UltraPaint,
 UltraOffice and UltraClipboard does exactly that, with the

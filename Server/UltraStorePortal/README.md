@@ -119,6 +119,15 @@ age by video call or picture, the telephone number, what a service is told and
 by whose leave, the code somebody shows, the application, and the affiliates,
 whose identity is checked there now.
 
+0.37.0 gives the operators' work to several people with different tasks (*The
+operator's staff*): an operator has one or more of nine roles, each opens only
+its parts, two-factor sign-in is every operator's, and an admin invites and
+changes operators on the Staff page. People ask the team for help in one
+conversation, from UltraFeedback or from a page in the browser (*Feedback*,
+*Help*), and the team's application
+[UltraAdminSupport](../../Docs/UltraAdminSupport/README.md) helps them
+(*Helping people*).
+
 ## Decisions
 
 | Question | Decision |
@@ -194,6 +203,7 @@ Errors are `{"error", "error_description"}` with a 4xx status.
 | `POST /v1/storage/share`, `unshare` | the word for one of these files, and taking it back (*Cloud storage*, *A file for somebody else*) |
 | `POST /v1/storage/shared` | the link to a file by its word, **without an account** |
 | `GET /v1/storage/admin/economics`, `…/hosters`, `…/plans` … | what the cloud storage earns and costs, the hosters' prices and the offers, for the team's application UltraCloud Admin with an operator's session (*Cloud storage*, *What it earns and costs*) |
+| `POST /v1/support/…` | the team helps a person: their account, orders, refunds, reports, for the team's application UltraAdminSupport with an operator's session (*Helping people*) |
 | `GET /v1/publish/key` | `{public_key, trusted_keys}`: the key the catalog is signed with |
 | `GET /v1/terms/current` | the publisher terms in force |
 | `POST /v1/reports` | `{target_kind: app\|release\|merchant, target, kind, text, reporter?}` → 201 `{id, secret, state}`: the native store's *Report a problem* (`Apps/UltraStore/core/Report.cpp`; the catalog's `market_url` is the root) |
@@ -1888,6 +1898,7 @@ and the rules). It keeps:
   | `feature` | new, accepted, clarifying, under_review, planned, in_progress, shipped, declined, forwarded, duplicate | yes |
   | `proposal` | the same | yes |
   | `inquiry` | new, clarifying, quoted, accepted, in_work, delivered, declined, forwarded | never: between the person and the team |
+  | `support` | new, in_progress, clarifying, solved | never: a question to the team (*Help*, below) |
 
   What a person reads for them: `accepted` is *Accepted*, `clarifying`
   *Questioned* (the team asked the sender something), `confirmed`
@@ -1920,7 +1931,7 @@ and the rules). It keeps:
 |---|---|
 | anyone | reads the products, the public board, an item with its thread, the roadmap. **No sign-in.** |
 | a signed-in person | `Authorization: Bearer <access token>` of the account's sign-in (*One sign-in for every service* - the UltraAccount application's session): writes items and comments, votes, follows, reads their own private items and attachments |
-| the team | `Authorization: Bearer <session>` of an operator signed in at the portal (`POST /v1/operators/signin`, *The operator's staff*): `admin`, `support` and `reviewer` write, `auditor` reads, and the role is the account's at each call. Or `Authorization: Bearer <staff token>` (`FEEDBACK_STAFF_TOKEN`): an admin with no person behind it, for a script; unset, there is none |
+| the team | `Authorization: Bearer <session>` of an operator signed in at the portal (`POST /v1/operators/signin`, *The operator's staff*) whose roles open the conversations: `admin`, `support`, `moderator`, `reviewer` and `programmes` write, `auditor` reads, the others are refused, and the roles are the account's at each call. Or `Authorization: Bearer <staff token>` (`FEEDBACK_STAFF_TOKEN`): an admin with no person behind it, for a script; unset, there is none |
 
 A person is the portal's own account: the token is looked up where it was
 issued, an item names its author's account, and what others read beside a
@@ -1942,7 +1953,42 @@ sent on.
 
 **An erased account** (*Leaving an account*) leaves what it wrote on the
 board, as *Former user*; a `contact` field it filled in is removed, and so
-is its choice about mail.
+is its choice about mail. Its conversations of *Help* are emptied at once.
+
+### Help
+
+A question to the team is an item of the kind `support`
+(`feedback/conversations.py`, 0.37.0): one conversation, from the question to
+*Solved*, which nobody reads but the person and the team. It is never on the
+board, in a search, in a count or in `/v1/kinds`; an application from before it
+was there is not shown it, and has to ask for it (`?help=1`, `kind=support`).
+
+- **What it is about is picked**, not guessed: `order:<number>`, `storage`,
+  `account`, `app:<id>`, `decision:<what>:<id>` or nothing of these. It has to
+  be the person's own; somebody else's order and none at all read the same.
+- **From an account or from an address.** UltraFeedback writes as the account
+  that is signed in. Whoever cannot sign in, or has no account, writes at
+  **`/help/`** in the browser: they give an address, get a link that is good
+  for a day, and the conversation has a page of its own with a secret, which
+  each answer's mail leads back to. The page says the same whether or not there
+  is an account with the address, and has the limits of the account's doors
+  (*The account's doors*). *Get help* on a purchase, on a suspended app or on
+  stopped storage opens the page with the right thing chosen.
+- **The team knows who is talking** (`help.trust`): `account`, `address` (somebody
+  proved to read it) or `nothing`. What may be done for them follows from that
+  (*Helping people*).
+- **Answers before the question.** A standard reply the team marked as *may be
+  shown* is offered while a question is written, when its words fit
+  (`POST /v1/help/answers`).
+- **Nobody answers over a colleague.** The team's application says which entry
+  it read last; when somebody else wrote since, the answer is refused with 409
+  `answered_meanwhile`. Who has a conversation open is told to the others.
+- **A solved one opens again** with the person's answer for 30 days, and after
+  that a new one names it (`continues`).
+- **It is not kept for ever.** `HELP_KEEP_DAYS` (730) after it was solved the
+  words, the files and the address are removed (`feedback maintain`, part of the
+  daily run); that there was a conversation, when and about what kind of thing
+  stays for the counting.
 
 The admin site lists the items read-only and edits the products and the
 standard replies.
@@ -2602,43 +2648,58 @@ privacy declaration is a draft
 
 An operator is a portal account with `is_staff` - the account a person
 signs in with everywhere else, not a second kind. Three things make the
-staff more than that flag (`accounts/roles.py`, `two_factor.py`,
-`operators.py`; 0.19.0):
+staff more than that flag (`accounts/roles.py`, `staff.py`, `two_factor.py`,
+`operators.py`; 0.19.0, the roles by part since 0.37.0):
 
-**Roles.** Every operator opens every operator's page and reads all of it.
-What one may *change* is the role's (`operator_role` on the account; an
-operator with none named is an admin, which every operator was before):
+**Roles.** An operator has **one or more** roles (`User.operator_roles`), and
+may do what any of them says. A role opens *parts* of the operator's work - a
+page of a part that none of somebody's roles opens is closed (403) and not in
+their menu - and allows changes in some of them:
 
-| Role | May |
-|---|---|
-| `admin` | everything but UltraVerify's checks |
-| `reviewer` | decide on publishers and releases, choose the editor's picks, publish the catalog, answer the feedback, write ULTRA OS News |
-| `support` | handle the reports, suspend and reinstate an app, stop an account's cloud storage, answer the feedback |
-| `verifier` | decide UltraVerify's checks, and open what is sealed there - with two-factor sign-in only (*UltraVerify*) |
-| `auditor` | read everything, change nothing |
+| Role | Opens | Changes |
+|---|---|---|
+| `admin` | everything but UltraVerify's checks | everything there, and who is an operator |
+| `support` | conversations, people, orders, reports, the store, the news | answers, helps an account, refunds up to a limit, handles reports, suspends an app, stops an account's storage |
+| `moderator` | conversations, reports, the store, the news | answers, handles reports, suspends an app |
+| `reviewer` | conversations, reports, the store, the news | answers, decides on publishers, releases and products, chooses the editor's picks, publishes the catalog, writes the news |
+| `programmes` | conversations, the store, the programmes, the news, the figures | answers, the affiliates and the advertising |
+| `finance` | orders, money, the programmes, the audit log, the figures, the plans | refunds, payouts, tax rates, cloud storage's plans, prices and amounts |
+| `analyst` | the figures, the plans | nothing |
+| `verifier` | UltraVerify's checks | decides on them, and opens what is sealed there (*UltraVerify*) |
+| `auditor` | everything but UltraVerify's checks | nothing |
 
-Money - refunds, the tax rates, the payouts, cloud storage's free amount,
-its offers, its hosters' prices and an amount for one account - and the two programmes (the affiliates' admission and
-sanctions, advertising's prices and stops) are an admin's alone. A page shows an operator the controls of their role and
-no other: a form the role may not send is not drawn, and where a whole
-card would be left empty - the decision on a release, the refund of an
-order - a line says that the role reads this and does not change it; the
-sidebar names the role. The templates ask `may` for that
-(`{% if may.review_decide %}`, the permission's name with an underscore
-for the dot; `web/context.py`). The page is not the guard: a view that
-changes something names what it takes
-(`@operator_required(to="review.decide")`, `web/utils.py`), and a request
-sent by a role without it - from a page left open while the role was
-changed, or by hand - is sent back with a line saying so, and nothing is
-written. Who is an operator, and in which role, is set in the admin site
-(`/admin/`, the account's page, *Permissions*), which is a superuser's.
+Operators from before keep their one role; the migration writes it into the
+list, and an account without any became an admin there, which it was. From then
+on an account without a role opens nothing.
 
-**Two-factor sign-in.** Any account can have a second factor, and an
-operator's should: an authenticator app (TOTP, RFC 6238 - UltraAuthenticator
-or any other) and eight recovery codes. It is set up on the account's page
-(`/account/two-factor/`): the password, then the secret as text and as a QR
-code (drawn by the portal's own `qr.py`), then the app's first code turns
-it on and the recovery codes are shown, once - they are kept as hashes.
+A page shows an operator the controls of their roles and no other: a form
+the roles may not send is not drawn, and where a whole card would be left
+empty a line says that the role reads this and does not change it. The
+templates ask `may` for that (`{% if may.review_decide %}`, the permission's
+name with an underscore for the dot; `web/context.py`). The page is not the
+guard: every view names the part it belongs to and what it changes
+(`@operator_required("store", to="review.decide")`, `web/utils.py`) - one that
+names none does not start - and every call of the JSON service asks the same.
+
+**Who is an operator** is an admin's to say, on the **Staff** page
+(`/operator/staff/`; `accounts/staff.py`). Somebody is *invited*: the mail goes
+to their address, and whoever opens its link signed in with that address's
+account becomes an operator with the roles of the invitation, which is good
+for a week and once. An admin changes the roles of everybody but themselves,
+one admin always stays, and an operator without a role left is none any more -
+their sign-ins at the team's applications end. The page shows each operator's
+second factor and where they are signed in, and signs them out. Each change is
+in the audit log. The admin site (`/admin/`) stays a superuser's.
+
+**Two-factor sign-in.** Any account can have a second factor, and **every
+operator needs one**: `OPERATOR_TWO_FACTOR_DAYS` (14) after they became an
+operator - or, for those who were one, after the migration - neither the
+operator's pages nor the team's applications open until it is on. The first
+page says so before. It is an authenticator app (TOTP, RFC 6238 -
+UltraAuthenticator or any other) and eight recovery codes. It is set up on the
+account's page (`/account/two-factor/`): the password, then the secret as text
+and as a QR code (drawn by the portal's own `qr.py`), then the app's first code
+turns it on and the recovery codes are shown, once - they are kept as hashes.
 From then on the sign-in page takes the password and, on a second page
 (`/account/signin/code/`), the app's six digits or a recovery code, which
 is used up; nobody is signed in between the two, and a code is taken once.
@@ -2647,10 +2708,26 @@ through the provider passes the same page, a closed account coming back is
 asked too, and the admin site has no sign-in of its own (`/admin/login/`
 leads to the account's). Somebody who is signed in there and is no operator
 is led to the account chooser, to go on as another of their accounts or to
-add one; the account they were signed in with stays. New recovery codes and turning it off take the
-password again. Somebody who lost the phone and the codes asks an
-operator, who - after checking who is asking another way - removes the
-second factor on the account's page in the admin site.
+add one; the account they were signed in with stays. New recovery codes and
+turning it off take the password again.
+
+**A lost second factor** is taken off by two operators and 72 hours, never by
+one of them alone (`accounts/factor_removal.py`):
+
+1. An operator with `people.help` asks for it, from the conversation with the
+   person who lost it.
+2. **Another** operator confirms it, with a code of their own second factor.
+3. The person is told by mail, in every browser that is signed in to the
+   account, and in UltraFeedback - somebody who wants the account may read the
+   mailbox as well.
+4. For 72 hours one click on *That was not me* ends it. So does a sign-in with
+   the second factor: who has it has not lost it.
+5. Then it is off, by the daily run or at the next sign-in. The password is
+   still needed.
+
+An operator's own second factor takes two admins. The address of an account is
+never changed for somebody: it would hand the account to whoever convinces the
+team.
 
 **The team's applications.** A desktop application of the team's -
 UltraFeedback Admin - holds no browser session. It signs an operator in
@@ -2659,10 +2736,10 @@ has one:
 
 | | |
 |---|---|
-| `POST /v1/operators/signin` | `{email, password, totp?, recovery_code?}` → `{token, hours, operator}`. 401 `bad_credentials` (also an address that is not confirmed or an account that is closed); 403 `forbidden` for an account that is not an operator's; 401 `two_factor_required` when the code is missing or wrong; 429 `too_many` after ten tries in a quarter of an hour |
+| `POST /v1/operators/signin` | `{email, password, totp?, recovery_code?}` → `{token, hours, operator}`. 401 `bad_credentials` (also an address that is not confirmed or an account that is closed); 403 `forbidden` for an account that is not an operator's; 401 `two_factor_required` when the code is missing or wrong; 403 `two_factor_missing` when the operator has none and the days without one are over; 429 `too_many` after ten tries in a quarter of an hour |
 | `POST /v1/operators/signout` | `Authorization: Bearer <token>` → `{signed_out}`: the session is over on every machine; `false` for a token that is no session or one already over. UltraFeedback Admin's *Sign out* calls it |
-| `GET /v1/operators/me` | `Authorization: Bearer <token>` → `{id, email, name, role, permissions, two_factor}` |
-| `GET /v1/operators/waiting` | `Authorization: Bearer <token>` → `{count, url, groups: [{kind, name, count, oldest, yours, url, items: [{id, title, by, since, url}]}], notices: [{kind, text, url}]}` (*What waits for the operator*) |
+| `GET /v1/operators/me` | `Authorization: Bearer <token>` → `{id, email, name, shown_name, role, roles, permissions, areas, two_factor, two_factor_due}`; `role` is the roles in words, for an application from before there could be several |
+| `GET /v1/operators/waiting` | `Authorization: Bearer <token>` → `{count, url, groups: [{kind, name, area, count, oldest, yours, url, items: [{id, title, by, since, url, target}]}], notices: [{kind, text, url}]}` (*What waits for the operator*) |
 
 The token is 32 random bytes, kept as its hash, and names the account and
 nothing else: it is good for `OPERATOR_SESSION_HOURS` (12), until it is
@@ -2674,6 +2751,37 @@ else signs in to a service through the provider, where no application sees
 a password (*One sign-in for every service*). The daily `accounts
 maintain` removes the sessions a month after they were over.
 
+### Helping people
+
+What support does for a person, for the team's application
+[UltraAdminSupport](../../Docs/UltraAdminSupport/README.md): the calls under
+`/v1/support/` with an operator's session (`api/support.py`, which lists every
+one; 0.37.0). The rules are the portal's, not the application's.
+
+- **A person is opened from something** - a conversation, a report, an order -
+  or with a reason in words, and every opening is in the audit log with it.
+  There is no list of people: the search finds an *exact* address, order,
+  receipt, licence, transaction, report or conversation. Searching is a `POST`,
+  so that no address stands in the web server's log.
+- **Who is talking decides what may be done** (`accounts/support.py`). In a
+  conversation of a signed-in account: what the operator's roles allow. By an
+  address somebody proved to read: a lost second factor, signing out
+  everywhere, and the refund of an order paid for under that address. By nobody
+  who is known: nothing.
+- **Refunds** (`billing/refunds.py`): `support` gives back up to
+  `SUPPORT_REFUND_LIMIT` (50) euros on one order, everything given back on it
+  before counted. Above that it is asked for, and an operator with
+  `money.manage` - `finance`, `admin` - makes it with exactly that amount or
+  declines it; nobody decides on their own request. An order in another
+  currency is always asked for.
+- **What cannot be undone asks for the operator's own second factor again**: a
+  refund, taking off a second factor.
+- **Reports**: all a report says, what it is about, and the decision with a
+  line for the reporter; suspending an app, removing a review, stopping a shared
+  file by its link.
+- **Not there, on purpose**: a password, another address, the names or the
+  contents of somebody's files. An operator's account is helped by an admin.
+
 
 ### What waits for the operator
 
@@ -2681,25 +2789,46 @@ maintain` removes the sessions a month after they were over.
 for the review queue's menu and for an application that warns
 (`GET /v1/operators/waiting`, 0.27.0):
 
-| `kind` | What waits | Whose it is (`yours`) |
-|---|---|---|
-| `ads` | direct ads, and the advertisements of products | `programmes.manage` |
-| `apps` | releases of apps sent for review | `review.decide` |
-| `products` | new products of the shops | `review.decide` |
-| `publishers` | publishers who applied | `review.decide` |
-| `affiliates` | affiliates who applied, with the programme switched on | `programmes.manage` |
-| `reports` | problems somebody reported, with an app or with a review of one | `reports.handle` |
-| `verify` | UltraVerify's checks in which an operator has something to do, while it is switched on; no entry names a person | `verify.decide` |
+| `kind` | What waits | Who reads it (`area`) | Whose it is (`yours`) |
+|---|---|---|---|
+| `help` | questions of people that wait for the team | `feedback` | `feedback.answer` |
+| `factors` | lost second factors a second operator has to confirm | `people` | `people.help`, and not who asked |
+| `refunds` | refunds above somebody's limit | `orders` | `money.manage`, and not who asked |
+| `ads` | direct ads, and the advertisements of products | `programmes` | `programmes.manage` |
+| `apps` | releases of apps sent for review | `store` | `review.decide` |
+| `products` | new products of the shops | `store` | `review.decide` |
+| `publishers` | publishers who applied | `store` | `review.decide` |
+| `affiliates` | affiliates who applied, with the programme switched on | `programmes` | `programmes.manage` |
+| `reports` | problems somebody reported, with an app or with a review of one | `reports` | `reports.handle` |
+| `verify` | UltraVerify's checks in which an operator has something to do, while it is switched on; no entry names a person | `verify` | `verify.decide` |
 
-Every role reads all of it; `yours` says what the role may decide, so an
-application warns a person of their own. An entry's `id` stays the same
+An operator is told of the parts their roles open and of nothing else; `yours`
+says what they may decide, so an application warns a person of their own, and
+`target` what an entry is (`{kind, id}`), for an application that opens it
+itself. An entry's `id` stays the same
 while it waits and is another when it is sent again: an application that
 remembers the ids it told of tells of each once. `url` is the portal's page
 where it is decided - nothing is decided over the JSON service. `notices`
 are what no entry stands for: advertising switched on with no policy in
 force, and UltraVerify switched on without its key, a sender for its letters
-or two verifiers. **UltraStoreAdmin** (`Apps/UltraStoreAdmin`, its *Waiting* page)
-asks every five minutes.
+or two verifiers. **UltraAdminSupport** (`Apps/UltraAdminSupport`) and
+**UltraStoreAdmin** (`Apps/UltraStoreAdmin`) have it as their *Waiting* page;
+UltraStoreAdmin asks every five minutes, UltraAdminSupport every minute.
+
+### What is counted by the day
+
+Two figures the operator's applications will ask for are kept from 0.37.0 on;
+of the days before there is nothing to count:
+
+- **The day a subscription stopped being renewed**, and by whom: the buyer, the
+  payment provider, a refund, or another plan in its place
+  (`Order.cancelled_at`, `cancelled_by`). The period that is paid runs on.
+- **How often an app's packages were fetched on a day**, by system
+  (`DownloadDay`) - a number, and nothing of who fetched one. It counts what was
+  downloaded **on the store's pages**. The UltraStore application takes the
+  packages of a free app directly from `/v1/packages/…`, which the web server
+  answers alone, so those are not in it; the web server's log is where they
+  could be counted.
 
 ## What is where on disk
 
@@ -2772,7 +2901,7 @@ erased when its days are over. Two systemd timers do it (0.30.0, `deploy/`):
 `money maintain`, `affiliates maintain`, `shops remind` (*The seller is
 told*), `accounts maintain`, `storage maintain` (once there is a bucket),
 `reviews maintain`, `oidc cleanup`, `promote cleanup`, `verify maintain` (with
-UltraVerify switched on). Each is still a command of its own, and
+UltraVerify switched on), `feedback maintain` (*Help*). Each is still a command of its own, and
 safe to run again. A part that fails keeps
 none of the others from running; the run ends as failed, for `systemctl
 --failed` and whatever watches it. The payouts start the day's maintenance
@@ -2832,6 +2961,9 @@ All `ULTRASTORE_PORTAL_…`, from the environment:
 | `RESTRICTED_SECRET`, `RESTRICTED_TTL` (600) | a buyer's download link: nginx's secret and its seconds |
 | `STORE_DOWNLOAD_PATH` | a path under the root where the UltraStore app is downloaded |
 | `OPERATOR_SESSION_HOURS` (12) | how long an operator's sign-in at one of the team's applications lasts (*The operator's staff*) |
+| `OPERATOR_TWO_FACTOR_DAYS` (14) | the days an operator has to turn two-factor sign-in on; 0: at once |
+| `SUPPORT_REFUND_LIMIT` (50) | the euros an operator with the role `support` gives back on one order alone; 0: every refund is asked for (*Helping people*) |
+| `HELP_KEEP_DAYS` (730) | the days a solved question to the team is kept, at least 31; then its words, its files and the address are removed (*Help*) |
 | `FEEDBACK_STAFF_TOKEN` | a static token that is the feedback team's admin with no person behind it, for a script (*Feedback*); unset, only signed-in operators are the team |
 | `FEEDBACK_MAX_ATTACHMENT_MB` (10), `FEEDBACK_MAX_ATTACHMENTS` (8), `FEEDBACK_ITEMS_PER_HOUR` (20), `FEEDBACK_COMMENTS_PER_HOUR` (60) | the largest attachment and how many an item carries; what one person may write in an hour |
 | `VERIFY`, `VERIFY_URL` | UltraVerify on (`1`); its own root (`https://verify.ultraos.eu`), unset: it lives under the store's root at `/verify/` |
@@ -2850,8 +2982,10 @@ ultrastore_portal/
   urls_account.py  the addresses of the account's own host
   urls_verify.py   the addresses of UltraVerify's own host
   accounts/        the person: email as the sign-in name, the mailed proof; closure.py: closed, deleting, erased;
-                   the operator's staff: roles.py (what each role may change), totp.py and two_factor.py (the second
-                   factor), operators.py (the team's applications signing in)
+                   the operator's staff: roles.py (the parts each role opens, and what it may change), staff.py (who is an
+                   operator: invitations, roles, sign-ins), totp.py and two_factor.py (the second factor),
+                   factor_removal.py (a lost one, taken off by two), operators.py (the team's applications signing in),
+                   support.py (who may open whose page from what, and the search)
   identity/        signing in for other services: OpenID Connect
     models.py      Client, SignIn, Consent, Grant, Code, Token, SigningKey, RecoveryKey, RecoveryCode
     provider.py    what a request may ask, what a code and a token are worth
@@ -2892,6 +3026,7 @@ ultrastore_portal/
     services.py    an order opened, the provider's report believed or not, the licence, renewals, refunds, the signed link
     split.py       the store's fee and the publisher's share of a payment, and of what a reversal gives back
     tax.py         VAT by the buyer's country, the rates, invoices and credit notes, a quarter's figures
+    refunds.py     how much an operator gives back alone, and what is asked for above it
     payouts.py     what a publisher is owed, the payouts, marking one paid
     paid_to.py     where a publisher's or an affiliate's money goes was
                    changed: the mail, the days payouts wait, making them up
@@ -2912,7 +3047,8 @@ ultrastore_portal/
                    variables, an account's limit, buying, what follows a payment), files.py (the tree, uploads, the limit
                    held, what is deleted), sharing.py (a file for somebody without an account), accounts.py (who keeps how much, one account's amount, a stopped one), hosters.py (who keeps the files for the store, their prices, what was kept each day), economics.py (what it earns and costs over a range), objects.py (the bucket: signed links and requests of the S3 API)
   feedback/        UltraFeedback: models.py (Product, Item, Entry, Vote, Follow, Seen, Attachment, Reply, Preference),
-                   services.py (the board's rules), constants.py (kinds, statuses, the seed lists), mail.py,
+                   services.py (the board's rules), conversations.py (Help: a question to the team), constants.py (kinds, statuses, the seed
+                   lists), mail.py, management/commands/feedback.py (maintain),
                    products.json, reply_texts.json, mail_texts.json
   web/             the pages: storefront.py, account.py, console.py, operator.py, pay.py, promote.py, direct_ads.py (the form of a
                    direct ad, the places and prices, Ads to confirm), take_part.py (the invitations to publish and to
@@ -2920,6 +3056,7 @@ ultrastore_portal/
                    seo.py (what a search engine reads: canonical links, noindex, structured data),
                    verify.py, operator_verify.py, verification.py, verify_forms.py, verify_mark.py (UltraVerify: the applicant's and
                    the public pages, the verifiers', a publisher's, the forms, {% verified_mark %}),
+                   help.py (/help/), operator_staff.py (the Staff page, invitations, an operator's own page),
                    ui.py (a form's field with Bootstrap's classes), pictures.py ({% picture %}, {% zoom %})
   texts.py         a text message, of UltraVerify's and of the affiliate programme's
   waiting.py       what waits for the operator, for the pages and the team's application
@@ -2927,7 +3064,7 @@ ultrastore_portal/
                    affiliates.py (the UltraAffiliates application), parcels.py (the buyer's parcels) and purchases.py (their purchases, with the licences),
                    both for the UltraStore application,
                    recovery.py (the account's: the recovery keys), feedback.py (the feedback board, under /feedback/),
-                   operators.py (the team's applications signing in, and what waits), news.py (ULTRA OS News, under /news/), storage.py (cloud storage), verify.py (UltraVerify: the keys, a confirmed organisation, and the UltraVerify application), storage_admin.py (what it earns and costs, for UltraCloud Admin)
+                   operators.py (the team's applications signing in, and what waits), support.py (helping people), news.py (ULTRA OS News, under /news/), storage.py (cloud storage), verify.py (UltraVerify: the keys, a confirmed organisation, and the UltraVerify application), storage_admin.py (what it earns and costs, for UltraCloud Admin)
   templates/       the pages; console/_*.html are the parts a page draws again in place
   static/portal/   portal.css (the look of Docs/UltraStore/design/README.md, on Bootstrap),
                    portal.js (dependent fields, forms sent in place, uploads), vendor/ (Bootstrap, Dropzone)
@@ -2974,10 +3111,10 @@ In the order the store needs it:
    an outside review before a service that is not ours is registered;
    back-channel logout. A recovery code by text message, once the account has a verified phone number; a
    subscription on the account for the paid services beside cloud storage.
-8. **The operator's staff, what is left** (*The operator's staff*): a rule
-   that every operator must have a second factor before the operator's pages
-   open - today a verifier needs one to decide, and nobody else; a page for an admin to make operators and set roles without the
-   admin site; a page for an operator to see and end their own sessions.
+8. **The operator's work, what is left**
+   ([the design](../../Docs/Research/UltraAdminDesignProposal.md)):
+   UltraFeedback Admin's last pages in UltraAdminSupport, UltraAdminAnalytics
+   for the figures and the plans, and the questions people ask in ChatCube.
 9. **More people per publisher** - the membership table has the roles
    (Owner, Developer, and advertising's Marketing, Billing, Analyst, which
    the pages hold to), the console has no page to invite anyone.
