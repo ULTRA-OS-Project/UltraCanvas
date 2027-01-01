@@ -5,11 +5,6 @@
 // UltraCanvasNotificationToastHost (the one the ULTRA OS desktop runs on the
 // UltraMessage bus; fed directly here, so the page needs no bus). What the
 // toasts' buttons and close boxes do is echoed into the status line.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): a card for the
-//                  element, the screen toasts and the notes, buttons and status
-//                  sized to their text
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasDemo.h"

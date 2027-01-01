@@ -13,8 +13,6 @@
 //     FaceStarts), so a quad mesh survives a round trip instead of being
 //     silently triangulated. The E-45 sample is 8 110 quads and no triangles.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 
 #include "Models/OBJ/UltraCanvasOBJConverter.h"

@@ -3,8 +3,6 @@
 // framework (element plugins now; UltraNet ports onto these later). Lifted
 // from the working code in core/UltraNet/UltraNetPlugins.cpp.
 //
-// Version: 1.0.0
-// Last Modified: 2026-08-01
 // Author: UltraCanvas Framework
 #pragma once
 

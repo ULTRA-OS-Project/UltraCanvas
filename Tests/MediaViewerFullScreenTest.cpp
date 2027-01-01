@@ -9,8 +9,6 @@
 // Runs headless: no window, so only the viewer's own side of full screen is
 // seen (the bars, the state, the callback); the keys go in through OnEvent,
 // where they bubble from a focused toolbar control.
-// Version: 1.0.0
-// Last Modified: 2026-12-09
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMediaViewer.h"

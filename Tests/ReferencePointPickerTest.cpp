@@ -7,9 +7,6 @@
 //
 // Usage: ReferencePointPickerTest
 // Exit code is the number of failed checks.
-// Version: 1.1.0 - the free point
-// Version: 1.0.0
-// Last Modified: 2026-10-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasReferencePointPicker.h"

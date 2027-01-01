@@ -5,8 +5,6 @@
 // base URL, default model, API key), and a checkbox per capability marking
 // which modes the endpoint may serve. Save persists to endpoints.json and,
 // for cloud providers, stores the key in UltraVault.
-// Version: 0.2.0 - the draft tokens field
-// Version: 0.1.0
 // Author: UltraAI Module
 #pragma once
 

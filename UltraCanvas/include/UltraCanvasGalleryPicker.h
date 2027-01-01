@@ -17,15 +17,6 @@
 //
 // The pictures are drawn, never sent events: a tile is one target.
 //
-// Version: 1.3.0 - a title runs over two lines or more where the tile has room for them (TitleHeightFor says
-//                  how much); disabled, the gallery is drawn greyed and picks nothing;
-//                  SetSpacing
-// Version: 1.2.0 - SetPictureBackground: the ground the pictures lie on, white until set; a title wider
-//                  than its tile is drawn smaller, not cut
-// Version: 1.1.0 - screen readers and scripts read the picked tile's title and pick a tile by it;
-//                  a gallery deeper in a scrolling page keeps the picked tile in view too
-// Version: 1.0.0 - sections of tiles with live pictures; mouse and keyboard picking
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 

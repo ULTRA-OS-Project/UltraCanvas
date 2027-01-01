@@ -1,7 +1,5 @@
 // core/UltraCanvasAudioDevices.cpp
 // Thin wrappers that delegate to the active IAudioBackend.
-// Version: 0.1.0
-// Last Modified: 2026-06-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAudioDevices.h"

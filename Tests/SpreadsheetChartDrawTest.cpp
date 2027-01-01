@@ -17,10 +17,6 @@
 //
 // Usage: SpreadsheetChartDrawTest
 // Exit code is the number of failed checks.
-// Version: 1.2.0 - every chart type drawn from its sample cells
-// Version: 1.1.0 - an untitled chart's top value label is not cut off
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 
 #include "IODeviceManager/UltraCanvasIODevicePrinterRasterTarget.h"

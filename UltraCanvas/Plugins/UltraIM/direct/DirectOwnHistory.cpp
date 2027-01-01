@@ -40,12 +40,6 @@
 // The same questions bring a device that was away for longer than the relay
 // keeps a message what it missed (CATCHING UP, below): a round of its own,
 // begun by the device itself.
-// Version: 0.3.0 - who is given how much: what was written before a device was linked is given unasked only by
-//                  the main device, to one it linked a moment ago - else the owner is asked first
-//                  (MayGiveHistory, AnswerHistoryAsk, HandleHistoryWait; "history-wait")
-// Version: 0.2.0 - a large file's message says where the file is stored
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"

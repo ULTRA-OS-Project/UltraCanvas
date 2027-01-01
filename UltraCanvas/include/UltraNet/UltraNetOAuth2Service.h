@@ -26,7 +26,6 @@
 //
 // Every answer of the service is a flat JSON object (the service's README
 // says so), parsed by the same scanner as a provider's token answer.
-// Version: 1.0.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

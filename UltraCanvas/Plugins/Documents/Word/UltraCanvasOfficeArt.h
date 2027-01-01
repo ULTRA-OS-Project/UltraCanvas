@@ -8,13 +8,6 @@
 // shape types (MSOSPT) as DrawingML preset names. Internal to the document
 // readers - not installed, not part of the public API.
 // Specification: [MS-ODRAW] Office Drawing Binary File Format.
-// Version: 1.1.0 - a freeform's vertices may be its formulas' results (pGuides, the adjust values),
-//                  its geometry space unstated (0 x 0: the outline's own extent), and LibreOffice's
-//                  arcs (two vertices in a run of lines); a shape type of 0xFFF is a freeform
-// Version: 1.0.0 - moved here from the .doc reader, for the .ppt reader; more shape types; a
-//                  shape's text insets, wrap, text flow, crop, opacity, name, description and
-//                  table properties
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #pragma once
 

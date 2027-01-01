@@ -10,9 +10,6 @@
 // language at the next start, and a new document's font, page and slide size
 // when one is made - each page says which.
 //
-// Version: 0.2.0 - the page Tab style
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

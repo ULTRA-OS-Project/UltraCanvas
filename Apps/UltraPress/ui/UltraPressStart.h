@@ -15,13 +15,6 @@
 // UltraCanvasStartPage, with UltraPress's words and its one field: the
 // title and the hint in a column at the left, the sites opened last as
 // tiles with a picture of each.
-// Version: 0.9.0 - the title column, the sites opened last as tiles
-// Version: 0.8.6 - the form's rows laid out by the page
-// Version: 0.8.5 - BuildPage builds the page without a window, for the render tests
-// Version: 0.8.4 - on the framework's UltraCanvasStartPage
-// Version: 0.8.3 - a recent site's button names its whole path in a tooltip
-// Version: 0.8.2 - the sites opened last, offered first
-// Version: 0.8.1
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

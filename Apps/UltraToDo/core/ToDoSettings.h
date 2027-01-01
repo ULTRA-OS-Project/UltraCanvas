@@ -23,9 +23,6 @@
 //                is the record (UltraCanvasLaunchAtLogin.h)
 //
 // A file that is missing or cannot be read gives the defaults (Simple).
-// Version: 0.3.0 - dailyCheck, startupAsked
-// Version: 0.2.0 - display: Full or Compact
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -2,8 +2,6 @@
 // Retry decision + exponential backoff shared by network adapters.
 // Pure policy: it decides whether and how long to wait; the adapter owns
 // the actual sleeping / rescheduling so async code can use it too.
-// Version: 0.1.0
-// Last Modified: 2026-08-21
 // Author: UltraAI Module
 #pragma once
 

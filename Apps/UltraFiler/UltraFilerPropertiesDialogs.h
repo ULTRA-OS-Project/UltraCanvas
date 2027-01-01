@@ -5,8 +5,6 @@
 // selection), "Access" edits their permissions (the POSIX rwx matrix, or the
 // read-only attribute on Windows) and applies the change to every selected
 // entry.
-// Version: 1.0.0
-// Last Modified: 2026-08-17
 // Author: UltraCanvas Framework
 #pragma once
 

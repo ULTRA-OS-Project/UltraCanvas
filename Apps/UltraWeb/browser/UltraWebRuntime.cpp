@@ -12,8 +12,6 @@
 // element ABI, with the same rules as on the desktop. Only the services are
 // the browser's: its fetch, IndexedDB for storage, its clipboard.
 //
-// Version: 0.1.0 - first version
-// Last Modified: 2026-10-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "../host/UltraWebFetch.h"

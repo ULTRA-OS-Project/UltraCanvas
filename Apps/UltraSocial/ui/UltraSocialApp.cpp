@@ -1,18 +1,4 @@
 // Apps/UltraSocial/ui/UltraSocialApp.cpp
-// Version: 0.5.0 - any picture, drawing or 3D model can be attached
-//                  (FileLoader's list); what the networks do not take is
-//                  attached as a PNG or JPEG made of it
-// Version: 0.4.0 - a dark look: the window's ground is the look's, and
-//                  changes with it
-// Version: 0.3.0 - set up as standard: the servers and app registrations
-//                  sign-in uses come from Settings (the gear on the start
-//                  page and in the toolbar), not from every add-account form
-// Version: 0.2.0 - UltraMail's first-run start page; the compose view fills
-//                  and follows the window; the account wizard's client id
-//                  reaches the connector; the data folder is made private
-//                  and the database is ultrasocial.db
-// Version: 0.1.0 (Phase 1)
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialApp.h"
 

@@ -4,12 +4,6 @@
 // environments of the article subset are mapped onto blocks and runs, user
 // macros are expanded in place, math is kept as LaTeX source for the engine.
 // See the header for the scope statement.
-// Version: 1.0.1 - \captionof takes its counter from its kind argument; a
-//                 \newenvironment whose begin body opens another environment
-//                 closes correctly; a spliced body ending in a control word
-//                 no longer glues onto the letter that follows it.
-// Version: 1.0.0
-// Last Modified: 2026-09-14
 // Author: UltraCanvas Framework
 
 #include "Plugins/Documents/LaTeX/UltraCanvasLaTeXDocumentReader.h"

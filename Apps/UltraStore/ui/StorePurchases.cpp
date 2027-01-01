@@ -4,7 +4,6 @@
 // machine lacks is brought by a job, unasked - that is what the account is
 // for; what was bought here signed out goes onto the account at the
 // person's word, since it may be somebody else's.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "StoreWindow.h"
 

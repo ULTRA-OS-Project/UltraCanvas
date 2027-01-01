@@ -2,10 +2,6 @@
 // "Bars & Flows" tabs of the Chart Engine Comparison page: the waterfall,
 // diverging (Likert, tornado / opposing bars), population pyramid and dumbbell
 // charts, each legacy chart beside its engine port on the same data.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): checkboxes and
-//                  buttons as wide as their text, the old width as a minimum
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasEngineComparison.h"

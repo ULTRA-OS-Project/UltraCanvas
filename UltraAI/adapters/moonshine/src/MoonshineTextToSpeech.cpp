@@ -2,9 +2,6 @@
 // ITextToSpeech on Moonshine Voice's C API (moonshine-c-api.h): one
 // synthesizer per (language, voice), kept for the adapter's lifetime, and
 // the float samples it returns packed as WAV or raw PCM.
-// Version: 0.1.1 - marks the owner's use of AI (UltraAIOwnUse.h)
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraAI Module
 
 #include "UltraAIMoonshine.h"

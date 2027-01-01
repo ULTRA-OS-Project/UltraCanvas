@@ -20,8 +20,6 @@
 //
 // GDBus (GIO) on a private connection and a private GMainContext in the
 // adapter's own thread, like the freedesktop-notifications adapter.
-// Version: 0.1.1 - the state names the toast host for the case nothing else draws
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "../../../core/UltraMessage/UltraMessageAdapter.h"

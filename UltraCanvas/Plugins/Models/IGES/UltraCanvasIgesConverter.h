@@ -48,8 +48,6 @@
 // solids is written as a faceted solid, one plane per facet, as the STEP
 // writer does.
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-12
 // Author: UltraCanvas Framework
 #pragma once
 

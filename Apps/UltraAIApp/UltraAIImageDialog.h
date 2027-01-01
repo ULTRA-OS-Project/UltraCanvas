@@ -12,8 +12,6 @@
 //
 // Every picture goes through IImageGen::GenerateJob on a worker thread; the
 // events come back to the UI thread. Cancel reaches the engine.
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraAI Module
 #pragma once
 

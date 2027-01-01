@@ -3,7 +3,6 @@
 // environments, wrapped around a spawned winetricks (never linked, exactly
 // like Wine itself). Component names are winetricks verbs; installed
 // components are read back from the winetricks log in the prefix.
-// Version: 0.1.0 (Stage 1)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWinInternal.h"

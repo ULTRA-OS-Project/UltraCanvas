@@ -2,7 +2,6 @@
 // Core data types for the UltraSocial engine: networks, accounts, drafts,
 // per-network adapted posts, capabilities, and publish results. Design in
 // Docs/UltraSocial/Concept.md.
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

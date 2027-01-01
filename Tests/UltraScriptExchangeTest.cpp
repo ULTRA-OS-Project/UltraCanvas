@@ -3,8 +3,6 @@
 // UltraScriptApplications.h), without a message bus: every request and answer
 // goes through JSON text, as it would between two processes. Part of
 // UltraScriptTest.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraScript/UltraScriptApplications.h"

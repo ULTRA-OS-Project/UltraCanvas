@@ -8,8 +8,6 @@
 // stopped and cancelled ones included - because a provider refuses a
 // conversation where a tool call has no result.
 //
-// Version: 0.1.0 - first version
-// Last Modified: 2026-11-09
 // Author: UltraAI Module
 
 #include "UltraAIAgent.h"

@@ -1,7 +1,5 @@
 // core/UltraCanvasCard.cpp
 // The card surface, its header, content and actions (UltraCanvasCard.h).
-// Version: 1.1.0 - a tile behind the icon
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #include "UltraCanvasCard.h"
 #include <algorithm>

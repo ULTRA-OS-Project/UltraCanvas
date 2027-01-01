@@ -1,8 +1,6 @@
 // OS/MSWindows/UltraCanvasWindowsDragDrop.h
 // OLE IDropTarget implementation for drag-and-drop support
 // Implements file drop from Windows Explorer and other applications
-// Version: 1.1.0 - the Save dialog's file icon as a save drag, both ways
-// Last Modified: 2026-10-19
 // Author: UltraCanvas Framework
 #pragma once
 

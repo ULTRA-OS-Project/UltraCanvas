@@ -2,9 +2,6 @@
 // INTERNAL: the X keysym to UCKeys table, shared by the X11 backend (XLookupKeysym)
 // and the Wayland backend (xkbcommon, whose XKB_KEY_* values are the X keysyms).
 // Not a public header.
-// Version: 1.1.0 - KeysymNameFor, IsLatinLetter
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 

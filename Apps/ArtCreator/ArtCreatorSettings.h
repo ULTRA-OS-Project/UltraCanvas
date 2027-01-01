@@ -19,20 +19,6 @@
 // when it opened, and changes the file through Update: the file is read
 // again, only the change is made to it, and it is written whole by a rename,
 // so a window never writes another's changes back to what they were.
-// Version: 1.10.0 - display.tabs.design: how the drawings' tabs look
-// Version: 1.9.0 - script.syntax: the syntax scripts are written in
-// Version: 1.8.0 - panels.folded: the right-hand cards folded to their title (colour, gradient,
-//                  layers, pages, icon)
-// Version: 1.7.0 - view.pages: whether the page manager shows
-// Version: 1.6.0 - look: View > Look (desktop / light / dark)
-// Version: 1.5.0 - text.recentfonts: the text bar's recent fonts
-// Version: 1.4.0 - Update: a change made to the file as it is now, not to the copy the
-//                  window opened with; Save writes through a temporary file and a rename
-// Version: 1.3.0 - handles.rotation (dial / stem) and transform.centre (absolute / relative)
-// Version: 1.2.0 - picker.userpalettes: the palettes made with "Add palette"
-// Version: 1.1.0 - picker.palettes: the palette rows under the colour picker
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 

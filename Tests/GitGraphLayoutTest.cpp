@@ -6,8 +6,6 @@
 // Exercises the real UltraCanvasGitGraphLayout code with no UI stack and no
 // link dependencies beyond the one source file under test.
 //
-// Version: 1.0.0
-// Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasGitGraphLayout.h"

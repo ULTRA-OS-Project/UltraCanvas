@@ -10,9 +10,6 @@
 // and HTTP statuses are not read as FTP's commands and replies. Last, the log
 // in every language UltraFiler ships: the labels line up whatever their words
 // and script, and nothing of the English wording is left.
-// Version: 1.2.0 - the columns of a text (UltraFilerTextColumns.h), the log in every language
-// Version: 1.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #include "UltraFilerConnectionLog.h"
 

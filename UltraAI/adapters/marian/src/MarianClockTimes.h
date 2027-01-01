@@ -2,9 +2,6 @@
 // Clock times written in digits before a model reads them. The models know
 // "7:30" and get "halb acht", "sept heures et demie" and "полвосьмого" wrong, by
 // an hour or altogether.
-// Version: 0.2.0 - DropInventedDayHalf
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 #pragma once
 

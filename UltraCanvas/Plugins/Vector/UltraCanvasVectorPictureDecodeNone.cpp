@@ -5,8 +5,6 @@
 // keeps the JPEGs it can pass through unchanged and reports the rest as
 // skipped. Never linked together with the real one - the Vector plugin
 // builds that, and such a target does not link the plugin.
-// Version: 1.0.0 - DecodePicture, LoadPictureFile that do nothing
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorPictures.h"

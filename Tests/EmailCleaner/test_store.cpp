@@ -1,7 +1,6 @@
 // Tests/EmailCleaner/test_store.cpp
 // The analysis database: schema, writes, filters and the aggregate queries the
 // map view, the timetable and the timeline are built on.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

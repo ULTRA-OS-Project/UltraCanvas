@@ -4,9 +4,6 @@
 // backend answers. Built from the core file alone - no device, no display and
 // no UltraCanvas library - so it runs the same on every CI row; the Windows
 // WPD backend needs a phone on a USB port and is not exercised here.
-// Version: 1.1.0 - GetSpace without a backend
-// Version: 1.0.0
-// Last Modified: 2026-11-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPortableDevices.h"

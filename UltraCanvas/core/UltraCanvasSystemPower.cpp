@@ -4,9 +4,6 @@
 // The platform halves are OS/Linux/UltraCanvasLinuxSystemPower.cpp,
 // OS/MSWindows/UltraCanvasWindowsSystemPower.cpp and
 // OS/MacOS/UltraCanvasMacOSSystemPower.cpp.
-// Version: 1.1.0 - Windows and macOS have a backend of their own
-// Version: 1.0.0
-// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSystemPowerBackend.h"

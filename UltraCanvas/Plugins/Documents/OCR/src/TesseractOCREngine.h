@@ -1,7 +1,5 @@
 // TesseractOCREngine.h
 // Tier-1 Tesseract 5 backend for the UltraCanvas OCR plugin.
-// Version: 0.1.0
-// Last Modified: 2026-05-21
 // Author: UltraCanvas Framework
 #pragma once
 

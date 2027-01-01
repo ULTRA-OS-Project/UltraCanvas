@@ -26,8 +26,6 @@
 //     Windows it is set with SetEnvironmentVariableW, so this also compiles
 //     the header's own declaration of GetEnvironmentVariableW against the
 //     one windows.h makes.
-// Version: 1.2.0 - GetEnvUtf8
-// Last Modified: 2026-10-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPathUtf8.h"

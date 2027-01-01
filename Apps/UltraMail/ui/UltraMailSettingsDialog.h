@@ -4,9 +4,6 @@
 // Images, ...) and the selected page on the right. App-wide options only; an
 // account's servers and sign-in stay in its own Account Settings. Changes
 // apply at once (through onChanged) and are saved at once.
-// Version: 1.2.0 - Privacy > Primary Password (SetSecurityHooks)
-// Version: 1.1.0 - MakeGearButton (toolbar and start page)
-// Last Modified: 2026-09-30
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

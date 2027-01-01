@@ -17,18 +17,6 @@
 //   <out>/index.html, app/<id>/, ...        the web store, as web.output says: HTML + JavaScript
 //                                           (WebStoreHtml.h, the default) or WebAssembly (WebSite.h,
 //                                           from web.site_dir; the default where that is set)
-// Version: 0.6.0 - the pictures published as WebP and AVIF alone: `icon` and `screenshots` name the largest WebP
-//                  variant, the original is not copied; variants from before (no heights) written again
-//                  (RefreshMediaVariants)
-// Version: 0.5.0 - web.output: the web store as HTML + JavaScript (WebStoreHtml.h) or WebAssembly
-// Version: 0.4.0 - the web store's site (WebSite.h) when web.site_dir is set: the pages, the module, the runtime under its hash
-// Version: 0.3.2 - a join page per partner, join/<affiliate>/index.html, behind the join QR code; a closed or
-//                  no-longer-valid page replaces the page of a partner or code switched off or removed (the database remembers
-//                  every page ever published), since the uploader never deletes
-// Version: 0.3.1 - a code's landing page is go/<CODE>/index.html, so the QR link <base>/go/<CODE> serves it as it is
-// Version: 0.3.0 - the codes in the catalog, their landing pages under go/
-// Version: 0.2.0 - trusted_keys from the active keys
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

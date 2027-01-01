@@ -15,8 +15,6 @@ The subject secret is what a person's subject is derived with (provider.py,
 `subject`): ULTRASTORE_PORTAL_OIDC_SUBJECT_SECRET, or one made on first use
 and kept in the database. It must never change: every service would see
 every person as a stranger.
-
-Version: 0.4.0
 """
 
 from __future__ import annotations

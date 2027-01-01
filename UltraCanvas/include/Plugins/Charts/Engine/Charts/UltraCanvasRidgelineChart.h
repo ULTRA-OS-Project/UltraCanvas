@@ -14,11 +14,6 @@
 // Design: Docs/UltraCanvas/UltraCanvasRidgelineChartProposal.md
 // Guide:  Docs/UltraCanvas/UltraCanvasRidgelineChart.md
 //
-// Version: 1.1.0 - Phase 2: several series per row with a legend, marks
-//                  (mean, median, quartiles), quantile bands, highlight on
-//                  hover, onRowClick
-// Version: 1.0.0 - Phase 1
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 #pragma once
 

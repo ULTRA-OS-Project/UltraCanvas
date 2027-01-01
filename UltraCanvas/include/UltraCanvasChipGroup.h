@@ -11,7 +11,6 @@
 //   group->SetSelectedIndex(0);
 //   group->onSelectionChanged = [](int index) { /* -1: nothing */ };
 //
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #pragma once
 #include "UltraCanvasContainer.h"

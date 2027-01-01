@@ -15,10 +15,6 @@ switches between them without a password, because each of them gave theirs
 here; signing out ends them all. An account waiting there is good only
 while its sign-in record is - a new password, a closed account, a sign-out
 elsewhere end it, and it is dropped the next time the list is read.
-
-Version: 0.5.0 - several accounts signed in on one browser (sign_in, switch,
-                 accounts, chose)
-Version: 0.4.0
 """
 
 from __future__ import annotations

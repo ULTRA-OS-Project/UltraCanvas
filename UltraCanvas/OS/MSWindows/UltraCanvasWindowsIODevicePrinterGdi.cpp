@@ -14,7 +14,6 @@
 // pagination - deliberately lives in core/ against the abstract
 // IPrintPageTarget, so it is tested on any platform; what is left in this
 // file is only what genuinely needs Win32.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #ifdef _WIN32

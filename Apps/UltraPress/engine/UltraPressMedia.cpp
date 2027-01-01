@@ -1,11 +1,5 @@
 // Apps/UltraPress/engine/UltraPressMedia.cpp
 // See UltraPressMedia.h.
-// Version: 0.9.0 - ImportPicture, ShownByBrowsers
-// Version: 0.8.3 - the library's messages through Tr
-// Version: 0.8.2 - site paths through SitePathText: '\' kept in a name off Windows
-// Version: 0.7.1 - dimensions, prune, clean names
-// Version: 0.6.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressMedia.h"
 

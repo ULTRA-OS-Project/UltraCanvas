@@ -21,8 +21,6 @@
 // rendered dimension blocks), plus the LAYER, LTYPE, STYLE tables and true
 // colours, lineweights, linetype and visibility state. Anything else (3D solids, images, proxies, tables,
 // multileaders, ...) is skipped and reported through the warning callback.
-// Version: 1.0.0
-// Last Modified: 2026-09-08
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -4,8 +4,6 @@
 // a hostile response could carry; a message that breaks a rule is refused
 // whole rather than half-parsed.
 //
-// Version: 0.4.0
-// Last Modified: 2026-09-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NetworkMonitor/NetworkMonitorDns.h"
 #include "NetworkMonitor/NetworkMonitorAddress.h"

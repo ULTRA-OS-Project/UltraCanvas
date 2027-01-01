@@ -1,9 +1,5 @@
 // Apps/UltraWeb/host/UltraWebDownloads.cpp
 // Saving downloads (UltraWebDownloads.h).
-// Version: 0.4.0 - errors in the user's language; ByteSize is gone (UltraLocalisation::FormatFileSize)
-// Version: 0.3.0 - a Cookie header with the request
-// Version: 0.2.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebDownloads.h"

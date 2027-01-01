@@ -1,6 +1,5 @@
 // core/IODeviceManager/UltraCanvasIODevicePrinterJobSource.cpp
 // What a print job holds, and which page source can lay it out.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "IODeviceManager/UltraCanvasIODevicePrinterJobSource.h"

@@ -5,7 +5,6 @@
 // and record a history row. FlushDueOutbox drives every due queue entry
 // through the same path with bounded retries and linear backoff.
 // Blocking (network) — run on a worker thread.
-// Version: 0.1.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

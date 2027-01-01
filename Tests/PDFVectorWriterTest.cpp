@@ -12,8 +12,6 @@
 //
 // Usage: PDFVectorWriterTest [output.pdf]
 // Exit code is the number of failed checks.
-// Version: 1.1.0 - pictures and crops
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorConverter.h"

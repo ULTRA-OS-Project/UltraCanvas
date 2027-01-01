@@ -1,7 +1,5 @@
 // include/Plugins/Charts/UltraCanvasRadarChartElement.h
 // Comprehensive radar chart element with multi-axis, multi-series visualization
-// Version: 2.2.0
-// Last Modified: 2026-07-29
 // Author: UltraCanvas Framework
 #pragma once
 

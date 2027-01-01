@@ -6,9 +6,6 @@
 // All functions here may block on filesystem I/O; the core keeps them off the
 // UI thread. They are called under the core's backend mutex — never from two
 // threads at once — so implementations need no locking of their own.
-// Version: 1.3.0 - ShowInFolder
-// Version: 1.2.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 

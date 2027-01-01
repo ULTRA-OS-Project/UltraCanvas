@@ -1,9 +1,6 @@
 // Apps/UltraFIBU/ui/UltraFIBUApp.cpp
 // The window and the four screens. See the header for why they are read-only
 // apart from posting and printing.
-// Version: 0.2.1 - the main window opens where the start window is, on its monitor
-// Version: 0.2.0 - Konfiguration > Theme: System, Light or Dark for UltraFIBU alone
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUApp.h"
 

@@ -5,8 +5,6 @@
 // discriminator that tells this device's commissioning announcement apart
 // from its neighbours'. (Matter Core Specification, section 5.1.)
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #pragma once

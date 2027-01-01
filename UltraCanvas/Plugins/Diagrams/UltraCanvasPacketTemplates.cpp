@@ -1,8 +1,6 @@
 // Plugins/Diagrams/UltraCanvasPacketTemplates.cpp
 // Built-in protocol field tables. Static data only - no parsing, no I/O, no
 // networking dependency. Pinned to their specs by Tests/PacketLayoutTest.cpp.
-// Version: 1.0.0
-// Last Modified: 2026-07-31
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasPacketTemplates.h"

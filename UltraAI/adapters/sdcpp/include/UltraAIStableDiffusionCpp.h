@@ -45,8 +45,6 @@
 // Every picture is marked as made or changed by AI (UltraAIImageBytes.h).
 // The engine has no filter for what is shown; GeneratedImage::flaggedUnsafe
 // is never set.
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraAI Module
 #pragma once
 

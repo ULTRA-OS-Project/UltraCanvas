@@ -9,8 +9,6 @@
 // can be paged into the widget lazily.
 //
 // Namespace: UltraCanvas
-// Version: 1.0.0
-// Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 
 #pragma once

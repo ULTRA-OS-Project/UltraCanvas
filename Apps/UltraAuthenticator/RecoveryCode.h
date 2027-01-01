@@ -10,7 +10,6 @@
 // vault file - so it is a secret in the same sense a backup passphrase is:
 // shown once, on screen only, never written to disk by the app.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef RECOVERYCODE_H

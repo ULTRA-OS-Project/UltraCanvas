@@ -2,7 +2,6 @@
 // Which package of a release this machine gets, and what has to be installed
 // for an app: the release's dependencies first, each at the exact version
 // the app was built against, skipping what is already installed.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

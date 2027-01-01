@@ -1,12 +1,5 @@
 // Apps/DemoApp/UltraCanvasMindMapExamples.cpp
 // Demo examples for UltraCanvasMindMap — mind map diagram
-// Version: 1.2.0 - the Radial cluster tab (Balloon structure, rings, sizes
-//                  and widths by depth, triangles) and Balloon in the gallery
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the tabs in a
-//                  card that fills the area, every tab a column whose
-//                  description wraps above the map, buttons as wide as their text
-// Version: 1.0.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

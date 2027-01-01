@@ -6,8 +6,6 @@
 // without the UTF-8 flag (VirtualFSNameEncodingTest), and hostile entries -
 // "../escape.txt", "/abs.txt", a symbolic link followed by a file inside it -
 // (VirtualFSExtractSafetyTest).
-// Version: 1.0.0
-// Last Modified: 2026-09-24
 // Author: UltraCanvas Framework
 #pragma once
 

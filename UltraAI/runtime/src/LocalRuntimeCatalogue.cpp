@@ -1,13 +1,6 @@
 // UltraAI/runtime/src/LocalRuntimeCatalogue.cpp
 // The gallery index and the model catalogue: JSON in, structs out, and the
 // Hugging Face helpers. Formats: Docs/Modules/UltraAI/LocalRuntime.md.
-// Version: 0.4.0 - a file's role
-// Version: 0.3.0 - catalogue sources and the accelerator per engine in the
-//                  settings; a model's gallery, homepage and projector file;
-//                  the copy of a source's models
-// Version: 0.2.0 - trustedKeys, keys.json
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraAI Module
 
 #include "LocalRuntimeInternal.h"

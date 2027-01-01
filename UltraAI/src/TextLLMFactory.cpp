@@ -3,10 +3,6 @@
 // Adapters self-register via UltraAI::RegisterTextLLMProvider; the mock
 // adapter installs itself the first time CreateTextLLM is called so callers
 // always have a baseline provider available.
-// Version: 0.3.0 - the qwen-cloud provider (hosted Qwen)
-// Version: 0.2.0 - the colibri provider
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "UltraAITextLLM.h"

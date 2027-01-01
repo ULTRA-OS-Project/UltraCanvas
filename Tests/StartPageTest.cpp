@@ -6,19 +6,6 @@
 // margin at the height asked for or grows with the rows put in it, and
 // the status line takes the theme's error colour for an error and the
 // muted one otherwise. Headless.
-// Version: 1.9.1 - the logo and button checks hold in a wider font (DejaVu on the Linux CI rows)
-// Version: 1.9.0 - no text cut, whatever its length (a caption, a heading and a title on more lines);
-//                  every label has the room its text takes on a surface like a window's at 1x to 3x
-// Version: 1.8.0 - every text at the theme's size and no part cut at a larger one; onHeightChanged; a
-//                  tile's text whole; a picture that cannot be read without the image library started
-// Version: 1.7.0 - a recent tile's name whole and in the theme's font; the rows fitted again on a theme change
-// Version: 1.6.0 - SetLogo: the logo above the title
-// Version: 1.5.0 - on Windows the process ends without its DLL unload
-// Version: 1.4.0 - StartPageRecentTiles: a name of the caller's under a tile
-// Version: 1.3.0 - AddActionBeside; the recent files in a scrolled box
-// Version: 1.2.0 - the title in a column at the left; the recent files and a choice as tiles
-// Version: 1.1.0 - the rows a section is laid out with
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCard.h"

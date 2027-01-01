@@ -8,8 +8,6 @@
 // one, attachments (by value, hidden with a Content-ID, an attached
 // message), and 8-bit string properties in the message's code page. Also
 // the compound-file reader's paths below the root, and DecodeWindowsCodePage.
-// Version: 1.0.0
-// Last Modified: 2026-10-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasOutlookMessage.h"

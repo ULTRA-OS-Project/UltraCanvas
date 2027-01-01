@@ -8,8 +8,6 @@ payload names the licence, the app, the order, the day it was issued and
 what the purchase includes (updates: always, never for the bought version
 only, until with updates_until); a subscription's names the day it is valid
 until, and each renewal re-issues it under the same id with a later day.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

@@ -20,8 +20,6 @@
 //
 // Dependency-free apart from the model: no render context, no file I/O.
 //
-// Version: 1.0.0
-// Last Modified: 2026-07-31
 // Author: UltraCanvas Framework
 #pragma once
 

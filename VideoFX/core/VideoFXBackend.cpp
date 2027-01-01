@@ -1,10 +1,6 @@
 // VideoFX/core/VideoFXBackend.cpp
 // Errors, backend setup, version shims, codec selection and the module-level
 // VideoFX_* functions.
-// Version: 0.15.1 - FindEncoderByName
-// Version: 0.14.1 - FeedBufferSource
-// Version: 0.12.0
-// Last Modified: 2026-10-16
 // Author: UltraCanvas Framework
 
 #include "VideoFXBackend.h"

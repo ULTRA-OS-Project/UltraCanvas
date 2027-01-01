@@ -9,9 +9,6 @@
 // never finished, a movie header out of reach behind an mdat sized 0, too
 // large or behind bytes that are no box - and RepairVideoFileStructure putting
 // the last right without changing another byte.
-// Version: 1.1.0 - damage and RepairVideoFileStructure
-// Version: 1.0.0
-// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVideoFileInfo.h"

@@ -1,9 +1,4 @@
 // Apps/UltraAIApp/UltraAIDashboard.cpp
-// Version: 0.3.2 - Image Generation opens a window of its own
-// Version: 0.3.1 - the tiles, their tooltips, the header and Settings go through Tr
-// Version: 0.3.0 - the Agents tile; six tiles a row
-// Version: 0.2.0
-// Last Modified: 2027-01-01
 
 #include "UltraAIDashboard.h"
 #include "UltraAIDialogs.h"

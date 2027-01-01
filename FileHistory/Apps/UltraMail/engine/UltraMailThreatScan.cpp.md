@@ -1,0 +1,28 @@
+# Apps/UltraMail/engine/UltraMailThreatScan.cpp
+
+- **0.13.6** advance-fee-fraud: the "fund placement" letter (a VIP's US$700M to be received and invested by the reader), a Reply-To at another domain and thanks for an answer never sent count as its ingredients; 60 with three (a proven, hijacked mailbox is still a scam)
+- **0.13.5** "Ministry of Justice" is an agency name too ("a Ministry of Justice")
+- **0.13.4** "Department of Justice" is the US one only where the letter says US; any other is "a Department of Justice"
+- **0.13.3** the agency a letter writes in the name of ("the FBI", "the United Nations") in the reader's language (AgencyName)
+- **0.13.2** the sender-check tooltips (DMARC, DKIM, SPF, "Not checked", S/MIME and OpenPGP) in the reader's language: one catalogue sentence each
+- **0.13.1** nothing English is put into a translated reason: the script of a look-alike name ("Cyrillic"), a wallet's secret ("recovery phrase") and what joins two sentences or adds a bracket all go through Tr
+- **0.13.0** the reasons in the reader's language (Tr / TrF, lists joined through Tr); LinkHost; PlainLinkSpans (the links of a line of plain text, to draw them)
+- **0.12.1** SenderLists: a no-reply address with a code per message ("no-reply-<code>@mail.anthropic.com") is one sender (StableAddress), and so is "name+tag@..." (the tag dropped)
+- **0.12.0** unsolicited-reply: "Re:" / "Fw:" / "WG:" from a stranger, a mailing list's post (List-Id) excepted
+- **0.11.3** a proven sender's links to its own organisation under another suffix (paypal.de -> paypal.com: .com/.net/.org or a country's) are its own (SameOrganisation): not foreign domains, not the warning's "button domain", not a link-target mismatch
+- **0.11.2** an attachment is a program when FileAssociations::RunsCodeWhenOpened says so - the question UltraMail asks before opening one - not by a list of its own: scripts (.sh, .py), shortcuts (.url, .desktop), installers (.pkg, .deb, .msix), disk images (.dmg, .vhd) and macOS / Linux programs too, and a name ending in dots or spaces
+- **0.11.1** the S/MIME / OpenPGP pill no longer says UltraMail cannot check signatures: the reading pane checks them (UltraMailSecureMime.h)
+- **0.11.0** fake invoices: attachment-web-page (40 when the mail speaks of an invoice or a payment), attachment-active-page (the attached page loads a script, sends a form, moves the browser on), and sender-company-mismatch (the display name's company has its own domain, given in the mail, and the mail came from another)
+- **0.10.0** loan-offer-fraud: a loan, credit or project funding offered by anyone but a proven bank; LargeMoneySum reads "USD/EURO 10M"
+- **0.9.0** SenderLists: trusted senders keep only the findings that catch a lie or a forgery; blocked senders get blocked-sender
+- **0.8.0** link-domain-lookalike: link targets dressed up as a brand's; names in look-alike letters of another script, sender and link
+- **0.7.0** sender-domain-lookalike, government-impersonation; ThreatScanOptions (a kind switched off is dropped)
+- **0.6.0** romance scams (romance-scam) and cryptocurrency (crypto-content, crypto-wallet-secret, crypto-payment-demand, crypto-investment-lure); the body's pictures; Codes / Has
+- **0.5.3** ExtractImageHosts reads the parsed page too: <img src>, a background attribute, and the background images its CSS gives an element (style attributes and <style> sheets, through the HTMLReader's cascade) - none from comments, scripts, fonts or the text
+- **0.5.2** ExtractLinks reads an HTML body's links from the parsed page (HTML::Parser): a[href], area[href], form[action], none from comments or scripts
+- **0.5.1** link texts, link targets and the body read through the HTMLReader module (HTML::ExtractPlainText, HTML::DecodeEntities): every entity, no <style>/<script> text, a word split by <b> whole
+- **0.5.0** mail authentication (ParseAuthenticationResults, VerifiedSenderDomain, TopHeaderValue): proven senders are not flagged for tracking links, help-desk reply addresses or many link domains
+- **0.4.0** plain text: mailto: and bare mail addresses are links too
+- **0.3.0** PlainLinkAt: the bare URL at a position of plain text
+- **0.2.0** borrowed-brand-pictures rule (a brand's own pictures over links elsewhere); ExtractImageHosts
+- **0.1.0**

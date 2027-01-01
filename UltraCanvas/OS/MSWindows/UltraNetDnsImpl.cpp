@@ -1,8 +1,6 @@
 // OS/MSWindows/UltraNetDnsImpl.cpp
 // DnsQuery_A-backed DNS-record queries for non-A/AAAA types on Windows.
 // Linked against dnsapi (via CMake).
-// Version: 0.4.0 - per-call servers (IP4_ARRAY), A / AAAA, ERROR_TIMEOUT maps to Timeout
-// Last Modified: 2026-09-24
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "../../core/UltraNet/UltraNetDnsImpl.h"

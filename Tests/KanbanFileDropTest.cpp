@@ -14,11 +14,6 @@
 // larger preview over the board (ShowCardPreview) are checked the same way.
 // With KANBAN_TEST_PNG_DIR set, the three Sticker board displays and the
 // preview are written there as PNGs to look at.
-// Version: 1.2.0 - a card's link, onAddCard and onEditCard, pasting while typing, a column as a button
-// Version: 1.1.1 - the hover test runs with tooltips on again (no window: no tooltip, no crash)
-// Version: 1.1.0 - card displays, context menu, hover, preview, their settings
-// Version: 1.0.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasKanbanBoard.h"

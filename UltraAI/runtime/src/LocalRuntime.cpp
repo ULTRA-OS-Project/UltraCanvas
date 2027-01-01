@@ -2,16 +2,6 @@
 // The facade: inventory, install jobs, engine supervision and the shared
 // record of running engines (runtime.json), composed from the parts in
 // LocalRuntimeInternal.h.
-// Version: 0.8.0 - sd-server; a file another installed model has is linked, not downloaded again
-// Version: 0.7.0 - engines started for others are marked and give way to the owner's use
-// Version: 0.5.0 - catalogue sources (RefreshCatalogueSources, the copies under catalogues/),
-//                  Hugging Face search, the accelerator per engine, ProbeModel, installed
-//                  models read back from their folders, no default gallery address
-// Version: 0.4.0 - whisper-server: speech models, models whose engine has no build here are not offered
-// Version: 0.3.0 - signed galleries (RefreshGallery verifies, keys pinned)
-// Version: 0.2.0 - topics: topics.json, the topic preferences, new models
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraAI Module
 
 #include "UltraAILocalRuntime.h"

@@ -2,9 +2,6 @@
 // Composite UI control wrapping UltraCanvasAudioRecorder, built from child widgets
 // (icon buttons, level meter, label, device dropdown, save/discard buttons)
 // arranged by a flex row layout.
-// Version: 0.3.1 - the gain slider is reached by Tab; a press leaves the focus alone, as the buttons' does
-// Version: 0.3.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAudioRecorderElement.h"

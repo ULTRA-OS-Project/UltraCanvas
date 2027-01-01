@@ -1,8 +1,6 @@
 /* core/UltraCrypt/UltraCryptMlKem.h
  * The settings mlkem-native is built and called with (UltraCryptMlKem.c,
  * UltraCryptKem.cpp): the same on both sides, or the names do not match.
- * Version: 0.1.0
- * Last Modified: 2026-12-23
  * Author: UltraCanvas Framework
  */
 #ifndef ULTRACRYPT_MLKEM_H

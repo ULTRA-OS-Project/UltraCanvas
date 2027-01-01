@@ -10,11 +10,6 @@
 // picture that is rotated keeps a draw:transform as LibreOffice writes one.
 // Numbers go through FormatFixedClassic: centimetres to four places (a
 // micrometre) for lengths, path data in 1/100 mm like LibreOffice's own.
-// Version: 1.3.0 - a non-zero shape is written by the subpaths that bound its fill (LibreOffice fills even-odd)
-// Version: 1.2.0 - a radial gradient placed as an ellipse is written as an ellipsoid with its angle
-// Version: 1.1.0 - the package carries Thumbnails/thumbnail.png, the page at 256 pixels
-// Version: 1.0.0
-// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasODGConverter.h"

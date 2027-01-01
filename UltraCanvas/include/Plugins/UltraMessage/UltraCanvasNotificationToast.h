@@ -50,14 +50,6 @@
 // UltraCanvas dispatcher when none is installed and an application exists).
 // The ULTRA OS desktop (Apps/UltraDesktop) hosts one.
 //
-// Version: 0.3.0 - the sending application's icon on every toast: an icon-theme name is
-//                  resolved, and one that names no icon shows its application's
-//                  (NotificationToastContent::appId, FindApplicationIcon)
-// Version: 0.2.0 - a dark style (NotificationToastStyle::Dark) and the stripe by what the
-//                  notification is: lowAccent, warningAccent (NotificationToastContent::tone,
-//                  from the category), the action and close buttons' colours in the style;
-//                  the host's SetStyle restyles the toasts on screen; Keep
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

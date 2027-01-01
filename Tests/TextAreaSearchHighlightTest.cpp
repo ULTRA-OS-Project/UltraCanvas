@@ -13,8 +13,6 @@
 // The mark and the selection are painted in pure, opaque colours so a pixel
 // says which one covers it. Runs headless under Xvfb; skips when there is no
 // display.
-// Version: 1.1.0
-// Last Modified: 2026-10-18
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

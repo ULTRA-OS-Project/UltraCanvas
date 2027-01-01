@@ -1,6 +1,4 @@
 // Apps/UltraStore/core/Parcels.cpp
-// Version: 0.2.0 - AskAsAccount (AccountRequest.h)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "Parcels.h"
 

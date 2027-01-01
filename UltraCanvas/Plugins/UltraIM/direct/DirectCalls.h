@@ -2,19 +2,6 @@
 // ChatCube Direct - 1:1 voice and video calls: the invite / accept /
 // reject / hang-up exchange over the provider's signalling, and one UltraRTC
 // peer per call with an Opus track (and a VP8 track for video)
-// Version: 0.3.0 - a call is with one device of the other person: the one that invited, or the first that
-//                  answered. What follows goes to that device alone, and only its signals count (the
-//                  verified sender device comes with each signal)
-// Version: 0.2.2 - the callee's other ChatCubes (same account, each rung) stop ringing when one answers or
-//                  declines - a hangup naming that one - instead of ringing on and showing a missed call
-// Version: 0.2.1 - a video call answered by a ChatCube that cannot show video goes on as a voice call
-//                  ("video" in the accept) instead of failing; network candidates that come before the
-//                  offer or the answer kept until it is there; a call that cannot connect says when the
-//                  relay gave no TURN server; SetVideoCapable for tests
-// Version: 0.2.0 - sharing the screen: CanShareScreen, SetScreenShare, SendScreenFrame, ScreenVideoConfig;
-//                  "share" in the invite and the accept, a video track in a voice call both can show it in
-// Version: 0.1.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 

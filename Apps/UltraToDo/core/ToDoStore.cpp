@@ -1,8 +1,5 @@
 // Apps/UltraToDo/core/ToDoStore.cpp
 // See ToDoStore.h.
-// Version: 0.3.0 - the reminders and alarms as a list
-// Version: 0.2.0 - LastCheck, PastedFolder
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ToDoStore.h"
 

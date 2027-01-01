@@ -1,7 +1,5 @@
 // Apps/UltraAIApp/UltraAIImageDialog.cpp
 // The Image Generation window (UltraAIImageDialog.h).
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraAI Module
 
 #include "UltraAIImageDialog.h"

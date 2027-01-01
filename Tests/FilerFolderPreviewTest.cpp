@@ -10,8 +10,6 @@
 // and lower than the one behind it, so both show. The draw and the prefetch
 // both ask the thumbnail cache at these sizes, so the geometry must also be
 // a pure function of the box: the same box gives the same cards.
-// Version: 1.0.0
-// Last Modified: 2026-09-13
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFilerWidget.h"

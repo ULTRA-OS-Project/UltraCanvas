@@ -26,8 +26,6 @@
 // whom it is for; a Closed gets what its Opened had, though the socket
 // is gone.
 //
-// Version: 0.8.0
-// Last Modified: 2026-09-23
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

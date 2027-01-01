@@ -4,14 +4,6 @@
 // Apple keeps thermal sensors behind private frameworks (SMC on Intel,
 // IOHIDEventSystem on Apple Silicon) and Wi-Fi association behind CoreWLAN, so
 // those values are reported as warnings rather than guessed at.
-// Version: 0.6.0 - the notes on what is missing say which value it is (HardwareWarning); no made-up names
-//                  for USB and Bluetooth controllers, the report has them in the person's language
-// Version: 0.5.0 - the memory installed; QueryProcessMemory: each process's footprint
-// Version: 0.4.0 - ReadNetworkTraffic: the adapters' totals, hardware being the "en" ones
-// Version: 0.3.0 - ReadMemoryCounters: what the memory is used for, as Activity Monitor divides it
-// Version: 0.2.0 - ReadCPUTimes: the host's CPU load ticks (HOST_CPU_LOAD_INFO)
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfoBackend.h"

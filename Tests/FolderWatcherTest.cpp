@@ -9,11 +9,6 @@
 // On a platform with no native backend every Watch() fails by design; the
 // change-reporting checks are then skipped rather than failed, because the
 // caller's documented answer there is to poll instead.
-// Version: 1.2.0 - UltraCanvasFolderWatchHold: watches below a held folder let go,
-//                  none starts there, the hold's end lifts it
-// Version: 1.1.0 - a change right after Watch() returns is reported
-// Version: 1.0.0
-// Last Modified: 2026-11-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFolderWatcher.h"

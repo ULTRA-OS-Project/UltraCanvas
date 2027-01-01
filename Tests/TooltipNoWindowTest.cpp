@@ -9,8 +9,6 @@
 // has none. Asked with no window, the manager must show nothing, start no
 // timer and stay ready for the next tooltip; hiding must be safe too.
 // Runs without an application and without a display, on every platform.
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

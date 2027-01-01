@@ -1,0 +1,21 @@
+# UltraCanvas/Plugins/UltraIM/direct/DirectStore.cpp
+
+- **0.7.2** (2026-12-29) LetIn, AddRequest
+- **0.7.1** ImportHistory: where a message's large file is stored; UpdateCloudFile: none is kept without its message
+- **0.7.0** schema 11: outbox.list_seq, outbox.list_upto (NoteLeft, LateCopies); a chat that is deleted takes along what was kept of it for each of the person's devices (RemoveConversation)
+- **0.6.1** copies held back for a device that is logged out as far as is known (WithheldUsers ...)
+- **0.6.0** schema 10: cloud_files
+- **0.5.1** FirstMissingPart
+- **0.5.0** a message's place in its conversation (schema 9, FillPlaces); HistoryPage, ImportHistory
+- **0.4.4** MarkReadElsewhere, NewestIncomingMs; a message that was read elsewhere before it got here is added as read (AddMessage)
+- **0.4.3** DropDevice, DropOutbox
+- **0.4.2** CountKeptOutbox
+- **0.4.1** an outbox row's recipient is a device's address ("<user>/<device>"): DropDirectOutbox and HasOutbox take a person's rows by any of their devices; DropSessions
+- **0.4.0** schema 8: contacts.verified_ms; a conversation says whether its person was verified
+- **0.3.0** schema 7: prekeys, sessions, message keys, sent copies; PRAGMA secure_delete
+- **0.2.0** the file encrypted; StartFile; schema 6: contacts' states, requests, the parts by sender, when a message was edited, a file's hash, the groups' verified member lists
+- **0.1.4** RewriteAttachmentPaths
+- **0.1.3** HasOutbox
+- **0.1.2** RemoveMessage, IsReadReported, NoteDeleted / IsDeleted; schema 4: the deleted table
+- **0.1.1** Search; schema 3: the links table (message ids only) and messages by type
+- **0.1.0**

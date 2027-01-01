@@ -12,8 +12,6 @@
 // registering: a build report, a test that pins what this build carries, or
 // an application that (harmlessly) calls the registration itself.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-17
 // Author: UltraCanvas Framework
 #pragma once
 

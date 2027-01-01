@@ -2,10 +2,6 @@
 // Implementation of the per-capability service dialogs. Each one
 // builds its own input form (headed by the shared provider picker) and
 // runs the selected — or default-routed — UltraAI provider on "Run".
-// Version: 0.3.0 - Image Generation has a window of its own (UltraAIImageDialog); ApplyCredential is shared with it
-// Version: 0.2.1 - the service names (the dialogs' titles and headers) go through Tr
-// Version: 0.2.0
-// Last Modified: 2027-01-01
 
 #include "UltraAIDialogs.h"
 #include "UltraLocalisation/UltraLocalisation.h"

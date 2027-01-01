@@ -1,7 +1,5 @@
 # UltraCanvas/Plugins/Documents/OCR/CMakeLists.txt
 # OCR Plugin (Tesseract) - Builds as separate static library
-# Version: 0.1.0
-# Last Modified: 2026-07-14
 # Author: UltraCanvas Framework
 
 cmake_minimum_required(VERSION 3.16)

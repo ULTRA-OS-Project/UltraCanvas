@@ -10,7 +10,6 @@
 // Every slow UltraWin call runs on a worker thread; results reach the UI
 // through PostToUIThread guarded by an alive flag (the UltraFiler
 // pattern). Assembled entirely from catalogue elements.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

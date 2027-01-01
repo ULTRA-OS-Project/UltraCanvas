@@ -1,3 +1,8 @@
+#### 2027-01-01 *0.9.834*
+- **What changed in a source file is kept beside it, in `FileHistory/`, not in its head.** Every change used to write a `// Version:` line at the top of each file it touched, so any two pull requests that touched one file conflicted there. A change now adds one small file of notes, `FileHistory/pending/<change>.md`; the numbers and dates are added on `main`, as for the changelogs.
+  - `scripts/file_history.py` shows a file's history, writes a note, and checks both; it replaces `scripts/check_version_history.py`.
+  - `scripts/merge_main.py` turns the lines an older branch wrote into such notes.
+
 #### 2027-01-01 *0.9.833*
 - **A DuckDB cursor whose query fails says why, and never that it was
   cancelled.** DuckDB 1.5 stops its other workers with the connection's own

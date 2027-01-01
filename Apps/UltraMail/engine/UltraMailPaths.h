@@ -25,10 +25,6 @@
 // own permissions are.
 //
 // All strings are UTF-8 (UltraCanvasPathUtf8.h).
-// Version: 0.2.0 - SecureDataDir: the folder owner-only
-// Version: 0.1.1 - the rule and the move come from the framework's UltraCanvasDataFolder.h
-// Version: 0.1.0 - the per-platform application data folder
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

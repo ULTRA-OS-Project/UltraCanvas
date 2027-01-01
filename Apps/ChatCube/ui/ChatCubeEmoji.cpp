@@ -1,8 +1,5 @@
 // Apps/ChatCube/ui/ChatCubeEmoji.cpp
 // See the header.
-// Version: 0.1.1 - OpenReactions; the grid kept inside a window it is taller than the room above and below in
-// Version: 0.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeEmoji.h"

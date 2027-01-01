@@ -3,8 +3,6 @@
 // the way OpenCV's CascadeClassifier does it (image pyramid, window variance
 // normalisation, stump stages, rectangle grouping) so it finds what OpenCV
 // finds - without linking OpenCV.
-// Version: 0.6.0
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 
 #include "VideoFXFaces.h"

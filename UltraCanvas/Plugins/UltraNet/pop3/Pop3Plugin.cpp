@@ -19,10 +19,6 @@
 //
 // ULTRANET_CURL_VERBOSE traces a session on stderr like the SMTP and IMAP
 // plug-ins (UltraNet/UltraNetCurlDebug.h); the PASS line is redacted.
-// Version: 0.1.3 - every entry point is guarded (UltraNetPluginGuard.h): an
-//                  exception becomes a PluginError result, never ends the process
-// Version: 0.1.2
-// Last Modified: 2026-10-04
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include <UltraNet/UltraNetCore.h>

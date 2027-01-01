@@ -1,9 +1,5 @@
 // core/UltraNet/UltraNetCookieJar.cpp
 // A browser's cookie jar (include/UltraNet/UltraNetCookieJar.h).
-// Version: 1.0.0 - moved here from UltraWeb (Apps/UltraWeb/host/UltraWebCookies),
-//                  kept in a tab-separated file rather than JSON: UltraNet
-//                  pulls in no JSON engine
-// Last Modified: 2026-10-22
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNet/UltraNetCookieJar.h"

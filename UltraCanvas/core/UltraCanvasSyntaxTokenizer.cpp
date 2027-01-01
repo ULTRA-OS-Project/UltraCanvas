@@ -1,7 +1,5 @@
 // core/UltraCanvasSyntaxHighlighter.cpp
 // Implementation of Tokenize and TokenizeLine methods for SyntaxTokenizer
-// Version: 1.1.0
-// Last Modified: 2026-11-11
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSyntaxTokenizer.h"

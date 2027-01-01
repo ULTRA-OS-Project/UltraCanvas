@@ -2,8 +2,6 @@
 // sd-server's job API: POST /sdcpp/v1/img_gen answers with a job, GET
 // /sdcpp/v1/jobs/{id} tells how far it is and, at the end, carries the
 // pictures; POST /sdcpp/v1/jobs/{id}/cancel ends it.
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraAI Module
 
 #include "UltraAIStableDiffusionCpp.h"

@@ -1,7 +1,5 @@
 // include/UltraCanvasVideo.h
 // Base types for cross-platform video resources (decoded frames, format metadata)
-// Version: 0.1.0
-// Last Modified: 2026-06-15
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASVIDEO_H

@@ -1,17 +1,4 @@
 // UltraCanvas/Plugins/UltraNet/jmap/JmapCore.h
-// Version: 0.4.0 - Mailbox/set: a folder made (BuildMailboxCreateRequest,
-//                  SplitFolderPath) and removed (BuildMailboxDestroyRequest)
-// Version: 0.3.3 - Guarded / GuardedVoid moved to common/UltraNetPluginGuard.h
-// Version: 0.3.2 - Guarded / GuardedVoid: an exception inside a plug-in
-//                  entry point becomes a PluginError result
-// Version: 0.3.1 - a null where a string or number is expected (Fastmail's
-//                  "subject": null, "to": null) reads as absent, never throws
-// Version: 0.3.0 - push: the event-source URL and the StateChange events
-//                  (phase 3)
-// Version: 0.2.0 - the write path: Email/set keyword and mailbox patches,
-//                  destroy, blob upload + Email/import, Identity/get and
-//                  EmailSubmission/set (phase 2)
-// Version: 0.1.0
 // Pure JMAP wire layer (no I/O): session-resource parsing, request building,
 // method-response navigation and the JMAP↔UltraNet type mapping used by the
 // JMAP plug-in. Everything here is deterministic and unit-tested without a

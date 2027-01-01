@@ -1,11 +1,5 @@
 // UltraAI/src/Routing.cpp
 // Implementation of the default-provider routing policy.
-// Version: 0.6.0 - "local" first for imagegen too (sd-server)
-// Version: 0.5.0 - "colibri" (a colibri server the user runs) for textllm and translator
-// Version: 0.4.0 - "local" first for speechtotext too (whisper-server)
-// Version: 0.3.0 - "local" ranks first among the local providers
-// Version: 0.2.0
-// Last Modified: 2027-01-01
 // Author: UltraAI Module
 
 #include "UltraAIRouting.h"

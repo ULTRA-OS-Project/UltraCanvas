@@ -2,7 +2,6 @@
 // The engine-independent value / row / result-set model. UltraDbValue is a
 // small tagged variant; parameters are always bound (never interpolated into
 // SQL), and query results come back as an UltraDbResultSet of UltraDbRows.
-// Version: 0.3.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

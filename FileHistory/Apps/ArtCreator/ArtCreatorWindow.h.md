@@ -1,0 +1,31 @@
+# Apps/ArtCreator/ArtCreatorWindow.h
+
+- **1.29.0** (2026-12-29) GetActiveDocument, GetSelection, GetHistory, GetHostWindow: what an extension works with (ArtCreatorExtension.h)
+- **1.28.0** CmdSettings: the settings window (how the tabs look); StyleTabStrip, SetTabDesign
+- **1.27.0** zoomBar: the zoom buttons at the right end of the status bar, no longer on the toolbar
+- **1.26.0** StartRecording / StopRecording (ArtCreatorScriptRecorder); RunCommand: the panels' buttons run the menus' commands; the looks before a colour preview are kept for Undo
+- **1.25.0** the drawing's undo list (DrawingTab::undoSteps / redoSteps, ArtPageStep): page add, delete, move and rename are undone with the edits, in order; pages dragged in the Pages card (OnPageDrag / OnPageDrop)
+- **1.24.0** scripts: RunScript, the Script menu's editor and Run Script (ArtCreatorScript); RefreshDrawing, the part of OnDocumentChanged a script puts off to its end
+- **1.23.0** SetLineWidth
+- **1.22.0** the page manager is the Pages card (pageManager a group box, pageThumbs its rows); MakeFoldable
+- **1.21.1** statusPage: the status bar's "Page N of M" box
+- **1.21.0** pages: a drawing holds pages (DrawingTab::pageList, each an ArtDrawingPage with its own document, selection and history) shown in the page manager beside the canvas (New page, Duplicate, Delete, Help, a thumbnail per page; the Page menu); Open reads every page (XAR, PDF, DOCX, ODT), Save keeps them (XAR, PDF) or saves the page shown as a copy
+- **1.20.0** SaveToPath(asCopy): an export writes the file and leaves the drawing its own
+- **1.19.0** the option bar's groups (transformGroup, optionsPanel, linePanel) in a strip with arrows at its ends (ShowOptionArrows, RelayoutOptionBar)
+- **1.18.0** ObjectCountOf: how many objects the drawing open from a file has (MobilePC's emulator test asks it after opening an SVG)
+- **1.17.0** DocumentFonts: the drawing's fonts for the text bar's font list
+- **1.16.0** several drawings per window, in tabs: DrawingTab holds a drawing's document, canvas, selection, history and file; document / canvas / selection / history are the active tab's (SwitchToTab); New, Open, a drop, the command line's further files and a second start's files open tabs (OpenInRunningWindow); Close Tab (Ctrl+W), Ctrl+Tab / Ctrl+Shift+Tab; closing the window or quitting asks once for every unsaved drawing
+- **1.15.0** text is typed on the page: an UltraCanvasRichTextEdit over the canvas at its zoom, in the text's font and colour, edits a new or a clicked text in place (BeginTextEdit / CommitTextEdit); the Text dialog is gone; the text bar (font, size, bold, italic, underline, strikethrough, alignment, line and letter spacing) in the transform bar's place with the Text tool
+- **1.14.0** menus, toolbar, palette and shortcuts built from one command registry per window (ArtCreatorCommands.cpp): the menu and the toolbars follow the commands' state, the toolbar and palette are groups the user shows, hides, reorders and folds (a right click, or View > Customise Menus and Toolbars), kept in ArtCreator's settings folder
+- **1.13.1** settings are changed through ArtCreatorSettings::Update, so one window no longer writes back another's changes
+- **1.13.0** the transform bar's rotation centre (fields on the page or from the middle, a picker for its nine points or a ring for a dragged one) while the Rotate handles show; typed rotation and shear turn about that centre then; every field of the bar one width
+- **1.12.0** the user's own palettes kept (picker.userpalettes); a hovered palette swatch floods the picker
+- **1.11.0** the palette rows under the picker (UltraCanvasColorPaletteManager): palettes added from a gallery, an entry set with a right click
+- **1.10.0** the right panel in SectionCard group boxes with small captions, as UltraPaint's; a tool's cards (Tool Options, Gradient, Line) only while it is active (UpdateToolCards)
+- **1.9.0** the transform bar: position, size, scale with a locked aspect ratio, rotation and shear of the selection about a reference point
+- **1.8.0** settings (ArtCreatorSettings): the colour picker opens as it was left
+- **1.7.0** icon mode: an icon size, a pixel grid, pixel snapping aware of the line width, Snap to Pixels and the pixel preview; the palette's tools in groups (toolSlots)
+- **1.6.0** BringForward: restores and raises the window (a file handed over by a second start opens in a window of its own and comes to the front)
+- **1.5.0** SaveToPath takes the bitmap size: Export saves every type through FileLoader
+- **1.4.0** ToolIconPath / SharedIconPath; MenuIconPath is the app's 16 px menu set
+- **1.3.0**

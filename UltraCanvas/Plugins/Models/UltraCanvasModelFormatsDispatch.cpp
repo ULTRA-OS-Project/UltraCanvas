@@ -8,8 +8,6 @@
 // document, so a tool that only converts files links a fraction of the
 // framework — and the dispatch stays testable without a display.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 
 #include "Models/UltraCanvasModelFormatsPlugin.h"

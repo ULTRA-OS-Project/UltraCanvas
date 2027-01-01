@@ -4,8 +4,6 @@
 // by half a hex width. Pure double arithmetic so it can be unit-tested without
 // any UI dependency.
 //
-// Version: 1.0.0
-// Last Modified: 2026-06-18
 // Author: UltraCanvas Framework
 #pragma once
 

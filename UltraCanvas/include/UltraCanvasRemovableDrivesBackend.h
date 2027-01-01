@@ -2,11 +2,6 @@
 // Internal contract between UltraCanvasRemovableDrives and its per-platform
 // backend. Applications include UltraCanvasRemovableDrives.h instead. The
 // core sorts what List returns and fills a missing reason.
-// Version: 1.1.0 - ListHolders, AdministratorWouldSeeMore, CloseHolder, CloseFileManagerWindows,
-//                  CanForceRemove, ForceRemove; CanCloseHolder, CanCloseHolderAsAdministrator;
-//                  the elevated helper's reports (holders, programs not closed)
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASREMOVABLEDRIVESBACKEND_H

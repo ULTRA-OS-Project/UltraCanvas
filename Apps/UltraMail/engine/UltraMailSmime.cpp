@@ -7,9 +7,6 @@
 // is UltraMail's here is the wording: what each finding means to the reader.
 // A build whose UltraCrypt has no X.509 (no OpenSSL 3) says S/MIME is not
 // built.
-// Version: 0.3.0 - every text goes through Tr
-// Version: 0.2.0 - on UltraCrypt's X.509 and CMS; UltraMail links no OpenSSL of its own
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailSecureBackends.h"
 #include "UltraMailResultText.h"

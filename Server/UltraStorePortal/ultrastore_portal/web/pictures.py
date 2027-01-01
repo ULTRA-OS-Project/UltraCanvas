@@ -14,8 +14,6 @@ height under 800 px, portal.css) and works the width out of the picture's
 own shape. `zoom` is a link's attributes for the detail view: the largest
 WebP as the href - what a browser without the script opens - and the
 srcsets portal.js's viewer shows, the picture at the window's size.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

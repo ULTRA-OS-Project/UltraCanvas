@@ -5,8 +5,6 @@
 // Exercises the real UltraCanvasClassLayout with no UI stack — the layout
 // never measures text, so it needs no render context.
 //
-// Version: 1.0.0
-// Last Modified: 2026-08-02
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasClassLayout.h"

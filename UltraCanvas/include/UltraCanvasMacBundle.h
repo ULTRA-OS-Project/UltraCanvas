@@ -15,8 +15,6 @@
 // The first two are read here without any Apple API, so a Mac disk mounted
 // on ULTRA OS, Linux or Windows shows its applications with their real names
 // and icons, exactly as a Windows disk read from Linux shows its shortcuts.
-// Version: 1.0.0
-// Last Modified: 2026-09-05
 // Author: UltraCanvas Framework
 #pragma once
 

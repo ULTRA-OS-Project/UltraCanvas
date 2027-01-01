@@ -3,18 +3,6 @@
 // sysfs - no daemon, no helper process, no extra library - so the probe works on
 // a minimal system and inside a container, and degrades to a warning wherever
 // the kernel keeps a value behind root (SMBIOS tables, SMART, ATA IDENTIFY).
-// Version: 0.7.0 - the memory installed, its slots and modules without root, from the device manager's
-//                  database (ReadUdevMemory); the notes on what is missing say which value it is
-//                  (HardwareWarning)
-// Version: 0.6.0 - QueryProcessMemory: the anonymous memory of each process
-// Version: 0.5.0 - the product family (DMI)
-// Version: 0.4.0 - ReadNetworkTraffic: the adapters' totals, hardware being what has a device
-// Version: 0.3.0 - ReadMemoryCounters: what the memory is used for, from /proc/meminfo
-// Version: 0.2.0 - ReadCPUTimes: the busy and all time of /proc/stat's "cpu" line
-// Version: 0.1.1 - pci.ids / usb.ids ids parsed from a named string: the end
-//                  pointer strtoul returned read a destroyed temporary
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfoBackend.h"

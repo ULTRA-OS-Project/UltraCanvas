@@ -3,9 +3,6 @@
 // or on the network (the server-settings lookup): says what is going on and
 // offers Cancel. The app closes it when the step finished (Close), or the user
 // cancels (onCancel runs).
-// Version: 0.3.0 - a header with an icon (`icon`, a media/icons/ultramail name)
-//                  and a busy bar under the text
-// Version: 0.2.0 - generic WaitDialog; OAuthWaitDialog is the sign-in wording
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -1,7 +1,5 @@
 # Server/ChatCubeRelay/chatcube_relay/plans.py
 # Whether a ChatCube ID has a paid plan: the pass its owner's account gives
-# Version: 1.19.0
-# Last Modified: 2026-12-29
 # Author: UltraCanvas Framework
 """Whether a ChatCube ID has a paid plan.
 

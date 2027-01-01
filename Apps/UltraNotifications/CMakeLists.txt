@@ -3,7 +3,6 @@
 # gone: every notification, chat message and mail on the UltraMessage feed,
 # to read, search, open and dismiss. The view is the framework's
 # UltraCanvasMessageCenter (library UltraMessageCenter).
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT ULTRACANVAS_LIBRARY OR NOT TARGET UltraMessageCenter)

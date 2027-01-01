@@ -14,8 +14,6 @@
 // UpdateAndRender() lays out, paints and composites exactly as a real window
 // does. The element's colour changes without a redraw request, so only a
 // repaint the window was asked for shows it.
-// Version: 1.0.0
-// Last Modified: 2026-10-11
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRenderContext.h"

@@ -7,8 +7,6 @@ item must not read "forwarded" when nothing left the machine.
 
 `answer_mail` writes the first of the two in the sender's language
 (mail_texts.json, beside this file; English for a language it has not).
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

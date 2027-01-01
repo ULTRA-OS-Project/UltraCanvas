@@ -31,17 +31,6 @@
 //  - CollectedNoReply finds what the rules before 0.6.0 filed for no-reply
 //    senders under Services.
 //
-// Version: 0.6.0 - never a no-reply address from incoming mail;
-//                  CollectedNoReply
-// Version: 0.5.0 - a service only with its domain proven (SenderSeen,
-//                  verifiedDomain); NeverWrittenTo
-// Version: 0.4.0 - incoming mail adds only known services, never a blocked
-//                  or forgotten address; the rules above; Collect reads
-//                  "Name <address>"
-// Version: 0.3.0 - CollectSenders: a batch of senders (a sync's new mail) in one
-//                  read of the address book and one transaction
-// Version: 0.2.0 - CollectSender files a known service under Services with the
-//                  service's name as the organization
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

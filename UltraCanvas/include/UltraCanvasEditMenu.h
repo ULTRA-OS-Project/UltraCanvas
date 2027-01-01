@@ -11,9 +11,6 @@
 // each entry reaches it as the key it stands for, so a host that looks at
 // the keys first (UltraCanvasTextArea::onBeforeKeyDown: a picture pasted
 // into a chat) sees the menu's Paste as it sees Ctrl+V.
-// Version: 1.1.0 - ShowEditMenu with entries above the commands (what a misspelled word was meant to be)
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -2,8 +2,6 @@
 // Entry point for the UltraDatabase test binary.
 //   UltraDatabaseTests [part of a name]...   only the tests so named; an
 //   argument that names none is a failure, not a run of nothing
-// Version: 0.2.0 - only the tests named on the command line
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

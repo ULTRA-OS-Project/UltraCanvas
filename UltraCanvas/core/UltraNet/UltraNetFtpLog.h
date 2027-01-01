@@ -33,10 +33,6 @@
 // A call that takes up a connection an earlier call left open says so
 // ("Using the open connection to ftp.example.com - already logged in")
 // instead of resolving and logging in again.
-// Version: 1.2.0 - TooManyConnectionsReply: a server that turns a new connection
-//                  away for the ones already open
-// Version: 1.1.0 - a connection kept open and used again
-// Last Modified: 2026-10-19
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

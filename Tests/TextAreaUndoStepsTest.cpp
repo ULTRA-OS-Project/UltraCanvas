@@ -7,8 +7,6 @@
 //   - Undo(n) / Redo(n) take several back at once;
 //   - Undo / Redo report the caret where they put it.
 // Runs headless under Xvfb; skips when there is no display.
-// Version: 1.0.0
-// Last Modified: 2026-12-07
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

@@ -1,6 +1,5 @@
 // Apps/AnchorPoint/net/Transport.h
 // AnchorPoint - peer-to-peer connection abstraction
-// Version: 0.1.0
 // Author: AnchorPoint
 //
 // This interface deliberately mirrors the shape of the forthcoming UltraNet

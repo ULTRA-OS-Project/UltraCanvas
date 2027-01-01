@@ -1,10 +1,5 @@
 // Apps/DemoApp/UltraCanvasPopulationChartExamples.cpp
 // Population Chart demonstration examples
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the two
-//                  pyramids in cards side by side while they fit, the
-//                  statistics in a card whose text wraps
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

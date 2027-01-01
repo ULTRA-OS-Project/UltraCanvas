@@ -5,8 +5,6 @@
 // copy of the first: what a statement would do is done to the copy too, so
 // each further statement starts from where the script would be, and what is
 // still different at the end is what could not be said.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorScriptRecorder.h"

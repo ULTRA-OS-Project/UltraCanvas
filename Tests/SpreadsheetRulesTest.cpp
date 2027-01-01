@@ -20,9 +20,6 @@
 //
 // Usage: SpreadsheetRulesTest
 // Exit code is the number of failed checks.
-// Version: 1.1.0 - conditional formats and validation rules as undo steps (CheckRuleUndo)
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 
 #include "IODeviceManager/UltraCanvasIODevicePrinterRasterTarget.h"

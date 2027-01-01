@@ -1,10 +1,6 @@
 // Apps/UltraFiler/UltraFilerRunWindowsDialog.cpp
 // Implementation of the environment picker. Construction follows the
 // CSV dialogs (flex-column content, custom OK/Cancel buttons).
-// Version: 1.0.3 - the question goes through Tr
-// Version: 1.0.2 - the texts the wrapping tool 1.1.0 finds (the page kit's buttons, dropdown items, dialog buttons, tree nodes) go through Tr
-// Version: 1.0.1 - the interface strings go through Tr (UltraLocalisation)
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraFilerRunWindowsDialog.h"

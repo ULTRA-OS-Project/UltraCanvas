@@ -12,8 +12,6 @@
 //
 // Compares luminance, not the raw bytes: what matters is which one looks
 // lighter, and the greys these happen to be are not guaranteed to stay grey.
-// Version: 1.0.0
-// Last Modified: 2026-09-16
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasButton.h"

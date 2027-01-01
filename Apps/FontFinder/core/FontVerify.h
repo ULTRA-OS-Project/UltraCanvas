@@ -4,7 +4,6 @@
 // built into FontFinder, and a downloaded file whose SHA-256 is the
 // catalogue's. The scheme is the mirror builder's (Server/FontMirror,
 // fontmirror/signing.py) and UltraStore's. All of it through UltraCrypt.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

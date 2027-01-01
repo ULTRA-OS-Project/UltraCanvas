@@ -1,19 +1,5 @@
 // Apps/UltraStore/core/Catalog.cpp
 // catalog.json in and out (Catalog.h), through UltraCanvasJSON.
-// Version: 0.10.0 - rating
-// Version: 0.9.1 - account_url is gone
-// Version: 0.9.0 - promote_url
-// Version: 0.8.0 - the picture variants; a price set on a free entry is kept
-// Version: 0.6.2 - account_url
-// Version: 0.6.2 - Release::published
-// Version: 0.6.1 - market_url
-// Version: 0.6.0 - categories from one fixed list: StoreCategories, CategoryId, CheckCategories; read case-insensitively
-// Version: 0.5.1 - the messages a person reads through Tr, as whole sentences
-// Version: 0.5.0 - payment_url, licence_key
-// Version: 0.4.0 - codes
-// Version: 0.3.0 - trusted_keys
-// Version: 0.2.0 - ParseComponent / SerializeComponent for the admin backend
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "Catalog.h"
 

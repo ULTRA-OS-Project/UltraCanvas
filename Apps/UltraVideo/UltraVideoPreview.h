@@ -6,8 +6,6 @@
 // coalesces: only the latest position is rendered, and a frame that arrives
 // after a newer request is dropped. Results come back on the UI thread from
 // Pump(), which the window calls from its timer.
-// Version: 0.1.0
-// Last Modified: 2026-10-11
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,10 +1,5 @@
 // include/UltraCanvasListDelegate.h
 // Item delegate interfaces and default delegate for ListView
-// Version: 1.1.0 - IItemDelegate::ApplyTheme: the list hands its theme on to its delegate; the default
-//                  delegate takes the ink, the text on the selection and the body size, except what
-//                  was set by hand (SetTextColor / SetSelectedTextColor, SetFontSize)
-// Version: 1.0.0 - the history starts here; earlier changes are in the framework changelog
-// Last Modified: 2026-11-14
 #pragma once
 
 #include "UltraCanvasCommonTypes.h"

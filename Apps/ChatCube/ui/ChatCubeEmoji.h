@@ -12,9 +12,6 @@
 //
 // The same grid lists the reactions a message can be given (OpenReactions).
 //
-// Version: 0.1.1 - OpenReactions
-// Version: 0.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -6,9 +6,6 @@
 // Used by the Android backend's desktop mode (MobilePC: UltraDesktop on a TV
 // or monitor); platform-neutral, so any backend with one surface for many
 // windows can use it.
-// Version: 1.1.0 - FitInWorkArea: a window that fits is wholly on the output when placed or when the output changes
-// Version: 1.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,8 +1,5 @@
 // core/UltraCanvasReferencePointPicker.cpp
 // The 3 x 3 reference point picker.
-// Version: 1.1.0 - the free point
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasReferencePointPicker.h"

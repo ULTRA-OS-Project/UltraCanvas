@@ -10,8 +10,6 @@
 // holds it: that failed with miniz's open. Windows CI compiles this file by
 // hand (no BUILD_TESTS there) on a code page 1252 runner, which has neither
 // Thai nor emoji.
-// Version: 1.0.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPathUtf8.h"

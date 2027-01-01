@@ -1,7 +1,5 @@
 // core/UltraCanvasCloudStorage.cpp
 // Cloud-storage folder discovery (OneDrive / Google Drive / Dropbox / iCloud)
-// Version: 1.0.0
-// Last Modified: 2026-08-26
 // Author: UltraCanvas Framework
 //
 // Deliberately NOT part of UltraCanvasUtils.cpp: reading the Dropbox info.json

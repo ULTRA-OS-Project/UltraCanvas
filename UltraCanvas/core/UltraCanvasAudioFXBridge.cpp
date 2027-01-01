@@ -1,8 +1,6 @@
 // core/UltraCanvasAudioFXBridge.cpp
 // UCAudio to AudioFXBuffer and back, and sound files read and written for the
 // AudioFX module.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasAudioFXBridge.h"

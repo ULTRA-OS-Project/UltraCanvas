@@ -1,7 +1,6 @@
 // Tests/EmailCleaner/test_ingest.cpp
 // Parsing real RFC 5322 messages into the analysis database, and the walk over
 // UltraMail's cached message bodies.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

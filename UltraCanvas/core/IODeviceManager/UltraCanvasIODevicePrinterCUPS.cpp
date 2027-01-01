@@ -6,7 +6,6 @@
 // same library with the same API on both, and the platform split that an
 // earlier attempt at this module used produced two copies that drifted until
 // the macOS half no longer matched what the shared code called.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #if defined(ULTRACANVAS_HAS_CUPS) && (defined(__linux__) || defined(__APPLE__))

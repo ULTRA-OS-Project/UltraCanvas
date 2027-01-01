@@ -25,13 +25,6 @@
 // It was UltraCanvasMenuConfigWidget, which edited menus only; that name is an
 // alias (UltraCanvasMenuConfigWidget.h).
 //
-// Version: 2.0.0 - one editor for menus and toolbars: toolbar groups with check boxes,
-//                  New Group, Fold, the name field, icon size and labels, a catalog
-//                  filter, a live toolbar preview, ShowCommandConfigDialog; the editing
-//                  actions are public; onApply / onSave carry a CommandLayoutSet
-// Version: 1.0.2 - the action buttons' pane scrolls when a longer translation makes
-//                  them wider than it
-// Last Modified: 2026-11-02
 // Author: UltraCanvas Framework
 #pragma once
 

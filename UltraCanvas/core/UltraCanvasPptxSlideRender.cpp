@@ -1,19 +1,5 @@
 // core/UltraCanvasPptxSlideRender.cpp
 // A PowerPoint slide drawn as a picture - see UltraCanvasPptxSlideRender.h.
-// Version: 1.7.0 - a preset shape's text in the preset's text rectangle (an ellipse's, a hexagon's,
-//                  an arrow's shaft ...), not the whole box
-// Version: 1.6.0 - a Windows metafile picture (EMF, WMF: a .ppt's OLE objects, charts among them) drawn
-//                  through the vector readers, as vectors
-// Version: 1.5.0 - PptxSlideDrawOptions::background (false: the shapes alone)
-// Version: 1.4.0 - PptxBulletText
-// Version: 1.3.0 - a picture is decoded once, not on every paint
-// Version: 1.2.0 - DrawPptxSlide: on any context, into a rectangle; prompt text, a shape's text left out
-// Version: 1.1.0 - preset and custom outlines turned and mirrored, gradients, dashes, arrowheads,
-//                  connectors, cropped pictures, charts (the chart engine), styled and merged table
-//                  cells; text in its fonts with its spacing, indents, insets, bullet characters,
-//                  numbering schemes, strike, super- and subscript, caps, highlight and links
-// Version: 1.0.0
-// Last Modified: 2026-11-20
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPptxSlideRender.h"

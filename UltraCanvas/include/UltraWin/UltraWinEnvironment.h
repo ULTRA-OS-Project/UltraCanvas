@@ -3,7 +3,6 @@
 // application by default. Each environment lives under the configured
 // environments root and carries its own drive mappings, asserted before
 // every launch (Wine prefix updates may recreate default mappings).
-// Version: 0.1.0 (Stage 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

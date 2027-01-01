@@ -2,7 +2,6 @@
 // The frame, the session and which page is shown. The pages are in
 // AffiliateJoin.cpp, AffiliateNumbers.cpp and AffiliateLinks.cpp.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "AffiliateWindow.h"
 

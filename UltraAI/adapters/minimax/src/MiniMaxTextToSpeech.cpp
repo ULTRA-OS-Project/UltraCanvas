@@ -3,9 +3,6 @@
 // synthesis returns the audio hex-encoded in the response body; streaming
 // synthesis delivers the same hex in SSE chunks, which is what makes
 // low-latency playback possible.
-// Version: 0.1.1 - a text that is not valid UTF-8 no longer throws
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "UltraAIMiniMax.h"

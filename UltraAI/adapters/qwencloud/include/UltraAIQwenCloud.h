@@ -29,8 +29,6 @@
 // `transport` is the network seam. Pass nullptr to use the production
 // UltraNetTransport (requires a build with ULTRAAI_USE_ULTRANET=ON;
 // otherwise construction fails with ErrorCode::NetworkError).
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 #pragma once
 

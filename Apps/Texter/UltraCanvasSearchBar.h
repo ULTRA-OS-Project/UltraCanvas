@@ -1,7 +1,5 @@
 // Apps/Texter/UltraCanvasSearchBar.h
 // Inline search and replace bar — embedded panel in the editor (VS Code style)
-// Version: 1.2.0
-// Last Modified: 2026-10-01
 // Author: UltraCanvas Framework
 #pragma once
 

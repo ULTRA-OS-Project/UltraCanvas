@@ -15,8 +15,6 @@
 //
 // What the screen shows is the caller's: SVG in the screen's own measures,
 // for which Wallpaper, Caption and Capture are the usual pieces.
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASSCREENPICTURE_H

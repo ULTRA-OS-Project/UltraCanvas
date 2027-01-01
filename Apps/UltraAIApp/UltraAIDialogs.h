@@ -2,9 +2,6 @@
 // One per-capability service dialog class for each of UltraAI's ten
 // interfaces. Each subclass owns its input form and the logic that runs
 // the provider picked in the dialog (or the default route) on "Run".
-// Version: 0.3.0 - Image Generation has a window of its own; ApplyCredential
-// Version: 0.2.0
-// Last Modified: 2027-01-01
 // Author: UltraAI Module
 #pragma once
 

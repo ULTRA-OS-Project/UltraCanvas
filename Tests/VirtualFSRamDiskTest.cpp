@@ -16,8 +16,6 @@
 //      longest length is made and listed under its whole name.
 //   6. VirtualFS_UseRamDiskForTemp() redirects the manager, and destroying
 //      the disc moves the temp directory back off it.
-// Version: 1.1.0 - the name length limit
-// Last Modified: 2026-10-05
 // Author: UltraCanvas Framework
 
 #include "VirtualFS/VirtualFS.h"

@@ -18,8 +18,6 @@
 // directory, never the current directory, where a run from the repository
 // root left the archive and its extracted folders in the source tree; ctest
 // passes one in the build tree.
-// Version: 1.0.2
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 
 #include "VirtualFS/VirtualFS.h"

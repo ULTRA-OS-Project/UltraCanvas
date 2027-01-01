@@ -64,11 +64,6 @@
 //   for (const UltraDbDocumentError& refused : written.errors)
 //       if (!refused.duplicateKey) { /* refused.index, refused.message */ }
 //
-// Version: 0.3.0 - UltraDb_DocFindAsync, UltraDb_DocAggregateAsync, UltraDb_DocCountAsync
-// Version: 0.2.2 - every JSON that must be an object refuses an array, not only documents
-// Version: 0.2.1 - a replacement that is a JSON array is refused
-// Version: 0.2.0 - UltraDb_DocInsertBatch: different documents in one batch, each one refused reported
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

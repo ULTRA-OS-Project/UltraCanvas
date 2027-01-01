@@ -11,8 +11,6 @@
 //
 // The look is remembered with the program's other settings
 // (UltraPressSettings.h).
-// Version: 0.8.4 - the look's file is UltraPressSettings' now
-// Version: 0.8.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

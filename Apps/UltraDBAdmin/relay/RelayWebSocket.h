@@ -5,8 +5,6 @@
 // the server while the query it stops still runs. GET /health answers "ok"
 // for a load balancer. No TLS here: the relay listens on loopback behind a
 // TLS proxy (RelayConfig.h), whose X-Forwarded-For names the visitor.
-// Version: 0.3.0 - plain HTTP under the relay's path for the program (the sign-in)
-// Version: 0.2.0 - the visitor's address from a proxy on this computer
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -8,8 +8,6 @@
 // shapes found in the wild, where the effect and the categories either share an
 // indent level or do not.
 //
-// Version: 1.0.0
-// Last Modified: 2026-08-07
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasFishboneModel.h"

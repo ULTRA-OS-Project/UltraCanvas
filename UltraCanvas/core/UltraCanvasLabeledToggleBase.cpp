@@ -1,13 +1,5 @@
 // UltraCanvasLabeledToggleBase.cpp
 // Shared layout/event/label/focus plumbing for checkbox, radio, and switch.
-// Version: 1.4.1 - the focus ring is a ring: filled, it made a box without a mark look ticked
-// Version: 1.4.0 - SetLabelWrap: the label wraps at the toggle's width, the indicator level with
-//                 its first line; min-content is the longest word
-// Version: 1.3.1 - the label is centred on its capitals, level with the box or dot
-// Version: 1.3.0 - a press focuses the toggle; Space activates it and Enter is left
-//                 to the window (a dialog's default button)
-// Version: 1.2.0 - accessible name, toggle state and action
-// Last Modified: 2026-10-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLabeledToggleBase.h"

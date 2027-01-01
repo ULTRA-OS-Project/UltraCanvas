@@ -13,7 +13,6 @@
 // statement), because that is where a freed connection is touched again;
 // run under -fsanitize=address for the SQLite cases. On PostgreSQL a freed
 // connection is a closed socket and the call fails outright.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "test_pg.h"

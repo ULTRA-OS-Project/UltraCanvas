@@ -21,7 +21,6 @@
 // An own account's id is "ec-" + the address slug, so it can never collide
 // with UltraMail's id for the same address — and adding an address UltraMail
 // already shares is refused, because it would load the same mailbox twice.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

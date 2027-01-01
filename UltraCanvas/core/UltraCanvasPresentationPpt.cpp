@@ -5,10 +5,6 @@
 // freeforms, shape types) is the .doc reader's, shared through
 // Plugins/Documents/Word/UltraCanvasOfficeArt.h.
 // Specification: [MS-PPT], [MS-ODRAW].
-// Version: 1.1.0 - a shape of its own outline (type 0xFFF, LibreOffice's) drawn from its vertices and
-//                  formulas; a freeform of no stated geometry space no longer refused
-// Version: 1.0.0
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPresentationPpt.h"

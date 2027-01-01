@@ -31,14 +31,6 @@ more for whoever pays for an offer by the month or the year.
 
 What an account keeps, and the limit made binding, is files.py; the storage
 behind it objects.py; what it all earns and costs economics.py.
-
-Version: 0.7.0 - an offer has a first and a last day, can change its size and be deleted
-Version: 0.6.0 - what the payment provider keeps of a payment
-Version: 0.5.0 - the offers have names, and the first ones are there
-Version: 0.4.0 - an amount for one account; an account that is stopped
-Version: 0.3.0 - how large a file ChatCube sends through the cloud
-Version: 0.2.0 - nothing is offered while there is no storage behind it
-Version: 0.1.0
 """
 
 from __future__ import annotations

@@ -4,8 +4,6 @@
 // carries them as content:// URIs, which need the SAF adapter of a later
 // phase). Change detection uses ClipDescription.getTimestamp() (API 26+,
 // matching the backend's android-26 floor).
-// Version: 1.0.0
-// Last Modified: 2026-08-16
 // Author: UltraCanvas Framework
 
 #pragma once

@@ -28,8 +28,6 @@
 //
 // Off until the application turns it on (Enable), so the engine's tests and
 // any other host stay quiet; every call is a branch when it is off.
-// Version: 1.0.0
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

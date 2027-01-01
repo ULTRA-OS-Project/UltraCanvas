@@ -1,8 +1,4 @@
 // Apps/UltraDBAdmin/relay/RelaySignIn.cpp
-// Version: 0.2.0 - the ID token's signature and the random state through
-//   UltraCrypt (UltraCryptPublicKey.h, UltraCryptCore.h); no OpenSSL here
-// Version: 0.1.1 - a P-256 key read from its DER form (OpenSSL 3.0.2)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "RelaySignIn.h"
 

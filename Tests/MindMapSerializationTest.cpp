@@ -7,8 +7,6 @@
 // part that can silently corrupt a map, so it is tested here against the model
 // alone - no UI stack, no render context.
 //
-// Version: 1.0.0
-// Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasMindMapLayout.h"

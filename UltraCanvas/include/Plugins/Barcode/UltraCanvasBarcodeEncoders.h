@@ -12,8 +12,6 @@
 //   - MSI Plessey (mod 10 / mod 11 / mod 10+10 / mod 11+10 check options)
 //   - Pharmacode (Laetus, binary 3..131070)
 //
-// Version: 1.0.0
-// Last Modified: 2026-05-19
 // Author: UltraCanvas Framework
 
 #pragma once

@@ -1,5 +1,4 @@
 // UltraAI/adapters/mock/include/UltraAIMockMusicGen.h
-// Version: 0.1.0
 #pragma once
 
 #include "UltraAIMusicGen.h"

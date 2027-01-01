@@ -3,8 +3,6 @@
 // "Add account" validation, the account record a request becomes, the account
 // source in the analysis database, and the mailbox fetch — driven against a
 // fake IMAP plug-in, so no server and no network.
-// Version: 0.2.0 - a server name that cannot be one is refused
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

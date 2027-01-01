@@ -1,7 +1,5 @@
 // Apps/ChatCube/ui/ChatCubePeoplePicker.cpp
 // See ChatCubePeoplePicker.h.
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubePeoplePicker.h"

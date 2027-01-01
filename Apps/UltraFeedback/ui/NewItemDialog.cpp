@@ -1,6 +1,4 @@
 // Apps/UltraFeedback/ui/NewItemDialog.cpp
-// Version: 0.1.1 - the "between me and the team" checkbox wraps where its text is longer than the line
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NewItemDialog.h"
 

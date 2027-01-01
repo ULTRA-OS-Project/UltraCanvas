@@ -1,7 +1,6 @@
 // Apps/UltraFIBU/engine/UltraFIBUBeleg.cpp
 // Enumeration text and the costing of a document. See the header for the two
 // rounding rules this file exists to enforce.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUBeleg.h"
 

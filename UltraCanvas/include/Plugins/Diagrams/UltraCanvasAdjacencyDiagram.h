@@ -2,8 +2,6 @@
 // Architectural space-planning adjacency diagram
 // Rooms as area-proportional circles, edges as solid/dashed adjacency links,
 // functional zones as dashed bounding regions.
-// Version: 1.1.1
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 
 #pragma once

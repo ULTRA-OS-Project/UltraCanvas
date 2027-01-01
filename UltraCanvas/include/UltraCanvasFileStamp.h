@@ -12,8 +12,6 @@
 //
 // Header-only and C++17, like UltraCanvasPathUtf8.h, so headless code can use
 // it without linking anything.
-// Version: 1.0.0
-// Last Modified: 2026-10-10
 // Author: UltraCanvas Framework
 #pragma once
 

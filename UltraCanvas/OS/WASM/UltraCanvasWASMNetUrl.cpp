@@ -10,8 +10,6 @@
 // host, adds the "/" path of an http(s) URL with none, and reports no port
 // when the URL names the scheme's default one.
 //
-// Version: 0.1.0 - first version
-// Last Modified: 2026-10-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNet/UltraNetUrl.h"

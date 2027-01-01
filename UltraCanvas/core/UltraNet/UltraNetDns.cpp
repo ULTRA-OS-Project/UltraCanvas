@@ -9,7 +9,6 @@
 //
 // Async path without c-ares: a detached thread runs the sync resolver. Fine
 // for typical app workloads; the curl_multi worker is reserved for HTTP.
-// Version: 0.3.3 - a worker pool for threaded lookups; UltraNet_DnsReverseNameToAddress
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNet/UltraNetDns.h"

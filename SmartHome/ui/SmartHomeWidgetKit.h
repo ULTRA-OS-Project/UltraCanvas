@@ -10,7 +10,6 @@
 // tooltips and accessibility come with it. What is only a picture of the
 // device (a thermostat's ring, a blind in its window, a sensor's history) is
 // a small view element of its own inside that layout.
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #pragma once
 

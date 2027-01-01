@@ -9,8 +9,6 @@
 // Opened from Account Settings (the Security row) and at the end of adding an
 // account. The certificate is imported and removed at once, as in the vault;
 // the rest is saved on Save.
-// Version: 0.2.0 - every text goes through Tr
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

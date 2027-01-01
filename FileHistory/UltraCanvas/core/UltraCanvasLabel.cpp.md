@@ -1,0 +1,22 @@
+# UltraCanvas/core/UltraCanvasLabel.cpp
+
+- **2.23.0** (2026-12-28) a text is measured once per width, not at every question of a layout pass (TextMeasures): a long table in a message took a third of a second to lay out
+- **2.22.0** style.minFontSize: a single line too wide for its box is drawn smaller (FitFontSize)
+- **2.21.0** a one-character text, centred both ways, is centred on its ink (DrawTextCentredOnInk)
+- **2.20.0** ApplyTheme keeps a font size or family set by hand
+- **2.19.0** the layout is an UltraCanvasTextLayoutCache keyed on its inputs
+- **2.18.0** FromTheme by LabelVariant
+- **2.17.0** LabelStyle::FromTheme
+- **2.16.0** a quiet LabelTextLink shows no tooltip and reports no hover
+- **2.15.0** LabelTextBox: an inline element's background and border drawn around a byte range, one piece per line
+- **2.14.0** copied text leaves out word joiners (U+2060), which the HTML reader glues room to its text with
+- **2.13.0** selectable text: a drag, a double-click (word) and a triple-click (all) select through UltraCanvasTextSelection, drawn under the text; Ctrl+C copies, Ctrl+A selects all
+- **2.12.0** a new text is announced to screen readers as a new name
+- **2.10.0** onLinkHovered as the pointer moves onto / off a text link
+- **2.9.0** the natural width is one the text fits on its lines at (letter spacing: Pango breaks on spacing its extents leave out)
+- **2.8.0** LabelStyle::lineHeightPx: every line that height, but a line holding a taller inline image still grows
+- **2.7.0** an inline image's border drawn per side (mitred corners)
+- **2.6.0** inline images drawn in their frame (margin, border, padding, background, rounded corners)
+- **2.5.0** inline images fitted and placed by their fit / position
+- **2.4.0** min-content width is the widest unbreakable run
+- **2.3.0** inline images at U+FFFC placeholders (LabelInlineImage)

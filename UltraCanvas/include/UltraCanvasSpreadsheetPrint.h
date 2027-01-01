@@ -16,8 +16,6 @@
 //     std::string error;
 //     if (pages && pages->ExportPdf("Budget.pdf", error)) { /* written */ }
 //
-// Version: 1.1.0 - title rows and columns start as PrintSettings' repeat rows and columns
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #pragma once
 

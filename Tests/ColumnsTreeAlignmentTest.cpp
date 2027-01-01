@@ -4,8 +4,6 @@
 // or Hebrew title of a right-aligned column stood at the column's left, over
 // numbers at its right. Read from the pixels of the drawn view, without a
 // window; no display.
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #include "UltraCanvasColumnsTreeView.h"
 #include "UltraCanvasRenderContext.h"

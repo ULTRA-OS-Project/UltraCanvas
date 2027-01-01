@@ -19,9 +19,6 @@
 // XSETTINGS' PropertyNotify (X11) and the config folders' watch
 // (UltraCanvasLinuxHostAppearanceWatch.h), which covers dconf's file for
 // GSettings and the portal on GNOME, kdeglobals on KDE and settings.ini.
-// Version: 1.1.0 - overlay-scrolling: whether GNOME hides scrollbars that are not in use
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #include "UltraCanvasLinuxHostAppearance.h"
 #include "UltraCanvasLinuxDesktop.h"

@@ -1,0 +1,28 @@
+# Tests/UltraCanvasThemeTest.cpp
+
+- **1.26.0** (2026-12-29) the strength meter's text inside the element: under the bar, beside it, or left out
+- **1.25.0** the password checklist and strength meter: readable on the panel in every preset, following by default
+- **1.24.0** the coloured button presets' disabled state under Light and Dark
+- **1.23.0** UltraCanvasThemeFollow: a colour set by hand is set again on a theme change, per element and slot
+- **1.22.0** a dropdown's, a spinner's and a checkbox's size set by hand (SetFontSize) through ApplyTheme
+- **1.21.0** Accented and the presets that wore the fixed blue follow the accent; the plain tree checked under Light and Dark
+- **1.20.0** the dark selection tint shows on the panel for dark accents; the Selected button label
+- **1.19.0** the rich text page the lighter of well and panel, the desk darker (rich-text.desk)
+- **1.18.0** DeriveAccent: white text on Windows blue and the mid-tone accents
+- **1.17.0** ForDarkLook / ForThisLook; the gauge's dark look
+- **1.16.0** the dialog's destructive outline answer and the Filer's operation list under a dark theme; a dialog given type sizes keeps following the theme and its sizes
+- **1.15.0** the dark split pane handle, section card, clipboard rows and scrollbar thumb; the button's derived states for the look; a size set by hand through ApplyTheme; a late delegate
+- **1.14.0** TakeHostFonts: the host's fonts onto an own theme
+- **1.13.0** the media elements and the viewers: the players and recorders, the video tile, the slideshow, the font viewer and the curve editor
+- **1.12.0** the badge, card, chip and tag input, collapsible panel, sidebar, busy indicator, auto-complete, new-document dialog and reference point picker; the spell-check style
+- **1.11.0** the containers and pickers: container, group box, breadcrumb, pagination, the colour picker, swatch bar and palette manager, the rich text edit
+- **1.10.0** the list elements: the scrollbar, list view, tree view, columns tree view and filer widget
+- **1.9.0** the input elements: checkbox, radio, segmented control, spinner, stepper, rating, the date and time pickers
+- **1.8.0** following by default (SetFollowThemeByDefault), the SetStyle rule, fonts by role in the readers
+- **1.7.0** fonts and text roles, the high-contrast presets, DeriveAccent and FromHost
+- **1.6.0** the contrast the presets keep
+- **1.5.0** the modal dialog style
+- **1.4.0** the label variants
+- **1.3.0** the button variants
+- **1.2.0** the slider's and the switch's element roles
+- **1.1.0** every FromTheme, the change handlers, elements that follow the theme through a container

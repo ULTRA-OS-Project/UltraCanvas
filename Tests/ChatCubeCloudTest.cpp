@@ -10,8 +10,6 @@
 //     what somebody put beside them;
 //   - fetching without an account; a storage nobody here knows.
 // Opens no window.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "ChatCubeCloud.h"

@@ -3,12 +3,6 @@
 // resizing, hit testing, and compositing onto one output. No platform code
 // and no element code - the frame windows that carry the title bars are the
 // backend's (UltraCanvasEmbeddedWindowFrame), this keeps their geometry.
-// Version: 1.1.0 - a window that fits is wholly on the output when the manager places it and when the
-//   output changes under it (the desktop moved to a phone's screen left windows half past its edge, their
-//   title bar's buttons out of reach); a window re-maximized into a new work area keeps the rectangle it
-//   is restored to
-// Version: 1.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasEmbeddedWindowManager.h"

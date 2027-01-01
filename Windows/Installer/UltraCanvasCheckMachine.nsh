@@ -25,7 +25,6 @@
 ; Call CheckMachine first in .onInit, before setup looks at anything else.
 ; Defines, before the !include: UC_ARCH (x86_64 or arm64) and UC_SETUP_NAME,
 ; what is being installed.
-; Version: 0.1.0
 ; Author: UltraCanvas Framework / ULTRA OS
 
 !ifndef UC_CHECK_MACHINE_NSH

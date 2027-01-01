@@ -11,9 +11,6 @@
 //
 // The tone curve editor is the precedent for "drag control points on a
 // strip"; this is its colour-ramp sibling.
-// Version: 1.1.0 - a finger's drag on the editor moves its stops; it never scrolls the view around it
-// Version: 1.0.0
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 #pragma once
 

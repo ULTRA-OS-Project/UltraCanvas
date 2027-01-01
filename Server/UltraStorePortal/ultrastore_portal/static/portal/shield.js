@@ -15,9 +15,7 @@
    allocated per try. The work is done in slices, so the page stays alive.
 
    portal.js wires it to the forms (data-shield). Also loadable by node, for
-   the test that compares it with the server's answers.
-
-   Version: 0.1.0 */
+   the test that compares it with the server's answers. */
 var UltraShield = (function () {
   "use strict";
 

@@ -41,9 +41,6 @@
 // writer: a document saved with a password is saved as .docx / .xlsx
 // (UltraCanvasOfficeEncryption.h).
 //
-// Version: 1.1.0 - ODF 1.4's encryption: AES-GCM, Argon2id, the whole package in one entry
-// Version: 1.0.0 - IsEncryptedOdfPackage, DecryptOdfPackage, DecryptOdfPackageFile, CheckOdfPassword
-// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 #pragma once
 

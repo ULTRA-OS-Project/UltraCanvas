@@ -3,8 +3,6 @@
 // directory holds a DLL of a given name. That directory is what the loader
 // would have found for an import by that name had our own module not
 // already answered to it.
-// Version: 1.0.0
-// Last Modified: 2026-10-01
 // Author: UltraCanvas Framework
 #include "UltraCanvasCoderModuleRepair.h"
 

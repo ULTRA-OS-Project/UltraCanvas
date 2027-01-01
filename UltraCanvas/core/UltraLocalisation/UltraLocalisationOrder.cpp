@@ -7,10 +7,6 @@
 // between or after the plain ones - Swedish å ä ö after z, Polish ł after l -
 // are kOwnLetters. Self-contained as the module is: no locale of the C
 // library, so a list has the same order on every system.
-// Version: 1.1.0 - ContainsText and StartsWithText, where a letter without its accent finds the one with it; the capitals of every script in use (Georgian,
-//                  Cherokee, full-width Latin, ...)
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #include "UltraLocalisation/UltraLocalisation.h"
 

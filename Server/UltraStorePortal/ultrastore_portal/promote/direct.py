@@ -23,8 +23,6 @@ What a listing's own advertisement does not need, this one does:
 
 Everything else is a campaign's: the balance, the auction, the marks, the
 reports, the library (services.py, decide.py).
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

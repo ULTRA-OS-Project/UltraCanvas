@@ -1,16 +1,5 @@
 // include/UltraCanvasSmartHome.h
 // Smart Home Integration Module - Main Public API
-// Version: 1.7.0 - HasReading and the Has* flags: a reading not reported yet is not 0; radio links
-//                 (GetRadioLinks / RefreshRadioLinks): who hears whom in a mesh, and how well;
-//                 the presence hook (StartPresenceHook): a phone says who is home over HTTP
-// Version: 1.6.0 - device parameters (GetDeviceParameters / SetDeviceParameter), IsDeviceFailed /
-//                 ReplaceFailedDevice
-// Version: 1.5.0 - presence (SetPersonPresence / SetPersonLocation, location triggers), bindings,
-//                 GetDeviceControllers / RemoveDeviceController, SetThermostatFanMode
-// Version: 1.4.0 - PairingInput: a backend's question while it adds a device (a Z-Wave S2 PIN)
-// Version: 1.3.0 - HasProtocolFactory: whether this build carries a backend, before one is built
-// Version: 1.2.0 - several listeners per notification (SmartHomeListener, AddListener)
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 

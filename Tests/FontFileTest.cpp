@@ -6,8 +6,6 @@
 // own bundled Ubuntu faces, the specimen rasterizer at several sizes, that
 // a non-font fails as "no preview" rather than throwing, and that a font
 // is classified as a previewable Font everywhere the filer asks.
-// Version: 1.0.0
-// Last Modified: 2026-09-03
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFontFile.h"

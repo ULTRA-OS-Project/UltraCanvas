@@ -8,8 +8,6 @@
 // that only wants the tables. Applying them to pixels is
 // PixelFX::Colour::MapLut()'s job.
 //
-// Version: 1.0.0
-// Last Modified: 2026-08-25
 // Author: UltraCanvas Framework
 #pragma once
 

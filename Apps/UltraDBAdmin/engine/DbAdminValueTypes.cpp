@@ -1,9 +1,4 @@
 // Apps/UltraDBAdmin/engine/DbAdminValueTypes.cpp
-// Version: 0.5.0 - DuckDB; lists, structs, intervals and points take any text (integer[] took one whole number)
-// Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN)
-// Version: 0.3.0 - SQL Server: bit, uniqueidentifier, datetime2, binary types; GETDATE(), NEWID()
-// Version: 0.2.0 - MySQL / MariaDB: UTC_TIMESTAMP(), UUID()
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminValueTypes.h"
 

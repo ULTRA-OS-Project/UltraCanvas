@@ -1,7 +1,6 @@
 // Tests/UltraCleaner/test_safety.cpp
 // The guard is what stands between a rule table typo and someone's
 // documents, so it gets the most tests in the suite.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "test_support.h"

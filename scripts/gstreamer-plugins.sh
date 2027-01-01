@@ -12,7 +12,6 @@
 # looks for these beside itself when it starts GStreamer
 # (UltraCanvas/libspecific/Video/GStreamerStart.cpp).
 #
-# Version: 1.0.0 - out of package-linux.sh, for the SDK as well
 # Author: UltraCanvas Framework / ULTRA OS
 set -euo pipefail
 

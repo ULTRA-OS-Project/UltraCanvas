@@ -20,9 +20,6 @@
 //  - Text becomes TEXT entities per line, one text STYLE per font family.
 //  - DXF transparency predates most consumers; opacity is reported through
 //    the warning callback and colours stay at full strength.
-// Version: 1.1.0 - a non-zero fill's hatch keeps only the subpaths that bound it (odd parity)
-// Version: 1.0.0
-// Last Modified: 2026-08-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCADConverters.h"

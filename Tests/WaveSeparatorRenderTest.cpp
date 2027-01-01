@@ -3,8 +3,6 @@
 // on their sides of the curve, and the strip a negative margin lays over the
 // group before it, which the separator must leave as that group painted it -
 // a bar button's hover highlight reaches into that strip.
-// Version: 1.0.0
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWaveSeparator.h"

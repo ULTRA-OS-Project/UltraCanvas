@@ -6,11 +6,6 @@
 // pictogram). The engine supplies axes, grid, layout, legend, the solved
 // value-label plan, hover hit-testing with tooltips, and the entrance
 // animation; this file adds only the bar content contract.
-// Version: 1.3.0 - the shared page look (UltraCanvasDemoPageKit): the tabs in a
-//                  card that fills the area, captions that wrap, control strips
-//                  that wrap and checkboxes as wide as their text
-// Version: 1.2.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 //
 // Changelog:

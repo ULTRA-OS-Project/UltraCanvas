@@ -11,8 +11,6 @@
 //
 // Opens a real window (the text layout needs a render context), so it runs
 // under Xvfb (xvfb-run -a) and skips itself without a DISPLAY.
-// Version: 1.1.0 - minFontSize
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

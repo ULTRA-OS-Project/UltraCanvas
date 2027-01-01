@@ -7,8 +7,6 @@
 //
 // The rules are kept apart from the network, as the fetch rules are, so the
 // bridge's tests can run against a fake service with no network at all.
-// Version: 0.1.0
-// Last Modified: 2026-11-11
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

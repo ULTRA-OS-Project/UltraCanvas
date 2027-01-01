@@ -6,11 +6,6 @@
 // cancelling a running operation, the introspection and the server views,
 // and a batch of different documents inserted in one call; the document
 // calls run asynchronously.
-// Version: 0.3.0 - mongo_async_document_calls: find, count, aggregate, a write and a cancel off the caller's thread
-// Version: 0.2.2 - a filter, projection, sort, command or index keys that is an array refused
-// Version: 0.2.1 - a replacement that is an array refused; an update that is a pipeline
-// Version: 0.2.0 - mongo_insert_batch: UltraDb_DocInsertBatch ordered and not
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "test_mssql.h"

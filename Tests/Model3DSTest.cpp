@@ -15,9 +15,6 @@
 // sample, and a file made here that has both (the sample has neither).
 // Skipped where no such locale is installed.
 //
-// Version: 1.1.0 - extras are the same text under a comma-decimal locale
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 
 #include "Models/3DS/UltraCanvas3DSConverter.h"

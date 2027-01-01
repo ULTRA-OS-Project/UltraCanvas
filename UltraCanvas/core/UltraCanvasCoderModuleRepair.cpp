@@ -3,8 +3,6 @@
 // rewrite and the repair of one folder. The Windows backend
 // (OS/MSWindows/UltraCanvasWindowsCoderModuleRepair.cpp) answers which
 // names System32 holds; every other platform's answer is in here.
-// Version: 1.0.0
-// Last Modified: 2026-10-01
 // Author: UltraCanvas Framework
 #include "UltraCanvasCoderModuleRepair.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8

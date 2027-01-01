@@ -1,7 +1,6 @@
 // Tests/EmailCleaner/test_unsubscribe.cpp
 // Reading List-Unsubscribe / List-Unsubscribe-Post, and the judgement about
 // when taking the offer is a good idea.
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

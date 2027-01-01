@@ -9,8 +9,6 @@
 // UltraNet coupling: they pin each built-in template to its specification
 // rather than to another module's private parsing code.
 //
-// Version: 1.0.0
-// Last Modified: 2026-07-31
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasPacketLayout.h"

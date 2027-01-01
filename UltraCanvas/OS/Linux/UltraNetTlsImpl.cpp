@@ -13,10 +13,6 @@
 // and SIGPIPE needs no holding back: every UltraNet socket carries
 // SO_NOSIGPIPE (core/UltraNet/UltraNetSocket.cpp), and Darwin has no
 // sigtimedwait for SigPipeHeld.
-// Version: 0.5.0 - also iOS: the system's trust store through SecTrust
-// Last Modified: 2026-12-01
-// Version: 0.4.0 - Read answers -2 for a read that timed out; no SIGPIPE from a write
-// Version: 0.3.2 (Android platform trust roots)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "../../core/UltraNet/UltraNetTlsImpl.h"

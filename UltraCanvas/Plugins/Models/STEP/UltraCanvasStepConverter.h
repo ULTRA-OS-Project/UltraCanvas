@@ -43,8 +43,6 @@
 // faces with shared edges, which is what STEP has for a mesh and what every
 // CAD system will read back.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 #pragma once
 

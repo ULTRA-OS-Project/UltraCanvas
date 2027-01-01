@@ -1,9 +1,6 @@
 // Apps/DemoApp/UltraCanvasDatePickerExamples.cpp
 // Demonstrates the UltraCanvas date-selection widgets and the different
 // selection philosophies they support.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                  section, every label and hint sized to its text
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

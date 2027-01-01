@@ -1,11 +1,6 @@
 // UltraAI/runtime/src/LocalRuntimeHardware.cpp
 // This machine as the runtime sees it, and the pure decisions made from it:
 // which bundle, how a model fits, what to put on the engine's command line.
-// Version: 0.4.0 - sd-server's command line
-// Version: 0.3.0 - an integrated GPU's borrowed system memory; the NPUs
-// Version: 0.2.0 - whisper-server's command line
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraAI Module
 
 #include "LocalRuntimeInternal.h"

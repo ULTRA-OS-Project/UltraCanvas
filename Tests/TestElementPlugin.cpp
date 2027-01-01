@@ -2,8 +2,6 @@
 // A real element plugin DSO used by ElementPluginTest: registers one widget
 // through the host vtable, exactly as a shipped plugin would.
 //
-// Version: 1.0.0
-// Last Modified: 2026-08-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasElementPlugins.h"

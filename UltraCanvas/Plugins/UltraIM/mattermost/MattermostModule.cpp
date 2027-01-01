@@ -1,7 +1,5 @@
 // Plugins/UltraIM/mattermost/MattermostModule.cpp
 // The module's entry point: ultraim_mattermost.so registers the Mattermost provider.
-// Version: 0.1.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework
 #include "MattermostProvider.h"
 

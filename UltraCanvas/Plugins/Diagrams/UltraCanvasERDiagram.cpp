@@ -1,9 +1,5 @@
 // Plugins/Diagrams/UltraCanvasERDiagram.cpp
 // Entity-Relationship diagram component implementation
-// Version: 1.1.0 - selection, hover and viewport in the theme's accent where the style keeps the stock blue
-// Version: 1.0.1 - a crow's-foot self-reference drawn as a loop back into its entity
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 //
 // See the header for the design note on why relationships are nodes.

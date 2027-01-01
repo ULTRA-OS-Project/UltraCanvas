@@ -9,8 +9,6 @@
 // the fit survives JSON. Without a window the labels are measured by the
 // estimate, which is what these numbers test.
 //
-// Version: 1.1.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasNodeDiagram.h"

@@ -8,10 +8,6 @@
 // Headless: builds the element tree with HTMLElementBuilder and lays it out
 // with the CSSLayout engine; inline images are laid out and drawn on an
 // offscreen render context - no window or display needed.
-// Version: 1.2.0 - a linked image with target="_blank"
-// Version: 1.1.0 - a width:100% picture in a 600px mail table stays 600px
-// Version: 1.0.0
-// Last Modified: 2026-10-01
 // Author: UltraCanvas Framework
 
 #include "HTMLReader/HTMLElementBuilder.h"

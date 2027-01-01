@@ -27,10 +27,6 @@
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
-// Version: 1.2.0 - a second finger landing
-// Version: 1.1.0 - a list view row whose owner keeps the press (onCellPressed, claimsTouchDragInCell)
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

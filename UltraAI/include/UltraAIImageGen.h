@@ -1,8 +1,5 @@
 // UltraAI/include/UltraAIImageGen.h
 // Provider-agnostic image generation / editing interface.
-// Version: 0.2.0 - ImageJobEvent::step, totalSteps
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraAI Module
 #pragma once
 

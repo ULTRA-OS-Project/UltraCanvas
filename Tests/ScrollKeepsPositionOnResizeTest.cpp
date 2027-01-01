@@ -13,9 +13,6 @@
 // render context stands in for a window), scroll a tall view down, lay the
 // page out again at a new size, and check the position is unchanged.
 //
-// Version: 1.1.0 - a view scrolled to its end, with both scrollbars, keeps the end
-// Version: 1.0.0
-// Last Modified: 2026-10-11
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"

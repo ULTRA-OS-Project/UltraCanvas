@@ -7,8 +7,6 @@
 // UltraCanvasHostAppearance.h (HostAppearanceLinux); the X11 backend hands
 // in the XSETTINGS property it fetched, Wayland has none. The fonts are the
 // font detector's (UltraCanvasLinuxFonts.h). Not a public header.
-// Version: 1.0.0
-// Last Modified: 2026-11-06
 // Author: UltraCanvas Framework
 #pragma once
 

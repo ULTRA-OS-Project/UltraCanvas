@@ -8,8 +8,6 @@
 // contour geometry and its rendering are added on top. That also makes the
 // combined "heatmap cells + isolines" presentation a single render mode.
 //
-// Version: 1.0.0
-// Last Modified: 2026-07-29
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,7 +1,5 @@
 // Apps/ArtCreator/ArtCreatorPictureEffects.cpp
 // Bitmap > Picture Effects: see ArtCreatorPictureEffects.h.
-// Version: 1.0.0
-// Last Modified: 2026-11-29
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorPictureEffects.h"

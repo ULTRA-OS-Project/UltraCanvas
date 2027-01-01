@@ -19,32 +19,6 @@
 // is an unused "X" channel, so frames are forced to opaque alpha on delivery (the
 // premultiplied ARGB32 pixmap would otherwise treat them as fully transparent).
 //
-// Version: 0.3.2
-// Last Modified: 2026-08-22
-// V0.3.2: Silence audio-less sessions for real. VideoDecodeOptions::disableAudio
-//   now keeps the audio stream out of the topology instead of muting the
-//   renderer afterwards, and volume/mute requested before the topology resolved
-//   is replayed once the renderer exists (MF_TOPOSTATUS_READY / MESessionStarted)
-//   instead of being silently dropped. Both dropped mutes were audible: opening
-//   a folder of videos in the Filer plays a burst of each clip's sound while its
-//   poster frame is grabbed, and the media viewer's "5 s clip" video preview ran
-//   with sound. A session also reads its duration from the presentation
-//   descriptor at open time, so a poster grab asking for "10% in" no longer
-//   reads 0 and settles for the black first frame.
-// V0.3.1: Fix camera capture on webcams that don't expose RGB32 (i.e. most — they
-//   deliver NV12/YUY2/MJPG). The capture SourceReader is now created with
-//   MF_SOURCE_READER_ENABLE_ADVANCED_VIDEO_PROCESSING so MF inserts the color
-//   converter and the RGB32 request succeeds for any camera format/resolution
-//   (previously "RGB32 not supported by camera" → no frames). Preview/record now
-//   use the negotiated MF_MT_DEFAULT_STRIDE instead of assuming width*4.
-// V0.3.0: Fix persistent loss of all app audio on Windows. Volume/mute now use
-//   the per-stream renderer volume (MR_STREAM_VOLUME_SERVICE) instead of the
-//   persisted per-application policy volume (MR_POLICY_VOLUME_SERVICE), so a
-//   muted clip can no longer strand the whole process — including the miniaudio
-//   popup player, which shares the one process audio session — silent. The
-//   backend also resets a previously-persisted mute / zero level for this
-//   process's session at startup (ResetProcessAudioSession), recovering apps
-//   already stuck silent across restarts.
 // Author: UltraCanvas Framework
 
 #include "IVideoBackend.h"

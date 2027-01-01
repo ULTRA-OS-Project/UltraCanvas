@@ -1,29 +1,5 @@
 // core/CSSLayout/Element.cpp
 // Element base: measure-cache wrapper, default block layout, arrange dispatch.
-// Version: 1.13.0 - Measure answers from the element's last measurements under other
-//                  constraints too (measureCache), and every invalidation clears them
-// Version: 1.12.0 - widthSetByParent: an Exact width is the used width (table cells)
-// Version: 1.11.0 - min / max limits apply to the box its box-sizing names (border
-//                  box for widgets), as in the flex path and the docs
-// Version: 1.10.0 - merged with main's floats (1.8.0 there)
-// Version: 1.9.0 - a percentage height resolves against percentHeightBase too
-// Version: 1.8.0 - percentage min-height / max-height resolve against a block
-//                 parent's set height (percentHeightBase)
-// Version: 1.8.0 (main) - floats: a float: left / right child sits at that edge and
-//                 the blocks beside it are narrowed (flow-around, per block).
-// Version: 1.7.0 - dispatch display: table to MeasureTable / ArrangeTable.
-// Version: 1.6.0 - block layout honours in-flow children's margins: offset,
-//                 added to the stack and the auto height, horizontal margins
-//                 narrow the offered width. No collapsing.
-// Version: 1.5.2 - position:fixed children in ArrangeBlock go through
-//                 ArrangeFixedChild so their finalBounds stay parent-relative
-//                 (no double ancestor offset for a fixed element below the root).
-// Version: 1.5.1 - resolveOwnContentSize: when the parent fixes BOTH axes, the
-//                 constraint (the used size) overrides the element's explicit
-//                 size, so a stretched/grown container reports and lays out its
-//                 children against its used size. Single-axis Exact (block fill
-//                 hint) still lets an explicit size win.
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 
 #include "CSSLayout/CSSLayout.h"

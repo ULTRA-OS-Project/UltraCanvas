@@ -1,7 +1,6 @@
 // core/IODeviceManager/UltraCanvasIODevicePrinterIPPProtocol.cpp
 // IPP encoding, decoding and the mapping between IPP attributes and this
 // module's printer vocabulary. See the header for what is here and why.
-// Version: 0.3.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "IODeviceManager/UltraCanvasIODevicePrinterIPPProtocol.h"

@@ -17,8 +17,6 @@
 // ULTRACANVAS_SCREENSHOT_DIR=<dir> writes the window as PPM files: open,
 // closed, context panel, during a drag, rail, flyout. Skips without a
 // display (fails with ULTRACANVAS_TEST_DISPLAY_REQUIRED).
-// Version: 1.1.0 - a spinner's value in German: shown with a comma, typed with either key
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

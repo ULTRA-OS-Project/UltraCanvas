@@ -4,7 +4,6 @@
 // initialize/shutdown/version entrypoints. Full surface (VM tier,
 // compatibility routing) defined in Docs/Research/UltraWinDesignProposal.md.
 // UltraWin is Linux / ULTRA OS only.
-// Version: 0.1.0 (Stage 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

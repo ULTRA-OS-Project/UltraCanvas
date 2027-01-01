@@ -2,8 +2,6 @@
 // Matrix provider - C++ owners of vodozemac's Olm and Megolm objects (through
 // the ultraim_olm Rust shim, olm-c/). Built without the shim (no Rust
 // toolchain), OlmAvailable() is false and every object stays empty.
-// Version: 0.1.0
-// Last Modified: 2026-10-21
 // Author: UltraCanvas Framework
 #pragma once
 

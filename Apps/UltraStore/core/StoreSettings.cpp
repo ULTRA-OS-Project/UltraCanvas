@@ -1,9 +1,4 @@
 // Apps/UltraStore/core/StoreSettings.cpp
-// Version: 0.7.1 - no account.url
-// Version: 0.3.0 - the open order
-// Version: 0.6.0 - the affiliate links followed
-// Version: 0.2.0 - the code in force
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "StoreSettings.h"
 

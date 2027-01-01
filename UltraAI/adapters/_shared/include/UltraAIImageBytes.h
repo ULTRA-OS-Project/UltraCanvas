@@ -8,8 +8,6 @@
 // model, never the prompt or a file of this computer. Cameras' and editors'
 // own metadata is untouched; a program that decodes the picture and writes it
 // anew drops the note like any other.
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraAI Module
 #pragma once
 

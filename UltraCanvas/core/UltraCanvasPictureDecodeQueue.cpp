@@ -1,7 +1,5 @@
 // core/UltraCanvasPictureDecodeQueue.cpp
 // See UltraCanvasPictureDecodeQueue.h.
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #include "UltraCanvasPictureDecodeQueue.h"
 

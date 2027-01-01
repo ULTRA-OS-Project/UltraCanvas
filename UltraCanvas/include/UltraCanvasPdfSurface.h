@@ -15,7 +15,6 @@
 // no PDF library is involved and every platform gets the same output. Paths
 // are UTF-8 on every platform.
 //
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #pragma once
 

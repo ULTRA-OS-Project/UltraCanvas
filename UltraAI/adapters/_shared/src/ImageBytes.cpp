@@ -1,6 +1,4 @@
 // UltraAI/adapters/_shared/src/ImageBytes.cpp
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraAI Module
 
 #include "UltraAIImageBytes.h"

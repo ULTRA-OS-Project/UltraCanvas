@@ -1,8 +1,5 @@
 // Plugins/Charts/UltraCanvasTimelineChart.cpp
 // Chronological timeline: milestones and spans to scale on a real date axis
-// Version: 1.0.1 - InvalidateLayout() overrides the layout engine's and calls it; the cache alone is DropLayoutCache()
-// Version: 1.0.0
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasTimelineChart.h"

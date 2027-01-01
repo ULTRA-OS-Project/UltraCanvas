@@ -1,8 +1,5 @@
 // Apps/FontFinder/ui/FontFinderWindow.cpp
 // See FontFinderWindow.h.
-// Version: 0.2.1 - the room beside the scrollbar is ScrollbarStyle::Gutter()
-// Version: 0.2.0 - Display > Theme under the filters: System, Light or Dark for FontFinder alone
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "FontFinderWindow.h"
 

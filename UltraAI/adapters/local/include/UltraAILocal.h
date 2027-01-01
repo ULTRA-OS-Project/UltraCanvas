@@ -45,12 +45,6 @@
 //
 // Registered as provider id "local" with runsLocally = true; first in
 // UltraAI's local-first routing (UltraAIRouting.h).
-// Version: 0.4.0 - pictures on sd-server
-// Version: 0.3.1 - whisper-server on every platform (comment)
-// Version: 0.3.0 - speech to text on whisper-server
-// Version: 0.2.0 - providerOptions["topic"]
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraAI Module
 #pragma once
 

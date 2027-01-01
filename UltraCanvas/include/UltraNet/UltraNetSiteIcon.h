@@ -12,7 +12,6 @@
 // The fetch is a few requests one after the other: call it on a worker
 // thread. What does the requests is handed in, so a test drives it without a
 // network.
-// Version: 0.1.0 - out of UltraMail's sender icon cache, for every program
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

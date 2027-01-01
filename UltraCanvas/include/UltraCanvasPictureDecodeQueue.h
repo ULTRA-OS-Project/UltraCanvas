@@ -15,8 +15,6 @@
 // scroll never leaves a queue of pictures behind it that nobody sees.
 //
 // Used by UltraCanvasAlbum (AlbumConfig::decodeInBackground).
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASPICTUREDECODEQUEUE_H

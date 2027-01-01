@@ -15,10 +15,6 @@
 //   elsewhere      modified                      (std::filesystem)
 // The dates are carried to the nanosecond where the file system keeps them.
 //
-// Version: 1.1.0 - FileTimes, GetFileTimes, SetFileTimes: dates read and set
-//                  on their own, for a date that comes from elsewhere (a server)
-// Version: 1.0.0 - CopyFileTimes, CanCopyCreationTime
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #pragma once
 

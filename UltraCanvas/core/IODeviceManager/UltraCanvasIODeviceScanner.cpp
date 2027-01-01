@@ -1,7 +1,6 @@
 // core/IODeviceManager/UltraCanvasIODeviceScanner.cpp
 // ScannerDevice: configuration resolution, the single- and multi-page scan
 // loops and cancellation. Platform-neutral.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "../../include/IODeviceManager/UltraCanvasIODeviceScanner.h"

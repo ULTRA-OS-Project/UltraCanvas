@@ -6,9 +6,6 @@
 // it; the window previews what Compose() returns and applies it as one undo
 // step. No user interface in here, so the stack is tested on its own
 // (Tests/UltraPaintAdjustStackTest.cpp).
-// Version: 1.1.0 - Tint: the picture in the hue of a chosen colour, its lightness kept
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 

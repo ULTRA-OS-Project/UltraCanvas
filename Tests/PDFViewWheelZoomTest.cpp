@@ -25,10 +25,6 @@
 //    panel's text and the note view stay dark the same way.
 //
 // Runs headless: nothing is drawn, so the zoom read back is the pending one.
-// Version: 1.2.0 - OnWheelTravel, and a touch surface's third
-// Version: 1.1.0 - the measured travel (UCEvent::wheelNotches); the info bar's look and zoom label
-// Version: 1.0.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSmoothScroll.h"

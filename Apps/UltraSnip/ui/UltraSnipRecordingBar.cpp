@@ -1,11 +1,5 @@
 // Apps/UltraSnip/ui/UltraSnipRecordingBar.cpp
 // See the header.
-// Version: 0.2.2 - placed in the units a window is placed in: the area and the screen over the
-//                  capture's scale, the bar's size in those units (points on macOS, where the
-//                  bar was placed at twice the distance on a Retina display)
-// Version: 0.2.1 - the bar is as wide as its content at its widest in the language shown
-// Version: 0.2.0 - the texts go through Tr (UltraLocalisation)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraSnipRecordingBar.h"

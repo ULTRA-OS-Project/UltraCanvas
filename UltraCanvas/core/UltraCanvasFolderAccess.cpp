@@ -3,10 +3,6 @@
 // and nothing to download. iOS has its own (OS/iOS/UltraCanvasiOSFolderAccess.mm),
 // where a picked folder needs a security-scoped bookmark and an iCloud file
 // may not be on the device. ReadCloudPlaceholder is here for every platform.
-// Version: 1.2.0 - CloudPlaceholderPath; DownloadNow with nothing to do
-// Version: 1.1.0 - ReadCloudPlaceholder; NeedsDownload and Download with nothing to do
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFolderAccess.h"

@@ -1,10 +1,5 @@
 // UltraCanvasVectorConverter.h  
 // Vector Graphics Format Converter Interface for UltraCanvas
-// Version: 1.3.0 - ImportPages / ExportPages: a format with pages reads and writes every one
-// Version: 1.2.0 - ConversionOptions::MaxBlockReferenceElements
-// Version: 1.1.0 - VectorFormat::ODG
-// Version: 1.0.0
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 #pragma once
 

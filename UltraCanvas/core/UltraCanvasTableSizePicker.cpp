@@ -1,8 +1,6 @@
 // core/UltraCanvasTableSizePicker.cpp
 // The grid a new table's size is picked on: hover to light rows × columns,
 // click to pick; shown as a popup under a button.
-// Version: 1.0.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTableSizePicker.h"

@@ -13,7 +13,6 @@
 // and false as 1 and 0, NULL as nothing else is; a date or a time as each
 // server writes it. Both tables are read whole through cursors; the second's
 // rows are held while the first streams past them.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -5,8 +5,6 @@
 // AudioSpecificConfig for AAC, the magic cookie for ALAC), so an AAC decoder
 // library can be fed raw access units without pulling in a media framework.
 // Container parsing only: nothing here decodes audio.
-// Version: 0.1.0
-// Last Modified: 2026-09-06
 // Author: UltraCanvas Framework
 #pragma once
 

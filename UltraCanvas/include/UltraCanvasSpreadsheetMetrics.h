@@ -1,8 +1,6 @@
 // include/UltraCanvasSpreadsheetMetrics.h
 // Column/row sizing helpers shared by the spreadsheet model, the file importers
 // and the exporters: document length conversion and content width estimation.
-// Version: 1.0.0
-// Last Modified: 2026-09-04
 // Author: UltraCanvas Framework
 #pragma once
 

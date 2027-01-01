@@ -2,7 +2,6 @@
 // SHA-256 for UltraNet's own use, with no TLS library behind it - the backend
 // differs per platform (UltraNet/README.md), and these callers need the same
 // digest on all of them. Internal; not part of the public surface.
-// Version: 1.0.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

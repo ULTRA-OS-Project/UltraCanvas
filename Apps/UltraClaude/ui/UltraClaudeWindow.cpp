@@ -1,11 +1,5 @@
 // Apps/UltraClaude/ui/UltraClaudeWindow.cpp
 // See UltraClaudeWindow.h.
-// Version: 0.3.0 - a dark look: the design's colours are functions (PageBackground(), TextColor() ...) -
-//                  the design's under a light look, the theme's role under a dark one - and every
-//                  element coloured here is coloured again when the look changes
-// Version: 0.2.0 - a Theme button in the toolbar: System, Light or Dark for UltraClaude alone
-// Version: 0.1.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraClaudeWindow.h"

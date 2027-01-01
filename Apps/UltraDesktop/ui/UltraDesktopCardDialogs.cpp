@@ -1,6 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopCardDialogs.cpp
 // The Sticker board's category picker and card dialog. See the header.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopCardDialogs.h"

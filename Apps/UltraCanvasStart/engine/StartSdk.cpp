@@ -1,11 +1,4 @@
 // Apps/UltraCanvasStart/engine/StartSdk.cpp
-// Version: 0.6.0 - SdkFitsSystem, SdkSystemWarning
-// Version: 0.5.0 - CheckSdkUpdate falls back to LATEST-<OS>-<arch>, the newest
-//                  version with this machine's archive; SdkVersionToOffer
-// Version: 0.4.0 - CheckSdkUpdate (pub/LATEST), SdkPrefixVersion, StartAppDownloadUrl
-// Version: 0.3.0 - DownloadSdk from start.ultraos.eu/pub, checked against SHA256SUMS
-// Version: 0.2.0 - SdkDownloadPage is the UltraOS download page; no download here
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "StartSdk.h"
 

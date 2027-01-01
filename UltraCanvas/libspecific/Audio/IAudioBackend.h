@@ -1,7 +1,5 @@
 // libspecific/Audio/IAudioBackend.h
 // Abstract audio backend interface (one impl per platform / audio library)
-// Version: 0.1.0
-// Last Modified: 2026-06-12
 // Author: UltraCanvas Framework
 #pragma once
 

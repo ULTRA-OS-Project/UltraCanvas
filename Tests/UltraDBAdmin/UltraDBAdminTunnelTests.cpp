@@ -18,7 +18,6 @@
 // ULTRADB_TEST_TUNNEL_MYSQL_USER / _MYSQL_PASSWORD / _MYSQL_DB. Without them
 // the suite skips; ULTRADB_TEST_TUNNEL_REQUIRED, as in CI, makes that a
 // failure.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminConnections.h"
 

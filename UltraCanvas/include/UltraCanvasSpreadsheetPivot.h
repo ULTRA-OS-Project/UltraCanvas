@@ -37,10 +37,6 @@
 //     pivot.target = CellAddress(0, 0);
 //     RefreshSpreadsheetPivot(pivot, report, [&](const std::string&) { return &data; });
 //
-// Version: 1.1.0 - PivotOutputCell::error: an error in the source is the result
-// Version: 1.0.0 - SpreadsheetPivotTable: row, column, filter and value fields, summaries, show-as, totals,
-//                  sort, item filters, date and number grouping; computed into cells, drilled into
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 

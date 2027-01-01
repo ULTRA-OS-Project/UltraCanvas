@@ -22,10 +22,6 @@
 // first start, both choices across a restart, and the files earlier releases
 // left behind - every one of which says "simple" under the old key, chosen or
 // not, and must take the new default rather than keep the old one forever.
-// Version: 1.5.0 - the tab style is one of the framework's designs; the old words are read as those
-// Version: 1.4.0 - the probe name a backend asks the host with
-// Version: 1.3.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFilerWidget.h"

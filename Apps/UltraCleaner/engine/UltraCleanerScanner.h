@@ -7,7 +7,6 @@
 // Every candidate is checked by the PathGuard before it enters the report,
 // so the report itself is already a safe work list; the remover checks again
 // anyway, because the two run at different times.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

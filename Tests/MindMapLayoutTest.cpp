@@ -6,8 +6,6 @@
 // matters most is L9: sibling subtrees must never overlap, at any depth, with
 // variable node sizes.
 //
-// Version: 1.1.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasMindMapLayout.h"

@@ -1,0 +1,12 @@
+# VirtualFS/providers/VirtualFSLibArchiveProvider.cpp
+
+- **1.9.3** (2026-12-12) an entry whose data cannot be passed over (archive_read_data_skip fails) ends the walk everywhere, as one whose data does not read already did: the listing keeps what it has and GetLastError says it ends early, ReadFile / ExtractFile / ExtractAll and the rewrite of an archive answer ReadError
+- **1.9.2** Test answers ArchiveCorrupt for an entry whose data does not read (it answered Ok), and ExtractAll ReadError; both stop there instead of asking libarchive for the next entry, which crashed in its CAB reader (found by ArchiveReaderFuzzer in CI)
+- **1.9.1** a failure libarchive has no message for, and a date the calendar cannot hold, no longer dereference null; ExtractAll / ExtractFile no longer leak libarchive's owner-name caches when an extraction fails; ExtractAll skips a hard link that could not be made instead of ending the extraction on it
+- **1.9.0** ReadFile reads an entry in pieces up to the in-memory limit (TooLarge past it), not into the size its header claims - which was -1 for a format that records none - in one call
+- **1.8.0** ExtractAll asks VirtualFSExtractOptions::onExistingFile about each regular file that exists already: write over it, skip the entry, or write it under another name
+- **1.7.0** an extracted file keeps its dates: ExtractFile writes through libarchive's disk writer (it wrote the bytes only, dated now), ExtractAll follows preserveTimestamps, and a ZIP's or 7z's creation date is restored (CreationDateFromFormat) and, when packing, stored
+- **1.6.0** VirtualFSOpenOptions::compressionMethod sets the method of a ZIP / 7-Zip (NotSupported when libarchive cannot write it, or when it contradicts a TAR's extension); followSymlinks makes reads, listings and lookups follow links inside the archive (ResolveLinks)
+- **1.5.0** creating an archive follows VirtualFSOpenOptions::compressionLevel, which was ignored: ZIP / 7-Zip get it as their 0-9 level (Store: stored), a stream compressor on its own scale; Normal keeps every library's default
+- **1.4.0** creating an archive follows VirtualFSOpenOptions::archiveWrite (ApplyArchiveWriteOptions, WriteDiskEntry): compressor level, threads and zstd long mode, the TAR header format, each file's own time / permissions / owner, symbolic links stored as links, exclusions; files are streamed instead of read whole
+- **1.3.1**

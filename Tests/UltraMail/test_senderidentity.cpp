@@ -4,13 +4,6 @@
 // a brand and that a brand name worn by a foreign domain is not a match), the
 // address-book index, the classification that turns all of it into a badge,
 // and the icon cache with a fake fetcher.
-// Version: 0.3.1 - finding a page's icons is tested with UltraNet (test_site_icon.cpp)
-// Version: 0.3.0 - the icon loader (Request, the ready handler, a cache that
-//                  goes away mid-download), website icons (SiteIconKey,
-//                  the page fetcher, the favicon fallback)
-// Version: 0.2.0 - the phishing-target registry: consistency, categories,
-//                  keyword-only names, mailbox addresses in display names
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

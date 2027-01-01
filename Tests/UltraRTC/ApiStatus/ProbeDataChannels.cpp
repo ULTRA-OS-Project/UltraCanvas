@@ -1,8 +1,6 @@
 // Tests/UltraRTC/ApiStatus/ProbeDataChannels.cpp
 // UltraRtcApiStatus: data channels - opening and closing them, text and
 // binary messages, and what a channel says about itself.
-// Version: 0.1.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraRtcApiStatus.h"

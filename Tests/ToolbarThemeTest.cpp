@@ -11,8 +11,6 @@
 //
 // No window: OnThemeChanged is what the application's change handler calls on
 // every element of its windows.
-// Version: 1.0.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasToolbar.h"

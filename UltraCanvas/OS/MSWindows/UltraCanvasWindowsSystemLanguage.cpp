@@ -3,8 +3,6 @@
 // (Settings > Language, in their order), then the user default locale, as
 // "de-AT" tags. The POSIX variables are normally unset on Windows, so
 // without this every first run took whatever enumerated first.
-// Version: 1.0.0
-// Last Modified: 2026-11-02
 // Author: UltraCanvas Framework
 #include "UltraCanvasSystemLanguage.h"
 

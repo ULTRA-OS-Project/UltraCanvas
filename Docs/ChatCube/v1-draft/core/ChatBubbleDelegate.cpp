@@ -1,7 +1,5 @@
 // ChatCube/core/ChatBubbleDelegate.cpp
 // Implementation of the chat message bubble item delegate
-// Version: 1.0.0
-// Last Modified: 2026-04-13
 // Author: UltraCanvas Framework
 
 #include "ChatBubbleDelegate.h"

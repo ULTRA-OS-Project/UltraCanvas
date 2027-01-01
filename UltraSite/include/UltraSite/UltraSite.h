@@ -21,21 +21,6 @@
 // Headless: links the core library (JSON, HTMLReader, UltraCrypt) and zlib,
 // opens no window.
 //
-// Version: 0.5.2 - SiteConfig::navbarMenu, NavItem::button
-// Version: 0.5.1 - Route::modified: the sitemap's lastmod of a post changed after its date
-// Version: 0.5.0 - SiteConfig::navigation: the swap navigation (resources/swap.js); AddScript's swapReady;
-//                  the library's modules start again on the us:page event
-// Version: 0.4.0 - BuildOptions::precompress (.gz, and .br with Brotli), GzipBytes, BrotliBytes; the preview
-//                  server (UltraSiteServer.h); Picture (responsive variants); versioned docs
-// Version: 0.3.0 - a site under a path (its url's): Url(), BasePath(); every address the builder writes
-//                  carries the path, the link check reads it back; files already in the folder count
-//                  when nothing is swept (BuildOptions::removeStale off)
-// Version: 0.2.0 - Phase B: the doc layout (sidebar, table of contents, breadcrumbs, previous/next),
-//                  AddDocs (a Markdown folder, translations), search, the toc / tabs / copy / search
-//                  modules, the language switcher, Labels
-// Version: 0.1.0 - Phase A: routes, page and post layouts, tokens, hashed assets,
-//                  the core script, behaviour modules, link check, budgets
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -29,11 +29,6 @@
 // loaded once is not asked for again while ChatCube runs. The map shows the
 // "(c) OpenStreetMap contributors" attribution, and so does the card.
 //
-// Version: 0.2.0 - the map is the framework's UltraCanvasMapView; My position
-//                  (UltraCanvasGeolocation); no map picture: the chat shows a
-//                  location as a map card (ParseLocationText)
-// Version: 0.1.0
-// Last Modified: 2026-11-23
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

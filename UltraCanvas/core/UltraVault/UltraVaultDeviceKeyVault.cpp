@@ -8,15 +8,6 @@
 // is read in the ANSI code page, so a profile folder the code page cannot
 // spell (a Thai or Cyrillic user name under code page 1252) could not find,
 // write or protect its device key, and the vault did not open.
-// Version: 0.5.0 - Holds: what a vault's file holds is remembered (yes or no)
-//   until the file changes, instead of deriving its key for every question
-// Version: 0.4.1 - a device.key.next is closed before it is renamed (Windows
-//   renames no open file, so the key stayed behind as .next)
-// Version: 0.4.0 - ChangePassphrase, NeedsPassphrase, ForgetDeviceKey: a Primary Password
-// Version: 0.3.0 - several vaults in one process, from any thread: one lock,
-//                  the store's owner remembered, a vault re-opens its own file
-//                  before every access
-// Version: 0.2.0 - GetLastUnlockStatus / DescribeUnlockStatus; UTF-8 paths
 // Previous: 0.1.0 - moved here from UltraMail's CredentialVault 0.6.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraVault/UltraVaultDeviceKeyVault.h"

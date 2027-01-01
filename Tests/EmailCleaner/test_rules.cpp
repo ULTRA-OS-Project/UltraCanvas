@@ -1,6 +1,5 @@
 // Tests/EmailCleaner/test_rules.cpp
 // The keyword rule set: the built-in table, the text format and boundaries.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

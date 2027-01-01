@@ -8,11 +8,6 @@
 // And that only a question about audio asks the system's decoder: on Linux
 // that starts GStreamer, which takes seconds the first time on a computer.
 // Exits non-zero on any failure.
-// Version: 1.3.0 - GetKnownMediaCodecs and GetAllButAudio do not either
-// Version: 1.2.0 - a question about a picture does not start GStreamer
-// Version: 1.1.0 - a video converter merged onto a decode-only entry
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMediaCodecRegistry.h"

@@ -13,8 +13,6 @@
 // goes through the same interpreter: the pictures as ASCII85 image
 // dictionaries, the crops as clip paths.
 // Exit code is the number of failed checks.
-// Version: 1.1.0 - pictures and crops
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/Plugins/Vector/UltraCanvasEPSConverter.h"

@@ -1,5 +1,4 @@
 // Apps/UltraSocial/engine/UltraSocialTypes.cpp
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialTypes.h"
 

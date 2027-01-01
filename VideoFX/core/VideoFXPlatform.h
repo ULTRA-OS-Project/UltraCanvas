@@ -1,8 +1,6 @@
 // VideoFX/core/VideoFXPlatform.h
 // Internal: the few things VideoFX asks of the operating system. One
 // implementation per platform under VideoFX/OS/<Platform>/.
-// Version: 0.11.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 #pragma once
 

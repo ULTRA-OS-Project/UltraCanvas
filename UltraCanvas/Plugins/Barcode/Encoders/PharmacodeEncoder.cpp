@@ -8,8 +8,6 @@
 // adjacent bars. Conventional ratios: narrow bar = 1 unit, wide bar = 3
 // units, inter-bar space = 1 unit. No human-readable text in the standard.
 //
-// Version: 1.0.0
-// Last Modified: 2026-05-19
 // Author: UltraCanvas Framework
 
 #include "../EncoderUtils.h"

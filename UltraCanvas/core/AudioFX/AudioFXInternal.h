@@ -3,10 +3,6 @@
 // samples silenced, and running out of memory turned into a result; and the
 // second-order filter that more than one part uses. Private to the AudioFX
 // module.
-// Version: 1.2.0 - RunGuarded, for what only measures; FilterCoefficients, FilterRow
-// Version: 1.1.0 - CheckRanges, for what is checked in a loop
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -6,8 +6,6 @@
 // has no window to reach back to. Anything a widget needs at paint time has to
 // come from the context it was handed, and a widget that cannot get it must
 // draw less rather than crash.
-// Version: 1.0.0
-// Last Modified: 2026-09-09
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLabel.h"

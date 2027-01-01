@@ -30,12 +30,6 @@ For a placement, each time:
 
 The shop's own results and their order are made first, elsewhere
 (store/queries.py), and are not touched: money moves no listing in them.
-
-Version: 0.8.0 - a product's advertisement only once confirmed
-Version: 0.7.0 - direct ads; the games shop's genres; open_place
-Version: 0.6.0 - a campaign's own search words and exclusions, the
-                 relevance floor, an offer per place, the policy
-Version: 0.5.0
 """
 
 from __future__ import annotations

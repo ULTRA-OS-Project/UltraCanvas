@@ -20,8 +20,6 @@
 // once after VIPS_INIT (UCImageRaster::InitializeImageSubsysterm), so
 // write_to_file / write_to_buffer - and so PixelFX, UCImageRaster, the export
 // encoder and FileLoader's list - take .gif on every build.
-// Version: 1.0.0
-// Last Modified: 2026-10-15
 // Author: UltraCanvas Framework
 #pragma once
 

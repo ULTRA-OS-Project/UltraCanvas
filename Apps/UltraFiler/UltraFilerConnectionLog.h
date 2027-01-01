@@ -34,11 +34,6 @@
 // for the session at hand, not an audit trail, and it never holds a password
 // - UltraNet writes PASS as "PASS ********" before a line gets here, and
 // UltraCloud logs no header, no body and no query value that carries a token.
-// Version: 1.4.0 - the message log and the error report in the user's language
-// Version: 1.3.0 - StatusStepText: libcurl's own notes in plain words on the
-//                  status line
-// Version: 1.2.0 - ShortHttpRequestText for the status line
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 

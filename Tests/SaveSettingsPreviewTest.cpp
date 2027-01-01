@@ -17,9 +17,6 @@
 //
 // Opens real windows, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY. ULTRACANVAS_SCREENSHOT_DIR keeps pictures of the dialog.
-// Version: 1.1.0 - the settings asked for after the platform's save dialog
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

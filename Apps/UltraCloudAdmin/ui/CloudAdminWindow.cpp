@@ -1,7 +1,6 @@
 // Apps/UltraCloudAdmin/ui/CloudAdminWindow.cpp
 // The frame, the sign-in and which page is shown.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "CloudAdminWindow.h"
 

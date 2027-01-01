@@ -1,7 +1,5 @@
 // VideoFX/OS/MacOS/VideoFXCacheDir.cpp
 // The per-user cache folder (macOS): ~/Library/Caches.
-// Version: 0.11.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 
 #include "VideoFXPlatform.h"

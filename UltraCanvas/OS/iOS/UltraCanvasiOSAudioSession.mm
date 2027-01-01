@@ -1,7 +1,5 @@
 // OS/iOS/UltraCanvasiOSAudioSession.mm
 // The app's audio session on iOS: see UltraCanvasiOSAudioSession.h.
-// Version: 1.0.0
-// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasiOSAudioSession.h"

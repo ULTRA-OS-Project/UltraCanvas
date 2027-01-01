@@ -1,7 +1,5 @@
 // core/UltraCanvasSystemLanguage.cpp
 // See UltraCanvasSystemLanguage.h.
-// Version: 1.0.0
-// Last Modified: 2026-11-02
 // Author: UltraCanvas Framework
 #include "UltraCanvasSystemLanguage.h"
 

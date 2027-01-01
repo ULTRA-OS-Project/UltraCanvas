@@ -8,8 +8,6 @@
 //
 // Internal to the Windows NetworkMonitor sources; not a public header.
 //
-// Version: 0.8.0
-// Last Modified: 2026-09-29
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

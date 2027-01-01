@@ -4,12 +4,6 @@
 // named on the command line. When UltraVideo is already running, the files go
 // to it instead - a project opens there, media is imported into its project -
 // and this start quits (UltraCanvasSingleInstance.h).
-// Version: 0.4.0 - installs UltraCanvas as the engine's text renderer (VideoFX_UseUltraCanvasText)
-// Version: 0.3.0 - one copy per user: a second start's files open in the
-//                  running copy
-// Version: 0.2.0 - registers the engine's files with the codec registry (RegisterEngineFormats)
-// Version: 0.1.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 #include "UltraVideoFormats.h"
 #include "UltraVideoWindow.h"

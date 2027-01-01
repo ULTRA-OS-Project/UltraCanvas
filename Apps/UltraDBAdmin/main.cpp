@@ -13,13 +13,6 @@
 // page: it reaches its databases through the relay the page came from
 // (web/DbAdminRelayWeb.h) and asks for the user's token first; no file, no
 // server and no password of its own.
-// Version: 0.4.1 - the scrollbars the person chose (TakeHostShape)
-// Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN): the usage and an unknown option,
-//                  the catalogues read for them before the application starts
-// Version: 0.3.0 - the theme under the Own policy with AppTheme as the provider: the host's fonts
-// Version: 0.3.0 - relay connections (UltraDatabaseRelayUltraNet.h); the browser build
-// Version: 0.2.0 - SSH tunnels through UltraNet (UltraDatabaseSshTunnel.h)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ui/DbAdminTheme.h"
 #include "ui/DbAdminWindow.h"

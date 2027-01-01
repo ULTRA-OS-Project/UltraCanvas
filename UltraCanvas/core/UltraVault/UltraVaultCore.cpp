@@ -13,7 +13,6 @@
 //   u32-length-prefixed byte strings, readerCount u32 + readers,
 //   requiresUserPresence u8.
 //
-// Version: 0.1.2 - a failed write removes its .tmp through PathFromUtf8 (UTF-8 paths on Windows)
 // Previous: 0.1.1 - the vault file is replaced with std::filesystem::rename (works on Windows)
 // Author: UltraCanvas Framework / ULTRA OS
 
