@@ -4,6 +4,7 @@
     "Computer"
   ],
   "@inherited": [
+    "3D",
     "Access",
     "Add a drive",
     "All files",

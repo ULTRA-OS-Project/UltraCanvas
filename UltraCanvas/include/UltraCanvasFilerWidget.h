@@ -104,6 +104,7 @@
 // thin blue bar sliding along the foot of the file area - its entries, or an
 // empty area, stay as they are - and the words go to the host's status line
 // (GetListingPendingStatus, onListingPendingChanged).
+// Version: 1.78.0 - SetHostView: a display type the host draws; OpenContextMenuAt
 // Version: 1.77.0 - the scrollbars are the theme's (FilerStyle::scrollbarStyle for the three scrollbar colours):
 //                  as wide as the person chose, stronger under the pointer, a click on the track turns a page
 // Version: 1.76.0 - SetPreviewDownloadLimit, FetchForPreview: a thumbnail or text page of a file
@@ -390,7 +391,7 @@ namespace UltraCanvas {
         BarSize,             // one bar per entry, length proportional to its size
         TreeMap,             // squarified treemap weighted by entry size
         GourceTree,          // force-directed tree (Gource style) — to be implemented
-        View3D               // 3D view — to be implemented
+        View3D               // 3D view — the host's (SetHostView); a notice without one
     };
 
     // ===== SORTABLE FIELDS =====
@@ -1161,6 +1162,22 @@ namespace UltraCanvas {
         // ===== VIEW =====
         void SetViewType(FilerViewType type);
         FilerViewType GetViewType() const { return viewType; }
+
+        // A display type the host draws: while `type` is chosen, `view` fills
+        // the file area in place of the widget's own drawing (above the info
+        // bar, which stays). It is a child of the widget and painted with it,
+        // so it reads what to show as it paints - GetPath(), GetEntries(),
+        // GetSelectionIndices() - and every change of those repaints it. It
+        // gets the mouse where it lies, and the keys the widget is handed
+        // before the widget does: a key its OnEvent answers false for (Delete,
+        // Ctrl+C) acts on the selection as in every other type. Null takes
+        // the type back.
+        void SetHostView(FilerViewType type, std::shared_ptr<UltraCanvasUIElement> view);
+        std::shared_ptr<UltraCanvasUIElement> GetHostView(FilerViewType type) const;
+        // The widget's context menu, for the entries selected now (none: the
+        // folder's own) - what a right-click in a host view opens.
+        // `localPoint` is in the widget's own coordinates.
+        void OpenContextMenuAt(const Point2Di& localPoint) { OpenContextMenu(localPoint); }
 
         void SetSort(FilerSortField field, bool ascending);
         void SetSortField(FilerSortField field) { SetSort(field, sortAscending); }
@@ -2371,6 +2388,10 @@ namespace UltraCanvas {
         std::string currentPath;
         std::vector<FilerEntry> entries;          // scanned + sorted
         FilerViewType viewType = FilerViewType::Details;
+        std::map<FilerViewType, std::shared_ptr<UltraCanvasUIElement>> hostViews;   // SetHostView; children
+        std::shared_ptr<UltraCanvasUIElement> ActiveHostView() const { return GetHostView(viewType); }
+        void ShowHostViewOfType();      // the one of the type chosen, the others hidden
+        void RenderHostView(IRenderContext* ctx, const Rect2Df& dirtyRect);
         FilerSortField sortField = FilerSortField::Name;
         bool sortAscending = true;
         // Leave a file-list display in the order it was given (see

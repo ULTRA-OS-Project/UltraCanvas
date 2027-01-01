@@ -66,6 +66,7 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.76.0 - an extension's own display type: OnFilerCreated, OnViewChosen, 3D in the View list
 // Version: 1.75.0 - the preview pane shows a file iCloud has not put on the device once the viewer
 //                  has downloaded it, rather than the folder's first picture in its place; a film,
 //                  a book or a larger file is left to be opened (iOS)
@@ -5435,6 +5436,9 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
     // are black line icons: drawn as masks in the dropdown's text colour, so
     // they are the theme's ink on a dark dropdown too.
     viewDropdown->SetIconsAsMask(true);
+    DropdownStyle viewListStyle = viewDropdown->GetStyle();
+    viewListStyle.maxVisibleItems = 9;      // with an extension's 3D, nothing to scroll for
+    viewDropdown->SetStyle(viewListStyle);
     viewDropdown->AddItem(Tr("Details"), "Details", IconPath("view-details.svg"));
     viewDropdown->AddItem(Tr("List"), "List", IconPath("view-list.svg"));
     viewDropdown->AddItem(Tr("Small icons"), "Small icons", IconPath("view-icons-small.svg"));
@@ -5453,8 +5457,8 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
             FilerViewType::Details, FilerViewType::List,
             FilerViewType::ThumbnailsSmall, FilerViewType::ThumbnailsMedium,
             FilerViewType::ThumbnailsBig, FilerViewType::ThumbnailsMaximized,
-            FilerViewType::BarSize, FilerViewType::TreeMap};
-        if (index >= 0 && index < 8) shown->SetViewType(types[index]);
+            FilerViewType::BarSize, FilerViewType::TreeMap, FilerViewType::View3D};
+        if (index >= 0 && index < 9) shown->SetViewType(types[index]);
     };
     viewDropdown->SetTooltip(Tr("View"));   // its caption is an icon in a narrow window, then gone
     viewDropdown->layoutItem.SetFlexGrow(0).SetFlexShrink(1);
@@ -8266,6 +8270,8 @@ UltraFilerWindow::CreateFolderDisplayState(const std::string& suffix) {
     state->page->AddChild(state->connectionLogBadge);
 
     WireFilerCallbacks(state.get());
+    for (const auto& extension : UltraCanvasAppExtensions<UltraFilerExtension>::All())
+        extension->OnFilerCreated(*this, *state->filer);
     return state;
 }
 
@@ -8442,7 +8448,10 @@ void UltraFilerWindow::WireFilerCallbacks(FilerTabState* tab) {
         RememberFolderView(tab);
         if (IsActiveTab(tab)) SyncCommandBarToVisibleDisplay();
     };
-    tab->filer->onViewTypeChanged = [this, tab](FilerViewType) {
+    tab->filer->onViewTypeChanged = [this, tab](FilerViewType type) {
+        if (!applyingFolderView)
+            for (const auto& extension : UltraCanvasAppExtensions<UltraFilerExtension>::All())
+                extension->OnViewChosen(*this, *tab->filer, type);
         RememberFolderView(tab);
         if (IsActiveTab(tab)) SyncCommandBarToVisibleDisplay();
     };
@@ -8609,6 +8618,14 @@ void UltraFilerWindow::SyncCommandBarToVisibleDisplay() {
     }
     sortDropdown->SetDisabled(fixed);
 
+    // 3D is an extension's (SetHostView): listed, behind the eight, on the
+    // displays that have it.
+    constexpr int kView3DIndex = 8;
+    const bool has3D = shown->GetHostView(FilerViewType::View3D) != nullptr;
+    if (has3D && viewDropdown->GetItemCount() == kView3DIndex)
+        viewDropdown->AddItem(Tr("3D"), "3D", IconPath("view-3d.svg"));
+    else if (!has3D && viewDropdown->GetItemCount() > kView3DIndex)
+        viewDropdown->RemoveItem(kView3DIndex);
     switch (shown->GetViewType()) {
         case FilerViewType::Details:             viewDropdown->SetSelectedIndex(0, false); break;
         case FilerViewType::List:                viewDropdown->SetSelectedIndex(1, false); break;
@@ -8618,6 +8635,7 @@ void UltraFilerWindow::SyncCommandBarToVisibleDisplay() {
         case FilerViewType::ThumbnailsMaximized: viewDropdown->SetSelectedIndex(5, false); break;
         case FilerViewType::BarSize:             viewDropdown->SetSelectedIndex(6, false); break;
         case FilerViewType::TreeMap:             viewDropdown->SetSelectedIndex(7, false); break;
+        case FilerViewType::View3D:              if (has3D) viewDropdown->SetSelectedIndex(kView3DIndex, false); break;
         default: break;
     }
     syncingControls = false;

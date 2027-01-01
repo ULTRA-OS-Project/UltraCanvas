@@ -112,6 +112,7 @@ auto filer = CreateFilerWidget("my-filer", "/home/user/Documents", 0, 0, 900, 60
   - [Entries that are not there now](#entries-that-are-not-there-now)
 - [Name filter (filter-as-you-type)](#name-filter-filter-as-you-type)
 - [File type filter (load / save dialogs)](#file-type-filter-load--save-dialogs)
+- [A display type the host draws](#a-display-type-the-host-draws)
 - [A host that takes over an opened folder](#a-host-that-takes-over-an-opened-folder)
 - [Callbacks](#callbacks)
 - [Styling](#styling)
@@ -129,7 +130,7 @@ auto filer = CreateFilerWidget("my-filer", "/home/user/Documents", 0, 0, 900, 60
 | `BarSize` | One row per entry with a bar proportional to its size (directories use a recursive size computed asynchronously on a background worker, capped for safety; bars reflow as the walks complete). The name column and the size label column are draggable — see [Resizable columns](#resizable-columns). |
 | `TreeMap` | Squarified treemap weighted by entry size, colored by file category. |
 | `GourceTree` | Force-directed tree (Gource style) — reserved, shows a placeholder until implemented. |
-| `View3D` | 3D view — reserved, shows a placeholder until implemented. |
+| `View3D` | 3D view — the host's to draw, see [A display type the host draws](#a-display-type-the-host-draws); a notice where there is none. |
 
 ## Scroll position across a resize
 
@@ -3633,6 +3634,59 @@ or dimmed (ShowDimmed); a Hide listing in a folder that has files of other
 types only shows **"No files of the chosen type"** rather than "Folder is
 empty!". The [hidden-items notice](#hidden-items-notice) is not involved: it
 reports what the system hides, not what the host asked for.
+
+## A display type the host draws
+
+`SetHostView(type, view)` hands the widget an element that draws one of its
+display types. While that type is chosen the view fills the file area in place
+of the widget's own drawing; the info bar below stays. It is a child of the
+widget, hidden while another type is shown, and `SetHostView(type, nullptr)`
+takes it away again. Any type can be handed over; `View3D` has no drawing of
+the widget's own and shows a notice until a host supplies one.
+
+<!-- doc-check: std::shared_ptr<UltraCanvas::UltraCanvasFilerWidget> filer; -->
+```cpp
+// The folder's entries as a count, and the arrow keys taken for itself.
+class CountView : public UltraCanvasUIElement {
+public:
+    explicit CountView(UltraCanvasFilerWidget& filer)
+            : UltraCanvasUIElement("count-view", 0, 0, 0, 0), filer(filer) {}
+    void Render(IRenderContext* ctx, const Rect2Df&) override {
+        ctx->SetTextPaint(filer.GetStyle().textColor);
+        ctx->DrawText(std::to_string(filer.GetEntries().size()), Point2Dd(20, 20));
+    }
+    bool OnEvent(const UCEvent& event) override {
+        if (event.type == UCEventType::MouseUp && event.button == UCMouseButton::Right) {
+            filer.OpenContextMenuAt(event.pointer);
+            return true;
+        }
+        return event.type == UCEventType::KeyDown && event.virtualKey == UCKeys::Down;
+    }
+private:
+    UltraCanvasFilerWidget& filer;
+};
+
+filer->SetHostView(FilerViewType::View3D, std::make_shared<CountView>(*filer));
+```
+
+- **What to show** is read while painting: `GetPath()`, `GetEntries()`,
+  `GetSelectionIndices()`, `GetStyle()`. A change of any of them repaints the
+  view. The selection is set with `SelectPath` / `SelectPaths` /
+  `ClearSelection`, so the info bar, the menu and the host's preview follow.
+- **The mouse** reaches the view where it lies, like any child.
+- **The keys** are the widget's, and it offers each to the view first. A key
+  the view answers `false` for acts as in every other type: Delete, F2,
+  Ctrl+C, a name typed. While a name is edited the keys are the editor's;
+  its field is at the top of the file area.
+- **`OpenContextMenuAt(point)`** opens the widget's context menu for the
+  entries selected, or the folder's own with none. The point is in the
+  widget's coordinates; the view starts at its top left corner.
+- The empty display's button and the hidden-items notice are the widget's own
+  drawing and are not shown over a host's view.
+
+UltraFiler lists *3D* in its *View* box on every display that has such a view;
+an extension hands it over in `UltraFilerExtension::OnFilerCreated` (see
+[UltraCanvasAppExtension](UltraCanvasAppExtension.md)).
 
 ## A host that takes over an opened folder
 
