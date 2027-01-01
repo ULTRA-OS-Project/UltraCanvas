@@ -123223,6 +123223,11 @@ if (r.code == UltraDbResultCode::DriverNotFound) {
   by DuckDB 2 is not readable by 1.x.
 - Cursors read rows as DuckDB finds them, and hold none. A cursor inside a
   transaction, or over a temporary table, has DuckDB hold the result instead.
+- A cursor is `Cancelled` only when the program cancelled it. DuckDB 1.5 now and
+  then says "Interrupted!" of a query that failed at one of its rows, and loses
+  the reason; the driver then runs the query again, without handing out rows, to
+  report the real error. A query that took more than five seconds to fail is not
+  run again: it answers `QueryFailed` and says that the reason is lost.
 - `encryptionKey` is SQLite's: with DuckDB it is refused, never ignored.
   Server administration, tunnels and TLS do not apply to an embedded engine.
 
