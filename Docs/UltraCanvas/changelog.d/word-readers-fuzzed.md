@@ -8,9 +8,11 @@
     fields each filled the memory, overflowed the stack or took seconds.
   - **.docx:** a list level or a column span of 2147483647 asked for gigabytes,
     as did a very long link or header that many parts of the document have a
-    copy of. A text of a million spaces took seconds.
+    copy of. A text of a million spaces took seconds, and a hundred tables
+    inside one another could overflow a thread's stack.
   - Documents read as before. The limits are far past what Word writes: nine
-    list levels, 1024 columns to a cell, 8 KB for a link's target.
+    list levels, 1024 columns to a cell, 8 KB for a link's target, 40 tables
+    inside one another.
 - **For code:** `BuildTableGrid` keeps a table's grid in proportion to its
   cells: one that claims a vast grid gets fewer columns, and `OriginOf` is
   false for a cell past them. `kRichTableMaxColumnSpan` is the widest span a

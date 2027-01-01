@@ -4677,6 +4677,16 @@ int main(int argc, char** argv) {
                       + std::to_string(linked.blocks[0].runs[0].linkTarget.size()));
         }
 
+        // Tables in tables: a few are read whole, and as deep as XML goes
+        // (160) the outer ones, for the stack is a thread's.
+        for (const int depth : {5, 160}) {
+            const UCRichDocument nested = read(repeated("<w:tbl><w:tr><w:tc>", depth) + "<w:p>" + run + "</w:p>"
+                                               + repeated("</w:tc></w:tr></w:tbl>", depth), {});
+            CHECK(nested.blocks.size() == 1 && nested.blocks[0].type == RichBlockType::Table);
+            CHECK_MSG(static_cast<int>(nested.frames.size()) == (depth == 5 ? 4 : 39),
+                      "docx: " + std::to_string(depth) + " tables in one another are " + std::to_string(nested.frames.size() + 1));
+        }
+
         // A text of nothing but spaces, each kept (it took time by their square).
         const UCRichDocument spaces = read("<w:p><w:r><w:t xml:space=\"preserve\">" + std::string(1000000, ' ') + "</w:t></w:r></w:p>", {});
         CHECK(spaces.blocks.size() == 1 && UCRichDocument::ConcatenateRunText(spaces.blocks[0].runs) == std::string(1000000, ' '));

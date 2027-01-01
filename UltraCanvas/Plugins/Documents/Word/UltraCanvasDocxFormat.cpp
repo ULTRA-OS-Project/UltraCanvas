@@ -1385,8 +1385,23 @@ private:
     // A text box: Word's wps:wsp with a wps:txbx, or a VML v:textbox
     // (w:pict). Its paragraphs become a text frame floating where the shape
     // is anchored, with the shape's fill, outline and inner margin.
+    // Tables in the cells of tables and text boxes in the text of text boxes
+    // are read by these functions calling one another: past this many levels
+    // what is inside is left out, before the stack is full (a thread's own may
+    // be 512 KB).
+    static constexpr int kMaxNesting = 40;
+    int nesting_ = 0;
+    struct NestingLevel {
+        int& depth;
+        explicit NestingLevel(int& d) : depth(d) { ++depth; }
+        ~NestingLevel() { --depth; }
+        NestingLevel(const NestingLevel&) = delete;
+        NestingLevel& operator=(const NestingLevel&) = delete;
+    };
     // A text box's paragraphs and tables (w:txbxContent).
     std::vector<RichDocBlock> ParseTextBoxContent(tinyxml2::XMLElement* content) {
+        if (nesting_ >= kMaxNesting) return {};
+        const NestingLevel level(nesting_);
         const size_t start = doc_->blocks.size();
         for (auto* elem = content->FirstChildElement(); elem; elem = elem->NextSiblingElement()) {
             const std::string tag = elem->Name() ? elem->Name() : "";
@@ -3131,6 +3146,8 @@ private:
     }
 
     void ParseTable(tinyxml2::XMLElement* tbl) {
+        if (nesting_ >= kMaxNesting) return;
+        const NestingLevel nestingLevel(nesting_);
         RichDocBlock block;
         block.type = RichBlockType::Table;
 
