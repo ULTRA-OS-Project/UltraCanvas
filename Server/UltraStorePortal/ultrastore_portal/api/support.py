@@ -46,7 +46,6 @@ Errors are {"error", "error_description"} with a 4xx status.
 from __future__ import annotations
 
 from django.conf import settings
-from django.http.response import HttpResponseBase
 
 from ..accounts import factor_removal, operators, staff, support
 from ..billing import refunds
@@ -61,7 +60,7 @@ from ..storage import sharing
 from ..store import services as store
 from ..store.models import App, AuditEntry, Publisher, Report
 from ..web.utils import client_address
-from .feedback import Refused, bearer, body_of, optional_flag, optional_text, page, refusal, route, text
+from .feedback import Refused, bearer, body_of, optional_flag, optional_text, page, route, text
 
 __all__ = ["route", "search", "person_open", "person_sign_out", "person_storage", "person_factor", "factors", "factor_confirm", "factor_stop", "orders", "order",
            "order_refund", "order_end_recurring", "refund_requests", "refund_decide", "refund_withdraw", "reports", "report", "report_decide", "app_action",
@@ -93,15 +92,13 @@ def _do(change, *args, **named):
         raise Refused(400, "invalid", str(refused)) from None
 
 
-def _again(request, user, body: dict, *, needed: bool = False) -> HttpResponseBase | None:
-    """The operator's second factor once more. What it answers is returned,
-    not raised: raising takes back what the request wrote, and the count of
-    wrong codes with it."""
+def _again(request, user, body: dict, *, needed: bool = False) -> None:
+    """The operator's second factor once more. A wrong code stays counted
+    when the request is refused (`route`, accounts/shield.py)."""
     try:
         operators.again(user, optional_text(body, "code", 32) or "", client_address(request), needed=needed)
     except operators.Refused as refused:
-        return refusal(request, refused.status, refused.code, refused.description)
-    return None
+        raise Refused(refused.status, refused.code, refused.description) from None
 
 
 def _source(user, body: dict) -> support.Source:
@@ -173,9 +170,7 @@ def person_factor(request, pk: int):
     _who(request, "people", to=support.ACTIONS[support.FACTOR])
     body = body_of(request)
     user, source, subject = _person(request, pk, support.FACTOR, body)
-    wrong = _again(request, user, body, needed=True)
-    if wrong is not None:
-        return wrong
+    _again(request, user, body, needed=True)
     _do(factor_removal.start, subject, user, conversation=int(source.ref))
     return support.page(user, source, subject)
 
@@ -188,9 +183,7 @@ def factors(request):
 
 def factor_confirm(request, pk: int):
     user = _who(request, "people", to="people.help")
-    wrong = _again(request, user, body_of(request), needed=True)
-    if wrong is not None:
-        return wrong
+    _again(request, user, body_of(request), needed=True)
     return support.removal_object(_do(factor_removal.confirm, pk, user), user)
 
 
@@ -266,9 +259,7 @@ def order_refund(request, public_id: str):
     found, once = _order_or_404(public_id), text(body, "once", 32, 8)
     source = _source(user, body) if body.get("from") else None
     _do(support.check_order, source, found)
-    wrong = _again(request, user, body)
-    if wrong is not None:
-        return wrong
+    _again(request, user, body)
     asked = _do(refunds.refund, found, user, amount=optional_text(body, "amount", 12) or "", revoke=optional_flag(body, "revoke"), note=optional_text(body, "note", 300) or "",
                 once=once, conversation=int(source.ref) if source is not None and source.kind == support.CONVERSATION else None)
     return {"state": "made" if asked is None else "asked", "order": _full(_order_or_404(public_id), user)}
@@ -290,9 +281,8 @@ def refund_decide(request, pk: int):
     make = optional_flag(body, "make")
     if make is None:
         raise Refused(400, "bad_request", "make is true, or false for declining it")
-    wrong = _again(request, user, body) if make else None
-    if wrong is not None:
-        return wrong
+    if make:
+        _again(request, user, body)
     row = _do(refunds.decide, pk, user, make=make, answer=optional_text(body, "answer", 300) or "")
     return _full(_order_or_404(row.order.public_id), user)
 

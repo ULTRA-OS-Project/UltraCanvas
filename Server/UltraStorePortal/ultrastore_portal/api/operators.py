@@ -33,7 +33,7 @@ from django.conf import settings
 from .. import waiting as queue
 from ..accounts import operators, shield
 from ..web.utils import client_address
-from .feedback import Refused, bearer, body_of, optional_text, refusal, route, text
+from .feedback import Refused, bearer, body_of, optional_text, route, text
 
 __all__ = ["route", "signin", "signout", "me", "waiting"]
 
@@ -44,14 +44,13 @@ def signin(request):
     code = optional_text(body, "totp", 16) or optional_text(body, "recovery_code", 32) or ""
     # Ten tries a quarter of an hour for a network at one account, as at the
     # sign-in page, counted in the database (accounts/shield.py).
-    # Answered, not raised, here and below: raising would take the count of
-    # this try back with everything else the request wrote.
+    # A try that is refused below stays counted: `route` sees to that.
     if shield.tries("operator-signin", email.strip().lower(), client_address(request), 10, shield.QUARTER):
-        return refusal(request, 429, "too_many", "Too many attempts. Wait fifteen minutes and try again")
+        raise Refused(429, "too_many", "Too many attempts. Wait fifteen minutes and try again")
     try:
         token, user = operators.sign_in(request, email, password, code, optional_text(body, "application", 80) or request.headers.get("User-Agent", ""))
     except operators.Refused as refused:
-        return refusal(request, refused.status, refused.code, refused.description)
+        raise Refused(refused.status, refused.code, refused.description) from None
     return {"token": token, "hours": settings.OPERATOR_SESSION_HOURS, "operator": operators.describe(user)}
 
 

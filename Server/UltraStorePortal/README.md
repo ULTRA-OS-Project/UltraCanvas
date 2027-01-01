@@ -1032,8 +1032,30 @@ What is no wrong password - an address not confirmed yet, a field left empty
 second factor on and off, and leaving an account keep their ten (five) tries
 in a quarter of an hour, counted the same way. So does the sign-in of the
 team's applications (`POST /v1/operators/signin`), without the puzzle: those
-are programs, not pages, and a refused try is answered rather than raised,
-because raising took the count back with it.
+are programs, not pages.
+
+**Every other limit** - so many times in a stretch of time for one address:
+orders, reports, reviews, quotes, affiliate links, codes and texts, uploads,
+shared files, recovery keys, advertisement events (`too_many` in
+`web/utils.py`), the wrong secrets of a service at the sign-in service and
+the burst of clicks on one advertisement - is counted in the same table
+(`shield.over`). They had been counters in each worker's memory: as many
+times the limit as there were workers. Three things to know:
+
+- **The address is counted as itself** here, not its network, and the limits
+  are the numbers they were.
+- **What is refused leaves no row.** The count is read first and a row
+  written only for what is allowed: a flood costs one read a request and
+  writes at most the limit's rows for an address in the window. Requests
+  that arrive in the same instant, one for each worker, can each be the last
+  one allowed. Rows a limit no longer looks back to are removed as it is
+  asked, and all of them after two days.
+- **A try the API refuses stays counted.** A request of the API that is
+  refused writes nothing (`route` in `api/feedback.py` rolls it back), which
+  would take its count away too: what it counted is written again after.
+
+Each of these limits now costs a read, and a write when it lets the request
+through - also on requests that only read before (a shared file, a QR code).
 
 ## A person's purchases
 

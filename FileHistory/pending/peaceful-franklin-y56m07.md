@@ -280,3 +280,22 @@ Ticks with a sentence wrap it (MakeCheck)
 
 ## Apps/UltraAdminSupport/ui/SupportUi.cpp
 A button's long translation ends in "..." in a narrow window, with the whole in its tooltip
+
+## Server/UltraStorePortal/ultrastore_portal/accounts/shield.py
+over: the limits of the pages and the API are counted here; remembering, again: a try a request's rollback took away is counted again
+
+## Server/UltraStorePortal/ultrastore_portal/api/feedback.py
+route: what a refused request counted towards a limit stays counted (accounts/shield.py)
+
+## Server/UltraStorePortal/ultrastore_portal/identity/views.py
+a client's wrong secrets are counted in the database (accounts/shield.py)
+
+## Server/UltraStorePortal/ultrastore_portal/promote/services.py
+the burst of clicks from one address is counted in the database (accounts/shield.py)
+
+## Server/UltraStorePortal/ultrastore_portal/web/utils.py
+too_many counts in the database (accounts/shield.py), not in one worker's memory
+
+## Server/UltraStorePortal/ultrastore_portal/api/support.py
+## Server/UltraStorePortal/ultrastore_portal/accounts/operators.py
+a wrong second-factor code is refused like everything else: its count stays (accounts/shield.py)

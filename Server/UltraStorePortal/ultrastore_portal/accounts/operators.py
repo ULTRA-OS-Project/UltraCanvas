@@ -114,8 +114,7 @@ def again(user: User, code: str, address: str, *, needed: bool = False) -> None:
     """What cannot be undone asks for the second factor once more: a session
     somebody walked away from must not be enough. An operator whose days to
     set it up are still running has none to ask for, which is good enough
-    but where it is `needed`. Refused is answered, not raised again, by a
-    caller in a transaction: the count of wrong codes would go with it."""
+    but where it is `needed`."""
     if not two_factor.is_on(user):
         if needed:
             raise Refused(403, "two_factor_missing", f"This needs your own two-factor sign-in. Turn it on at {factor_address()}")

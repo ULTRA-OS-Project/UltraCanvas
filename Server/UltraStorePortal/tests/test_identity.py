@@ -6,6 +6,7 @@ at an address of its own, where the store itself signs in that way."""
 from __future__ import annotations
 
 import base64
+import datetime as dt
 import hashlib
 import io
 import json
@@ -23,6 +24,7 @@ from django.test import Client as Browser
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from ultrastore_portal.accounts.models import Counted
 from ultrastore_portal.identity import keys, provider
 from ultrastore_portal.identity.models import Client, Code, Consent, Grant, SignIn, Token
 from ultrastore_portal.store.models import AuditEntry, TermsVersion
@@ -316,6 +318,14 @@ class IdentityCase(TestCase):
         wrong = self.exchange(self.code_for(), secret="wrong")
         self.assertEqual((wrong.status_code, wrong.json()["error"]), (401, "invalid_client"))
         self.assertIn("Basic", wrong["WWW-Authenticate"])
+        # Guessing at the secret is slowed down, whichever worker process is asked: thirty wrong ones in five minutes.
+        for _ in range(29):
+            self.assertEqual(self.exchange("x", secret="a guess").status_code, 401)
+            cache.clear()
+        slow = self.exchange(self.code_for())                                     # the right secret, too
+        self.assertEqual((slow.status_code, slow.json()["error"]), (429, "slow_down"))
+        self.assertEqual(Counted.objects.filter(what="oidc-fail").count(), 30)    # what is refused is not counted on
+        Counted.objects.filter(what="oidc-fail").update(at=timezone.now() - dt.timedelta(minutes=6))
         data = {"grant_type": "authorization_code", "code": self.code_for(), "redirect_uri": CALLBACK, "code_verifier": VERIFIER}
         self.assertEqual(self.client.post("/oauth/token", {**data, "client_id": "ultracloud-test"}).status_code, 401)   # no secret at all
         self.assertEqual(self.client.post("/oauth/token", {**data, "client_id": "nobody"}).json()["error"], "invalid_client")
