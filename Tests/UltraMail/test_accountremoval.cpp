@@ -4,6 +4,7 @@
 // the vault, not among the message files - and the other account loses
 // nothing. What cannot go at once (a locked vault, a mail check that was still
 // running) goes at the next start; an account added again keeps its data.
+// What a version before schema 15 left behind goes once, after the update.
 // UltraMail's privacy declaration promises it (Docs/Legal/Privacy/UltraMail.md,
 // section 3.2).
 // Author: UltraCanvas Framework / ULTRA OS
@@ -11,6 +12,7 @@
 
 #include "UltraMailAccountRemoval.h"
 #include "UltraMailSecureKeys.h"
+#include "UltraMailStorage.h"
 
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCrypt/UltraCryptCore.h"
@@ -47,13 +49,14 @@ struct Mailbox {
     OutboxStore     outbox;
     CredentialVault vault;
 
-    explicit Mailbox(const std::string& tag)
+    // `onDisk`: mail.db is a file, which BecomeEarlierVersion needs.
+    explicit Mailbox(const std::string& tag, bool onDisk = false)
         : dir(fs::temp_directory_path() / PathFromUtf8("ultramail-removal-" + tag)),
           mail("removal-mail-" + tag), outboxDb("removal-outbox-" + tag), draftsDb("removal-drafts-" + tag) {
         std::error_code ec;
         fs::remove_all(dir, ec);
         fs::create_directories(dir);
-        REQUIRE(store.Open(mail, ":memory:").success);
+        REQUIRE(store.Open(mail, onDisk ? MailDb() : ":memory:").success);
         REQUIRE(drafts.Open(draftsDb, ":memory:").success);
         REQUIRE(outbox.Open(outboxDb, ":memory:").success);
         vault = CredentialVault(PathToUtf8(dir / "vault"));
@@ -61,10 +64,12 @@ struct Mailbox {
     }
     ~Mailbox() {
         vault.Lock();
+        UltraDb_CloseConnection(mail);   // Windows deletes no open file
         std::error_code ec;
         fs::remove_all(dir, ec);
     }
 
+    std::string MailDb() const { return PathToUtf8(dir / "mail.db"); }
     AccountHoldings Holdings() { return { store, drafts, outbox, vault, PathToUtf8(dir / "mail") }; }
     fs::path Files(const std::string& id) const { return dir / "mail" / PathFromUtf8(id); }
 
@@ -108,6 +113,27 @@ struct Mailbox {
         identity.certificatePem = "CERTIFICATE " + id;
         identity.privateKeyPem = "PRIVATE KEY " + id;
         REQUIRE(StoreSmimeIdentity(vault, id, identity));
+    }
+
+    // "Delete account" as it was before schema 15: the certificate and the
+    // outbox were forgotten, and with a locked vault the password stayed too.
+    void RemoveAsBefore(const std::string& id, bool vaultLocked = false) {
+        if (!vaultLocked) {
+            vault.Remove(id);
+            vault.RemoveOAuthTokens(id);
+        }
+        for (const char* table : { "messages", "message_security", "folders", "accounts" })
+            REQUIRE(UltraDb_Exec(mail, std::string("DELETE FROM ") + table + " WHERE account_id=?", { id }).success);
+        REQUIRE(drafts.RemoveAccount(id).success);
+        std::error_code ec;
+        fs::remove_all(Files(id), ec);
+    }
+    // mail.db as such a version left it, then opened by this one.
+    void UpdateFromEarlierVersion() {
+        REQUIRE(UltraDb_Exec(mail, "DROP TABLE removed_accounts").success);
+        REQUIRE(UltraDb_Exec(mail, "DELETE FROM ultradb_schema_version WHERE version>=15").success);
+        UltraDb_CloseConnection(mail);
+        REQUIRE(store.Open(mail, MailDb()).success);
     }
 
     // Rows naming the account, over every table that names accounts - a table
@@ -252,4 +278,101 @@ TEST(accountremoval_without_an_id_deletes_nothing) {
     REQUIRE(!RemoveAccountData(box.Holdings(), "").result.success);
     REQUIRE_EQ(box.RowsOf("erika"), int64_t(7));
     REQUIRE(fs::exists(box.Files("erika") / "INBOX" / "1.eml"));
+}
+
+TEST(accountremoval_deletes_once_what_an_earlier_version_left) {
+    UltraCrypt_Initialize();
+    if (!UltraCrypt_IsAvailable()) return;
+    Mailbox box("earlier", /*onDisk=*/true);
+    std::string error;
+    REQUIRE(LoadStorageKey(box.vault, /*create=*/true, error) != nullptr);
+    REQUIRE(UltraVault::Put("cloud.nextcloud.password", UltraVault::SecretValue::FromString("c")).IsOk());
+    box.Fill("work", /*withTokens=*/true);
+    box.Fill("erika", /*withTokens=*/false);   // leaves its certificate and two messages in the outbox
+    box.RemoveAsBefore("erika");
+    box.Fill("max", /*withTokens=*/false);     // leaves the password, and nothing else
+    box.RemoveAsBefore("max", /*vaultLocked=*/true);
+    REQUIRE(RemoveSmimeIdentity(box.vault, "max"));
+    REQUIRE(box.outbox.RemoveAccount("max").success);
+    box.Fill("tom", /*withTokens=*/true);      // a check that was running wrote a message back
+    box.RemoveAsBefore("tom");
+    REQUIRE(RemoveSmimeIdentity(box.vault, "tom"));
+    REQUIRE(box.outbox.RemoveAccount("tom").success);
+    box.Receive("tom", 2);
+    box.Fill("anna", /*withTokens=*/false);    // leaves its two messages in the outbox only
+    box.RemoveAsBefore("anna");
+    REQUIRE(RemoveSmimeIdentity(box.vault, "anna"));
+    box.UpdateFromEarlierVersion();
+
+    REQUIRE_EQ(box.RowsOf("erika"), int64_t(2));
+    REQUIRE_EQ(box.SecretsOf("erika"), 2);
+    REQUIRE_EQ(box.SecretsOf("max"), 1);
+    REQUIRE(box.RowsOf("tom") > 0);
+    REQUIRE_EQ(box.RowsOf("anna"), int64_t(2));
+    REQUIRE_EQ(box.SecretsOf("anna"), 0);
+    const int64_t others = box.RowsOf("work");
+    REQUIRE(box.store.HasUnknownRemovals());
+
+    REQUIRE(FinishAccountRemovals(box.Holdings()).empty());
+    for (const char* gone : { "erika", "max", "tom", "anna" }) {
+        REQUIRE_EQ(box.RowsOf(gone), int64_t(0));
+        REQUIRE_EQ(box.SecretsOf(gone), 0);
+        REQUIRE(!fs::exists(box.Files(gone)));
+    }
+    REQUIRE_EQ(box.LostParts(), int64_t(0));
+    REQUIRE(!box.store.HasUnknownRemovals());
+    // Nobody's name is kept, and the account that is there was never noted.
+    REQUIRE_EQ(Number(box.mail, "SELECT COUNT(*) AS n FROM removed_accounts"), int64_t(0));
+
+    // The account that is there, the key all stored mail is encrypted with,
+    // and the cloud storage's password stay.
+    REQUIRE_EQ(box.RowsOf("work"), others);
+    REQUIRE_EQ(box.SecretsOf("work"), 5);
+    REQUIRE(fs::exists(box.Files("work") / "INBOX" / "1.eml"));
+    REQUIRE(box.vault.Has(kStorageKeyAccount));
+    REQUIRE(!RemoveAccountSecrets(box.vault, kStorageKeyAccount));   // not even when asked to
+    REQUIRE(box.vault.Has(kStorageKeyAccount));
+    UltraVault::SecretValue cloud;
+    REQUIRE(UltraVault::Get("cloud.nextcloud.password", cloud).IsOk());
+
+    // Once: from here on every removal is remembered by itself.
+    REQUIRE(box.vault.Store("later", "password"));
+    REQUIRE(FinishAccountRemovals(box.Holdings()).empty());
+    REQUIRE_EQ(box.SecretsOf("later"), 1);
+}
+
+TEST(accountremoval_looks_again_for_what_an_earlier_version_left_when_the_vault_opens) {
+    UltraCrypt_Initialize();
+    if (!UltraCrypt_IsAvailable()) return;
+    Mailbox box("earlier-locked", /*onDisk=*/true);
+    box.Fill("erika", /*withTokens=*/false);
+    box.RemoveAsBefore("erika");
+    REQUIRE(box.outbox.RemoveAccount("erika").success);   // only the vault knows of it
+    box.UpdateFromEarlierVersion();
+    box.vault.Lock();
+    FinishAccountRemovals(box.Holdings());
+    REQUIRE(box.store.HasUnknownRemovals());   // not answered yet
+
+    REQUIRE(box.vault.TryAutoUnlock());
+    REQUIRE_EQ(box.SecretsOf("erika"), 2);
+    REQUIRE(FinishAccountRemovals(box.Holdings()).empty());
+    REQUIRE_EQ(box.SecretsOf("erika"), 0);
+    REQUIRE(!box.store.HasUnknownRemovals());
+}
+
+// mail.db lost and started again: the accounts are missing, but nobody removed
+// them - their certificates and unsent messages wait until they are set up again.
+TEST(accountremoval_deletes_nothing_for_a_new_mail_database) {
+    UltraCrypt_Initialize();
+    if (!UltraCrypt_IsAvailable()) return;
+    Mailbox box("new-database", /*onDisk=*/true);
+    box.Fill("erika", /*withTokens=*/false);
+    UltraDb_CloseConnection(box.mail);
+    for (const char* file : { "mail.db", "mail.db-wal", "mail.db-shm" }) fs::remove(box.dir / file);
+    REQUIRE(box.store.Open(box.mail, box.MailDb()).success);
+    REQUIRE(!box.store.HasUnknownRemovals());
+
+    REQUIRE(FinishAccountRemovals(box.Holdings()).empty());
+    REQUIRE_EQ(box.SecretsOf("erika"), 3);
+    REQUIRE_EQ(box.RowsOf("erika"), int64_t(3));   // a draft and two in the outbox
 }

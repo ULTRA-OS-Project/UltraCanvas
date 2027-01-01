@@ -345,6 +345,13 @@ UltraDbResult OutboxStore::RemoveAccount(const std::string& accountId) {
     return UltraDbResult::Ok();
 }
 
+UltraDbResult OutboxStore::AddOwners(std::set<std::string>& accountIds) const {
+    UltraDbResultSet rs;
+    if (UltraDbResult q = UltraDb_Query(connection_, "SELECT DISTINCT account_id FROM outbox", {}, rs); !q) return q;
+    for (const auto& row : rs) accountIds.insert(row["account_id"].AsString());
+    return UltraDbResult::Ok();
+}
+
 bool OutboxStore::IsWaiting(int64_t id) const {
     UltraDbResultSet rs;
     UltraDbResult q = UltraDb_Query(connection_, "SELECT id FROM outbox WHERE id=? AND withdrawn=0", { id }, rs);

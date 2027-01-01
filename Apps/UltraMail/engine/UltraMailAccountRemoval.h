@@ -11,6 +11,11 @@
 // the next start: the mail store remembers the removed account until
 // FinishAccountRemovals has found nothing of it left.
 //
+// Earlier versions left the S/MIME identity and the outbox messages of a
+// removed account behind, and did not remember it. Once, after the update from
+// one, FinishAccountRemovals looks for what belongs to no account any more and
+// deletes it as well (LocalStore::HasUnknownRemovals).
+//
 // Mail on the server is not touched.
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once

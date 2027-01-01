@@ -164,7 +164,9 @@ Apps/UltraMail/
                                   everything kept for it out of the three
                                   databases, the vault and the message files;
                                   FinishAccountRemovals deletes at the next
-                                  start what could not go then. A store that
+                                  start what could not go then, and once, after
+                                  the update, what versions before mail.db's
+                                  schema 15 left behind. A store that
                                   keeps something per account belongs in
                                   AccountHoldings
     UltraMailOAuth.{h,cpp}        OAuth2 sign-in (Gmail, Outlook, Yahoo): provider

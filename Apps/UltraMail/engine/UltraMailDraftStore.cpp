@@ -235,6 +235,13 @@ UltraDbResult DraftStore::RemoveAccount(const std::string& accountId) {
     return UltraDb_Commit(tx);
 }
 
+UltraDbResult DraftStore::AddOwners(std::set<std::string>& accountIds) const {
+    UltraDbResultSet rs;
+    if (UltraDbResult q = UltraDb_Query(connection_, "SELECT DISTINCT account_id FROM drafts", {}, rs); !q) return q;
+    for (const auto& row : rs) accountIds.insert(row["account_id"].AsString());
+    return UltraDbResult::Ok();
+}
+
 MessageEnvelope DraftEnvelope(const SavedDraft& saved, const std::string& folder) {
     MessageEnvelope m;
     m.accountId = saved.accountId;

@@ -116,6 +116,8 @@ public:
     // it sends none of them that it has not begun, and no later message gets
     // the id of one of them.
     UltraDbResult RemoveAccount(const std::string& accountId);
+    // Adds every account id a message, waiting or withdrawn, is filed under.
+    UltraDbResult AddOwners(std::set<std::string>& accountIds) const;
     // Still to be sent: not sent, withdrawn or removed meanwhile.
     bool IsWaiting(int64_t id) const;
     UltraDbResult MarkFailed(int64_t id, const std::string& error);

@@ -134,6 +134,10 @@ UltraDbResult LocalStore::Open(const std::string& connectionName,
         UltraDb_Exec(connection_, "PRAGMA synchronous=NORMAL");
     }
 
+    // 0: a new file.
+    int version = 0;
+    if (UltraDbResult v = UltraDb_GetSchemaVersion(connection_, version); !v) return v;
+
     std::vector<UltraDbMigration> steps = {
         { 1, "initial schema",
           "CREATE TABLE accounts("
@@ -240,8 +244,10 @@ UltraDbResult LocalStore::Open(const std::string& connectionName,
           // 'inbox' keeps what existing accounts did.
           "ALTER TABLE accounts ADD COLUMN folder_download TEXT DEFAULT 'inbox';" },
         { 15, "removed accounts",
-          // Until nothing of them is left (UltraMailAccountRemoval.h).
-          "CREATE TABLE removed_accounts(account_id TEXT PRIMARY KEY);" },
+          // Until nothing of them is left (UltraMailAccountRemoval.h). The
+          // row without an id: HasUnknownRemovals.
+          std::string("CREATE TABLE removed_accounts(account_id TEXT PRIMARY KEY);")
+              + (version > 0 ? "INSERT INTO removed_accounts(account_id) VALUES('');" : "") },
     };
     UltraDbResult migrated = UltraDb_Migrate(connection_, steps);
     if (!migrated) return migrated;
@@ -424,7 +430,8 @@ UltraDbResult LocalStore::ListRemovedAccounts(std::vector<std::string>& out) con
     out.clear();
     UltraDbResultSet rs;
     UltraDbResult q = UltraDb_Query(connection_,
-        "SELECT account_id FROM removed_accounts WHERE account_id NOT IN (SELECT account_id FROM accounts)", {}, rs);
+        "SELECT account_id FROM removed_accounts WHERE account_id<>'' "
+        "AND account_id NOT IN (SELECT account_id FROM accounts)", {}, rs);
     if (!q) return q;
     for (const auto& row : rs) out.push_back(row["account_id"].AsString());
     return UltraDbResult::Ok();
@@ -432,6 +439,40 @@ UltraDbResult LocalStore::ListRemovedAccounts(std::vector<std::string>& out) con
 
 UltraDbResult LocalStore::ForgetRemovedAccount(const std::string& accountId) {
     return UltraDb_Exec(connection_, "DELETE FROM removed_accounts WHERE account_id=?", { accountId });
+}
+
+bool LocalStore::HasUnknownRemovals() const {
+    UltraDbResultSet rs;
+    return UltraDb_Query(connection_, "SELECT account_id FROM removed_accounts WHERE account_id=''", {}, rs)
+           && !rs.Empty();
+}
+
+UltraDbResult LocalStore::NoteUnknownRemovals(const std::set<std::string>& accountIds, bool complete) {
+    UltraDbHandle tx = UltraDb_Begin(connection_);
+    if (tx == UltraDbInvalidHandle)
+        return UltraDbResult::Error(UltraDbResultCode::Internal, "begin failed");
+    for (const std::string& id : accountIds)
+        if (UltraDbResult r = UltraDb_ExecInTx(tx,
+                "INSERT INTO removed_accounts(account_id) VALUES(?) ON CONFLICT(account_id) DO NOTHING", { id }); !r) {
+            UltraDb_Rollback(tx);
+            return r;
+        }
+    if (complete)
+        if (UltraDbResult r = UltraDb_ExecInTx(tx, "DELETE FROM removed_accounts WHERE account_id=''"); !r) {
+            UltraDb_Rollback(tx);
+            return r;
+        }
+    return UltraDb_Commit(tx);
+}
+
+UltraDbResult LocalStore::AddMailOwners(std::set<std::string>& accountIds) const {
+    UltraDbResultSet rs;
+    UltraDbResult q = UltraDb_Query(connection_,
+        "SELECT account_id FROM folders UNION SELECT account_id FROM messages "
+        "UNION SELECT account_id FROM message_security", {}, rs);
+    if (!q) return q;
+    for (const auto& row : rs) accountIds.insert(row["account_id"].AsString());
+    return UltraDbResult::Ok();
 }
 
 // ---- Folders ---------------------------------------------------------------

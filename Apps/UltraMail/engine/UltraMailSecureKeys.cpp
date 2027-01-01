@@ -3,6 +3,10 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailSecureKeys.h"
 
+#include "UltraMailStorage.h"   // kStorageKeyAccount
+
+#include <vector>
+
 namespace UltraMail {
 
 namespace {
@@ -34,12 +38,24 @@ bool RemoveSmimeIdentity(CredentialVault& vault, const std::string& accountId) {
 }
 
 bool RemoveAccountSecrets(CredentialVault& vault, const std::string& accountId) {
-    if (accountId.empty() || !vault.IsUnlocked()) return false;
+    if (accountId.empty() || accountId == kStorageKeyAccount || !vault.IsUnlocked()) return false;
     vault.Remove(accountId);
     vault.RemoveOAuthTokens(accountId);
     RemoveSmimeIdentity(vault, accountId);
     return !vault.Has(accountId) && !vault.HasOAuthTokens(accountId) && !vault.Has(CertEntry(accountId))
            && !vault.Has(KeyEntry(accountId));
+}
+
+bool AddSecretOwners(const CredentialVault& vault, std::set<std::string>& accountIds) {
+    std::vector<std::string> names;
+    if (!vault.ListNames(names)) return false;
+    for (std::string name : names) {
+        if (name == kStorageKeyAccount) continue;
+        for (const char* kind : { ".oauth.", ".smime." })
+            if (const std::size_t at = name.rfind(kind); at != std::string::npos) name.erase(at);
+        accountIds.insert(name);
+    }
+    return true;
 }
 
 } // namespace UltraMail

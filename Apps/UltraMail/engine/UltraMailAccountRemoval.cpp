@@ -7,10 +7,43 @@
 
 #include "UltraCanvasPathUtf8.h"
 
+#include <algorithm>
 #include <filesystem>
+#include <set>
 #include <system_error>
 
 namespace UltraMail {
+
+namespace {
+
+// An id as UltraMail makes them from the address. What is found in a store is
+// only taken for an account's when it looks like one: it names a folder that
+// is deleted with everything in it.
+bool IsAccountId(const std::string& id) {
+    return !id.empty() && std::all_of(id.begin(), id.end(), [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-';
+    });
+}
+
+// Who an earlier version removed: the accounts something is kept for that are
+// not there any more. What cannot be looked into now is the next time.
+void FindUnknownRemovals(const AccountHoldings& holdings) {
+    std::vector<Account> accounts;
+    if (!holdings.store.ListAccounts(accounts)) return;   // or every account would count as removed
+
+    std::set<std::string> owners;
+    bool complete = true;
+    if (!holdings.store.AddMailOwners(owners)) complete = false;
+    if (!holdings.outbox.IsOpen() || !holdings.outbox.AddOwners(owners)) complete = false;
+    if (!holdings.drafts.IsOpen() || !holdings.drafts.AddOwners(owners)) complete = false;
+    if (!AddSecretOwners(holdings.vault, owners)) complete = false;
+
+    for (const Account& account : accounts) owners.erase(account.accountId);
+    std::erase_if(owners, [](const std::string& id) { return !IsAccountId(id); });
+    holdings.store.NoteUnknownRemovals(owners, complete);
+}
+
+} // namespace
 
 AccountRemoval RemoveAccountData(const AccountHoldings& holdings, const std::string& accountId) {
     AccountRemoval removal;
@@ -47,6 +80,7 @@ AccountRemoval RemoveAccountData(const AccountHoldings& holdings, const std::str
 
 std::vector<std::string> FinishAccountRemovals(const AccountHoldings& holdings) {
     std::vector<std::string> removed, left;
+    if (holdings.store.HasUnknownRemovals()) FindUnknownRemovals(holdings);
     if (!holdings.store.ListRemovedAccounts(removed)) return left;
     for (const std::string& accountId : removed) {
         const AccountRemoval removal = RemoveAccountData(holdings, accountId);

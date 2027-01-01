@@ -4404,8 +4404,19 @@ void UltraMailApp::VaultOpened() {
     MigrateCloudSecrets();
     // No mail check has run yet that could write something back: each needs
     // the vault.
+    const bool firstSearch = store_.HasUnknownRemovals();
+    const int waiting = OutboxPending();
     for (const std::string& left : FinishAccountRemovals(Holdings()))
         Trace::Line("Of a removed account there is still: " + left);
+    if (OutboxPending() != waiting) RefreshOutbox();
+    // Earlier versions kept a removed account's place in the account bar too.
+    if (firstSearch && !store_.HasUnknownRemovals()) {
+        const auto gone = [this](const std::string& id) {
+            return std::none_of(accounts_.begin(), accounts_.end(),
+                                [&id](const Account& a) { return a.accountId == id; });
+        };
+        if (std::erase_if(prefs_.accountOrder, gone) > 0) prefs_.Save(prefsPath_);
+    }
 }
 
 // Earlier releases kept the cloud account secrets in obfuscated files under
