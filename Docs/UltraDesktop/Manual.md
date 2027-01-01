@@ -893,7 +893,7 @@ one. The desktop takes a choice over at once.
 
 | Setting | What it does |
 |---|---|
-| **Visibility** | **Always visible** (the default): windows end above the dock. **Hide when a window needs the space**: the dock goes out of the way of a window that would lie under it. **Hide until the pointer is at the edge**: it comes when you move the pointer to the foot of the screen. With the last two, windows have the whole height. |
+| **Visibility** | **Always visible** (the default): windows end above the dock. **Hide when a window needs the space**: the dock goes out of the way of a window that would lie under it. **Hide until the pointer is at the edge**: it comes when you move the pointer to the foot of the screen, where the dock is. With the last two, windows have the whole height. |
 | **Icon size** | **Small icons** (the default), **Medium icons** or **Large icons**. The small dock takes 44 pixels of the screen's height, the medium one 56, the large one 80. |
 | **Icons under the pointer** | They grow to twice their size (the default) or to one and a half times, the ones beside them a little less, or keep their size. |
 | **Names** | The program's name over the icon you point at (the default), or none - its tooltip says it then, a moment later. |

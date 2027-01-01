@@ -1054,7 +1054,7 @@ on every screen with a dock - in *UOS-Settings > Desktop > Dock*, and under
 | `size` | `small` (the default): 24 px icons, the dock 44 px high. `medium`: 32 px icons, 56 px. `large`: 48 px icons, 80 px. `DockMeasures` has the numbers. |
 | `magnify` | How large the icon under the pointer grows, in percent of its size, the ones beside it less: 100 (they keep their size) to 250; the menus offer 100, 150 and 200 (the default). They begin to grow as the pointer comes near on the wallpaper, and grow upwards, out of the dock - over the windows, which lose nothing for it. |
 | `names` | The application's name over the icon pointed at (`true`, the default); else the tooltip says it after the usual wait. |
-| `show` | `always` (the default): the windows end above the dock. `dodge`: it goes below the edge while a window is where it would be. `hide`: it is seen while the pointer is at the screen's foot. In the last two the windows have the whole height. |
+| `show` | `always` (the default): the windows end above the dock. `dodge`: it goes below the edge while a window is where it would be. `hide`: it is seen while the pointer is on it, called by the pointer at the screen's foot where the dock is. In the last two the windows have the whole height. |
 
 **What it takes from the windows.** With `always` the windows leave the dock
 its own height and nothing for the gap under it. While no window reaches down
