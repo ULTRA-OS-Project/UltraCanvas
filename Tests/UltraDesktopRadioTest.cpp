@@ -8,6 +8,7 @@
 // `--check-radio [country]` does use the network: it asks the directory for
 // the country's stations and reads the first of them for a moment.
 // `--check-radio languages` asks for the stations in each language on offer.
+// Version: 0.2.0 - the languages of the stations
 // Version: 0.1.1 - letters the directory has lost
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -90,6 +91,27 @@ void TestStations() {
           "nothing asked for: the most listened to of all");
     Check(IsRadioLanguage("zh-Hant") && IsRadioLanguage("nb") && !IsRadioLanguage("tlh") && !IsRadioLanguage(""),
           "the languages the directory knows");
+}
+
+// The languages the stations of a country send in: what the board's menu offers to choose one by.
+void TestLanguages() {
+    std::cout << "The stations' languages\n";
+    const RadioStations list = ParseRadioStations(R"([
+        {"name": "One", "url_resolved": "https://one.example.org/", "language": "english"},
+        {"name": "Two", "url_resolved": "https://two.example.org/", "language": "german,swiss german"},
+        {"name": "Three", "url_resolved": "https://three.example.org/", "language": "Swiss German, french,schweizerdeutsch"},
+        {"name": "Four", "url_resolved": "https://four.example.org/", "language": ""},
+        {"name": "Five", "url_resolved": "https://five.example.org/", "language": "malayalam,norwegian"}])");
+    const auto of = [&](size_t i) { return i < list.stations.size() ? list.stations[i].languages : std::vector<std::string>{"?"}; };
+    Check(of(0) == std::vector<std::string>{"en"} && of(1) == std::vector<std::string>{"de"} &&
+                  of(2) == std::vector<std::string>{"de", "fr"} && of(3).empty(),
+          "one, one written twice, several, none");
+    Check(of(4) == std::vector<std::string>{"ml", "nb"}, "Malayalam is not Malay; Norwegian is there once");
+    Check(LanguagesOf(list) == std::vector<std::string>{"de", "en", "fr", "ml", "nb"}, "of all of them, the most frequent first");
+    Check(LanguagesOf({}).empty(), "no stations, none");
+    const std::string path = RadioStationsPath({"CH", "de", ""});
+    Check(path.find("&countrycode=CH") != std::string::npos && path.find("&language=german") != std::string::npos,
+          "a country's stations in one of them are asked for");
 }
 
 // WDR 4, Radio Köln, Rádio RCP and Líder FM stood in the directory like this on 2027-01-01.
@@ -508,6 +530,7 @@ int main(int argc, char** argv) {
 #endif
     TestStations();
     TestLostLetters();
+    TestLanguages();
     TestPlaylists();
     TestTitles();
 #ifdef ULTRADESKTOP_HAVE_NET

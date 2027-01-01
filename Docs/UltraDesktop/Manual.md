@@ -763,6 +763,10 @@ its name. The round green **+** is **Add widget**, then come **Refresh**,
     world. You can also paste the address of a stream there, and it plays.
   - The **globe** lists the stations of another country, or the ones in a
     language.
+  - With a country chosen, the same menu has its languages: *Switzerland*, then
+    *Deutsch*, lists the Swiss stations in German. The languages its most
+    listened-to stations use are there at once, every other one is under
+    **Other languages**, and **All languages** shows all of them again.
   - The radio goes on playing when you close the board. It stops when you
     press the button or remove the card. It does not start by itself when you
     turn the computer on.
@@ -833,8 +837,10 @@ kept, and if the board was open when you signed out it opens again.
 
 **Moving and sizing the cards.** Drag a card by its title - or anywhere on it that is not
 a button, a headline or a field - to put it where you want it; from then on
-every card stays where it is, and a card you add goes to the first free
-spot - below the others where the board is full, and the board scrolls to it.
+every card stays where it is. A card you add goes to the first free
+place on the screen that it fits in; a card with a list (news, radio, prices) is made a
+little lower for a smaller one. Only when there is no such place does it go further
+down, and the board scrolls to it.
 Drag the grip in a card's bottom-right corner, where the pointer becomes a
 diagonal arrow, to make it wider, narrower, taller or shorter: what it shows is laid out again for the new
 width, and a card you gave a height scrolls what does not fit - a taller news

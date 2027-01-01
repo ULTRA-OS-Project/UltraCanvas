@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopRadio.cpp
 // The radio's stations and its player. See the header.
+// Version: 0.2.0 - the languages a station sends in
 // Version: 0.1.1 - a letter the directory lost ("S\uFFFDdwestfalen") is put back: WithLostLetters
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -206,6 +207,17 @@ std::string WithLostLetters(const std::string& text, const std::vector<std::stri
     return out;
 }
 
+// The languages in what the directory has for a station, "swiss german,english": {"de", "en"}.
+std::vector<std::string> LanguageTags(const std::string& written) {
+    const std::vector<std::string> words = WordsAndRest(Lower(written));
+    std::vector<std::string> tags;
+    std::set<std::string> names;   // Norwegian and Chinese are on the list twice
+    for (const auto& [tag, name] : RadioLanguages()) {
+        if (std::find(words.begin(), words.end(), name) != words.end() && names.insert(name).second) tags.push_back(tag);
+    }
+    return tags;
+}
+
 } // namespace
 
 // ===== THE STATIONS =====
@@ -255,6 +267,7 @@ RadioStations ParseRadioStations(const std::string& json) {
             return WithLostLetters(text, words[station.country], written, german);
         };
         station.name = whole(Tidy(entry.Get("name").GetString()));
+        station.languages = LanguageTags(entry.Get("language").GetString());
         station.bitrate = static_cast<int>(entry.Get("bitrate").GetNumber());
         if (station.name.empty() || !IsWebAddress(station.address) || entry.Get("hls").GetNumber() != 0 ||
             Lower(entry.Get("codec").GetString("MP3")) != "mp3") {
@@ -275,6 +288,21 @@ RadioStations ParseRadioStations(const std::string& json) {
         list.stations.push_back(std::move(station));
     }
     return list;
+}
+
+std::vector<std::string> LanguagesOf(const RadioStations& list) {
+    std::vector<std::pair<std::string, size_t>> counts;
+    for (const RadioStation& station : list.stations) {
+        for (const std::string& tag : station.languages) {
+            const auto at = std::find_if(counts.begin(), counts.end(), [&](const auto& count) { return count.first == tag; });
+            if (at == counts.end()) counts.emplace_back(tag, 1);
+            else ++at->second;
+        }
+    }
+    std::stable_sort(counts.begin(), counts.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+    std::vector<std::string> tags;
+    for (const auto& [tag, count] : counts) tags.push_back(tag);
+    return tags;
 }
 
 #ifdef ULTRADESKTOP_HAVE_NET
