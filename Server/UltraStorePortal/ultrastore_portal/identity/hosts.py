@@ -110,6 +110,11 @@ def store_url(name: str, *args, **kwargs) -> str:
     return store_root() + path if split() else path
 
 
+def store_address(name: str, *args, **kwargs) -> str:
+    """One of the store's pages for a mail: always with the host."""
+    return store_root() + reverse(name, args=args, kwargs=kwargs, urlconf=settings.ROOT_URLCONF)
+
+
 def brand() -> str:
     """What the account calls itself: the store's with one host, its own
     name once it serves more than the store."""

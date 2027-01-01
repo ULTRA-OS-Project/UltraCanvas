@@ -189,6 +189,34 @@ class TwoFactor(models.Model):
         return f"{self.user}: {'on' if self.enabled_at else 'being set up'}"
 
 
+class FactorRemoval(models.Model):
+    """A second factor somebody lost, on its way off the account
+    (factor_removal.py): asked for by one operator, confirmed by another,
+    and then the person's to stop until `due_at`."""
+
+    PERSON, FACTOR, TEAM = "person", "factor", "team"
+    STOPPED_BY = [(PERSON, "The person: that was not me"), (FACTOR, "A sign-in with the second factor"), (TEAM, "The team")]
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="factor_removals")
+    conversation = models.PositiveBigIntegerField(help_text="The conversation it came from, by its number.")
+    again = models.BooleanField(default=False, help_text="Asked for within a day of the person stopping the one before.")
+    started_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name="+")
+    started_at = models.DateTimeField(default=timezone.now)
+    confirmed_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    due_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    stopped_at = models.DateTimeField(null=True, blank=True)
+    stopped_by = models.CharField(max_length=8, choices=STOPPED_BY, blank=True)
+    done_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-id"]
+        constraints = [models.UniqueConstraint(fields=["user"], condition=models.Q(stopped_at__isnull=True, done_at__isnull=True), name="one_open_factor_removal")]
+
+    def __str__(self) -> str:
+        return f"{self.user}: {'over' if self.stopped_at or self.done_at else 'waiting'}"
+
+
 class OperatorSession(models.Model):
     """An operator signed in at one of the team's applications
     (operators.py). The application holds the token; here is its hash. What

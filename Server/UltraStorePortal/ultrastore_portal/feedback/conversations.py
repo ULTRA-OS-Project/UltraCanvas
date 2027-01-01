@@ -199,10 +199,11 @@ def begin(*, title: str, body: str, author=None, email: str = "", about: str = "
 
 
 @transaction.atomic
-def begin_by_team(*, who: dict, author, title: str, body: str, about: str = "") -> Item:
+def begin_by_team(*, who: dict, author, title: str, body: str, about: str = "", mailed: bool = True) -> Item:
     """The team writes first: to an account, which finds it among its own
-    conversations and in its mail. The first words are an answer, so the
-    person's own text is empty."""
+    conversations and in its mail (`mailed` false: whoever calls mails its
+    own words). The first words are an answer, so the person's own text is
+    empty."""
     kind, ref = read_about(about, author)
     now = timezone.now()
     item = Item.objects.create(kind=SUPPORT, private=True, title=title, body="", author=author, author_name=services.shown_name(author),
@@ -211,7 +212,8 @@ def begin_by_team(*, who: dict, author, title: str, body: str, about: str = "") 
     Follow.objects.create(item=item, user=author)
     services.mark_seen(item, author)
     services.add_entry(item, kind=Entry.COMMENT, author_name=who["name"], staff=True, body=body, operator=who["id"])
-    tell(item, body, always=True)
+    if mailed:
+        tell(item, body, always=True)
     return item
 
 

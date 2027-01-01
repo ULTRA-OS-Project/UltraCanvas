@@ -624,6 +624,12 @@ OPERATOR_TWO_FACTOR_DAYS = int(env("OPERATOR_TWO_FACTOR_DAYS", "14"))
 if OPERATOR_TWO_FACTOR_DAYS < 0:
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_OPERATOR_TWO_FACTOR_DAYS is 0 or more")
 
+# How much an operator who helps people gives back on one order alone, in
+# euros; above it somebody who manages the money decides (billing/refunds.py).
+SUPPORT_REFUND_LIMIT = Decimal(env("SUPPORT_REFUND_LIMIT", "50"))
+if not SUPPORT_REFUND_LIMIT.is_finite() or SUPPORT_REFUND_LIMIT < 0:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_SUPPORT_REFUND_LIMIT is an amount in euros, 0 or more")
+
 # How long a conversation of Help is kept after it was solved
 # (feedback/conversations.py): then its words, its files and the address go.
 HELP_KEEP_DAYS = int(env("HELP_KEEP_DAYS", "730"))

@@ -229,7 +229,7 @@ class StoppedTests(FilesCase):
         self.assertIn("The reason: Sells copies of films <again> & again", mail.outbox[-1].body)
         self.assertIn("/storage/", mail.outbox[-1].body)
         self.assertIn("by mail to support@ultraos.eu.", mail.outbox[-1].body)
-        self.assertIn("/help/?about=decision:storage", mail.outbox[-1].body)
+        self.assertRegex(mail.outbox[-1].body, r"answer us here:\n\nhttp\S+/help/[\w-]+/\n")
         self.assertEqual(mail.outbox[-1].reply_to, ["support@ultraos.eu"])
         self.sign_in("carl@example.org")
         page = self.client.get("/storage/")

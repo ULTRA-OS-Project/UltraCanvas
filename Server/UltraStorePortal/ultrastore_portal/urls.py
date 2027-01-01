@@ -22,7 +22,7 @@ from .api import promote as ads
 from .api import purchases as purchases_api
 from .api import recovery as recovery_keys
 from .api import storage as storage_api
-from .api import storage_admin
+from .api import storage_admin, support
 from .api import views as api
 from .identity import sso
 from .identity import views as oidc
@@ -81,6 +81,7 @@ account_patterns = ([
     path("signin/code/", account_page(account.signin_code), name="signin_code"),
     path("choose/", account_page(account.choose), name="choose"),
     path("two-factor/", account_page(account.two_factor_page), name="two_factor"),
+    path("factor-removal/<str:token>/", account_page(account.factor_not_me), name="factor_removal"),
     path("signout/", account_page(account.SignOut.as_view(), on_store=sso.signout), name="signout"),
     path("password/reset/", account_page(account.PasswordReset.as_view()), name="password_reset"),
     path("password/reset/sent/", account_page(account.auth_views.PasswordResetDoneView.as_view(template_name="account/reset_sent.html")), name="password_reset_done"),
@@ -408,6 +409,31 @@ news_patterns = ([
 ], "news")
 
 # The team's applications signing an operator in (api/operators.py).
+# Helping people: what UltraAdminSupport asks (api/support.py). tests/test_staff.py walks over every one.
+support_patterns = ([
+    path("search", support.route(POST=support.search), name="search"),
+    path("people/open", support.route(POST=support.person_open), name="person_open"),
+    path("people/<int:pk>/sign-out", support.route(POST=support.person_sign_out), name="person_sign_out"),
+    path("people/<int:pk>/storage", support.route(POST=support.person_storage), name="person_storage"),
+    path("people/<int:pk>/factor", support.route(POST=support.person_factor), name="person_factor"),
+    path("factors", support.route(GET=support.factors), name="factors"),
+    path("factors/<int:pk>/confirm", support.route(POST=support.factor_confirm), name="factor_confirm"),
+    path("factors/<int:pk>/stop", support.route(POST=support.factor_stop), name="factor_stop"),
+    path("orders", support.route(GET=support.orders), name="orders"),
+    path("orders/<str:public_id>", support.route(GET=support.order), name="order"),
+    path("orders/<str:public_id>/refund", support.route(POST=support.order_refund), name="order_refund"),
+    path("orders/<str:public_id>/end-recurring", support.route(POST=support.order_end_recurring), name="order_end_recurring"),
+    path("refunds", support.route(GET=support.refund_requests), name="refunds"),
+    path("refunds/<int:pk>/decide", support.route(POST=support.refund_decide), name="refund_decide"),
+    path("refunds/<int:pk>/withdraw", support.route(POST=support.refund_withdraw), name="refund_withdraw"),
+    path("reports", support.route(GET=support.reports), name="reports"),
+    path("reports/<int:pk>", support.route(GET=support.report), name="report"),
+    path("reports/<int:pk>/decide", support.route(POST=support.report_decide), name="report_decide"),
+    path("apps/<appid:app_id>/<slug:action>", support.route(POST=support.app_action), name="app_action"),
+    path("reviews/<int:pk>/<slug:action>", support.route(POST=support.review_action), name="review_action"),
+    path("shared/<slug:action>", support.route(POST=support.shared_action), name="shared_action"),
+], "support")
+
 operators_patterns = ([
     path("signin", operators.route(POST=operators.signin), name="signin"),
     path("signout", operators.route(POST=operators.signout), name="signout"),
@@ -454,6 +480,7 @@ urlpatterns = [
     path("v1/", include(verify_api_patterns)),
     path("v1/", include(api_patterns)),
     path("v1/operators/", include(operators_patterns)),
+    path("v1/support/", include(support_patterns)),
     path("feedback/", include(feedback_patterns)),
     path("news/", include(news_patterns)),
     path("healthz", api.healthz, name="healthz"),

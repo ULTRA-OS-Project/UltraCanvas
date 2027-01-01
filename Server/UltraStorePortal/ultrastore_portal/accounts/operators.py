@@ -28,11 +28,11 @@ from django.contrib.auth import authenticate
 from django.utils import timezone
 
 from ..identity import hosts
-from . import two_factor
+from . import shield, two_factor
 from .models import OperatorSession, User
 from .roles import opened, reading
 
-__all__ = ["Refused", "sign_in", "operator_of", "sign_out", "describe", "factor_missing", "factor_due", "factor_address", "opens"]
+__all__ = ["Refused", "again", "sign_in", "operator_of", "sign_out", "describe", "factor_missing", "factor_due", "factor_address", "opens"]
 
 
 class Refused(Exception):
@@ -83,7 +83,7 @@ def sign_in(request, email: str, password: str, code: str = "", application: str
         raise Refused(401, "bad_credentials", "The email or the password is wrong")
     if not user.role:
         raise Refused(403, "forbidden", "This account is not one of the team's")
-    if two_factor.is_on(user) and not two_factor.check(user, code):
+    if two_factor.asked_at_sign_in(user) and not two_factor.check(user, code):
         raise Refused(401, "two_factor_required", "The six-digit code from your authenticator app, or a recovery code")
     if factor_missing(user):
         raise Refused(403, "two_factor_missing", f"Every operator needs two-factor sign-in. Turn it on at {factor_address()}, then sign in here")
@@ -107,6 +107,22 @@ def operator_of(token: str) -> User | None:
 
 def sign_out(token: str) -> bool:
     return bool(token) and OperatorSession.objects.filter(token_hash=_hash(token), ended__isnull=True).update(ended=timezone.now()) > 0
+
+
+def again(user: User, code: str, address: str, *, needed: bool = False) -> None:
+    """What cannot be undone asks for the second factor once more: a session
+    somebody walked away from must not be enough. An operator whose days to
+    set it up are still running has none to ask for, which is good enough
+    but where it is `needed`. Refused is answered, not raised again, by a
+    caller in a transaction: the count of wrong codes would go with it."""
+    if not two_factor.is_on(user):
+        if needed:
+            raise Refused(403, "two_factor_missing", f"This needs your own two-factor sign-in. Turn it on at {factor_address()}")
+        return
+    if shield.tries("operator-code", str(user.pk), address, 10, shield.QUARTER):
+        raise Refused(429, "too_many", "Too many attempts. Wait fifteen minutes and try again")
+    if not two_factor.check(user, code):
+        raise Refused(401, "two_factor_required", "This cannot be undone: the six-digit code your authenticator app shows now, or a recovery code. A code is good once - after a sign-in wait for the next one")
 
 
 def describe(user: User) -> dict:

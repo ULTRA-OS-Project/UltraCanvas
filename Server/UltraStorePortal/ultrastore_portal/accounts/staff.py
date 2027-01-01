@@ -86,7 +86,7 @@ def invite(email: str, roles, actor) -> StaffInvitation:
         raise Refused("This is an operator already: change their roles below.")
     StaffInvitation.objects.filter(email=email, accepted__isnull=True, withdrawn__isnull=True).update(withdrawn=timezone.now())
     row = StaffInvitation.objects.create(email=email, roles=roles, invited_by=actor)
-    link = hosts.store_url("operator:join", signing.dumps({"i": row.pk}, salt=INVITATION_SALT))
+    link = hosts.store_address("operator:join", signing.dumps({"i": row.pk}, salt=INVITATION_SALT))
     words = render_to_string("mail/staff_invitation.txt", {"by": actor.display_name, "roles": roles, "link": link, "days": INVITATION_DAYS,
                                                            "account": subject is not None, "signup": hosts.account_url("signup")})
     transaction.on_commit(lambda: send_mail("UltraStore: join the team", words, None, [email]))

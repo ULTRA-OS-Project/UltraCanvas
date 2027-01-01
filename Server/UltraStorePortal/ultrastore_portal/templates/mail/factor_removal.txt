@@ -1,0 +1,21 @@
+{% autoescape off %}Hello {{ user.display_name }},
+
+somebody who says they are you wrote to our team: the telephone with the
+authenticator app is lost, and the recovery codes too. Two of us looked at
+it. Two-factor sign-in will be taken off your {{ brand }} account on
+
+   {{ due|date:"j F Y, H:i" }} UTC
+
+If that was you, there is nothing to do. Your password is still needed after
+that; set two-factor sign-in up again with your new telephone then.
+
+IF THAT WAS NOT YOU, stop it now. One click is enough, and you need not sign
+in:
+
+   {{ link }}
+
+Then change your password. Somebody may be trying to get into your account.
+
+We never ask for your password or for a code.
+
+{{ brand }}{% endautoescape %}

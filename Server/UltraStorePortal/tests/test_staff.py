@@ -130,8 +130,11 @@ class WalkTests(TestCase):
                     given = {} if method == "get" else {"data": "{}", "content_type": "application/json"}
                     self.assertIn(send(address, **given).status_code, (401, 405))
                     self.assertIn(send(address, headers=session["verifier"], **given).status_code, (403, 405))
-                    if method != "get":   # an auditor reads, and changes nothing
-                        self.assertIn(send(address, headers=session["auditor"], **given).status_code, (403, 405))
+                    if method != "get":   # an auditor reads, and changes nothing; two calls read by POST (api/support.py)
+                        self.assertIn(send(address, headers=session["auditor"], **given).status_code, (400, 405) if address in READ_BY_POST else (403, 405))
+
+
+READ_BY_POST = ("/v1/support/search", "/v1/support/people/open")
 
 
 def team_calls() -> list[str]:
@@ -144,7 +147,7 @@ def team_calls() -> list[str]:
             if hasattr(entry, "url_patterns"):
                 walk(entry.url_patterns, route)
             elif re.search(r"v1/(admin|support|storage/admin|news/admin)/|feedback/v1/admin/", route):
-                found.append("/" + re.sub(r"<(\w+:)?\w+>", lambda m: "1" if m.group(1) == "int:" else "x" * 32, route).lstrip("/"))
+                found.append("/" + re.sub(r"<(\w+:)?\w+>", lambda m: {"int:": "1", "appid:": "org.example.app"}.get(m.group(1), "x" * 32), route).lstrip("/"))
     walk(get_resolver().url_patterns, "")
     return sorted(set(found))
 

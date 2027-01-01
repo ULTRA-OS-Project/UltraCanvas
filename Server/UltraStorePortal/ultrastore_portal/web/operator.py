@@ -20,7 +20,8 @@ import secrets
 from django.utils import timezone
 
 from .. import waiting
-from ..billing import payouts, providers, tax
+from ..accounts import operators, two_factor
+from ..billing import payouts, providers, refunds, tax
 from ..billing import services as billing
 from ..billing import paid_to
 from ..billing.models import Order, Payout, VatRate
@@ -31,7 +32,7 @@ from ..shops import services as shops
 from ..shops.models import Product
 from ..store.packages import package_path
 from .forms import DecisionForm, ReportDecisionForm, VatRateForm
-from .utils import ANY, may, operator_required, refuse_role
+from .utils import ANY, client_address, may, operator_required, refuse_role
 
 
 @operator_required(ANY)
@@ -193,8 +194,10 @@ def orders(request):
                                                     "missing": billing.missing_settings()})
 
 
-@operator_required("orders", to="money.manage")
+@operator_required("orders", to="orders.refund")
 def order(request, pk: int):
+    """One order: what moved on it, and money given back - up to the
+    operator's limit at once, above it asked for (billing/refunds.py)."""
     subject = get_object_or_404(Order.objects.select_related("app__publisher"), pk=pk)
     if request.method == "POST":
         revoke = {"yes": True, "no": False}.get(request.POST.get("revoke", ""))
@@ -202,17 +205,31 @@ def order(request, pk: int):
             if request.POST.get("action") == "end_recurring":
                 billing.end_due(request.user, order=subject)
                 messages.success(request, "The recurring payment is ended.")
+            elif request.POST.get("action") == "withdraw":
+                refunds.withdraw(int(request.POST.get("request", "0") or 0), request.user)
+                messages.success(request, "Nobody decides on it any more.")
+            elif request.POST.get("action") == "decline":
+                refunds.decide(int(request.POST.get("request", "0") or 0), request.user, make=False, answer=request.POST.get("answer", ""))
+                messages.success(request, "Declined. Whoever asked reads why.")
             else:
-                billing.refund(subject, request.user, amount=request.POST.get("amount", "").strip(), revoke=revoke,
-                               note=request.POST.get("note", "").strip(), once=request.POST.get("once", "")[:32])
-                messages.success(request, "The refund is made.")
+                operators.again(request.user, request.POST.get("code", ""), client_address(request))
+                if request.POST.get("action") == "make":
+                    refunds.decide(int(request.POST.get("request", "0") or 0), request.user, make=True, answer=request.POST.get("answer", ""))
+                    asked = None
+                else:
+                    asked = refunds.refund(subject, request.user, amount=request.POST.get("amount", "").strip(), revoke=revoke,
+                                           note=request.POST.get("note", "").strip(), once=request.POST.get("once", "")[:32])
+                messages.success(request, "The refund is made." if asked is None else "This is above what you give back alone: it is asked for, and waits for whoever manages the money.")
             return redirect("operator:order", pk)
-        except billing.BillingError as refused:
+        except (billing.BillingError, operators.Refused) as refused:
             messages.error(request, refused.description)
+        except ValueError:   # a request's number that is none
+            raise Http404 from None
     subject.refresh_from_db()
     provider = providers.get(subject.provider)
     return render(request, "operator/order.html", {"order": subject, "payments": subject.payments.all(), "left": billing.refundable(subject)[1],
                                                    "provider": provider.name if provider else subject.provider, "once": secrets.token_hex(8),
+                                                   "asked": refunds.open_of(subject), "limit": refunds.limit_of(request.user, subject), "factor": two_factor.is_on(request.user),
                                                    "history": AuditEntry.objects.filter(target_kind="order", target=subject.public_id)[:30]})
 
 

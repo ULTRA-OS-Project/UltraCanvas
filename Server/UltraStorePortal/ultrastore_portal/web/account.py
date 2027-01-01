@@ -27,7 +27,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from django.conf import settings
 
 from .. import qr
-from ..accounts import closure, shield, two_factor
+from ..accounts import closure, factor_removal, shield, two_factor
 from ..identity import hosts, provider, recovery, sessions
 from ..identity.models import Client
 from ..verify import people
@@ -256,7 +256,7 @@ class SignIn(auth_views.LoginView):
     def form_valid(self, form):
         # An account with a second factor is not signed in by its password
         # alone: the code comes first (signin_code).
-        if two_factor.is_on(form.get_user()):
+        if two_factor.asked_at_sign_in(form.get_user()):
             return _owe_second_factor(self.request, form.get_user(), self.get_success_url())
         # Someone else signing in where a person is signed in: an account
         # more on this browser. The first one stays signed in beside it,
@@ -461,6 +461,19 @@ def two_factor_page(request):
         "left": len(record.recovery) if record else 0, "codes": codes, "password": password, "code": code,
         "secret": " ".join(record.secret[i:i + 4] for i in range(0, len(record.secret), 4)) if waiting else "", "otpauth_url": url,
         "picture": qr.svg(qr.encode(url), size=220, title="The secret for the authenticator app") if waiting else ""})
+
+
+@never_cache
+def factor_not_me(request, token: str):
+    """*That was not me*: a second factor the team is about to take off stays
+    on (accounts/factor_removal.py). The link of the mail opens this page
+    without a sign-in, and the button stops it: a mail server that looks at
+    links first must not."""
+    row = factor_removal.of_link(token)
+    stopped = request.method == "POST" and row is not None and factor_removal.not_me(row.user)
+    response = render(request, "account/factor_removal.html", {"removal": row, "stopped": stopped})
+    response["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 @login_required

@@ -13,13 +13,15 @@ and what it is (`target`), for an application that opens it itself.
 from __future__ import annotations
 
 import datetime as dt
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from django.conf import settings
 from django.urls import reverse
 
+from .accounts import factor_removal
 from .accounts.operators import opens
 from .affiliates.models import AffiliateProfile
+from .billing import refunds
 from .feedback import conversations
 from .promote import direct, listing_ads
 from .promote.models import PolicyVersion
@@ -38,6 +40,7 @@ class Entry:
     since: dt.datetime
     url: str
     target: tuple[str, str] = ("", "")   # what it is and which: ("report", "12")
+    asked_by: int | None = None          # the operator who asked for it: somebody else decides
 
 
 @dataclass
@@ -74,6 +77,10 @@ def products_count() -> int:
     return shops.waiting().count()
 
 
+def _operator(user) -> str:
+    return user.display_name if user is not None else "somebody"
+
+
 def _check(case) -> tuple[str, str]:
     """What a case is called outside its own page: an organisation's name, and
     never a person's - a trader's name is one."""
@@ -90,6 +97,14 @@ def groups() -> list[Group]:
     out.append(Group("help", "Questions to answer", "feedback", "feedback.answer", questions.count(), reverse("operator:home"), [
         Entry(f"help-{h.item_id}-{h.waiting_since:%Y%m%d%H%M%S}", h.item.title, h.item.author_name, h.waiting_since, reverse("operator:home"), ("conversation", str(h.item_id)))
         for h in questions[:ITEMS]]))
+    factors = factor_removal.to_confirm()
+    out.append(Group("factors", "Lost second factors to confirm", "people", "people.help", factors.count(), reverse("operator:home"), [
+        Entry(f"factor-{r.pk}", "A lost second factor" + (", asked for again" if r.again else ""), f"asked by {_operator(r.started_by)}", r.started_at, reverse("operator:home"),
+              ("factor", str(r.pk)), r.started_by_id) for r in factors[:ITEMS]]))
+    wanted = refunds.waiting()
+    out.append(Group("refunds", "Refunds to decide", "orders", "money.manage", wanted.count(), reverse("operator:orders"), [
+        Entry(f"refund-{r.pk}", f"{r.amount} {r.currency}: {r.order.app_name}", f"asked by {_operator(r.asked_by)}", r.asked_at, reverse("operator:order", args=[r.order_id]),
+              ("refund", r.order.public_id), r.asked_by_id) for r in wanted[:ITEMS]]))
     if settings.PROMOTE:
         ads = _ads()
         out.append(Group("ads", "Ads to confirm", "programmes", "programmes.manage", len(ads), reverse("operator:ads"), ads[:ITEMS]))
@@ -117,6 +132,12 @@ def groups() -> list[Group]:
     return out
 
 
+def _without(group: Group, user) -> Group:
+    """The group without what this operator asked for: it waits for somebody else."""
+    others = [entry for entry in group.entries if entry.asked_by is None or entry.asked_by != user.pk]
+    return replace(group, count=group.count - (len(group.entries) - len(others)), entries=others)
+
+
 def notices(user) -> list[dict]:
     """What is switched on without what belongs to it, in the areas this
     operator reads."""
@@ -131,7 +152,7 @@ def notices(user) -> list[dict]:
 
 def describe(user) -> dict:
     """The same as the team's application reads it."""
-    found = [group for group in groups() if opens(user, group.area)]
+    found = [_without(group, user) for group in groups() if opens(user, group.area)]
     return {
         "count": sum(group.count for group in found),
         "url": settings.BASE_URL + reverse("operator:home"),

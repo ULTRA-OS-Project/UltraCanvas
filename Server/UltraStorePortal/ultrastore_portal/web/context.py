@@ -7,7 +7,7 @@ from django.conf import settings
 from django.utils.functional import SimpleLazyObject
 
 from .. import waiting
-from ..accounts import operators
+from ..accounts import factor_removal, operators
 from ..identity import hosts
 from ..shops import constants as shops_constants
 from ..shops import services as shops_services
@@ -42,6 +42,9 @@ def portal(request):
         # The day by which an operator has to turn two-factor sign-in on, and where (operator/base.html).
         "factor_due": SimpleLazyObject(lambda: operators.factor_due(request.user) if request.user.is_authenticated else None),
         "factor_address": operators.factor_address,
+        # A second factor the team is about to take off, and the page that stops it (accounts/factor_removal.py): on every page of whoever is signed in.
+        "factor_going": SimpleLazyObject(lambda: factor_removal.pending(request.user) if request.user.is_authenticated else None),
+        "factor_stop_url": lambda: factor_removal.link(factor_removal.pending(request.user)),
         # What the operator has still to look at (operator/base.html). Asked for once, and only by a page that shows it.
         "ads_waiting": lru_cache(waiting.ads_count), "products_waiting": lru_cache(waiting.products_count),
         "checks_waiting": lru_cache(verify.waiting_count), "questions_waiting": lru_cache(waiting.questions_count),

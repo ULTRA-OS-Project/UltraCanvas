@@ -44,7 +44,7 @@ from django.db import transaction
 from django.template.loader import render_to_string
 from django.utils import timezone
 
-from .models import OperatorSession, TwoFactor, User
+from .models import FactorRemoval, OperatorSession, TwoFactor, User
 
 REACTIVATE_SALT = "ultrastore-portal.reactivate-account"
 REACTIVATE_MAX_AGE = 15 * 60
@@ -188,6 +188,7 @@ def erase(user) -> User:
     was = user.state
     Grant.objects.filter(user=user).delete()      # with their codes and tokens
     TwoFactor.objects.filter(user=user).delete()
+    FactorRemoval.objects.filter(user=user).delete()
     OperatorSession.objects.filter(user=user).delete()
     SignIn.objects.filter(user=user).delete()
     Consent.objects.filter(user=user).delete()

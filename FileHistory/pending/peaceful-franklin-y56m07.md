@@ -103,3 +103,38 @@ checked_people
 ## Server/UltraStorePortal/ultrastore_portal/web/context.py
 ## Server/UltraStorePortal/ultrastore_portal/web/storefront.py
 Help: a question to the team as a conversation, from an application and from the help page, with its own statuses, trust and retention
+
+## Server/UltraStorePortal/tests/test_staff.py
+## Server/UltraStorePortal/tests/test_storage_accounts.py
+## Server/UltraStorePortal/tests/test_waiting.py
+## Server/UltraStorePortal/ultrastore_portal/accounts/closure.py
+## Server/UltraStorePortal/ultrastore_portal/accounts/management/commands/accounts.py
+## Server/UltraStorePortal/ultrastore_portal/accounts/models.py
+## Server/UltraStorePortal/ultrastore_portal/accounts/operators.py
+## Server/UltraStorePortal/ultrastore_portal/accounts/staff.py
+## Server/UltraStorePortal/ultrastore_portal/accounts/two_factor.py
+## Server/UltraStorePortal/ultrastore_portal/billing/admin.py
+## Server/UltraStorePortal/ultrastore_portal/billing/models.py
+## Server/UltraStorePortal/ultrastore_portal/feedback/conversations.py
+## Server/UltraStorePortal/ultrastore_portal/identity/hosts.py
+## Server/UltraStorePortal/ultrastore_portal/settings.py
+## Server/UltraStorePortal/ultrastore_portal/storage/accounts.py
+## Server/UltraStorePortal/ultrastore_portal/templates/_messages.html
+## Server/UltraStorePortal/ultrastore_portal/templates/mail/storage_stopped.txt
+## Server/UltraStorePortal/ultrastore_portal/templates/operator/order.html
+## Server/UltraStorePortal/ultrastore_portal/urls.py
+## Server/UltraStorePortal/ultrastore_portal/waiting.py
+## Server/UltraStorePortal/ultrastore_portal/web/account.py
+## Server/UltraStorePortal/ultrastore_portal/web/context.py
+## Server/UltraStorePortal/ultrastore_portal/web/operator.py
+## Server/UltraStorePortal/tests/test_support.py
+## Server/UltraStorePortal/ultrastore_portal/accounts/factor_removal.py
+## Server/UltraStorePortal/ultrastore_portal/accounts/migrations/0007_support.py
+## Server/UltraStorePortal/ultrastore_portal/accounts/support.py
+## Server/UltraStorePortal/ultrastore_portal/api/support.py
+## Server/UltraStorePortal/ultrastore_portal/billing/migrations/0008_support.py
+## Server/UltraStorePortal/ultrastore_portal/billing/refunds.py
+## Server/UltraStorePortal/ultrastore_portal/templates/account/factor_removal.html
+## Server/UltraStorePortal/ultrastore_portal/templates/mail/factor_removal.txt
+## Server/UltraStorePortal/ultrastore_portal/templates/mail/factor_removed.txt
+Support for UltraAdminSupport: people, orders and reports under /v1/support/, refunds above a limit asked for, a lost second factor taken off by two operators and 72 hours

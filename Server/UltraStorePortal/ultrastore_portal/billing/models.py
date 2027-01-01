@@ -279,3 +279,32 @@ class Payout(models.Model):
 
     def __str__(self) -> str:
         return f"{self.publisher} {self.amount} {self.currency} until {self.until}"
+
+
+class RefundRequest(models.Model):
+    """A refund above what the operator who wants it gives back alone
+    (refunds.py): it waits for somebody who manages the money, and is made
+    with this amount or not at all."""
+
+    ASKED, MADE, DECLINED, WITHDRAWN = "asked", "made", "declined", "withdrawn"
+    STATES = [(ASKED, "Asked for"), (MADE, "Made"), (DECLINED, "Declined"), (WITHDRAWN, "Withdrawn")]
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="refund_requests")
+    amount = models.DecimalField(max_digits=9, decimal_places=2)
+    currency = models.CharField(max_length=3)
+    revoke = models.BooleanField(null=True, blank=True, help_text="The licence: taken back, left, or - not said - as the rules of a refund have it.")
+    note = models.CharField(max_length=300)
+    conversation = models.PositiveBigIntegerField(null=True, blank=True, help_text="The conversation it came from, by its number.")
+    state = models.CharField(max_length=10, choices=STATES, default=ASKED)
+    asked_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    asked_at = models.DateTimeField(auto_now_add=True)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    decided_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    answer = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["-id"]
+        constraints = [models.UniqueConstraint(fields=["order"], condition=models.Q(decided_at__isnull=True), name="one_open_refund_request")]
+
+    def __str__(self) -> str:
+        return f"{self.amount} {self.currency} of {self.order.public_id}: {self.state}"

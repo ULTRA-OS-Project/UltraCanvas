@@ -11,9 +11,9 @@ the same page that shows what you keep:
 {% endif %}
 {{ page }}
 {% if stopped %}
-If you think this is a mistake, or have a question, write to us here:
+If you think this is a mistake, or have a question, answer us here:
 
-{{ help }}
+{{ answer }}
 
 or by mail to {{ support }}.
 {% endif %}

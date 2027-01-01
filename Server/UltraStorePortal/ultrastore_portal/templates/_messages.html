@@ -1,1 +1,2 @@
+{% if factor_going and not removal %}<div class="alert alert-danger" role="alert"><b>Two-factor sign-in will be taken off your account {{ user.email }} on {{ factor_going.due_at|date:"j F Y, H:i" }} UTC.</b> Somebody who says they are you told us that the telephone and the recovery codes are lost. If that was not you, <a href="{{ factor_stop_url }}">stop it now</a>.</div>{% endif %}
 {% for message in messages %}<div class="alert alert-{{ message.tags|default:'primary' }}" role="status">{{ message }}</div>{% endfor %}
