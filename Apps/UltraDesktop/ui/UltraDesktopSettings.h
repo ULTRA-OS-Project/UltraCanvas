@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.48.0 - WidgetSettings::FindPlace, LeastHeight, BoardBottom: where a new card goes among the others
 // Version: 0.47.0 - ChooseLayoutIn: a layout put into a settings file without opening the desktop
 // Version: 0.46.0 - shortcuts: the key combinations that work from any program (ShortcutActions), and
 //                  HoldShortcuts, which lets them go while UOS-Settings waits for a new one
@@ -176,9 +177,9 @@ struct DesktopWidget {
     double longitude = 0;
     // radio: the station last played - its stream's address, its name and the
     // directory's id of it ("" for an address typed in) -, which stations the
-    // card lists - a country's ("DE"), a language's ("de"), those with
-    // `search` in their name, or with none of the three the most popular of
-    // all -, and how loud it is, 0 to 1.
+    // card lists - a country's ("DE"), a language's ("de"), a country's in
+    // one language with both, those with `search` in their name, or with none
+    // of the three the most popular of all -, and how loud it is, 0 to 1.
     std::string station;
     std::string stationName;
     std::string stationId;
@@ -272,6 +273,9 @@ struct WidgetSettings {
     static std::vector<DesktopWidget> DefaultBoard();
     // How tall a card is that shows all of what a new one has in it.
     static float UsualHeight(const std::string& kind);
+    // How low a new one may be made to fit between others: a card that holds a
+    // list scrolls it; for every other kind it is the usual height.
+    static float LeastHeight(const std::string& kind);
     // The grid a card is moved and sized on, which is also the gap between two
     // and the board's padding, and a card's standard width: 21 steps of it.
     static constexpr float kCardGrid = 16;
@@ -282,6 +286,19 @@ struct WidgetSettings {
     // stock indexes, commodities and the system monitor too; one with too
     // little scrolls. The board is no first one afterwards.
     void LayOutFirstBoard(float width, float height);
+    // Where the lowest card in sight ends on a board `height` tall.
+    static float BoardBottom(float height);
+    // A card's place on the board, from its top left.
+    struct CardRect {
+        float x = 0, y = 0, width = 0, height = 0;
+    };
+    // Where a new card goes among the `taken` places of a board `width` x
+    // `height`: the first free one from the top left, row by row, for a card
+    // `usual` tall. When that is not in sight, the tallest free place that is,
+    // of at least `least`; without one of those either, the first after all -
+    // on a full board under the others.
+    static CardRect FindPlace(const std::vector<CardRect>& taken, float cardWidth, float usual, float least,
+                              float width, float height);
     bool HasPlace() const { return !placeName.empty(); }
     DesktopWidget* FindWidget(const std::string& id);
     // Adds a card of `kind` at the end with a new id, and returns it.

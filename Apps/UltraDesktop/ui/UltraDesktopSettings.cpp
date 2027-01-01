@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.51.0 - WidgetSettings::FindPlace, LeastHeight, BoardBottom
 // Version: 0.49.2 - the first board leaves room for the widest scrollbar
 // Version: 0.49.1 - the Earth card's "asia-globe"
 // Version: 0.50.0 - ChooseLayoutIn
@@ -87,6 +88,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <sstream>
 #include <utility>
 
@@ -1329,6 +1331,13 @@ float WidgetSettings::UsualHeight(const std::string& kind) {
     return 304;
 }
 
+float WidgetSettings::LeastHeight(const std::string& kind) {
+    for (const char* list : {"news", "ultranews", "radio", "stocks", "indexes", "commodities", "currencies"}) {
+        if (kind == list) return std::min(UsualHeight(kind), 304.0f);   // three prices, five stations
+    }
+    return UsualHeight(kind);
+}
+
 std::vector<DesktopWidget> WidgetSettings::DefaultBoard() {
     // A first board to show what there is, in the order LayOutFirstBoard puts
     // the cards down: on a full-HD screen the clock over the air, the weather
@@ -1358,7 +1367,7 @@ void WidgetSettings::LayOutFirstBoard(float width, float height) {
     constexpr float kScrollbar = 16;   // a board longer than the screen shows one
     const float step = kCardWidth + kCardGrid;
     const int columns = std::max(1, static_cast<int>(std::floor((width - kCardGrid - kScrollbar) / step)));
-    const float bottom = std::floor((height - kCardGrid) / kCardGrid) * kCardGrid;
+    const float bottom = BoardBottom(height);
     std::vector<float> ends(static_cast<size_t>(columns), kCardGrid);   // where each column's next card goes
     const auto shortest = [&ends]() { return std::min_element(ends.begin(), ends.end()); };
     const auto put = [&](DesktopWidget& w, float tall) {
@@ -1380,6 +1389,43 @@ void WidgetSettings::LayOutFirstBoard(float width, float height) {
     for (DesktopWidget& w : board) {
         if (isLast(w)) put(w, toBottom(w));
     }
+}
+
+float WidgetSettings::BoardBottom(float height) { return std::floor((height - kCardGrid) / kCardGrid) * kCardGrid; }
+
+WidgetSettings::CardRect WidgetSettings::FindPlace(const std::vector<CardRect>& taken, float cardWidth, float usual,
+                                                   float least, float width, float height) {
+    const float bottom = BoardBottom(height);
+    // How much is free downwards from a point for a card this wide, the gap round each card left.
+    const auto room = [&](float x, float y) {
+        float free = std::numeric_limits<float>::max();
+        for (const CardRect& r : taken) {
+            if (x >= r.x + r.width + kCardGrid || r.x >= x + cardWidth + kCardGrid) continue;   // beside it
+            if (y >= r.y + r.height + kCardGrid) continue;                                      // under it
+            free = std::min(free, std::max(0.0f, r.y - kCardGrid - y));
+        }
+        return free;
+    };
+    float lowest = kCardGrid;   // nothing is taken from here down
+    for (const CardRect& r : taken) {
+        lowest = std::max(lowest, std::ceil((r.y + r.height + kCardGrid) / kCardGrid) * kCardGrid);
+    }
+    CardRect first{kCardGrid, lowest, cardWidth, usual};
+    CardRect lower{0, 0, cardWidth, 0};
+    bool found = false;
+    for (float y = kCardGrid; y <= lowest && !found; y += kCardGrid) {
+        for (float x = kCardGrid; x + cardWidth + kCardGrid <= width && !found; x += kCardGrid) {
+            const float free = room(x, y);
+            if (free >= usual) {
+                first = {x, y, cardWidth, usual};
+                found = true;
+            }
+            const float inSight = std::floor(std::min({free, bottom - y, usual}) / kCardGrid) * kCardGrid;
+            if (inSight > lower.height) lower = {x, y, cardWidth, inSight};
+        }
+    }
+    if (first.y + usual <= bottom) return first;
+    return lower.height >= least ? lower : first;
 }
 
 DesktopWidget* WidgetSettings::FindWidget(const std::string& id) {

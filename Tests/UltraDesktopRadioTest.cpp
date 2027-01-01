@@ -1,6 +1,6 @@
 // Tests/UltraDesktopRadioTest.cpp
 // The widget board's radio with no internet and no sound card: Radio Browser's
-// answer, the request for it, playlists and the titles between the sound; and
+// answer, the request for it, letters it has lost, playlists and the titles between the sound; and
 // the player against a station on this machine - it plays, it says what is on,
 // it goes on after a gap and after a connection that breaks off, it stops at
 // once, and it says why when it cannot play.
@@ -8,6 +8,8 @@
 // `--check-radio [country]` does use the network: it asks the directory for
 // the country's stations and reads the first of them for a moment.
 // `--check-radio languages` asks for the stations in each language on offer.
+// Version: 0.2.0 - the languages of the stations
+// Version: 0.1.1 - letters the directory has lost
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -89,6 +91,61 @@ void TestStations() {
           "nothing asked for: the most listened to of all");
     Check(IsRadioLanguage("zh-Hant") && IsRadioLanguage("nb") && !IsRadioLanguage("tlh") && !IsRadioLanguage(""),
           "the languages the directory knows");
+}
+
+// The languages the stations of a country send in: what the board's menu offers to choose one by.
+void TestLanguages() {
+    std::cout << "The stations' languages\n";
+    const RadioStations list = ParseRadioStations(R"([
+        {"name": "One", "url_resolved": "https://one.example.org/", "language": "english"},
+        {"name": "Two", "url_resolved": "https://two.example.org/", "language": "german,swiss german"},
+        {"name": "Three", "url_resolved": "https://three.example.org/", "language": "Swiss German, french,schweizerdeutsch"},
+        {"name": "Four", "url_resolved": "https://four.example.org/", "language": ""},
+        {"name": "Five", "url_resolved": "https://five.example.org/", "language": "malayalam,norwegian"}])");
+    const auto of = [&](size_t i) { return i < list.stations.size() ? list.stations[i].languages : std::vector<std::string>{"?"}; };
+    Check(of(0) == std::vector<std::string>{"en"} && of(1) == std::vector<std::string>{"de"} &&
+                  of(2) == std::vector<std::string>{"de", "fr"} && of(3).empty(),
+          "one, one written twice, several, none");
+    Check(of(4) == std::vector<std::string>{"ml", "nb"}, "Malayalam is not Malay; Norwegian is there once");
+    Check(LanguagesOf(list) == std::vector<std::string>{"de", "en", "fr", "ml", "nb"}, "of all of them, the most frequent first");
+    Check(LanguagesOf({}).empty(), "no stations, none");
+    const std::string path = RadioStationsPath({"CH", "de", ""});
+    Check(path.find("&countrycode=CH") != std::string::npos && path.find("&language=german") != std::string::npos,
+          "a country's stations in one of them are asked for");
+}
+
+// WDR 4, Radio Köln, Rádio RCP and Líder FM stood in the directory like this on 2027-01-01.
+void TestLostLetters() {
+    std::cout << "Letters the directory has lost\n";
+    const auto names = [](const std::string& json) {
+        std::string all;
+        for (const RadioStation& station : ParseRadioStations(json).stations) {
+            all += "[" + station.name + (station.tags.empty() ? "" : " | " + station.tags) + "]";
+        }
+        return all;
+    };
+    const auto check = [&](const std::string& json, const std::string& expected, const std::string& what) {
+        const std::string got = names(json);
+        Check(got == expected, what + ": " + got);
+    };
+    check(R"([{"name": "WDR 4 S\uFFFDdwestfalen", "countrycode": "DE", "url_resolved": "https://icecast.wdr.de/wdr/wdr4/suedwestfalen/mp3/128/stream.mp3"},
+              {"name": "WDR 4 M�nsterland", "countrycode": "DE", "url_resolved": "https://icecast.wdr.de/wdr/wdr4/muensterland/mp3/128/stream.mp3"},
+              {"name": "Radio K�ln", "countrycode": "DE", "homepage": "https://www.radiokoeln.de/index.html", "url_resolved": "https://stream.lokalradio.nrw/444z7kb"}])",
+          "[WDR 4 Südwestfalen][WDR 4 Münsterland][Radio Köln]", "from the station's address");
+    check(R"([{"name": "�STERREICH 1", "countrycode": "AT", "url_resolved": "https://a.example.org/oesterreich1"},
+              {"name": "Stra�enfest", "countrycode": "", "language": "german", "url_resolved": "https://b.example.org/strassenfest"}])",
+          "[ÖSTERREICH 1][Straßenfest]", "a large letter, and ß");
+    check(R"([{"name": "R�dio RCP", "countrycode": "BR", "url_resolved": "https://a.example.org/1", "tags": "forr�"},
+              {"name": "Ràdio Flaixbac", "countrycode": "ES", "url_resolved": "https://b.example.org/2"},
+              {"name": "Rádio Forró", "countrycode": "BR", "url_resolved": "https://c.example.org/3", "tags": "forró"}])",
+          "[Rádio RCP | forró][Ràdio Flaixbac][Rádio Forró | forró]", "from another station of the same country");
+    check(R"([{"name": "L�der FM", "countrycode": "BR", "homepage": "https://riopreto.liderfm.com.br/", "url_resolved": "https://a.example.org/1"}])",
+          "[Lider FM]", "without its accent when nothing says which");
+    check(R"([{"name": "Jesus � o F�r ����", "countrycode": "BR", "homepage": "https://o.example.org/for-e-far", "url_resolved": "https://a.example.org/1"}])",
+          "[Jesus � o F�r ����]", "what nothing tells stays as it is");
+    check(R"([{"name": "WDR 4 Südwestfalen", "countrycode": "DE", "url_resolved": "https://a.example.org/1"},
+              {"name": "WDR 4 S�dwestfalen", "countrycode": "DE", "url_resolved": "https://a.example.org/2"}])",
+          "[WDR 4 Südwestfalen]", "the same station with and without: once");
 }
 
 void TestPlaylists() {
@@ -472,6 +529,8 @@ int main(int argc, char** argv) {
     (void)argv;
 #endif
     TestStations();
+    TestLostLetters();
+    TestLanguages();
     TestPlaylists();
     TestTitles();
 #ifdef ULTRADESKTOP_HAVE_NET
