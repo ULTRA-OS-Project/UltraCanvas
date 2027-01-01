@@ -5,11 +5,13 @@
 //   * misspelled words are marked; code, addresses, @names, #tags and smileys
 //     are not;
 //   * automatic: a German message of four words switches to German, and the
-//     field at the status line says "Auto: Deutsch"; a shorter one does not;
+//     field at the status line says "Auto: Deutsch"; a shorter one does not,
+//     and what was found of one message does not hold for the next;
 //   * chosen by hand, a language stays, whatever is written, and the field
 //     says "Deutsch" alone; "Detect Language Automatically" takes that back;
-//   * the Auto-correct box corrects a word as it is typed, turns checking on
-//     with it, and shows off while nothing is checked;
+//   * the Auto-correct box corrects a word as it is typed - but not the first
+//     words of a message in the other language -, turns checking on with it,
+//     and shows off while nothing is checked;
 //   * every change is kept (the choices, and the call that saves them).
 //
 // Needs a window: run it under Xvfb. Skips itself when there is no display.
@@ -101,6 +103,7 @@ public:
     }
     std::vector<std::string> GetSuggestions(const std::string& word, int) override {
         if (current_ == "en" && word == "mesage") return {"message"};
+        if (current_ == "en" && word == "hallo") return {"hello"};
         return {};
     }
 
@@ -246,6 +249,16 @@ int main() {
     composer.Settle();
     TEST("none of its words is marked any more", composer.Marked().empty());
     TEST("the next start begins with that language", choices.language == "de" && choices.autoLanguage && kept == 1);
+    input->SetText("xaaa xbbb xccc xddd xeee xfff xggg xhhh xiii xjjj ");
+    composer.Settle();
+    TEST("a message in no language leaves it", service.GetLanguage() == "de");
+    input->SetText("");
+    composer.Type("we meet today then ");
+    composer.Until([&]() { return service.GetLanguage() == "en"; });
+    TEST("and the next, shorter one is looked at anew", service.GetLanguage() == "en");
+    input->SetText("");
+    composer.Type("hallo es geht dann ");
+    composer.Until([&]() { return service.GetLanguage() == "de"; });
     TEST("the menu marks the automatic choice, not a language",
          Ticked(spelling) == std::vector<std::string>{"Detect Language Automatically"});
 
@@ -269,6 +282,10 @@ int main() {
     composer.Type("hello the mesage ");
     composer.Until([&]() { return input->GetText() == "hello the message "; });
     TEST("a word is corrected once it is typed", input->GetText() == "hello the message ");
+    input->SetText("");
+    composer.Type("hallo ");
+    composer.Settle();
+    TEST("the first word of a German message is not made English", input->GetText() == "hallo ");
     input->SetText("");
     composer.Type("hello the `mesage ` ");
     composer.Type("is here ");

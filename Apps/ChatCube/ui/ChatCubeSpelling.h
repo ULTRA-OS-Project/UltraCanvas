@@ -76,6 +76,7 @@ private:
     std::function<void()> changed_;
     bool                  started_ = false;
     bool                  showing_ = false;             // ShowState sets the box: no click of the owner's
+    std::string           firstWord_;                   // of the message last checked: another one, another message
     std::weak_ptr<UltraCanvas::UltraCanvasTextArea>    input_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> controls_;
     std::shared_ptr<UltraCanvas::UltraCanvasCheckbox>  correct_;

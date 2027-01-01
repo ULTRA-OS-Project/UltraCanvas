@@ -15,3 +15,7 @@ PartsNotSpelled: the code, addresses, names and tags a spell check leaves alone
 ## Apps/ChatCube/ui/ChatCubeSpelling.h
 ## Tests/ChatCubeSpellingTest.cpp
 new: the message field's spelling, corrected as it is typed, in the language found or chosen
+
+## UltraCanvas/core/UltraCanvasSpellChecker.cpp
+## Tests/SpellCheckerTest.cpp
+with detection on, auto-correct leaves a word another installed dictionary knows while the text is too short to tell its language

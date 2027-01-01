@@ -1966,7 +1966,17 @@ bool UltraCanvasSpellChecker::ServeAutoCorrection() {
     word.text = job.correction.error.word;
     if (IsSpanSkipped(word, job.options)) return true;
     job.correction.correction = LookUpCorrection(job.correction.error.word);
-    if (!job.correction.correction.empty()) handOut();
+    if (job.correction.correction.empty()) return true;
+    // A text too short to tell its language may be the start of one in another:
+    // where languages are looked for, a word one of them knows is no slip -
+    // "Hallo" is not made "Hello" before the German behind it has been typed.
+    const SpellLanguageDetectionOptions detection = GetLanguageDetectionOptions();
+    if (detection.enabled &&
+        static_cast<int>(SpellCheckText::TokenizeWords(job.correction.text).size()) <= detection.minimumWords) {
+        const SpellLanguageGuess guess = DetectLanguage(job.correction.error.word, SpellCheckOptions(), 1);
+        if (guess.sampledWords > 0 && guess.errorRate == 0.0) return true;
+    }
+    handOut();
     return true;
 }
 

@@ -314,7 +314,11 @@ stays marked, for the user to choose. The correction must be
 The capitals of the word are kept: `Teh` becomes `The`. Words the options skip
 (`shouldSkipRange` included), added or ignored words are never corrected, nor is
 any while most of the text is flagged: it is in another language than the
-dictionary. `GetAutoCorrection(word)` tells what a word would become.
+dictionary. With automatic language detection on, a word that another installed
+dictionary knows is not corrected either while the text has no more than
+`minimumWords` words: *Hallo* stays *Hallo* at the start of a German text that
+is still checked against English. `GetAutoCorrection(word)` tells what a word
+would become.
 
 ```cpp
 SpellAutoCorrectOptions correcting = spell.GetAutoCorrectOptions();
