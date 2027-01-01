@@ -7,7 +7,7 @@ from django.conf import settings
 from django.utils.functional import SimpleLazyObject
 
 from .. import waiting
-from ..accounts.roles import PERMISSIONS
+from ..accounts import operators
 from ..identity import hosts
 from ..shops import constants as shops_constants
 from ..shops import services as shops_services
@@ -34,10 +34,14 @@ def portal(request):
         "affiliates_on": settings.AFFILIATES,
         "my_publisher": SimpleLazyObject(lambda: services.publisher_of(request.user)),
         "my_role": SimpleLazyObject(lambda: getattr(services.membership_of(request.user), "role", "")),
-        # What the operator looking at a page may change there, by the
-        # permission's name with an underscore for the dot (`may.review_decide`):
-        # a page shows the controls of nothing else (accounts/roles.py).
-        "may": SimpleLazyObject(lambda: {name.replace(".", "_"): True for name in PERMISSIONS.get(getattr(request.user, "role", ""), ())}),
+        # What the operator looking at a page may read and change, by the
+        # permission's name with an underscore for the dot (`may.orders_read`,
+        # `may.review_decide`): the menu and a page show nothing else
+        # (accounts/roles.py).
+        "may": SimpleLazyObject(lambda: {name.replace(".", "_"): True for name in getattr(request.user, "permissions", ())}),
+        # The day by which an operator has to turn two-factor sign-in on, and where (operator/base.html).
+        "factor_due": SimpleLazyObject(lambda: operators.factor_due(request.user) if request.user.is_authenticated else None),
+        "factor_address": operators.factor_address,
         # What the operator has still to look at (operator/base.html). Asked for once, and only by a page that shows it.
         "ads_waiting": lru_cache(waiting.ads_count), "products_waiting": lru_cache(waiting.products_count),
         "checks_waiting": lru_cache(verify.waiting_count),

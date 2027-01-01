@@ -87,7 +87,7 @@ def enabled() -> bool:
 def why_not(user) -> str:
     """Why this operator may not decide on checks or open what is sealed; ""
     when they may."""
-    if not allowed(getattr(user, "role", ""), PERMISSION):
+    if not allowed(getattr(user, "roles", ()), PERMISSION):
         return "Only a verifier decides on checks. It is a role of its own: an admin is none by being an admin."
     if not two_factor.is_on(user):
         return "Turn on two-factor sign-in on your account's page first: a verifier needs it."
@@ -1561,7 +1561,7 @@ def waiting_count() -> int:
 
 def verifiers() -> dict:
     """Who can decide: with only one, nothing that needs two gets confirmed."""
-    users = [user for user in get_user_model().objects.filter(is_staff=True, is_active=True) if allowed(user.role, PERMISSION)]
+    users = [user for user in get_user_model().objects.filter(is_staff=True, is_active=True) if user.may(PERMISSION)]
     ready = [user for user in users if two_factor.is_on(user)]
     return {"all": len(users), "ready": len(ready)}
 

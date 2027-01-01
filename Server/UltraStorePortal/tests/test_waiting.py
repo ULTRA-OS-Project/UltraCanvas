@@ -99,7 +99,7 @@ class ProductTests(ShopCase):
 
     def test_the_switch_and_who_may(self):
         lamp = self.lamp()
-        support = User.objects.create_user("sam@example.org", PASSWORD, name="Sam", email_verified=True, is_staff=True, operator_role="support")
+        support = User.objects.create_user("sam@example.org", PASSWORD, name="Sam", email_verified=True, is_staff=True, operator_roles=["support"])
         services.publish(lamp, None)
         self.sign_in(support.email)
         self.assertNotContains(self.client.get("/operator/products/org.acme.lamp/"), "Release it into the shop")
@@ -253,7 +253,7 @@ class QueueTests(ShopCase):
         self.assertNotEqual({g["kind"]: g for g in self.ask().json()["groups"]}["products"]["items"][0]["id"], before)
 
     def test_a_role_reads_all_and_is_told_what_is_its_own(self):
-        User.objects.create_user("rita@example.org", PASSWORD, name="Rita", email_verified=True, is_staff=True, operator_role="reviewer")
+        User.objects.create_user("rita@example.org", PASSWORD, name="Rita", email_verified=True, is_staff=True, operator_roles=["reviewer"])
         self.assertEqual({g["kind"] for g in self.ask("rita@example.org").json()["groups"] if g["yours"]}, {"apps", "products", "publishers"})
 
     def test_the_policy_prepared_and_put_in_force(self):

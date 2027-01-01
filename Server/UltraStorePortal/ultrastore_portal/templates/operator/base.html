@@ -9,20 +9,24 @@
         {% with name=request.resolver_match.url_name %}
         <nav class="nav nav-pills flex-column" aria-label="Operator">
           <a class="nav-link{% if request.resolver_match.namespace == 'operator' %}{% if name == 'home' or name == 'release' or name == 'report' or name == 'product' %} active{% endif %}{% endif %}" href="{% url 'operator:home' %}">Review queue</a>
-          <a class="nav-link{% if name == 'publishers' or name == 'publisher' %} active{% endif %}" href="{% url 'operator:publishers' %}">Publishers</a>
-          <a class="nav-link{% if name == 'apps' %} active{% endif %}" href="{% url 'operator:apps' %}">Apps</a>
-          {% if verify_on %}<a class="nav-link d-flex align-items-center{% if name == 'verify' or name == 'verify_case' or name == 'verify_person' or name == 'verify_organisations' or name == 'verify_organisation' %} active{% endif %}" href="{% url 'operator:verify' %}">UltraVerify{% if checks_waiting %} <span class="badge ms-auto bg-warning-subtle text-warning-emphasis">{{ checks_waiting }}</span>{% endif %}</a>{% endif %}
-          <a class="nav-link{% if name == 'orders' or name == 'order' %} active{% endif %}" href="{% url 'operator:orders' %}">Orders</a>
-          <a class="nav-link{% if name == 'payouts' or name == 'payout' %} active{% endif %}" href="{% url 'operator:payouts' %}">Payouts</a>
-          <a class="nav-link{% if name == 'tax' %} active{% endif %}" href="{% url 'operator:tax' %}">Tax</a>
-          {% if affiliates_on %}<a class="nav-link{% if name == 'affiliates' or name == 'affiliate' or name == 'affiliate_payouts' or name == 'affiliate_payout' %} active{% endif %}" href="{% url 'operator:affiliates' %}">Affiliates</a>{% endif %}
-          <a class="nav-link{% if name == 'promote' or name == 'policy' %} active{% endif %}" href="{% url 'operator:promote' %}">Advertising</a>
-          {% if promote_on %}<a class="nav-link d-flex align-items-center{% if name == 'ads' or name == 'ad' %} active{% endif %}" href="{% url 'operator:ads' %}">Ads to confirm{% if ads_waiting %} <span class="badge ms-auto bg-warning-subtle text-warning-emphasis">{{ ads_waiting }}</span>{% endif %}</a>{% endif %}
-          <a class="nav-link{% if name == 'storage' or name == 'storage_accounts' or name == 'storage_account' %} active{% endif %}" href="{% url 'operator:storage' %}">Cloud storage</a>
-          <a class="nav-link{% if name == 'news' or name == 'news_new' or name == 'news_edit' %} active{% endif %}" href="{% url 'operator:news' %}">ULTRA OS News</a>
-          <a class="nav-link{% if name == 'audit' %} active{% endif %}" href="{% url 'operator:audit' %}">Audit log</a>
+          {% if may.store_read %}<a class="nav-link{% if name == 'publishers' or name == 'publisher' %} active{% endif %}" href="{% url 'operator:publishers' %}">Publishers</a>{% endif %}
+          {% if may.store_read %}<a class="nav-link{% if name == 'apps' %} active{% endif %}" href="{% url 'operator:apps' %}">Apps</a>{% endif %}
+          {% if verify_on and may.verify_decide %}<a class="nav-link d-flex align-items-center{% if name == 'verify' or name == 'verify_case' or name == 'verify_person' or name == 'verify_organisations' or name == 'verify_organisation' %} active{% endif %}" href="{% url 'operator:verify' %}">UltraVerify{% if checks_waiting %} <span class="badge ms-auto bg-warning-subtle text-warning-emphasis">{{ checks_waiting }}</span>{% endif %}</a>{% endif %}
+          {% if may.orders_read %}<a class="nav-link{% if name == 'orders' or name == 'order' %} active{% endif %}" href="{% url 'operator:orders' %}">Orders</a>{% endif %}
+          {% if may.money_read %}<a class="nav-link{% if name == 'payouts' or name == 'payout' %} active{% endif %}" href="{% url 'operator:payouts' %}">Payouts</a>{% endif %}
+          {% if may.money_read %}<a class="nav-link{% if name == 'tax' %} active{% endif %}" href="{% url 'operator:tax' %}">Tax</a>{% endif %}
+          {% if affiliates_on and may.programmes_read %}<a class="nav-link{% if name == 'affiliates' or name == 'affiliate' or name == 'affiliate_payouts' or name == 'affiliate_payout' %} active{% endif %}" href="{% url 'operator:affiliates' %}">Affiliates</a>{% endif %}
+          {% if may.programmes_read %}<a class="nav-link{% if name == 'promote' or name == 'policy' %} active{% endif %}" href="{% url 'operator:promote' %}">Advertising</a>{% endif %}
+          {% if promote_on and may.programmes_read %}<a class="nav-link d-flex align-items-center{% if name == 'ads' or name == 'ad' %} active{% endif %}" href="{% url 'operator:ads' %}">Ads to confirm{% if ads_waiting %} <span class="badge ms-auto bg-warning-subtle text-warning-emphasis">{{ ads_waiting }}</span>{% endif %}</a>{% endif %}
+          {% if may.plans_read %}<a class="nav-link{% if name == 'storage' %} active{% endif %}" href="{% url 'operator:storage' %}">Cloud storage</a>{% endif %}
+          {% if may.people_read %}<a class="nav-link{% if name == 'storage_accounts' or name == 'storage_account' %} active{% endif %}" href="{% url 'operator:storage_accounts' %}">Storage accounts</a>{% endif %}
+          {% if may.reports_read %}<a class="nav-link{% if name == 'storage_shared' %} active{% endif %}" href="{% url 'operator:storage_shared' %}">Shared files</a>{% endif %}
+          {% if may.news_read %}<a class="nav-link{% if name == 'news' or name == 'news_new' or name == 'news_edit' %} active{% endif %}" href="{% url 'operator:news' %}">ULTRA OS News</a>{% endif %}
+          {% if may.audit_read %}<a class="nav-link{% if name == 'audit' %} active{% endif %}" href="{% url 'operator:audit' %}">Audit log</a>{% endif %}
+          {% if may.staff_read %}<a class="nav-link{% if name == 'staff' or name == 'staff_member' %} active{% endif %}" href="{% url 'operator:staff' %}">Staff</a>{% endif %}
+          <a class="nav-link{% if name == 'me' %} active{% endif %}" href="{% url 'operator:me' %}">My own page</a>
           <div class="sub">Records</div>
-          <a class="nav-link" href="{% url 'admin:index' %}">Admin site</a>
+          {% if user.is_superuser %}<a class="nav-link" href="{% url 'admin:index' %}">Admin site</a>{% endif %}
           <a class="nav-link" href="{% url 'api:catalog' %}">catalog.json</a>
         </nav>
         {% endwith %}
@@ -30,6 +34,7 @@
     </aside>
     <div class="col min-w-0">
       {% include "_messages.html" %}
+      {% if factor_due %}<div class="alert alert-warning" data-factor-due><b>Turn on two-factor sign-in by {{ factor_due|date:"j F Y" }}.</b> From then on no operator's page opens without it. <a href="{{ factor_address }}">Set it up</a></div>{% endif %}
       {% block content %}{% endblock %}
     </div>
   </div>

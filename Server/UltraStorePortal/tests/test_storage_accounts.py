@@ -119,8 +119,8 @@ class AccountsPageTests(StorageCase):
         return [row.email.split("@")[0] for row in accounts.overview(**asked)]
 
     def staff(self, role: str) -> None:
-        self.operator.operator_role = role
-        self.operator.save(update_fields=["operator_role"])
+        self.operator.operator_roles = [role]
+        self.operator.save(update_fields=["operator_roles"])
 
     def test_who_keeps_the_most_is_first(self):
         self.keeps(self.carl, 2 * GB)
@@ -165,7 +165,10 @@ class AccountsPageTests(StorageCase):
                 AccountStorage.objects.all().delete()
                 self.staff(role)
                 page = self.client.get(self.page)
-                self.assertEqual(("Set it" in page.content.decode(), "Stop new files</button>" in page.content.decode()), (may_amount, may_stop))
+                if role == "reviewer":   # opens no person's page at all
+                    self.assertEqual((page.status_code, self.client.post(self.page, stop).status_code), (403, 403))
+                    continue
+                self.assertEqual(("Set it</button>" in page.content.decode(), "Stop new files</button>" in page.content.decode()), (may_amount, may_stop))
                 self.post(self.page, amount)
                 self.assertEqual(services.base_gigabytes(self.carl) == 9, may_amount)
                 self.post(self.page, stop)

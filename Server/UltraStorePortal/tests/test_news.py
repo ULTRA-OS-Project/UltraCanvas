@@ -33,8 +33,8 @@ class NewsCase(TestCase):
         override.enable()
         self.addCleanup(override.disable)
         cache.clear()
-        self.alex = User.objects.create_user("alex@example.org", PASSWORD, name="Alex", email_verified=True, is_staff=True, operator_role="admin")
-        self.ada = User.objects.create_user("ada@example.org", PASSWORD, name="Ada", email_verified=True, is_staff=True, operator_role="auditor")
+        self.alex = User.objects.create_user("alex@example.org", PASSWORD, name="Alex", email_verified=True, is_staff=True, operator_roles=["admin"])
+        self.ada = User.objects.create_user("ada@example.org", PASSWORD, name="Ada", email_verified=True, is_staff=True, operator_roles=["auditor"])
         self.dana = User.objects.create_user("dana@example.org", PASSWORD, name="Dana", email_verified=True)
         now = timezone.now()
         self.old = Post.objects.create(slug="old", title="Older news", summary="Before.", published_at=now - dt.timedelta(days=3))
@@ -157,8 +157,8 @@ class NewsAdminServiceCase(TestCase):
         override.enable()
         self.addCleanup(override.disable)
         cache.clear()
-        User.objects.create_user("rita@example.org", PASSWORD, name="Rita", email_verified=True, is_staff=True, operator_role="reviewer")
-        User.objects.create_user("ada@example.org", PASSWORD, name="Ada", email_verified=True, is_staff=True, operator_role="auditor")
+        User.objects.create_user("rita@example.org", PASSWORD, name="Rita", email_verified=True, is_staff=True, operator_roles=["reviewer"])
+        User.objects.create_user("ada@example.org", PASSWORD, name="Ada", email_verified=True, is_staff=True, operator_roles=["auditor"])
 
     def bearer(self, email: str) -> dict:
         answer = self.client.post("/v1/operators/signin", json.dumps({"email": email, "password": PASSWORD}), content_type="application/json")

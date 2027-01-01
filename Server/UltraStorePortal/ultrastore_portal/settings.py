@@ -131,7 +131,7 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    "ultrastore_portal.accounts.apps.PortalAdminConfig",   # django.contrib.admin, with the operators' second factor
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -617,6 +617,12 @@ if not re.fullmatch(r"[A-Za-z0-9]{1,11}|[0-9]{1,16}", BUDGETSMS_FROM):
 OPERATOR_SESSION_HOURS = int(env("OPERATOR_SESSION_HOURS", "12"))
 if OPERATOR_SESSION_HOURS < 1:
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_OPERATOR_SESSION_HOURS is at least 1")
+# Every operator needs two-factor sign-in: so many days after they became one
+# (and after the day this was installed, for those who were). Then the
+# operator's pages and the team's applications open nothing until it is on.
+OPERATOR_TWO_FACTOR_DAYS = int(env("OPERATOR_TWO_FACTOR_DAYS", "14"))
+if OPERATOR_TWO_FACTOR_DAYS < 0:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_OPERATOR_TWO_FACTOR_DAYS is 0 or more")
 
 # The feedback board (feedback/, UltraFeedback), under <root>/feedback/. The
 # team is the portal's operators, signed in (accounts/operators.py); the

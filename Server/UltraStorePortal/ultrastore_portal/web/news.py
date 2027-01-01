@@ -46,7 +46,7 @@ def news_post(request, slug: str):
 
 # ------------------------------------------------------------------ the operator's
 
-@operator_required
+@operator_required("news")
 def operator_news(request):
     return render(request, "operator/news.html", {
         "posts": Post.objects.all().order_by("-created"),
@@ -54,7 +54,7 @@ def operator_news(request):
     })
 
 
-@operator_required(to="news.post")
+@operator_required("news", to="news.post")
 def operator_news_edit(request, pk: int | None = None):
     post = get_object_or_404(Post, pk=pk) if pk else Post()
     form = NewsPostForm(request.POST or None, instance=post)
@@ -71,7 +71,7 @@ def operator_news_edit(request, pk: int | None = None):
 
 
 @require_POST
-@operator_required(to="news.post")
+@operator_required("news", to="news.post")
 def operator_news_picture(request, pk: int, action: str):
     """A post's pictures: `add` (image, caption), `cover` and `remove`
     (picture), `uncover`."""
@@ -102,7 +102,7 @@ def operator_news_picture(request, pk: int, action: str):
 
 
 @require_POST
-@operator_required
+@operator_required("news")
 def operator_news_action(request, pk: int, action: str):
     if not may(request, "news.post"):
         return refuse_role(request)

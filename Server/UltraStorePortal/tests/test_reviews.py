@@ -279,7 +279,7 @@ class LookingAfterTests(ReviewCase):
     def test_only_who_handles_reports_removes_one(self):
         review = self.write(self.jonas)
         there = f"/operator/reviews/{review.pk}/"
-        User.objects.create_user("rita@example.org", PASSWORD, is_staff=True, email_verified=True, operator_role="auditor")
+        User.objects.create_user("rita@example.org", PASSWORD, is_staff=True, email_verified=True, operator_roles=["auditor"])
         for email in ("rita@example.org", "sofia@example.net", "dev@example.org"):
             self.sign_in(email)
             self.post(there, {"action": "remove", "reason": "No."})

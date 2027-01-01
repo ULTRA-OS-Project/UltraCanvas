@@ -14,6 +14,7 @@ from django.views.static import serve
 from .api import affiliates as referrals
 from .api import chatcube as chatcube_api
 from .api import billing as buying
+from .accounts.operators import factor_missing
 from .api import feedback, operators
 from .api import news as news_api
 from .api import parcels as parcels_api
@@ -27,7 +28,7 @@ from .identity import sso
 from .identity import views as oidc
 from .identity.hosts import account_page, on_account_host
 from .verify.urls import operator_verify_patterns, verify_api_patterns, verify_patterns
-from .web import account, affiliates, console, direct_ads, news, operator, pay, promote, reviews, shops, shops_console, storage, storage_accounts, storefront, verification
+from .web import account, affiliates, console, direct_ads, news, operator, operator_staff, pay, promote, reviews, shops, shops_console, storage, storage_accounts, storefront, verification
 
 
 class AppId:
@@ -218,6 +219,10 @@ operator_patterns = ([
     path("storage/accounts/<int:pk>/", storage_accounts.operator_account, name="storage_account"),
     path("storage/shared/", storage.operator_shared, name="storage_shared"),
     path("audit/", operator.audit, name="audit"),
+    path("staff/", operator_staff.operators, name="staff"),
+    path("staff/<int:pk>/", operator_staff.operator, name="staff_member"),
+    path("me/", operator_staff.me, name="me"),
+    path("join/<str:token>/", operator_staff.join, name="join"),
     path("news/", news.operator_news, name="news"),
     path("news/new/", news.operator_news_edit, name="news_new"),
     path("news/<int:pk>/", news.operator_news_edit, name="news_edit"),
@@ -409,7 +414,8 @@ def admin_signin(request):
     if not request.user.is_authenticated:
         return redirect_to_login(target)
     if request.user.is_staff:
-        return redirect("admin:index")
+        # An operator whose second factor is missing sets it up first: that page says so.
+        return redirect("operator:home" if factor_missing(request.user) else "admin:index")
     # Signed in, and not an operator: another of their accounts may be one.
     # They pick it, or add it, on the chooser; nothing goes on by itself, so
     # a wrong pick comes back here once and does not go round.

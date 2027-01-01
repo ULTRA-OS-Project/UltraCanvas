@@ -85,7 +85,7 @@ def buy(request, gigabytes: int, pricing: str):
         "form": form, "title": f"Cloud storage: {plan.name}", "submit": f"Continue to pay {price:.2f} {currency}", "lead": lead})
 
 
-@operator_required(to="money.manage")
+@operator_required("plans", to="money.manage")
 def operator_storage(request):
     """The variables: the free amount, the currency, the offers."""
     if request.method == "POST":
@@ -116,7 +116,7 @@ def operator_storage(request):
         "plans": [{"plan": plan, "offered": plan.pk in offered, "paying": paying.get(plan.pk, 0)} for plan in StoragePlan.objects.all()]})
 
 
-@operator_required(to="reports.handle")
+@operator_required("reports", to="reports.handle")
 def operator_shared(request):
     """A file that was reported: nobody fetches it any more, or again."""
     if request.method == "POST":
@@ -130,4 +130,5 @@ def operator_shared(request):
                 messages.success(request, "Stopped: nobody can fetch this file any more.")
         except services.Refused as refused:
             messages.error(request, str(refused))
-    return redirect("operator:storage")
+        return redirect("operator:storage_shared")
+    return render(request, "operator/shared.html")

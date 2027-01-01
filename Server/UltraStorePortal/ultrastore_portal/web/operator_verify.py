@@ -2,9 +2,9 @@
 with everything that is decided in it, the letter to print, a sealed name or
 a paper opened, and the confirmed organisations.
 
-Every operator reads the queue and a case; only a verifier with the second
-factor on changes one or opens what is sealed. That is checked in
-verify/services.py, whatever a page shows.
+The pages are the verifier's alone, an admin's not either; and only a
+verifier with the second factor on changes a case or opens what is sealed.
+That is checked in verify/services.py as well, whatever a page shows.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ GERMAN = {"DE", "AT", "CH", "LI", "LU"}
 def verify_operator(view):
     """One of these pages: an operator's, and nowhere while UltraVerify is off."""
     @wraps(view)
-    @operator_required
+    @operator_required("verify")
     def wrapper(request, *args, **kwargs):
         if not settings.VERIFY:
             raise Http404

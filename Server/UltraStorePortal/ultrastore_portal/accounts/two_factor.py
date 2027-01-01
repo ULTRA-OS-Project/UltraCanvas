@@ -9,9 +9,8 @@ which is used up - at the portal's sign-in page and at the sign-in of the
 team's applications (operators.py). A code is taken once: the time step of
 the last one is kept.
 
-Somebody who lost both the app and the codes asks an operator, who - after
-checking who is asking another way - removes the second factor in the admin
-site (the account's page there, *Second factor*).
+Somebody who lost both the app and the codes asks for help: two operators
+take it off, three days after the person was told (factor_removal.py).
 """
 
 from __future__ import annotations

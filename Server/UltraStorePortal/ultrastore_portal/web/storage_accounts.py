@@ -16,7 +16,7 @@ from ..storage.models import StoredContent, size_text
 from .utils import may, operator_required, refuse_role
 
 
-@operator_required
+@operator_required("people")
 def operator_accounts(request):
     """Who keeps how much, the most first."""
     show, search = request.GET.get("show", ""), request.GET.get("search", "").strip()
@@ -36,7 +36,7 @@ CHANGES = {   # of one account: what the role must carry, what does it, what is 
 }
 
 
-@operator_required
+@operator_required("people")
 def operator_account(request, pk: int):
     """One account: what it keeps, what it may keep and why so much, and
     what the operator decides for it."""

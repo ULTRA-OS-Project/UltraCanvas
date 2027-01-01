@@ -150,7 +150,7 @@ class Helpers:
 
     @staticmethod
     def operator(email: str, name: str, role: str = "verifier", factor: bool = True):
-        user = User.objects.create_user(email, PASSWORD, name=name, email_verified=True, is_staff=True, operator_role=role)
+        user = User.objects.create_user(email, PASSWORD, name=name, email_verified=True, is_staff=True, operator_roles=[role])
         if factor:
             TwoFactor.objects.create(user=user, secret="JBSWY3DPEHPK3PXP", enabled_at=timezone.now())
         return user
@@ -502,7 +502,7 @@ class DecisionTests(VerifyCase):
     def test_a_confirmation_is_taken_back_with_a_reason(self):
         organisation = self.confirmed()
         url = f"/operator/verify/organisations/{organisation.public_id}/"
-        self.assertContains(self.do(self.admin, url, {"text": "Closed."}), "Only a verifier")
+        self.assertEqual(self.do(self.admin, url, {"text": "Closed."}).status_code, 403)
         self.assertIsNotNone(organisation.confirmed)
         self.do(self.vera, url, {"text": "The register says it is dissolved."})
         self.assertIsNone(organisation.confirmed)
@@ -600,10 +600,12 @@ class SealedTests(VerifyCase):
         proof = self.meet(case)
         url = f"/operator/verify/{case.public_id}/person/"
         bare = self.operator("bea@example.org", "Bea", factor=False)
-        for wrong, says in ((self.admin, "Only a verifier"), (bare, "two-factor sign-in"), (self.operator("ada@example.org", "Ada", "auditor"), "Only a verifier")):
+        for wrong in (self.admin, self.operator("ada@example.org", "Ada", "auditor")):
             page = self.do(wrong, url, {"proof": proof.pk}, follow=True)
-            self.assertNotContains(page, "Dana Beispiel")
-            self.assertContains(page, says)
+            self.assertNotContains(page, "Dana Beispiel", status_code=403)
+        page = self.do(bare, url, {"proof": proof.pk}, follow=True)
+        self.assertNotContains(page, "Dana Beispiel")
+        self.assertContains(page, "two-factor sign-in")
         self.assertEqual(self.do(self.dana, url, {"proof": proof.pk}).status_code, 403)
         self.assertEqual(self.as_(self.vera).get(url).status_code, 405)
         self.assertFalse(AuditEntry.objects.filter(action="verify.open").exists())
@@ -631,7 +633,7 @@ class SealedTests(VerifyCase):
         services.decide_acting(case, self.vera, "register", "Line 4: Dana Beispiel, acts alone.")
         ours = f"/operator/verify/{case.public_id}/"
         self.assertNotContains(self.as_(self.vera).get(ours), "Dana Beispiel")
-        self.assertNotContains(self.do(self.admin, ours + "notes/", follow=True), "Dana Beispiel")
+        self.assertNotContains(self.do(self.admin, ours + "notes/", follow=True), "Dana Beispiel", status_code=403)
         self.assertFalse(AuditEntry.objects.filter(action="verify.open_notes").exists())
         page = self.do(self.vera, ours + "notes/")
         self.assertContains(page, "Managing director: Dana Beispiel")
@@ -650,8 +652,8 @@ class SealedTests(VerifyCase):
         kept = (self.folder / "verify" / paper.file_id).read_bytes()
         self.assertNotIn(b"Dana", kept)
         url = f"/operator/verify/{case.public_id}/paper/{paper.pk}/"
-        for wrong in (self.admin, self.operator("bea@example.org", "Bea", factor=False)):
-            self.assertEqual(self.do(wrong, url).status_code, 302)
+        for wrong, answer in ((self.admin, 403), (self.operator("bea@example.org", "Bea", factor=False), 302)):
+            self.assertEqual(self.do(wrong, url).status_code, answer)
         self.assertEqual(self.do(self.vera, url).content, PDF)
         self.assertEqual(AuditEntry.objects.filter(action="verify.open_paper").count(), 1)
         self.assertContains(self.do(self.dana, f"/verify/case/{case.public_id}/", {"action": "paper", "paper-file": SimpleUploadedFile("a.exe", b"MZ....")}), "is a PDF")
@@ -1247,16 +1249,21 @@ class PageTests(VerifyCase):
         self.do(self.dana, f"/verify/case/{case.public_id}/", {"action": "take_back"})
         self.assertEqual(self.state(case), Case.LAPSED)
 
-    def test_an_admin_reads_the_queue_and_decides_nothing(self):
+    def test_an_admin_opens_nothing_here_and_decides_nothing(self):
         case = self.ask()
         url = f"/operator/verify/{case.public_id}/"
-        page = self.as_(self.admin).get(url)
-        self.assertContains(page, "data-why-not")
-        self.assertNotContains(page, 'name="action"')
-        self.do(self.admin, url, {"action": "record", **{"record-" + key: value for key, value in ENTRY.items()}})
+        for page in ("/operator/verify/", "/operator/verify/organisations/", url):
+            self.assertEqual(self.as_(self.admin).get(page).status_code, 403, page)
+        self.assertNotContains(self.as_(self.admin).get("/operator/"), "/operator/verify/")
+        self.assertEqual(self.do(self.admin, url, {"action": "record", **{"record-" + key: value for key, value in ENTRY.items()}}).status_code, 403)
         self.assertIsNone(case.organisation.record)
-        self.do(self.admin, url + "letter/")
+        self.assertEqual(self.do(self.admin, url + "letter/").status_code, 403)
         self.assertFalse(Letter.objects.exists())
+        # Somebody who is both has the verifier's part by being one.
+        User.objects.filter(pk=self.admin.pk).update(operator_roles=["admin", "verifier"])
+        page = self.as_(self.admin).get(url)
+        self.assertContains(page, "data-why-not", msg_prefix="and needs the second factor for it, like every verifier")
+        self.assertNotContains(page, 'name="action"')
 
     def test_what_waits_names_no_person(self):
         self.ask(kind="trader", name="Dana Beispiel")
@@ -1268,7 +1275,7 @@ class PageTests(VerifyCase):
         self.assertEqual((group["count"], group["yours"]), (2, True))
         self.assertNotIn("Dana", json.dumps(found))
         self.assertNotIn("Eve", json.dumps(found))
-        self.assertFalse(next(group for group in waiting.describe(self.admin)["groups"] if group["kind"] == "verify")["yours"])
+        self.assertNotIn("verify", [group["kind"] for group in waiting.describe(self.admin)["groups"]], "an admin is not told either")
 
     def test_the_json_answer(self):
         organisation = self.confirmed()

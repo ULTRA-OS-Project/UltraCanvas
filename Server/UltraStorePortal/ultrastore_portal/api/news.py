@@ -102,7 +102,9 @@ def _who(request, *, writing: bool = False):
     user = operators.operator_of(bearer(request))
     if user is None:
         raise Refused(401, "unauthorized", "The session is over: sign in again")
-    if writing and not operators.allowed(user.role, "news.post"):
+    if not operators.opens(user, "news"):
+        raise Refused(403, "forbidden", f"The role {user.role} does not open the news")
+    if writing and not user.may("news.post"):
         raise Refused(403, "forbidden", f"The role {user.role} reads the news and changes nothing")
     return user
 
@@ -175,7 +177,7 @@ def _write(request, post: Post, user, body: dict) -> Post:
 
 def admin_me(request):
     user = _who(request)
-    return {**operators.describe(user), "may_write": operators.allowed(user.role, "news.post")}
+    return {**operators.describe(user), "may_write": user.may("news.post")}
 
 
 def admin_posts(request):

@@ -485,7 +485,7 @@ class SanctionForm(forms.Form):
     money = forms.CharField(widget=forms.Textarea(attrs={"rows": 2}), required=False, label="The money", help_text="Which commissions are taken back, and what is paid.")
 
 
-@operator_required(to="reports.handle")
+@operator_required("programmes", to="programmes.manage")
 @affiliates_on
 def operator_affiliates(request):
     state = request.GET.get("state", AffiliateProfile.APPLIED)
@@ -514,7 +514,7 @@ def operator_affiliates(request):
         "met_by": verification.due() if verification.enabled() else None})
 
 
-@operator_required(to="money.manage")
+@operator_required("money", "programmes", to="money.manage")
 @affiliates_on
 def operator_payouts(request):
     """The affiliates' payouts: make them for everything due, and see what
@@ -539,7 +539,7 @@ def operator_payouts(request):
         "waiting": [{"name": p.handle, "payee": p, "url": reverse("operator:affiliate", args=[p.pk])} for p in paid_to.waiting(AffiliateProfile)]})
 
 
-@operator_required(to="money.manage")
+@operator_required("money", "programmes", to="money.manage")
 @affiliates_on
 def operator_payout(request, pk: int):
     """One payout: what it holds, where it goes, and marking it paid."""
@@ -571,7 +571,7 @@ def _checked(profile: AffiliateProfile) -> dict | None:
             "phone": verification.phone_proven(profile), "by": verification.asked_by(profile), "missing": verification.missing(profile)}
 
 
-@operator_required(to="programmes.manage")
+@operator_required("programmes", to="programmes.manage")
 @affiliates_on
 def operator_affiliate(request, pk: int):
     profile = get_object_or_404(AffiliateProfile.objects.select_related("user", "superaffiliate"), pk=pk)

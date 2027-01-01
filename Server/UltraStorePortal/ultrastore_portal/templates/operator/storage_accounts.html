@@ -1,7 +1,7 @@
 {% extends "operator/base.html" %}
 {% block title %}Accounts - Cloud storage - Operator{% endblock %}
 {% block content %}
-<div class="page-head"><h1>Cloud storage: the accounts</h1><span class="text-secondary">{{ page.paginator.count }}</span><a class="btn btn-outline-secondary ms-auto" href="{% url 'operator:storage' %}">The amounts and offers</a></div>
+<div class="page-head"><h1>Cloud storage: the accounts</h1><span class="text-secondary">{{ page.paginator.count }}</span>{% if may.plans_read %}<a class="btn btn-outline-secondary ms-auto" href="{% url 'operator:storage' %}">The amounts and offers</a>{% endif %}</div>
 <nav class="nav nav-pills gap-1 mb-3" aria-label="Accounts by their storage">
   {% for value, label in shown %}<a class="nav-link{% if show == value and not search %} active{% endif %}" href="?show={{ value }}">{{ label }}</a>{% endfor %}
 </nav>

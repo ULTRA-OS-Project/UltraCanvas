@@ -1,7 +1,7 @@
 """The operator's pages: the queue of publishers that applied and of
-releases and new products in review, the decision on each, the reports, the catalog and the
-audit log. Staff only: every operator reads them, and what one may change
-is the role's (accounts/roles.py).
+releases and new products in review, the decision on each, the reports, the
+catalog and the audit log. Which of them an operator opens, and what they
+may change there, is their roles' (accounts/roles.py).
 """
 
 from __future__ import annotations
@@ -31,10 +31,10 @@ from ..shops import services as shops
 from ..shops.models import Product
 from ..store.packages import package_path
 from .forms import DecisionForm, ReportDecisionForm, VatRateForm
-from .utils import may, operator_required, refuse_role
+from .utils import ANY, may, operator_required, refuse_role
 
 
-@operator_required
+@operator_required(ANY)
 def home(request):
     if request.method == "POST":   # the one switch of the page: whether new products wait
         if not may(request, "review.decide"):
@@ -46,7 +46,7 @@ def home(request):
     return render(request, "operator/home.html", {
         "applications": Publisher.objects.filter(state=Publisher.APPLIED).order_by("created"),
         "queue": Release.objects.filter(state=Release.SUBMITTED).select_related("app__publisher").order_by("submitted_at"),
-        "products": shops.waiting(), "product_review": shops.review_on(), "notices": waiting.notices(),
+        "products": shops.waiting(), "product_review": shops.review_on(), "notices": waiting.notices(request.user),
         "reports": Report.objects.filter(state=Report.OPEN)[:20],
         "snapshot": catalog.latest_snapshot(),
         "counts": {
@@ -61,12 +61,12 @@ def home(request):
     })
 
 
-@operator_required
+@operator_required("store")
 def publishers(request):
     return render(request, "operator/publishers.html", {"publishers": Publisher.objects.all().order_by("-created")})
 
 
-@operator_required(to="review.decide")
+@operator_required("store", to="review.decide")
 def publisher(request, slug: str):
     subject = get_object_or_404(Publisher, slug=slug)
     if request.method == "POST":
@@ -84,7 +84,7 @@ def publisher(request, slug: str):
         "history": AuditEntry.objects.filter(target_kind="publisher", target=subject.slug)[:30]})
 
 
-@operator_required(to="review.decide")
+@operator_required("store", to="review.decide")
 def release(request, pk: int):
     subject = get_object_or_404(Release.objects.select_related("app__publisher"), pk=pk)
     if request.method == "POST":
@@ -105,7 +105,7 @@ def release(request, pk: int):
         "history": AuditEntry.objects.filter(target_kind="release", target=str(subject))[:30]})
 
 
-@operator_required(to="review.decide")
+@operator_required("store", to="review.decide")
 def product(request, app_id: str):
     """A new product of the shops, looked at before its merchant's
     *Publish* puts it there."""
@@ -127,7 +127,7 @@ def product(request, app_id: str):
         "history": AuditEntry.objects.filter(target_kind="app", target=app.app_id)[:30]})
 
 
-@operator_required
+@operator_required("store")
 def package(request, pk: int):
     """The review's *Download build*: the bytes from the package store."""
     subject = get_object_or_404(Package, pk=pk)
@@ -138,13 +138,13 @@ def package(request, pk: int):
     return FileResponse(open(path, "rb"), as_attachment=True, filename=name)
 
 
-@operator_required
+@operator_required("store")
 def apps(request):
     return render(request, "operator/apps.html", {"apps": App.objects.exclude(kind=constants.STORAGE).select_related("publisher").prefetch_related("releases").order_by("name")})
 
 
 @require_POST
-@operator_required
+@operator_required("store", "reports")
 def app_action(request, app_id: str, action: str):
     subject = get_object_or_404(App, app_id=app_id)
     if not may(request, "apps.feature" if action in ("feature", "unfeature") else "apps.suspend"):
@@ -164,7 +164,7 @@ def app_action(request, app_id: str, action: str):
     return redirect("operator:apps")
 
 
-@operator_required(to="reports.handle")
+@operator_required("reports", to="reports.handle")
 def report(request, pk: int):
     subject = get_object_or_404(Report, pk=pk)
     form = ReportDecisionForm(request.POST or None)
@@ -180,7 +180,7 @@ def report(request, pk: int):
                                                     "review": reviews.named(subject.target) if subject.target_kind == "review" else None})
 
 
-@operator_required
+@operator_required("orders")
 def orders(request):
     state = request.GET.get("state", "")
     found = Order.objects.select_related("app__publisher")
@@ -193,7 +193,7 @@ def orders(request):
                                                     "missing": billing.missing_settings()})
 
 
-@operator_required(to="money.manage")
+@operator_required("orders", to="money.manage")
 def order(request, pk: int):
     subject = get_object_or_404(Order.objects.select_related("app__publisher"), pk=pk)
     if request.method == "POST":
@@ -216,7 +216,7 @@ def order(request, pk: int):
                                                    "history": AuditEntry.objects.filter(target_kind="order", target=subject.public_id)[:30]})
 
 
-@operator_required(to="money.manage")
+@operator_required("money", to="money.manage")
 def tax_page(request):
     """Tax: what is missing, the VAT rates, and a quarter's figures by
     country and rate - what the one-stop-shop return asks for."""
@@ -247,7 +247,7 @@ def tax_page(request):
         "previous": (year, quarter - 1) if quarter > 1 else (year - 1, 4), "following": (year, quarter + 1) if quarter < 4 else (year + 1, 1)})
 
 
-@operator_required(to="money.manage")
+@operator_required("money", to="money.manage")
 def payouts_page(request):
     """The payouts: make them for everything due, and see what is to pay."""
     until = payouts.default_until()
@@ -270,7 +270,7 @@ def payouts_page(request):
                                                      "hold_days": settings.PAYOUT_HOLD_DAYS, "minimum": settings.PAYOUT_MINIMUM})
 
 
-@operator_required(to="money.manage")
+@operator_required("money", to="money.manage")
 def payout_page(request, pk: int):
     """One payout: what it holds, where it goes, and marking it paid."""
     subject = get_object_or_404(Payout.objects.select_related("publisher"), pk=pk)
@@ -286,14 +286,14 @@ def payout_page(request, pk: int):
 
 
 @require_POST
-@operator_required(to="publish")
+@operator_required("store", to="publish")
 def publish(request):
     snapshot, made = catalog.publish_catalog(request.user, force=request.POST.get("force") == "1")
     messages.success(request, f"Catalog {snapshot.sequence} is published." if made else f"Nothing changed: catalog {snapshot.sequence} stands.")
     return redirect("operator:home")
 
 
-@operator_required
+@operator_required("audit")
 def audit(request):
     page = Paginator(AuditEntry.objects.all(), 50).get_page(request.GET.get("page"))
     return render(request, "operator/audit.html", {"page": page})

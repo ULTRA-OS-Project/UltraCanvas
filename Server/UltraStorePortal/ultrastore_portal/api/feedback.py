@@ -148,19 +148,21 @@ def team(request) -> dict | None:
     the staff token, which is an admin with no person behind it."""
     token = bearer(request)
     if settings.FEEDBACK_STAFF_TOKEN and token and hmac.compare_digest(token.encode(), settings.FEEDBACK_STAFF_TOKEN.encode()):
-        return {"id": "", "name": TEAM_NAME, "role": "admin"}
+        return {"id": "", "name": TEAM_NAME, "role": "admin", "permissions": ["feedback.answer", "feedback.read"]}
     operator = operators.operator_of(token)
     if operator is None:
         return None
     # The name is read by whoever the answer goes to: never the address.
-    return {"id": str(operator.pk), "name": operator.name or TEAM_NAME, "role": operator.role}
+    return {"id": str(operator.pk), "name": operator.shown_to_people or TEAM_NAME, "role": operator.role, "permissions": sorted(operator.permissions)}
 
 
 def staff(request, *, writing: bool = False) -> dict:
     who = team(request)
     if who is None:
         raise Refused(401, "unauthorized", "The staff token is missing or wrong, or the session is over: sign in again")
-    if writing and not operators.allowed(who["role"], "feedback.answer"):
+    if "feedback.read" not in who["permissions"]:
+        raise Refused(403, "forbidden", f"The role {who['role']} does not open the conversations")
+    if writing and "feedback.answer" not in who["permissions"]:
         raise Refused(403, "forbidden", f"The role {who['role']} reads the feedback and changes nothing")
     return who
 
@@ -486,7 +488,9 @@ def add_attachment(request, item_id: int):
 
 
 def get_attachment(request, item_id: int, attachment_id: int):
-    if team(request) is None:
+    if team(request) is not None:
+        staff(request)   # one whose role opens the conversations
+    else:
         who = person(request)
         if item_or_404(item_id, viewer=who).author_id != who.pk:
             raise Refused(403, "not_yours", "An attachment is read by the person who sent it and by the team")

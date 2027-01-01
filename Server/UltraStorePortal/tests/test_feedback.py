@@ -314,10 +314,10 @@ class FeedbackCase(TestCase):
         self.assertEqual(self.put(path, {"product": "other"}, STAFF).status_code, 400)
         self.assertEqual(self.put(path, {"product": "other", "product_other": "The website"}, STAFF).json()["product_other"], "The website")
         # The roles: an auditor reads, a support operator writes; the sign-in is the portal's.
-        ada = User.objects.create_user("ada@example.org", "a password of ada's", name="Ada", email_verified=True, is_staff=True, operator_role="auditor")
-        sam = User.objects.create_user("sam@example.org", "a password of sam's", name="Sam", email_verified=True, is_staff=True, operator_role="support")
+        ada = User.objects.create_user("ada@example.org", "a password of ada's", name="Ada", email_verified=True, is_staff=True, operator_roles=["auditor"])
+        sam = User.objects.create_user("sam@example.org", "a password of sam's", name="Sam", email_verified=True, is_staff=True, operator_roles=["support"])
         auditor, support = self.operator(ada, "a password of ada's"), self.operator(sam, "a password of sam's")
-        self.assertEqual(self.get("/v1/admin/me", auditor).json(), {"id": str(ada.pk), "name": "Ada", "role": "auditor"})
+        self.assertEqual(self.get("/v1/admin/me", auditor).json(), {"id": str(ada.pk), "name": "Ada", "role": "auditor", "permissions": sorted(ada.permissions)})
         self.assertEqual(self.get(path, auditor).status_code, 200)
         self.assertEqual(self.put(path, {"priority": "low"}, auditor).status_code, 403)
         self.assertEqual(self.post(f"{path}/comments", {"body": "Hello"}, auditor).status_code, 403)

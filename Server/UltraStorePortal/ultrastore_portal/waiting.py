@@ -1,11 +1,13 @@
 """What waits for the operator, in one place: the ads to confirm, the apps'
 releases, the shops' new products, the publishers and affiliates that
 applied, the open reports - and what is switched on without what belongs to
-it. The operator's pages show the numbers, and the team's application asks
+it. The operator's pages show the numbers, and the team's applications ask
 for it (GET /v1/operators/waiting, api/operators.py) to warn whoever is
-not looking at a page.
+not looking at a page. An operator is told of the areas their roles open
+(accounts/roles.py), and of nothing else.
 
-Nothing here decides anything: each entry names the page it is decided on.
+Nothing here decides anything: each entry names the page it is decided on,
+and what it is (`target`), for an application that opens it itself.
 """
 
 from __future__ import annotations
@@ -16,7 +18,7 @@ from dataclasses import dataclass, field
 from django.conf import settings
 from django.urls import reverse
 
-from .accounts.roles import PERMISSIONS
+from .accounts.operators import opens
 from .affiliates.models import AffiliateProfile
 from .promote import direct, listing_ads
 from .promote.models import PolicyVersion
@@ -34,13 +36,15 @@ class Entry:
     by: str
     since: dt.datetime
     url: str
+    target: tuple[str, str] = ("", "")   # what it is and which: ("report", "12")
 
 
 @dataclass
 class Group:
     kind: str
     name: str
-    permission: str   # who decides on it (accounts/roles.py)
+    area: str         # who reads it (accounts/roles.py)
+    permission: str   # who decides on it
     count: int = 0
     url: str = ""
     entries: list[Entry] = field(default_factory=list)
@@ -52,7 +56,7 @@ class Group:
 
 def _ads() -> list[Entry]:
     """Both kinds, the longest waiting first."""
-    rows = [Entry(f"ad-{ad.campaign_id}-{ad.sent_at:%Y%m%d%H%M%S}", ad.headline, ad.campaign.publisher.name, ad.sent_at, reverse("operator:ad", args=[ad.campaign_id]))
+    rows = [Entry(f"ad-{ad.campaign_id}-{ad.sent_at:%Y%m%d%H%M%S}", ad.headline, ad.campaign.publisher.name, ad.sent_at, reverse("operator:ad", args=[ad.campaign_id]), ("ad", str(ad.campaign_id)))
             for found in (direct.waiting(), listing_ads.waiting()) for ad in found]
     return sorted(rows, key=lambda row: row.since)
 
@@ -79,51 +83,54 @@ def groups() -> list[Group]:
     out = []
     if settings.PROMOTE:
         ads = _ads()
-        out.append(Group("ads", "Ads to confirm", "programmes.manage", len(ads), reverse("operator:ads"), ads[:ITEMS]))
+        out.append(Group("ads", "Ads to confirm", "programmes", "programmes.manage", len(ads), reverse("operator:ads"), ads[:ITEMS]))
     releases = Release.objects.filter(state=Release.SUBMITTED).select_related("app__publisher").order_by("submitted_at", "id")
-    out.append(Group("apps", "App releases to review", "review.decide", releases.count(), reverse("operator:home"), [
-        Entry(f"release-{r.pk}-{r.submitted_at:%Y%m%d%H%M%S}", f"{r.app.name} {r.version}", r.app.publisher.name, r.submitted_at, reverse("operator:release", args=[r.pk]))
+    out.append(Group("apps", "App releases to review", "store", "review.decide", releases.count(), reverse("operator:home"), [
+        Entry(f"release-{r.pk}-{r.submitted_at:%Y%m%d%H%M%S}", f"{r.app.name} {r.version}", r.app.publisher.name, r.submitted_at, reverse("operator:release", args=[r.pk]), ("release", str(r.pk)))
         for r in releases[:ITEMS]]))
     products = shops.waiting()
-    out.append(Group("products", "Products to release", "review.decide", products.count(), reverse("operator:home") + "#products", [
-        Entry(f"product-{p.pk}-{p.submitted_at:%Y%m%d%H%M%S}", p.app.name, f"{p.app.publisher.name}, {p.shop_name}", p.submitted_at, reverse("operator:product", args=[p.app.app_id]))
+    out.append(Group("products", "Products to release", "store", "review.decide", products.count(), reverse("operator:home") + "#products", [
+        Entry(f"product-{p.pk}-{p.submitted_at:%Y%m%d%H%M%S}", p.app.name, f"{p.app.publisher.name}, {p.shop_name}", p.submitted_at, reverse("operator:product", args=[p.app.app_id]), ("product", p.app.app_id))
         for p in products[:ITEMS]]))
     applied = Publisher.objects.filter(state=Publisher.APPLIED).order_by("created", "id")
-    out.append(Group("publishers", "Publishers that applied", "review.decide", applied.count(), reverse("operator:home"), [
-        Entry(f"publisher-{p.pk}", p.name, p.support_email, p.created, reverse("operator:publisher", args=[p.slug])) for p in applied[:ITEMS]]))
+    out.append(Group("publishers", "Publishers that applied", "store", "review.decide", applied.count(), reverse("operator:home"), [
+        Entry(f"publisher-{p.pk}", p.name, p.support_email, p.created, reverse("operator:publisher", args=[p.slug]), ("publisher", p.slug)) for p in applied[:ITEMS]]))
     if settings.AFFILIATES:
         affiliates = AffiliateProfile.objects.filter(state=AffiliateProfile.APPLIED).order_by("created", "id")
-        out.append(Group("affiliates", "Affiliates that applied", "programmes.manage", affiliates.count(), reverse("operator:affiliates"), [
-            Entry(f"affiliate-{a.pk}", a.handle, a.legal_name, a.created, reverse("operator:affiliate", args=[a.pk])) for a in affiliates[:ITEMS]]))
+        out.append(Group("affiliates", "Affiliates that applied", "programmes", "programmes.manage", affiliates.count(), reverse("operator:affiliates"), [
+            Entry(f"affiliate-{a.pk}", a.handle, a.legal_name, a.created, reverse("operator:affiliate", args=[a.pk]), ("affiliate", str(a.pk))) for a in affiliates[:ITEMS]]))
     if settings.VERIFY:
-        out.append(Group("verify", "Checks to decide", "verify.decide", verify.waiting_count(), reverse("operator:verify"), [
-            Entry(f"verify-{c.public_id}-{c.since:%Y%m%d%H%M%S}", *_check(c), c.since, reverse("operator:verify_case", args=[c.public_id])) for c in verify.waiting()[:ITEMS]]))
+        out.append(Group("verify", "Checks to decide", "verify", "verify.decide", verify.waiting_count(), reverse("operator:verify"), [
+            Entry(f"verify-{c.public_id}-{c.since:%Y%m%d%H%M%S}", *_check(c), c.since, reverse("operator:verify_case", args=[c.public_id]), ("verify", c.public_id)) for c in verify.waiting()[:ITEMS]]))
     reports = Report.objects.filter(state=Report.OPEN).order_by("created", "id")
-    out.append(Group("reports", "Open reports", "reports.handle", reports.count(), reverse("operator:home"), [
-        Entry(f"report-{r.pk}", f"{r.kind}: {r.target}", r.text[:120], r.created, reverse("operator:report", args=[r.pk])) for r in reports[:ITEMS]]))
+    out.append(Group("reports", "Open reports", "reports", "reports.handle", reports.count(), reverse("operator:home"), [
+        Entry(f"report-{r.pk}", f"{r.kind}: {r.target}", r.text[:120], r.created, reverse("operator:report", args=[r.pk]), ("report", str(r.pk))) for r in reports[:ITEMS]]))
     return out
 
 
-def notices() -> list[dict]:
-    """What is switched on without what belongs to it."""
+def notices(user) -> list[dict]:
+    """What is switched on without what belongs to it, in the areas this
+    operator reads."""
     out = []
-    if settings.PROMOTE and PolicyVersion.current() is None:
+    if opens(user, "programmes") and settings.PROMOTE and PolicyVersion.current() is None:
         out.append({"kind": "policy", "text": "Advertising is on and no advertising policy is in force: advertisers accept nothing when they send an ad.",
                     "url": reverse("operator:policy")})
-    out += [{"kind": "verify", "text": text, "url": reverse("operator:verify")} for text in verify.missing()]
+    if opens(user, "verify"):
+        out += [{"kind": "verify", "text": text, "url": reverse("operator:verify")} for text in verify.missing()]
     return out
 
 
 def describe(user) -> dict:
     """The same as the team's application reads it."""
-    may, found = PERMISSIONS.get(user.role, frozenset()), groups()
+    found = [group for group in groups() if opens(user, group.area)]
     return {
         "count": sum(group.count for group in found),
         "url": settings.BASE_URL + reverse("operator:home"),
         "groups": [{
-            "kind": group.kind, "name": group.name, "count": group.count, "oldest": group.oldest.isoformat() if group.oldest else None,
-            "yours": group.permission in may, "url": settings.BASE_URL + group.url,
-            "items": [{"id": e.id, "title": e.title, "by": e.by, "since": e.since.isoformat(), "url": settings.BASE_URL + e.url} for e in group.entries],
+            "kind": group.kind, "name": group.name, "area": group.area, "count": group.count, "oldest": group.oldest.isoformat() if group.oldest else None,
+            "yours": user.may(group.permission), "url": settings.BASE_URL + group.url,
+            "items": [{"id": e.id, "title": e.title, "by": e.by, "since": e.since.isoformat(), "url": settings.BASE_URL + e.url,
+                       "target": {"kind": e.target[0], "id": e.target[1]}} for e in group.entries],
         } for group in found],
-        "notices": [{**notice, "url": settings.BASE_URL + notice["url"]} for notice in notices()],
+        "notices": [{**notice, "url": settings.BASE_URL + notice["url"]} for notice in notices(user)],
     }

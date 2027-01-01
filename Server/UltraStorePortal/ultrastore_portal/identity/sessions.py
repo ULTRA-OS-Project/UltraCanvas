@@ -185,17 +185,25 @@ def current(request) -> tuple[str, datetime]:
 
 
 class SignInMiddleware:
-    """On every host but the account's: a session that came from a sign-in
-    at the account ends when that sign-in does."""
+    """A session that came from a sign-in at the account ends when that
+    sign-in does: on every other host because it followed it, and on the
+    account's own because somebody ended it from elsewhere ("sign out
+    everywhere", accounts/staff.py). There, another account that waits in the
+    same browser takes its place."""
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        if not hosts.on_account_host(request) and request.user.is_authenticated:
+        if request.user.is_authenticated:
             sid = request.session.get(SID)
             if sid:
-                sign_in = SignIn.objects.filter(sid=sid).first()
-                if sign_in is None or sign_in.over:
-                    logout(request)
+                record = SignIn.objects.filter(sid=sid).first()
+                if not hosts.on_account_host(request):
+                    if record is None or record.over:
+                        logout(request)
+                elif record is not None and record.over:
+                    waiting = others(request)
+                    if not (waiting and switch(request, waiting[0]["user"])):
+                        logout(request)
         return self.get_response(request)

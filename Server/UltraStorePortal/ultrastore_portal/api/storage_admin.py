@@ -56,11 +56,13 @@ __all__ = ["route", "figures", "hosters", "hoster_add", "hoster_put", "hoster_de
            "plans", "plan_add", "plan_put", "plan_delete", "settings_put"]
 
 
-def _who(request, *, changing: bool = False):
+def _who(request, *, changing: bool = False, area: str = "plans"):
     user = operators.operator_of(bearer(request))
     if user is None:
         raise Refused(401, "unauthorized", "The session is over: sign in again")
-    if changing and not operators.allowed(user.role, "money.manage"):
+    if not operators.opens(user, area):
+        raise Refused(403, "forbidden", f"The role {user.role} does not open this")
+    if changing and not user.may("money.manage"):
         raise Refused(403, "forbidden", f"The role {user.role} reads and changes nothing here")
     return user
 
@@ -81,7 +83,7 @@ def _day(value, name: str) -> dt.date:
 
 
 def figures(request):
-    _who(request)
+    _who(request, area="figures")
     today = timezone.localdate()
     begin, end = request.GET.get("from"), request.GET.get("to")
     return _done(economics.figures, _day(begin, "from") if begin else today.replace(day=1), _day(end, "to") if end else today, request.GET.get("step", ""))
