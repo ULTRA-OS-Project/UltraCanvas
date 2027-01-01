@@ -394,7 +394,10 @@ jobs:
             # when told to use them: a grey-green picture. Hardly any graphics
             # unit has them, so both rows are tested with eight.
             export LP_NATIVE_VECTOR_WIDTH=256
-            extra+=(--size 128 --steps 1 --expect Vulkan)
+            # Software graphics: 18 minutes on one of GitHub's x64 machines, on
+            # its way to 45 on another (2027-01-01). Half an hour, the test's
+            # own limit, is too short for that.
+            extra+=(--size 128 --steps 1 --expect Vulkan --timeout 5400)
           fi
           [ "${{ matrix.accel }}" = cpu ] && extra+=(--cpu)
           # The virtual graphics device of GitHub's Macs knows no BF16; every
