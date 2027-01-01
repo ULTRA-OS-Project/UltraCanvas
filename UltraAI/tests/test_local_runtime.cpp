@@ -244,6 +244,7 @@ void TestBuiltinData() {
         EXPECT_TRUE(SafeEngineArgs(g->engineArgs) == wanted);
     }
     EXPECT_TRUE(SafeEngineArgs({"--reasoning", "off;rm"}).empty());
+    EXPECT_TRUE(SafeEngineArgs({"--reasoning-effort", "low;rm"}).empty());
     // A model that looks at pictures brings its projector, and only such a
     // model has one: the engine refuses pictures without it.
     for (const auto& m : catalogue.models) {
@@ -275,6 +276,25 @@ void TestBuiltinData() {
         EXPECT_TRUE(ComputeFit(*q, computer) == ModelFit::RunsOnCpu);
         computer.memoryBytes = 48ull << 30;
         EXPECT_TRUE(ComputeFit(*q, computer) == ModelFit::TooLarge);
+    }
+
+    // Muse Glimmer 1.5: a pinned hash, and short thinking - it knows no "off",
+    // and left alone it thinks for as long as it can. Text only: the engine
+    // does not read its projector. For 32 GB of memory, not for 16.
+    const LocalModelInfo* glimmer = catalogue.Find("muse-glimmer-1.5-30b-q4");
+    EXPECT_TRUE(glimmer != nullptr);
+    if (glimmer) {
+        EXPECT_EQ(glimmer->files.size(), size_t(1));
+        EXPECT_EQ(glimmer->files[0].sha256.size(), size_t(64));
+        EXPECT_TRUE(glimmer->supportsTools);
+        const std::vector<std::string> wanted = {"--ctx-size", "8192", "--reasoning-effort", "low"};
+        EXPECT_TRUE(glimmer->engineArgs == wanted);
+        EXPECT_TRUE(SafeEngineArgs(glimmer->engineArgs) == wanted);
+        HardwareProfile computer;
+        computer.memoryBytes = 32ull << 30;
+        EXPECT_TRUE(ComputeFit(*glimmer, computer) == ModelFit::RunsOnCpu);
+        computer.memoryBytes = 16ull << 30;
+        EXPECT_TRUE(ComputeFit(*glimmer, computer) == ModelFit::TooLarge);
     }
 
     // A bad document says what is wrong.

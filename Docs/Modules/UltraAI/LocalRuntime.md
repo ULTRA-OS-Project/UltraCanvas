@@ -243,14 +243,14 @@ model's vision projector (`--mmproj`); one named `mmproj*.gguf` is that
 without saying so. A file's `name` is a plain file name: an install refuses
 one with a separator in it, whatever catalogue it came from.
 
-The built-in catalogue (2026-12-31): Qwen3 4B, 1.7B, 8B and 14B, Qwen3.6
-35B A3B, Qwen4 35B A3B and Qwen3.8 27B for chat, Qwen3 Coder 30B A3B for source code,
-Qwen3-VL 2B, 4B and 8B and Gemma 3 4B for pictures, Gemma 4 E2B, E4B and 12B
-for translation, Qwen3 Embedding 0.6B and Nomic Embed Text v1.5 for
-embeddings, Whisper Base, Small and Large v3 Turbo for speech to text. The file names and
-sizes of the 2026-10-21 entries were checked against the Hugging Face
-repositories on that date; their hashes are still read from the tree API at
-install time.
+The built-in catalogue (2027-01-01): Qwen3 4B, 1.7B, 8B and 14B, Qwen3.6 35B
+A3B, Qwen4 35B A3B and Qwen3.8 27B for chat, Qwen3 Coder 30B A3B and Muse
+Glimmer 1.5 30B for source code, Qwen3-VL 2B, 4B and 8B and Gemma 3 4B for
+pictures, Gemma 4 E2B, E4B and 12B for translation, Qwen3 Embedding 0.6B and
+Nomic Embed Text v1.5 for embeddings, Whisper Base, Small and Large v3 Turbo
+for speech to text. The file names and sizes of the 2026-10-21 entries were
+checked against the Hugging Face repositories on that date; their hashes are
+still read from the tree API at install time.
 
 The Gemma 4 entries (Apache-2.0, `ggml-org/gemma-4-*-it-GGUF`, Q4_0) carry
 their SHA-256, taken from the downloaded files on 2026-12-02. They start
@@ -304,11 +304,27 @@ moved to b13171. A computer that has the older engine downloads the new one
 with the next model it starts. b13171 is also the last build upstream made for
 Intel Macs.
 
+Muse Glimmer 1.5 30B (Meta, Apache-2.0) is Meta's own 4-bit file, 15.7 GB,
+with a pinned hash; it is offered in the `chat` and `code` topics. Loaded with
+b13171 on 2027-01-01 without a GPU, context 8192, it translated a sentence and
+called a tool, and held about 16.3 GB in all. Three things to know about it:
+
+- **Text only.** Meta's file for pictures needs llama.cpp b13489 or later,
+  which has no build for Intel Macs; b13171 refuses to start with it. The
+  entry therefore leaves it out and has no `vision`.
+- **It always thinks first**, and there is no "off". The entry starts it with
+  `--reasoning-effort low`; left alone it uses the longest setting, `xhigh`.
+  The levels are `low`, `medium`, `high` and `xhigh`. Even on `low` a
+  one-sentence translation took about 110 tokens of thinking, so it is a
+  model for a GPU with 24 GB; without one, a smaller model answers sooner.
+- **Meta's usage policy** (`USAGE_POLICY.md` beside the model) comes on top of
+  the licence, and says that the model is not meant for people under 18.
+
 ---
 
 ## Catalogue sources
 
-The curated catalogue is nineteen models. Everything else comes from where
+The curated catalogue is twenty-one models. Everything else comes from where
 LocalAI gets it: a **gallery index** downloaded from an address, and the
 files themselves from Hugging Face. `LocalRuntimeSettings::catalogueSources`
 lists the indexes; a new installation has one, LocalAI's own
@@ -358,8 +374,9 @@ rt.SetSettings(settings);                      // persisted; Refresh downloads i
   the model's own folder; the SHA-256 it gives is verified as any other;
   and the engine arguments of a third party's `catalogue.json` are cut down
   to `--ctx-size`, `--pooling`, `--embeddings`, `--jinja`, `--parallel`,
-  `--batch-size`, `--ubatch-size`, `--reasoning-format` and `--reasoning` - an engine also
-  takes arguments that name files to read and write.
+  `--batch-size`, `--ubatch-size`, `--reasoning-format`, `--reasoning` and
+  `--reasoning-effort` - an engine also takes arguments that name files to read
+  and write.
 - **Its models are never picked on their own.** `Recommend()`, the topics
   and `NewModels()` look at the curated catalogue; a source's model is
   used once the user has installed it. An installed one is `Remove`d like a

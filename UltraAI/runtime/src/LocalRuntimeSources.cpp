@@ -16,8 +16,9 @@
 // reaches further: its files must come over https and land under plain
 // names inside the model's own folder, and the arguments it hands the
 // engine are cut down to a few that name no file.
+// Version: 0.1.1 - a catalogue may set --reasoning-effort
 // Version: 0.1.0
-// Last Modified: 2026-11-15
+// Last Modified: 2027-01-01
 // Author: UltraAI Module
 
 #include "LocalRuntimeInternal.h"
@@ -1119,7 +1120,8 @@ std::vector<std::string> SafeEngineArgs(const std::vector<std::string>& args) {
                    i + 1 < args.size() && isNumber(args[i + 1])) {
             out.push_back(a);
             out.push_back(args[++i]);
-        } else if ((a == "--pooling" || a == "--reasoning-format" || a == "--reasoning") && i + 1 < args.size() && isWord(args[i + 1])) {
+        } else if ((a == "--pooling" || a == "--reasoning-format" || a == "--reasoning" ||
+                    a == "--reasoning-effort") && i + 1 < args.size() && isWord(args[i + 1])) {
             out.push_back(a);
             out.push_back(args[++i]);
         }

@@ -27,6 +27,7 @@
 //
 // Try a new entry on the pinned engine before it goes in: a GGUF newer than
 // the engine may not load on it, as Qwen4's did not on b11669.
+// Version: 0.8.0 - Muse Glimmer 1.5 30B
 // Version: 0.7.0 - llama-server b13171, which reads Qwen4; Qwen4 35B A3B
 // Version: 0.6.0 - Qwen3-VL 2B, 4B and 8B for pictures; Qwen3 14B, Qwen3.6 35B A3B,
 //                  Qwen3.8 27B and Qwen3 Coder 30B (hashes pinned)
@@ -202,6 +203,19 @@ const char* BuiltinCatalogueJson() {
       "features": {"contextWindow": 262144, "tools": true, "vision": true},
       "engineArgs": ["--ctx-size", "8192"],
       "tags": ["chat", "tools", "multilingual", "vision", "large"]
+    },
+    {
+      "id": "muse-glimmer-1.5-30b-q4",
+      "displayName": "Muse Glimmer 1.5 30B (Q4_K)",
+      "description": "Meta's model for programming and for work in many steps with tools. Thinks briefly before it answers. Best on a GPU with 24 GB; slow on a computer without one. Text only here.",
+      "capability": "textllm",
+      "engine": "llama-server",
+      "license": "Apache-2.0",
+      "files": [{"name": "Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf", "url": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/resolve/main/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf", "sha256": "ded20b3bb3e98b9872a53e6e4c59b4b2e4c77d793c9559ac5c534d415addeb91", "size": 15686273440}],
+      "requires": {"memoryBytes": 18000000000, "gpuMemoryBytes": 17500000000},
+      "features": {"contextWindow": 1048576, "tools": true},
+      "engineArgs": ["--ctx-size", "8192", "--reasoning-effort", "low"],
+      "tags": ["chat", "code", "tools", "large"]
     },
     {
       "id": "qwen3-coder-30b-a3b-q4",
@@ -394,14 +408,14 @@ const char* BuiltinTopicsJson() {
       "name": "General chat",
       "description": "Conversations, questions and answers, writing help.",
       "capability": "textllm",
-      "models": [{"id": "qwen3-4b-q4", "default": true}, {"id": "qwen3-8b-q4"}, {"id": "qwen3-14b-q4"}, {"id": "qwen3.6-35b-a3b-q4"}, {"id": "qwen4-35b-a3b-q4"}, {"id": "qwen3.8-27b-q4"}, {"id": "qwen3-1.7b-q8"}, {"id": "gemma-3-4b-it-q4"}]
+      "models": [{"id": "qwen3-4b-q4", "default": true}, {"id": "qwen3-8b-q4"}, {"id": "qwen3-14b-q4"}, {"id": "qwen3.6-35b-a3b-q4"}, {"id": "qwen4-35b-a3b-q4"}, {"id": "qwen3.8-27b-q4"}, {"id": "muse-glimmer-1.5-30b-q4"}, {"id": "qwen3-1.7b-q8"}, {"id": "gemma-3-4b-it-q4"}]
     },
     {
       "id": "code",
       "name": "Programming",
       "description": "Writing, explaining and fixing source code.",
       "capability": "textllm",
-      "models": [{"id": "qwen3-8b-q4", "default": true}, {"id": "qwen3-coder-30b-a3b-q4"}, {"id": "qwen3.8-27b-q4"}, {"id": "qwen3-14b-q4"}, {"id": "qwen3-4b-q4"}]
+      "models": [{"id": "qwen3-8b-q4", "default": true}, {"id": "qwen3-coder-30b-a3b-q4"}, {"id": "muse-glimmer-1.5-30b-q4"}, {"id": "qwen3.8-27b-q4"}, {"id": "qwen3-14b-q4"}, {"id": "qwen3-4b-q4"}]
     },
     {
       "id": "translation",
