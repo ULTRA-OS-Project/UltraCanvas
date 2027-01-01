@@ -3,7 +3,6 @@
 // runtime and an app on it), install, the second install finding everything
 // there, an update to a newer release that removes the old one, a wrong hash
 // refused, removal that collects the runtime.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "helpers.h"

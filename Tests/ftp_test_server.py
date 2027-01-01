@@ -18,8 +18,6 @@
 #   ULTRAFILER_FTP_TEST_LOG=<command log> ULTRAFILER_FTP_TEST_ROOT=<root folder> \
 #   build/bin/FilerFtpServerTest
 #
-# Version: 1.0.0
-# Last Modified: 2026-12-12
 # Author: UltraCanvas Framework
 
 import os

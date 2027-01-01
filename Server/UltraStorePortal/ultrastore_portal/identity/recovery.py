@@ -25,8 +25,6 @@ and every release is mailed to the person and written to the audit log.
 What limits guessing: a code is six digits, good for RECOVERY_CODE_MINUTES
 and for five tries, for the one key it was asked for; an account is sent
 one a minute and RECOVERY_CODES_PER_DAY a day, over all its keys.
-
-Version: 0.5.0
 """
 
 from __future__ import annotations

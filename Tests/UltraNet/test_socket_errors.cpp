@@ -8,10 +8,6 @@
 //     test program.
 // The TLS half talks to a python3 ssl server with a certificate made by the
 // openssl command; it skips without either.
-// Version: 0.1.3 - the certificate says serverAuth (macOS refuses one without)
-// Version: 0.1.2 - "localhost" reached on 127.0.0.1 whatever it resolves to first
-// Version: 0.1.1 - <unistd.h> for getpid (macOS)
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

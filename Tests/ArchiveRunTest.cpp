@@ -12,8 +12,6 @@
 //
 // Framework-independent: builds from the module's own sources (core plus
 // this platform's backend), with no display and no archive.
-// Version: 1.0.0
-// Last Modified: 2026-09-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasArchiveRun.h"

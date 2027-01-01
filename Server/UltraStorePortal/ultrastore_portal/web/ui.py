@@ -4,8 +4,6 @@ form-select, form-check-input) and marks one with errors invalid. A template
 library of its own ({% load portal_ui %}, settings.TEMPLATES), so no form -
 the portal's or Django's own sign-in and password forms - has to know how
 the pages look.
-
-Version: 0.3.0
 """
 
 from __future__ import annotations

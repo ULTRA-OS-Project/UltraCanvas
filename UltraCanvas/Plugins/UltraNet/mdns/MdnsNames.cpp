@@ -1,6 +1,5 @@
 // UltraCanvas/Plugins/UltraNet/mdns/MdnsNames.cpp
 // DNS-SD name and record arithmetic. See MdnsNames.h.
-// Version: 1.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "MdnsNames.h"

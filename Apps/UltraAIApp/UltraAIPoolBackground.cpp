@@ -1,8 +1,5 @@
 // Apps/UltraAIApp/UltraAIPoolBackground.cpp
 // See the header.
-// Version: 0.1.1 - a changed draft setting of an endpoint makes a new worker
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "UltraAIPoolBackground.h"

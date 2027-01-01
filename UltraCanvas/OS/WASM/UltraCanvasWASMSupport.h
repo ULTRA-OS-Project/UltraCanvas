@@ -12,9 +12,6 @@
 // form (storage sync, fetch, file picking, image and font loading) the
 // method returns at once and reports through a callback later, from the
 // main thread, between animation frames; the callback may touch UI elements.
-// Version: 2.1.0 - the History API: PushUrl, ReplaceUrl, GetPath, SetOnNavigate
-// Version: 2.0.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 #pragma once
 

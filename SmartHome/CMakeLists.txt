@@ -13,9 +13,6 @@
 # factory. With all of them off the module still builds and runs — it simply
 # has no protocols until an application registers one of its own through
 # SmartHomeAPI::RegisterProtocol.
-# Version: 0.3.0 - every backend ON: Matter, Thread and Z-Wave in-tree too
-# Version: 0.2.0 - KNX and Zigbee ON by default: neither needs a third party
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 # ── The engine and the public facade ─────────────────────────────────────────

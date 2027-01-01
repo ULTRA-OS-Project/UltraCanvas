@@ -12,8 +12,6 @@
 // Windows those include windows.h and then #undef RGB, so DesktopShellTest's
 // own RGB(...) for a tray icon became UltraCanvas::RGB, a Color, and stopped
 // compiling. DisplayTestSupport.h includes this one.
-// Version: 1.0.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #pragma once

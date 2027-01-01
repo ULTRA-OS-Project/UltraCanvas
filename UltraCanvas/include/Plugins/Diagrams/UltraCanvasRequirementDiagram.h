@@ -1,8 +1,6 @@
 // include/Plugins/Diagrams/UltraCanvasRequirementDiagram.h
 // SysML requirement diagram (req) component — requirements, traceability
 // relationships, containment trees, callouts, legends and coverage analysis
-// Version: 3.0.0
-// Last Modified: 2026-07-31
 // Author: UltraCanvas Framework
 //
 // CHANGELOG 3.0.0 (phase 3 of the proposal — additive):

@@ -16,9 +16,6 @@
 // buttons, laid out as a flex column; this class adds the structure, the
 // states and the surface.
 //
-// Version: 1.2.0 - CardStyle::iconBackgroundColor, iconPadding, iconCornerRadius: a tile behind the icon
-// Version: 1.1.0 - CardStyle::FromTheme, ApplyTheme: the card follows the theme; a SetStyle by hand stops the following
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #pragma once
 #include "UltraCanvasContainer.h"

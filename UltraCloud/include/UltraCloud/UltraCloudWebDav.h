@@ -4,10 +4,6 @@
 // links exist only when the account has a public base URL that mirrors the
 // DAV root (a plain web folder), in which case the link is base + path.
 // Nextcloud derives from this and adds real share links.
-// Version: 0.5.0 - GetUsage: the quota properties of RFC 4331 (ParseQuota)
-// Version: 0.4.0 - Delete (DELETE) and Rename (MOVE): a WebDAV server is a drive too
-// Version: 0.3.0 - WebDavErrorMessage
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

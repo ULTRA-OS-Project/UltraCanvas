@@ -3,8 +3,6 @@
 // proportion, the payment service's reversals go into the ledger once, a
 // payout lowers what is owed, and the report adds it all up by period, app,
 // month and partner - and writes it as CSV.
-// Version: 0.2.0 - a range period, the weeks, the dates
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "admin_helpers.h"
 

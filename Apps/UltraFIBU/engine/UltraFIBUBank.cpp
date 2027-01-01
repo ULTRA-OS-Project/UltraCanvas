@@ -2,7 +2,6 @@
 // The three bank-statement readers. See the header for the four format
 // properties that shape all of this.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUBank.h"
 

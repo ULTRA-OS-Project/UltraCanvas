@@ -4,8 +4,6 @@
 // (sequential, diverging, single-hue) or a user-supplied gradient, plus helpers
 // for discrete (quantized) levels and diverging normalization.
 //
-// Version: 1.0.0
-// Last Modified: 2026-06-18
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -15,26 +15,6 @@
 // is not asked for it again (ListingFormats). Before both, every folder an
 // FTP drive showed cost a login - two on a server without MLSD, such as
 // vsftpd, which logged in once to be refused and again to ask with LIST.
-// Version: 0.10.0 - an upload dates the file it wrote (setRemoteModificationTime:
-//                   MFMT / SFTP mtime, allowed to fail); a download reports the
-//                   server's date (CURLOPT_FILETIME, onRemoteModificationTime)
-// Version: 0.9.0 - an FTP change uses the connection kept open: its commands go
-//                  after libcurl's change of folder (CURLOPT_POSTQUOTE) and
-//                  name the entry within it, not on a connection of its own;
-//                  any FTP call turned away at the login for "too many
-//                  connections" closes the thread's kept one and is made again
-// Version: 0.8.1 - a change turned away for "too many connections" - a server
-//                  that takes one per address, while this thread keeps its
-//                  own open - closes that one and is sent again
-// Version: 0.8.0 - one thread check: UltraNet_SetThreadFtpCancel is gone; every
-//                  call asks its options' isCancelled and the thread's abort
-//                  check (UltraNet_SetThreadAbortCheck), listings and DELE too
-// Version: 0.7.1 - an upload or download also ends when its thread's abort
-//                  check says so (UltraNet_SetThreadAbortCheck)
-// Version: 0.7.0 - a call can be called off (isCancelled, UltraNet_SetThreadFtpCancel)
-// Version: 0.6.0 - SFTP with a private key
-// Version: 0.5.0 - connections kept open between calls, MLSD refusal remembered
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNet/UltraNetFtp.h"

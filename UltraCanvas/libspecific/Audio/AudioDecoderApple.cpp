@@ -3,8 +3,6 @@
 // (ExtAudioFile). It reads AAC and Apple Lossless in .m4a / .m4b, raw AAC
 // (.aac), and the compressed AIFF-C and CAF files miniaudio leaves; no
 // library and no licence comes with it. Plain C++: the API is C.
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_ENABLE_AUDIO

@@ -1,5 +1,4 @@
 // UltraAI/adapters/mock/src/MockVisionAnalyzer.cpp
-// Version: 0.1.0
 
 #include "UltraAIMockVisionAnalyzer.h"
 

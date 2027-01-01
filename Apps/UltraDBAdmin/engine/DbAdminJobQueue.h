@@ -5,7 +5,6 @@
 // never freezes a repaint, and the calls on one session are made one after
 // another, as the drivers require. A job reports back by posting to the UI
 // thread itself; the queue knows nothing of windows.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

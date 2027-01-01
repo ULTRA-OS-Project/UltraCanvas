@@ -1,10 +1,5 @@
 // Plugins/Charts/Engine/Charts/UltraCanvasTernaryChart.cpp
 // The ternary chart on the chart engine.
-// Version: 1.2.0 - the zoom (drawing clipped to the triangle, region outlines
-//   clipped to it), drag-to-zoom, density bins, contours, the colour bar
-// Version: 1.1.0 - regions, paths, bubbles, curves, the reading guide, region clicks
-// Version: 1.0.0
-// Last Modified: 2026-11-05
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasTernaryChart.h"

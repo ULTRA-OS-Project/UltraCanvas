@@ -2,24 +2,6 @@
 // Container component with scrollbars and child element management.
 // Children storage lives in CSSLayout::Element (inherited via UltraCanvasUIElement);
 // this class provides typed UI accessors over that storage.
-// Version: 4.13.0 - the scrollbars in the theme's shape (ScrollbarStyle::Gutter); nothing drawn in the
-//                  corner between two bars
-// Version: 4.12.0 - OnWheelTravel: a wheel event's measured travel scrolls the container, a
-//                   touchpad's fraction as it comes (ScrollByWheelTravel for a derived class)
-// Version: 4.11.0 - ForgetDestroyedWindow reaches its scrollbars too
-// Version: 4.10.0 - a finger's drag scrolls it (CanScrollByTouch / ScrollByTouch); its own
-//                   scrollbar keeps a drag that starts on it (ClaimsTouchDrag)
-// Version: 4.9.0 - ContainerStyle::FromTheme, ApplyTheme: a container's scrollbars follow the theme; the
-//                  constructor tail of a container that follows by default
-// Version: 4.8.1 - the wheel scrolls a container whose bar autoShowScrollbars showed, not only a forced one
-// Version: 4.8.0 - the corner between two showing scrollbars is painted in the
-//                  track's colour, not left to whatever is beneath
-// Version: 4.7.0 - children are laid out clear of a showing vertical scrollbar
-// Version: 4.6.0 - OnThemeChanged reaches every child
-// Version: 4.5.0 - FinishArrange for subclasses that place their own children
-// Version: 4.4.0 - ContainerStyle::clipChildren (false: CSS overflow: visible)
-// Version: 4.3.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #pragma once

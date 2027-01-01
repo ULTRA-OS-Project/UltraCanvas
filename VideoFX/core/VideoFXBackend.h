@@ -7,12 +7,6 @@
 // (codecpar->coded_side_data, 6.1), the supported-config query (7.1) and a
 // buffer source that refuses frames once its filters are done (9.0) are
 // wrapped here so the pipeline code does not care which one it runs on.
-// Version: 0.15.2 - kSwsSlack: the slack a scaler's destination buffer carries
-// Version: 0.15.1 - FindEncoderByName: no experimental encoder
-// Version: 0.14.1 - FeedBufferSource: FFmpeg 9's closed buffer source
-// Version: 0.14.0 - HostPictureExtensions
-// Version: 0.12.0
-// Last Modified: 2026-10-16
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -2,7 +2,6 @@
 // The user's correction of a verdict: setting one, which senders it covers,
 // what it does to the stored corpus, and — the part that matters — that taking
 // it back restores what the classifier actually said.
-// Version: 0.3.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

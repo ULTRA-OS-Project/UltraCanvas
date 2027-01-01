@@ -1,25 +1,5 @@
 // Plugins/UltraIM/telegram/TelegramRequests.cpp
 // Telegram provider - the TDLib requests it sends
-// Version: 0.1.16 - EditCaption
-// Version: 0.1.15 - SetUserBlocked, GetBlockedUsers
-// Version: 0.1.14 - ReportChat
-// Version: 0.1.13 - BanChatMember, UnbanChatMember, GetBannedSupergroupMembers
-// Version: 0.1.12 - AddReaction, RemoveReaction, GetAvailableReactions, ReadMessage
-// Version: 0.1.11 - the media messages in the layout of the TDLib in use (MediaContent): TDLib 1.8.65 and
-//                   later read the file inside inputPhoto / inputVideo / inputDocument / inputVoiceNote,
-//                   and answered the earlier layout with "400 InputFile is not specified"
-// Version: 0.1.10 - SendPhoto with the picture's size
-// Version: 0.1.9 - GetChatHistory: onlyLocal
-// Version: 0.1.7 - AddProxy, DisableProxy, GetProxies, RemoveProxy, SetNetworkAvailable
-// Version: 0.1.6 - GetSupergroupMembers
-// Version: 0.1.5 - SetChatTitle, AddChatMembers, RemoveChatMember, LeaveChat, DeleteChatHistory, GetBasicGroupFullInfo
-// Version: 0.1.5 - SendVoiceNote
-// Version: 0.1.4 - SendVideo and SendDocument take a preview picture (inputThumbnail)
-// Version: 0.1.3 - DownloadFile; SendPhoto, SendVideo, SendDocument
-// Version: 0.1.2 - RequestQrCode
-// Version: 0.1.1 - ResendCode
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "TelegramRequests.h"

@@ -22,8 +22,6 @@
 //     target climbs out is refused;
 //   * a destination reached through a symbolic link of its own still
 //     extracts (the secure-symlink guard must only see the archive's links).
-// Version: 1.0.0
-// Last Modified: 2026-09-24
 // Author: UltraCanvas Framework
 
 #include "VirtualFS/VirtualFS.h"

@@ -7,9 +7,6 @@
 // consistent across the framework.
 //
 // Header-only and dependency-free (std only) so any module can use it.
-// Version: 1.2.0 - DescribeFileWriteError names a file marked read-only;
-//                  FileWriteFailureReason falls back to the system's error
-// Version: 1.1.0
 // Author: UltraCanvas Framework
 #pragma once
 

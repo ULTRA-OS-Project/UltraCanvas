@@ -1,7 +1,6 @@
 // Tests/UltraCloud/test_googledrive.cpp
 // Google Drive provider against a fake HTTP function: path → id resolution,
 // listing, multipart create vs. media update, folder creation, share links.
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "test_request_body.h"

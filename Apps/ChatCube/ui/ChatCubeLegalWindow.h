@@ -14,8 +14,6 @@
 //
 // They are written in German and in English: shown in German when ChatCube
 // speaks German, in English otherwise, and a button changes that.
-// Version: 0.1.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

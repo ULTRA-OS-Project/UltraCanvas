@@ -1,8 +1,6 @@
 // include/Plugins/Charts/UltraCanvasCircularInfoGraphic.h
 // Multi-ring circular infographic: concentric rings of individually styled
 // cells, with value visualisations, decorative rings and cross-ring connections.
-// Version: 1.0.0
-// Last Modified: 2026-07-29
 // Author: UltraCanvas Framework
 #pragma once
 

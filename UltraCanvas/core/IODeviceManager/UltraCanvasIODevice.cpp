@@ -1,7 +1,6 @@
 // core/IODeviceManager/UltraCanvasIODevice.cpp
 // IODevice base: lifecycle state machine, error slot and locking shared by
 // every device backend.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "../../include/IODeviceManager/UltraCanvasIODevice.h"

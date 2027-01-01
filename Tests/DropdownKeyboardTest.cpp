@@ -28,12 +28,6 @@
 // Every event goes through the application's own dispatch. Opens a real
 // window, so it runs under Xvfb (xvfb-run -a) and skips itself without a
 // DISPLAY - unless ULTRACANVAS_TEST_DISPLAY_REQUIRED=1, where that fails.
-// Version: 1.4.0 - Space on a button, and Super+Space, which is none of its business
-// Version: 1.3.0 - the focus outline on real pixels; a skip fails under ULTRACANVAS_TEST_DISPLAY_REQUIRED
-// Version: 1.2.0 - type-ahead, through the focused dropdown and through its open list
-// Version: 1.1.0 - the dropdown takes the keyboard focus: Tab, a click, Down / Space
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

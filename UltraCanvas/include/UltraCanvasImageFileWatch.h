@@ -34,8 +34,6 @@
 //
 // Used by UltraCanvasAlbum and UltraCanvasSlideshow. The Filer has its own
 // folder watch, and its thumbnail workers read with UCImage::GetFresh().
-// Version: 1.0.0
-// Last Modified: 2026-10-10
 // Author: UltraCanvas Framework
 #pragma once
 

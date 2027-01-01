@@ -1,8 +1,6 @@
 // Apps/EmailCleaner/engine/EmailCleanerTypes.cpp
 // Enum conversions, address/date parsing and the UTC calendar arithmetic the
 // timetable and timeline bucketing are built on.
-// Version: 0.1.1 - FormatBytes as the person's formats write it (UltraLocalisation::FormatFileSize)
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerTypes.h"
 #include "UltraLocalisation/UltraLocalisation.h"

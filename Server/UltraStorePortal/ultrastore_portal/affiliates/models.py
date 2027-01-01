@@ -1,21 +1,6 @@
 """UltraAffiliates, phase 1 of Docs/Research/UltraAffiliatesDesignProposal.md:
 the affiliate, the merchant's boost, a click on an affiliate's link, the
 commission a sale earns, what was paid, and the record of a block or a ban.
-
-Version: 0.30.0 - Commission.awaits_delivery
-Version: 0.13.0 - the rest of phase 3: a ban's settlement (Commission.FORFEITED,
-                  Sanction.settled_*); the self-billed credit note of a payout
-                  (AffiliatePayout.document_*); paying through Skrill
-                  (AffiliateProfile.skrill_email, AffiliatePayout.skrill_email);
-                  the merchant's report (AffiliateReport); the risk score the
-                  daily maintenance writes (AffiliateProfile.risk_*)
-Version: 0.12.0 - phase 3, the money: Holdback; a payout is made for what is
-                  due up to a day and marked paid afterwards (state, until);
-                  a commission's approved_on, the line a reversal takes back
-                  and what of it the holdback covered
-Version: 0.11.0 - phase 2: Binding, OrderVisit; an Attribution's and a
-                  Commission's basis may be the bound customer
-Version: 0.10.0
 """
 
 from __future__ import annotations

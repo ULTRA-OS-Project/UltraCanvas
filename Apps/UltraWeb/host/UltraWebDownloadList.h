@@ -2,10 +2,6 @@
 // The downloads of this run, for the downloads panel: what each one is, where
 // it goes, how far it got and how it ended. No UI here (the panel,
 // ui/UltraWebDownloadsPanel, shows it), so it is tested on its own.
-// Version: 0.3.0 - Describe and TimeLeft speak the user's language
-// Version: 0.2.0 - speed and time left; Ellipsize for long names
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

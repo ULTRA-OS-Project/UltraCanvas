@@ -1,6 +1,5 @@
 // Apps/UltraMail/engine/UltraMailAccountRemoval.cpp
 // See UltraMailAccountRemoval.h.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailAccountRemoval.h"
 

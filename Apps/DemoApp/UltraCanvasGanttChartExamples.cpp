@@ -5,12 +5,6 @@
 // shapes, progress + dependency rendering, header and grid options, metrics),
 // one tab per built-in design preset, and a palette gallery tab that shows the
 // same schedule through all eight named palettes.
-// Version: 2.1.0 - the shared page look (UltraCanvasDemoPageKit): kit title and
-//                  description, the tabs in a card that fills the area, the
-//                  tab descriptions and the studio panel's captions wrap; the
-//                  panel is a flex grid that scrolls when its options outgrow it
-// Version: 2.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasGanttChart.h"

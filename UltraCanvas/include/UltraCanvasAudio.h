@@ -1,8 +1,5 @@
 // include/UltraCanvasAudio.h
 // Base interface for cross-platform audio resources (PCM buffers, format metadata)
-// Version: 0.2.0 - UCAudioStreamDecoder: MP3 decoded as it comes in (an internet radio)
-// Last Modified: 2026-12-26
-// Version: 0.1.0
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASAUDIO_H

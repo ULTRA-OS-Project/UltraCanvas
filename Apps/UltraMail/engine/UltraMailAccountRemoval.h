@@ -12,7 +12,6 @@
 // FinishAccountRemovals has found nothing of it left.
 //
 // Mail on the server is not touched.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

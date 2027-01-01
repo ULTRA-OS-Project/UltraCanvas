@@ -1,8 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopEarthArchive.cpp
 // The pictures of the Earth kept on this computer (UltraDesktopEarthArchive.h).
-// Version: 0.3.0 - Asia's kept globes apart from its map's pictures (MoveOldGlobes)
-// Version: 0.2.0 - a picture as a file for another program to open (FileOf, EarthPictureToOpen)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopEarthArchive.h"

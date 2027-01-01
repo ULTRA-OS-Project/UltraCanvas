@@ -5,13 +5,6 @@
 // looked at: fits, zoom, panes - is a toolbar of its own at the right end
 // (MakeViewToolbar), which stays whichever command tab is chosen.
 //
-// Version: 0.5.0 - AttachTableSizePicker: a tool's button opens the grid a new table's size is picked on
-// Version: 0.4.0 - AddFontList (the framework's font list on a bar, the recent fonts in the settings),
-//                  FontListSettings for a font field, ApplyFontChoice (a choice onto rich text)
-// Version: 0.3.0 - AddActionGroup (several tools in one slot); an icon-only tool is narrower
-// Version: 0.2.0 - MakeViewToolbar; the zoom level box and the percent lists (AddPercentBox)
-// Version: 0.1.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

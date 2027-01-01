@@ -2,15 +2,6 @@
 // Exercises the contact store: sectioned storage (Friends/Work/Leisure/
 // Services), emails/phones round-trip, section counts, search, update and
 // remove. Each test uses its own in-memory database.
-// Version: 0.6.0 - incoming mail never adds a no-reply address;
-//                  CollectedNoReply
-// Version: 0.5.0 - a service is collected only with its domain proven;
-//                  NeverWrittenTo; RemoveAll
-// Version: 0.4.0 - the collector's rules: incoming mail adds known services
-//                  only, never blocked or forgotten addresses; Collect reads
-//                  "Name <address>"; EditableEmailIndex, ReplaceContactEmail
-// Version: 0.2.0 - CollectSenders, SaveAll, KnownAddresses; the file store in WAL mode
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

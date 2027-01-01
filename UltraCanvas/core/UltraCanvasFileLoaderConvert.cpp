@@ -6,8 +6,6 @@
 // workbook, the deck model, the print pages' PDF, the HTML importer, the
 // e-book engines, the model seam, the image writer); nothing here parses a
 // format.
-// Version: 1.0.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"

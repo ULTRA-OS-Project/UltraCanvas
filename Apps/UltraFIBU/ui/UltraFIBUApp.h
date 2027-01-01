@@ -15,7 +15,6 @@
 // call each, they are the two things one does to a document that is already
 // entered, and every rule that protects the ledger still lives in the store, so
 // the button cannot do anything the CLI could not.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

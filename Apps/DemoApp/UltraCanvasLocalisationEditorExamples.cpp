@@ -7,8 +7,6 @@
 // nothing in the resources tree; its settings folder is a sibling, so the
 // settings-folder path can be tried too (Save goes to the copy's source
 // tree, which is writable; the status line says where).
-// Version: 1.0.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 #include "UltraCanvasDemo.h"
 #include "UltraCanvasDemoPageKit.h"

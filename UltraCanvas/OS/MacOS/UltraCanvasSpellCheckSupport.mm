@@ -1,7 +1,5 @@
 // OS/MacOS/UltraCanvasSpellCheckSupport.mm
 // macOS native spell check backend built on NSSpellChecker
-// Version: 1.0.1
-// Last Modified: 2026-08-24
 // Author: UltraCanvas Framework
 //
 // NSSpellChecker is the system service behind every Cocoa text view, so this

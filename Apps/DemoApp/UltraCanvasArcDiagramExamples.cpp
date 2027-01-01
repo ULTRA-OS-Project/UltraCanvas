@@ -1,9 +1,5 @@
 // Apps/DemoApp/UltraCanvasArcDiagramExamples.cpp
 // Demo examples for UltraCanvasArcDiagram — arc diagram
-// Version: 1.2.0 - the shared page look (UltraCanvasDemoPageKit): the tabs in a card
-//                  that fills the area, every tab's description wraps above its diagram
-// Version: 1.1.1
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

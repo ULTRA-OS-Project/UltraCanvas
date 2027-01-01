@@ -3,8 +3,6 @@
 // where earlier versions left the data on macOS, and moving that data into
 // place once - the whole folder, vault included - without touching a folder
 // that already holds a mailbox; and the folder made owner-only.
-// Version: 0.2.0 - SecureDataDir
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

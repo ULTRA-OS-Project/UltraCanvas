@@ -2,10 +2,6 @@
 // The metadata popup. The text area does the work — Markdown mode lays the
 // per-group tables out, and being a real text area it scrolls, selects and
 // copies without any of that being written here.
-// Version: 1.1.0 - follows the theme (the window's ground, the primary button
-//                 by its variant) and its texts go through Tr
-// Version: 1.0.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMetadataDialog.h"

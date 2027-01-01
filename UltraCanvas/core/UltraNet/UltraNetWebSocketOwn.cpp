@@ -7,8 +7,6 @@
 // reserved bit is not the protocol), fragmenting what it sends (one frame a
 // message), and following a redirect in the upgrade's answer (anything but
 // 101 is the failure it says it is).
-// Version: 1.0.0
-// Last Modified: 2026-11-20
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNetWebSocketOwn.h"

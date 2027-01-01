@@ -8,8 +8,6 @@
 // platform's backend), no display connection and no UltraCanvas library.
 // On a platform with no backend Acquire() answers Unsupported by design; the
 // locking checks are then skipped rather than failed.
-// Version: 1.0.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasInstanceLock.h"

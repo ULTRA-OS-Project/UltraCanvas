@@ -6,9 +6,6 @@
 // binary value whose first byte is even when the entry is on (02) and odd
 // when the user turned it off there (03). An entry turned off there reads as
 // off here; turning it on here removes that value, which means "on".
-// Version: 1.1.0 - Arguments
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #include "UltraCanvasLaunchAtLogin.h"
 #include "UltraCanvasUtils.h"          // Utf8ToWide / WideToUtf8

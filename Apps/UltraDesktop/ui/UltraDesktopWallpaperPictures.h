@@ -9,7 +9,6 @@
 // decodes it, and plays an animated one.
 //
 // UOS-Settings' wallpaper page shows the same pictures, in its own sizes.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

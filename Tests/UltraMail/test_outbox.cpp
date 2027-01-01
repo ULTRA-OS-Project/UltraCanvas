@@ -3,9 +3,6 @@
 // flushing through a fake SMTP plug-in — successes are removed, failures are
 // retained with an incremented attempt count. Plus SyncService.SyncNow driving
 // a fake mailbox end to end.
-// Version: 0.3.0 - the messages of a removed account
-// Version: 0.2.0 - Flush with a plug-in per account
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

@@ -2,13 +2,6 @@
 // Ternary chart examples: three-party vote shares by region (read
 // anticlockwise), vote swings as paths, soil samples over the USDA texture
 // classes (read clockwise) and a De Finetti diagram
-// Version: 1.2.0 - Phase 3: the Density tab, a density control, drag-to-zoom
-//   on every tab with a button and a read-out of the zoom
-// Version: 1.1.0 - Phase 2: the Vote swings, Soil texture and De Finetti tabs,
-//   the reading guide, region clicks, Open / Save JSON and Import / Export CSV
-//   through UltraCanvasFileLoader
-// Version: 1.0.0
-// Last Modified: 2026-11-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

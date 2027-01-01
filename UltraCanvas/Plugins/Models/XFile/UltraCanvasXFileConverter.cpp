@@ -28,8 +28,6 @@
 //     right-handed application leaves a reflection in the root frame, and the
 //     file's own MeshNormals are the evidence of whether it was matched.
 //
-// Version: 1.1.0
-// Last Modified: 2026-10-05
 // Author: UltraCanvas Framework
 
 #include "Models/XFile/UltraCanvasXFileConverter.h"

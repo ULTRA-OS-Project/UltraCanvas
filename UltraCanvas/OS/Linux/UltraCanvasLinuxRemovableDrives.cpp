@@ -19,13 +19,6 @@
 //   - CloseHolder: SIGTERM (SIGKILL when forced), then wait for it to go.
 //   - No ForceRemove: a lazy unmount only hides the mount while the
 //     programs keep writing to the device, so pulling it then loses data.
-// Version: 1.2.0 - ListHolders (a system account's holder is a service), CloseHolder,
-//                  CanCloseHolder; CanForceRemove, AdministratorWouldSeeMore and
-//                  CanCloseHolderAsAdministrator are false,
-//                  CloseFileManagerWindows 0
-// Version: 1.1.0 - the reasons a drive is not removed, and the labels beside it, go through Tr
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRemovableDrivesBackend.h"

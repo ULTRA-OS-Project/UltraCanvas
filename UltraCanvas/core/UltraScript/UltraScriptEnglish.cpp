@@ -3,8 +3,6 @@
 // see UltraScriptParser.h. What a word means - a property, a command, a
 // variable - is not known here: the nodes say what was written, and the
 // executor asks the objects.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraScriptReading.h"

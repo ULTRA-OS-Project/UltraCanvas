@@ -23,15 +23,6 @@
 // from the moment OpenTunnel returns: libssh allows a session to be used from
 // one thread at a time, and that thread accepts, opens channels and copies
 // bytes both ways.
-// Version: 0.3.0 - through the proxy setting: the connection is made through it by
-//                  UltraNet (SOCKS or an HTTP CONNECT tunnel) and handed to libssh
-// Version: 0.2.0 - host keys checked (known_hosts or a pinned fingerprint);
-//                  ISshTunnelPlugin: local port forwarding
-// Version: 0.1.2 - every entry point is guarded (UltraNetPluginGuard.h): an
-//                  exception becomes a PluginError result or an invalid
-//                  handle, never ends the process
-// Version: 0.1.1
-// Last Modified: 2026-10-24
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include <UltraNet/UltraNetCore.h>

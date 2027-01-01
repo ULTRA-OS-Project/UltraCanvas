@@ -1,7 +1,4 @@
 // Apps/UltraAIApp/UltraAISettingsDialog.cpp
-// Version: 0.2.0 - how far an Ollama server drafts ahead (Endpoint::draftTokens)
-// Version: 0.1.1 - the title and the capability checkboxes go through Tr
-// Version: 0.1.0
 
 #include "UltraAISettingsDialog.h"
 

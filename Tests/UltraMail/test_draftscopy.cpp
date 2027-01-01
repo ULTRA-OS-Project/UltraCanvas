@@ -4,7 +4,6 @@
 // fails, and is deleted from Drafts once the message has gone out. A copy
 // that cannot be saved does not stop the send. Replies keep their thread
 // headers. Headless, with fake SMTP and IMAP plug-ins.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

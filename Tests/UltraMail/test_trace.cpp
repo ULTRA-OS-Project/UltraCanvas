@@ -2,7 +2,6 @@
 // The timing trace (UltraMailTrace.h): its lines and their times, quiet
 // stages that speak only when slow, and the watchdog that reports a blocked
 // UI thread and the stage it is in.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

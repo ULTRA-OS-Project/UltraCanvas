@@ -7,10 +7,6 @@
 // it is what the blocking calls use, and the fallback when the socket drops.
 // Frames that arrive before the prompt_id is known are queued rather than
 // dropped: ComfyUI starts talking as soon as the socket opens.
-// Version: 0.1.2 - a text that is not valid UTF-8 no longer throws
-// Version: 0.1.1 - marks the owner's use of AI for as long as a job runs (UltraAIOwnUse.h)
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "ComfyUIRun.h"

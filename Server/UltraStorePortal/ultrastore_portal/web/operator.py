@@ -2,14 +2,6 @@
 releases and new products in review, the decision on each, the reports, the catalog and the
 audit log. Staff only: every operator reads them, and what one may change
 is the role's (accounts/roles.py).
-
-Version: 0.13.0 - a new product's page and the switch
-Version: 0.12.0 - the shops' new products: the list, the decision, the switch
-Version: 0.11.0 - an order's recurring payment that is still to be ended; a refund sent twice is made once
-Version: 0.10.0 - the roles: a decision, a publish, a suspension, a report, money each ask for theirs
-Version: 0.9.0 - tax (the rates, a quarter's figures) and the payouts
-Version: 0.7.0 - an order's payments with their split
-Version: 0.1.0
 """
 
 from __future__ import annotations

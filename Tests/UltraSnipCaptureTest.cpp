@@ -4,12 +4,6 @@
 // screen capture (with an origin, as a Windows virtual screen has) into
 // straight RGBA, the topmost window under a point, where the recording bar
 // goes, the elapsed-time words, and a file written whole under its UTF-8 name.
-// Version: 0.1.4 - ScreenIndexAt, KeepInRect, PlaceSizeLabel: a drag kept to one monitor, its
-//                  size label on that monitor
-// Version: 0.1.3 - ScreensInShot, ShrinkToFit
-// Version: 0.1.2 - ToWindowUnits
-// Version: 0.1.1 - SnipFilePath
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "../Apps/UltraSnip/ui/UltraSnipCapture.h"

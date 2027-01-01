@@ -10,10 +10,6 @@
 // It is also a page of switches, opened with a click: it names the audio
 // formats without asking the system which of them it decodes, because on Linux
 // that starts GStreamer - seconds, the first time on a computer.
-// Version: 1.4.0 - making the list does not start GStreamer
-// Version: 1.3.1 - layered images are filed as bitmaps
-// Version: 1.3.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"

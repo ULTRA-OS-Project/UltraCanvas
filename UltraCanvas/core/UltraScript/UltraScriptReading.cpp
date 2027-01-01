@@ -1,7 +1,5 @@
 // core/UltraScript/UltraScriptReading.cpp
 // Words, texts, numbers and signs of a script: see UltraScriptReading.h.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraScriptReading.h"

@@ -1,9 +1,5 @@
 // OS/Linux/UltraCanvasLinuxFonts.cpp
 // The font side of a Linux application. See the header.
-// Version: 1.2.0 - RegisterPlatformBundledFonts: LoadBundledFonts, as the X11 and Wayland starts call it, for a tool
-// Version: 1.1.0 - the detectors read the desktop (UltraCanvasLinuxSystemFont.cpp), not Ubuntu 12
-// Version: 1.0.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLinuxFonts.h"

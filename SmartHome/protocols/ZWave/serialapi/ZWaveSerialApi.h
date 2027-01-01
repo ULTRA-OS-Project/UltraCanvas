@@ -15,8 +15,6 @@
 // Host requests are one at a time: Request() holds a lock for the whole
 // exchange, which is what a Serial API controller expects.
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #pragma once

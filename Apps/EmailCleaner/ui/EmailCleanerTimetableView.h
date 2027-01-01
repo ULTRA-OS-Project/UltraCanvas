@@ -8,7 +8,6 @@
 //
 // Scoped by whatever the map view has selected, or the whole mailbox when
 // nothing is.
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

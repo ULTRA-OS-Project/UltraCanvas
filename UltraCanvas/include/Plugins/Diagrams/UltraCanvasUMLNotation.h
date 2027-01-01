@@ -1,7 +1,5 @@
 // include/Plugins/Diagrams/UltraCanvasUMLNotation.h
 // UML member-notation grammar: parse and format class-box member rows
-// Version: 1.0.0
-// Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 //
 // The short form of a member row is what makes demo code readable:

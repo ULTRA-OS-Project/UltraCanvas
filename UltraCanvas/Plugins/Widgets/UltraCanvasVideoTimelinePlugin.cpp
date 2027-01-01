@@ -5,8 +5,6 @@
 // module never resolves registry symbols itself. Compiled only into the
 // ultracanvas-widget-video-timeline MODULE target, never into the core.
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-09
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasElementPlugins.h"

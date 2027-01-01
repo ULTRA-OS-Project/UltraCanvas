@@ -1,7 +1,5 @@
 // UltraAI/pool/src/OllamaWatch.cpp
 // See PoolInternal.h.
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraAI Module
 
 #include "PoolInternal.h"

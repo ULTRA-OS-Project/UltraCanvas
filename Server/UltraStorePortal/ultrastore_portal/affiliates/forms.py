@@ -2,8 +2,6 @@
 changed later - checked in one place for the page in the browser
 (web/affiliates.py) and for the UltraAffiliates application
 (api/affiliates.py).
-
-Version: 0.30.0
 """
 
 from __future__ import annotations

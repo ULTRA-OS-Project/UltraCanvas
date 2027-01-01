@@ -6,8 +6,6 @@
 // scheme, window background and accent are read; a KDE session reads
 // kdeglobals first; an XSETTINGS property handed in by the fetcher is
 // decoded and names the source; the portal is not asked without a session.
-// Version: 1.0.0
-// Last Modified: 2026-11-06
 // Author: UltraCanvas Framework
 #include "UltraCanvasLinuxHostAppearance.h"
 #include "UltraCanvasPathUtf8.h"

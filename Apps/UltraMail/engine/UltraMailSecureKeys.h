@@ -4,8 +4,6 @@
 // UltraMail's vault beside the account's password: encrypted at rest, and
 // behind the Primary Password when one is set. Two entries per account,
 // "<account>.smime.cert" and "<account>.smime.key".
-// Version: 0.2.0 - RemoveAccountSecrets
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

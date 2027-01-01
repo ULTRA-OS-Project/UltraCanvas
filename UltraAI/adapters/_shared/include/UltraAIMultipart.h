@@ -3,8 +3,6 @@
 // the transport seam (ComfyUI's /upload/image and /upload/mask). The seam
 // carries bodies as std::string, so the body is composed here rather than
 // by each adapter.
-// Version: 0.1.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 #pragma once
 

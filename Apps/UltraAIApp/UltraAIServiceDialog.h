@@ -3,8 +3,6 @@
 // shell — title bar, "Run" button, scrollable result area, "Close"
 // button — and lets subclasses contribute their own input form and
 // "what to do when Run is pressed" logic.
-// Version: 0.2.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 #pragma once
 

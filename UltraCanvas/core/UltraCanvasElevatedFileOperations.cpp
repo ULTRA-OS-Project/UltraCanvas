@@ -4,14 +4,6 @@
 // every platform), the command-line and report encodings the two processes
 // agree on, and the fallbacks for platforms without a backend. Every
 // operating-system call lives in OS/<Platform>/.
-// Version: 1.3.0 - RegisterHelperTask / RunElevatedTask: other modules' tasks in the helper
-// Version: 1.2.0 - the helper removes through UltraCanvasFileRemoval: read-only
-//                  folders lifted too, delete-pending entries a success, and
-//                  a failure names the entry inside that refused and says
-//                  when a program holds it
-// Version: 1.1.0 - IsAvailable() asks NativeCanStartElevatedCopy (MSIX packages)
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #include "UltraCanvasElevatedFileOperations.h"
 #include "UltraCanvasFileRemoval.h"   // RemoveFileSystemTree

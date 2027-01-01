@@ -1,7 +1,5 @@
 // UltraCanvasDendrogramLayout.cpp
 // Reingold-Tilford layout engine for dendrogram tree positioning
-// Version: 1.3.0
-// Last Modified: 2026-04-05
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasDendrogramLayout.h"

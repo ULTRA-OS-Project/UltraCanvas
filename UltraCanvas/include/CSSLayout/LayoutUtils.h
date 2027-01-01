@@ -1,8 +1,5 @@
 // include/CSSLayout/LayoutUtils.h
 // Shared helpers: dimension resolution, edge resolution, constraint clamping.
-// Version: 1.1.0 - hasSetSize, auditKeptSize (stretch only over an automatic size)
-// Version: 1.0.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework
 #pragma once
 

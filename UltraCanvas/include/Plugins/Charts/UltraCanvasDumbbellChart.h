@@ -1,8 +1,5 @@
 // include/Plugins/Charts/UltraCanvasDumbbellChart.h
 // Dumbbell (DNA / connected dot) chart for comparing paired values across categories
-// Version: 1.1.0
-// Last Modified: 2026-08-20
-// V1.1.0: legend: migrated to the shared ChartLegend component
 // Author: UltraCanvas Framework
 #pragma once
 

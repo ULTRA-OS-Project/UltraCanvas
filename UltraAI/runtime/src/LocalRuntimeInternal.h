@@ -3,13 +3,6 @@
 // tested on their own: the gallery and catalogue formats, the hardware fit,
 // the storage layout, files, hashing, archives and processes. The facade in
 // LocalRuntime.cpp composes them.
-// Version: 0.5.0 - catalogue sources: the LocalAI gallery reader, the YAML
-//                  subset it needs, the Hugging Face search and file lists
-// Version: 0.4.0 - whisper-server's command line
-// Version: 0.3.0 - gallery signatures
-// Version: 0.2.0 - topics
-// Version: 0.1.0
-// Last Modified: 2026-11-15
 // Author: UltraAI Module
 #pragma once
 

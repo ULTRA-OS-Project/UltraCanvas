@@ -4,11 +4,6 @@
 //   2. A shader playground of animated full-screen fragment effects
 //   3. "Zarch" — a low-poly hover-ship simulation over scrolling biome terrain
 // The per-tab content is built in the UltraCanvasGL*Tab.cpp files.
-// Version: 2.2.0 - Modern tabs with an underline and a thumbnail after each title
-// Version: 2.1.0 - the shared page look (UltraCanvasDemoPageKit): kit title and
-//                  description, the tabs in a card, the no-GL notice as a card
-// Version: 2.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

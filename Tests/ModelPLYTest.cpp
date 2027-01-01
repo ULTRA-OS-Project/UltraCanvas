@@ -16,8 +16,6 @@
 //
 // argv[1] is media/3D. Without it only the inline cases run.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 
 #include "Models/PLY/UltraCanvasPLYConverter.h"

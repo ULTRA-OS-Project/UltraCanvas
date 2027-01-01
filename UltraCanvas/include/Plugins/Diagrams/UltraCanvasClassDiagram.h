@@ -1,7 +1,5 @@
 // include/Plugins/Diagrams/UltraCanvasClassDiagram.h
 // UML class diagram element
-// Version: 1.0.0
-// Last Modified: 2026-08-02
 // Author: UltraCanvas Framework
 //
 // Renders a UML static-structure model (UltraCanvasUMLModel) as a class

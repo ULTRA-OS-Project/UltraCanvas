@@ -17,10 +17,6 @@
 // Runs headless: a probe subclass counts the redraw requests and the layout
 // invalidations; the field is measured without a window, and the line height
 // in an offscreen context.
-// Version: 1.1.1 - measured with GetLineBoxHeight
-// Version: 1.1.0 - the font's line height, unrounded
-// Version: 1.0.0
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"

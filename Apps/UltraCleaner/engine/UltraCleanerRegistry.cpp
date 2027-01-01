@@ -2,7 +2,6 @@
 // The registry checks, the .reg backup writer and the cleaner. Everything
 // here is platform-neutral; the Win32 store and probe are in
 // UltraCleanerRegistryWindows.cpp.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCleanerRegistry.h"
 

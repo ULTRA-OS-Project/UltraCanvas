@@ -5,8 +5,6 @@
 //
 // --details puts the message, the time it took and how sure the model was
 // beside each translation, and the totals on standard error.
-// Version: 0.1.0
-// Last Modified: 2026-12-25
 // Author: UltraAI Module
 
 #include "UltraAIMarianTranslator.h"

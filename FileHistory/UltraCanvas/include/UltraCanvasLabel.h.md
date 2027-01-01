@@ -1,0 +1,23 @@
+# UltraCanvas/include/UltraCanvasLabel.h
+
+- **2.22.0** (2026-12-24) what the text measures is kept while its layout is the same (TextMeasures)
+- **2.21.0** LabelStyle::minFontSize / SetMinFontSize: a single line too wide for its box is drawn smaller, down to this size, before it is cut; GetShownFontSize: the size drawn. SetSize / SetBounds by hand re-wrap the text
+- **2.20.0** LabelStyle::insertHyphens / SetInsertHyphens: false, and a word broken across lines gets no hyphen the text does not have (a file name under a picture)
+- **2.19.0** a one-character text, centred both ways, is centred on its ink (a "+", an "x")
+- **2.18.0** one string is the identifier, as on every element: UltraCanvasLabel(identifier), CreateLabel(identifier). It was the text; ("", text) is a label with text and no name
+- **2.17.0** a font size or family set by hand (SetFontSize, SetFont) survives ApplyTheme: the colours follow the theme, the label keeps its size
+- **2.16.0** FromTheme sets the body size, a heading the heading size; the SetStyle rule and the constructor tail of an element that follows by default
+- **2.15.0** GetNaturalTextWidth: the width the text takes, for placing something right after it
+- **2.14.0** the layout is an UltraCanvasTextLayoutCache: rebuilt when its inputs change, not reset by every setter
+- **2.13.0** LabelVariant (Body, Muted, Faint, Heading): FromTheme maps the theme's ink onto a label's part; SetThemeVariant on the element
+- **2.12.0** LabelStyle::FromTheme, ApplyTheme
+- **2.11.0** LabelTextLink::quiet: a link with no tooltip or hover report
+- **2.10.0** LabelTextBox / SetTextBoxes: backgrounds and borders around byte ranges of the text (CSS inline boxes), a piece per line
+- **2.9.0** selectable text: SetSelectable / SetTextSelection, a drag selects, a double-click a word, a triple-click all of it, Ctrl+C copies (UltraCanvasTextSelection.h)
+- **2.8.0** a label to screen readers, named by its text
+- **2.6.0** onLinkHovered: the link under the pointer (a status line shows where it goes)
+- **2.5.0** NaturalTextWidth: the width the text fits on its lines at
+- **2.4.0** LabelStyle::lineHeightPx (CSS line-height)
+- **2.3.0** an inline image's border per side (LabelInlineImageBorder)
+- **2.2.0** an inline image has a frame: margin, border, padding, background, rounded corners (LabelInlineImageFrame)
+- **2.1.0** an inline image has a fit mode and position (object-fit / object-position)

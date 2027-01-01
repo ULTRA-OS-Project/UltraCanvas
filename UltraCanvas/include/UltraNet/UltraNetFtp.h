@@ -19,20 +19,6 @@
 // connection all the same, turned away at the login for "too many
 // connections" while the thread keeps another open, has the kept one closed
 // and is made again.
-// Version: 0.10.0 - setRemoteModificationTime / onRemoteModificationTime: a
-//                   transfer keeps the file's date (MFMT / SFTP mtime after an
-//                   upload, MDTM / stat on a download)
-// Version: 0.9.0 - an FTP change uses the kept connection (its commands after
-//                  libcurl's change of folder); every FTP call turned away for
-//                  "too many connections" closes the kept one and goes again
-// Version: 0.8.1 - a change turned away for "too many connections" closes the
-//                  thread's kept connection and is sent again
-// Version: 0.8.0 - UltraNet_SetThreadFtpCancel is gone: the thread's one check
-//                  is UltraNet_SetThreadAbortCheck, asked by every FTP call
-// Version: 0.7.0 - isCancelled / UltraNet_SetThreadFtpCancel: a call can be called off
-// Version: 0.6.0 - SFTP with a private key: sshPrivateKeyFile, sshPublicKeyFile, sshKeyPassphrase
-// Version: 0.5.0 - connections kept open between calls, MLSD refusal remembered
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

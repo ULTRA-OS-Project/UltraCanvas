@@ -11,8 +11,6 @@
 // compares them, glyph by glyph, over a sample of code points a math engine
 // actually uses, then checks the outline extraction, a font without a MATH
 // table, a missing file, and - when one is installed - a second math font.
-// Version: 1.0.0
-// Last Modified: 2026-09-09
 // Author: UltraCanvas Framework
 
 #include "Plugins/LaTeX/UltraCanvasMathFont.h"

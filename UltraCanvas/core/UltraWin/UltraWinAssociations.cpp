@@ -3,7 +3,6 @@
 // environment choice becomes durable and shared. A flat file under the
 // UltraWin data directory ("<env>\t<absolute path>" per line) — no
 // database, human-inspectable, trivially merged by hand.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWinInternal.h"

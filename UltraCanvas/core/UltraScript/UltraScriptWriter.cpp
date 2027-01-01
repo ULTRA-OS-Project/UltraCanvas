@@ -2,8 +2,6 @@
 // Writes a script in another syntax: see UltraScriptWriter.h. In two steps:
 // a program of sentences first becomes one of plain statements - every word
 // settled, no tell left -, and that is written in the syntax asked for.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraScript/UltraScriptWriter.h"

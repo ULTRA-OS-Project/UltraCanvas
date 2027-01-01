@@ -1,7 +1,6 @@
 // Tests/UltraMail/test_composer.cpp
 // Draft building (reply / reply-all / forward / new) and sending through a fake
 // SMTP plug-in. All headless.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

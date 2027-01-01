@@ -14,7 +14,6 @@
 //     std::string error;
 //     pages.ExportPdf("Talk.pdf", error);
 //
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #pragma once
 

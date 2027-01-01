@@ -30,8 +30,6 @@
 // The vector and matrix types both halves are built from moved to
 // UltraCanvasModelMath.h so the B-rep header can use them without a cycle.
 //
-// Version: 1.0.0
-// Last Modified: 2026-10-05
 // Author: UltraCanvas Framework
 #pragma once
 

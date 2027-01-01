@@ -1,9 +1,4 @@
 // Apps/UltraMail/engine/UltraMailSenderIconCache.cpp
-// Version: 0.3.1 - a loader that is fetching counts as a worker (WorkerMark), for the
-//                  program's end
-// Version: 0.3.0 - a website's icon is found by UltraNet (UltraNetSiteIcon.h)
-// Version: 0.2.0 - the loader threads (Request), website icons, keys
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailSenderIconCache.h"
 #include "UltraMailWorkers.h"

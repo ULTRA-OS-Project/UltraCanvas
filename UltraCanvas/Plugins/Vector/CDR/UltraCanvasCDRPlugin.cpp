@@ -1,18 +1,5 @@
 // Plugins/Vector/CDR/UltraCanvasCDRPlugin.cpp
 // CorelDRAW CDR/CMX file format plugin implementation
-// Version: 1.2.4 - ExportToSVG writes each page staged (WriteFileAtomically),
-//                  so a failed write keeps the file that was there, and says why
-// Version: 1.2.3 - an object's opacity is applied once, by SetAlpha, now that the
-//                  context fades fills and strokes with it: the colours carry only
-//                  their fill / stroke opacity (they carried both and were faded twice)
-// Version: 1.2.2 - the recorded draw commands reach the document, not the
-//                  painter: the painter is a local of ParseCDRFile and was gone
-//                  when a page was drawn (a gradient fill read freed memory)
-// Version: 1.2.1 - ExportToXAR names the way to XAR (the Vector plugin's
-//                  CDRConverter + XARConverter) instead of a reason that
-//                  stopped being true
-// Version: 1.2.0
-// Last Modified: 2026-10-11
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCDRPlugin.h"

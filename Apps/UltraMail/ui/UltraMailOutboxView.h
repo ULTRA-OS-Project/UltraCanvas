@@ -4,9 +4,6 @@
 // out yet - with Send now, Edit and Delete. A message that can never be sent
 // (a recipient the server rejects) is deleted or corrected here instead of
 // being tried every 30 minutes for ever.
-// Version: 0.2.0 - Edit and Delete stay available while a send runs (the app
-//                  queues them behind it); SetNote
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

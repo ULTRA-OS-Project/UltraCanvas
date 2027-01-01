@@ -17,8 +17,6 @@
 //
 // Pictures are drawn into an offscreen surface and read back pixel by pixel;
 // geometry is read through GetItemArc / GetItemNodeCenter / GetItemContentRect.
-// Version: 1.0.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasTimelineDiagram.h"

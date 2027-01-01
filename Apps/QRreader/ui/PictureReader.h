@@ -6,8 +6,6 @@
 // One thread and one picture waiting: a picture asked for while another is
 // being read takes the place of any that waits. The answer comes on the UI
 // thread, unless the reader has gone by then.
-// Version: 0.2.0 - a camera's frames
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

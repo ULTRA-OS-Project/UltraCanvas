@@ -15,11 +15,6 @@
 // drops), nothing for one's own, the socket dropped and connected again, and
 // a shutdown that does not wait. Skips without python3, unless
 // ULTRAIM_TEST_MATTERMOST_REQUIRED is set.
-// Version: 0.2.2 - a caption changed while the picture goes up, and after it was sent; taken away
-// Version: 0.2.1 - reactions: left and taken back, counted per emoji, a custom one by its :name:
-// Version: 0.2.0 - typing indicators both ways (POST .../typing, the WebSocket)
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "MattermostProvider.h"

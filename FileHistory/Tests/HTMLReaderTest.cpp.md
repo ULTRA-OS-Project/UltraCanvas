@@ -1,0 +1,29 @@
+# Tests/HTMLReaderTest.cpp
+
+- **1.23.0** (2026-12-12) where a node was read (sourceStart / sourceEnd); SourceText: a line's text mapped back onto the source, and the fewest bytes rewritten for an edit
+- **1.22.0** several threads parse inline <svg> / <math> at once (UltraFiler's thumbnail workers crashed in the foreign-name tables)
+- **1.21.0** nesting depth capped (kMaxTreeDepth); flex and grid properties: display, the flex shorthand, alignment, gaps, grid templates (repeat, minmax, auto-fill, areas), grid lines
+- **1.20.0** the newline right after <pre> / <listing> / <textarea>
+- **1.19.0** foreign content: inline <svg> / <math> keep their vocabulary's case
+- **1.18.0** the selector matcher on a tree that is not the DOM (an SVG-shaped one)
+- **1.17.0** the !important cascade: inline !important beats a style sheet's !important (a newsletter's white button text)
+- **1.16.0** merged with main's 1.4.0-1.7.0
+- **1.15.0** letter-spacing
+- **1.14.0** doctype / quirks mode; line-height kept; overflow
+- **1.13.0** height in percent
+- **1.12.0** min / max width and height in percent
+- **1.11.0** max-width in percent
+- **1.10.0** min-width, min-height, max-height
+- **1.9.0** box-sizing
+- **1.8.0** borders per side
+- **1.7.0** border-radius %, <img border>, border currentColor
+- **1.6.0** object-fit, object-position
+- **1.5.0** background-repeat
+- **1.4.0** background-position
+- **1.7.0** structural pseudo-classes
+- **1.6.0** attribute selectors
+- **1.5.0** a later width declaration replaces an earlier one
+- **1.4.0** width/height="auto" on <img> is no size
+- **1.3.0** @media, <style media>, background layers, margin: auto
+- **1.2.0** every HTML 4 entity; mail table attributes; a:link
+- **1.1.0** CSS number shapes (exponents, leading dot, sign)

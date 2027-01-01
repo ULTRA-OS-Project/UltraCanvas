@@ -11,9 +11,6 @@
 // the engine element maps value-space input through its axes and projection
 // and draws the shapes (UltraCanvasChartEngineElement::AddHighlight).
 //
-// Version: 1.1.0 - Polygon: an explicit outline in value space, optionally Chaikin-rounded
-// Version: 1.0.0
-// Last Modified: 2026-10-24
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,6 +1,4 @@
 // MatterCrypto.cpp
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #include "MatterCrypto.h"

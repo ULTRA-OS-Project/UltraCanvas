@@ -12,8 +12,6 @@
 // takes an idle handle for itself, and gives it back with the connections it
 // opened still open, so the next request takes them up. No two threads ever
 // use one handle - or one connection pool - at once.
-// Version: 0.3.0 - connection pool per easy handle, not shared across threads
-// Last Modified: 2026-10-09
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNet/UltraNetCookies.h"

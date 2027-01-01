@@ -7,17 +7,6 @@
 // the graph of a load the system monitor and the memory card draw, and the
 // month of a stock index the board's indexes card draws, the scale of a map's
 // colours, the years of the CO2 level and the pictures of the Earth, decoded.
-// Version: 0.9.0 - PlaceSearchLanguage
-// Version: 0.8.0 - PricePlaces: a price of less than one with four figures
-// Version: 0.7.0 - EarthImage
-// Version: 0.6.0 - BuildDayGraph over years, lines with gaps
-// Version: 0.5.0 - BuildDayGraph: several lines over the same days (BuildIndexGraph is one);
-//                  BuildColourScale; FormatMoment; prices of a few dollars with three places
-// Version: 0.4.0 - BuildIndexGraph: a month of closes on the chart engine's line chart;
-//                  FormatIndexLevel, FormatPercentChange, FormatDay
-// Version: 0.3.0 - UsageGraph: several loads, a line each (the memory card)
-// Version: 0.2.0 - UsageGraph: a load of 0..100 over the last readings
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

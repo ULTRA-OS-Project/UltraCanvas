@@ -1,7 +1,4 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterScenesPage.cpp
-// Version: 0.4.0 - type sizes from the theme (Type), its words through Tr
-// Version: 0.3.0 - a dark look: the scene cards and the editor take the colours of the look in force
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SmartHomeCenterPages.h"
 #include "SmartHomeCenterStyle.h"

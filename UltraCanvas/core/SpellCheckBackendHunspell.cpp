@@ -1,9 +1,5 @@
 // core/SpellCheckBackendHunspell.cpp
 // Portable Hunspell spell check backend with dictionary discovery
-// Version: 1.0.3 - the user's dictionaries folder is searched under the framework's data
-//                  root first (Application Support on macOS); every variable read as UTF-8
-// Version: 1.0.2 - %APPDATA% read as UTF-8; a dictionary Hunspell cannot open is not listed
-// Last Modified: 2026-10-05
 // Author: UltraCanvas Framework
 //
 // This backend is always compiled. It is the fallback when a native OS spell

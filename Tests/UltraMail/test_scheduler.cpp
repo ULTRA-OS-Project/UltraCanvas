@@ -2,8 +2,6 @@
 // The sync scheduler's due-account logic, the offline grace period and the
 // contact auto-collector, the wake-from-sleep detector, and the quiet period
 // after the computer was switched on with its last-connected file.
-// Version: 0.4.0 - SwitchOnQuiet, ReadLastConnected / WriteLastConnected
-// Version: 0.3.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

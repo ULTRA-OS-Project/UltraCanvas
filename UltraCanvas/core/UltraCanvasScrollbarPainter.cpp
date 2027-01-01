@@ -1,7 +1,5 @@
 // core/UltraCanvasScrollbarPainter.cpp
 // The one scrollbar: its colours from the theme, its place, its drawing.
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #include "UltraCanvasScrollbarPainter.h"
 #include "UltraCanvasApplication.h"

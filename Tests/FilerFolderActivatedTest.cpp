@@ -11,8 +11,6 @@
 // display. The callback hears the folder's entry, never a file's - a file
 // still goes to onFileActivated. The scratch folder has a Thai name, so on
 // Windows every step goes through UTF-16.
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFilerWidget.h"

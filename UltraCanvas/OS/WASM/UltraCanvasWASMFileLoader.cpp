@@ -11,11 +11,6 @@
 // unconditionally and each OS/<Platform>/ directory supplies its own
 // definition. ListSystemRecentFiles is empty for the same reason: a page is
 // shown no list of what other programs opened.
-// Version: 1.2.0 - ListSystemRecentFiles (empty: the browser shows a page no such list)
-// Version: 1.1.0 - the file dialogs in the browser: Open through the browser's file picker, Save as
-//                  a download of each write of the file (WASMFileDialogs)
-// Version: 1.0.0
-// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWASMFileLoader.h"

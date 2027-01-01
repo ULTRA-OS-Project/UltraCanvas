@@ -3,7 +3,6 @@
 // by subject or by date, either way round - what clicking a column header of
 // the list chooses. Pure: the list view sorts its rows with it, and the
 // streaming insert of new mail finds a row's place with it, so both agree.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

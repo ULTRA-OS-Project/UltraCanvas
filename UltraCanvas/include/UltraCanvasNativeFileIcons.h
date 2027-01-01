@@ -10,8 +10,6 @@
 // is what lets a Windows disk mounted on ULTRA OS, Linux or macOS — or the
 // drive_c of a Wine prefix — show its programs and shortcuts with their own
 // icons rather than with a generic sheet.
-// Version: 1.2.0
-// Last Modified: 2026-09-05
 // Author: UltraCanvas Framework
 #pragma once
 #include "UltraCanvasImage.h"

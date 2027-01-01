@@ -3,7 +3,6 @@
 // answers from a map: the report sent with its target, kind, text and the
 // reporter, the receipt, the outcome fetched with the secret, and the
 // refusals.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "helpers.h"

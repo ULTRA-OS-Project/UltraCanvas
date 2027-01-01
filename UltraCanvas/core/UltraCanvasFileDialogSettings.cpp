@@ -1,8 +1,6 @@
 // core/UltraCanvasFileDialogSettings.cpp
 // FileDialog.conf: what the framework's file dialog remembers. See
 // UltraCanvasFileDialogSettings.h.
-// Version: 1.0.0
-// Last Modified: 2026-10-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileDialogSettings.h"

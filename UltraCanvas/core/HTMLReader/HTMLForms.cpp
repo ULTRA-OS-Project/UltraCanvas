@@ -1,9 +1,5 @@
 // core/HTMLReader/HTMLForms.cpp
 // Form submissions and the form controller (see include/HTMLReader/HTMLForms.h).
-// Version: 1.2.0 - what a file field says in the user's language (Tr)
-// Version: 1.1.0 - file uploads (multipart file parts, SetFiles), ActivateControl
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "HTMLReader/HTMLForms.h"

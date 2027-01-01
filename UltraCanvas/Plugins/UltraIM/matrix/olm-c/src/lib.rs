@@ -1,7 +1,5 @@
 // ultraim_olm — C ABI shim around vodozemac (Olm and Megolm) for the UltraIM
 // Matrix provider. See include/ultraim_olm.h for the contract.
-// Version: 0.1.0
-// Last Modified: 2026-10-21
 // Author: UltraCanvas Framework
 
 use std::cell::RefCell;

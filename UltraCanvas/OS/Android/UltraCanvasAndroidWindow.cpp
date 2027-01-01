@@ -1,16 +1,5 @@
 // OS/Android/UltraCanvasAndroidWindow.cpp
 // Android window implementation for UltraCanvas Framework.
-// Version: 1.7.0 - the soft keyboard: the window is laid out in the part of the screen above it,
-//                 and the buffer stays at the window's own size (no stretching)
-// Version: 1.6.0 - one of the phone's stack of windows: presents only while it has the screen
-// Version: 1.5.0 - desktop mode: a window of the embedded window manager
-// Version: 1.4.0 - the destructor releases the native half (the drawing surface)
-// Version: 1.3.0 - in-place rotation: re-read the window's own size, log each new frame size,
-//                 and no blank frame on resize
-// Version: 1.2.0 - surface at the window's real pixel size, not logical x scale
-// Version: 1.1.0 - logs the first frame it presents, for the emulator smoke test
-// Version: 1.0.0
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 // The public headers first: they define the base classes and then pull in the

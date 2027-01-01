@@ -1,10 +1,6 @@
 // OS/MSWindows/UltraCanvasWindowsNativeDialogs.cpp
 // Win32 implementation of native OS dialogs
 // Uses unified DialogType, DialogButtons, DialogResult from UltraCanvasModalDialog.h
-// Version: 1.1.0 - the Open, Save and Select Folder windows take the application's look, light or dark
-//                  (uxtheme's SetPreferredAppMode, Windows 10 1903 and later)
-// Version: 1.0.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasNativeDialogs.h"

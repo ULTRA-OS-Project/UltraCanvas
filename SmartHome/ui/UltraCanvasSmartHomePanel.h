@@ -1,9 +1,5 @@
 // UltraCanvasSmartHomePanel.h
 // Smart Home Control Panel UI Component
-// Version: 2.0.0 - a container of framework elements: a toolbar (mode,
-//                  search, add), the cards as real children in a scrolling
-//                  body, a pairing banner, the network as a topology widget
-// Last Modified: 2026-10-21
 // Author: UltraCanvas Framework
 
 #pragma once

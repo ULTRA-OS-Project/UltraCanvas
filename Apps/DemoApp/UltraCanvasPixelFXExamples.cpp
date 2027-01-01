@@ -8,12 +8,6 @@
 //                 or upload a custom one, choose a processing function from the
 //                 category tree in the middle, tune its options on the right
 //                 and watch the processed result on the left.
-// Version: 1.2.0 - the shared page look (UltraCanvasDemoPageKit): title and
-//                  description above the tabs, which fill the rest of the area;
-//                  every playground label and button sized to its text
-// Version: 1.1.0 - the samples and Upload offer FileLoader's picture types
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

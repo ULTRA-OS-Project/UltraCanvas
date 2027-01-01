@@ -4,56 +4,6 @@
 // mailboxes beneath) and, on the right, the content area — either the message
 // list beside the message preview (reading pane on) or the list alone with the
 // clicked message opening in its place (reading pane off). Driven by LocalStore.
-// Version: 0.25.0 - the messages around the one being read are made ready (PrefetchAround):
-//                  five below, two above; onPrefetchBodies for those not downloaded
-// Version: 0.24.1 - the search belongs to its account, as the filter does: it no longer
-//                  narrows the next account's list
-// Version: 0.24.0 - the drafts kept on this computer (SetDraftStore) stand in the account's
-//                  Drafts folder, which is made up where the server has none; a double
-//                  click or Edit opens one (onEditDraft); an Add folder button under the
-//                  folder tree
-// Version: 0.23.0 - messages being deleted show it: MarkDeleting paints their rows red at
-//                  once and the title says "deleting {n}…"; MessageDeleted takes each row
-//                  out as the server confirms it
-// Version: 0.22.0 - a filter belongs to its account: leaving a filtered account parks its
-//                  filter (the "Show emails" kind and the panel's conditions), the next
-//                  account's list starts unfiltered, and coming back puts it on again and
-//                  asks "Keep filter" / "Reset filter" (ParkFilter, UnparkFilter, AskKeepFilter);
-//                  OpenMessage takes off a filter or a search that hides its message
-// Version: 0.21.0 - the search field also looks in the text of the downloaded messages
-// Version: 0.20.0 - several messages selected at once (Ctrl / Shift with a click or the
-//                  arrow keys, Ctrl+A): SelectedMessages, DeleteSelected (the Delete
-//                  key, "Delete" in the row menu) and the ...Many callbacks; the
-//                  filter panel beside the search field (SetCriteria); a refresh
-//                  of the list leaves it scrolled where the reader put it
-// Version: 0.19.0 - ShowInbox (an account's inbox under a filter: the account bar's
-//                  counters) and onFilterChanged
-// Version: 0.18.0 - SetAttachmentsRight (Settings > Reading > Attachments)
-// Version: 0.17.1 - CellTooltip: a list cell's tooltip only when it cut its text off
-// Version: 0.17.0 - the folder tree's right-click menu (onAddFolder,
-//                  onDeleteFolder) and SetTreeCurrentAccountOnly
-// Version: 0.16.0 - trusted and blocked senders in both menus (SenderListItems,
-//                  senderLists, onSenderListChange), RescanSender
-// Version: 0.15.0 - the reading pane's sender menu (SenderMenuItems), sharing the
-//                  address-book items with the list's menu (AddressBookItems)
-// Version: 0.14.0 - OpenMessage: one message on screen (a click on the new-mail notification)
-// Version: 0.13.0 - sender icons on demand: SetIconRequester (a painted row
-//                   whose badge has no icon asks for it), IconCached,
-//                   RefreshBadges
-// Version: 0.12.0 - folder names by the server's separator (UltraMailFolderNames)
-// Version: 0.11.0 - the list sorts by the column header clicked (SetSort,
-//                   onSortChanged); a list fills in one go and paints before
-//                   the reading pane renders; onBodyMissing / BodyArrived
-// Version: 0.10.0 - onComposeTo from the reading pane (a clicked mail address)
-// Version: 0.9.0 - SetLinkTooltips (Settings > Display > Links)
-// Version: 0.8.0 - onLinksShown / onLinkHovered from the reading pane
-// Version: 0.7.0 - folder tree width: fitted to its names (+10 px) or fixed.
-// Version: 0.6.0 - reading options (HTML / plain text, text size) and trusted
-//                  picture hosts forwarded to the preview.
-// Version: 0.5.0 - sender-badge column between From and Subject (address book,
-//                  known-sender registry and the stored content-scan verdict).
-// Version: 0.4.0 - folder sidebar, UltraCanvasListView message list, reading-
-//                  pane toggle, per-folder view with lazy sync hook.
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

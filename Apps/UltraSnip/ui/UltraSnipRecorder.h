@@ -5,7 +5,6 @@
 // which encodes it into the file as it comes. Pause stops the clock as well
 // as the capture, so the recording holds no still stretch; Stop finishes the
 // file. No sound in this version.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

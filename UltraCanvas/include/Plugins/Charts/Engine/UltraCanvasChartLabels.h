@@ -7,10 +7,6 @@
 // redraw; the solver never runs inside a paint handler. Sits on top of
 // UltraCanvasLabelPlacement and adds no UI dependency of its own.
 //
-// Version: 1.1.0 - pinned labels: placed exactly on their side of the anchor,
-//   dropped rather than slid when they collide
-// Version: 1.0.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 #pragma once
 

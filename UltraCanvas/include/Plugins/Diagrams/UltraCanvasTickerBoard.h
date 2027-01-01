@@ -14,8 +14,6 @@
 // For a still LED readout of one value use UltraCanvasGaugeDiagramElement in
 // GaugeMode::Digital; this element exists to move.
 //
-// Version: 1.0.0
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework
 #pragma once
 

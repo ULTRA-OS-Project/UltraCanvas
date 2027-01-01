@@ -16,8 +16,6 @@
 // label plan, tooltips, themes and grow-in animation. Horizontal projection
 // by default; Vertical turns the rows into columns.
 //
-// Version: 1.0.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 #pragma once
 

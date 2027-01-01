@@ -1,8 +1,6 @@
 // core/IODeviceManager/UltraCanvasIODeviceTlsTrust.cpp
 // Trust on first use for network devices' self-signed certificates. See
 // UltraCanvasIODeviceTlsTrust.h.
-// Version: 1.0.1 - a verification that times out goes on to first-use learning
-// Version: 1.0.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "IODeviceManager/UltraCanvasIODeviceTlsTrust.h"

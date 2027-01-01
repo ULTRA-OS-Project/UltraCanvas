@@ -7,7 +7,6 @@
 // The drawing is UltraCanvasTreeMapElement (Plugins/Diagrams) — this view
 // feeds it the hierarchy the Analytics layer shapes, and turns a click on a
 // block back into a sender selection for the timetable and detail views.
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

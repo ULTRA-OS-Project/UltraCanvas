@@ -5,7 +5,6 @@
 // the elements are laid out by the CSSLayout engine and fed events, no
 // window. Where an element needs a window (focus, tooltips) the test stays
 // on the side that does not.
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #include "UltraCanvasCard.h"
 #include "UltraCanvasChipGroup.h"

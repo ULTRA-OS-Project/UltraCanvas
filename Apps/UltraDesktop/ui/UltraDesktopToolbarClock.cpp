@@ -1,8 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopToolbarClock.cpp
 // The toolbar's clock. See the header.
-// Version: 0.1.1 - enlarged, a long name of the day is drawn whole: the smallest size is the bar's, not enlarged with it
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopToolbarClock.h"

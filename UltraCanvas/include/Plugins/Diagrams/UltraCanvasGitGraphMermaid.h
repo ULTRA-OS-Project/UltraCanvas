@@ -5,8 +5,6 @@
 // with no rendering or windowing dependencies, so it is unit-testable on its
 // own (see Tests/GitGraphMermaidTest.cpp).
 //
-// Version: 1.0.0
-// Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 
 #pragma once

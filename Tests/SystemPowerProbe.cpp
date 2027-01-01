@@ -14,8 +14,6 @@
 //   SystemPowerProbe --suspend      suspend the computer now
 //
 // Exit code 0 when what was asked for worked (the readings always do).
-// Version: 1.0.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShell.h"

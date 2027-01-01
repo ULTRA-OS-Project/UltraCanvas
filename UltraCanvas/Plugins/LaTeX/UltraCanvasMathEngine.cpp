@@ -1,8 +1,6 @@
 // Plugins/LaTeX/UltraCanvasMathEngine.cpp
 // Facade of the native math engine. See UltraCanvasMathEngine.h.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-09
 // Author: UltraCanvas Framework
 
 #include "Plugins/LaTeX/UltraCanvasMathEngine.h"

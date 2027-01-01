@@ -9,9 +9,6 @@
 // directory (UltraCanvas/Plugins/Models/<FORMAT>/); only the interface and the
 // document are core.
 //
-// Version: 1.1.0 - DigitsFor, so the text writers stop each spelling 17/9/6 themselves
-// Version: 1.0.0
-// Last Modified: 2026-11-12
 // Author: UltraCanvas Framework
 #pragma once
 

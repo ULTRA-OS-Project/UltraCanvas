@@ -1,8 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopLiveWallpaper.cpp
 // The Earth from space as the desktop's background. See the header.
-// Version: 0.2.1 - a kept globe of Asia is not shown as the map of it
-// Version: 0.2.0 - a globe is shown whole, whatever the wallpaper's size is set to (Fit)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopLiveWallpaper.h"

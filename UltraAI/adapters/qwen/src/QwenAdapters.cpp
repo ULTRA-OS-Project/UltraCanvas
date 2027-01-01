@@ -3,8 +3,6 @@
 // protocol is the OpenAI adapter's; what lives here is discovery (which
 // local server is running), model selection (which Qwen model it serves),
 // and capability reporting with runsLocally = true.
-// Version: 0.1.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 
 #include "UltraAIQwen.h"

@@ -1,7 +1,5 @@
 // Plugins/UltraIM/matrix/MatrixOlm.cpp
 // Matrix provider - C++ owners of vodozemac's Olm and Megolm objects
-// Version: 0.1.0
-// Last Modified: 2026-10-21
 // Author: UltraCanvas Framework
 
 #include "MatrixOlm.h"

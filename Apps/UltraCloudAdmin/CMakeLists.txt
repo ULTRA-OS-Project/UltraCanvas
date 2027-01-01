@@ -13,7 +13,6 @@
 #                        AdminClient::SignIn, the same portal session) and
 #                        uses UltraAffiliates' elements - the table, the
 #                        tiles, the form (Apps/UltraAffiliates/ui/AffiliateUi).
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT TARGET UltraFeedbackCore OR NOT TARGET UltraAffiliatesCore)

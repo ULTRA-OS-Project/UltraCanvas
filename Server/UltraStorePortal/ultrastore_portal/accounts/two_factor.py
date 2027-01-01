@@ -12,8 +12,6 @@ the last one is kept.
 Somebody who lost both the app and the codes asks an operator, who - after
 checking who is asking another way - removes the second factor in the admin
 site (the account's page there, *Second factor*).
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

@@ -2,8 +2,6 @@
 // Commit ordering, lane assignment and edge routing for UltraCanvasGitGraph.
 // Pure geometry - no rendering dependencies.
 //
-// Version: 1.0.0
-// Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasGitGraphLayout.h"

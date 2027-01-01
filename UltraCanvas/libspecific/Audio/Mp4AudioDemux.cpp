@@ -2,8 +2,6 @@
 // ISO base media file format audio demuxer (see Mp4AudioDemux.h). Pure byte
 // pushing - no external dependency, so it compiles into every audio build and
 // can be unit tested on its own.
-// Version: 0.1.0
-// Last Modified: 2026-09-06
 // Author: UltraCanvas Framework
 
 #include "Mp4AudioDemux.h"

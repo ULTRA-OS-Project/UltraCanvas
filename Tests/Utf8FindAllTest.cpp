@@ -9,8 +9,6 @@
 // copy of the whole haystack first, so collecting N matches cost N full passes:
 // typing one letter into UltraTexter's search bar with a ~1 MB file open hung
 // the app. The timing check below fails if the scan goes quadratic again.
-// Version: 1.1.0
-// Last Modified: 2026-10-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasUtilsUtf8.h"

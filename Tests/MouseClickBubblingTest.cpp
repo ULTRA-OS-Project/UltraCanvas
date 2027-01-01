@@ -17,12 +17,6 @@
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
-// Version: 1.3.0 - a press where a layer does not answer (Contains) goes to what lies under it
-// Version: 1.2.0 - a button's onDoubleClick takes the double-click instead of a second press
-// Version: 1.1.0 - a button whose handler rebuilds the list it sits in stays alive
-//                  until it has handled the press
-// Version: 1.0.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

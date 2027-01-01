@@ -6,8 +6,6 @@ for it (GET /v1/operators/waiting, api/operators.py) to warn whoever is
 not looking at a page.
 
 Nothing here decides anything: each entry names the page it is decided on.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

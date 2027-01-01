@@ -5,12 +5,6 @@
 // block on the network — the OAuth flow for as long as the user takes in
 // the browser); results marshal back to the UI through a queue drained by
 // a main-thread timer. Texter-style app-composition class.
-// Version: 0.3.0 - sign-in settings set as standard, edited in Settings
-//                  (the gear on the start page and in the toolbar)
-// Version: 0.2.0 - UltraMail's first-run start page; the compose view fills
-//                  and follows the window
-// Version: 0.1.0 (Phase 1)
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -12,16 +12,6 @@
 // card shows all of it again (onSelectAccount). While the list is filtered, a
 // second row holds a card of the same look under the account's card, naming
 // the filter, with a "Show all emails" button (onShowAll).
-// Version: 0.7.0 - StyleTile: a tile's face follows a change of the look
-// Version: 0.6.0 - the counters filter the list (onFilterAccount); ShowFilter: the
-//                  filter's card in a row under the account's, with "Show all
-//                  emails" (onShowAll); the summary card is a click target too
-// Version: 0.5.0 - the tiles can be dragged into another order (onReorderAccounts)
-// Version: 0.4.0 - SetSelected: the highlight moves without rebuilding the tiles
-//                  (a rebuild from a tile's own click destroyed that tile, and
-//                  the account id its handler was holding, mid-click)
-// Version: 0.3.0
-// Last Modified: 2026-11-14
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -4,7 +4,6 @@
 // records verbs into the prefix's winetricks.log the way the real one
 // does, and fails on a designated verb. Uses the same stub wine as
 // test_supervision.cpp for environment creation.
-// Version: 0.1.0 (Stage 1)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "test_framework.h"

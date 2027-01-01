@@ -1,7 +1,5 @@
 // core/UltraRTC/UltraRTCVp8Rtp.cpp
 // UltraRTC - VP8 over RTP (RFC 7741)
-// Version: 0.1.0
-// Last Modified: 2026-10-21
 // Author: UltraCanvas Framework
 
 #include "UltraRTCVp8Rtp.h"

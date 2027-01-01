@@ -11,19 +11,6 @@
 // display-name row above the servers, and - for a password account - a
 // password row, or - for an OAuth account - a "Sign in again" button - and a
 // Signature row whose "Edit signature…" button opens the signature editor.
-// Version: 0.9.0 - the Folders row: whether all folders are downloaded in the background
-// Version: 0.8.0 - the Security row (summary, "Mail security..." - the security
-//                  dialog) in place of the S/MIME row
-// Version: 0.7.0 - askPassword / initialPassword / keepExisting: an editable
-//                  password field on the setup and server-re-entry pages, so a
-//                  failed sign-in can be fixed in place
-// Version: 0.6.1 - a password account switched between IMAP and JMAP must
-//                  enter its password again (AccountFields::signedInWithOAuth
-//                  exempts an OAuth2 account)
-// Version: 0.6.0 - the Protocol row: IMAP or JMAP for the incoming server
-// Version: 0.6.0 - the S/MIME row: the account's certificate, Import... and Remove
-// Version: 0.5.0 - the Signature row (account settings page)
-// Version: 0.4.0 - an authentication method per server
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

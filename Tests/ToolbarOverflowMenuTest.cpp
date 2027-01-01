@@ -17,9 +17,6 @@
 //
 // No UI stack and no window: the toolbar is laid out the way a window's flex
 // column lays it out, and the menu's entries are read and invoked directly.
-// Version: 1.1.0 - TestRemoveOverflowItem: an item removed while it is in the menu
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasToolbar.h"

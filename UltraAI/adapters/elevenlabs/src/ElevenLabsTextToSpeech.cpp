@@ -3,9 +3,6 @@
 // bytes; streaming uses /stream/with-timestamps, whose newline-delimited
 // JSON carries base64 audio per line and lets an error body be told apart
 // from audio even though the HTTP status is only known at the end.
-// Version: 0.1.1 - a text that is not valid UTF-8 no longer throws
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "UltraAIElevenLabs.h"

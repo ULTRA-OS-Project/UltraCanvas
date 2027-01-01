@@ -7,8 +7,6 @@
 // 12 modules: 6 narrow + 3 wide@2 = 12). Inter-character gap = 1 narrow
 // space. Start/stop = '*'. Optional Mod 43 checksum.
 //
-// Version: 1.0.0
-// Last Modified: 2026-05-19
 // Author: UltraCanvas Framework
 
 #include "../EncoderUtils.h"

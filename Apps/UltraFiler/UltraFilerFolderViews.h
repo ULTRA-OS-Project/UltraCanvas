@@ -6,8 +6,6 @@
 // other. Stored next to the other UltraFiler lists as folderviews.txt
 // (one line per folder), most recently used first and capped, so the file
 // cannot grow without bound.
-// Version: 1.0.0
-// Last Modified: 2026-08-23
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,20 +1,4 @@
 // Apps/UltraMail/engine/UltraMailOutbox.cpp
-// Version: 0.10.0 - RemoveAccount; Flush asks again before each message whether
-//                  it still waits
-// Version: 0.9.0 - every text goes through Tr
-// Version: 0.8.0 - signed and encrypted mail (migration 5): made once per send, the
-//                  same bytes to Drafts, out and to Sent
-// Version: 0.7.0 - withdrawn messages (migration 4): a deleted or replaced
-//                  message whose Drafts copy is not deleted yet; the copy
-//                  is expunged (UID EXPUNGE) once flagged \Deleted
-// Version: 0.6.0 - the Sent copy, DeleteMessage, ServerFilesSentMail, held
-//                  messages; a message is sent with the Message-ID its
-//                  copies carry
-// Version: 0.5.0 - OutboxRetryClock
-// Version: 0.4.0 - a Drafts copy until the message is sent (migration 3: the
-//                  Message-ID, reply headers and Drafts folder of each message)
-// Version: 0.3.0 - keeps an HTML draft's text version and inline pictures
-//                  (migration 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailOutbox.h"
 #include "UltraMailSecureMime.h"

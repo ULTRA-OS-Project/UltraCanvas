@@ -12,8 +12,6 @@
 // media/3D, which was completed from the .blend and no longer has the
 // half-hull this suite pins. Without it only the synthetic cases run.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 
 #include "Models/COLLADA/UltraCanvasColladaConverter.h"

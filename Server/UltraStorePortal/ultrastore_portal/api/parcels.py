@@ -19,8 +19,6 @@ sentences from these, in the person's language.
 
 Errors are {"error", "error_description"}: `invalid_token` (401),
 `insufficient_scope` (403: sign in once more), `bad_request` (400).
-
-Version: 0.30.0
 """
 
 from __future__ import annotations

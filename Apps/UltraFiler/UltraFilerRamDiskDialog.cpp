@@ -2,14 +2,6 @@
 // Implementation of the new RAM disc dialog. Construction follows
 // UltraFilerFindTextDialog (flex-column content, custom Create / Cancel
 // buttons so Create can refuse a bad name without closing).
-// Version: 1.2.0 - no Size row for a disc without a size of its own (Windows without ImDisk)
-// Version: 1.1.4 - the error colour is the theme's danger (UltraFilerLook.h)
-// Version: 1.1.3 - the size notes and the name errors go through Tr
-// Version: 1.1.2 - the note under the size is as tall as its text, the window as tall
-//                  as its content, and the buttons sit at the bottom right
-// Version: 1.1.1 - the interface strings go through Tr (UltraLocalisation)
-// Version: 1.1.0 - the facts about the machine come from the caller
-// Last Modified: 2026-11-19
 // Author: UltraCanvas Framework
 
 #include "UltraFilerRamDiskDialog.h"

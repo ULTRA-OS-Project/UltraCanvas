@@ -9,9 +9,6 @@
 // whose Latitude, Longitude and Accuracy are the answer. Stop and done.
 // GeoClue picks its sources (Wi-Fi, a GPS, a static file, the network's
 // address) and, where the desktop runs its agent, asks the person first.
-// Version: 1.0.1 - a program updated while it runs still asks under its own name
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasGeolocation.h"

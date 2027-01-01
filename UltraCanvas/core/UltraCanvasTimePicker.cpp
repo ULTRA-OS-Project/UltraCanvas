@@ -1,9 +1,5 @@
 // core/UltraCanvasTimePicker.cpp
 // Platform-independent time-of-day picker implementation.
-// Version: 1.4.0 - the picker's own hint is translated and follows the language; SetPlaceholder reaches the field
-// Version: 1.3.0 - ForgetDestroyedWindow reaches its popup, which SetWindow reaches too
-// Version: 1.2.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTimePicker.h"

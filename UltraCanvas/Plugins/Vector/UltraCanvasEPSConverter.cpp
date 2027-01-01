@@ -11,10 +11,6 @@
 // has no transparency, so a picture's is flattened toward white like any
 // other, with the warning. A ClipView (a crop) clips its contents to the
 // union of its keyholes (`clip`), as the renderer shows it.
-// Version: 1.2.0 - pictures (image, ASCII85 data) and ClipViews (the keyholes as a clipping path)
-// Version: 1.1.0 - an even-odd shape is filled with eofill
-// Version: 1.0.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasEPSConverter.h"

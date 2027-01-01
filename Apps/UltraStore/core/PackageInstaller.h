@@ -11,7 +11,6 @@
 //   <root>/apps/<id>/current -> <version>   what the launcher starts
 //   <root>/registry.sqlite                  what is installed (IInstallRegistry)
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

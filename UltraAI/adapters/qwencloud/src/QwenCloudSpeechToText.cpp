@@ -2,8 +2,6 @@
 // Hosted Qwen speech recognition (qwen-audio-*-asr): one recording in, its
 // text out, through POST {host}/api/v1/services/aigc/multimodal-generation/
 // generation.
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "UltraAIQwenCloud.h"

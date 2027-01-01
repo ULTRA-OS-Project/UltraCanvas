@@ -5,8 +5,6 @@
 // is UltraCanvasMathRender.h's job so that typesetting never needs a render
 // context and can run on any thread.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-09
 // Author: UltraCanvas Framework
 #pragma once
 

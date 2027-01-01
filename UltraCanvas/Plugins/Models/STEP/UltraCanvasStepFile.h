@@ -27,8 +27,6 @@
 // tested on its own, and that a later reader for another Part 21 application
 // protocol reuses it.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 #pragma once
 

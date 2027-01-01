@@ -21,14 +21,6 @@
 // as Flate-compressed RGB with its transparency as a soft mask (SMask). A
 // ClipView (a crop) clips its contents to the union of its keyholes (W n),
 // as the renderer shows it.
-// Version: 1.5.0 - pages: ExportPages writes each document as a page of its own (shared resources),
-//                  ImportPages reads every page (ImportPDFAsVectorPages)
-// Version: 1.4.0 - pictures (image XObjects, a JPEG passed through, transparency as an SMask) and
-//                  ClipViews (the keyholes as a clipping path)
-// Version: 1.3.0 - Import: through the PDF plugin (MuPDF), the page format kept
-// Version: 1.2.0 - an even-odd shape is filled with f* / B*
-// Version: 1.1.0
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorConverter.h"

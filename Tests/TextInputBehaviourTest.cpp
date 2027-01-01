@@ -33,10 +33,6 @@
 //
 // Runs headless: the field is driven through its public API and key and focus
 // events, without a window; the composition is drawn into an offscreen context.
-// Version: 1.2.0 - TextInputType::Search shows the clear button
-// Version: 1.1.0 - input method composition
-// Version: 1.0.0
-// Last Modified: 2026-10-15
 // Author: UltraCanvas Framework
 
 // Checked mode for this file's inline standard-library code: reading front() of

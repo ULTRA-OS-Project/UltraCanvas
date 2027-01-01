@@ -7,8 +7,6 @@
 // (ScheduleHostAppearanceRefresh, which coalesces the several writes one
 // change makes). Shared by the X11 and the Wayland backends; the X11 backend
 // adds XSETTINGS' PropertyNotify on its own. Not a public header.
-// Version: 1.0.0
-// Last Modified: 2026-11-06
 // Author: UltraCanvas Framework
 #pragma once
 

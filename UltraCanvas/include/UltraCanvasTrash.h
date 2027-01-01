@@ -21,8 +21,6 @@
 //             is what "Restore" in the desktop's file manager reads.
 // Android and WebAssembly have no trash: TrashAvailable() is false there and
 // MoveToTrash() fails, so a caller offers a permanent delete instead.
-// Version: 1.0.0
-// Last Modified: 2026-09-24
 // Author: UltraCanvas Framework
 #pragma once
 

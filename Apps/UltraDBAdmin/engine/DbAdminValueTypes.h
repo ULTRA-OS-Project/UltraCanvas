@@ -10,8 +10,6 @@
 // and kind (Docs/Research/UltraDBAdminDesignProposal.md, 5.2 Insert). A
 // function is written into the statement as SQL, so only the ones listed
 // here are ever written (IsValueFunction).
-// Version: 0.2.0 - MySQL / MariaDB
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

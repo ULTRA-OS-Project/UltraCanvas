@@ -5,10 +5,6 @@
 // matters, and so the terminal modes can print the same text plain
 // (PlainText). Every numbered step is one action: a reader does it, then
 // reads the next line.
-// Version: 0.2.0 - CheckDetail and InstallPreview for the Tools step's rows,
-//                  instead of ChecksMarkdown
-// Version: 0.1.1 - AiGuide per assistant
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -3,8 +3,6 @@
 // surface. The wire protocol is the OpenAI adapter's; what lives here is the
 // service's address, the key it always needs, its models, its error codes and
 // its limit of ten texts per embedding request.
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "UltraAIQwenCloud.h"

@@ -1,10 +1,4 @@
 // Apps/UltraMail/engine/UltraMailMessageFilter.cpp
-// Version: 0.4.0 - CriteriaMatch ignores capitals in every script; an accent may be left out
-// Version: 0.3.1 - Describe in the interface language (Tr / TrF)
-// Version: 0.3.0 - CriteriaMatch
-// Version: 0.2.0 - NewToday
-// Version: 0.1.1 - Payments also takes banks and crypto exchanges
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraMailMessageFilter.h"

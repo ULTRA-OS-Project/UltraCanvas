@@ -11,8 +11,6 @@
 // A group is on one network: once someone is ticked, the people of other
 // networks are greyed out until nobody of that network is ticked any more.
 //
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

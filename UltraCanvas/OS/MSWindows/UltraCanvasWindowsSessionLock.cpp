@@ -9,8 +9,6 @@
 // on the UI thread, whose messages the application's own loop dispatches -
 // no thread of its own. wtsapi32 is loaded when the first listener arrives
 // rather than linked, so a program that never listens does not load it.
-// Version: 1.0.0
-// Last Modified: 2026-10-19
 // Author: UltraCanvas Framework
 #include "UltraCanvasSessionLock.h"
 #include "UltraCanvasApplication.h"

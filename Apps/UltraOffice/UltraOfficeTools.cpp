@@ -1,11 +1,6 @@
 // Apps/UltraOffice/UltraOfficeTools.cpp
 // The tool table's panels and the toolbars built from it.
 //
-// Version: 0.4.0 - a spreadsheet's panels have Picture (a picture selected), after Chart
-// Version: 0.3.0 - ToolWriter::TableSize; a TableSize tool on a bar is a button opening the size grid
-// Version: 0.2.0 - ToolWriter::Custom; ToolBars tells the table's onSynced when it has read the getters
-// Version: 0.1.0 - ToolBars (the command tabs' bars and the view group's), ToolsByPanel, the panels' order
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeTools.h"
 #include "UltraOfficeToolbar.h"

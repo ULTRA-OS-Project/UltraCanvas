@@ -9,8 +9,6 @@
 //   - formats inside one another are shown, and a click in them finds its place.
 // The rules for a single line are MarkdownInlineFormatTest's.
 // Runs headless under Xvfb; skips when there is no display.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

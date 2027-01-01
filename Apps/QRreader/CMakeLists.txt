@@ -3,7 +3,6 @@
 # shown with its codes outlined, and the link in a code is shown and opened.
 # On Android it is libQRreader.so, the library its APK's activity loads
 # (android/); on iOS QRreader.app (ios/); both also scan with the camera.
-# Version: 0.2.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT ULTRACANVAS_LIBRARY)

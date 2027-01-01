@@ -5,8 +5,6 @@
 // are the OpenType MATH ones (UltraCanvasMathFont.h), which map onto TeX's
 // sigma/xi parameters as the MATH specification documents.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-09
 // Author: UltraCanvas Framework
 
 #include "Plugins/LaTeX/UltraCanvasMathLayout.h"

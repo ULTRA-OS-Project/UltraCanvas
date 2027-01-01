@@ -1,14 +1,5 @@
 // Apps/DemoApp/UltraCanvasDemoPageKit.cpp
 // The shared demo page look (UltraCanvasDemoPageKit.h).
-// Version: 1.5.0 - SetMinWidth
-// Version: 1.4.1 - ApplyContentMinWidth: a child of a row that needs no width still has
-//                  its gap (a row with a "what is left" meter came out a gap short)
-// Version: 1.4.0 - StyleTabs
-// Version: 1.3.0 - Themed
-// Version: 1.2.0 - ColourOf, KitContainer, KitLabel: the kit follows a dark theme
-// Version: 1.1.0 - ApplyContentMinWidth
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemoPageKit.h"

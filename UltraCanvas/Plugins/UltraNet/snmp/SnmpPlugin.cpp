@@ -14,11 +14,6 @@
 //
 // Backend: net-snmp (libsnmp). v3 (authentication / encryption) is out of
 // scope for this v0.1 plug-in.
-// Version: 0.1.2 - every entry point is guarded (UltraNetPluginGuard.h): an
-//                  exception becomes a PluginError result or an invalid
-//                  handle, never ends the process
-// Version: 0.1.1
-// Last Modified: 2026-07-05
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include <UltraNet/UltraNetCore.h>

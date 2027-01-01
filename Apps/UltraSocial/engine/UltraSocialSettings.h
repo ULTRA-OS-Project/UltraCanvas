@@ -7,8 +7,6 @@
 // -DULTRASOCIAL_<NETWORK>_CLIENT_ID=... - and are edited in the Settings
 // dialog behind the gear on the start page. Saved in the credential vault
 // (LinkedIn's client secret is a secret), under kSettingsVaultKey.
-// Version: 0.1.0 - sign-in settings set as standard, editable in Settings
-// Last Modified: 2026-11-14
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

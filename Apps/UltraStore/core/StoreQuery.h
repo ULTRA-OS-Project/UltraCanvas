@@ -12,11 +12,6 @@
 // for updates); a *withdrawn* one only when it is installed (no new
 // installs, existing ones keep updating).
 //
-// Version: 0.4.0 - PlanLaunch: the runtime layer on the library path, LibraryPathVariable
-// Version: 0.3.0 - categories from the fixed list: CategoryName, PrimaryCategory; search finds the name
-// Version: 0.2.1 - PeriodPrice; the texts through Tr
-// Version: 0.2.0 - codes: CheckCode, DiscountedPrice, PriceLabel with a code
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

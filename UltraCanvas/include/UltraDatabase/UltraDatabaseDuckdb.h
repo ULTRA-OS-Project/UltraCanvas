@@ -34,7 +34,6 @@
 //   UltraDbResultSet rows;
 //   UltraDb_Query("stats", "SELECT region, sum(amount) AS total FROM sales GROUP BY region", {}, rows);
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

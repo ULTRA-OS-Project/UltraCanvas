@@ -1,10 +1,6 @@
 // Plugins/UltraIM/xmpp/XmppTcp.cpp
 // XMPP over TCP (RFC 6120): the stream cut into elements, the connection with
 // direct TLS or STARTTLS, the endpoints and their DNS SRV records
-// Version: 0.1.1 - the proxy by UltraNet_ResolveTunnelProxy: the system's web proxy carries the
-//                  connection where there is no SOCKS proxy, as it does Telegram's
-// Version: 0.1.0
-// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 
 #include "XmppTcp.h"

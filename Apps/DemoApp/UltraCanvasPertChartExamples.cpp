@@ -1,11 +1,6 @@
 // Apps/DemoApp/UltraCanvasPertChartExamples.cpp
 // Interactive PERT chart demo - software project network with live design,
 // palette and connector switching plus schedule statistics.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the chart
-//                  in a card that fills the area, the control bar a row that
-//                  wraps, every label, checkbox and button sized to its text
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 //
 // Changelog:
 //   1.0.0 - Initial release. One pre-built software project network

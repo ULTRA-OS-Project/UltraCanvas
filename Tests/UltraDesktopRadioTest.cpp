@@ -8,9 +8,6 @@
 // `--check-radio [country]` does use the network: it asks the directory for
 // the country's stations and reads the first of them for a moment.
 // `--check-radio languages` asks for the stations in each language on offer.
-// Version: 0.2.0 - the languages of the stations
-// Version: 0.1.1 - letters the directory has lost
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ToneMp3.h"

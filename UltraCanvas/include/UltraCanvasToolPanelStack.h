@@ -38,8 +38,6 @@
 //     panels->onOrderChanged = [](const std::vector<std::string>& order) { (void)order; };
 //     window->AddChild(panels);
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-27
 // Author: UltraCanvas Framework
 #pragma once
 

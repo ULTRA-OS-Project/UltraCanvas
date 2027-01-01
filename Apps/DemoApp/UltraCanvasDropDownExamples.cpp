@@ -1,10 +1,5 @@
 // Apps/DemoApp/UltraCanvasDropDownExamples.cpp
 // Comprehensive dropdown/combobox examples with icons and multi-selection
-// Version: 2.1.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                  section, every text and status line sized to fit, buttons
-//                  as wide as their text
-// Version: 2.0.1
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

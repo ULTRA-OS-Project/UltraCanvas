@@ -1,8 +1,6 @@
 """The operator's pages for the accounts' cloud storage: who keeps how much
 (/operator/storage/accounts/), and what is decided for one of them
 (/operator/storage/accounts/<id>/). The rules are storage/accounts.py's.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

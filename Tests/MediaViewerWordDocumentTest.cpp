@@ -5,8 +5,6 @@
 // password-protected .odt is locked until Unlock: a wrong password is refused,
 // the right one opens it. A build without the PDF view lists none of them.
 // Runs headless under Xvfb; skips when there is no display.
-// Version: 1.0.0
-// Last Modified: 2026-11-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

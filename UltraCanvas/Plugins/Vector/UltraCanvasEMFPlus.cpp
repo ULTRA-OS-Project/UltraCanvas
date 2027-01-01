@@ -1,8 +1,5 @@
 // UltraCanvas/Plugins/Vector/UltraCanvasEMFPlus.cpp
 // EMF+ playback for the EMF reader - see the header.
-// Version: 1.0.1 - a record's size is compared against what is left, not added to the offset
-// Version: 1.0.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasEMFPlus.h"

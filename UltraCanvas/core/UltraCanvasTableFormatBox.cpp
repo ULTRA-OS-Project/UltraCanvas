@@ -1,7 +1,5 @@
 // core/UltraCanvasTableFormatBox.cpp
 // The table tools of a word processor in one box (UltraCanvasTableFormatBox.h).
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #include "UltraCanvasTableFormatBox.h"
 #include "UltraCanvasCheckbox.h"

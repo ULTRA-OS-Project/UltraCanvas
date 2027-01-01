@@ -22,8 +22,6 @@
 //     the script and the program it started
 //   - a program that ends by itself, and one that is not there
 //   - FindSignalCli, JavaToolOptionsWith, JvmTookOptions, FreeLoopbackPort
-// Version: 0.1.0
-// Last Modified: 2026-11-19
 // Author: UltraCanvas Framework
 
 #include "SignalDaemon.h"

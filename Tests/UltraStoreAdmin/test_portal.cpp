@@ -2,7 +2,6 @@
 // What waits for the operator at the portal: the sign-in and what it sends,
 // the list read, what is new since the last look, the session's end, the
 // addresses a password and a browser may go to, and the file it is kept in.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "admin_helpers.h"
 

@@ -1,15 +1,5 @@
 // Apps/UltraNotifications/ui/UltraNotificationsWindow.cpp
 // UltraNotifications' main window. See the header.
-// Version: 0.1.5 - its desktop notice is a total of other programs' counts (DesktopNoticeKind::TotalOfOthers):
-//                  the bell shows it, no taskbar button
-// Version: 0.1.4 - a Theme button in the footer: System, Light or Dark for UltraNotifications alone
-// Version: 0.1.3 - Open falls back to the centre's OpenDefault (the application in front); the
-//                  centre names its Delete button itself
-// Version: 0.1.2 - no chip row; a row goes only by "Delete message" while it runs
-//                  (SetKeepRowsDismissedElsewhere)
-// Version: 0.1.1 - the look from the theme (UltraCanvasTheme roles): the window, the
-//                  footer and the message centre's colours follow a dark look
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNotificationsWindow.h"

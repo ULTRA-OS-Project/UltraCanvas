@@ -31,7 +31,6 @@
 // from the one kept, and learns again once the old key is forgotten. The keys
 // go to a file of the test's own (ULTRACANVAS_DEVICE_CERTIFICATES), never the
 // user's.
-// Version: 1.3.0
 // Author: UltraCanvas Framework
 
 #include <cstdlib>

@@ -1,6 +1,4 @@
 // Apps/UltraFeedbackAdmin/ui/AdminWindow.cpp
-// Version: 0.2.0 - a Theme button in the top bar: System, Light or Dark for this program alone
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "AdminWindow.h"
 

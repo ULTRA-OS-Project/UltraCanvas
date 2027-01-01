@@ -1,9 +1,5 @@
 // Plugins/UltraIM/direct/DirectDevices.cpp
 // ChatCube Direct - the devices of a ChatCube ID, in a list the ID signs (see DirectDevices.h)
-// Version: 0.2.1 - ListedDevice::sinceSeq
-// Version: 0.2.0 - a device's address
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectDevices.h"

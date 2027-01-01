@@ -1,9 +1,5 @@
 // Apps/UltraWeb/host/UltraWebDownloadList.cpp
 // The downloads of this run (UltraWebDownloadList.h).
-// Version: 0.3.0 - states and times in the user's language, sizes as its formats write them
-// Version: 0.2.0 - speed and time left; Ellipsize
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebDownloadList.h"

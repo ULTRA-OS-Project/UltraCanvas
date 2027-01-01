@@ -11,7 +11,6 @@
 // "one" too when the key's columns are the child's whole primary key or a
 // unique index - a one-to-one. A key to a table outside the schema is
 // counted, not drawn.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

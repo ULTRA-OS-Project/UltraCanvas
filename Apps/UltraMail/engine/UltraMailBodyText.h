@@ -4,7 +4,6 @@
 // list reads it from the downloaded messages of the folder on screen, so the
 // search field finds a word in the mail itself and not only in the sender and
 // the subject. Headless.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

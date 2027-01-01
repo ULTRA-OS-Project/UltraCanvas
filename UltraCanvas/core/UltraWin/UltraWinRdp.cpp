@@ -7,7 +7,6 @@
 // GDI surface; the Stage 2b element consumes them from there.
 // When built without FreeRDP the whole implementation degrades to
 // RdpBuiltIn() == false and failing sessions.
-// Version: 0.1.0 (Stage 2b)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWinRdp.h"

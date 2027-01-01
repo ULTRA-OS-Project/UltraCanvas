@@ -2,8 +2,6 @@
 // Symbol, alphabet, operator and colour tables of the native math engine.
 // See UltraCanvasMathSymbols.h.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-09
 // Author: UltraCanvas Framework
 
 #include "Plugins/LaTeX/UltraCanvasMathSymbols.h"

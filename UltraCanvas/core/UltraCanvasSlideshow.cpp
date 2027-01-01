@@ -1,12 +1,5 @@
 // core/UltraCanvasSlideshow.cpp
 // Timed image slideshow with selectable info-panel layouts and indicator styles.
-// Version: 1.6.1 - the transitions' frames come from UltraCanvasSlideTransition, shared with the slide show player
-// Version: 1.6.0 - Make/Register descriptor: "slideshow" in the element registry, bundled or as a runtime module
-// Version: 1.5.1 - the slide counter is centred on its capitals, not its line box
-// Version: 1.5.0 - a picture saved over shows its new content: the drawn
-//                  paths go to an UltraCanvasImageFileWatch, checked on its
-//                  worker, never on the paint path
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSlideshow.h"

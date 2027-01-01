@@ -1,7 +1,5 @@
 // Plugins/Charts/UltraCanvasRadarChartElement.cpp
 // Comprehensive radar chart implementation with multi-axis visualization
-// Version: 2.2.0
-// Last Modified: 2026-07-29
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasRadarChartElement.h"

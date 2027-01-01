@@ -4,8 +4,6 @@
 // the font's 8-bit code (or as U+F000 + code); drawn in any other font it is a
 // wrong letter or a private-use box - a letterhead's telephone icon became
 // "(" or an empty square wherever Webdings was not installed.
-// Version: 1.0.0
-// Last Modified: 2026-09-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWordFormatInternal.h"

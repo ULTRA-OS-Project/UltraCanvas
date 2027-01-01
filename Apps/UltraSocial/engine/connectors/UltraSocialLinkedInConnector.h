@@ -8,7 +8,6 @@
 // arrives in the x-restli-id response header). Token refresh runs when the
 // server granted a refresh token (programmatic refresh is enabled per app).
 // Media (the initializeUpload flow) is a later extension. Phase 3.
-// Version: 0.1.0 (Phase 3)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

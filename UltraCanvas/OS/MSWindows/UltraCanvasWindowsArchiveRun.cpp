@@ -12,8 +12,6 @@
 //
 // The job is never set to kill on close: UltraFiler quitting must not end
 // the programs it started.
-// Version: 1.0.0
-// Last Modified: 2026-09-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasArchiveRun.h"

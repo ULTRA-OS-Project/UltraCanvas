@@ -1,7 +1,4 @@
 // Apps/UltraDBAdmin/engine/DbAdminCompletion.cpp
-// Version: 0.3.0 - DuckDB: its keywords, its catalog
-// Version: 0.2.0 - SQL Server: its keywords, its catalog
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminCompletion.h"
 

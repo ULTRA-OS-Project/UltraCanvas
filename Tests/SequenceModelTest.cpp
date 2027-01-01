@@ -5,8 +5,6 @@
 // Exercises the real model code with no UI stack — the whole point of keeping
 // the model free of widget dependencies.
 //
-// Version: 1.0.0
-// Last Modified: 2026-08-07
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasSequenceModel.h"

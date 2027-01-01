@@ -1,6 +1,4 @@
 // Apps/UltraAffiliates/ui/AffiliateUi.cpp
-// Version: 0.1.1 - the room beside the scrollbar is ScrollbarStyle::Gutter()
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "AffiliateUi.h"
 

@@ -29,9 +29,6 @@ pinned below to the value Tests/UltraMessage/test_adapters.cpp pins for C++.
 
   python3 scripts/check_notification_activators.py            # report, exit 1 on a finding
   python3 scripts/check_notification_activators.py --strict   # the same (CI)
-
-Version: 1.1.0 - the MSIX manifest's activators (make_msix_layout.py) checked too
-Version: 1.0.0
 """
 
 import importlib.util

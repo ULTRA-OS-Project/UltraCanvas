@@ -22,8 +22,6 @@
 //     DNS SRV records that announce them (_xmpps-client._tcp,
 //     _xmpp-client._tcp), put in the order RFC 2782 asks for.
 //
-// Version: 0.1.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework
 #pragma once
 

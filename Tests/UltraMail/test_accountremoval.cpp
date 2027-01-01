@@ -6,7 +6,6 @@
 // running) goes at the next start; an account added again keeps its data.
 // UltraMail's privacy declaration promises it (Docs/Legal/Privacy/UltraMail.md,
 // section 3.2).
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

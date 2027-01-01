@@ -1,8 +1,5 @@
 // Plugins/Charts/UltraCanvasChordChart.cpp
 // Chord diagram element: circular category arcs joined by proportional ribbons.
-// Version: 1.0.2 - InvalidateLayout() overrides the layout engine's and calls it; the cache alone is DropLayoutCache()
-// Version: 1.0.1
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
 //
 // Changelog:

@@ -1,6 +1,4 @@
 // Apps/UltraAuthenticator/AccountExport.cpp
-// Version: 0.2.0 - its messages are whole sentences in the person's language
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "AccountExport.h"

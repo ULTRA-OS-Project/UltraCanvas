@@ -10,8 +10,6 @@
 // sent UltraFiler's delete to an administrator who could do no better).
 // Runs on Windows in CI (ULTRACANVAS_BUILD_FILER_TESTS); its scratch folder
 // has a Thai name, so every call goes through UTF-16 there.
-// Version: 1.0.0
-// Last Modified: 2026-11-04
 // Author: UltraCanvas Framework
 #include "UltraCanvasFileRemoval.h"
 #include "UltraCanvasPathUtf8.h"

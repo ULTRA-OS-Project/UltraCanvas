@@ -1,7 +1,6 @@
 // core/IODeviceManager/UltraCanvasIODevicePrinterTypes.cpp
 // Printer vocabulary: paper tables, enum names, and the option resolver that
 // folds a requested option set down to what a printer will actually accept.
-// Version: 0.1.1
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "../../include/IODeviceManager/UltraCanvasIODevicePrinterTypes.h"

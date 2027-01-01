@@ -18,7 +18,6 @@
 // (RFC 6763) uses it: within a label, `\.` is a literal dot, `\\` a literal
 // backslash, `\123` the byte with that decimal value, and `\X` for any other
 // X is just X.
-// Version: 1.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #pragma once

@@ -3,8 +3,6 @@
 // faces, and - on every platform whose text engine is fontconfig - their
 // formats, files and characters from fontconfig's records. macOS fills the
 // same in from CoreText (OS/MacOS/UltraCanvasMacOSInstalledFonts.mm).
-// Version: 1.0.0
-// Last Modified: 2026-11-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasInstalledFonts.h"

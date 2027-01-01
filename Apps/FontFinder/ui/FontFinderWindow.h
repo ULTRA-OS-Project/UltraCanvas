@@ -33,7 +33,6 @@
 // Everything that waits for the network or the disk runs on worker threads
 // (FontJobs.h) and reports back on the UI thread (PostToUIThread); the
 // window's parts are only touched there.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

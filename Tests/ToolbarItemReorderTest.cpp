@@ -21,9 +21,6 @@
 // item followed the pointer, and every later press was swallowed as the
 // drag's end. The press now ends at a move with no button held, and a new
 // press ends a drag still under way.
-// Version: 1.1.0 - a press that ended in another window; a toggle that acts on the release
-// Version: 1.0.0
-// Last Modified: 2026-12-13
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasButton.h"

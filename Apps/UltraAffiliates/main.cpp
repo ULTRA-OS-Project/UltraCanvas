@@ -6,7 +6,6 @@
 //
 //   UltraAffiliates [--service URL] [--account URL]
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ui/AffiliateWindow.h"
 

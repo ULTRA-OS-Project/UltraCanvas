@@ -1,7 +1,6 @@
 // Tests/UltraNet/ApiStatus/ProbeSession.cpp
 // Probes for UltraNet/UltraNetCookies.h — the session surface (cookie jar,
 // connection reuse, default headers) built on libcurl's share interface.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ApiStatus.h"

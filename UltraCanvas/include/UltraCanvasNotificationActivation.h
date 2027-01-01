@@ -43,11 +43,6 @@
 // The helpers below are platform-neutral and header-only, so the presenter
 // that writes a toast and the application that reads the click agree on the
 // format without linking each other.
-// Version: 1.2.0 - from an MSIX package: the manifest declares the activator
-// Version: 1.1.0 - ListNotificationRegistrations; RemoveNotificationRegistrations
-//                 says how many it removed
-// Version: 1.0.0
-// Last Modified: 2026-10-21
 // Author: UltraCanvas Framework
 #pragma once
 

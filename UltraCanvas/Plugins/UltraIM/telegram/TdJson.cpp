@@ -1,9 +1,5 @@
 // Plugins/UltraIM/telegram/TdJson.cpp
 // Telegram provider - TDLib's JSON interface, loaded at run time
-// Version: 0.1.2 - the library ULTRAIM_TDJSON_PATH names is the only one tried, no longer the last
-// Version: 0.1.1 - SetLogFile (TDLib's own log); what is sent and received on the debug stream
-// Version: 0.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "TdJson.h"

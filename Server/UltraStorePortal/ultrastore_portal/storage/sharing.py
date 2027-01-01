@@ -24,9 +24,6 @@ gets a link to the storage (`fetch`), without an account.
 
 What the portal knows of it: how large, when it was stored, how often it was
 fetched. Not what it is, nor for whom.
-
-Version: 0.2.0 - a link to fetch a file is counted, for what the hoster charges (hosters.py)
-Version: 0.1.0
 """
 
 from __future__ import annotations

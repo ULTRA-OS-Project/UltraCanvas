@@ -40,18 +40,6 @@
 // A message is assembled from however many reads it takes, up to
 // options.maxMessageBytes (64 MB unless set): past it the connection ends
 // with close 1009 before the memory is spent. Reconnecting is the owner's.
-// Version: 0.5.1 - libcurl's handle trusts what the HTTP client trusts (ApplyCaTrust: the Android
-//                  system roots, the Windows store with best-effort revocation); a failed connect
-//                  says curl's specific reason
-// Version: 0.5.0 - UltraNet's own client where libcurl has no WebSockets (macOS through 15, some
-//                  distributions), and with ULTRANET_WEBSOCKET_CLIENT=own
-// Version: 0.4.2 - through the proxy setting, as a CONNECT tunnel (UltraNetCurlProxy.h)
-// Version: 0.4.1 - options.maxMessageBytes: a message past it ends the connection (1009) before it is
-//                  assembled; the reconnect options, which nothing read, removed
-// Version: 0.4.0 - PINGs answered; pingIntervalMs pings and notices a silent peer; reads and writes
-//                  of the one easy handle under one mutex; a frame larger than a read is delivered
-//                  whole, not as one message per read
-// Version: 0.3.0 (Stage 3)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNet/UltraNetWebSocket.h"

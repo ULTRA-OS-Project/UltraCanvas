@@ -4,7 +4,6 @@
 // or a library of the list the form offers, and a standard reply with its
 // text in each language.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ULTRAFEEDBACKADMIN_ADMINDIALOGS_H

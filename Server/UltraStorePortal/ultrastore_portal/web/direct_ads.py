@@ -11,8 +11,6 @@
       /operator/promote/ads/        what waits, the longest waiting first, and one of them opened:
                                     its card, the facts, what the portal could tell, the decision
       /operator/promote/ads/<n>/    one of them, by its campaign's number
-
-Version: 0.2.0 - Ads to confirm holds products' too
 """
 
 from __future__ import annotations

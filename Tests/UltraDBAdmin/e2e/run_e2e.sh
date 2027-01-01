@@ -13,7 +13,6 @@
 # the playwright package, as in e2e.mjs. Ports 8765 (relay), 8780 (page),
 # 9100 (provider) must be free.
 #
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 set -euo pipefail
 

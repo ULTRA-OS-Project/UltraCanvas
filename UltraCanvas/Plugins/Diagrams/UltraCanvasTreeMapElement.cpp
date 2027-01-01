@@ -1,9 +1,5 @@
 // Plugins/Charts/UltraCanvasTreeMapElement.cpp
 // Interactive treemap component implementation
-// Version: 1.1.1 - a double-click on the background, which clears the
-//                  selection, is the map's
-// Version: 1.1.0
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasTreeMapElement.h"

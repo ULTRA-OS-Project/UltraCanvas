@@ -11,7 +11,6 @@
 //   AffiliateNumbers.cpp  the overview, the payouts, the affiliates brought in
 //   AffiliateLinks.cpp    the links and QR codes, the products, saving a file
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ULTRAAFFILIATES_AFFILIATEWINDOW_H

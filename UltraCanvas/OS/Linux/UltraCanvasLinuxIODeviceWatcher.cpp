@@ -1,7 +1,6 @@
 // OS/Linux/UltraCanvasLinuxIODeviceWatcher.cpp
 // udev hot-plug watcher: notices kernel device arrivals and departures and
 // reports which IODeviceManager category they touch.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #if defined(__linux__) && defined(ULTRACANVAS_HAS_UDEV)

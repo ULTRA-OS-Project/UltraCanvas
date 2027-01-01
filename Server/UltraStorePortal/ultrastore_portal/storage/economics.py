@@ -18,8 +18,6 @@ Admin shows (Apps/UltraCloudAdmin; the addresses are api/storage_admin.py).
 
 Money is reckoned in the store's currency for storage (services.setting
 "currency"); payments in another one are listed beside it and not added.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

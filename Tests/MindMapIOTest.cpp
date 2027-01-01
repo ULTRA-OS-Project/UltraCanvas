@@ -11,9 +11,6 @@
 // - FreeMind, OPML and SVG come out byte for byte as under "C". Skipped where
 // no such locale is installed.
 //
-// Version: 1.1.0 - exports are the same under a comma-decimal locale
-// Version: 1.0.0
-// Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasMindMapIO.h"

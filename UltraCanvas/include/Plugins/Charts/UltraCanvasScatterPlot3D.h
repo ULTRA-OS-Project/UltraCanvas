@@ -9,8 +9,6 @@
 // correlation-line segments are depth sorted together, so the line threads
 // through the cloud with correct occlusion and no depth buffer.
 //
-// Version: 1.0.0
-// Last Modified: 2026-07-29
 // Author: UltraCanvas Framework
 #pragma once
 

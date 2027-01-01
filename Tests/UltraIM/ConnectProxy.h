@@ -7,8 +7,6 @@
 // SystemWebProxy makes it the operating system's proxy for a test's length,
 // the way Linux names one: the environment (https_proxy), with UltraNet's
 // setting the system's.
-// Version: 0.1.0
-// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 #pragma once
 

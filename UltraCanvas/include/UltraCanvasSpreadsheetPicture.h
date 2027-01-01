@@ -23,9 +23,6 @@
 //     PlaceSpreadsheetPicture(sheet, logo, 1, 4);   // its own size, its corner in E2
 //     grid->InsertPicture(logo);                    // on the active sheet, one undo step
 //
-// Version: 1.0.0 - SpreadsheetPicture, MakeSpreadsheetPicture, PlaceSpreadsheetPicture, DrawSpreadsheetPicture;
-//                  in .xlsx (xdr:pic) and .ods (draw:image)
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 

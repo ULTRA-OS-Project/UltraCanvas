@@ -1,27 +1,5 @@
 // core/UltraCanvasVideoPlayer.cpp
 // Non-visual video playback engine; wraps a backend decode session
-// Version: 0.1.5
-// Last Modified: 2026-12-28
-// V0.1.5: A player destroyed while it plays stops its session first, so a frame
-//   callback that asks the player for its position meanwhile gets an answer
-//   instead of ending the program.
-// V0.1.4: LoadFromFile refuses what is no video file to open - no path, a file
-//   that does not exist, a folder, an empty or unreadable file - with the
-//   reason in GetLastError and onError. The backends accept any path and
-//   report a file they cannot play only later, asynchronously, so an empty
-//   clip "loaded" and a caller showed a player that never played.
-// V0.1.3: Open() consults the codecs registered through
-//   RegisterVideoCodecPlugin, so an application can add a container without
-//   patching the platform backend. A registered codec takes precedence for the
-//   sources it claims — the backend accepts any source optimistically and only
-//   fails later on its bus, so a fallback ordering could never reach one.
-// V0.1.2: Open() no longer pushes the default 1.0 playback rate into a freshly
-//   opened session. Backends apply a rate via a flushing seek, which — issued
-//   while the initial preroll is still settling — flushed away the prerolled
-//   first frame, so a session left paused (still-image video preview) showed
-//   "Buffering..." instead of the first frame.
-// V0.1.1: Play() after the clip ran to end-of-stream rewinds to 0 first — at EOS
-//   the pipeline produces no data, so a bare Play() silently did nothing.
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVideoPlayer.h"

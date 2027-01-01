@@ -1,8 +1,6 @@
 // VideoFX/core/VideoFXKenBurns.h
 // Internal: the camera over a still image - motion presets, the view at a
 // point in time, and the frame renderer. Pure C++, no FFmpeg, unit-tested.
-// Version: 0.5.0
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 #pragma once
 

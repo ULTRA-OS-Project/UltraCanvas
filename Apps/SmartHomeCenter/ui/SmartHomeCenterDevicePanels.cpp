@@ -15,7 +15,6 @@
 //
 // Whatever waits for a device runs on the page's own thread, one thing after
 // another (Run), and its outcome is applied on the UI thread by Poll().
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SmartHomeCenterDemo.h"
 #include "SmartHomeCenterPages.h"

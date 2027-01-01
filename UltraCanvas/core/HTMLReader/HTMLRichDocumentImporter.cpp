@@ -1,20 +1,5 @@
 // core/HTMLReader/HTMLRichDocumentImporter.cpp
 // HTML → UCRichDocument. See the header for what is mapped and what is not.
-// Version: 1.7.0 - a cell's border keeps its line style (dashed, dotted, double)
-// Version: 1.6.0 - a word of a heading that is not bold (font-weight:normal) is notBold
-// Version: 1.5.1 - a run's font size to the hundredth of a point, not the half: 9 px stays 6.75 pt
-// Version: 1.5.0 - line-height: a paragraph's set height (a length or percentage) or multiple of its
-//                  font's line (a plain number, as one of CSS's normal 1.2-size line)
-// Version: 1.4.1 - a right-to-left paragraph's left margin is its right indent (its indents are mirrored)
-// Version: 1.4.0 - with HTMLRichImportOptions::fontInstalled, a run's font is the first
-//                  installed entry of its font-family list, as the reading pane draws it
-// Version: 1.3.0 - letter-spacing: a run's own (RichTextRun::letterSpacingPt), with the fonts
-// Version: 1.2.0 - Word's list paragraphs (mso-list) are list items, their typed
-//                  label the marker; every newline of a <pre> counts (the parser
-//                  drops the one right after the start tag)
-// Version: 1.1.0 - dir="rtl" paragraphs; preAsCodeBlock; skipWordListLabels
-// Version: 1.0.1 - a cell border is the widest of its four sides
-// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "HTMLReader/HTMLRichDocumentImporter.h"

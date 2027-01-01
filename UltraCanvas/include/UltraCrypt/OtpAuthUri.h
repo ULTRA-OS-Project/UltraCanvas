@@ -12,8 +12,6 @@
 //   PARAMETERS secret (required, Base32), issuer, algorithm, digits,
 //              period (totp), counter (required for hotp)
 //
-// Version: 0.2.0 - moved into UltraCrypt from Apps/UltraAuthenticator/otp, for ChatCube's sign-in too
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef OTPAUTHURI_H

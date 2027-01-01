@@ -21,10 +21,6 @@
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
-// Version: 1.2.0 - the counters filter; the filter card under the tile; the
-//                  single account's summary card
-// Version: 1.1.0 - the tiles dragged into another order
-// Last Modified: 2026-10-09
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasApplication.h"

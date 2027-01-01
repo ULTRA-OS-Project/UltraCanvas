@@ -1,8 +1,6 @@
 // VideoFX/OS/Linux/VideoFXCacheDir.cpp
 // The per-user cache folder (Linux / Unix): $XDG_CACHE_HOME, else ~/.cache,
 // as the XDG Base Directory specification says.
-// Version: 0.11.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 
 #include "VideoFXPlatform.h"

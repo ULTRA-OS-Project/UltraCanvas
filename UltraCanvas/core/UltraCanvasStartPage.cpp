@@ -1,19 +1,5 @@
 // UltraCanvas/core/UltraCanvasStartPage.cpp
 // See include/UltraCanvasStartPage.h.
-// Version: 1.7.2 - the title set smaller for its column: a quarter point less until it fits
-// Version: 1.7.1 - a caption, a heading and a title too long for their line go on to more lines; the
-//                  hint, the notes and the status line break inside a word wider than their column
-// Version: 1.7.0 - the page keeps its parts and lays them out again: every text at the theme's size,
-//                  every part as tall as its text needs; onHeightChanged; AddTiles' texts whole
-// Version: 1.6.0 - a recent tile's name in the theme's font, whole at any length: a row of tiles is as
-//                  tall as its longest name needs, and fitted again when the theme changes
-// Version: 1.5.0 - SetLogo: the application's logo above the title
-// Version: 1.4.0 - SetRecentTiles with StartPageRecentTiles (nameFor)
-// Version: 1.3.0 - AddActionBeside; recent tiles in a scrolled box past visibleRows
-// Version: 1.2.0 - the title and hint in a column at the left; SetRecentTiles (pictures drawn one per tick), AddTiles
-// Version: 1.1.1 - a recent entry too long for its button loses its middle, not its end
-// Version: 1.1.0 - AddField, AddNote and AddButton; a section grows with its rows
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #include "UltraCanvasStartPage.h"
 

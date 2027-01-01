@@ -1,7 +1,5 @@
 // Plugins/Diagrams/UltraCanvasUMLNotation.cpp
 // UML member-notation grammar implementation
-// Version: 1.0.0
-// Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasUMLNotation.h"

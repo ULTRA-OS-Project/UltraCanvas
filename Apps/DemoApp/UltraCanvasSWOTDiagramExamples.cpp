@@ -1,10 +1,5 @@
 // Apps/DemoApp/UltraCanvasSWOTDiagramExamples.cpp
 // SWOT diagram examples: corner badges, matrix, cards, diamond, rows, columns
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): controls, tabs
-//                  and statistics in cards that wrap, every text sized to fit,
-//                  buttons as wide as their text
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

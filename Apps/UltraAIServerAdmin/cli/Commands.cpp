@@ -1,6 +1,5 @@
 // Apps/UltraAIServerAdmin/cli/Commands.cpp
 // The commands of `ultraai-serveradmin` (Commands.h).
-// Version: 0.1.0
 // Author: UltraAI Module
 
 #include "Commands.h"

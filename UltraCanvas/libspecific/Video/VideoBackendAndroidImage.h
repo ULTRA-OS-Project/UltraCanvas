@@ -4,8 +4,6 @@
 // AImageReader) into the packed BGRA frame every UltraCanvas video consumer
 // takes, upright.
 //
-// Version: 1.0.0
-// Last Modified: 2026-10-14
 // Author: UltraCanvas Framework
 #pragma once
 

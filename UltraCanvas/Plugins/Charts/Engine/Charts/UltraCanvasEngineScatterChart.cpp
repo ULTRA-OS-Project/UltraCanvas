@@ -1,10 +1,5 @@
 // Plugins/Charts/Engine/Charts/UltraCanvasEngineScatterChart.cpp
 // Scatter and bubble charts on the chart engine.
-// Version: 1.3.0 - a joined group's line smoothed (a centripetal Catmull-Rom spline)
-// Version: 1.2.0 - joined groups: a line through a group's points in the order given
-// Version: 1.1.0 - RebuildHighlights() asks AddChartHighlights() first
-// Version: 1.0.0
-// Last Modified: 2026-10-24
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasEngineScatterChart.h"

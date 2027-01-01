@@ -12,8 +12,6 @@
 // the app sandbox, and the APK's assets have been unpacked to $HOME/share
 // (where SetResourcesDir's Android arm looks), so path-based
 // resource/config/font code works unchanged.
-// Version: 1.3.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

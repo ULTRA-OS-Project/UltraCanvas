@@ -15,9 +15,6 @@
 // (FuzzSmokeMain.cpp) in the main build, and with ULTRACANVAS_BUILD_FUZZERS a
 // libFuzzer binary whose reader sources are compiled again with the
 // sanitizers; see Tests/Fuzz/README.md.
-// Version: 1.0.1 - libvips runs with one worker (VIPS_CONCURRENCY)
-// Version: 1.0.0
-// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasIconResource.h"

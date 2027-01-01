@@ -4,11 +4,6 @@
 // $XDG_CONFIG_HOME/autostart, which every freedesktop session starts at
 // sign-in. An entry of the same name in a system folder ($XDG_CONFIG_DIRS,
 // /etc/xdg/autostart) is turned off by a Hidden=true entry in the user's.
-// Version: 1.1.0 - in a package whose programs a script starts, that script; Arguments
-// Version: 1.0.1 - a program updated while it runs is started from where the update is, not from
-//                  "<path> (deleted)"; an entry written with that name reads as off
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #include "UltraCanvasConfig.h"          // kRuntimeDirVariable
 #include "UltraCanvasLaunchAtLogin.h"

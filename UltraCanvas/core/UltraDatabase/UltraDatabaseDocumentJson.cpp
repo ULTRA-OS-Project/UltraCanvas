@@ -8,7 +8,6 @@
 // only ever be a value, never an operator or a second field.
 //
 // No library: compiled into every build, and tested there.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDatabase/UltraDatabaseDocument.h"
 

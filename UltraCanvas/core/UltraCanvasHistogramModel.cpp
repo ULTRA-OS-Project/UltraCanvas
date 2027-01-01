@@ -1,9 +1,5 @@
 // core/UltraCanvasHistogramModel.cpp
 // The UI-free model of the image histogram.
-// Version: 1.2.0 - ClippedRange
-// Version: 1.1.0 - moved to the core library; Add, RgbTotal
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHistogramModel.h"

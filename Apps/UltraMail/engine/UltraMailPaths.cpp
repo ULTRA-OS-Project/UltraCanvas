@@ -1,10 +1,5 @@
 // Apps/UltraMail/engine/UltraMailPaths.cpp
 // See UltraMailPaths.h.
-// Version: 0.3.0 - every text goes through Tr
-// Version: 0.2.0 - SecureDataDir
-// Version: 0.1.1 - the rule and the move come from the framework's UltraCanvasDataFolder.h
-// Version: 0.1.0 - the per-platform application data folder
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailPaths.h"
 #include "UltraLocalisation/UltraLocalisation.h"

@@ -1,10 +1,5 @@
 // Apps/DemoApp/UltraCanvasFlowChartExamples.cpp
 // Interactive flow chart demo - tabbed: Order Example + rich diagram builder
-// Version: 2.4.0 - the shared page look (UltraCanvasDemoPageKit): kit title, the
-//                  tabs in a card that fills the area, every tab a flex page,
-//                  every label sized to its text
-// Version: 2.3.2
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 //
 // Changelog:

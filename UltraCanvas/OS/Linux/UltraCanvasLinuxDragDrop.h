@@ -1,8 +1,6 @@
 // UltraCanvas/OS/Linux/UltraCanvasLinuxDragDrop.h
 // X11 XDnD (Drag and Drop) protocol handler: receives external file drops
 // (target side) and initiates file drags to other applications (source side).
-// Version: 1.3.0
-// Last Modified: 2026-10-19
 // Author: UltraCanvas Framework
 #pragma once
 

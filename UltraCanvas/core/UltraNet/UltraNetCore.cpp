@@ -1,9 +1,6 @@
 // core/UltraNet/UltraNetCore.cpp
 // Lifecycle, global config, version reporting. Per-platform UltraNetSupport.*
 // supplies UltraNet_DetectSystemProxy.
-// Version: 0.3.0 - the system's proxy by default; UltraNet_SetGlobalProxySource
-// Version: 0.2.0 - UltraNet_SetThreadAbortCheck
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNet/UltraNetCore.h"

@@ -15,7 +15,6 @@
 // are linked into a `UltraFIBU` without a window (cli/main.cpp), so a script
 // that calls `UltraFIBU info buch.db` works unchanged on both.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

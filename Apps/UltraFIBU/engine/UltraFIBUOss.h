@@ -32,7 +32,6 @@
 // registration and a monthly period, so it is a `Verfahren` on these types
 // rather than a second copy of them.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -26,13 +26,6 @@
 //
 // Builds the mail view on an in-memory store in a real window, so it runs
 // under Xvfb (xvfb-run -a) and skips itself without a DISPLAY.
-// Version: 1.4.0 - drafts kept on this computer; the Add folder button
-// Version: 1.3.0 - a folder closed by hand stays closed across a rescan
-// Version: 1.2.0 - a rebuilt tree keeps the view, and a folder opened from
-//                  outside the tree is scrolled into it
-// Version: 1.1.0 - the account bar's counters as filters (ShowInbox, onFilterChanged)
-// Version: 1.0.1 - UltraMail::Folder qualified (Windows' shldisp.h has a Folder)
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasApplication.h"
