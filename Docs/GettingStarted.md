@@ -140,6 +140,8 @@ when you do not need it, and `Docs/Dependencies.md` says which library each
 feature pulls in. If you would rather not build the framework at all, the SDK
 ([`UltraCanvasSDK.md`](UltraCanvasSDK.md)) is the framework already built for
 each of these platforms; the compiler and the libraries above are still needed.
+On Linux the SDK is for Ubuntu 22.04 alone (and what is built on it, such as
+Linux Mint 21): on any other release, Ubuntu 24.04 included, build the framework.
 
 ## Step 2 — Clone and build the whole tree once
 

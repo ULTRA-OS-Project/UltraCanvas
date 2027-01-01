@@ -1,4 +1,5 @@
 // Apps/UltraCanvasStart/engine/StartSdk.cpp
+// Version: 0.6.0 - SdkFitsSystem, SdkSystemWarning
 // Version: 0.5.0 - CheckSdkUpdate falls back to LATEST-<OS>-<arch>, the newest
 //                  version with this machine's archive; SdkVersionToOffer
 // Version: 0.4.0 - CheckSdkUpdate (pub/LATEST), SdkPrefixVersion, StartAppDownloadUrl
@@ -52,6 +53,21 @@ std::string SdkArchiveName(Platform platform, const std::string& version,
         case Platform::Linux:   return SdkArtifactName(platform, version, architecture) + ".tar.xz";
         default:                return SdkArtifactName(platform, version, architecture) + ".tar.gz";
     }
+}
+
+bool SdkFitsSystem(const SystemProfile& profile) {
+    if (profile.platform != Platform::Linux) return true;
+    if (profile.distributionId.empty() && profile.ubuntuCodename.empty()) return true;   // not known
+    return profile.ubuntuCodename == kSdkUbuntuCodename;
+}
+
+std::string SdkSystemWarning(const SystemProfile& profile) {
+    if (SdkFitsSystem(profile)) return {};
+    const std::string system = profile.osName.empty() ? profile.distributionId : profile.osName;
+    return "The prebuilt SDK is made for Ubuntu " + std::string(kSdkUbuntuVersion) + ". This computer runs " +
+           (system.empty() ? std::string("another Linux") : system) +
+           ", whose libraries have other versions: an application will most likely not build with the SDK here, "
+           "or not start. Use a clone, built from source, instead.";
 }
 
 std::string SdkDownloadBase() {

@@ -272,8 +272,12 @@ glib, tinyxml2 and libvips through pkg-config:
 ## Compatibility
 
 An SDK is built on one platform leg and is for that platform and architecture
-only. The Linux SDK follows Ubuntu 22.04's library ABI; a newer distribution
-runs it, an older one may not. The Windows SDK's DLL expects the MSYS2 runtime
+only. The Linux SDK is for Ubuntu 22.04 and the distributions built on it
+(Linux Mint 21, Pop!_OS 22.04): it links that release's libraries by their
+versions - ICU 70, fmt 8, tinyxml2 9, dav1d 5, OpenLDAP 2.5. On another
+release, newer or older, an application most likely does not link or does not
+start; on Ubuntu 24.04 neither works. Build the framework from a clone there.
+UltraCanvasStart says so before it downloads the SDK. The Windows SDK's DLL expects the MSYS2 runtime
 DLLs it was built against (`libc++.dll`, cairo, pango, vips and the rest) on
 `PATH`, as any MSYS2-built program does. The macOS SDK's core is a shared
 `libUltraCanvas.dylib` too: the libraries it was built against are in `deps/lib`
