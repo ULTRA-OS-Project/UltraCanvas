@@ -317,7 +317,7 @@ feedback_patterns = ([
     path("v1/kinds", feedback.route(GET=feedback.kinds), name="kinds"),
     path("v1/roadmap", feedback.route(GET=feedback.roadmap), name="roadmap"),
     path("v1/items", feedback.route(GET=feedback.list_items, POST=feedback.add_item), name="items"),
-    path("v1/help/answers", feedback.route(GET=feedback.help_answers), name="help_answers"),
+    path("v1/help/answers", feedback.route(POST=feedback.help_answers), name="help_answers"),
     path("v1/items/similar", feedback.route(GET=feedback.similar), name="similar"),
     path("v1/items/<int:item_id>", feedback.route(GET=feedback.get_item), name="item"),
     path("v1/items/<int:item_id>/comments", feedback.route(POST=feedback.add_comment), name="comments"),

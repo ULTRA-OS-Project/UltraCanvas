@@ -12,16 +12,16 @@
 #ifndef ULTRAFEEDBACKADMIN_ADMINWINDOW_H
 #define ULTRAFEEDBACKADMIN_ADMINWINDOW_H
 
+#include "../../UltraAdminShared/ui/Conversation.h"
+#include "../../UltraAdminShared/ui/Triage.h"
 #include "../../UltraFeedback/ui/FeedbackUi.h"
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCard.h"
-#include "UltraCanvasCheckbox.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasLabel.h"
-#include "UltraCanvasTextArea.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasWindow.h"
 
@@ -49,8 +49,6 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildSidebar();
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildItemsPane();
     void FillProductFilter();
-    void FillProductPicker(const std::shared_ptr<UltraCanvas::UltraCanvasDropdown>& picker, const std::string& chosen) const;
-    void FillComponentPicker();
 
     // ----- showing -----
     void ShowView(View view);
@@ -82,8 +80,6 @@ private:
     void OpenProduct(const Product& product, bool isNew);
     void OpenReply(const StandardReply& reply, bool isNew);
     void LoadReplies();
-    void FillReplyPicker();
-    void UseReply();                    // the picked standard reply into the answer, its status beside it
     void Failed(const Error& error);    // a refusal shown; a session that is over asks for the sign-in
 
     UltraCanvas::UltraCanvasApplication& app_;
@@ -113,10 +109,8 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> kindFilter_, productFilter_, statusFilter_, sortFilter_;
 
     // The open item's triage and answer; gone with the item.
-    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> status_, priority_, kind_, product_, component_, reply_, thenStatus_;
-    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> assignee_, release_, productOther_;
-    std::shared_ptr<UltraCanvas::UltraCanvasCheckbox> private_, internal_;
-    std::shared_ptr<UltraCanvas::UltraCanvasTextArea> answer_;
+    UltraAdmin::TriageBox triage_;
+    UltraAdmin::AnswerBox answer_;
 
     // Last: its destructor waits for the calls still under way.
     Async async_;

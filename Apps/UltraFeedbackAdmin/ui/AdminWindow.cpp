@@ -5,9 +5,9 @@
 #include "../../UltraFeedback/ui/FeedbackFiles.h"
 
 #include "AdminDialogs.h"
+#include "../../UltraAdminShared/ui/AdminSignIn.h"
 
 #include "UltraCanvasAppLookChoice.h"
-#include "UltraCanvasFormLayout.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #ifndef ULTRAFEEDBACKADMIN_VERSION
@@ -23,13 +23,6 @@ constexpr unsigned kTickMs = 60000;       // the inbox's count follows the servi
 constexpr float kSidebarWidth = 190.0f;
 constexpr float kListWidth = 400.0f;
 constexpr int kViews = 8;
-
-std::string Trimmed(const std::string& text) {
-    const auto first = text.find_first_not_of(" \t\r\n");
-    if (first == std::string::npos) return {};
-    const auto last = text.find_last_not_of(" \t\r\n");
-    return text.substr(first, last - first + 1);
-}
 
 std::shared_ptr<UltraCanvasButton> MakeNav(const std::string& id, const std::string& text) {
     auto button = CreateButton(id, 0, 0, 0, Ui::kControlHeight + 4, text);
@@ -48,13 +41,6 @@ std::shared_ptr<UltraCanvasDropdown> MakeFilter(const std::string& id) {
 std::string ValueOf(const std::shared_ptr<UltraCanvasDropdown>& picker) {
     const DropdownItem* item = picker ? picker->GetSelectedItem() : nullptr;
     return item ? item->value : std::string();
-}
-
-DropdownItem GroupHeading(const std::string& text) {
-    DropdownItem heading;
-    heading.text = text;
-    heading.enabled = false;
-    return heading;
 }
 
 // "Error report · UltraMail · Anna · 12 votes"
@@ -184,7 +170,7 @@ std::shared_ptr<UltraCanvasContainer> AdminWindow::BuildTopBar() {
     search_->SetPlaceholder(Tr("Search every item, the private ones too"));
     search_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
     search_->onEnterPressed = [this](const std::string& text) {
-        filter_.query = Trimmed(text);
+        filter_.query = UltraAdmin::Trimmed(text);
         if (view_ != View::All) ShowView(View::All);
         else Reload();
         return true;
@@ -318,47 +304,6 @@ void AdminWindow::FillProductFilter() {
     productFilter_->SetSelectedIndex(index, false);
 }
 
-// The triage's picker: every product, the internal tools too - the team may
-// file an item under one.
-void AdminWindow::FillProductPicker(const std::shared_ptr<UltraCanvasDropdown>& picker, const std::string& chosen) const {
-    picker->ClearItems();
-    int index = 0;
-    picker->AddItem(Tr("Nothing in particular"), "");
-    auto addGroup = [&](const std::string& heading, const std::string& kind) {
-        bool first = true;
-        for (const Product& p : products_) {
-            if (p.kind != kind) continue;
-            if (first) picker->AddItem(GroupHeading(heading));
-            first = false;
-            if (p.id == chosen) index = picker->GetItemCount();
-            picker->AddItem(p.internal ? TrF("{0} (internal)", p.name) : p.retired ? TrF("{0} (retired)", p.name) : p.name, p.id);
-        }
-    };
-    addGroup(Tr("Apps"), "app");
-    addGroup(Tr("Framework and libraries"), "library");
-    picker->AddSeparator();
-    if (chosen == kOtherProduct) index = picker->GetItemCount();
-    picker->AddItem(Tr("Other"), kOtherProduct);
-    picker->SetSelectedIndex(index, false);
-}
-
-void AdminWindow::FillComponentPicker() {
-    if (!component_ || !product_) return;
-    const std::string chosen = ValueOf(product_);
-    const Product* product = FindProduct(products_, chosen);
-    component_->ClearItems();
-    component_->AddItem(Tr("No part named"), "");
-    int index = 0;
-    if (product)
-        for (const std::string& c : product->components) {
-            if (chosen == detail_.product && c == detail_.component) index = component_->GetItemCount();
-            component_->AddItem(c, c);
-        }
-    component_->SetSelectedIndex(index, false);
-    component_->SetDisabled(!MayWrite() || !product || product->components.empty());
-    if (productOther_) productOther_->SetDisabled(!MayWrite() || chosen != kOtherProduct);
-}
-
 // ===========================================================================
 // Showing
 // ===========================================================================
@@ -376,7 +321,7 @@ void AdminWindow::UpdateAccount() {
     account_->SetText(staff_.name.empty() ? Tr("Sign out") : TrF("{0} · sign out", staff_.name));
     account_->SetTooltip(staff_.role.empty() ? Tr("Signed in")
                                              : TrF("Signed in as {0}, {1}. Click to sign out: the session ends everywhere.", staff_.name,
-                                                   RoleLabel(staff_.role)));
+                                                   UltraAdmin::RoleLabel(staff_.role)));
 }
 
 void AdminWindow::UpdateNav() {
@@ -542,8 +487,8 @@ void AdminWindow::SelectItem(int64_t id) {
 
 void AdminWindow::ShowEmptyDetail(const std::string& text) {
     detail_ = Item{};
-    status_.reset(); priority_.reset(); kind_.reset(); product_.reset(); component_.reset(); reply_.reset(); thenStatus_.reset();
-    assignee_.reset(); release_.reset(); productOther_.reset(); private_.reset(); internal_.reset(); answer_.reset();
+    triage_.Clear();
+    answer_.Clear();
     detailPane_->ClearChildren();
     if (!text.empty()) detailPane_->AddChild(Ui::MakeWrapped("faDetailEmpty", text, Ui::SizeBody(), LabelVariant::Muted));
 }
@@ -554,216 +499,18 @@ void AdminWindow::ShowDetail(const Item& item) {
     auto& pane = *detailPane_;
     const bool write = MayWrite();
 
-    pane.AddChild(Ui::MakeWrapped("fadTitle", item.title, Ui::SizeHeading(), LabelVariant::Heading, FontWeight::Bold));
+    UltraAdmin::AddHeading(pane, item, products_);
+    triage_.Build(pane, item, products_, staff_.name, write,
+                  {[this]() { SaveTriage(); }, [this]() { OpenMerge(); }, [this]() { OpenForward(); }});
 
-    auto marks = Ui::MakeRow("fadMarks", 24);
-    marks->AddChild(CreateBadge("fadNumber", 0, 0, TrF("Number {0}", item.id), BadgeVariant::Neutral));
-    marks->AddChild(CreateBadge("fadKind", 0, 0, KindLabel(item.kind), BadgeVariant::Neutral));
-    marks->AddChild(CreateBadge("fadStatus", 0, 0, StatusLabel(item.status), StatusVariant(item.status)));
-    if (!item.priority.empty())
-        marks->AddChild(CreateBadge("fadPriority", 0, 0, PriorityLabel(item.priority), PriorityVariant(item.priority)));
-    marks->AddChild(CreateBadge("fadPrivate", 0, 0, item.isPrivate ? Tr("Private") : Tr("On the board"),
-                                item.isPrivate ? BadgeVariant::Warning : BadgeVariant::Successful));
-    marks->AddStretchSpacer(1);
-    pane.AddChild(marks);
-
-    std::string origin = TrF("{0}, {1}", item.authorName, DayText(item.createdAt));
-    const std::string product = ProductText(products_, item);
-    if (!product.empty()) origin = product + "  ·  " + origin;
-    origin += "  ·  " + TrN("{n} vote", "{n} votes", item.votes);
-    // The language the sender's app spoke: the one a standard reply is filled in.
-    if (!item.language.empty()) origin += "  ·  " + TrF("Writes in {0}", LanguageName(item.language));
-    pane.AddChild(Ui::MakeWrapped("fadOrigin", origin, Ui::SizeSmall(), LabelVariant::Muted));
-
-    // ----- the triage -----
-    auto triage = Ui::MakeColumn("fadTriage", Ui::kInnerGap);
-    triage->SetPadding(10, 12, 10, 12);
-    triage->SetBorders(1, Ui::Roles().line, 8);
-    triage->SetBackgroundColor(Ui::Roles().panel);
-    auto grid = CreateFormGrid("fadGrid");
-
-    status_ = CreateDropdown("fadStatusPick", 0, 0, 0, Ui::kControlHeight);
-    {
-        int index = 0;
-        for (const std::string& status : StatusesOf(item.kind)) {
-            if (status == "duplicate" && item.status != "duplicate") continue;   // that is what "Merge" is for
-            if (status == item.status) index = status_->GetItemCount();
-            status_->AddItem(StatusLabel(status), status);
-        }
-        status_->SetSelectedIndex(index, false);
-    }
-    AddFormRow(grid, "fadStatusRow", Tr("Status"), status_);
-
-    priority_ = CreateDropdown("fadPriorityPick", 0, 0, 0, Ui::kControlHeight);
-    {
-        int index = 0;
-        for (const std::string& priority : Priorities()) {
-            if (priority == item.priority) index = priority_->GetItemCount();
-            priority_->AddItem(PriorityLabel(priority), priority);
-        }
-        priority_->SetSelectedIndex(index, false);
-    }
-    AddFormRow(grid, "fadPriorityRow", Tr("Priority"), priority_);
-
-    auto whose = Ui::MakeRow("fadWhose");
-    assignee_ = CreateTextInput("fadAssignee", 0, 0, 0, Ui::kControlHeight);
-    assignee_->SetText(item.assignee);
-    assignee_->SetPlaceholder(Tr("Nobody yet"));
-    assignee_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
-    whose->AddChild(assignee_);
-    auto take = Ui::MakePill("fadTake", Tr("Take it"), 80);
-    take->SetTooltip(Tr("Put your name in; \"Save\" makes it yours"));
-    take->SetDisabled(!write);
-    take->onClick = [this]() {
-        if (assignee_) assignee_->SetText(staff_.name);
-    };
-    whose->AddChild(take);
-    AddFormRow(grid, "fadAssigneeRow", Tr("Assigned to"), whose);
-
-    release_ = CreateTextInput("fadRelease", 0, 0, 0, Ui::kControlHeight);
-    release_->SetText(item.releaseTarget);
-    release_->SetPlaceholder(Tr("The release it is meant for - the roadmap shows it"));
-    AddFormRow(grid, "fadReleaseRow", Tr("Release"), release_);
-
-    kind_ = CreateDropdown("fadKindPick", 0, 0, 0, Ui::kControlHeight);
-    for (size_t i = 0; i < Kinds().size(); ++i) {
-        kind_->AddItem(KindLabel(Kinds()[i]), Kinds()[i]);
-        if (Kinds()[i] == item.kind) kind_->SetSelectedIndex(static_cast<int>(i), false);
-    }
-    AddFormRow(grid, "fadKindRow", Tr("Kind"), kind_);
-
-    product_ = CreateDropdown("fadProductPick", 0, 0, 0, Ui::kControlHeight);
-    FillProductPicker(product_, item.product);
-    AddFormRow(grid, "fadProductRow", TrC("feedback", "About"), product_);
-    component_ = CreateDropdown("fadComponentPick", 0, 0, 0, Ui::kControlHeight);
-    AddFormRow(grid, "fadComponentRow", Tr("Part"), component_);
-    productOther_ = CreateTextInput("fadProductOther", 0, 0, 0, Ui::kControlHeight);
-    productOther_->SetText(item.productOther);
-    productOther_->SetPlaceholder(Tr("What \"Other\" is"));
-    AddFormRow(grid, "fadProductOtherRow", Tr("Other"), productOther_);
-    FillComponentPicker();
-    product_->onSelectionChanged = [this](int, const DropdownItem&) { FillComponentPicker(); };
-
-    private_ = UltraCanvasCheckbox::CreateCheckbox("fadPrivatePick", 0, 0, 0, Ui::kControlHeight,
-                                                   Tr("Private: only the sender and the team read it"), item.isPrivate);
-    AddFormWideRow(grid, private_);
-    triage->AddChild(grid);
-
-    for (UltraCanvasUIElement* control : {static_cast<UltraCanvasUIElement*>(status_.get()), static_cast<UltraCanvasUIElement*>(priority_.get()),
-                                          static_cast<UltraCanvasUIElement*>(assignee_.get()), static_cast<UltraCanvasUIElement*>(release_.get()),
-                                          static_cast<UltraCanvasUIElement*>(kind_.get()), static_cast<UltraCanvasUIElement*>(product_.get()),
-                                          static_cast<UltraCanvasUIElement*>(private_.get())})
-        control->SetDisabled(!write);
-    // An inquiry is never on the board, and a merged item is closed where it went.
-    if (item.kind == "inquiry") private_->SetDisabled(true);
-
-    auto acts = Ui::MakeRow("fadActs");
-    if (!write) {
-        auto reads = Ui::MakeWrapped("fadReadOnly", Tr("Your role reads the feedback and changes nothing."), Ui::SizeSmall(), LabelVariant::Muted);
-        reads->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
-        acts->AddChild(reads);
-    } else {
-        if (item.kind != "inquiry" && item.status != "duplicate") {
-            auto merge = Ui::MakePill("fadMerge", Tr("Merge into another"), 150);
-            merge->SetTooltip(Tr("This repeats another item: its votes move there and it is closed as a duplicate"));
-            merge->onClick = [this]() { OpenMerge(); };
-            acts->AddChild(merge);
-        }
-        auto forward = Ui::MakePill("fadForward", Tr("Forward by email"), 140);
-        forward->SetTooltip(Tr("Mail this item to a colleague, who answers its sender by email"));
-        forward->onClick = [this]() { OpenForward(); };
-        acts->AddChild(forward);
-        acts->AddStretchSpacer(1);
-        auto save = Ui::MakePill("fadSave", Tr("Save"), 100, ButtonVariant::Primary);
-        save->onClick = [this]() { SaveTriage(); };
-        acts->AddChild(save);
-    }
-    triage->AddChild(acts);
-    pane.AddChild(triage);
-
-    // ----- the form as it was filled in, the private answers too -----
-    if (!item.body.empty()) pane.AddChild(Ui::MakeWrapped("fadBody", item.body, Ui::SizeBody()));
-    int n = 0;
-    for (const auto& field : item.fields) {
-        const std::string id = "fadField" + std::to_string(n++);
-        pane.AddChild(Ui::MakeWrapped(id + "Caption", FieldLabel(field.first), Ui::SizeSmall(), LabelVariant::Muted, FontWeight::Bold));
-        auto value = Ui::MakeWrapped(id, FieldValueText(field.first, field.second), Ui::SizeBody());
-        if (field.first == "code" || field.first == "output" || field.first == "api") {
-            const FontStyle mono = UltraCanvasTheme::Current().Font(ThemeTextRole::Mono);
-            value->SetFont(mono.fontFamily, mono.fontSize);
-        }
-        pane.AddChild(value);
-    }
-    if (!item.attachments.empty()) {
-        pane.AddChild(Ui::MakeWrapped("fadFilesCaption", Tr("Files"), Ui::SizeSmall(), LabelVariant::Muted, FontWeight::Bold));
-        pane.AddChild(Files::MakeList(
-            "fadFile", window_.get(), async_, item.attachments,
-            [service = Service(), id = item.id](const Attachment& a) { return service.GetAttachment(id, a.id); },
-            [this](const std::string& text) { SetNotice(text); }));
-    }
-    if (item.duplicateOf > 0)
-        pane.AddChild(Ui::MakeWrapped("fadDuplicate", TrF("Merged into item {0}.", item.duplicateOf), Ui::SizeSmall(), LabelVariant::Muted));
-
-    // ----- the thread, the team's notes in it -----
-    pane.AddChild(Ui::MakeWrapped("fadThread", Tr("Conversation"), Ui::SizeBody(), LabelVariant::Heading, FontWeight::Bold));
-    if (item.entries.empty())
-        pane.AddChild(Ui::MakeWrapped("fadNoEntries", Tr("Nobody has answered yet."), Ui::SizeBody(), LabelVariant::Faint));
-    for (const Entry& entry : item.entries) {
-        const std::string id = "fadEntry" + std::to_string(entry.id);
-        if (entry.kind == "status") {
-            pane.AddChild(Ui::MakeWrapped(id, TrF("{0}, {1}: the status is now \"{2}\"", entry.authorName, DayText(entry.createdAt),
-                                                  StatusLabel(entry.body)),
-                                          Ui::SizeSmall(), LabelVariant::Muted));
-            continue;
-        }
-        const bool note = entry.kind == "note";
-        auto box = Ui::MakeColumn(id, 2);
-        box->SetPadding(8, 10, 8, 10);
-        box->SetBorders(note ? 2 : 1, note ? Ui::Roles().lineStrong : Ui::Roles().line, 8);
-        if (entry.staff) box->SetBackgroundColor(note ? Ui::Roles().well : Ui::Roles().panel);
-        const std::string who = note ? TrF("{0} - a note for the team", entry.authorName)
-                                : entry.staff ? TrF("{0} (the team)", entry.authorName)
-                                              : entry.authorName;
-        box->AddChild(Ui::MakeWrapped(id + "Who", TrF("{0}, {1}", who, DayText(entry.createdAt)), Ui::SizeSmall(), LabelVariant::Muted,
-                                      FontWeight::Bold));
-        box->AddChild(Ui::MakeWrapped(id + "Body", entry.body, Ui::SizeBody()));
-        pane.AddChild(box);
-    }
-
-    if (!write) return;
-    // ----- a standard reply, and the status that goes with the answer -----
-    auto quick = Ui::MakeRow("fadQuick");
-    reply_ = CreateDropdown("fadReply", 0, 0, 0, Ui::kControlHeight);
-    reply_->layoutItem.SetFlexGrow(3).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
-    reply_->SetTooltip(Tr("A standard reply fills the answer in and sets the status that goes with it; change either before sending"));
-    FillReplyPicker();
-    reply_->onSelectionChanged = [this](int, const DropdownItem&) { UseReply(); };
-    quick->AddChild(reply_);
-    thenStatus_ = CreateDropdown("fadThenStatus", 0, 0, 0, Ui::kControlHeight);
-    thenStatus_->layoutItem.SetFlexGrow(2).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
-    thenStatus_->AddItem(Tr("Leave the status"), "");
-    for (const std::string& status : StatusesOf(item.kind))
-        if (status != "duplicate" && status != item.status) thenStatus_->AddItem(TrF("Set: {0}", StatusLabel(status)), status);
-    thenStatus_->SetSelectedIndex(0, false);
-    quick->AddChild(thenStatus_);
-    pane.AddChild(quick);
-
-    answer_ = std::make_shared<UltraCanvasTextArea>("fadAnswer", 0, 0, 0, 96);
-    answer_->SetWordWrap(true);
-    answer_->SetShowLineNumbers(false);
-    answer_->SetHighlightSyntax(false);
-    answer_->SetPlaceholder(item.isPrivate ? Tr("Answer the sender") : Tr("Answer - the sender is told, and the board shows it"));
-    answer_->layoutItem.SetFlexShrink(0);
-    pane.AddChild(answer_);
-    auto foot = Ui::MakeRow("fadFoot");
-    internal_ = UltraCanvasCheckbox::CreateCheckbox("fadInternal", 0, 0, 0, Ui::kControlHeight,
-                                                    Tr("A note for the team - the sender does not see it"), false);
-    internal_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
-    foot->AddChild(internal_);
-    auto send = Ui::MakePill("fadSend", Tr("Send"), 100, ButtonVariant::Primary);
-    send->onClick = [this]() { SendAnswer(); };
-    foot->AddChild(send);
-    pane.AddChild(foot);
+    // ----- what the sender wrote, the thread, the answer -----
+    UltraAdmin::AddQuestion(pane, window_.get(), async_, item,
+                            [service = Service(), id = item.id](const Attachment& a) { return service.GetAttachment(id, a.id); },
+                            [this](const std::string& text) { SetNotice(text); });
+    UltraAdmin::AddThread(pane, item);
+    if (write)
+        answer_.Build(pane, item, ProductText(products_, item), replies_, [this](const std::string& text) { SetNotice(text); },
+                      [this]() { SendAnswer(); });
 }
 
 void AdminWindow::ShowDashboard(const Stats& stats) {
@@ -858,7 +605,12 @@ void AdminWindow::Failed(const Error& error) {
 }
 
 void AdminWindow::OpenSignIn() {
-    AdminDialogs::SignIn(window_.get(), settings_, [this](const AdminSettings& signedIn) {
+    UltraAdmin::SignInFor here;
+    here.application = "UltraFeedback Admin";
+    here.intro = Tr("Sign in with your operator account at the UltraStore portal. The roles it has there decide what you may do here: "
+                    "an auditor reads, whoever answers people also answers and changes.");
+    here.ownService = true;
+    UltraAdmin::SignIn(window_.get(), async_, here, settings_, [this](const AdminSettings& signedIn) {
         settings_ = signedIn;
         settings_.Save();
         SetNotice("");
@@ -931,26 +683,8 @@ void AdminWindow::RefreshInboxCount() {
 }
 
 void AdminWindow::SaveTriage() {
-    if (!status_ || detail_.id == 0) return;
-    ItemChange change;
-    auto differs = [](const std::string& now, const std::string& before, std::optional<std::string>& into) {
-        if (now != before) into = now;
-    };
-    differs(ValueOf(kind_), detail_.kind, change.kind);
-    // A kind that changed has statuses of its own: the service starts it at "new".
-    if (!change.kind) differs(ValueOf(status_), detail_.status, change.status);
-    differs(ValueOf(priority_), detail_.priority, change.priority);
-    differs(Trimmed(assignee_->GetText()), detail_.assignee, change.assignee);
-    differs(Trimmed(release_->GetText()), detail_.releaseTarget, change.releaseTarget);
-    const std::string product = ValueOf(product_);
-    const std::string other = product == kOtherProduct ? Trimmed(productOther_->GetText()) : std::string();
-    const std::string component = ValueOf(component_);
-    if (product != detail_.product || other != detail_.productOther || component != detail_.component) {
-        change.product = product;
-        change.productOther = other;
-        change.component = component;
-    }
-    if (private_->IsChecked() != detail_.isPrivate && ValueOf(kind_) != "inquiry") change.isPrivate = private_->IsChecked();
+    if (detail_.id == 0) return;
+    const ItemChange change = triage_.Change();
     if (change.Empty()) {
         SetNotice(Tr("Nothing was changed."));
         return;
@@ -970,12 +704,11 @@ void AdminWindow::SaveTriage() {
 }
 
 void AdminWindow::SendAnswer() {
-    if (!answer_ || detail_.id == 0) return;
-    const std::string text = Trimmed(answer_->GetText());
-    if (text.empty()) return;
+    const std::string text = answer_.Text();
+    if (text.empty() || detail_.id == 0) return;
     const int64_t id = detail_.id;
-    const bool internal = internal_ && internal_->IsChecked();
-    const std::string status = ValueOf(thenStatus_);
+    const bool internal = answer_.IsNote();
+    const std::string status = answer_.ThenStatus();
     async_.Run([service = Service(), id, text, internal, status]() { return service.AddComment(id, text, internal, status); },
                [this, id, changed = !status.empty()](const Result<Entry>& entry) {
                    if (!entry) {
@@ -997,41 +730,8 @@ void AdminWindow::LoadReplies() {
                [this](const Result<std::vector<StandardReply>>& replies) {
                    if (!replies) return;
                    replies_ = replies.Value();
-                   FillReplyPicker();
+                   answer_.SetReplies(replies_);
                });
-}
-
-void AdminWindow::FillReplyPicker() {
-    if (!reply_) return;
-    reply_->ClearItems();
-    reply_->AddItem(Tr("Standard reply"), "");
-    for (const StandardReply& reply : replies_)
-        if (reply.For(detail_.kind)) reply_->AddItem(reply.title, reply.id);
-    reply_->SetSelectedIndex(0, false);
-}
-
-void AdminWindow::UseReply() {
-    if (!reply_ || !answer_ || !thenStatus_) return;
-    const std::string id = ValueOf(reply_);
-    for (const StandardReply& reply : replies_) {
-        if (reply.id != id) continue;
-        answer_->SetText(reply.Filled(detail_.language, detail_.authorName, detail_.title, ProductText(products_, detail_)), false);
-        // The sender's language, when the reply is written in it; else English, and said so.
-        const std::string base = detail_.language.substr(0, detail_.language.find('-'));
-        const bool english = reply.LanguageFor(detail_.language) == "en";
-        SetNotice(english && !base.empty() && base != "en"
-                      ? TrF("This reply has no text in {0} yet: the English one is filled in.", LanguageName(detail_.language))
-                      : std::string());
-        if (internal_) internal_->SetChecked(false);   // a standard reply is for the sender
-        // The status it sets - unless the item has it already, or its kind has none such.
-        int index = 0;
-        for (int i = 0; i < thenStatus_->GetItemCount(); ++i) {
-            const DropdownItem* choice = thenStatus_->GetItem(i);
-            if (choice && !reply.status.empty() && choice->value == reply.status) index = i;
-        }
-        thenStatus_->SetSelectedIndex(index, false);
-        return;
-    }
 }
 
 void AdminWindow::ShowReplies() {

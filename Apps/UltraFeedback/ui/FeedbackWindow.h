@@ -9,6 +9,7 @@
 #ifndef ULTRAFEEDBACK_FEEDBACKWINDOW_H
 #define ULTRAFEEDBACK_FEEDBACKWINDOW_H
 
+#include "DesktopNotices.h"
 #include "FeedbackUi.h"
 #include "NewItemDialog.h"
 
@@ -26,7 +27,6 @@
 #include <cstdint>
 #include <map>
 #include <memory>
-#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -79,7 +79,7 @@ private:
     void SetMail(bool on);              // the team's answers by email too, or in the app alone
     // An answer that came while the window was not looked at, told on the desktop.
     void NotifyAnswers(const std::vector<Item>& mine);
-    bool PostDesktopNotification(const Item& item);
+    void PostDesktopNotification(const Item& item);
     void PresentItem(int64_t id);
     void AttachFiles();                 // to one's own item, after it was sent
     void Tick();
@@ -106,10 +106,7 @@ private:
     bool mailWanted_ = true;            // as the service last said
     bool renewing_ = false;             // RenewSession is asking
     bool toldKnown_ = false;            // false until the first list: what was unread at the start is not news
-    uint64_t endpoint_ = 0;             // the UltraMessage bus, connected with the first notification
-    bool busFailed_ = false;
-    std::mutex postedMutex_;
-    std::map<std::string, int64_t> posted_;   // the notifications posted, by message id: the item each is about
+    DesktopNotices notices_;
 
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> window_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> search_;

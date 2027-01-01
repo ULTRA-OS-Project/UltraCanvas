@@ -252,6 +252,11 @@ def order_row(order) -> dict:
             "receipt_no": order.receipt_no or 0, "refunded": f"{order.refunded:.2f}"}
 
 
+def report_row(report) -> dict:
+    return {"id": report.pk, "about": report.target_kind, "about_name": report.get_target_kind_display(), "target": report.target, "kind": report.kind, "text": report.text[:200],
+            "state": report.state, "state_name": report.get_state_display(), "at": feedback.iso(report.created)}
+
+
 # ------------------------------------------------------------- the search
 
 def search(operator, text: str) -> dict:
@@ -282,5 +287,5 @@ def search(operator, text: str) -> dict:
                                 for item in items.order_by("-updated_at")[:20]]
     if operators.opens(operator, "reports") and text:
         reports = Report.objects.filter(Q(public_id=text) | Q(pk=number) if number is not None else Q(public_id=text) | Q(target=text))
-        out["reports"] = [{"id": row.pk, "kind": row.kind, "target": row.target, "state": row.state} for row in reports[:20]]
+        out["reports"] = [report_row(row) for row in reports[:20]]
     return out

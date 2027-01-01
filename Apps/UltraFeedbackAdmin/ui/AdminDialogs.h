@@ -1,14 +1,14 @@
 // Apps/UltraFeedbackAdmin/ui/AdminDialogs.h
-// UltraFeedback Admin's dialogs: the sign-in with an operator account (or the
-// service's staff token), an item merged into the one it repeats, and an app
-// or a library of the list the form offers, and a standard reply with its
-// text in each language.
+// The dialogs of an item's triage: an item merged into the one it repeats or
+// forwarded by email, and for UltraFeedback Admin an app or a library of the
+// list the form offers, and a standard reply with its text in each language.
 //
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ULTRAFEEDBACKADMIN_ADMINDIALOGS_H
 #define ULTRAFEEDBACKADMIN_ADMINDIALOGS_H
 
+#include "../../UltraAdminShared/ui/Conversation.h"
 #include "../../UltraFeedback/ui/FeedbackUi.h"
 
 #include "UltraCanvasWindow.h"
@@ -19,19 +19,11 @@
 
 namespace UltraFeedback {
 
-// The texts of what only the team sets.
-std::string PriorityLabel(const std::string& priority);   // "Urgent"; "No priority" for ""
-UltraCanvas::BadgeVariant PriorityVariant(const std::string& priority);
-std::string RoleLabel(const std::string& role);           // "Support"
-std::string LanguageName(const std::string& language);    // "Deutsch" for "de"; the tag itself for what has no name
+using UltraAdmin::LanguageName;
+using UltraAdmin::PriorityLabel;
+using UltraAdmin::PriorityVariant;
 
 namespace AdminDialogs {
-
-// The services' addresses, then an operator account's email, password and
-// second factor - or the service's staff token. `onSignedIn` gets the
-// settings with the session in them; they are not saved here.
-void SignIn(UltraCanvas::UltraCanvasWindowBase* parent, const AdminSettings& settings,
-            std::function<void(const AdminSettings&)> onSignedIn);
 
 // The item `duplicate` repeats another: the open items that resemble it are
 // offered, or a number is typed. `onMerged` gets the item it went into.

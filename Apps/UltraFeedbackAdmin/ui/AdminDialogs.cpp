@@ -2,6 +2,8 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #include "AdminDialogs.h"
 
+#include "../../UltraAdminShared/ui/ActionDialog.h"
+
 #include "UltraCanvasCard.h"
 #include "UltraCanvasCheckbox.h"
 #include "UltraCanvasDropdown.h"
@@ -21,41 +23,9 @@ using namespace UltraCanvas;
 
 namespace UltraFeedback {
 
-std::string PriorityLabel(const std::string& priority) {
-    if (priority == "low") return Tr("Low");
-    if (priority == "normal") return Tr("Normal");
-    if (priority == "high") return Tr("High");
-    if (priority == "urgent") return Tr("Urgent");
-    return Tr("No priority");
-}
-
-BadgeVariant PriorityVariant(const std::string& priority) {
-    if (priority == "urgent") return BadgeVariant::Danger;
-    if (priority == "high") return BadgeVariant::Warning;
-    return BadgeVariant::Neutral;
-}
-
-std::string LanguageName(const std::string& language) {
-    const std::string name = UltraLocalisation::NativeName(language);
-    return name.empty() ? language : name;
-}
-
-std::string RoleLabel(const std::string& role) {
-    if (role == "admin") return Tr("Administrator");
-    if (role == "support") return Tr("Support");
-    if (role == "reviewer") return Tr("Reviewer");
-    if (role == "auditor") return Tr("Auditor");
-    return role;
-}
+using UltraAdmin::Trimmed;
 
 namespace {
-
-std::string Trimmed(const std::string& text) {
-    const auto first = text.find_first_not_of(" \t\r\n");
-    if (first == std::string::npos) return {};
-    const auto last = text.find_last_not_of(" \t\r\n");
-    return text.substr(first, last - first + 1);
-}
 
 std::shared_ptr<UltraCanvasModalDialog> MakeDialog(const std::string& title, int width, int height) {
     DialogConfig config;
@@ -87,111 +57,6 @@ std::shared_ptr<UltraCanvasTextInput> MakeInput(const std::string& id, const std
 } // namespace
 
 namespace AdminDialogs {
-
-// ===========================================================================
-// The sign-in
-// ===========================================================================
-void SignIn(UltraCanvasWindowBase* parent, const AdminSettings& settings, std::function<void(const AdminSettings&)> onSignedIn) {
-    auto dialog = MakeDialog(Tr("Sign in to UltraFeedback Admin"), 560, 470);
-    auto* dlg = dialog.get();
-
-    dialog->AddChild(Ui::MakeWrapped("siIntro",
-                                     Tr("Sign in with your operator account at the UltraStore portal. The role it has there decides "
-                                        "what you may do here: an auditor reads, everyone else also answers and changes."),
-                                     Ui::SizeBody(), LabelVariant::Muted));
-
-    auto grid = CreateFormGrid("siGrid");
-    auto email = MakeInput("siEmail", settings.email);
-    email->SetInputType(TextInputType::Email);
-    AddFormRow(grid, "siEmailRow", Tr("Email"), email);
-    auto password = MakeInput("siPassword");
-    password->SetInputType(TextInputType::Password);
-    AddFormRow(grid, "siPasswordRow", Tr("Password"), password);
-    auto code = MakeInput("siCode");
-    code->SetPlaceholder(Tr("Only when the account has two-factor sign-in"));
-    AddFormRow(grid, "siCodeRow", Tr("Code"), code);
-    auto token = MakeInput("siToken");
-    token->SetInputType(TextInputType::Password);
-    token->SetPlaceholder(Tr("Instead of an account: the service's staff token"));
-    AddFormRow(grid, "siTokenRow", Tr("Staff token"), token);
-    auto url = MakeInput("siUrl", settings.url);
-    AddFormRow(grid, "siUrlRow", Tr("Feedback service"), url);
-    auto signInUrl = MakeInput("siSignInUrl", settings.signInUrl);
-    AddFormRow(grid, "siSignInUrlRow", Tr("Sign-in service"), signInUrl);
-    dialog->AddChild(grid);
-
-    auto error = MakeError("siError");
-    dialog->AddChild(error);
-    auto spacer = CreateContainer("siSpace", 0, 0, 0, 0);
-    spacer->layoutItem.SetFlexGrow(1);
-    dialog->AddChild(spacer);
-
-    auto buttons = Ui::MakeRow("siButtons", Ui::kControlHeight + 4);
-    buttons->AddStretchSpacer(1);
-    auto cancel = Ui::MakePill("siCancel", Tr("Cancel"), 90);
-    cancel->onClick = [dlg]() { dlg->CloseDialog(DialogResult::Cancel); };
-    buttons->AddChild(cancel);
-    auto go = Ui::MakePill("siGo", Tr("Sign in"), 110, ButtonVariant::Primary);
-    buttons->AddChild(go);
-    dialog->AddChild(buttons);
-
-    auto result = std::make_shared<AdminSettings>(settings);
-    UltraCanvasTextInput* emailIn = email.get();
-    UltraCanvasTextInput* passwordIn = password.get();
-    UltraCanvasTextInput* codeIn = code.get();
-    UltraCanvasTextInput* tokenIn = token.get();
-    UltraCanvasTextInput* urlIn = url.get();
-    UltraCanvasTextInput* signInUrlIn = signInUrl.get();
-    UltraCanvasLabel* errorOut = error.get();
-    auto attempt = [dlg, result, emailIn, passwordIn, codeIn, tokenIn, urlIn, signInUrlIn, errorOut]() {
-        AdminSettings next = *result;
-        next.url = Trimmed(urlIn->GetText());
-        next.signInUrl = Trimmed(signInUrlIn->GetText());
-        if (next.url.empty()) {
-            errorOut->SetText(Tr("Name the feedback service."));
-            return;
-        }
-        const std::string staffToken = Trimmed(tokenIn->GetText());
-        if (!staffToken.empty()) {
-            next.token = staffToken;
-        } else {
-            next.email = Trimmed(emailIn->GetText());
-            if (next.email.empty() || passwordIn->GetText().empty()) {
-                errorOut->SetText(Tr("Enter the email and the password of your operator account."));
-                return;
-            }
-            const auto session = AdminClient::SignIn(next.signInUrl, next.email, passwordIn->GetText(), Trimmed(codeIn->GetText()));
-            if (!session) {
-                errorOut->SetText(session.error.code == "two_factor_required"
-                                      ? Tr("This account has two-factor sign-in: enter the code from your authenticator.")
-                                      : session.error.message);
-                return;
-            }
-            next.token = session.Value().token;
-        }
-        // The feedback service has the last word on the token.
-        const auto me = AdminClient(next.url, next.token).Me();
-        if (!me) {
-            errorOut->SetText(me.error.message);
-            return;
-        }
-        *result = next;
-        dlg->CloseDialog(DialogResult::OK);
-    };
-    go->onClick = attempt;
-    password->onEnterPressed = [attempt](const std::string&) {
-        attempt();
-        return true;
-    };
-
-    UltraCanvasDialogManager::ShowDialog(
-        dialog,
-        [result, onSignedIn](DialogResult answer) {
-            if (answer == DialogResult::OK && onSignedIn) onSignedIn(*result);
-        },
-        parent);
-    dlg->SetFocusedElement(settings.email.empty() ? email.get() : password.get());
-}
 
 // ===========================================================================
 // A duplicate merged

@@ -12,6 +12,7 @@
 #include "UltraNet/UltraNetCore.h"
 #include "UltraNet/UltraNetHttp.h"
 
+#include <algorithm>
 #include <cctype>
 #include <filesystem>
 #include <fstream>
@@ -156,6 +157,24 @@ Result<std::vector<uint8_t>> Fetched(const FileReply& reply) {
     return Result<std::vector<uint8_t>>::Fail(FileError(reply));
 }
 
+Help HelpOf(const JSONValue& v) {
+    Help help;
+    help.channel = v.Get("channel").GetString();
+    help.aboutKind = v.Get("about").Get("kind").GetString();
+    help.aboutId = v.Get("about").Get("id").GetString();
+    help.aboutTitle = v.Get("about").Get("title").GetString();
+    help.waitingForYou = v.Get("waiting_for_you").GetBoolean(false);
+    help.continues = v.Get("continues").GetInteger(0);
+    help.solvedAt = v.Get("solved_at").GetString();
+    help.trust = v.Get("trust").GetString();
+    help.email = v.Get("email").GetString();
+    help.waitingSince = v.Get("waiting_since").GetString();
+    help.openedBy = v.Get("opened").Get("name").GetString();
+    help.openedSince = v.Get("opened").Get("since").GetString();
+    help.closed = v.Get("closed").GetBoolean(false);
+    return help;
+}
+
 Item ItemOf(const JSONValue& v) {
     Item item;
     item.id = v.Get("id").GetInteger(0);
@@ -185,6 +204,7 @@ Item ItemOf(const JSONValue& v) {
     item.assignee = v.Get("assignee").GetString();
     item.authorId = v.Get("author_id").GetString();
     item.language = v.Get("language").GetString();
+    if (v.Get("help").IsObject()) item.help = HelpOf(v.Get("help"));
     if (v.Get("entries").IsArray())
         for (const JSONValue& e : v.Get("entries").GetElements()) item.entries.push_back(EntryOf(e));
     if (v.Get("attachments").IsArray())
@@ -292,6 +312,18 @@ Result<std::vector<Item>> Client::Similar(const std::string& title, const std::s
     return Map<std::vector<Item>>(Ask("GET", path, {}), [](const JSONValue& v) { return ItemsOf(v.Get("items")); });
 }
 
+Result<std::vector<FittingAnswer>> Client::Answers(const std::string& question, const std::string& language) const {
+    JSONValue body = JSONValue::MakeObject();
+    body.Set("q", JSONValue(question));
+    body.Set("language", JSONValue(language));
+    return Map<std::vector<FittingAnswer>>(Ask("POST", "/v1/help/answers", {}, Serialize(body)), [](const JSONValue& v) {
+        std::vector<FittingAnswer> out;
+        if (v.Get("answers").IsArray())
+            for (const JSONValue& a : v.Get("answers").GetElements()) out.push_back({a.Get("id").GetString(), a.Get("text").GetString()});
+        return out;
+    });
+}
+
 Result<Item> Client::GetItem(int64_t id, const std::string& token) const {
     return Map<Item>(Ask("GET", ItemPath(id), token), ItemOf);
 }
@@ -328,6 +360,10 @@ Result<Item> Client::AddItem(const std::string& token, const NewItem& item) cons
     body.Set("body", JSONValue(item.body));
     body.Set("private", JSONValue(item.isPrivate));
     body.Set("language", JSONValue(item.language));
+    if (item.kind == kHelp) {
+        body.Set("about", JSONValue(item.about));
+        if (item.continues > 0) body.Set("continues", JSONValue(item.continues));
+    }
     JSONValue fields = JSONValue::MakeObject();
     for (const auto& field : item.fields)
         if (!field.second.empty()) fields.Set(field.first, JSONValue(field.second));
@@ -353,7 +389,7 @@ Result<std::vector<uint8_t>> Client::GetAttachment(const std::string& token, int
 }
 
 Result<ItemPage> Client::MyItems(const std::string& token) const {
-    return Map<ItemPage>(Ask("GET", "/v1/me/items", token), PageOf);
+    return Map<ItemPage>(Ask("GET", "/v1/me/items?help=1", token), PageOf);
 }
 
 Result<ItemPage> Client::Following(const std::string& token) const {
@@ -394,6 +430,8 @@ const std::vector<std::string>& StatusesOf(const std::string& kind) {
                                                   "shipped", "declined", "forwarded", "duplicate"};
     static const std::vector<std::string> inquiry = {"new", "clarifying", "quoted", "accepted", "in_work", "delivered", "declined",
                                                      "forwarded"};
+    static const std::vector<std::string> help = {"new", "in_progress", "clarifying", "solved"};
+    if (kind == kHelp) return help;
     return kind == "error" ? error : kind == "inquiry" ? inquiry : wish;
 }
 
@@ -405,7 +443,7 @@ const std::vector<std::string>& AllStatuses() {
 }
 
 bool IsClosed(const std::string& status) {
-    return status == "shipped" || status == "declined" || status == "duplicate" || status == "delivered";
+    return status == "shipped" || status == "declined" || status == "duplicate" || status == "delivered" || status == "solved";
 }
 
 AdminClient::AdminClient(std::string serviceUrl, std::string token, HttpCall call)
@@ -488,8 +526,18 @@ Result<bool> AdminClient::SignOut(const std::string& signInUrl, const std::strin
 
 Result<Staff> AdminClient::Me() const {
     return Map<Staff>(Ask("GET", "/v1/admin/me"), [](const JSONValue& v) {
-        return Staff{v.Get("id").GetString(), v.Get("name").GetString(), v.Get("role").GetString()};
+        Staff staff{v.Get("id").GetString(), v.Get("name").GetString(), v.Get("role").GetString(), {}};
+        if (v.Get("permissions").IsArray())
+            for (const JSONValue& p : v.Get("permissions").GetElements()) staff.permissions.push_back(p.GetString());
+        return staff;
     });
+}
+
+// What the service says the roles allow; a service from before there could
+// be several of them names the one role.
+bool Staff::MayWrite() const {
+    if (permissions.empty()) return role == "admin" || role == "support" || role == "reviewer";
+    return std::find(permissions.begin(), permissions.end(), "feedback.answer") != permissions.end();
 }
 
 Result<ItemPage> AdminClient::Items(const AdminListing& asked) const {
@@ -505,6 +553,7 @@ Result<ItemPage> AdminClient::Items(const AdminListing& asked) const {
         path += path.find('?') == std::string::npos ? '?' : '&';
         path += "assignee=" + Escaped(asked.assignee);
     }
+    if (asked.help) AddQuery(path, "help", "1");
     if (listing.offset > 0) AddQuery(path, "offset", std::to_string(listing.offset));
     AddQuery(path, "limit", std::to_string(listing.limit));
     return Map<ItemPage>(Ask("GET", path), PageOf);
@@ -532,12 +581,27 @@ Result<Item> AdminClient::Update(int64_t id, const ItemChange& change) const {
     return Map<Item>(Ask("PUT", "/v1/admin/items/" + std::to_string(id), Serialize(body)), ItemOf);
 }
 
-Result<Entry> AdminClient::AddComment(int64_t id, const std::string& text, bool internal, const std::string& status) const {
+Result<Entry> AdminClient::AddComment(int64_t id, const std::string& text, bool internal, const std::string& status, int64_t after) const {
     JSONValue body = JSONValue::MakeObject();
     body.Set("body", JSONValue(text));
     body.Set("internal", JSONValue(internal));
     if (!status.empty()) body.Set("status", JSONValue(status));
+    if (after >= 0) body.Set("after", JSONValue(after));
     return Map<Entry>(Ask("POST", "/v1/admin/items/" + std::to_string(id) + "/comments", Serialize(body)), EntryOf);
+}
+
+Result<std::string> AdminClient::Open(int64_t id) const {
+    return Map<std::string>(Ask("POST", "/v1/admin/items/" + std::to_string(id) + "/open", "{}"),
+                            [](const JSONValue& v) { return v.Get("opened").Get("name").GetString(); });
+}
+
+Result<Item> AdminClient::Begin(const std::string& account, const std::string& title, const std::string& text, const std::string& about) const {
+    JSONValue body = JSONValue::MakeObject();
+    body.Set("account", JSONValue(account));
+    body.Set("title", JSONValue(title));
+    body.Set("body", JSONValue(text));
+    body.Set("about", JSONValue(about));
+    return Map<Item>(Ask("POST", "/v1/admin/conversations", Serialize(body)), ItemOf);
 }
 
 Result<Item> AdminClient::Merge(int64_t id, int64_t into) const {
@@ -633,8 +697,8 @@ Result<std::vector<uint8_t>> AdminClient::GetAttachment(int64_t id, int64_t atta
     return Fetched(FileCall(url_ + ItemPath(id) + "/attachments/" + std::to_string(attachmentId), token_, nullptr));
 }
 
-Result<std::vector<StandardReply>> AdminClient::Replies() const {
-    return Map<std::vector<StandardReply>>(Ask("GET", "/v1/admin/replies"), [](const JSONValue& v) {
+Result<std::vector<StandardReply>> AdminClient::Replies(bool help) const {
+    return Map<std::vector<StandardReply>>(Ask("GET", help ? "/v1/admin/replies?help=1" : "/v1/admin/replies"), [](const JSONValue& v) {
         std::vector<StandardReply> out;
         if (v.Get("replies").IsArray())
             for (const JSONValue& r : v.Get("replies").GetElements()) out.push_back(ReplyOf(r));
@@ -681,8 +745,8 @@ Result<Stats> AdminClient::GetStats() const {
 }
 
 // ----- the settings -----
-std::string AdminSettings::DefaultPath() {
-    return UltraCanvas::PathToUtf8(UltraCanvas::UltraCanvasDataFolder("UltraFeedbackAdmin") / "settings.json");
+std::string AdminSettings::DefaultPath(const std::string& application) {
+    return UltraCanvas::PathToUtf8(UltraCanvas::UltraCanvasDataFolder(application) / "settings.json");
 }
 
 AdminSettings AdminSettings::Load(const std::string& pathUtf8) {

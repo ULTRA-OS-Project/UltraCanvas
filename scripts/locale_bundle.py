@@ -44,7 +44,8 @@ ADDED_SETS = {
     "MobilePC": ["UltraDesktop", "UltraFiler", "UltraTexter", "UltraPaint", "ArtCreator"],
     "UOS-Settings": ["UltraDesktop"],
     "UltraAffiliates": ["UltraAccount"],
-    "UltraFeedbackAdmin": ["UltraFeedback"],
+    "UltraAdminSupport": ["UltraAdminShared", "UltraFeedback", "UltraFeedbackAdmin"],
+    "UltraFeedbackAdmin": ["UltraFeedback", "UltraAdminShared"],
     "UltraVerify": ["UltraAccount", "UltraAffiliates"],
 }
 

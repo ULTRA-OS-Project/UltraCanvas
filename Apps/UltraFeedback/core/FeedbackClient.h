@@ -43,6 +43,10 @@ inline constexpr const char* kDefaultServiceUrl = "https://store.ultraos.eu/feed
 inline constexpr const char* kDataFolderName = "UltraFeedback";
 // The product id of "none of these": the form then asks for a name.
 inline constexpr const char* kOtherProduct = "other";
+// The kind of a question to the team: one conversation between the person
+// and the team, never on the board, in a search or in a vote. Not one of
+// Kinds(), which are what the board knows.
+inline constexpr const char* kHelp = "support";
 
 // What an item can be about: an app, the framework or one of its libraries.
 struct Product {
@@ -77,9 +81,23 @@ struct Attachment {
     bool readable = false;     // whether whoever asked may fetch it: its sender and the team
 };
 
+// What is beside a question to the team (an item of the kind kHelp).
+struct Help {
+    std::string channel;                       // "app", "page", "mail", "team": where it was asked, or that the team wrote first
+    std::string aboutKind, aboutId, aboutTitle;   // "order", its number, "UltraPaint, 2027-01-02"; each may be empty
+    bool waitingForYou = false;                // the team asked, or wrote first
+    int64_t continues = 0;                     // the solved one this goes on with
+    std::string solvedAt;
+    // For the team: who is talking - "account", "address" or "nothing" -,
+    // the address they proved (who opens people reads it), since when it
+    // waits, and who else has it open now.
+    std::string trust, email, waitingSince, openedBy, openedSince;
+    bool closed = false;                       // what it is about is of a part the reader's roles do not open
+};
+
 struct Item {
     int64_t id = 0;
-    std::string kind;          // "error", "feature", "proposal", "inquiry"
+    std::string kind;          // "error", "feature", "proposal", "inquiry", or kHelp
     std::string product, productOther, component;
     std::string title, body;
     std::vector<std::pair<std::string, std::string>> fields;   // the form's own questions, by name
@@ -97,6 +115,7 @@ struct Item {
     // For the team (AdminClient): how urgent, whose it is, who sent it.
     std::string priority, assignee, authorId;
     std::string language;                  // the language the sender's app spoke: "de", "pt-BR"; "" unknown
+    std::optional<Help> help;              // of a question to the team
 
     std::string Field(const std::string& name) const;
 };
@@ -125,6 +144,15 @@ struct NewItem {
     std::vector<std::pair<std::string, std::string>> fields;
     bool isPrivate = false;
     std::string language;      // the language the app speaks, for the team's answer
+    // Of a question to the team: what it is about ("storage", "account",
+    // "order:<its number>", "decision:app:<id>"), and the solved one it goes on with.
+    std::string about;
+    int64_t continues = 0;
+};
+
+// A text of the team's that may answer a question before it is sent.
+struct FittingAnswer {
+    std::string id, text;
 };
 
 struct Person {
@@ -132,7 +160,7 @@ struct Person {
     bool mail = true;          // whether the team's answers are also mailed to them
 };
 
-// The kinds, in the order the form offers them, and the statuses a kind of
+// The kinds the board knows, in the order the form offers them, and the statuses a kind of
 // item goes through. The service's own lists (feedback/constants.py); the texts a person
 // reads for them are the window's.
 const std::vector<std::string>& Kinds();
@@ -149,6 +177,9 @@ public:
     Result<ItemPage> Items(const Listing& listing, const std::string& token = {}) const;
     // The public items a new title resembles, before a person writes the same again.
     Result<std::vector<Item>> Similar(const std::string& title, const std::string& kind = {}) const;
+    // What the team has answered already to questions like this one, in that
+    // language where there is a text in it; empty when nothing fits.
+    Result<std::vector<FittingAnswer>> Answers(const std::string& question, const std::string& language = {}) const;
     Result<Item> GetItem(int64_t id, const std::string& token = {}) const;
     Result<Roadmap> GetRoadmap() const;
 
@@ -192,8 +223,9 @@ bool IsClosed(const std::string& status);
 // Who the bearer is: the service's static token is "The ULTRA OS team" as
 // admin, an operator's session the account and its role.
 struct Staff {
-    std::string id, name, role;   // admin, support, reviewer, auditor
-    bool MayWrite() const { return role == "admin" || role == "support" || role == "reviewer"; }
+    std::string id, name, role;              // the role in words: "support", "support, finance"
+    std::vector<std::string> permissions;    // "feedback.answer", ...; empty from a service that does not say
+    bool MayWrite() const;
 };
 
 // What the sign-in at the operator accounts' service answers.
@@ -207,6 +239,7 @@ struct AdminListing {
     Listing listing;           // sort also takes "old"
     bool byAssignee = false;   // only the items of `assignee` ("" is nobody's)
     std::string assignee;
+    bool help = false;         // the questions to the team too, which the service names only to who asks
 };
 
 // What to change on an item; a field left unset stays.
@@ -277,9 +310,17 @@ public:
     Result<Item> Update(int64_t id, const ItemChange& change) const;
     // An answer the sender reads, or a note only the team does.
     // `status`, when given, is set with it - a standard reply's.
-    Result<Entry> AddComment(int64_t id, const std::string& body, bool internal, const std::string& status = {}) const;
-    // The standard replies, in the team's order.
-    Result<std::vector<StandardReply>> Replies() const;
+    // `after`, when given, is the last entry the writer has read: an
+    // answer somebody else gave since refuses this one ("answered_meanwhile").
+    Result<Entry> AddComment(int64_t id, const std::string& body, bool internal, const std::string& status = {}, int64_t after = -1) const;
+    // A question to the team is looked at by somebody who may answer: the
+    // others are told. Answers whose it is open at already, or "".
+    Result<std::string> Open(int64_t id) const;
+    // The team writes first, to an account it has open.
+    Result<Item> Begin(const std::string& account, const std::string& title, const std::string& body, const std::string& about = {}) const;
+    // The standard replies, in the team's order; `help`: those for
+    // questions to the team too.
+    Result<std::vector<StandardReply>> Replies(bool help = false) const;
     Result<StandardReply> PutReply(const StandardReply& reply) const;
     Result<Done> DeleteReply(const std::string& id) const;
     // `id` becomes a duplicate of `into`, which takes its votes and
@@ -303,7 +344,7 @@ private:
     HttpCall call_;
 };
 
-// What UltraFeedback Admin keeps between runs, in its data folder
+// What one of the team's applications keeps between runs, in its data folder
 // (<data>/UltraFeedbackAdmin/settings.json, the user's alone: the token acts
 // for the team).
 struct AdminSettings {
@@ -313,7 +354,7 @@ struct AdminSettings {
     std::string email;                                                 // the account last signed in with, to fill the form
     bool Complete() const { return !url.empty() && !token.empty(); }
 
-    static std::string DefaultPath();
+    static std::string DefaultPath(const std::string& application = "UltraFeedbackAdmin");
     static AdminSettings Load(const std::string& pathUtf8 = DefaultPath());
     bool Save(const std::string& pathUtf8 = DefaultPath()) const;
     // The environment over the file: ULTRAFEEDBACK_ADMIN_URL, _SIGNIN_URL, _TOKEN.

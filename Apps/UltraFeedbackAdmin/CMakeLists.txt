@@ -2,11 +2,12 @@
 # UltraFeedback Admin - the team's side of UltraFeedback: the inbox, an
 # item's triage and its conversation, duplicates merged, the numbers, the
 # list of apps and libraries. On UltraFeedbackCore (Apps/UltraFeedback), whose
-# AdminClient speaks to the service's /v1/admin, and on the texts and element
-# helpers the UltraFeedback window has (Apps/UltraFeedback/ui/FeedbackUi).
+# AdminClient speaks to the service's /v1/admin, and on what the team's
+# applications share (Apps/UltraAdminShared: the sign-in, the conversation,
+# the triage).
 # Author: UltraCanvas Framework / ULTRA OS
 
-if(NOT TARGET UltraFeedbackCore)
+if(NOT TARGET UltraAdminCore)
     message(STATUS "  [−] UltraFeedback Admin - SKIPPED (needs UltraFeedback: BUILD_ULTRAFEEDBACK)")
     return()
 endif()
@@ -15,8 +16,7 @@ add_executable(UltraFeedbackAdmin
     main.cpp
     ui/AdminWindow.cpp
     ui/AdminDialogs.cpp
-    ${CMAKE_SOURCE_DIR}/Apps/UltraFeedback/ui/FeedbackFiles.cpp
-    ${CMAKE_SOURCE_DIR}/Apps/UltraFeedback/ui/FeedbackUi.cpp
+    ${ULTRAADMIN_UI_SOURCES}
 )
 set_target_properties(UltraFeedbackAdmin PROPERTIES ENABLE_EXPORTS ON)
 
@@ -31,7 +31,7 @@ target_compile_definitions(UltraFeedbackAdmin PRIVATE
 target_include_directories(UltraFeedbackAdmin PRIVATE
     ${ULTRACANVAS_INCLUDE_DIRS}
     ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(UltraFeedbackAdmin PRIVATE UltraFeedbackCore ${ULTRACANVAS_LIBRARY})
+target_link_libraries(UltraFeedbackAdmin PRIVATE UltraAdminCore ${ULTRACANVAS_LIBRARY})
 if(TARGET fmt::fmt)
     target_link_libraries(UltraFeedbackAdmin PRIVATE fmt::fmt)
 endif()

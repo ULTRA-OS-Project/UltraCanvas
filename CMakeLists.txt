@@ -1236,11 +1236,26 @@ if(BUILD_ULTRAVERIFY AND BUILD_ULTRAAFFILIATES AND BUILD_ULTRAACCOUNT)
     add_subdirectory(Apps/UltraVerify)
 endif()
 
+# ===== THE TEAM'S APPLICATIONS =====
+# UltraAdminSupport: where the team helps people - what waits for a decision,
+# the conversations, a person's page, orders and refunds, reports. What it
+# shares with UltraFeedback Admin (the calls, the sign-in, the conversation)
+# is Apps/UltraAdminShared, on UltraFeedback's core; the service is the
+# UltraStore portal's (Server/UltraStorePortal, under /v1/operators,
+# /v1/support and /feedback).
+option(BUILD_ULTRAADMINSUPPORT "Build the UltraAdminSupport application" ON)
+option(BUILD_ULTRAFEEDBACKADMIN "Build the UltraFeedback Admin application" ON)
+if((BUILD_ULTRAADMINSUPPORT OR BUILD_ULTRAFEEDBACKADMIN) AND TARGET UltraFeedbackCore)
+    add_subdirectory(Apps/UltraAdminShared)
+    if(BUILD_ULTRAADMINSUPPORT)
+        add_subdirectory(Apps/UltraAdminSupport)
+    endif()
+endif()
+
 # ===== ULTRAFEEDBACK ADMIN =====
 # The team's side of UltraFeedback: the inbox, an item's triage and its
 # conversation, duplicates merged, the numbers, the list of apps and
 # libraries. On UltraFeedback's core, so it is built where that is.
-option(BUILD_ULTRAFEEDBACKADMIN "Build the UltraFeedback Admin application" ON)
 if(BUILD_ULTRAFEEDBACKADMIN AND BUILD_ULTRAFEEDBACK AND BUILD_ULTRAACCOUNT)
     add_subdirectory(Apps/UltraFeedbackAdmin)
 endif()
@@ -3929,7 +3944,7 @@ if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")
             UltraCanvasDemo Texter UltraFiler UltraViewer UltraPaint ArtCreator
             UCFileManager UltraAIApp EmailCleaner UltraSocial UOSSettings
             UltraClipboard UltraNotifications UltraSnip UltraAuthenticator UltraPassword UltraVideo
-            UltraDBAdmin FontFinder UltraCharMap QRreader UltraNewsAdmin UltraCloudAdmin UltraFeedback UltraFeedbackAdmin
+            UltraDBAdmin FontFinder UltraCharMap QRreader UltraNewsAdmin UltraCloudAdmin UltraFeedback UltraFeedbackAdmin UltraAdminSupport
             UltraAccount UltraAffiliates UltraVerify UltraAlbum UltraOffice UltraToDo UltraWinManager UOSLocalisation ChatCube)
         if(TARGET ${_uc_gui_app})
             ultracanvas_windows_gui_app(${_uc_gui_app})

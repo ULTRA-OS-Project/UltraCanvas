@@ -1,0 +1,381 @@
+// Apps/UltraAdminSupport/ui/SupportWindow.cpp
+// The frame: the bar with the search, the parts at the left, the session,
+// and what is told on the desktop.
+// Author: UltraCanvas Framework / ULTRA OS
+#include "SupportWindow.h"
+
+#include "../../UltraAdminShared/ui/AdminSignIn.h"
+
+#include "UltraCanvasAppLookChoice.h"
+#include "UltraCanvasNotificationActivation.h"
+#include "UltraCanvasUtils.h"
+#include "UltraLocalisation/UltraLocalisation.h"
+
+#ifndef ULTRAADMINSUPPORT_VERSION
+#error "ULTRAADMINSUPPORT_VERSION is set by Apps/UltraAdminSupport/CMakeLists.txt from Docs/UltraAdminSupport/CHANGELOG.md"
+#endif
+
+using namespace UltraCanvas;
+using UltraFeedback::AdminClient;
+using UltraFeedback::AdminSettings;
+using UltraFeedback::Product;
+
+namespace UltraAdminSupport {
+
+namespace {
+constexpr unsigned kTickMs = 60000;       // what waits follows the portal once a minute
+constexpr float kSidebarWidth = 190.0f;
+constexpr float kListWidth = 350.0f;
+constexpr float kAboutWidth = 300.0f;
+// The identity the desktop knows this application's notifications by.
+const char* const kAppId = "org.ultraos.ultraadminsupport";
+} // namespace
+
+SupportWindow::SupportWindow(UltraCanvasApplication& app, AdminSettings settings)
+    : app_(app), settings_(std::move(settings)),
+      notices_(app, {kAppId, "UltraAdminSupport", "UltraAdminSupport", "x-ultraos.support"},
+               [this](const std::string&) {
+                   if (!window_) return;
+                   if (window_->IsMinimized()) window_->Restore();
+                   window_->RaiseAndFocus();
+                   ShowView(View::Waiting);
+               }),
+      async_(app) {}
+
+SupportWindow::~SupportWindow() {
+    if (timer_) app_.StopTimer(timer_);
+    if (themeHandler_ >= 0) UltraCanvasTheme::RemoveChangeHandler(themeHandler_);
+}
+
+// ===========================================================================
+// Building
+// ===========================================================================
+bool SupportWindow::Create() {
+    products_ = UltraFeedback::BuiltInProducts();
+
+    WindowConfig config;
+    config.title = "UltraAdminSupport " ULTRAADMINSUPPORT_VERSION;
+    config.width = 1380;
+    config.height = 860;
+    config.minWidth = 1060;
+    config.minHeight = 600;
+    window_ = CreateWindow(config);
+    if (!window_) return false;
+    UltraCanvasWindow* window = window_.get();
+    window->layout.SetFlexColumn().SetFlexGap(Ui::kGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    window->SetPadding(Ui::kPagePadding);
+
+    window->AddChild(BuildTopBar());
+    notice_ = Ui::MakeWrapped("suNotice", "", Ui::SizeBody());
+    notice_->SetVisible(false);
+    window->AddChild(notice_);
+
+    auto body = CreateContainer("suBody", 0, 0, 0, 0);
+    body->layout.SetFlexRow().SetFlexGap(Ui::kGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    body->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    side_ = BuildSidebar();
+    body->AddChild(side_);
+
+    auto middle = CreateContainer("suListSide", 0, 0, kListWidth, 0);
+    middle->layout.SetFlexColumn().SetFlexGap(Ui::kInnerGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    middle->layoutItem.SetFlexShrink(0);
+    listHead_ = Ui::MakeColumn("suListHead", 6);
+    listHead_->SetVisible(false);
+    middle->AddChild(listHead_);
+    listInfo_ = Ui::MakeWrapped("suListInfo", "", Ui::SizeSmall(), LabelVariant::Muted);
+    middle->AddChild(listInfo_);
+    list_ = Ui::MakeScrollColumn("suList");
+    middle->AddChild(list_);
+    body->AddChild(middle);
+
+    detailPane_ = Ui::MakeScrollColumn("suDetail", Ui::kGap);
+    body->AddChild(detailPane_);
+    aboutPane_ = Ui::MakeScrollColumn("suAbout", Ui::kGap);
+    aboutPane_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetFlexBasis(CSSLayout::Dimension::Px(kAboutWidth));
+    aboutPane_->SetVisible(false);
+    body->AddChild(aboutPane_);
+    window->AddChild(body);
+
+    window->onWindowClosing = [this]() {
+        app_.RequestExit();
+        return true;
+    };
+    timer_ = app_.StartTimer(kTickMs, true, [this](TimerId) { RefreshWaiting(); });
+    themeHandler_ = UltraCanvasTheme::AddChangeHandler([this](const UltraCanvasTheme&) { app_.PostToUIThread([this]() { Refresh(); }); });
+
+    UpdateAccount();
+    UpdateNav();
+    if (SignedIn()) Connect();
+    else app_.PostToUIThread([this]() { OpenSignIn(); });
+    return true;
+}
+
+void SupportWindow::Show() {
+    if (window_) window_->Show();
+}
+
+Container SupportWindow::BuildTopBar() {
+    auto bar = Ui::MakeRow("suTop", Ui::kControlHeight + 6);
+    auto title = Ui::MakeLine("suTitle", "UltraAdminSupport", Ui::SizeHeading(), LabelVariant::Heading, FontWeight::Bold);
+    title->size.width = CSSLayout::Dimension::Auto();
+    CSSLayout::BoxConstraints limits = title->boxConstraints.value_or(CSSLayout::BoxConstraints{});
+    limits.minWidth = CSSLayout::Dimension::Px(kSidebarWidth);
+    title->boxConstraints = limits;
+    title->layoutItem.SetFlexShrink(0);
+    bar->AddChild(title);
+
+    search_ = CreateTextInput("suSearch", 0, 0, 0, Ui::kControlHeight);
+    search_->SetPlaceholder(Tr("An order, an email address, a receipt's or a conversation's number - exactly as it is"));
+    search_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    search_->onEnterPressed = [this](const std::string& text) {
+        Search(Trimmed(text));
+        return true;
+    };
+    bar->AddChild(search_);
+
+    auto refresh = Ui::MakePill("suRefresh", Tr("Refresh"), 90);
+    refresh->onClick = [this]() { Refresh(); };
+    bar->AddChild(refresh);
+
+    // No settings window here: the program's own look - System, Light or
+    // Dark, whatever the desktop shows - is behind this button.
+    auto look = Ui::MakePill("suTheme", AppLookCaption(), 80);
+    look->SetTooltip(AppLookNote());
+    look->onClick = [this]() { ShowAppLookDialog(window_.get()); };
+    bar->AddChild(look);
+
+    account_ = Ui::MakePill("suAccount", Tr("Sign in"), 110);
+    account_->onClick = [this]() {
+        if (SignedIn()) SignOut();
+        else OpenSignIn();
+    };
+    bar->AddChild(account_);
+    return bar;
+}
+
+Container SupportWindow::BuildSidebar() {
+    auto side = CreateContainer("suSide", 0, 0, kSidebarWidth, 0);
+    side->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    side->layoutItem.SetFlexShrink(0);
+    return side;
+}
+
+void SupportWindow::AddNav(const Container& side, View view, const std::string& text) {
+    auto button = CreateButton("suNav" + std::to_string(static_cast<int>(view)), 0, 0, 0, Ui::kControlHeight + 4, text);
+    button->layoutItem.SetFlexShrink(0);
+    button->SetFollowTheme(true);
+    button->SetThemeVariant(view == view_ ? ButtonVariant::Selected : ButtonVariant::Ghost);
+    button->onClick = [this, view]() { app_.PostToUIThread([this, view]() { ShowView(view); }); };
+    navs_.emplace_back(view, button);
+    side->AddChild(button);
+}
+
+// ===========================================================================
+// Showing
+// ===========================================================================
+void SupportWindow::SetNotice(const std::string& text) {
+    notice_->SetText(text);
+    notice_->SetVisible(!text.empty());
+}
+
+void SupportWindow::UpdateAccount() {
+    if (!SignedIn()) {
+        account_->SetText(Tr("Sign in"));
+        account_->SetTooltip(Tr("Sign in with your operator account"));
+        return;
+    }
+    account_->SetText(me_.name.empty() ? Tr("Sign out") : TrF("{0} · sign out", me_.name));
+    account_->SetTooltip(me_.roles.empty() ? Tr("Signed in")
+                                           : TrF("Signed in as {0}, {1}. Click to sign out: the session ends everywhere.", me_.name, RolesText(me_.roles)));
+}
+
+// The parts the roles open, with what waits in them.
+void SupportWindow::UpdateNav() {
+    side_->ClearChildren();
+    navs_.clear();
+    if (!SignedIn() || me_.id.empty()) return;
+    std::map<std::string, int> counts;   // of what this operator decides
+    int all = 0;
+    for (const WaitingGroup& group : waiting_.groups) {
+        if (!group.yours) continue;
+        counts[group.kind] = group.count;
+        all += group.count;
+    }
+    auto counted = [&counts](const std::string& text, const char* kind) {
+        const auto at = counts.find(kind);
+        return at == counts.end() || at->second == 0 ? text : TrF("{0} ({1})", text, at->second);
+    };
+    AddNav(side_, View::Waiting, all > 0 ? TrF("{0} ({1})", Tr("Waiting"), all) : Tr("Waiting"));
+    if (me_.Opens("feedback")) {
+        AddNav(side_, View::Mine, Tr("Assigned to me"));
+        side_->AddChild(Ui::MakeWrapped("suTalkHead", Tr("Conversations"), Ui::SizeSmall(), LabelVariant::Muted, FontWeight::Bold));
+        AddNav(side_, View::Help, counted(UltraFeedback::KindPlural(UltraFeedback::kHelp), "help"));
+        AddNav(side_, View::Errors, UltraFeedback::KindPlural("error"));
+        AddNav(side_, View::Wishes, Tr("Wishes and proposals"));
+        AddNav(side_, View::Inquiries, UltraFeedback::KindPlural("inquiry"));
+    }
+    side_->AddChild(Ui::MakeWrapped("suAreaHead", Tr("Look up and decide"), Ui::SizeSmall(), LabelVariant::Muted, FontWeight::Bold));
+    if (me_.Opens("reports")) AddNav(side_, View::Reports, counted(Tr("Reports"), "reports"));
+    if (me_.Opens("people")) AddNav(side_, View::People, counted(Tr("People"), "factors"));
+    if (me_.Opens("orders")) AddNav(side_, View::Orders, counted(Tr("Orders"), "refunds"));
+    side_->AddStretchSpacer(1);
+    auto portal = CreateButton("suPortal", 0, 0, 0, Ui::kControlHeight + 4, Tr("Operator pages..."));
+    portal->layoutItem.SetFlexShrink(0);
+    portal->SetFollowTheme(true);
+    portal->SetThemeVariant(ButtonVariant::Ghost);
+    portal->SetTooltip(Tr("What is decided on the store's own pages - apps, ads, affiliates, payouts - opens in the browser"));
+    portal->onClick = [this]() { OpenURL(waiting_.url.empty() ? settings_.signInUrl : waiting_.url); };
+    side_->AddChild(portal);
+}
+
+// ===========================================================================
+// The session
+// ===========================================================================
+void SupportWindow::Failed(const Error& error) {
+    SetNotice(error.message);
+    if (error.status == 401 && SignedIn()) {
+        // The session is over (an operator's lasts some hours), or a role
+        // was taken away: sign in again.
+        settings_.token.clear();
+        UpdateAccount();
+        app_.PostToUIThread([this]() { OpenSignIn(); });
+    }
+}
+
+void SupportWindow::OpenSignIn() {
+    SignInFor here;
+    here.application = "UltraAdminSupport";
+    here.intro = Tr("Sign in with your operator account at the store. The roles it has there decide which parts open here and what you may do in them.");
+    SignIn(window_.get(), async_, here, settings_, [this](const AdminSettings& signedIn) {
+        settings_ = signedIn;
+        settings_.url = Portal::FeedbackUrl(settings_.signInUrl);
+        settings_.Save(AdminSettings::DefaultPath("UltraAdminSupport"));
+        Forget();
+        SetNotice("");
+        Connect();
+    });
+}
+
+void SupportWindow::Forget() {
+    me_ = Operator{};
+    waiting_ = Waiting{};
+    told_.clear();
+    toldKnown_ = false;
+    factors_.clear();
+    found_.clear();
+    kept_.clear();
+    trail_.clear();
+    ++listTurn_;
+    ++openTurn_;
+    listHead_->ClearChildren();
+    listHead_->SetVisible(false);
+    filter_.reset();
+    ClearList("");
+    ShowNothing("");
+    open_ = Opened{};
+    view_ = View::Waiting;
+    search_->SetText("");
+    UpdateAccount();
+    UpdateNav();
+}
+
+// The session is ended at the portal, so the token is good on no machine
+// afterwards, and forgotten here at once whatever the portal answers: a
+// portal that cannot be reached does not keep the window signed in.
+void SupportWindow::SignOut() {
+    async_.Run([signInUrl = settings_.signInUrl, token = settings_.token]() { return AdminClient::SignOut(signInUrl, token); },
+               [this](const Result<bool>& ended) {
+                   if (SignedIn()) return;   // signed in again in the meantime: that notice is not this one's to replace
+                   if (!ended)
+                       SetNotice(TrF("Signed out on this machine. The session could not be ended at the sign-in service ({0}); "
+                                     "it ends there with its hours.", ended.error.message));
+                   else if (ended.Value())
+                       SetNotice(Tr("Signed out. The session is ended at the sign-in service too."));
+               });
+    settings_.token.clear();
+    settings_.Save(AdminSettings::DefaultPath("UltraAdminSupport"));
+    Forget();
+    SetNotice(Tr("Signed out on this machine."));
+}
+
+void SupportWindow::Connect() {
+    async_.Run([store = Store()]() { return store.Me(); },
+               [this](const Result<Operator>& me) {
+                   if (!me) {
+                       Failed(me.error);
+                       return;
+                   }
+                   me_ = me.Value();
+                   if (!me_.twoFactor && !me_.twoFactorDue.empty())
+                       SetNotice(TrF("Every operator needs two-factor sign-in. Set it up on your account's page in the browser until {0}: after that day your roles are closed.",
+                                     DayText(me_.twoFactorDue)));
+                   UpdateAccount();
+                   UpdateNav();
+                   if (me_.Opens("feedback")) LoadReplies();
+                   ShowView(view_);
+                   RefreshWaiting();
+               });
+    async_.Run([talk = Talk()]() { return talk.Products(); },
+               [this](const Result<std::vector<Product>>& products) {
+                   if (products && !products.Value().empty()) products_ = products.Value();
+               });
+}
+
+void SupportWindow::Refresh() {
+    if (!SignedIn()) return;
+    SetNotice("");
+    RefreshWaiting();
+    if (view_ != View::Waiting) Reload();
+    if (open_.kind != Opened::Kind::Nothing) Open(open_, true);
+}
+
+void SupportWindow::RefreshWaiting() {
+    if (!SignedIn()) return;
+    async_.Run([store = Store()]() { return store.GetWaiting(); },
+               [this, token = settings_.token](const Result<Waiting>& waiting) {
+                   if (token != settings_.token) return;   // somebody else's list by now
+                   if (!waiting) {
+                       // Asked for by the clock: a machine that was asleep says nothing about it.
+                       if (waiting.error.status == 401) Failed(waiting.error);
+                       return;
+                   }
+                   waiting_ = waiting.Value();
+                   UpdateNav();
+                   if (view_ == View::Waiting) ShowWaiting();
+                   NotifyNew(waiting_);
+               });
+}
+
+// What waits is compared with what was told before; only what this operator
+// decides is told.
+void SupportWindow::NotifyNew(const Waiting& waiting) {
+    std::set<std::string> now;
+    std::vector<std::string> titles;
+    for (const WaitingGroup& group : waiting.groups) {
+        if (!group.yours) continue;
+        for (const WaitingEntry& entry : group.entries) {
+            now.insert(entry.id);
+            if (toldKnown_ && !told_.count(entry.id)) titles.push_back(TrF("{0}: {1}", WaitingKindText(group), entry.title));
+        }
+    }
+    told_ = std::move(now);
+    if (toldKnown_ && !titles.empty() && !window_->IsWindowFocused()) {
+        std::string body;
+        for (size_t i = 0; i < titles.size() && i < 3; ++i) body += (i ? "\n" : "") + titles[i];
+        const long long count = static_cast<long long>(titles.size());
+        notices_.Post("waiting", TrN("{n} new entry waits for you", "{n} new entries wait for you", count), body, EncodeNotificationQuery({{"view", "waiting"}}));
+    }
+    toldKnown_ = true;
+}
+
+void SupportWindow::Search(const std::string& text) {
+    if (!SignedIn()) {
+        OpenSignIn();
+        return;
+    }
+    if (text.empty()) return;
+    found_ = text;
+    ShowView(View::Found);
+}
+
+} // namespace UltraAdminSupport

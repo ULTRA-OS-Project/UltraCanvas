@@ -33,6 +33,10 @@ namespace UltraFeedback {
 std::string KindLabel(const std::string& kind);        // "Error report"
 std::string KindPlural(const std::string& kind);       // "Error reports"
 std::string StatusLabel(const std::string& status);    // "In progress"
+// The same of an item: a question to the team waits for somebody, and who
+// that is reads differently on the two sides.
+std::string StatusLabel(const Item& item, bool forTheTeam = false);
+std::string HelpStatusLabel(const std::string& status, bool forTheTeam);
 UltraCanvas::BadgeVariant StatusVariant(const std::string& status);
 std::string FieldLabel(const std::string& name);       // "Steps to reproduce"
 // A field answered from a short list: what is sent (`value`, the same in

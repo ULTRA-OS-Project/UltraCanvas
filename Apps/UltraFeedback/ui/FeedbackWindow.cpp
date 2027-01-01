@@ -4,14 +4,8 @@
 
 #include "FeedbackFiles.h"
 
-#include "DataFormats/UltraCanvasJSON.h"
 #include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasNotificationActivation.h"
-#include "UltraCanvasUtils.h"
-#ifdef ULTRAFEEDBACK_HAVE_ULTRAMESSAGE
-#include "UltraMessage/UltraMessage.h"
-#include "UltraMessage/UltraMessageEndpoint.h"
-#endif
 
 #include <cstdlib>
 #include <ctime>
@@ -75,12 +69,12 @@ std::string ValueOf(const std::shared_ptr<UltraCanvasDropdown>& filter) {
 } // namespace
 
 FeedbackWindow::FeedbackWindow(UltraCanvasApplication& app, std::string serviceUrl)
-    : app_(app), client_(std::move(serviceUrl)), async_(app) {}
+    : app_(app), client_(std::move(serviceUrl)),
+      notices_(app, {kAppId, "UltraFeedback", "UltraFeedback", "x-ultraos.feedback"},
+               [this](const std::string& item) { PresentItem(std::atoll(item.c_str())); }),
+      async_(app) {}
 
 FeedbackWindow::~FeedbackWindow() {
-#ifdef ULTRAFEEDBACK_HAVE_ULTRAMESSAGE
-    if (endpoint_ != 0) UltraMsg_Disconnect(static_cast<UltraMsgHandle>(endpoint_));
-#endif
     if (timer_) app_.StopTimer(timer_);
     if (themeHandler_ >= 0) UltraCanvasTheme::RemoveChangeHandler(themeHandler_);
 }
@@ -738,64 +732,10 @@ void FeedbackWindow::NotifyAnswers(const std::vector<Item>& mine) {
     toldKnown_ = true;
 }
 
-bool FeedbackWindow::PostDesktopNotification(const Item& item) {
-#ifdef ULTRAFEEDBACK_HAVE_ULTRAMESSAGE
-    if (busFailed_) return false;
-    if (endpoint_ == 0 || !UltraMsg_IsConnected(static_cast<UltraMsgHandle>(endpoint_))) {
-        endpoint_ = 0;
-        UltraMsgConnectOptions options;
-        options.appId = kAppId;
-        options.displayName = "UltraFeedback";
-        options.deliverOnUIThread = false;   // its one subscription runs on the bus thread
-        UltraMsgResult error;
-        const UltraMsgHandle handle = UltraMsg_Connect(options, &error);
-        if (handle == UltraMsgInvalidHandle) {
-            busFailed_ = true;   // no bus in this session: the count beside "My items" has to do
-            return false;
-        }
-        endpoint_ = static_cast<uint64_t>(handle);
-        UltraMsgSubscribeOptions subscribe;
-        subscribe.onWorkerThread = true;
-        UltraMsg_Subscribe(handle, UltraMsgTopics::SystemNotificationAction,
-                           [this](const UltraMsgMessage& m) {
-                               const JSONValue* id = m.body.Find("notificationId");
-                               if (!id || !id->IsString()) return;
-                               int64_t itemId = 0;
-                               {
-                                   std::lock_guard<std::mutex> lock(postedMutex_);
-                                   const auto it = posted_.find(id->GetString());
-                                   if (it == posted_.end()) return;
-                                   itemId = it->second;
-                               }
-                               app_.PostToUIThread([this, itemId]() { PresentItem(itemId); });
-                           },
-                           subscribe);
-    }
-    UltraMessage::SystemNotification n;
-    n.appId = kAppId;
-    n.appName = "UltraFeedback";
-    n.category = "x-ultraos.feedback";
-    n.summary = Tr("The ULTRA OS team answered your feedback");
-    n.body = TrF("{0} - now \"{1}\"", item.title, StatusLabel(item.status));
-    n.icon = NormalizePath(GetResourcesDir() + "media/appicon/UltraFeedback.png");
-    n.actions = {{"default", Tr("Open")}};
-    n.launch = EncodeNotificationQuery({{"item", std::to_string(item.id)}});
-    JSONValue body = UltraMessage::MakeSystemNotification(n);
-    body.Set("desktopEntry", "UltraFeedback");
-    std::string messageId;
-    const UltraMsgResult r = UltraMsg_Post(static_cast<UltraMsgHandle>(endpoint_), UltraMsgTopics::SystemNotification, body, {}, &messageId);
-    if (!r) {
-        UltraMsg_Disconnect(static_cast<UltraMsgHandle>(endpoint_));
-        endpoint_ = 0;
-        return false;
-    }
-    std::lock_guard<std::mutex> lock(postedMutex_);
-    posted_[messageId] = item.id;
-    return true;
-#else
-    (void)item;
-    return false;
-#endif
+void FeedbackWindow::PostDesktopNotification(const Item& item) {
+    const std::string id = std::to_string(item.id);
+    notices_.Post(id, Tr("The ULTRA OS team answered your feedback"), TrF("{0} - now \"{1}\"", item.title, StatusLabel(item)),
+                  EncodeNotificationQuery({{"item", id}}));
 }
 
 void FeedbackWindow::PresentItem(int64_t id) {

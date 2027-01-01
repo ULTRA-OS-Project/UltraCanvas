@@ -305,11 +305,6 @@ def refund_withdraw(request, pk: int):
 
 # ------------------------------------------------------------- the reports
 
-def _report_row(row: Report) -> dict:
-    return {"id": row.pk, "about": row.target_kind, "about_name": row.get_target_kind_display(), "target": row.target, "kind": row.kind, "text": row.text[:200],
-            "state": row.state, "state_name": row.get_state_display(), "at": iso(row.created)}
-
-
 def _app(row: App, user) -> dict:
     return {"id": row.app_id, "name": row.name, "publisher": row.publisher.name, "suspended": row.suspended, "suspend_reason": row.suspend_reason,
             "url": settings.BASE_URL + row.get_absolute_url(), "may": ["reinstate" if row.suspended else "suspend"] if user.may("apps.suspend") else []}
@@ -325,7 +320,7 @@ def _report(row: Report, user) -> dict:
     app = App.objects.select_related("publisher").filter(app_id=row.target).first()
     review = reviews.named(row.target) if row.target_kind == "review" else None
     publisher = Publisher.objects.filter(slug=row.target).first() if row.target_kind == "merchant" else None
-    return {**_report_row(row), "text": row.text, "reporter": row.reporter, "findings": row.findings, "outcome": row.outcome,
+    return {**support.report_row(row), "text": row.text, "reporter": row.reporter, "findings": row.findings, "outcome": row.outcome,
             "handled_by": row.handled_by.display_name if row.handled_by else "", "handled_at": iso(row.handled_at),
             "app": _app(app, user) if app is not None else None, "review": _review(review, user) if review is not None else None,
             "publisher": {"slug": publisher.slug, "name": publisher.name, "state": publisher.state} if publisher is not None else None,
@@ -344,7 +339,7 @@ def reports(request):
     state, (offset, limit) = request.GET.get("state", ""), page(request)
     found = Report.objects.filter(state=state) if state in dict(Report.STATES) else Report.objects.all()
     found = found.order_by("created", "pk") if state == Report.OPEN else found.order_by("-created", "-pk")   # what waits: the longest first
-    return {"reports": [_report_row(row) for row in found[offset:offset + limit]], "total": found.count()}
+    return {"reports": [support.report_row(row) for row in found[offset:offset + limit]], "total": found.count()}
 
 
 def report(request, pk: int):

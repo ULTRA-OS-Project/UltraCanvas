@@ -47,6 +47,8 @@ int main(int argc, char* argv[]) {
     // application's catalogue: read as a set of this one's, so they are
     // translated here too.
     UltraCanvas::UltraLocalisation::AddSet("UltraFeedback");
+    // And those it shares with UltraAdminSupport.
+    UltraCanvas::UltraLocalisation::AddSet("UltraAdminShared");
     UltraCanvas::UltraCanvasApplication app;
     if (!app.Initialize("UltraFeedbackAdmin")) {
         std::cerr << "Failed to initialize UltraCanvas application\n";

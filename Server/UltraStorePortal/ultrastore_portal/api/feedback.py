@@ -9,7 +9,8 @@ Anyone (the public board is read without signing in):
   GET  /v1/items[?kind=&product=&status=&q=&sort=top|new|active&offset=&limit=]   the public items -> {items, total}
   GET  /v1/items/similar?title=[&kind=] the public items a new title resembles: shown before a person writes the same again
   GET  /v1/items/{id}                   a public item with its thread and the names of its attachments
-  GET  /v1/help/answers?q=[&language=]  the standard replies that fit a question for the team: shown before it is sent -> {answers: [{id, text}]}
+  POST /v1/help/answers {q, language?}  the standard replies that fit a question for the team: shown before it is sent -> {answers: [{id, text}]};
+                                        a POST, so that what somebody has not sent yet stands in no web server's log
   GET  /v1/roadmap                      the public items planned, in progress and shipped -> {planned, in_progress, shipped}
   GET  /healthz
 A signed-in person (Authorization: Bearer <access token of the account's sign-in>, identity/provider.py):
@@ -377,7 +378,8 @@ def similar(request):
 
 
 def help_answers(request):
-    return {"answers": conversations.fitting(request.GET.get("q", "")[:400], language_tag(request.GET.get("language", "")))}
+    body = body_of(request)
+    return {"answers": conversations.fitting(text(body, "q", TEXT_CHARS)[:400], language_tag(text(body, "language", 16)))}
 
 
 def roadmap(request):

@@ -190,27 +190,30 @@ class ApplicationTests(HelpCase):
 
 
 class AnswersTests(HelpCase):
+    def fitting(self, q: str, language: str = "") -> list[dict]:
+        return self.post("/v1/help/answers", {"q": q, "language": language}).json()["answers"]
+
     def test_answers_that_fit_are_shown_first(self):
-        found = self.get("/v1/help/answers", q="I have forgotten my password").json()["answers"]
+        found = self.fitting(q="I have forgotten my password")
         self.assertEqual(found[0]["id"], "help-password")
-        found = self.get("/v1/help/answers", q="Ich habe mein Passwort vergessen", language="de-AT").json()["answers"]
+        found = self.fitting(q="Ich habe mein Passwort vergessen", language="de-AT")
         self.assertEqual(found[0]["id"], "help-password")
         self.assertIn("neues Passwort", found[0]["text"])
         for language, question, fits in (("ja", "パスワードを忘れました", "help-password"), ("zh-Hans", "我的云存储满了", "help-storage"), ("th", "ลืมรหัสผ่าน", "help-password"),
                                          ("fr", "Comment mettre fin à mon abonnement ?", "help-subscription"), ("ru", "Потерял телефон с кодами", "help-two-factor")):
-            self.assertEqual(self.get("/v1/help/answers", q=question, language=language).json()["answers"][0]["id"], fits, language)
-        self.assertEqual(self.get("/v1/help/answers", q="xyzzy").json()["answers"], [])
-        self.assertEqual(self.get("/v1/help/answers", q="").json()["answers"], [])
+            self.assertEqual(self.fitting(q=question, language=language)[0]["id"], fits, language)
+        self.assertEqual(self.fitting(q="xyzzy"), [])
+        self.assertEqual(self.fitting(q=""), [])
         # Only what the team marked: never the other standard replies.
         for question in ("thanks for your feedback entry", "we are looking into it and will answer you here"):
-            self.assertTrue({a["id"] for a in self.get("/v1/help/answers", q=question).json()["answers"]} <= {r["id"] for r in SEED_HELP_REPLIES if r.get("shown")})
+            self.assertTrue({a["id"] for a in self.fitting(q=question)} <= {r["id"] for r in SEED_HELP_REPLIES if r.get("shown")})
 
     def test_the_team_marks_one(self):
         given = {"title": "Opening hours", "body": "We answer from Monday to Friday.", "kinds": ["support"], "status": "solved"}
         self.assertFalse(self.put("/v1/admin/replies/hours", given, self.sam).json()["shown"])
-        self.assertEqual(self.get("/v1/help/answers", q="On which monday do you answer?").json()["answers"], [])
+        self.assertEqual(self.fitting(q="On which monday do you answer?"), [])
         self.assertTrue(self.put("/v1/admin/replies/hours", {**given, "shown": True}, self.sam).json()["shown"])
-        self.assertEqual(self.get("/v1/help/answers", q="On which monday do you answer?").json()["answers"][0]["id"], "hours")
+        self.assertEqual(self.fitting(q="On which monday do you answer?")[0]["id"], "hours")
         self.assertTrue(self.put("/v1/admin/replies/hours", given, self.sam).json()["shown"], "left out, it stays as it was")
         self.refused(self.put("/v1/admin/replies/hours", {**given, "shown": True, "body": "Dear {name}, no."}, self.sam), 400, "bad_text")
 
