@@ -2675,7 +2675,7 @@ jobs:
           "[mysqld]", "datadir=$folder/data", "log-error=$folder/error.log", 'port=3306', 'bind-address=127.0.0.1', 'mysqlx=OFF' | Set-Content "$folder/my.ini"
           & "$bin\mysqld.exe" "--defaults-file=$folder/my.ini" --initialize-insecure
           & "$bin\mysqld.exe" --install-manual UltraDbTestMySQL "--defaults-file=$folder/my.ini"
-          Start-Service -Name UltraDbTestMySQL
+          try { Start-Service -Name UltraDbTestMySQL } catch { Get-Content "$folder/error.log" -Tail 30; throw }
           & "$bin\mysql.exe" --no-defaults -h 127.0.0.1 -u root -e 'CREATE DATABASE ultradb_ci; SELECT VERSION()'
 
       - name: Run the database tests against PostgreSQL, MySQL and MongoDB (Windows x86_64)
