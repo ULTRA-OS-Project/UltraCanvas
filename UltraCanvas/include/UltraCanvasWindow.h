@@ -715,9 +715,10 @@ namespace UltraCanvas {
         // backend whose surface has an alpha channel (Wayland) needs none.
         virtual void SetNativeWindowShape(const std::vector<Rect2Di>& physicalRects) { (void)physicalRects; }
         // Whether the window is shown with its pixels' own transparency: a
-        // Wayland surface and a macOS popup always, an X11 dock's window
-        // while a compositing manager runs. A popup's window without it is
-        // cut to an outline (SetNativeWindowShape) instead.
+        // Wayland surface and a macOS popup always, a dock's window on Windows
+        // (a layered one), and on X11 while a compositing manager runs. A
+        // popup's window without it is cut to an outline
+        // (SetNativeWindowShape) instead.
         virtual bool ShowsTransparency() const {
 #if defined(ULTRACANVAS_DISPLAY_WAYLAND) || defined(__APPLE__)
             return true;
@@ -728,8 +729,9 @@ namespace UltraCanvas {
         // The part of the window that takes the pointer (physical pixels,
         // relative to its top-left corner); elsewhere the pointer goes to
         // what is beneath. Empty: all of it. X11's input shape, Wayland's
-        // input region; on Windows and macOS the transparent part of a
-        // popup's window lets the pointer through by itself.
+        // input region, a dock's layered window on Windows; on macOS the
+        // transparent part of a popup's window lets the pointer through by
+        // itself.
         virtual void SetNativeInputRegion(const std::vector<Rect2Di>& physicalRects) { (void)physicalRects; }
         // Whether it does: a transparent part of the window can have the
         // pointer, as SetNativeInputRegion says.

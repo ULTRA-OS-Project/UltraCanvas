@@ -1,5 +1,7 @@
 // OS/MSWindows/UltraCanvasWindowsWindow.cpp
 // Complete Windows window implementation with Cairo rendering
+// Version: 1.19.0 - a standing popup is shown with its pixels' own transparency (ShowLayeredSurface) instead
+//                   of being cut to an outline
 // Version: 1.18.0 - SetBadgeCount: the number up to 99, above it a plus; the digits as large as the
 //                   badge allows, two of them on a rounded square
 // Version: 1.17.0 - RequestAttention: the taskbar button flashes and stays lit until the window is
@@ -352,6 +354,11 @@ namespace {
             style &= ~WS_THICKFRAME;
         }
 
+        // A dock has soft edges over whatever is behind it: its surface goes
+        // to Windows with its alpha channel (ShowLayeredSurface).
+        layered = config_.type == WindowType::Popup && config_.standing;
+        if (layered) exStyle |= WS_EX_LAYERED;
+
         // Calculate window rect to get correct client area size (physical px)
         RECT rect = {0, 0, LogicalToPhysical(config_.width), LogicalToPhysical(config_.height)};
         AdjustWindowRectForDpi(&rect, style, exStyle);
@@ -428,7 +435,7 @@ namespace {
         // window DC outside of BeginPaint/EndPaint is not reliably displayed.
         // The image surface data is blitted to the window DC in WM_PAINT.
         // Allocate at PHYSICAL px so fonts/vectors rasterize at full DPI detail.
-        nativeSurface = cairo_image_surface_create(CAIRO_FORMAT_RGB24, pixW, pixH);
+        nativeSurface = cairo_image_surface_create(layered ? CAIRO_FORMAT_ARGB32 : CAIRO_FORMAT_RGB24, pixW, pixH);
         if (!nativeSurface) {
             debugOutput << "UltraCanvas Windows: cairo_image_surface_create failed" << std::endl;
             return false;
@@ -447,7 +454,8 @@ namespace {
         // A new image surface is all zeros - black - and WM_PAINT blits it as
         // it is. Start it in the window's background colour, so whatever is
         // shown before a frame has been drawn into it is never a black window.
-        if (cairo_surface_status(static_cast<cairo_surface_t *>(nativeSurface)) == CAIRO_STATUS_SUCCESS) {
+        // (A layered window's zeros are transparent.)
+        if (!layered && cairo_surface_status(static_cast<cairo_surface_t *>(nativeSurface)) == CAIRO_STATUS_SUCCESS) {
             cairo_t* fill = cairo_create(static_cast<cairo_surface_t *>(nativeSurface));
             const Color& bg = config_.backgroundColor;
             cairo_set_source_rgb(fill, bg.r / 255.0, bg.g / 255.0, bg.b / 255.0);
@@ -616,11 +624,21 @@ namespace {
             case WM_PAINT: {
                 PAINTSTRUCT ps;
                 HDC paintDC = BeginPaint(h, &ps);
-                // Blit the Cairo image surface to the window
-                BlitSurfaceToHDC(paintDC);
+                // Blit the Cairo image surface to the window; Windows has a
+                // layered one's picture already.
+                if (!layered) BlitSurfaceToHDC(paintDC);
                 EndPaint(h, &ps);
                 return 0;
             }
+
+            case WM_NCHITTEST:
+                // Seen, and not for the pointer: the name over a dock's icon
+                if (layered) {
+                    POINT at = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+                    ScreenToClient(h, &at);
+                    return layeredPixels.TakesPointerAt(at.x, at.y) ? HTCLIENT : HTTRANSPARENT;
+                }
+                break;
 
             case WM_SIZE: {
                 // LOWORD/HIWORD are PHYSICAL client px (Per-Monitor-V2 aware).
@@ -878,6 +896,36 @@ namespace {
         }
         // The window owns the region from here on
         if (!SetWindowRgn(hwnd, region, TRUE)) DeleteObject(region);
+    }
+
+    void UltraCanvasWindowsWindow::SetNativeInputRegion(const std::vector<Rect2Di>& physicalRects) {
+        if (!layered) return;
+        std::vector<RECT> parts;
+        parts.reserve(physicalRects.size());
+        for (const auto& r : physicalRects) {
+            parts.push_back({r.x, r.y, r.x + r.width, r.y + r.height});
+        }
+        layeredPixels.SetPointerParts(std::move(parts));
+        // A part that takes the pointer unseen is in the picture's pixels.
+        if (_windowVisible) ShowLayeredSurface();
+    }
+
+    void UltraCanvasWindowsWindow::ShowLayeredSurface() {
+        auto* surface = static_cast<cairo_surface_t*>(nativeSurface);
+        if (!layered || !hwnd || !surface) return;
+        cairo_surface_flush(surface);
+        if (layeredPixels.Show(hwnd, cairo_image_surface_get_data(surface), cairo_image_surface_get_stride(surface),
+                               cairo_image_surface_get_width(surface), cairo_image_surface_get_height(surface))) {
+            return;
+        }
+        // Refused: an ordinary popup's window, cut to its outline, as it is
+        // without an alpha channel (ShowsTransparency).
+        debugOutput << "UltraCanvas Windows: UpdateLayeredWindow failed: " << GetLastError() << std::endl;
+        layered = false;
+        layeredPixels.Release();
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & ~static_cast<LONG_PTR>(WS_EX_LAYERED));
+        RequestWindowComposition();
+        ::InvalidateRect(hwnd, nullptr, FALSE);
     }
 
     void UltraCanvasWindowsWindow::RaiseAndFocus() {
@@ -1237,6 +1285,10 @@ namespace {
 
     void UltraCanvasWindowsWindow::InvalidateWindowNative() {
         if (!renderContext || !nativeSurface || !hwnd) return;
+        if (layered) {
+            ShowLayeredSurface();
+            return;
+        }
         // Trigger a synchronous WM_PAINT to blit the image surface to the window
         ::InvalidateRect(hwnd, NULL, FALSE);
         UpdateWindow(hwnd);
