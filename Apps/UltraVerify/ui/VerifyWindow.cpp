@@ -24,7 +24,7 @@ constexpr unsigned kTickMs = 1000;        // the time left of a code
 constexpr int kTicksPerLook = 5;          // how often the shared session is looked at again
 constexpr int kTicksPerRenewal = 10;      // an access token that ran out is asked for again
 constexpr int kTicksPerKeys = 60;         // while there are no keys yet
-constexpr float kNavigationWidth = 190.0f;
+constexpr float kNavigationWidth = 190.0f, kNavigationWidest = 270.0f;
 constexpr const char* kPageIds[] = {"proofs", "check", "organisation", "get"};
 } // namespace
 
@@ -126,19 +126,25 @@ std::shared_ptr<UltraCanvasContainer> VerifyWindow::BuildTopBar() {
 }
 
 std::shared_ptr<UltraCanvasSidebarNavigation> VerifyWindow::BuildNavigation() {
+    const std::pair<std::string, std::string> items[] = {{Tr("My proofs"), "list-check.svg"}, {Tr("Check"), "qr-scan.svg"},
+                                                         {Tr("Organisation"), "home.svg"}, {Tr("Get verified"), "user-plus.svg"}};
     auto navigation = CreateSidebarNavigation("uvNavigation");
     SidebarStyle style = navigation->GetStyle();
-    style.expandedWidth = kNavigationWidth;
+    // As wide as its words are in this language, within reason.
+    float widest = 0;
+    if (const auto measure = CreateRenderContext(Size2Di(4, 4), nullptr)) {
+        measure->SetFontStyle(UltraCanvasTheme::Current().Font(ThemeTextRole::Body));
+        for (const auto& item : items) widest = std::max(widest, static_cast<float>(measure->GetTextLineDimensions(item.first).width));
+    }
+    const float width = std::clamp(widest + 2 * (style.paddingH + style.itemPaddingH) + style.iconSize + style.iconGap + 12.0f, kNavigationWidth, kNavigationWidest);
+    style.expandedWidth = width;
     navigation->SetStyle(style);
     navigation->SetFollowTheme(true);
     navigation->SetIconsAsMask(true);
-    navigation->SetElementSize(CSSLayout::Dimension::Px(kNavigationWidth), CSSLayout::Dimension::Auto());
+    navigation->SetElementSize(CSSLayout::Dimension::Px(width), CSSLayout::Dimension::Auto());
     navigation->layoutItem.SetFlexShrink(0);
     const std::string icons = GetResourcesDir() + "media/icons/";
-    navigation->AddItem("proofs", Tr("My proofs"), NormalizePath(icons + "list-check.svg"));
-    navigation->AddItem("check", Tr("Check"), NormalizePath(icons + "qr-scan.svg"));
-    navigation->AddItem("organisation", Tr("Organisation"), NormalizePath(icons + "home.svg"));
-    navigation->AddItem("get", Tr("Get verified"), NormalizePath(icons + "user-plus.svg"));
+    for (int page = 0; page < 4; ++page) navigation->AddItem(kPageIds[page], items[page].first, NormalizePath(icons + items[page].second));
     navigation->onSelectionChanged = [this](const std::string& id) {
         for (int page = 0; page < 4; ++page) {
             if (id != kPageIds[page] || (static_cast<Page>(page) == page_ && !case_)) continue;
@@ -221,6 +227,7 @@ UltraCanvasContainer& VerifyWindow::NewPane(const std::string& title, const std:
     picture_.reset();
     pictureRoom_.reset();
     noNumber_.reset();
+    choosePicture_.reset();
     sendPicture_.reset();
     pane_->ClearChildren();
     pane_->ScrollToVertical(0);

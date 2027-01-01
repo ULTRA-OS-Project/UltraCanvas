@@ -340,7 +340,7 @@ void VerifyWindow::AddPicture(UltraCanvasContainer& pane, const Case& check) {
         Tr("Your passport, identity card or residence permit: the side with your picture, your name and your birthday. Cover the document's number on it before it is sent - we do not "
            "want it, and nothing else that is not your name, your birthday, the country and the day the document ends."),
         Ui::SizeBody()));
-    section->AddActionButton("uvDocumentChoose", Tr("Choose the picture…"), [this]() {
+    choosePicture_ = section->AddActionButton("uvDocumentChoose", Tr("Choose the picture…"), [this]() {
         ChooseFile(Tr("The picture of your document"), Tr("Pictures"), UltraCanvasFileLoader::GetSupportedLoadExtensions(MediaFormatCategory::Bitmap),
                    [this](std::vector<uint8_t> bytes, const std::string&) {
                        SetNotice("");
@@ -357,11 +357,13 @@ void VerifyWindow::AddPicture(UltraCanvasContainer& pane, const Case& check) {
                                       made.first->SetStamp((me_ && !me_->copyFor.empty() ? me_->copyFor : std::string("Copy for UltraVerify")) + ", " + Today());
                                       picture_->SetPicture(made.first);
                                       pictureRoom_->SetVisible(true);
+                                      choosePicture_->SetThemeVariant(ButtonVariant::Standard);   // sending it is next
                                       picture_->SetFocus(true);
                                   },
                                   pane_alive_);
                    });
-    }, 130.0f)->SetThemeVariant(ButtonVariant::Primary);
+    }, 130.0f);
+    choosePicture_->SetThemeVariant(ButtonVariant::Primary);
 
     pictureRoom_ = Ui::MakeColumn("uvDocumentRoom");
     pictureRoom_->AddChild(Ui::MakeWrapped("uvDocumentHow",

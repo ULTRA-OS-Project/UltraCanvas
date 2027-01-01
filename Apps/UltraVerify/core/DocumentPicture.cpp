@@ -86,7 +86,12 @@ void DocumentPicture::Draw(IRenderContext& ctx, const Rect2Dd& where, const Rect
         ctx.Translate(width_ / 2.0, height_ / 2.0);
         ctx.Rotate(-std::atan2(static_cast<double>(height_), static_cast<double>(width_)) / 2.0);
         ctx.SetFontStyle(font);
-        const Size2Di text = ctx.GetTextLineDimensions(stamp_);
+        Size2Di text = ctx.GetTextLineDimensions(stamp_);
+        if (const double room = width_ * 0.75; text.width > room) {      // whole on the picture, whatever the font
+            font.fontSize = static_cast<float>(size * room / text.width);
+            ctx.SetFontStyle(font);
+            text = ctx.GetTextLineDimensions(stamp_);
+        }
         for (int row = -1; row <= 1; ++row) {
             const Point2Dd at(-text.width / 2.0, row * height_ / 3.0 - text.height / 2.0);
             ctx.ClearPath();

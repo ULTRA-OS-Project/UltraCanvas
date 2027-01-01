@@ -207,7 +207,7 @@ private:
     std::shared_ptr<CoverPicture> picture_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> pictureRoom_;
     std::shared_ptr<UltraCanvas::UltraCanvasCheckbox> noNumber_;
-    std::shared_ptr<UltraCanvas::UltraCanvasButton> sendPicture_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> choosePicture_, sendPicture_;
 
     // Last: its destructor waits for the calls still under way, and their
     // answers must find nothing of the window left to touch.
