@@ -2942,20 +2942,27 @@ jobs:
           ULTRADB_TEST_TUNNEL_REQUIRED: 1
         run: ctest --output-on-failure 2>&1 | tee ctest.log
 
-      # DuckDB 1.5 ran in the full pass above. The driver takes 1.4 as well,
-      # which differs in what it reports, so its tests run again on that.
-      - name: Run the DuckDB tests against the oldest version supported (Linux)
+      # DuckDB 2.0 ran in the full pass above. The driver takes 1.4 and 1.5 as
+      # well, which differ in what they report - and what it does about 1.5's
+      # false "Interrupted!" (DuckdbCursor) only 1.5 puts to use - so its
+      # tests run again on each: a few seconds a version.
+      - name: Run the DuckDB tests against the older versions supported (Linux)
         if: runner.os == 'Linux'
         run: |
           set -euo pipefail
-          library="$(scripts/ci-fetch-duckdb.sh --oldest "$RUNNER_TEMP/duckdb-oldest")"
-          export ULTRADATABASE_DUCKDB_LIBRARY="$library" ULTRADB_TEST_DUCKDB_REQUIRED=1
-          cd build
-          ./UltraDatabaseTests duckdb 2>&1 | tee ultradatabase-duckdb-oldest.log
-          ./UltraDatabaseDuckdbExit
-          ./UltraDatabaseDuckdbExit handler
-          ./UltraDatabaseDuckdbExit beginning
-          (cd bin && ./UltraDBAdminDuckdbTests) 2>&1 | tee ultradbadmin-duckdb-oldest.log
+          export ULTRADB_TEST_DUCKDB_REQUIRED=1
+          for version in previous oldest; do
+            library="$(scripts/ci-fetch-duckdb.sh "--$version" "$RUNNER_TEMP/duckdb-$version")"
+            export ULTRADATABASE_DUCKDB_LIBRARY="$library"
+            (
+              cd build
+              ./UltraDatabaseTests duckdb 2>&1 | tee "ultradatabase-duckdb-$version.log"
+              ./UltraDatabaseDuckdbExit
+              ./UltraDatabaseDuckdbExit handler
+              ./UltraDatabaseDuckdbExit beginning
+              (cd bin && ./UltraDBAdminDuckdbTests) 2>&1 | tee "ultradbadmin-duckdb-$version.log"
+            )
+          done
 
       # The MySQL / MariaDB driver's tests ran above against the runner's
       # MySQL 8; the driver's MariaDB-only paths (sequences, RETURNING, the
