@@ -16,7 +16,10 @@
 //
 // Another program's window may lie on top of every other and stay there (a
 // dialog of Windows' own on a build machine): the test looks for a place on the
-// screen that is free first, and names the window where a check finds one.
+// screen that is free first, and names the window where a check finds one. With
+// the whole screen taken - the "Microsoft account" page of a Windows that was
+// never set up, over which no program's window can go - it runs on a desktop of
+// its own (CreateDesktop), which is in sight for that second.
 //
 // Win32 alone, no framework: one file to build,
 //   g++ -std=c++20 -I UltraCanvas/OS/MSWindows Tests/WindowsLayeredPixelsTest.cpp -lgdi32 -luser32
@@ -26,10 +29,12 @@
 
 #include <windowsx.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <iostream>
 #include <string>
+#include <thread>
 #include <vector>
 
 using UltraCanvas::WindowsLayeredPixels;
@@ -139,18 +144,23 @@ std::string Named(HWND window) {
 // The window behind put where nothing lies over the place of the layered one,
 // which is to open there. False: no such place on the main screen.
 bool FindPlace(HWND behind) {
+    std::vector<RECT> taken;   // by windows that stay on top of the test's
     const int screenWidth = GetSystemMetrics(SM_CXSCREEN), screenHeight = GetSystemMetrics(SM_CYSCREEN);
     const int width = kParts * kPart + 2 * kAround, height = kHeight + 2 * kAround;
-    std::string last;
     for (int y = 0; y + height <= screenHeight; y += height) {
         for (int x = 0; x + width <= screenWidth; x += width / 2) {
+            if (std::any_of(taken.begin(), taken.end(), [&](const RECT& r) {
+                    return x < r.right && x + width > r.left && y < r.bottom && y + height > r.top;
+                })) {
+                continue;
+            }
             SetWindowPos(behind, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
             Turn(120);   // long enough for one that puts itself on top again
             HWND over = nullptr;
             for (int down = kAround / 2; down < height && !over; down += kAround / 2) {
                 for (int along = kAround / 2; along < width && !over; along += kAround / 2) {
                     HWND there = WindowFromPoint(POINT{x + along, y + down});
-                    if (there != behind) over = there ? there : GetDesktopWindow();
+                    if (there != behind) over = there ? GetAncestor(there, GA_ROOT) : GetDesktopWindow();
                 }
             }
             if (!over) {
@@ -158,9 +168,9 @@ bool FindPlace(HWND behind) {
                 g_top = y + kAround;
                 return true;
             }
-            const std::string name = Named(over);
-            if (name != last) std::cout << "  (over the place at " << x << "," << y << ": " << name << ")" << std::endl;
-            last = name;
+            std::cout << "  (over the place at " << x << "," << y << ": " << Named(over) << ")" << std::endl;
+            RECT its = {};
+            if (GetWindowRect(over, &its)) taken.push_back(its);
         }
     }
     return false;
@@ -187,20 +197,20 @@ uint32_t Pixel(int alpha, int red, int green, int blue) {
     return static_cast<uint32_t>(alpha) << 24 | by(red) << 16 | by(green) << 8 | by(blue);
 }
 
-} // namespace
-
-int main() {
-    std::cout << "=== Windows layered pixels test ===" << std::endl;
+// The test, on the desktop of the thread it runs in. False: it has no place there.
+bool Run() {
     HWND behind = Open(L"UltraCanvasTestBehind", BehindProc, 0, 0, 0, 1, 1);
     if (!behind) {
-        std::cout << "skipped: no window could be made" << std::endl;
-        return 0;
+        Check(false, "a window: " + std::to_string(GetLastError()));
+        return true;
     }
-    Check(FindPlace(behind), "a place on the screen with no other program's window over it");
-    if (g_failures) return 1;
+    if (!FindPlace(behind)) {
+        DestroyWindow(behind);
+        return false;
+    }
     HWND window = Open(L"UltraCanvasTestLayered", LayeredProc, WS_EX_LAYERED, g_left, g_top, kParts * kPart, kHeight);
     Check(window != nullptr, "a layered window");
-    if (!window) return 1;
+    if (!window) return true;
     UpdateWindow(behind);
     SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 
@@ -260,6 +270,45 @@ int main() {
 
     DestroyWindow(window);
     DestroyWindow(behind);
+    return true;
+}
+
+// The same on a desktop of its own, put in sight for it: there is no other
+// program's window on it.
+bool RunOnOwnDesktop() {
+    HDESK before = OpenInputDesktop(0, FALSE, DESKTOP_SWITCHDESKTOP);
+    HDESK own = before ? CreateDesktopW(L"UltraCanvasTest", nullptr, nullptr, 0, GENERIC_ALL, nullptr) : nullptr;
+    bool ran = false;
+    if (own) {
+        // A thread that has no window yet can go to another desktop
+        std::thread([&] {
+            if (!SetThreadDesktop(own) || !SwitchDesktop(own)) {
+                std::cout << "  (no desktop of its own: " << GetLastError() << ")" << std::endl;
+                return;
+            }
+            Turn(300);
+            ran = Run();
+            SwitchDesktop(before);
+        }).join();
+        CloseDesktop(own);
+    } else {
+        std::cout << "  (no desktop of its own: " << GetLastError() << ")" << std::endl;
+    }
+    if (before) CloseDesktop(before);
+    return ran;
+}
+
+} // namespace
+
+int main() {
+    std::cout << "=== Windows layered pixels test ===" << std::endl;
+    bool ran = false;
+    std::thread([&ran] { ran = Run(); }).join();
+    if (!ran) {
+        std::cout << "The screen is taken: on a desktop of its own" << std::endl;
+        ran = RunOnOwnDesktop();
+    }
+    Check(ran, "a place on the screen with no other program's window over it");
     std::cout << (g_failures ? "FAILED" : "all passed") << std::endl;
     return g_failures ? 1 : 0;
 }
