@@ -106,7 +106,7 @@
   "Contacting {0}…": "Contact met {0}…",
   "Could not create the provider.": "De aanbieder kon niet worden gemaakt.",
   "Could not create the translator.": "De vertaler kon niet worden gemaakt.",
-  "Could not reach {0}.": "{0} is niet bereikbaar.",
+  "Could not reach {0}: {1}": "{0} is niet bereikbaar: {1}",
   "Could not read the server's answer.": "Het antwoord van de server kan niet worden gelezen.",
   "Could not read {0}.": "{0} kon niet worden gelezen.",
   "Could not read {0}: {1}": "{0} kon niet worden gelezen: {1}",

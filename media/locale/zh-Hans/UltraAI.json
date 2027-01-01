@@ -106,7 +106,7 @@
   "Contacting {0}…": "正在连接 {0}…",
   "Could not create the provider.": "无法创建提供商。",
   "Could not create the translator.": "无法创建翻译器。",
-  "Could not reach {0}.": "无法连接到 {0}。",
+  "Could not reach {0}: {1}": "无法连接 {0}：{1}",
   "Could not read the server's answer.": "无法读取服务器的响应。",
   "Could not read {0}.": "无法读取 {0}。",
   "Could not read {0}: {1}": "无法读取 {0}：{1}",

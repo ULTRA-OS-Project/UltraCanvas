@@ -106,7 +106,7 @@
   "Contacting {0}…": "Łączenie z {0}…",
   "Could not create the provider.": "Nie można utworzyć dostawcy.",
   "Could not create the translator.": "Nie można utworzyć tłumacza.",
-  "Could not reach {0}.": "Nie można połączyć się z {0}.",
+  "Could not reach {0}: {1}": "Nie można połączyć się z {0}: {1}",
   "Could not read the server's answer.": "Nie można odczytać odpowiedzi serwera.",
   "Could not read {0}.": "Nie można odczytać {0}.",
   "Could not read {0}: {1}": "Nie można odczytać {0}: {1}",

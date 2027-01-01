@@ -106,7 +106,7 @@
   "Contacting {0}…": "Соединение с {0}…",
   "Could not create the provider.": "Не удалось создать поставщика.",
   "Could not create the translator.": "Не удалось создать переводчик.",
-  "Could not reach {0}.": "Не удалось подключиться к {0}.",
+  "Could not reach {0}: {1}": "Сервер {0} недоступен: {1}",
   "Could not read the server's answer.": "Не удалось прочитать ответ сервера.",
   "Could not read {0}.": "Не удалось прочитать {0}.",
   "Could not read {0}: {1}": "Не удалось прочитать {0}: {1}",

@@ -106,7 +106,7 @@
   "Contacting {0}…": "{0}에 연결하는 중…",
   "Could not create the provider.": "제공업체를 만들 수 없습니다.",
   "Could not create the translator.": "번역기를 만들 수 없습니다.",
-  "Could not reach {0}.": "{0}에 연결할 수 없습니다.",
+  "Could not reach {0}: {1}": "{0}에 연결할 수 없습니다: {1}",
   "Could not read the server's answer.": "서버의 응답을 읽을 수 없습니다.",
   "Could not read {0}.": "{0}을(를) 읽을 수 없습니다.",
   "Could not read {0}: {1}": "{0}을(를) 읽을 수 없습니다: {1}",

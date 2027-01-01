@@ -106,7 +106,7 @@
   "Contacting {0}…": "{0} से संपर्क किया जा रहा है…",
   "Could not create the provider.": "प्रदाता नहीं बनाया जा सका।",
   "Could not create the translator.": "अनुवादक नहीं बनाया जा सका।",
-  "Could not reach {0}.": "{0} तक नहीं पहुँचा जा सका।",
+  "Could not reach {0}: {1}": "{0} तक नहीं पहुँचा जा सका: {1}",
   "Could not read the server's answer.": "सर्वर का उत्तर पढ़ा नहीं जा सका।",
   "Could not read {0}.": "{0} पढ़ा नहीं जा सका।",
   "Could not read {0}: {1}": "{0} पढ़ा नहीं जा सका: {1}",

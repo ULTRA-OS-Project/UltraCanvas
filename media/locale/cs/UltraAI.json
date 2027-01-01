@@ -106,7 +106,7 @@
   "Contacting {0}…": "Kontaktuje se {0}…",
   "Could not create the provider.": "Poskytovatele se nepodařilo vytvořit.",
   "Could not create the translator.": "Překladač se nepodařilo vytvořit.",
-  "Could not reach {0}.": "Adresa {0} není dostupná.",
+  "Could not reach {0}: {1}": "{0} není dostupný: {1}",
   "Could not read the server's answer.": "Odpověď serveru se nepodařilo přečíst.",
   "Could not read {0}.": "{0} nelze přečíst.",
   "Could not read {0}: {1}": "{0} nelze přečíst: {1}",

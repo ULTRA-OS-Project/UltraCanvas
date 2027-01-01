@@ -110,7 +110,7 @@ void UltraCanvasVideoRecorderElement::ToggleRecording() {
 void UltraCanvasVideoRecorderElement::ShowSaveDialog() {
     FileDialogOptions opts;
     opts.SetTitle(Tr("Record Video To..."))
-        .AddFilter(TrF("{0} Video", "MP4"), "mp4")   // the dialog adds the pattern: "MP4 Video (*.mp4)"
+        .AddFilter(TrF("{0} Video", "MP4"), "mp4")
         .AddFilter(TrF("{0} Video", "Matroska"), "mkv")
         .AddFilter(TrF("{0} Video", "WebM"), "webm")
         .AddFilter(Tr("All files"), "*")

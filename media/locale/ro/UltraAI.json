@@ -106,7 +106,7 @@
   "Contacting {0}…": "Se contactează {0}…",
   "Could not create the provider.": "Furnizorul nu a putut fi creat.",
   "Could not create the translator.": "Traducătorul nu a putut fi creat.",
-  "Could not reach {0}.": "Nu s-a putut accesa {0}.",
+  "Could not reach {0}: {1}": "{0} nu poate fi accesat: {1}",
   "Could not read the server's answer.": "Răspunsul serverului nu a putut fi citit.",
   "Could not read {0}.": "{0} nu a putut fi citit.",
   "Could not read {0}: {1}": "{0} nu a putut fi citit: {1}",

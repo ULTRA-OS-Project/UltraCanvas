@@ -22,6 +22,7 @@
 #include <UltraNet/UltraNetOAuth2.h>
 #include <UltraNet/UltraNetSocket.h>
 #include <UltraNet/UltraNetUrl.h>
+#include <UltraNet/UltraNetResultText.h>
 #include <thread>
 #endif
 
@@ -1230,7 +1231,7 @@ void DbAdminWindow::SignInToRelay(const std::string& url, std::function<void(con
                         "<h1>" + Tr("Signed in") + "</h1><p>" + Tr("UltraDBAdmin has your sign-in. You can close this tab.") +
                         "</p></body>",
                         [alive]() { return alive.expired(); });
-                    if (!waited) failed = TrF("Not signed in: {0}", OneLine(waited.message));
+                    if (!waited) failed = TrF("Not signed in: {0}", OneLine(UltraNet_SignInText(waited)));
                     else if (!result.error.empty()) failed = TrF("Not signed in: {0}", result.error);
                     else if (result.state != state || result.code.empty()) failed = Tr("The sign-in came back for someone else.");
                     else ticket = result.code;

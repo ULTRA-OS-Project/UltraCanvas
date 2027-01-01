@@ -106,7 +106,7 @@
   "Contacting {0}…": "{0} に接続中…",
   "Could not create the provider.": "プロバイダーを作成できませんでした。",
   "Could not create the translator.": "翻訳機能を作成できませんでした。",
-  "Could not reach {0}.": "{0} に接続できませんでした。",
+  "Could not reach {0}: {1}": "{0} に接続できません: {1}",
   "Could not read the server's answer.": "サーバーの応答を読み取れませんでした。",
   "Could not read {0}.": "{0} を読み込めませんでした。",
   "Could not read {0}: {1}": "{0} を読み込めませんでした: {1}",

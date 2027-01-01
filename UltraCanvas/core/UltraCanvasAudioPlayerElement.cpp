@@ -6,6 +6,7 @@
 #include "UltraCanvasAudioPlayerElement.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasApplication.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include <algorithm>
 #include <cstdio>
 
@@ -341,14 +342,14 @@ bool UltraCanvasAudioPlayerElement::LoadFromAudio(std::shared_ptr<UCAudio> audio
 
 void UltraCanvasAudioPlayerElement::ShowOpenDialog() {
     FileDialogOptions opts;
-    opts.SetTitle("Open Audio File")
-        .AddFilter("Audio files",
+    opts.SetTitle(Tr("Open Audio File"))
+        .AddFilter(Tr("Audio files"),
                    std::vector<std::string>{"wav", "mp3", "flac", "ogg", "oga"})
-        .AddFilter("Wave audio (*.wav)", "wav")
-        .AddFilter("MP3 audio (*.mp3)", "mp3")
-        .AddFilter("FLAC audio (*.flac)", "flac")
-        .AddFilter("Ogg Vorbis (*.ogg)", "ogg")
-        .AddFilter("All files (*.*)", "*")
+        .AddFilter(TrF("{0} Audio", "WAV"), "wav")
+        .AddFilter(TrF("{0} Audio", "MP3"), "mp3")
+        .AddFilter(TrF("{0} Audio", "FLAC"), "flac")
+        .AddFilter("Ogg Vorbis", "ogg")
+        .AddFilter(Tr("All files"), "*")
         .SetParentWindow(GetWindow());
 
     auto self = this;

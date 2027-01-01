@@ -142,7 +142,7 @@
   "Contacting {0}…": "Contacting {0}…",
   "Could not create the provider.": "Could not create the provider.",
   "Could not create the translator.": "Could not create the translator.",
-  "Could not reach {0}.": "Could not reach {0}.",
+  "Could not reach {0}: {1}": "Could not reach {0}: {1}",
   "Could not read the server's answer.": "Could not read the server's answer.",
   "Could not read {0}.": "Could not read {0}.",
   "Could not read {0}: {1}": "Could not read {0}: {1}",

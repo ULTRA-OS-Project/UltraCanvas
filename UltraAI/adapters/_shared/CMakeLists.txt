@@ -59,6 +59,12 @@ if(ULTRAAI_HAS_ULTRANET)
     target_sources(UltraAI_AdapterShared PRIVATE src/UltraNetTransport.cpp)
     target_link_libraries(UltraAI_AdapterShared PUBLIC UltraNet)
     target_compile_definitions(UltraAI_AdapterShared PUBLIC ULTRAAI_HAS_ULTRANET=1)
+    # Why a call failed is said in the person's language; a build of UltraAI
+    # alone has no translations and keeps the transport's own words.
+    if(TARGET UltraLocalisation)
+        target_link_libraries(UltraAI_AdapterShared PUBLIC UltraLocalisation)
+        target_compile_definitions(UltraAI_AdapterShared PRIVATE ULTRAAI_HAS_LOCALISATION=1)
+    endif()
     # Debug builds dump every HTTP request/response (URL, body, status) from
     # UltraNetTransport::Request to stderr; zero-cost in Release.
     target_compile_definitions(UltraAI_AdapterShared PRIVATE

@@ -880,6 +880,7 @@ UltraNetResult FinalizeFromEasy(CURL* easy,
     if (exceededLimit) {
         response.transferError = "response exceeded maxReceiveSize";
         response.exceededReceiveLimit = true;
+        response.transferCode = UltraNetResultCode::ReceiveFailed;
         return UltraNetResult::Error(UltraNetResultCode::ReceiveFailed,
                                      response.transferError);
     }
@@ -894,6 +895,7 @@ UltraNetResult FinalizeFromEasy(CURL* easy,
         result.success = false;
         result.message = "transfer ended by onHeaders";
         response.transferError = result.message;
+        response.transferCode  = result.code;
         return result;
     }
     if (sink.writeFailed) {
@@ -901,6 +903,7 @@ UltraNetResult FinalizeFromEasy(CURL* easy,
         result.success = false;
         result.message = "could not write the output file (disk full?)";
         response.transferError = result.message;
+        response.transferCode  = result.code;
         return result;
     }
     if (rc == CURLE_UNSUPPORTED_PROTOCOL && sink.httpsOnlyRedirects &&
@@ -910,6 +913,7 @@ UltraNetResult FinalizeFromEasy(CURL* easy,
         result.message = "redirect to a URL that is not https:// refused: " +
                          response.headers.Get("Location");
         response.transferError = result.message;
+        response.transferCode  = result.code;
         return result;
     }
     if (rc == CURLE_OK && status == 416 && sink.resumeOffset > 0) {
@@ -947,6 +951,7 @@ UltraNetResult FinalizeFromEasy(CURL* easy,
             detail.pop_back();
         result.message = detail.empty() ? std::string(curl_easy_strerror(rc)) : detail;
         response.transferError = result.message;
+        response.transferCode  = result.code;
         // The connection chain - which address, TLS, library versions, trust
         // roots - as an FTP failure carries it, for whoever shows the
         // failure (a cloud drive's connection log) and for bug reports.

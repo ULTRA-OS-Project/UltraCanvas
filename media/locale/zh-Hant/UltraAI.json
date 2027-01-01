@@ -106,7 +106,7 @@
   "Contacting {0}…": "正在連線至 {0}…",
   "Could not create the provider.": "無法建立提供者。",
   "Could not create the translator.": "無法建立翻譯器。",
-  "Could not reach {0}.": "無法連線到 {0}。",
+  "Could not reach {0}: {1}": "無法連線到 {0}：{1}",
   "Could not read the server's answer.": "無法讀取伺服器的回應。",
   "Could not read {0}.": "無法讀取 {0}。",
   "Could not read {0}: {1}": "無法讀取 {0}：{1}",

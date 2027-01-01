@@ -106,7 +106,7 @@
   "Contacting {0}…": "Kapcsolódás: {0}…",
   "Could not create the provider.": "Nem sikerült létrehozni a szolgáltatót.",
   "Could not create the translator.": "Nem sikerült létrehozni a fordítót.",
-  "Could not reach {0}.": "Nem érhető el: {0}.",
+  "Could not reach {0}: {1}": "{0} nem érhető el: {1}",
   "Could not read the server's answer.": "A kiszolgáló válasza nem olvasható.",
   "Could not read {0}.": "Nem olvasható: {0}.",
   "Could not read {0}: {1}": "{0} nem olvasható: {1}",

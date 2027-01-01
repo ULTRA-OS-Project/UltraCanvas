@@ -106,7 +106,7 @@
   "Contacting {0}…": "กำลังติดต่อ {0}…",
   "Could not create the provider.": "สร้างผู้ให้บริการไม่ได้",
   "Could not create the translator.": "สร้างตัวแปลไม่ได้",
-  "Could not reach {0}.": "เข้าถึง {0} ไม่ได้",
+  "Could not reach {0}: {1}": "ติดต่อ {0} ไม่ได้: {1}",
   "Could not read the server's answer.": "อ่านคำตอบของเซิร์ฟเวอร์ไม่ได้",
   "Could not read {0}.": "อ่าน {0} ไม่ได้",
   "Could not read {0}: {1}": "อ่าน {0} ไม่ได้: {1}",

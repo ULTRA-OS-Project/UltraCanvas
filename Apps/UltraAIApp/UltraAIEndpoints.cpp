@@ -11,6 +11,7 @@
 
 #include <UltraNet/UltraNetCore.h>       // UltraNetResult, UltraNet init
 #include <UltraNet/UltraNetHttp.h>       // UltraNet_HttpRequest, request/response
+#include <UltraNet/UltraNetResultText.h>
 
 #include <algorithm>
 #include <cctype>
@@ -316,8 +317,7 @@ ModelInfoFetch FetchModelInfo(const std::string& baseUrl,
     // A completed HTTP exchange (even a 4xx/5xx) returns true or HttpError; a
     // real transport failure (DNS, TLS, timeout) is anything else.
     if (!result && result.code != UltraNetResultCode::HttpError) {
-        out.error = result.message.empty()
-            ? TrF("Could not reach {0}.", req.url) : result.message;
+        out.error = TrF("Could not reach {0}: {1}", req.url, UltraNet_FailureText(result));
         return out;
     }
     if (resp.statusCode >= 400) {

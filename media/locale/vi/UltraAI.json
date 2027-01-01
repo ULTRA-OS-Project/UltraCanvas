@@ -106,7 +106,7 @@
   "Contacting {0}…": "Đang kết nối {0}…",
   "Could not create the provider.": "Không thể tạo nhà cung cấp.",
   "Could not create the translator.": "Không thể tạo trình dịch.",
-  "Could not reach {0}.": "Không thể kết nối tới {0}.",
+  "Could not reach {0}: {1}": "Không thể kết nối tới {0}: {1}",
   "Could not read the server's answer.": "Không đọc được phản hồi của máy chủ.",
   "Could not read {0}.": "Không thể đọc {0}.",
   "Could not read {0}: {1}": "Không thể đọc {0}: {1}",

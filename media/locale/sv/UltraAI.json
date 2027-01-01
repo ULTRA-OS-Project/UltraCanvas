@@ -106,7 +106,7 @@
   "Contacting {0}…": "Kontaktar {0} …",
   "Could not create the provider.": "Det gick inte att skapa leverantören.",
   "Could not create the translator.": "Det gick inte att skapa översättaren.",
-  "Could not reach {0}.": "Det gick inte att nå {0}.",
+  "Could not reach {0}: {1}": "{0} kan inte nås: {1}",
   "Could not read the server's answer.": "Serverns svar gick inte att läsa.",
   "Could not read {0}.": "Det gick inte att läsa {0}.",
   "Could not read {0}: {1}": "Det gick inte att läsa {0}: {1}",

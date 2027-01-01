@@ -2,6 +2,6 @@
   "@language": "pt-BR",
   "@translated-by": "machine draft 2027-01-01, reviewed by -",
   "Configure an endpoint once, then tick the modes it can serve.": "Configure um ponto de chegada uma única vez e marque os modos que ele pode servir.",
-  "Could not reach {0}.": "Não foi possível acessar {0}.",
+  "Could not reach {0}: {1}": "Não é possível acessar {0}: {1}",
   "Local server? Pick \"openai\", set Base URL http://127.0.0.1:8080, leave the key empty.": "Servidor local? Escolha \"openai\", defina a URL base http://127.0.0.1:8080 e deixe a chave vazia."
 }

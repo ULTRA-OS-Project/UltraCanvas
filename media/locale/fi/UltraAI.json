@@ -106,7 +106,7 @@
   "Contacting {0}…": "Otetaan yhteyttä: {0}…",
   "Could not create the provider.": "Palveluntarjoajaa ei voitu luoda.",
   "Could not create the translator.": "Kääntäjää ei voitu luoda.",
-  "Could not reach {0}.": "Osoitteeseen {0} ei saatu yhteyttä.",
+  "Could not reach {0}: {1}": "{0} ei ole tavoitettavissa: {1}",
   "Could not read the server's answer.": "Palvelimen vastausta ei voitu lukea.",
   "Could not read {0}.": "Tiedostoa {0} ei voitu lukea.",
   "Could not read {0}: {1}": "Tiedostoa {0} ei voitu lukea: {1}",

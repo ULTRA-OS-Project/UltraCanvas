@@ -433,21 +433,6 @@ inline std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeDivider(const std:
 // ---------------------------------------------------------------------------
 // Networks
 // ---------------------------------------------------------------------------
-// What a network is called on screen.
-inline std::string NetworkDisplayName(SocialNetwork network) {
-    switch (network) {
-        case SocialNetwork::Mastodon: return "Mastodon";
-        case SocialNetwork::Bluesky:  return "Bluesky";
-        case SocialNetwork::Telegram: return "Telegram";
-        case SocialNetwork::Reddit:   return "Reddit";
-        case SocialNetwork::X:        return "X";
-        case SocialNetwork::LinkedIn: return "LinkedIn";
-        case SocialNetwork::Facebook: return "Facebook Page";
-        case SocialNetwork::Discord:  return "Discord";
-    }
-    return "Network";
-}
-
 // The network's own colour and initial, for the avatar beside an account.
 // Letters, not logos: the trademarks are the networks' to draw.
 inline UltraCanvas::Color NetworkColor(SocialNetwork network) {

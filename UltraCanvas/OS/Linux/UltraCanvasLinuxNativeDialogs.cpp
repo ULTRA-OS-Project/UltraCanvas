@@ -8,6 +8,7 @@
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasPathUtf8.h"
 #include "IODeviceManager/UltraCanvasIODevicePrintDialog.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #ifdef __linux__
 
@@ -478,7 +479,7 @@ namespace UltraCanvas {
         // Add "All Files" filter if no filters specified
         if (options.filters.empty()) {
             GtkFileFilter* allFilter = gtk_file_filter_new();
-            gtk_file_filter_set_name(allFilter, "All Files");
+            gtk_file_filter_set_name(allFilter, Tr("All Files").c_str());
             gtk_file_filter_add_pattern(allFilter, "*");
             gtk_file_chooser_add_filter(chooser, allFilter);
         }
@@ -554,7 +555,7 @@ namespace UltraCanvas {
         // Add "All Files" filter if no filters specified
         if (options.filters.empty()) {
             GtkFileFilter* allFilter = gtk_file_filter_new();
-            gtk_file_filter_set_name(allFilter, "All Files");
+            gtk_file_filter_set_name(allFilter, Tr("All Files").c_str());
             gtk_file_filter_add_pattern(allFilter, "*");
             gtk_file_chooser_add_filter(chooser, allFilter);
         }
@@ -649,7 +650,7 @@ namespace UltraCanvas {
         // Add "All Files" filter if no filters specified
         if (options.filters.empty()) {
             GtkFileFilter* allFilter = gtk_file_filter_new();
-            gtk_file_filter_set_name(allFilter, "All Files");
+            gtk_file_filter_set_name(allFilter, Tr("All Files").c_str());
             gtk_file_filter_add_pattern(allFilter, "*");
             gtk_file_chooser_add_filter(chooser, allFilter);
         }

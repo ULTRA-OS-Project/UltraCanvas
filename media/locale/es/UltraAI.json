@@ -106,7 +106,7 @@
   "Contacting {0}…": "Conectando con {0}…",
   "Could not create the provider.": "No se pudo crear el proveedor.",
   "Could not create the translator.": "No se pudo crear el traductor.",
-  "Could not reach {0}.": "No se pudo acceder a {0}.",
+  "Could not reach {0}: {1}": "No se puede acceder a {0}: {1}",
   "Could not read the server's answer.": "No se pudo leer la respuesta del servidor.",
   "Could not read {0}.": "No se pudo leer {0}.",
   "Could not read {0}: {1}": "No se pudo leer {0}: {1}",

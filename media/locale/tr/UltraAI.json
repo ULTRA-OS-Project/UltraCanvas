@@ -106,7 +106,7 @@
   "Contacting {0}…": "{0} ile bağlantı kuruluyor…",
   "Could not create the provider.": "Sağlayıcı oluşturulamadı.",
   "Could not create the translator.": "Çevirmen oluşturulamadı.",
-  "Could not reach {0}.": "{0} adresine ulaşılamadı.",
+  "Could not reach {0}: {1}": "{0} adresine ulaşılamadı: {1}",
   "Could not read the server's answer.": "Sunucunun yanıtı okunamadı.",
   "Could not read {0}.": "Okunamadı: {0}.",
   "Could not read {0}: {1}": "Okunamadı: {0}: {1}",

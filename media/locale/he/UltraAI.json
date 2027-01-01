@@ -106,7 +106,7 @@
   "Contacting {0}…": "מתחבר אל {0}…",
   "Could not create the provider.": "לא ניתן היה ליצור את הספק.",
   "Could not create the translator.": "לא ניתן היה ליצור את המתרגם.",
-  "Could not reach {0}.": "לא ניתן להגיע אל {0}.",
+  "Could not reach {0}: {1}": "לא ניתן להגיע אל {0}: {1}",
   "Could not read the server's answer.": "לא ניתן לקרוא את תשובת השרת.",
   "Could not read {0}.": "לא ניתן היה לקרוא את {0}.",
   "Could not read {0}: {1}": "לא ניתן היה לקרוא את {0}: {1}",

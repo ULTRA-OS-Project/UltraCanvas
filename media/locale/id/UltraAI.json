@@ -106,7 +106,7 @@
   "Contacting {0}…": "Menghubungi {0}…",
   "Could not create the provider.": "Tidak dapat membuat penyedia.",
   "Could not create the translator.": "Tidak dapat membuat penerjemah.",
-  "Could not reach {0}.": "Tidak dapat menjangkau {0}.",
+  "Could not reach {0}: {1}": "{0} tidak dapat dijangkau: {1}",
   "Could not read the server's answer.": "Jawaban server tidak dapat dibaca.",
   "Could not read {0}.": "Tidak dapat membaca {0}.",
   "Could not read {0}: {1}": "Tidak dapat membaca {0}: {1}",

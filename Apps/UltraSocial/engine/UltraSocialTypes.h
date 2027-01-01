@@ -27,6 +27,10 @@ enum class SocialNetwork {
 std::string   ToString(SocialNetwork network);
 SocialNetwork SocialNetworkFromString(const std::string& s);
 
+// What a network is called on screen, in the person's language: "Mastodon",
+// "Facebook Page".
+std::string NetworkDisplayName(SocialNetwork network);
+
 // Stable account slug "<network>-<a>-<b>": lowercased, with anything
 // outside [a-z0-9._-] replaced by '-'. Used as the vault/store key.
 std::string MakeAccountId(SocialNetwork network,

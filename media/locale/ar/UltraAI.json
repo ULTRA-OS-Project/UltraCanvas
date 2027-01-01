@@ -106,7 +106,7 @@
   "Contacting {0}…": "جارٍ الاتصال بـ {0}…",
   "Could not create the provider.": "تعذّر إنشاء المزوّد.",
   "Could not create the translator.": "تعذّر إنشاء المترجم.",
-  "Could not reach {0}.": "تعذّر الوصول إلى {0}.",
+  "Could not reach {0}: {1}": "تعذّر الوصول إلى {0}: {1}",
   "Could not read the server's answer.": "تعذّرت قراءة رد الخادم.",
   "Could not read {0}.": "تعذّرت قراءة {0}.",
   "Could not read {0}: {1}": "تعذّرت قراءة {0}: {1}",
