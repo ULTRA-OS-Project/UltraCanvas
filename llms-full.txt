@@ -4675,7 +4675,7 @@ The engine implements a useful subset of CSS, not the whole specification.
 **Supported layout modes:**
 
 - **Flex** (`display: flex`) — direction, wrap, grow/shrink/basis, justify/align, gap, order
-- **Grid** (`display: grid`) — explicit placement, auto-placement, track sizing (px / % / fr / auto / min/max-content / fit-content), gaps. Columns are sized first, then rows with each item measured at the width of the columns it spans, so wrapped text makes its row taller (CSS Grid §12.1). An auto-placed item spanning more columns than the grid has adds implicit columns.
+- **Grid** (`display: grid`) — explicit placement, auto-placement, track sizing (px / % / fr / auto / min/max-content / fit-content), gaps. Columns are sized first, then rows with each item measured at the width of the columns it spans, so wrapped text makes its row taller (CSS Grid §12.1). Asked for its height at "at most this wide" - as a flex column or a block asks before it stretches it - a grid shares that width among its `fr` columns for its rows, so the height it answers is the one it needs there. An auto-placed item spanning more columns than the grid has adds implicit columns.
 - **Block** (`display: block`, the default) — children stacked vertically; each in-flow
   child's margin offsets it and adds to the stack, and its left/right margin narrows the
   width it is offered (percentages resolve against the content width)
@@ -43980,6 +43980,25 @@ dialog->AddDialogElement(form);
 HoldFormCaptionColumn(form);          // as wide as "On a wrong entry:", shown or not
 ```
 
+## Notes of several lines
+
+A note over both columns, or beside its caption in the control column, is as
+tall as its lines at the width it gets, and the form, its section and its
+dialog count them: leave its height automatic. A fixed height is right in one
+language and cuts the note off, or leaves a hole, in the next.
+
+<!-- doc-check: std::shared_ptr<UltraCanvasContainer> form; -->
+```cpp
+auto note = std::make_shared<UltraCanvasLabel>(
+    "export-note", -1, -1, -1, -1,                 // no size: its text's
+    Tr("A picture with transparent parts needs a format that can keep them."));
+note->SetWrap(TextWrap::WrapWord);
+AddFormWideRow(form, note);
+```
+
+The dialog around the form still needs the room. A dialog of a fixed height
+with a long note in it wants a spare line or two for the longer languages.
+
 ## Buttons
 
 A button sized to fit "Cancel" cuts off "Abbrechen". Give it an auto width with
@@ -58039,8 +58058,10 @@ files:
   (`OpenURL`) - the viewer fetches nothing from the network;
 - forms are drawn but send nothing, and `<video>` / `<audio>` show their
   fallback content; no script runs (the web view never runs JavaScript);
-- Up / Down / Page Up / Page Down / Space scroll it, and Left / Right keep
-  browsing the folder, as with a text file.
+- Up / Down / Page Up / Page Down / Space scroll it (Shift+Space back), and
+  Left / Right keep browsing the folder, as with a text file. Space starts no
+  slideshow here, so its button and its menu entry name no key; a slideshow
+  that is playing is still paused by it.
 
 Moving to another file lets the page go (`UltraCanvasWebView::Clear`).
 
@@ -58829,7 +58850,8 @@ an unknown extension answers `Image`, so check `IsSupportedMedia` first.
 UltraFiler uses it to preview pictures, vector drawings and 3D models from
 FTP and cloud drives without downloading videos or documents. Keyboard: Left / Right (or a left / right click on a picture;
 where the viewer shows its own toolbar the right click opens its menu instead)
-(a finger's tap does not) browse, Space toggles the slideshow, F11 full screen,
+(a finger's tap does not) browse, Space toggles the slideshow (on an HTML page it scrolls; not with Ctrl, Alt or
+Super held: Super+Space is the next keyboard layout), F11 full screen,
 Ctrl+S *Save as* and Ctrl+P *Print* (where the viewer shows its own toolbar); the widget claims the window keyboard
 focus when attached (`SetGrabFocusOnAttach(false)` opts out) and filters the
 window's key events so browsing works while a display view holds the focus.
@@ -82646,6 +82668,7 @@ The keys and clicks are PowerPoint's:
 | A number, then Enter | That slide (Backspace takes a digit back); the digits show small in the corner as they are typed |
 | B or `.`, W or `,` | A black, a white screen; the same key again, or any other, brings the slide back |
 | Escape | Ends the show (`onShowEnd`) |
+| Shift, Ctrl, Alt or Super by itself; Space with Ctrl, Alt or Super held | Nothing: a shortcut is not the show's (Super+Space is the next keyboard layout) |
 
 ### Transitions
 
@@ -95661,7 +95684,7 @@ The theme, its two presets, the current theme and its change handlers are
 in place. Every panel element reads it: the button, label, dropdown,
 slider, switch, text input, toolbar, split pane and album, and the input
 elements - checkbox, radio, segmented control, spinner, stepper, rating,
-the calendar view and the date, date range and time pickers with the
+the password checklist and strength meter, the calendar view and the date, date range and time pickers with the
 clock view - the lists - the scrollbar, list view, columns tree view and
 filer widget - and the containers and pickers - the container's
 scrollbars, group box, breadcrumb, pagination, the colour picker, swatch
@@ -95852,7 +95875,10 @@ follows the same rule for its type sizes: a style that changes only sizes
 the file display's and the Save settings' dialogs set) keeps the dialog
 following, and every theme change after keeps those sizes; a style that
 changes the message or details colour stops the following, as any
-`SetStyle` by hand does. A dialog left open while the theme changes is
+`SetStyle` by hand does. The password checklist's and strength meter's
+`SetConfig` follow it as well: a config that sets the style, the sizes or the
+level colours keeps them following, one that chooses a text, an unmet or a
+track colour stops it. A dialog left open while the theme changes is
 re-styled whole - its surface, message, buttons by their role and the
 elements added to it.
 
@@ -95905,7 +95931,10 @@ An element with a colour of its own that no shared role fits names an
 checkbox's mark and the radio's dot (`checkbox.mark`, `radio.dot`, the
 accent), a filled rating symbol with its hover and outline (`rating.on`,
 `rating.hover`, `rating.border`, the amber the struct defaults to on any
-window), a stepper's error glyph (`stepper.on-error`, white), the
+window), a met and an unmet rule of the password checklist
+(`password-rule.met`, its green; `password-rule.unmet`, the danger role) and
+the strength meter's empty track (`password-strength.track`, a quiet grey of
+the look), a stepper's error glyph (`stepper.on-error`, white), the
 calendar's weekends (`calendar.weekend`, its red), the clock's dial
 (`time-picker.clock-face`, the pressed fill), a scrollbar's track and
 thumb (`scrollbar.track`, `scrollbar.thumb`, the panel and the control
@@ -104694,6 +104723,9 @@ Callbacks: `onLoaded`, `onPlaybackStateChanged`, `onFrameReady`,
 `Unload()`, loading another source and destroying the player wait for a frame
 callback that is running, and none comes after them. So a callback must not
 wait for the thread that closes the player, and must not close it itself.
+The same holds for `onEnded`: it comes on whichever thread the decoder reports
+on, and loading the next clip in it is closing the player. The UI element's
+`onEnded` is the one to do that in.
 
 ### File facts — `UltraCanvasVideoFileInfo.h`
 
@@ -104863,7 +104895,8 @@ the camera. On macOS and iOS the file is finished a moment after `Stop()`, and
 record branch so the file contains only footage between `Start()` and `Stop()`.
 Preview frames: `GetPreviewFrame()`.
 Callbacks: `onRecordingStateChanged`, `onPreviewFrame`, `onSaved`,
-`onMaxDurationReached`, `onError`, `onPermissionChanged`.
+`onMaxDurationReached`, `onError`, `onPermissionChanged`. A camera that fails
+while `Open` runs is reported once, by `Open` on its caller's thread.
 
 **Light and zoom.** A phone's camera has a light beside it and can zoom; the
 open camera says what it has, and both are in the preview and in a recording:
@@ -104903,6 +104936,22 @@ inset and fit, and the picture stays put. `showSafeArea` draws a dashed
 title-safe guide over the picture, `safeAreaInset` (5 % by default) of its
 width and height in from each edge, in `safeAreaColor`.
 
+**The clip's end.** The element's `onEnded` comes on the UI thread, from the
+event loop, so it may load the next clip, change a label or destroy the
+player. It is about the clip that is loaded: when another one was loaded, the
+clip was closed or it was played again before the event loop came to it, it
+does not come.
+
+<!-- doc-check: std::vector<std::string> clips; size_t at = 0; -->
+```cpp
+auto screen = CreateVideoPlayer("screen", 10, 10, 640, 400);
+screen->onEnded = [&, player = screen.get()]() {
+    at = (at + 1) % clips.size();
+    player->LoadFromFile(clips[at]);
+    player->Play();
+};
+```
+
 **Full screen.** With `VideoPlayerStyle::showFullScreenButton` the bar ends
 in a full-screen button, and a double click on the picture does the same.
 The player does not take the screen itself: it calls `onFullScreenRequested`,
@@ -104931,6 +104980,12 @@ video->onFullScreenRequested = [video](bool on) {
 `UltraCanvasVideoRecorderElement` — live camera preview with a REC/stop button,
 elapsed-time readout, blinking record indicator, and a camera picker popup.
 `OpenCamera()`, `StartRecording()/StopRecording()`, `ShowSaveDialog()`.
+Its callbacks (`onRecordStarted`, `onRecordStopped`, `onSaved`,
+`onPermissionChanged`, `onError`, `onZoomChanged`) come on the UI thread, so
+they may change a label or close a dialog; what the camera reports on a thread
+of its own comes with the event loop's next turn, and an error of a camera
+closed since does not come at all. The recorder's own callbacks, on
+`UltraCanvasVideoRecorder`, come on whichever thread the camera reports on.
 
 ```cpp
 auto player = CreateVideoPlayer("player", 10, 10, 640, 400);
@@ -120510,7 +120565,7 @@ FILE: Docs/Modules/UltraCrypt/README.md
 progress (§8).
 **Version:** 0.4.0
 **Author:** UltraCanvas Framework / ULTRA OS
-**Last Modified:** 2026-12-23
+**Last Modified:** 2026-12-31
 
 UltraCrypt is the cryptographic module of the ULTRA OS / UltraCanvas
 framework: the single place where hashing, message authentication,
@@ -121839,6 +121894,12 @@ it back. Every candidate is computed and compared in constant time, whichever
 matched; spaces in the typed code are ignored, anything else but its digits
 fails, and the message never says which part was wrong. Rate limiting is the
 caller's: ChatCube Direct pauses after five wrong codes.
+
+A failed `Otp::Result` carries an English message for a log and, where a person
+has to do something about it, `problem`: `NotOtpAuth`, `MigrationUri` (another
+app's export of several accounts), `SecretNotBase32` or `SecretTooShort`,
+`Other` for the rest. UltraCrypt does not translate; the application says the
+problem in the person's language, as UltraAuthenticator's `AccountStore` does.
 
 *Serves:* UltraAuthenticator (generation, the URI parser it scans with),
 ChatCube Direct's sign-in (`NewTotpSecret`, `BuildOtpAuthUri`, `VerifyTotp`).
@@ -132079,8 +132140,9 @@ cryptography is [UltraCrypt](../Modules/UltraCrypt/README.md).
 - **The band at the top** names the app and how many accounts it holds, with
   *Recovery* (below), *Settings* (the sliders) and **Lock** at its right.
 - **Under it**, the ways to add an account — **Scan QR code**, then *Enter
-  key* — and, to the right, what acts on the whole vault: *Password…*
-  (change the master password), *Back up…* and *Restore…*.
+  key* — and after them, in a second line where the window is too narrow for
+  both, what acts on the whole vault: *Password…* (change the master
+  password), *Back up…* and *Restore…*.
 - **One card per account**: a coloured circle with the service's first
   letter — in the service's own brand colour for about eighty well-known
   services (the colour only: their logos are trademarks and are not shown;
@@ -132095,6 +132157,14 @@ cryptography is [UltraCrypt](../Modules/UltraCrypt/README.md).
   actions; hover over one for its name.
 - **The line at the foot** reports what the last action did, or what went
   wrong.
+- **Light or dark** as the desktop is, or as *Settings > Theme* says for
+  UltraAuthenticator alone; an open window changes at once. A dark or a
+  high-contrast look takes the framework theme's colours (`Theme.h`).
+
+- **In your language.** Every text - the window, the dialogs, what is wrong
+  with a code, a file or a password - is shown in the language ULTRA OS is
+  set to, in thirty of them; the buttons and the dialogs are as large as their
+  texts need.
 
 ## What the secret is
 
@@ -132299,6 +132369,32 @@ values are clamped, never trusted.
   device shows the same code.
 - Lock the app when you leave the desk. The button is at the top right for
   exactly that moment.
+
+## Building and testing
+
+`Apps/UltraAuthenticator` builds three targets: `UltraAuthenticatorCore`
+(vault, accounts, backup, settings, the wait after wrong passwords; no GUI),
+`UltraAuthenticatorUi` (the window and its dialogs) and the program, which is
+`main.cpp` alone. The dialogs lay themselves out with `FormDialog.h`: columns
+and rows, buttons as wide as their text (`Theme::FitToLabel`), and a dialog
+that is as tall as what it holds. A new text goes through `Tr`, whole
+sentences with `{0}` for what is filled in, and into every language.
+
+`-DBUILD_TESTS=ON` adds `UltraAuthenticatorStoreTests`,
+`UltraAuthenticatorExportTests`, `UltraAuthenticatorAccountTests`,
+`UltraAuthenticatorLockTests` and `UltraAuthenticatorBrandColorTests`, which
+need no display, and `UltraAuthenticatorWindowTest`, which opens the window
+and every dialog in every language and fails on a text that is cut off, on two
+elements that overlap, and on a text that is still English in German. Two
+variables help while working on a page:
+
+```bash
+AUTHENTICATOR_TEST_LANGUAGES="de el" AUTHENTICATOR_TEST_SHOTS=/tmp/shots \
+    xvfb-run -a -s "-screen 0 1280x800x24" ./UltraAuthenticatorWindowTest
+```
+
+The first names the languages to look at, the second a folder for a picture
+of each page (ImageMagick's `import` takes them).
 
 ==============================================================================
 FILE: Docs/UltraAuthenticator/UltraAuthenticator-Investigation.md
@@ -134093,9 +134189,10 @@ UltraPassword is light or dark as the desktop is - Windows' and macOS'
 light or dark mode, the desktop's theme on Linux - or as *Look* on
 UOS-Settings' Appearance page says, in the desktop's font and size: every
 colour and text size of its own (`ui/Theme.h`) is a role of the framework
-theme, read when a window is built; a change while UltraPassword runs
-reaches the elements that follow the theme at once and the rest at the
-next start. Every text it shows goes through `Tr` (UltraLocalisation): its
+theme, and an open window follows a change at once (`SetInk`, `SetFill`,
+`SetFrame` and the `Style…` helpers, on `UltraCanvasThemeFollow`). The
+*Theme* button chooses System, Light or Dark for UltraPassword alone. Every
+text it shows goes through `Tr` (UltraLocalisation): its
 own set is `media/locale/<lang>/UltraPassword.json` over the Security base
 set and the standard set, and UOS-Settings' Translations page edits them.
 
@@ -134117,7 +134214,9 @@ UltraCrypt (libsodium) and builds headless; the GUI is added when the
 framework is built. `-DBUILD_TESTS=ON` adds `UltraPasswordTests`, which checks
 the model, the payload round trip, the vault file and its exports, wrong
 passwords and tampering, the unlock back-off, CSV in and out (Chrome and
-Bitwarden layouts included) and the generator.
+Bitwarden layouts included) and the generator, and, with the GUI,
+`UltraPasswordCardTest`, which presses the password card's buttons in every
+language.
 
 ==============================================================================
 FILE: Docs/UltraClipboard/README.md
