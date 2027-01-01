@@ -13,6 +13,7 @@
 // chosen and the share. A new document starts with the Settings window's
 // font, size and page.
 //
+// Version: 0.16.0 - Insert > Picture takes drawings and 3D models too, read on a worker thread
 // Version: 0.15.0 - the Chart panel's Chart data: the selected chart's figures in a small sheet, as on a
 //                   slide (ShowChartDataDialog); a double-click on a chart and its menu open it too
 // Version: 0.14.0 - Review: Check spelling and its dictionary, both remembered; a menu at a right-click with the
@@ -54,7 +55,7 @@
 //                  cross-reference and footnote (Insert), page setup, table and picture
 //                  (Layout, a new tab), comments and tracked changes (Review, a new tab)
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeHost.h"
 #include "UltraOfficeSettings.h"
@@ -71,6 +72,7 @@
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasRichDocument.h"
+#include "UltraCanvasOfficeClipboard.h"   // LoadOfficePictureInBackground
 #include "UltraCanvasRichTextEdit.h"
 #include "UltraCanvasRichTextEditDialogs.h"
 #include "UltraCanvasRichTextPrint.h"
@@ -1182,16 +1184,22 @@ private:
     void InsertPicture() {
         FileDialogOptions opts;
         opts.title = Tr("Insert picture");
-        UltraCanvasFileLoader::AddLoadTypes(opts, Tr("Pictures"), {MediaFormatCategory::Bitmap, MediaFormatCategory::Vector});
+        UltraCanvasFileLoader::AddPictureLoadTypes(opts);
         opts.parentWindow = window_;
         UltraCanvasRichTextEdit* edit = editor_.get();
         UltraCanvasWindowBase* window = window_;
-        UltraCanvasFileLoader::OpenFileDialog(opts, [this, edit, window](DialogResult result, const std::string& path) {
-            if (result != DialogResult::OK || path.empty()) return;
-            if (!edit->InsertImageFromFile(path)) {
-                UltraCanvasDialogManager::ShowError(Tr("The picture could not be read."), Tr("Insert picture"), nullptr, window);
-            }
-            Sync();
+        const std::weak_ptr<bool> alive = alive_;
+        UltraCanvasFileLoader::OpenFileDialog(opts, [this, edit, window, alive](DialogResult result, const std::string& path) {
+            if (result != DialogResult::OK || path.empty() || alive.expired()) return;
+            LoadOfficePictureInBackground(path, OfficePictureUse::Document, [this, edit, window, alive](bool read, OfficePicture& picture) {
+                if (alive.expired()) return;
+                if (read) {
+                    edit->InsertImageFromMemory(picture.name, picture.mimeType, picture.bytes);
+                } else {
+                    UltraCanvasDialogManager::ShowError(Tr("The picture could not be read."), Tr("Insert picture"), nullptr, window);
+                }
+                Sync();
+            });
         });
     }
 

@@ -24,6 +24,7 @@
 // Every value is an UltraCryptSecureBuffer: implementations must never take or
 // hand back a secret in a std::string.
 //
+// Version: 0.2.0 - StoreResult::message is what the person reads
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -55,7 +56,7 @@ enum class StoreResultCode : uint8_t {
 struct StoreResult {
     StoreResultCode code = StoreResultCode::InternalError;
     bool success = false;
-    std::string message;   // developer-facing; never contains secret material
+    std::string message;   // a sentence for the person, in their language; never contains secret material
 
     operator bool() const { return success; }
 

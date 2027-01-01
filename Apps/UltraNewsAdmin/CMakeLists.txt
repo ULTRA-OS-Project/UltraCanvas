@@ -11,6 +11,7 @@
 #                       Admin does (UltraFeedbackCore's AdminClient::SignIn,
 #                       the same portal session) and uses UltraFeedback's
 #                       element helpers (Apps/UltraFeedback/ui/FeedbackUi).
+# Version: 0.2.0 - the format plugins registered (UltraCanvasAllFormats): a drawing or a 3D model as a picture
 # Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
@@ -52,8 +53,11 @@ target_link_libraries(UltraNewsAdmin PRIVATE UltraNewsAdminCore UltraFeedbackCor
 if(TARGET fmt::fmt)
     target_link_libraries(UltraNewsAdmin PRIVATE fmt::fmt)
 endif()
-if(ULTRACANVAS_PLUGIN_TARGETS)
-    target_link_libraries(UltraNewsAdmin PRIVATE ${ULTRACANVAS_PLUGIN_TARGETS})
+# Every format plugin of this build, registered before main() with no code
+# here: the picture of a post may be a drawing or a 3D model
+# (UltraCanvasFileLoader::LoadPictureAs).
+if(TARGET UltraCanvasAllFormats)
+    target_link_libraries(UltraNewsAdmin PRIVATE ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)
 endif()
 target_compile_features(UltraNewsAdmin PRIVATE cxx_std_20)
 set_target_properties(UltraNewsAdmin PROPERTIES

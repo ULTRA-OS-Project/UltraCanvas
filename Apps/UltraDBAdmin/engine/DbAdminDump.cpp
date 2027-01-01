@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminDump.cpp
+// Version: 0.5.0 - DuckDB: its tables in the order of their foreign keys, macros and views in the order of use
 // Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN); the file itself stays English;
 //                  a rename that fails says why (its reason was read after the clean-up overwrote it)
 // Version: 0.3.0 - SQL Server: refused (Export or BACKUP DATABASE instead)
@@ -7,6 +8,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminDump.h"
 
+#include "DbAdminDuckdb.h"
 #include "DbAdminExport.h"       // QuotedName, SqlLiteral
 #include "DbAdminOperations.h"   // QualifiedName
 #include "DbAdminRoutines.h"     // WithoutDefiner
@@ -119,6 +121,7 @@ struct RowSource {
     std::vector<std::string> columns;   // the columns written, in order
     std::string query;                  // what reads them
     bool overriding = false;            // PostgreSQL: OVERRIDING SYSTEM VALUE
+    size_t perInsert = 1;               // rows to one INSERT: DuckDB plans each statement at length
 };
 
 UltraDbResult WriteRows(const std::string& connection, SqlEngine engine, const RowSource& source,
@@ -143,9 +146,9 @@ UltraDbResult WriteRows(const std::string& connection, SqlEngine engine, const R
         std::string text;
         for (size_t r = 0; r < page.Size(); ++r) {
             const UltraDbRow& row = page.Row(r);
-            text += head;
+            text += r % source.perInsert == 0 ? head : std::string("    (");
             for (size_t i = 0; i < row.Size(); ++i) text += (i == 0 ? "" : ", ") + SqlLiteral(row[i], engine);
-            text += ");\n";
+            text += (r + 1) % source.perInsert == 0 || r + 1 == page.Size() ? ");\n" : "),\n";
         }
         if (!file.Put(text)) { result = WriteFailed(path); break; }
         rows += page.Size();
@@ -421,6 +424,218 @@ UltraDbResult DumpMysql(const std::string& connection, const std::string& schema
     return UltraDbResult::Ok();
 }
 
+// ----- DuckDB -----
+
+// Items that name one another, each after those it names: a view reads
+// another view, a macro calls another macro. One DuckDB resolves by name as
+// it makes them, so the order matters; what names itself in a circle keeps
+// the order it came in.
+struct NamedSql {
+    std::string name;
+    std::string sql;
+};
+std::vector<NamedSql> InOrderOfUse(const std::vector<NamedSql>& items) {
+    std::vector<std::vector<size_t>> uses(items.size());
+    for (size_t i = 0; i < items.size(); ++i) {
+        std::vector<SqlToken> tokens;
+        std::string error;
+        if (!TokenizeSql(items[i].sql, tokens, error)) continue;
+        for (const auto& token : tokens) {
+            if (token.kind != SqlToken::Kind::Word && token.kind != SqlToken::Kind::QuotedName) continue;
+            const std::string name = UnquoteName(token);
+            for (size_t k = 0; k < items.size(); ++k)
+                if (k != i && SameSqliteName(items[k].name, name)) uses[i].push_back(k);
+        }
+    }
+    std::vector<NamedSql> out;
+    std::vector<bool> placed(items.size(), false);
+    while (out.size() < items.size()) {
+        size_t next = items.size();
+        for (size_t i = 0; i < items.size() && next == items.size(); ++i)
+            if (!placed[i] && std::all_of(uses[i].begin(), uses[i].end(), [&](size_t k) { return placed[k]; })) next = i;
+        for (size_t i = 0; i < items.size() && next == items.size(); ++i)
+            if (!placed[i]) next = i;
+        placed[next] = true;
+        out.push_back(items[next]);
+    }
+    return out;
+}
+
+// What reads a table's rows so that each comes after the row it refers to in
+// the same table - an employee after the manager - as DuckDB checks a foreign
+// key row by row, and cannot add one to a table that is filled.
+std::string SelectParentsFirst(const std::vector<std::string>& columns, const std::string& target,
+                               const UltraDbTableSchema& table, const UltraDbForeignKeySchema& key) {
+    constexpr SqlEngine engine = SqlEngine::DuckDb;
+    std::string roots, refs, childRefs, up, back, names, order;
+    for (size_t i = 0; i < key.columns.size(); ++i) {
+        const std::string column = QuotedName(engine, key.columns[i]), ref = QuotedName(engine, key.refColumns[i]);
+        const std::string kept = "r" + std::to_string(i);
+        roots += (i ? " OR " : "") + column + " IS NULL";
+        refs += (i ? ", " : "") + ref + " AS " + kept;
+        childRefs += (i ? ", " : "") + std::string("t.") + ref;
+        up += (i ? " AND " : "") + std::string("t.") + column + " = d." + kept;
+        back += (i ? " AND " : "") + std::string("t.") + ref + " = d." + kept;
+    }
+    for (const auto& column : columns) names += (names.empty() ? "t." : ", t.") + QuotedName(engine, column);
+    for (const auto& column : table.primaryKey) order += ", t." + QuotedName(engine, column);
+    return "WITH RECURSIVE d AS (SELECT " + refs + ", 0 AS depth FROM " + target + " WHERE " + roots +
+           " UNION ALL SELECT " + childRefs + ", d.depth + 1 FROM " + target + " t JOIN d ON " + up + ") SELECT " + names +
+           " FROM " + target + " t LEFT JOIN d ON " + back + " ORDER BY d.depth NULLS LAST" + order;
+}
+
+UltraDbResult DumpDuckdb(const std::string& connection, const std::string& schema,
+                         const std::vector<UltraDbObjectSummary>& objects, const DumpOptions& options, PartFile& file,
+                         const std::string& path, size_t& tables, size_t& rows, const std::atomic<bool>* cancel,
+                         const std::function<void(const std::string&, size_t)>& progress) {
+    constexpr SqlEngine engine = SqlEngine::DuckDb;
+    struct Table {
+        UltraDbTableSchema schema;
+        SqliteTableSource source;
+    };
+    std::vector<Table> read, tableList;
+    std::vector<NamedSql> code;         // macros and views
+    std::string comments, triggers, viewDrops;
+    auto comment = [&](const char* what, const std::string& target, const std::string& text) {
+        if (!text.empty()) comments += std::string("COMMENT ON ") + what + " " + target + " IS " + StringLiteral(text) + ";\n";
+    };
+    for (const auto& object : objects) {
+        const std::string target = QualifiedName(engine, schema, object.name);
+        if (object.kind == UltraDbObjectKind::View) {
+            if (!options.structure) continue;
+            UltraDbTableSchema view;
+            const UltraDbResult described = UltraDb_DescribeTable(connection, schema, object.name, view);
+            if (!described) return described;
+            code.push_back({object.name, WithoutTrailingSemicolon(view.viewDefinition) + ";\n"});
+            viewDrops += "DROP VIEW IF EXISTS " + target + ";\n";
+            comment("VIEW", target, view.comment);
+            continue;
+        }
+        if (object.kind != UltraDbObjectKind::Table) continue;     // the sequences are read below
+        Table table;
+        UltraDbResult result = UltraDb_DescribeTable(connection, schema, object.name, table.schema);
+        if (result) result = ReadDuckdbTableSource(connection, schema, object.name, table.source);
+        if (!result) return result;
+        if (options.structure && table.source.createSql.empty())
+            return UltraDbResult::Error(UltraDbResultCode::Unsupported,
+                                        object.name + ": " + Tr("The table's definition was not read."));
+        read.push_back(std::move(table));
+    }
+    // A table after those its foreign keys refer to.
+    while (!read.empty()) {
+        auto next = std::find_if(read.begin(), read.end(), [&](const Table& table) {
+            return std::none_of(table.schema.foreignKeys.begin(), table.schema.foreignKeys.end(), [&](const auto& key) {
+                return key.refTable != table.schema.name &&
+                       std::any_of(read.begin(), read.end(), [&](const Table& other) { return other.schema.name == key.refTable; });
+            });
+        });
+        if (next == read.end()) next = read.begin();
+        tableList.push_back(std::move(*next));
+        read.erase(next);
+    }
+
+    std::string text = "-- DuckDB dump of the schema " + schema + ", written by UltraDBAdmin.\n"
+                       "-- Enum types, sequences, tables, rows, indexes, comments, macros and views.\n"
+                       "BEGIN;\n";
+    std::string indexes;
+    if (options.structure) {
+        UltraDbResultSet types;
+        UltraDbResult result = UltraDb_Query(connection,
+                                             "SELECT type_name, logical_type, array_to_string(labels, chr(31)) AS labels"
+                                             " FROM duckdb_types() WHERE database_name = current_database()"
+                                             " AND schema_name = ? AND NOT internal ORDER BY type_name",
+                                             {UltraDbValue(schema)}, types);
+        if (!result) return result;
+        std::vector<DuckdbSequence> sequences;
+        result = ListDuckdbSequences(connection, schema, sequences);
+        if (!result) return result;
+        std::vector<DuckdbMacro> macros;
+        result = ListDuckdbMacros(connection, schema, macros);
+        if (!result) return result;
+        if (schema != "main") text += "CREATE SCHEMA IF NOT EXISTS " + QuotedName(engine, schema) + ";\n";
+        if (options.dropFirst) {
+            text += viewDrops;
+            for (auto table = tableList.rbegin(); table != tableList.rend(); ++table)
+                text += "DROP TABLE IF EXISTS " + QualifiedName(engine, schema, table->schema.name) + ";\n";
+            for (const auto& sequence : sequences)
+                text += "DROP SEQUENCE IF EXISTS " + QualifiedName(engine, schema, sequence.name) + ";\n";
+        }
+        for (const auto& type : types) {
+            const std::string target = QualifiedName(engine, schema, type["type_name"].AsString());
+            if (type["logical_type"].AsString() != "ENUM") {
+                text += "-- Not written: the type " + target + ", whose definition DuckDB does not report. The tables name "
+                        "what it stands for.\n";
+                continue;
+            }
+            if (options.dropFirst) text += "DROP TYPE IF EXISTS " + target + ";\n";
+            std::string labels, joined = type["labels"].IsNull() ? std::string() : type["labels"].AsString();
+            for (size_t at = 0; !joined.empty() && at != std::string::npos;) {
+                const size_t end = joined.find('\x1f', at);
+                labels += (labels.empty() ? "" : ", ") +
+                          StringLiteral(joined.substr(at, end == std::string::npos ? std::string::npos : end - at));
+                at = end == std::string::npos ? end : end + 1;
+            }
+            text += "CREATE TYPE " + target + " AS ENUM (" + labels + ");\n";
+        }
+        for (const auto& sequence : sequences)
+            text += "CREATE SEQUENCE " + QualifiedName(engine, schema, sequence.name) + sequence.options + ";\n";
+        for (size_t i = 0; i < macros.size();) {
+            size_t end = i + 1;
+            while (end < macros.size() && macros[end].name == macros[i].name) ++end;
+            const std::vector<DuckdbMacro> overloads(macros.begin() + static_cast<std::ptrdiff_t>(i),
+                                                     macros.begin() + static_cast<std::ptrdiff_t>(end));
+            code.push_back({macros[i].name, DuckdbMacroSql(schema, overloads) + ";\n"});
+            i = end;
+        }
+    }
+    for (const auto& table : tableList) {
+        const std::string target = QualifiedName(engine, schema, table.schema.name);
+        const UltraDbForeignKeySchema* self = nullptr;
+        for (const auto& key : table.schema.foreignKeys)
+            if (key.refTable == table.schema.name && !key.columns.empty() && key.columns.size() == key.refColumns.size())
+                self = &key;
+        for (const auto& column : table.schema.columns)
+            if (Lower(column.declaredType).rfind("union(", 0) == 0)
+                text += "-- " + column.name + " is a UNION: its values are written as text, whichever member they are of.\n";
+        if (options.structure) {
+            text += table.source.createSql + ";\n";
+            for (const auto& [name, sql] : table.source.indexes) {
+                std::string index, error;
+                if (!DuckdbIndexOn(sql, QuotedName(engine, name), target, {}, index, error)) index = sql;
+                indexes += index + ";\n";
+            }
+            comment("TABLE", target, table.schema.comment);
+            for (const auto& column : table.schema.columns)
+                comment("COLUMN", target + "." + QuotedName(engine, column.name), column.comment);
+            for (const auto& trigger : table.schema.triggers)
+                triggers += WithoutTrailingSemicolon(trigger.definition) + ";\n";
+        }
+        if (!file.Put(text)) return WriteFailed(path);
+        text.clear();
+        ++tables;
+        if (!options.data) continue;
+        RowSource source;
+        source.target = target;
+        source.columns = WritableColumns(table.schema);
+        source.query = self ? SelectParentsFirst(source.columns, target, table.schema, *self)
+                            : SelectColumns(engine, source.columns, target, table.schema.primaryKey);
+        source.perInsert = self ? 1 : 500;      // a row is not found by one of its own INSERT
+        size_t tableRows = 0;
+        const UltraDbResult result = WriteRows(connection, engine, source, options, file, path, tableRows, cancel,
+                                               progress, table.schema.name);
+        rows += tableRows;
+        if (!result) return result;
+    }
+    text += indexes;
+    if (std::any_of(code.begin(), code.end(), [](const NamedSql& item) { return item.sql.rfind("CREATE OR REPLACE FUNCTION", 0) == 0; }))
+        text += "-- DuckDB does not report the default value of a macro's parameter: write it back (name := value) where\n"
+                "-- a macro has one.\n";
+    for (const auto& item : InOrderOfUse(code)) text += item.sql;
+    text += triggers + comments + "COMMIT;\n";
+    if (!file.Put(text)) return WriteFailed(path);
+    return UltraDbResult::Ok();
+}
+
 } // namespace
 
 UltraDbResult PostgresTableDdl(const std::string& connection, const UltraDbTableSchema& table, PostgresDdl& out) {
@@ -554,6 +769,8 @@ UltraDbResult DumpSchema(const std::string& connection, SqlEngine engine, const 
                  ? DumpSqlite(connection, schema, objects, options, file, path, tables, rows, cancel, progress)
              : engine == SqlEngine::MySql
                  ? DumpMysql(connection, schema, objects, options, file, path, tables, rows, cancel, progress)
+             : engine == SqlEngine::DuckDb
+                 ? DumpDuckdb(connection, schema, objects, options, file, path, tables, rows, cancel, progress)
                  : DumpPostgres(connection, schema, objects, options, file, path, tables, rows, cancel, progress);
     if (!result) return result;            // the part file goes with `file`
     std::string error;

@@ -3,6 +3,7 @@
 // machine has, what the programmer chose, what the checks found and the plan
 // the two together produce. Plain data, no UI, shared by the GUI, the CLI
 // modes and the test suite.
+// Version: 0.1.5 - SystemProfile::ubuntuCodename
 // Version: 0.1.4 - PlanStep::setsUpPackageManager / mayFail (MSYS2 set up by winget)
 // Version: 0.1.3 - Choices::skipped: the Tools step's switches leave a package out
 // Version: 0.1.2 - Assistant::NoAssistant ("None"): a local IDE or compiler, no AI
@@ -50,6 +51,8 @@ struct SystemProfile {
     std::string architecture;        // "x86_64", "arm64" (normalised, see NormalizeArchitecture)
     std::string distributionId;      // Linux: ID= from os-release ("ubuntu"), else empty
     std::string distributionLike;    // Linux: ID_LIKE= ("debian"), else empty
+    std::string ubuntuCodename;      // Linux: UBUNTU_CODENAME= ("noble"), which Ubuntu and what is
+                                     // built on it (Mint, Pop!_OS, Zorin) carry, else empty
     PackageManager packageManager = PackageManager::NoPackageManager;
     std::string packageManagerPath;  // where the manager's program was found, or empty
     std::string msysPrefix;          // Windows: the MSYS2 root ("C:/msys64"), or empty

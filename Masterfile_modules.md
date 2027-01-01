@@ -804,9 +804,13 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `Forget` ends it. Elsewhere `Supported()` is false and nothing is kept
   (`core/UltraCanvasFolderAccess.cpp`). Files a provider has not put on the
   device: `ReadCloudPlaceholder` (an iCloud `.<name>.icloud` stand-in read as
-  its file, every platform), `NeedsDownload` and `Download` (a coordinated
-  read on iOS, done on the UI thread) - the file display lists and fetches
-  them on open (`FilerEntry::notDownloaded`). Test: `FolderAccessTest`.
+  its file, every platform), `CloudPlaceholderPath`, `NeedsDownload`,
+  `Download` (a coordinated read on iOS, done on the UI thread) and
+  `DownloadNow` (the same, waited for on a worker, with Cancel) - the file
+  display lists them (`FilerEntry::notDownloaded`) and fetches them before an
+  open, an *Open with* another application, a copy or a move, and for a
+  thumbnail or text page up to `SetPreviewDownloadLimit` (50 MB). Test:
+  `FolderAccessTest`.
   See `Docs/UltraCanvas/UltraCanvasFolderAccess.md`.
 
 - **UltraCanvasCompoundFile** (`UltraCanvasCompoundFile.h`) — read-only OLE2
@@ -1264,6 +1268,21 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (Settings, Tab style).
   `TabDesignTest` covers it. See `Docs/UltraCanvas/UltraCanvasTabDesign.md`.
 
+  Every scrollbar is one: `UltraCanvasTheme::shape` (`ThemeShape`,
+  `ThemeScrollbar`: thumb, distance, ends, when it shows), filled from the
+  host and the three choices of `Appearance.conf` (`scrollbar`,
+  `scrollbarshow`, `corners`; UOS-Settings > Appearance > Look > Shape), an
+  Own theme's by `TakeHostShape`. `UltraCanvasScrollbarPainter.h` holds
+  `ScrollbarStyle` (its `Gutter()` is the room a layout keeps beside the
+  content), `ScrollbarPainter` (place, geometry, drawing, hit test) and
+  `PaintedScrollbar`, one bar of an element that paints its whole view itself
+  (file view, album, text area, rich text edit, spreadsheet, Markdown view,
+  calendar, video timeline); `UltraCanvasScrollbar` is the element everything
+  else uses. `scripts/check_ui_reuse.py` refuses a bar drawn otherwise and
+  `ScrollbarShapeTest` measures them all. See *The shape* in
+  `Docs/UltraCanvas/UltraCanvasTheme.md` and
+  `Docs/UltraCanvas/UltraCanvasScrollbarExamples.md`.
+
   Colours an application sets by hand follow a change of look through
   `UltraCanvasThemeFollow.h`: `Fill`, `Ink`, `Frame` (a role, or a function
   of the application's that returns a colour) and `Style(element, slot,
@@ -1503,7 +1522,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     display settings (`ms-settings:display`; System Settings > Displays;
     the desktop's display tool on Linux).
   - `ReadAudioOutput` → `DesktopAudioOutput` (the default output's name,
-    volume and mute), `SetAudioOutputVolume`, `SetAudioOutputMuted` - the
+    volume and mute, whether it is a headset, whether it is on Bluetooth), `SetAudioOutputVolume`, `SetAudioOutputMuted` - the
     loudspeaker through the sound server (libpulse loaded at run time:
     PulseAudio or PipeWire; Core Audio's `IAudioEndpointVolume` on Windows).
   - `PublishNotice` / `RemoveNotice` / `ReadNotices` / `ReadNotice` /
@@ -2115,8 +2134,10 @@ engine; these classes hold the pixels being edited and hand them to it.
   `IsModelGraphicsPath`, `GetModelRasterExtensions`, `InspectModelFile`
   (triangles, vertices, bounds), `RasterizeModelFile` / `RasterizeMesh` →
   `UCRasterLayer`, and the pixmap level underneath: `RenderMeshPreviewPixmap`
-  (the Filer's fixed three-quarter thumbnail pose) and `RenderMeshPixmap`
-  (any pose and colour). Software throughout — no GL, no window, thread-safe —
+  (the Filer's fixed three-quarter thumbnail pose), `RenderMeshPixmap`
+  (any pose and colour) and `RenderMeshFramed` (that view enlarged and centred
+  until the model fills the picture, as FileLoader's `LoadPicture` shows it).
+  Software throughout — no GL, no window, thread-safe —
   which is what lets the Filer call it from decode workers and makes the still
   identical on every build. Formats are whatever this process reads: STL from
   core, the rest once `RegisterModelFormatsPlugin()` has installed the preview
@@ -2539,6 +2560,30 @@ type `WritableModelExtensions()` lists (`ConvertModelFile`,
 `UltraCanvasModelPreview.h`); pictures, drawings, sounds and videos through the
 calls above. The same type is copied as it is. `CanSaveWithPassword` says which
 types keep a protected file's password. The media viewer's Save as is these calls.
+
+Any file as a picture for one place - a desktop's background, a slide's
+backdrop, a card - in exactly the size the place needs:
+`UltraCanvasFileLoader::LoadPicture(path, FilePictureRequest, error)`
+(`core/UltraCanvasFileLoaderPicture.cpp`; size, device scale, `ImageFitMode`,
+background) gives a `UCPixmap` of a bitmap, a layered image, a drawing or PDF
+page (drawn at the size) or a 3D model (rendered at it, whole in the place),
+on any thread, keeping what it drew in the thumbnail cache.
+`AddPictureLoadTypes(opts)` is the Open dialog's types for it;
+`GetPictureCategory`, `CanLoadPicture`, `GetPictureLoadExtensions` say what a
+file is as a picture and whether. UltraDesktop's wallpaper and UOS-Settings'
+wallpaper page are these calls. Never a list of picture types, or the Bitmap
+category alone, for such a place.
+
+The same picture as a file for a receiver that shows a few types only - a mail,
+a website, a post, an AI model: `UltraCanvasFileLoader::LoadPictureAs(path,
+FilePictureFormats, FilePictureFile&, error)`. A file of an accepted type goes
+through byte for byte, any other becomes PNG or JPEG bytes with name and MIME
+type, within a size and a number of bytes. UltraMail, UltraPress, UltraSocial,
+UltraAI's chat and UltraNewsAdmin choose their pictures this way; the picture of
+an office document is `LoadOfficePicture` (`UltraCanvasOfficeClipboard.h`), which
+calls it for what no office file keeps, and `UltraCanvasProfilePicture` takes any
+such file too. `LoadInBackground(load, loaded)` runs such a load on a worker
+thread and what it is for on the UI thread.
 
 The words in a file, as plain text: `UltraCanvasFileLoader::ExtractText(path,
 password)` (`TextExtractionResult`: text, `TextExtractionMethod`, error) reads
@@ -3749,6 +3794,10 @@ UltraIM elements must comply with the following rules:
   `UltraIM_SetRecoveryEnabled`, `UltraIM_StartRecovery`,
   `UltraIM_FinishRecovery` (the account back on a new computer once the
   owner approves the link e-mailed to them; NeedsInput until then)
+- `UltraIM_ShowPlanPass` (a phone number is confirmed only for an account
+  with a paid plan, which a pass says), `UltraIM_StopRecovery`,
+  `UltraIM_GetPendingRecovery` (the account back by a link texted to its
+  confirmed number: handed over after a wait, which its owner can stop)
 
 **Implementation status:** Phase 1 core implemented — target `UltraIM`
 (`UltraCanvas/{include,core}/UltraIM/`, umbrella `<UltraIM/UltraIM.h>`): the
@@ -3842,7 +3891,8 @@ Also: `UltraRtc_IsAvailable`, `UltraRtc_GetVersion`, `UltraRtc_GetLocalDescripti
 `UltraRtc_SetPreferredDevices` / `UltraRtc_GetPreferredDevices` (the
 microphone, speaker and camera an application chose: what a Start call
 opens when it names none - by id, then by name - moved during a call too,
-with what became of each answered).
+with what became of each answered); `UltraRtc_GetSilentDevices` (a
+microphone or speaker of a call that was unplugged).
 
 **Phase 3 — video:** `UltraRtc_AddVideoTrack`, `UltraRtc_SendVideoFrame`,
 `UltraRtc_SetVideoConfig` (another size mid-call: a shared screen),

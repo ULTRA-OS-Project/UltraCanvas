@@ -41,6 +41,7 @@
   "block kept as rich text: {0}": "ब्लॉक को रिच टेक्स्ट के रूप में रखा गया: {0}",
   "BLOCKS OF {0}": "{0} के ब्लॉक",
   "Blocks side by side; each child is one column.": "साथ-साथ रखे ब्लॉक; हर चाइल्ड एक कॉलम है।",
+  "Browsers do not show {0} in a page. Make a picture of it for the pages? With No it is added as it is, for a download.": "ब्राउज़र पेज में {0} नहीं दिखाते। पेजों के लिए इसका चित्र बनाएँ? नहीं चुनने पर यह जैसा है वैसा ही, डाउनलोड के लिए जोड़ा जाता है।",
   "Buttons": "बटन",
   "Buttons: title, url or page, primary": "बटन: title, url या page, primary",
   "cannot copy media: {0}": "मीडिया कॉपी नहीं की जा सकती: {0}",

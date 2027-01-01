@@ -13,8 +13,8 @@
 #     the library's uninstrumented copies of them (an archive member whose
 #     every symbol is already defined is never linked). html-fuzz.yml runs
 #     them.
-# Version: 1.0.0
-# Last Modified: 2026-12-05
+# Version: 1.0.1
+# Last Modified: 2026-12-31
 # Author: UltraCanvas Framework
 
 set(UC_FUZZ_DIR ${CMAKE_CURRENT_LIST_DIR})
@@ -54,7 +54,8 @@ function(ultracanvas_add_reader_fuzz name source corpus)
     endif()
 
     if(ULTRACANVAS_BUILD_FUZZERS)
-        add_executable(${name}ReaderFuzzer ${UC_FUZZ_DIR}/${source} ${F_READER})
+        add_executable(${name}ReaderFuzzer ${UC_FUZZ_DIR}/${source}
+                       ${UC_FUZZ_DIR}/FuzzLeakSuppressions.cpp ${F_READER})
         foreach(obj IN LISTS F_OBJECTS)
             target_sources(${name}ReaderFuzzer PRIVATE $<TARGET_OBJECTS:${obj}>)
         endforeach()

@@ -41,6 +41,7 @@
   "block kept as rich text: {0}": "блок сохранён как форматированный текст: {0}",
   "BLOCKS OF {0}": "БЛОКИ: {0}",
   "Blocks side by side; each child is one column.": "Блоки рядом друг с другом; каждый дочерний блок — одна колонка.",
+  "Browsers do not show {0} in a page. Make a picture of it for the pages? With No it is added as it is, for a download.": "Браузеры не показывают {0} на странице. Сделать из него изображение для страниц? При ответе «Нет» файл добавляется как есть, для скачивания.",
   "Buttons": "Кнопки",
   "Buttons: title, url or page, primary": "Кнопки: title, url или page, primary",
   "cannot copy media: {0}": "не удаётся скопировать медиафайлы: {0}",

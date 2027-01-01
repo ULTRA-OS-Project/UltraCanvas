@@ -787,7 +787,7 @@ void LongMenuScrollChecks() {
         return hovered;
     };
     const Point2Di row(at.x + 40, at.y + 100);
-    const Point2Di bar(at.x + at.width - style.borderWidth - static_cast<int>(style.scrollbarStyle.trackSize) / 2, at.y + 20);
+    const Point2Di bar(at.x + at.width - style.borderWidth - style.scrollbarStyle.Gutter() / 2, at.y + 20);
 
     const int first = rowAt(row);
     TEST("pointing at a row opens its submenu", first >= 0 && top() != menu.get());

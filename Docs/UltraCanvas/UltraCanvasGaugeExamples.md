@@ -60,7 +60,7 @@ All modes share the same value model (`min`/`max`/`current`), the same colour an
 - **Progress & linear meters**: Linear Bar, LED bar, Segmented (brick) bar, Multi-Pointer bar, Bar with arrow, Linear Scale
 - **Round (CircularRing) gauges**: solid-arc, segmented, dashed and chunky "segmented-ring" styles, with optional liquid surface fill (straight or waved), faded colours, and a centre value/label/icon
 - **Specialized shapes**: Battery (bar or LED pointer), Thermometer, Cylinder, Digital LED/LCD panel
-- **Clock designs**: `AnalogClock` in eleven designs - a station clock, Roman numerals, a pilot's watch, a sky with the sun and the moon, rings, a clock radio ... - with or without the seconds, 12 or 24 hours
+- **Clock designs**: `AnalogClock` in twelve designs - a station clock, Roman numerals, a pilot's watch, a sky with the sun and the moon, rings, a clock radio, an LCD watch ... - with or without the seconds, 12 or 24 hours
 - **Live displays**: Analog Clock and Digital clock mode tick once a second; Stopwatch has Start/Stop/Reset controls
 - **Decorations**: coloured `GaugeRangeSegment` zones, `GaugeThreshold` markers, `GaugeExternalPointer` arrows and a secondary `GaugeSubDial`
 - **Built-in centre icons**: battery and bolt glyphs for round gauges
@@ -97,7 +97,7 @@ enum class GaugeMode {
     Semicircular,       // 180° arc gauge with needle (temperature, sales)
     Quadrant,           // 90° arc gauge
     Compass,            // 360° compass with cardinal directions
-    AnalogClock,        // a clock that keeps time, in one of eleven designs (SetClockDesign)
+    AnalogClock,        // a clock that keeps time, in one of twelve designs (SetClockDesign)
     Stopwatch,          // stopwatch with optional sub-dial
 
     // Progress / bar
@@ -331,7 +331,8 @@ void SetClockCompact(bool compact);             // Classic fills the element, fo
 | `DayAndNight` | `daynight` | the sky of the hour: the sun crosses it by day, the moon among stars by night |
 | `Rings` | `rings` | hours, minutes and seconds as three rings that fill, the time in the middle |
 | `Digital` | `digital` | hours and minutes on two flaps, the seconds a line under them |
-| `SevenSegments` | `segments` | a clock radio's red segments on black |
+| `SevenSegments` | `segments` | a clock radio's red segments on black, a lighter red when they are small |
+| `Lcd` | `lcd` | a digital watch: dark segments on a grey-green display |
 | `Figures` | `figures` | the time as text and nothing else |
 
 `Minimal`, `Rings`, `Digital` and `Figures` are drawn in the clock's colours
@@ -339,7 +340,8 @@ void SetClockCompact(bool compact);             // Classic fills the element, fo
 `SetTrackColor`, and `SetGaugeColor` for the seconds); the others have their
 own on any ground. Every design but `Classic` fills the element, under the
 title if it has one, and draws fewer marks when it is small, so it works at
-44 px in a status bar as at 400.
+44 px in a status bar as at 400. The two displays of segments are drawn on
+whole pixels there, without the unlit segments, and write PM as a dot.
 
 For a list of them - a menu, a gallery, a settings file:
 

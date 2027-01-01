@@ -180,7 +180,7 @@ The following features are planned for future releases:
 
 ## License
 
-MIT License - Copyright 2025 ULTRA OS Development GmbH (contributions welcome)
+MIT License - Copyright 2027 ULTRA OS Development GmbH (contributions welcome)
 
 The libraries, fonts and data UltraCanvas uses, with their sources and
 licences: [Docs/Dependencies.md](Docs/Dependencies.md) and

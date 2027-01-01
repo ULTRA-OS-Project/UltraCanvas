@@ -403,15 +403,21 @@ a *Settings...* button with a gear.
 | A picture on the clipboard (a screenshot, *Copy image* in a browser, a selection in a drawing program), then Ctrl+V | a document, a slide | the picture |
 | Text with a picture of it beside it (a spreadsheet's cells, a browser's selection) | a document, a slide | the text |
 
-Pictures of every type this build reads are taken, by *Insert > Picture*
-too: PNG, JPEG, GIF, BMP, TIFF, SVG, EMF and WMF are stored as they are (WebP
-too in a document), anything else - HEIC, AVIF, TGA, a camera's raw file, and
-WebP on a slide - as PNG, no larger than 4096 pixels on its longer side, so
-that Word, PowerPoint and LibreOffice show the saved file's pictures. A file
-whose name ends like a picture's and is none adds nothing.
+Pictures of every type this build reads are taken, and so are drawings (DXF,
+CorelDRAW, Xara, Illustrator, OpenDocument ...), layered images and 3D models
+(STL, OBJ, STEP ...) - by *Insert > Picture* of a document, a spreadsheet and a
+presentation too. PNG, JPEG, GIF, BMP, TIFF, SVG, EMF and WMF are stored as they
+are (WebP too in a document), anything else is converted, so that Word,
+PowerPoint and LibreOffice show the saved file's pictures: a HEIC, an AVIF, a
+camera's raw file (and WebP on a slide) as PNG, or as JPEG where the PNG would be
+large, no larger than 4096 pixels on its longer side; a drawing or a 3D model
+drawn 2048 pixels wide or high, with nothing painted behind it. A PDF chosen
+with *Insert > Picture* is a picture of its first page; one dropped on the
+window is a document to open. A file whose name ends like a picture's and is
+none adds nothing.
 
 Not yet: a drop that mixes documents and pictures opens the documents and
-leaves the pictures; a spreadsheet takes no pictures (its model has none).
+leaves the pictures; a spreadsheet takes no dropped or pasted pictures.
 On macOS files dragged from the Finder are taken as on Linux and Windows,
 and so is a picture dragged out of a program that only promises a file (a
 web page's picture in Safari, a photo in Photos, an attachment in Mail): it

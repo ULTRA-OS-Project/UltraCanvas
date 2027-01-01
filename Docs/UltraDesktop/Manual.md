@@ -32,13 +32,20 @@ shows what your devices and connections are doing.
 
 ### 2.1 On Windows: install
 
-1. Run the installer, `UltraCanvas-Setup-Windows-<version>-<arch>.exe`. It
+1. Download the installer, `UltraCanvas-Setup-Windows-<version>-<arch>.exe`,
+   from the [release page](https://github.com/ULTRA-OS-Project/UltraCanvas/releases)
+   (under **Assets**) and run it: the one ending in `x86_64` for an Intel or AMD processor, in `arm64` for an ARM
+   one (Snapdragon). With the wrong one it says so and installs nothing. It
    installs for your account only, into
    `%LOCALAPPDATA%\Programs\UltraCanvas`, and needs no administrator rights.
-2. On the last page, **Use UltraDesktop as my Windows desktop** is not ticked.
+2. On the page **Desktop Layout**, choose how UltraDesktop is arranged when it
+   starts: **Taskbar and toolbar**, **Top strip and dock** or **One panel with
+   labels** (section 3). Where UltraDesktop has been used before, **Keep the
+   layout I have** is chosen. You can change it at any time in UOS-Settings.
+3. On the last page, **Use UltraDesktop as my Windows desktop** is not ticked.
    Tick it if you want UltraDesktop at every sign-in, beside Explorer
    (section 6.2). You can change your mind at any time in UOS-Settings.
-3. The installer adds Start-menu entries for the applications. UltraDesktop is
+4. The installer adds Start-menu entries for the applications. UltraDesktop is
    among them.
 
 ### 2.2 Trying it without changing anything
@@ -359,10 +366,10 @@ else, closes it.
 panel opens the same window). On the left you see the clock as it will be on
 the bar, only larger; every change shows on the bar at once:
 
-- **Design** - eleven clocks to choose from, each running: a classic dial, a
+- **Design** - twelve clocks to choose from, each running: a classic dial, a
   station clock, a minimal one, Roman numerals, a pilot's watch, a Bauhaus
   dial, a sky with the sun by day and the moon by night, three rings, two
-  flaps, a clock radio's red digits, and plain figures.
+  flaps, a clock radio's red digits, an LCD watch, and plain figures.
 - **Seconds** - on or off. The dial with the Roman numerals never shows them.
 - **Hours** - as your region writes the time, or always 24 or 12 hours.
 - **Name of the day** - off, short (*Mo*) or in full (*Monday*).
@@ -376,11 +383,26 @@ Click the loudspeaker icon on the info panel for the volume panel: the
 output's name, a slider for its volume and a **Mute** switch. The icon's
 tooltip names the volume ("Loudspeaker: 63%"), says when something is
 playing, and the icon shows a red dot while muted. A change made elsewhere -
-the keyboard's volume keys, another program - shows within ten seconds.
+the keyboard's volume keys, another program - shows within two seconds.
+
+The icon shows what you hear through:
+
+| Icon | The sound goes to |
+|---|---|
+| loudspeaker | a loudspeaker or a monitor |
+| headset | headphones, a headset or earphones, by cable or by Bluetooth |
+| either one in blue | it is connected by Bluetooth |
+
+It changes when the sound moves: plug a headset in, or connect your Bluetooth
+earphones, and the icon turns into the headset as soon as the system plays
+through it. The tooltip then says "Headphones: 63%", and over Bluetooth the
+device's name with it.
 
 On Linux this talks to PulseAudio or PipeWire; on Windows to the default
 output. When no sound server answers, the panel says so and the slider is
-greyed out.
+greyed out. Whether it is a headset is what the device says about itself, and
+where it says nothing, its name. Some laptops play through the headphone jack
+under the loudspeaker's name on Windows; the icon then stays a loudspeaker.
 
 ### 4.10 The info panel
 
@@ -462,7 +484,10 @@ The Task Manager icon at the foot of the info panel opens it.
 Right-click the **wallpaper** for the desktop's menu:
 
 - **Change wallpaper...** picks a picture; **Default wallpaper** goes back
-  to ULTRA OS's own picture.
+  to ULTRA OS's own picture. Any picture will do: a photo in every usual
+  format, a moving GIF, a drawing (SVG, PDF, DXF, CorelDRAW and more) or a 3D
+  model (STL, OBJ, STEP and more). A drawing or a model is made into a picture
+  as sharp as your screen, which can take a few seconds the first time.
 - **Live Earth** puts a picture of the Earth from space behind the desktop, and
   keeps it new. Choose the picture: the ones of the **Earth** widget (section
   4.14), or **Off**.
@@ -763,6 +788,7 @@ its name. The round green **+** is **Add widget**, then come **Refresh**,
   - **Digital** - the hour and the minute on two flaps, the seconds as a bar under
     them, with 12 or 24 hours as your region writes them;
   - **Clock radio** - red digits on black;
+  - **LCD watch** - dark digits on a grey-green display, as on a digital watch;
   - **Plain figures** - the time as large as it fits, and nothing else.
 
   **Show the seconds**, at the end of the list, turns them off.
@@ -1196,6 +1222,8 @@ from a system one.
 ```
 UltraDesktop                       open the desktop
 UltraDesktop --edge left|top|bottom|right  the taskbar on that edge, for this run only
+UltraDesktop --set-layout bars|dock|panel  keep this layout in the settings and exit; a
+                                   running desktop changes to it
 UltraDesktop --settings <file>     use another settings file
 UltraDesktop --windows             print the open windows and exit
 UltraDesktop --apps                print the installed applications and exit

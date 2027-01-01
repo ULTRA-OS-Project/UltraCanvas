@@ -1,13 +1,15 @@
 // Apps/UltraPress/engine/UltraPressMedia.cpp
 // See UltraPressMedia.h.
+// Version: 0.9.0 - ImportPicture, ShownByBrowsers
 // Version: 0.8.3 - the library's messages through Tr
 // Version: 0.8.2 - site paths through SitePathText: '\' kept in a name off Windows
 // Version: 0.7.1 - dimensions, prune, clean names
 // Version: 0.6.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressMedia.h"
 
+#include "UltraCanvasFileLoader.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -243,7 +245,12 @@ std::vector<ValidationIssue> ValidateMedia(const Site& site, const std::string& 
     return issues;
 }
 
-bool ImportMedia(const std::string& siteDirectory, const std::string& sourcePath, std::string& mediaPath, std::string& error) {
+namespace {
+
+// A file on its way into <site>/media: `sourcePath` copied, or `made` - the
+// bytes of the picture made of it - written under `madeName`.
+bool BringIn(const std::string& siteDirectory, const std::string& sourcePath, const std::vector<uint8_t>* made,
+             const std::string& madeName, std::string& mediaPath, std::string& error) {
     const fs::path root = UltraCanvas::PathFromUtf8(siteDirectory);
     const fs::path source = UltraCanvas::PathFromUtf8(sourcePath);
     std::error_code ec;
@@ -255,7 +262,7 @@ bool ImportMedia(const std::string& siteDirectory, const std::string& sourcePath
     // Already one of ours: a file under media/ is named, not copied twice.
     const fs::path canonicalSource = fs::weakly_canonical(source, ec);
     const fs::path canonicalMedia = fs::weakly_canonical(media, ec);
-    if (!canonicalSource.empty() && !canonicalMedia.empty()) {
+    if (!made && !canonicalSource.empty() && !canonicalMedia.empty()) {
         const std::string inside = UltraCanvas::PathToUtf8(canonicalSource.lexically_relative(canonicalMedia));
         if (!inside.empty() && inside.rfind("..", 0) != 0 && inside != ".") {
             mediaPath = SitePathText("media/" + inside);
@@ -267,17 +274,54 @@ bool ImportMedia(const std::string& siteDirectory, const std::string& sourcePath
         error = TrF("cannot create {0}: {1}", UltraCanvas::PathToUtf8(media), ec.message());
         return false;
     }
-    const std::string candidate = CleanMediaName(UltraCanvas::PathToUtf8(source.filename()), [&](const std::string& name) {
-        return fs::exists(media / UltraCanvas::PathFromUtf8(name), ec);
+    const std::string name = made ? madeName : UltraCanvas::PathToUtf8(source.filename());
+    const std::string candidate = CleanMediaName(name, [&](const std::string& wanted) {
+        return fs::exists(media / UltraCanvas::PathFromUtf8(wanted), ec);
     });
     const fs::path target = media / UltraCanvas::PathFromUtf8(candidate);
-    fs::copy_file(source, target, fs::copy_options::none, ec);
-    if (ec) {
+    if (made) {
+        if (!UltraCanvas::UltraCanvasFileLoader::SaveFile(UltraCanvas::PathToUtf8(target), *made, error)) return false;
+    } else if (fs::copy_file(source, target, fs::copy_options::none, ec); ec) {
         error = TrF("cannot copy {0}: {1}", sourcePath, ec.message());
         return false;
     }
     mediaPath = "media/" + candidate;
     return true;
+}
+
+// What every browser shows in a page.
+const std::vector<std::string>& BrowserPictureTypes() {
+    static const std::vector<std::string> types = {"png", "jpg", "jpeg", "gif", "webp", "avif", "svg"};
+    return types;
+}
+
+} // namespace
+
+bool ImportMedia(const std::string& siteDirectory, const std::string& sourcePath, std::string& mediaPath, std::string& error) {
+    return BringIn(siteDirectory, sourcePath, nullptr, std::string(), mediaPath, error);
+}
+
+bool ShownByBrowsers(const std::string& path) {
+    const std::vector<std::string>& types = BrowserPictureTypes();
+    return std::find(types.begin(), types.end(), LowerExtension(path)) != types.end();
+}
+
+bool ImportPicture(const std::string& siteDirectory, const std::string& sourcePath, std::string& mediaPath, std::string& error) {
+    std::error_code ec;
+    if (!fs::is_regular_file(UltraCanvas::PathFromUtf8(sourcePath), ec)) {
+        error = TrF("{0}: not a file", sourcePath);
+        return false;
+    }
+    UltraCanvas::FilePictureFormats browser;
+    browser.types = BrowserPictureTypes();
+    UltraCanvas::FilePictureFile picture;
+    if (!UltraCanvas::UltraCanvasFileLoader::LoadPictureAs(sourcePath, browser, picture, error)) return false;
+    // The file itself, unless its name says another type than its bytes: the
+    // name is what a web server tells the browser.
+    if (!picture.converted && picture.name == UltraCanvas::PathToUtf8(UltraCanvas::PathFromUtf8(sourcePath).filename())) {
+        return ImportMedia(siteDirectory, sourcePath, mediaPath, error);
+    }
+    return BringIn(siteDirectory, sourcePath, &picture.bytes, picture.name, mediaPath, error);
 }
 
 bool RemoveMedia(const std::string& siteDirectory, const std::string& mediaPath, std::string& error, const Site* site,

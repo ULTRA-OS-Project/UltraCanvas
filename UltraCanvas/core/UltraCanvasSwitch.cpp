@@ -1,5 +1,6 @@
 // UltraCanvasSwitch.cpp
 // Toggle switch rendering with optional orientation, thumb icons, and state labels.
+// Version: 1.6.1 - the focus ring is an outline: filled, it tinted the whole switch
 // Version: 1.6.0 - state and side labels are centred on their capitals, not their line box
 // Version: 1.5.0 - switch.thumb, switch.thumb-border
 // Version: 1.4.0 - SwitchVisualStyle::FromTheme
@@ -410,7 +411,7 @@ namespace UltraCanvas {
                 track.y - base.focusRingWidth,
                 track.width + 2 * base.focusRingWidth,
                 track.height + 2 * base.focusRingWidth);
-        ctx->DrawFilledRectangle(focusRect, base.focusRingColor,
+        ctx->DrawFilledRectangle(focusRect, Colors::Transparent,
                                  base.focusRingWidth, base.focusRingColor,
                                  baseRadius + base.focusRingWidth);
     }

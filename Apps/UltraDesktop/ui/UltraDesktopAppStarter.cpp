@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopAppStarter.cpp
 // The Apps window. See the header.
+// Version: 0.10.6 - the room beside the scrollbar is ScrollbarStyle::Gutter()
 // Version: 0.10.5 - the search ignores capitals in every script; an accent may be left out
 // Version: 0.10.4 - added programs among the installed ones: names are in the order of the interface's language, accents with their letter
 // Version: 0.10.3 - Open(over): measured and centred on the desktop's monitor, not on whichever
@@ -704,7 +705,7 @@ float UltraDesktopAppStarter::PageWidthOf(int windowWidth) const {
     // track was not counted until the grid needed the width to the pixel: a
     // line was reckoned 16 px wider than it was, and a tile too many.)
     const float track = tilesScroll_
-            ? static_cast<float>(tilesScroll_->GetContainerStyle().scrollbarStyle.trackSize) : 0.0f;
+            ? static_cast<float>(tilesScroll_->GetContainerStyle().scrollbarStyle.Gutter()) : 0.0f;
     return static_cast<float>(windowWidth) - 2 * kPagePadding - track - kScrollbarGap;
 }
 

@@ -1,5 +1,8 @@
 // include/UltraCanvasTreeView.h
 // Hierarchical tree view with icons and text for each row
+// Version: 1.24.1 - 2026-12-30 - Space with Super or Alt held is not the tree's key; Ctrl+Space only adds
+//                       to a multi-selection
+// Version: 1.24.0 - 2026-12-30 - the scrollbar in the theme's shape
 // Version: 1.23.0 - 2026-12-27 - OnWheelTravel: a wheel event's measured travel scrolls the rows
 // Version: 1.22.0 - 2026-12-14 - ForgetDestroyedWindow reaches its scrollbar, which SetWindow reaches too
 // Version: 1.21.1 - 2026-12-12 - ScrollTo measures the rows first, so a row that came on show
@@ -68,7 +71,7 @@
 //                  into the removed subtree
 // Version: 1.0.0 - the tree view: rows with icons and text, expanders, check flags, lines
 //                  (the numbers before 1.6.0 were given afterwards, from the framework changelog)
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-30
 #pragma once
 
 #include "UltraCanvasCommonTypes.h"
@@ -636,7 +639,7 @@ public:
     // Restyle the vertical scrollbar after construction. The style was
     // previously only consumed once, inside CreateScrollbar(), so callers had
     // no way to change the track size / colours later. Re-applies to the live
-    // scrollbar and re-measures so a new trackSize takes effect immediately.
+    // scrollbar and re-measures so a new width takes effect immediately.
     void SetVerticalScrollbarStyle(const ScrollbarStyle& style);
     const ScrollbarStyle& GetVerticalScrollbarStyle() const { return scrollbarStyle; }
     

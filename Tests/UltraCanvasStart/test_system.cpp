@@ -1,10 +1,14 @@
 // Tests/UltraCanvasStart/test_system.cpp
 // os-release parsing, the distribution -> package manager mapping, detection.
+// Version: 0.1.1 - DetectSystem reads the Ubuntu release behind the distribution
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 
 #include "StartSystem.h"
+
+#include <fstream>
+#include <sstream>
 
 using namespace UltraCanvasStart;
 
@@ -40,6 +44,11 @@ TEST(DetectSystem_reports_this_platform) {
     REQUIRE(!profile.architecture.empty());
 #if defined(__linux__)
     REQUIRE(profile.platform == Platform::Linux);
+    std::ifstream file("/etc/os-release");
+    std::stringstream text;
+    text << file.rdbuf();
+    auto values = ParseOsRelease(text.str());
+    if (file) REQUIRE_EQ(profile.ubuntuCodename, values["UBUNTU_CODENAME"]);
 #endif
 }
 

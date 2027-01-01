@@ -3,6 +3,7 @@
 // backend. Applications include UltraCanvasDesktopShell.h instead; this
 // header exists so OS/<Platform>/UltraCanvas*DesktopShell.cpp and the shared
 // core agree on one set of entry points.
+// Version: 1.18.0 - AudioOutputHints, DescribeAudioOutput: a headset or a loudspeaker, by Bluetooth or not
 // Version: 1.17.0 - MonitorSizeFromEdid, SetMonitorSize
 // Version: 1.16.0 - MonitorModelFromEdid, MonitorModelFromMakeAndModel, IsBuiltInConnection
 // Version: 1.15.0 - ULTRACANVAS_LAUNCHER_COUNTS_NATIVE (UltraCanvasLauncherCounts on Linux/BSD)
@@ -25,7 +26,7 @@
 // Version: 1.4.0 - DesktopReplacement::Instead, the tray host, EndSession
 // Version: 1.3.0 - the Windows backend; ListNativeApplications;
 //                  in place of the system's desktop
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASDESKTOPSHELLBACKEND_H
@@ -227,6 +228,21 @@ namespace DesktopShellBackend {
     // The default output's volume: `available` false with `error` set when
     // no sound server answers.
     DesktopAudioOutput ReadAudioOutput();
+    // What a system says about an output besides its name, in the words of
+    // the freedesktop sound servers; the Windows backend puts its own answers
+    // into the same ones. Empty where it says nothing.
+    struct AudioOutputHints {
+        std::string formFactor;   // "headset", "headphone", "speaker", "internal" ...
+        std::string port;         // the active port: "analog-output-headphones", "headset-output"
+        std::string bus;          // "bluetooth", "usb", "pci"
+        std::string api;          // "bluez", "bluez5", "alsa"
+        std::string id;           // the server's own name: "bluez_output.AA_BB..."
+    };
+    // Sets `headphones` and `bluetooth` from them and from the output's name
+    // (`out.device`). The port is asked first - a laptop's jack is the same
+    // output as its loudspeaker, on another port - then the form factor, and
+    // the name where neither says headphones.
+    void DescribeAudioOutput(DesktopAudioOutput& out, const AudioOutputHints& hints);
     bool SetAudioOutputVolume(int percent, std::string& error);
     bool SetAudioOutputMuted(bool muted, std::string& error);
 

@@ -1,20 +1,23 @@
 // Apps/UltraPress/ui/UltraPressMediaDialog.cpp
 // See UltraPressMediaDialog.h.
+// Version: 0.10.0 - every picture, drawing and 3D model can be added; what browsers do not show becomes a PNG or JPEG
 // Version: 0.9.0 - every text of the dialog goes through Tr (UltraLocalisation)
 // Version: 0.8.0 - the theme's colours, light or dark
 // Version: 0.7.1 - a picture's pixels in the row; Remove unused
 // Version: 0.6.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressMediaDialog.h"
 #include "UltraPressTheme.h"
 
+#include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasImageElement.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasModalDialog.h"
+#include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasSpacer.h"
 #include "UltraCanvasTheme.h"
 #include "UltraLocalisation/UltraLocalisation.h"
@@ -22,6 +25,7 @@
 #include "UltraPressMedia.h"
 
 #include <memory>
+#include <thread>
 #include <vector>
 
 using namespace UltraCanvas;
@@ -56,6 +60,7 @@ struct State {
     std::vector<MediaFile> files;
     int selected = -1;
     UltraCanvasModalDialog* dlg = nullptr;
+    std::weak_ptr<UltraCanvasModalDialog> open;   // none once the dialog has closed
     std::shared_ptr<UltraCanvasContainer> list;
     std::shared_ptr<UltraCanvasLabel> status;
     std::shared_ptr<UltraCanvasButton> removeBtn, pruneBtn, chooseBtn;
@@ -158,6 +163,43 @@ void Refill(const std::shared_ptr<State>& st) {
     }
 }
 
+// The chosen file brought into the folder and selected: as it is, or - for a
+// type browsers do not show - as a picture made of it, on a worker thread: a
+// large 3D model takes seconds.
+void AddFile(const std::shared_ptr<State>& st, const std::string& path, bool asPicture) {
+    const auto added = [](const std::shared_ptr<State>& st, bool ok, const std::string& mediaPath, const std::string& error) {
+        if (!ok) {
+            Note(st->status, true);
+            st->status->SetText(error);
+            return;
+        }
+        Refill(st);
+        for (size_t i = 0; i < st->files.size(); ++i) {
+            if (st->files[i].path == mediaPath) st->selected = static_cast<int>(i);
+        }
+        Refill(st);
+        if (st->onChanged) st->onChanged();
+    };
+    if (!asPicture) {
+        std::string mediaPath, error;
+        const bool ok = ImportMedia(st->siteDir, path, mediaPath, error);
+        added(st, ok, mediaPath, error);
+        return;
+    }
+    Note(st->status, false);
+    st->status->SetText(TrF("Loading {0}…", PathToUtf8(PathFromUtf8(path).filename())));
+    std::thread([siteDir = st->siteDir, path, added, weak = std::weak_ptr<State>(st)]() {
+        std::string mediaPath, error;
+        const bool ok = ImportPicture(siteDir, path, mediaPath, error);
+        if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
+            app->PostToUIThread([=]() {
+                const auto st = weak.lock();
+                if (st && !st->open.expired()) added(st, ok, mediaPath, error);
+            });
+        }
+    }).detach();
+}
+
 } // namespace
 
 void ShowMediaLibrary(UltraCanvasWindowBase* parent, const std::string& siteDirectory, const Site& site, bool pick,
@@ -178,6 +220,7 @@ void ShowMediaLibrary(UltraCanvasWindowBase* parent, const std::string& siteDire
     st->onPicked = std::move(onPicked);
     st->onChanged = std::move(onChanged);
     st->dlg = dialog.get();
+    st->open = dialog;
 
     dialog->layout.SetFlexColumn().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     dialog->SetPadding(16);
@@ -225,25 +268,24 @@ void ShowMediaLibrary(UltraCanvasWindowBase* parent, const std::string& siteDire
 
     addBtn->onClick = [st, parent]() {
         FileDialogOptions opts;
-        opts.SetTitle(Tr("Add to the media folder"))
-            .AddFilter(Tr("Pictures"), std::vector<std::string>{"png", "jpg", "jpeg", "gif", "webp", "svg", "avif"})
-            .AddFilter(Tr("All files"), std::vector<std::string>{"*"})
-            .SetRegisterAsRecent(false)
-            .SetParentWindow(parent);
+        opts.SetTitle(Tr("Add to the media folder")).SetRegisterAsRecent(false).SetParentWindow(parent);
+        UltraCanvasFileLoader::AddPictureLoadTypes(opts);
+        opts.AddFilter(Tr("All files"), std::vector<std::string>{"*"});
         UltraCanvasFileLoader::OpenFileDialog(opts, [st](DialogResult result, const std::string& path) {
             if (result != DialogResult::OK) return;
-            std::string mediaPath, error;
-            if (!ImportMedia(st->siteDir, path, mediaPath, error)) {
-                Note(st->status, true);
-                st->status->SetText(error);
-                return;
+            const bool picture = UltraCanvasFileLoader::CanLoadPicture(path);
+            if (st->pick || !picture || ShownByBrowsers(path) || MediaKind(path) == "document") {
+                AddFile(st, path, st->pick && picture);   // a document - a PDF - is for the downloads
+            } else {
+                UltraCanvasDialogManager::ShowQuestion(
+                    TrF("Browsers do not show {0} in a page. Make a picture of it for the pages? With No it is added as it is, for a download.",
+                        PathToUtf8(PathFromUtf8(path).filename())),
+                    Tr("Add to the media folder"),
+                    [st, path](DialogResult answer) {
+                        if (answer == DialogResult::Yes || answer == DialogResult::No) AddFile(st, path, answer == DialogResult::Yes);
+                    },
+                    st->dlg);
             }
-            Refill(st);
-            for (size_t i = 0; i < st->files.size(); ++i) {
-                if (st->files[i].path == mediaPath) st->selected = static_cast<int>(i);
-            }
-            Refill(st);
-            if (st->onChanged) st->onChanged();
         });
     };
     st->removeBtn->onClick = [st]() {

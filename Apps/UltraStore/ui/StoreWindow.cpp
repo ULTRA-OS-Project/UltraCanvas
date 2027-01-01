@@ -1,6 +1,7 @@
 // Apps/UltraStore/ui/StoreWindow.cpp
 // The shell, the pages and the app page after the shop design; the jobs are
 // in StoreJobs.cpp, the settings page in StoreSettingsPage.cpp.
+// Version: 0.11.0 - an app's stars on its card and its page, and the way to its reviews
 // Version: 0.10.1 - the earlier account service's session is taken away; the pill names the UltraAccount's person
 // Version: 0.10.0 - the Sponsored tiles (StoreAds.cpp); the cards' look is in StoreCards.h
 // Version: 0.9.1 - the featured app's description in the middle of the hero, About this app and Read more, under
@@ -1797,6 +1798,7 @@ std::shared_ptr<UltraCanvasCard> StoreWindow::MakeAppCard(const AppListing& l, c
     const Component& app = *l.app;
     std::string meta = PublisherName(app);
     if (const std::string category = CategoryOf(app); !category.empty()) meta += (meta.empty() ? "" : " · ") + CategoryName(category);
+    if (!app.rating.Empty()) meta += (meta.empty() ? "★ " : " · ★ ") + app.rating.average;
     auto card = Theme::Pin(CreateCard(id, app.name, meta));
     CardLook(card, []() { return CardStyleFor(); });
     GridTile(card, Theme::kCardWidth, Theme::kCardWidth * 1.4f);
@@ -1993,6 +1995,32 @@ void StoreWindow::RebuildDetails() {
             }
         }
         middle->AddChild(names);
+
+        // The stars, and the marketplace's page of what people wrote, where
+        // a review is written as well: it asks for the account there.
+        if (const bool market = catalog_ && !catalog_->marketUrl.empty(); market || !app->rating.Empty()) {
+            auto rated = Theme::Row("usX.rated", Theme::kInnerGap, true);
+            if (!app->rating.Empty()) {
+                auto stars = Theme::Pin(CreateHalfRating("usX.stars", 0, 0, Theme::Px(112), Theme::Px(24), 5, static_cast<float>(app->rating.Value())));
+                RatingStyle look = stars->GetStyle();
+                look.symbolSize = Theme::Px(18);
+                look.spacing = Theme::Px(4);
+                look.onColor = Color(245, 158, 11);          // the design's star, and an empty one that
+                look.offColor = Color(148, 163, 184, 110);   // shows on the light and on the dark ground
+                stars->SetStyle(look);
+                stars->SetReadOnly(true);
+                rated->AddChild(stars);
+                rated->AddChild(Theme::Text("usX.stars.average", app->rating.average + " (" + std::to_string(app->rating.count) + ")", 14.0f, FontWeight::Bold, Theme::TextPrimary));
+            }
+            if (market) {
+                auto reviews = Theme::Button("usX.reviews", Tr("Reviews"), 96, Theme::ButtonKind::Ghost, 32);
+                const std::string url = catalog_->marketUrl + "/apps/" + app->id + "/reviews/";
+                reviews->SetTooltip(url);
+                reviews->onClick = [url]() { OpenURL(url); };
+                rated->AddChild(reviews);
+            }
+            middle->AddChild(rated);
+        }
 
         auto facts = Theme::Row("usX.facts", Theme::kInnerGap, true);
         int n = 0;

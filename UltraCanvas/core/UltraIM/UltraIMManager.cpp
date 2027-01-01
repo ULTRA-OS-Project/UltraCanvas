@@ -1,5 +1,8 @@
 // core/UltraIM/UltraIMManager.cpp
 // UltraIM - provider registry, event bus and the UltraIM_* entry points
+// Version: 0.1.28 - UltraIM_AnswerHistoryAsk
+// Version: 0.1.27 - UltraIM_CancelRecovery
+// Version: 0.1.26 - UltraIM_AcceptTerms, UltraIM_DeleteAccount; UltraIMProviderInfo::accountDeletion
 // Version: 0.1.25 - UltraIM_EditMessage keeps new words for a message still being sent and gives them to it, or
 //                   edits it once it was sent; UltraIM_CanEditMessage, _AnnounceMessage, _WordsToSend
 // Version: 0.1.24 - UltraIM_SetFileStore, UltraIM_GetFileStore
@@ -36,7 +39,7 @@
 // Version: 0.1.2 - the account's profile and its sign-in protection
 // Version: 0.1.1 - UltraIM_FetchSharedCredentials
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraIM/UltraIMCore.h"
@@ -426,6 +429,7 @@ UltraIMProviderInfo DescribeProvider(const IUltraIMProviderPlugin& provider) {
     info.contactRequests = provider.HasContactRequests();
     info.reporting = provider.CanReport();
     info.deviceLinking = provider.HasDeviceLinking();
+    info.accountDeletion = provider.CanDeleteAccount();
     info.hasStoredSession = provider.HasStoredSession();
     return info;
 }
@@ -1855,6 +1859,27 @@ void UltraIM_FinishRecovery(const std::string& providerId, const UltraIMRecovery
     });
 }
 
+void UltraIM_ShowPlanPass(const std::string& providerId, const std::string& pass, UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.ShowPlanPass(pass, std::move(cb));
+    });
+}
+
+void UltraIM_StopRecovery(const std::string& providerId, UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.StopRecovery(std::move(cb));
+    });
+}
+
+bool UltraIM_GetPendingRecovery(const std::string& providerId, UltraIMPendingRecovery& outRecovery) {
+    ProviderPtr provider = FindProvider(providerId);
+    return provider && provider->GetPendingRecovery(outRecovery);
+}
+
+void UltraIM_CancelRecovery(const std::string& providerId) {
+    if (ProviderPtr provider = FindProvider(providerId)) provider->CancelRecovery();
+}
+
 // ---- The account's devices ----------------------------------------------------
 
 void UltraIM_FetchDevices(const std::string& providerId, UltraIMDevicesCallback onResult) {
@@ -1930,6 +1955,18 @@ void UltraIM_LeaveDevice(const std::string& providerId, bool eraseHistory, Ultra
     });
 }
 
+void UltraIM_AcceptTerms(const std::string& providerId, const std::string& version, UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.AcceptTerms(version, std::move(cb));
+    });
+}
+
+void UltraIM_DeleteAccount(const std::string& providerId, const std::string& code, UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.DeleteAccount(code, std::move(cb));
+    });
+}
+
 void UltraIM_LogOutDevice(const std::string& providerId, const std::string& deviceId, const std::string& code,
                           UltraIMResultCallback onResult) {
     ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
@@ -1979,6 +2016,13 @@ void UltraIM_RequestHistory(const std::string& providerId, UltraIMHistoryScope s
 UltraIMHistoryState UltraIM_GetHistoryState(const std::string& providerId) {
     ProviderPtr provider = FindProvider(providerId);
     return provider ? provider->GetHistoryState() : UltraIMHistoryState();
+}
+
+void UltraIM_AnswerHistoryAsk(const std::string& providerId, const std::string& deviceId, bool allow,
+                              UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.AnswerHistoryAsk(deviceId, allow, std::move(cb));
+    });
 }
 
 void UltraIM_MakeSpareKey(const std::string& providerId, const std::string& deviceId,

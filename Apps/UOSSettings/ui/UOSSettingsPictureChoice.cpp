@@ -1,7 +1,8 @@
 // Apps/UOSSettings/ui/UOSSettingsPictureChoice.cpp
 // A setting chosen by its picture. See UOSSettingsPictureChoice.h.
+// Version: 0.2.0 - a picture made already (PictureOption::picture)
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UOSSettingsPictureChoice.h"
@@ -43,7 +44,8 @@ PictureChoice::PictureChoice(const std::string& identifier, int tileWidth, int p
 void PictureChoice::SetOptions(std::vector<PictureOption> options) {
     const bool same = std::equal(options.begin(), options.end(), options_.begin(), options_.end(),
                                  [](const PictureOption& a, const PictureOption& b) {
-                                     return a.value == b.value && a.title == b.title && a.file == b.file;
+                                     return a.value == b.value && a.title == b.title && a.file == b.file &&
+                                            a.picture == b.picture && !a.drawing == !b.drawing;
                                  });
     if (same) return;
     const std::string chosen = GetValue();
@@ -76,7 +78,11 @@ void PictureChoice::Draw() {
             const std::string svg = option.drawing();
             picture->SetFitMode(ImageFitMode::Contain);
             picture->LoadFromImage(UCImage::LoadFromMemory(reinterpret_cast<const uint8_t*>(svg.data()), svg.size()));
-        } else {
+        } else if (option.picture) {
+            picture->SetFitMode(ImageFitMode::Cover);
+            picture->SetBorders(0.0f, Colors::Transparent, kCorner);
+            picture->LoadFromPixmap(option.picture);
+        } else if (!option.file.empty()) {
             // A photograph fills its tile, with a screen's rounded corners.
             const bool drawn = option.file.size() > 4 && option.file.compare(option.file.size() - 4, 4, ".svg") == 0;
             picture->SetFitMode(drawn ? ImageFitMode::Contain : ImageFitMode::Cover);

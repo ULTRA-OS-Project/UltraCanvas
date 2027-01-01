@@ -169,6 +169,87 @@ void TestFrameAndMaximize() {
     Check(wm.GetFocused() == 10, "a dialog closed gives the focus back to its window");
 }
 
+// The output shrinks under the windows - the TV unplugged, the desktop on
+// the phone's 320-point screen - or a window is opened there: a window that
+// fits is wholly on the screen, its title bar's buttons with it. Windows
+// cascaded on the big output kept their offset and lay half past the phone's
+// right edge, where no finger reached their close button.
+void TestSmallOutput() {
+    std::cout << "a small output" << std::endl;
+    UltraCanvasEmbeddedWindowManager wm;
+    wm.SetOutputSize(1280, 720);
+    wm.ReserveEdges(99, 0, 0, 30, 0);   // a bar across the top
+    for (uint64_t id = 1; id <= 6; ++id) {
+        wm.AddWindow(id, Spec(-1, -1, 640, 480));
+        wm.Show(id);
+    }
+    wm.AddWindow(7, Spec(900, 300, 300, 200));   // where its program put it
+    wm.Show(7);
+    EmbeddedWindowSpec paint = Spec(-1, -1, 1000, 640);
+    paint.minSize = Size2Di(900, 600);
+    wm.AddWindow(20, paint);
+    wm.Show(20);
+    wm.Maximize(6);
+    const Rect2Di sixBefore = RectOf(wm, 5);
+    Check(sixBefore.x > 0, "on the big output the windows are cascaded");
+
+    wm.SetOutputSize(320, 640);
+    const Rect2Di work = wm.GetWorkArea();
+    bool inside = true;
+    for (uint64_t id = 1; id <= 7; ++id) {
+        const Rect2Di r = RectOf(wm, id);
+        const bool ok = r.x >= work.x && r.x + r.width <= work.x + work.width &&
+                        r.y - wm.titleBarHeight >= work.y && r.y + r.height <= work.y + work.height;
+        if (!ok) {
+            inside = false;
+            std::cout << "       window " << id << ": " << r.x << "," << r.y << " " << r.width << "x" << r.height
+                      << " in work area " << work.x << "," << work.y << " " << work.width << "x" << work.height
+                      << std::endl;
+        }
+    }
+    Check(inside, "on the small output every window that fits is wholly in the work area, title bar included");
+
+    const Rect2Di moved = RectOf(wm, 20);
+    Check(moved.width == 900 && moved.x + moved.width == work.x + work.width &&
+          moved.y == work.y + wm.titleBarHeight,
+          "one too big for it has its title bar's right end on the screen, at the top");
+
+    EmbeddedWindowInfo info;
+    wm.GetInfo(6, info);
+    Check(info.maximized && info.rect.width == work.width, "a maximized window is maximized into the new work area");
+    wm.Restore(6);
+    const Rect2Di restored = RectOf(wm, 6);
+    Check(restored.width <= work.width && restored.height < work.height - wm.titleBarHeight &&
+          restored.x >= work.x && restored.x + restored.width <= work.x + work.width,
+          "restored, it has the size it had before it was maximized, cut to the screen and on it");
+
+    // Opened on the small output: placed with the size it gets, not the one
+    // it asked for.
+    const Rect2Di opened = wm.AddWindow(8, Spec(-1, -1, 640, 480));
+    Check(opened.x >= work.x && opened.x + opened.width <= work.x + work.width &&
+          opened.y - wm.titleBarHeight >= work.y,
+          "a window opened on the small output is wholly on it");
+    EmbeddedWindowSpec dlg = Spec(-1, -1, 300, 150);
+    dlg.transientFor = 8;
+    const Rect2Di dialog = wm.AddWindow(9, dlg);
+    Check(dialog.x >= work.x && dialog.x + dialog.width <= work.x + work.width,
+          "and so is its dialog");
+
+    // A window the person drags partly off the edge stays where they put it.
+    wm.SetRect(1, Rect2Di(200, 100, 300, 200));
+    Check(RectOf(wm, 1).x == 200, "a window moved partly off the edge stays there");
+
+    // One that cannot fit (its smallest size is larger than the screen) has
+    // its title bar at the top and its right end on the screen: where the
+    // bar's buttons are, so it can be closed.
+    EmbeddedWindowSpec wide = Spec(-1, -1, 1200, 800);
+    wide.minSize = Size2Di(900, 700);
+    const Rect2Di tooBig = wm.AddWindow(10, wide);
+    Check(tooBig.width == 900 && tooBig.height == 700, "a window too big for the screen keeps its smallest size");
+    Check(tooBig.x + tooBig.width == work.x + work.width, "its right end, with the title bar's buttons, is on the screen");
+    Check(tooBig.y == work.y + wm.titleBarHeight, "and its title bar is at the top");
+}
+
 void TestPointer() {
     std::cout << "pointer routing, move, resize" << std::endl;
     UltraCanvasEmbeddedWindowManager wm;
@@ -281,6 +362,7 @@ void TestCompose() {
 int main() {
     TestPlacementAndStacking();
     TestFrameAndMaximize();
+    TestSmallOutput();
     TestPointer();
     TestCompose();
     if (g_failures) {

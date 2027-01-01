@@ -18,18 +18,21 @@
 // screenshots - comma-separated, every part optional, over what the host
 // said:
 //   ULTRACANVAS_HOST_APPEARANCE="dark,font=Noto Sans 14,mono=Fira Code 13,accent=#e95420,scale=1.25,contrast=high,motion=reduce"
+//   ULTRACANVAS_HOST_APPEARANCE="scrollbar=wide,scrollbarshow=pointing,corners=square"
 //
 // doc-check: example
 //   UltraCanvas::HostAppearance host = UltraCanvas::DefaultHostAppearance();
 //   UltraCanvas::ApplyHostAppearanceOverride(host, "dark,font=Noto Sans 14");   // host.dark, host.uiFont Noto Sans 14
 //   const std::string line = UltraCanvas::HostAppearanceReport(host);           // for a start-up report
 //
+// Version: 1.3.0 - the scrollbar's width, when it shows, and the corners (ScrollbarWidth, ScrollbarShow,
+//                  CornerStyle); overlayScrollbars, what the desktop does; "scrollbar=", "scrollbarshow=", "corners="
 // Version: 1.2.0 - firmLightText: light text drawn firmer on a dark ground, "lighttext=firm|plain"
 // Version: 1.1.0 - the Linux readers (HostAppearanceLinux): the XSETTINGS decoder, the
 //                  theme-name, colour-scheme, kdeglobals and GNOME accent rules, and the
 //                  composer with the sources' precedence; T2 of the proposal
 // Version: 1.0.0
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -48,6 +51,43 @@
 
 namespace UltraCanvas {
 
+    // ===== THE SHAPE =====
+    //
+    // What no desktop says and a person chooses (Appearance.conf, the
+    // override): how wide a scrollbar is, when it shows, how round corners
+    // are. UltraCanvasTheme::shape is made of them.
+
+    enum class ScrollbarWidth { Slim, Normal, Wide };                 // 6, 8, 12 px
+    enum class ScrollbarShow { Shown, WhilePointing, AsDesktop };     // always; over the view and as it scrolls; overlayScrollbars
+    enum class CornerStyle { Square, Soft, Round };
+
+    // The words the settings file and the override use for them, and back;
+    // nothing for a word that is none of them. Pure.
+    inline std::optional<ScrollbarWidth> ScrollbarWidthFromName(const std::string& name) {
+        const std::string word = SystemFontDetail::Lower(SystemFontDetail::Trim(name));
+        if (word == "slim") return ScrollbarWidth::Slim;
+        if (word == "normal") return ScrollbarWidth::Normal;
+        if (word == "wide") return ScrollbarWidth::Wide;
+        return std::nullopt;
+    }
+    inline std::optional<ScrollbarShow> ScrollbarShowFromName(const std::string& name) {
+        const std::string word = SystemFontDetail::Lower(SystemFontDetail::Trim(name));
+        if (word == "always") return ScrollbarShow::Shown;
+        if (word == "pointing") return ScrollbarShow::WhilePointing;
+        if (word == "system") return ScrollbarShow::AsDesktop;
+        return std::nullopt;
+    }
+    inline std::optional<CornerStyle> CornerStyleFromName(const std::string& name) {
+        const std::string word = SystemFontDetail::Lower(SystemFontDetail::Trim(name));
+        if (word == "square") return CornerStyle::Square;
+        if (word == "soft") return CornerStyle::Soft;
+        if (word == "round") return CornerStyle::Round;
+        return std::nullopt;
+    }
+    inline const char* NameOf(ScrollbarWidth w) { return w == ScrollbarWidth::Slim ? "slim" : w == ScrollbarWidth::Wide ? "wide" : "normal"; }
+    inline const char* NameOf(ScrollbarShow s) { return s == ScrollbarShow::WhilePointing ? "pointing" : s == ScrollbarShow::AsDesktop ? "system" : "always"; }
+    inline const char* NameOf(CornerStyle c) { return c == CornerStyle::Square ? "square" : c == CornerStyle::Round ? "round" : "soft"; }
+
     // ===== THE VALUE =====
 
     struct HostAppearance {
@@ -62,6 +102,14 @@ namespace UltraCanvas {
         // light text boost). No desktop has a word for it: true unless
         // Appearance.conf or the override says "lighttext=plain".
         bool firmLightText = true;
+        // The desktop hides scrollbars that are not in use: GNOME's overlay
+        // scrolling, macOS with a trackpad, Windows 11 unless "Always show
+        // scrollbars" is on. Followed under ScrollbarShow::AsDesktop only.
+        bool overlayScrollbars = false;
+        // The person's choices of the shape (Appearance.conf, the override).
+        ScrollbarWidth scrollbarWidth = ScrollbarWidth::Normal;
+        ScrollbarShow scrollbarShow = ScrollbarShow::Shown;
+        CornerStyle corners = CornerStyle::Soft;
         // Where it came from, for a start-up report: "windows-registry",
         // "macos-appkit", "default" (the fonts only, from the platform's font
         // detectors), with "+override" when ULTRACANVAS_HOST_APPEARANCE
@@ -75,7 +123,9 @@ namespace UltraCanvas {
             };
             return dark == o.dark && highContrast == o.highContrast && reduceMotion == o.reduceMotion
                 && sameColor(accent, o.accent) && uiFont == o.uiFont && monoFont == o.monoFont
-                && textScale == o.textScale && firmLightText == o.firmLightText && source == o.source;
+                && textScale == o.textScale && firmLightText == o.firmLightText && overlayScrollbars == o.overlayScrollbars
+                && scrollbarWidth == o.scrollbarWidth && scrollbarShow == o.scrollbarShow && corners == o.corners
+                && source == o.source;
         }
         bool operator!=(const HostAppearance& o) const { return !(*this == o); }
     };
@@ -151,6 +201,11 @@ namespace UltraCanvas {
             if (percent < 100 || percent > 225) return 1.0;
             return static_cast<double>(percent) / 100.0;
         }
+
+        // HKCU\Control Panel\Accessibility DynamicScrollbars, Settings'
+        // "Always show scrollbars" turned round: 0 is always shown, 1 hidden
+        // until used. Missing is a Windows that never hides them.
+        inline bool OverlayFromDynamicScrollbars(uint32_t value) { return value != 0; }
     }
 
     // ===== THE RAW VALUES OF LINUX =====
@@ -161,7 +216,8 @@ namespace UltraCanvas {
     //               Cinnamon, xsettingsd): Net/ThemeName, Gtk/FontName,
     //               Gtk/EnableAnimations
     //   GSettings   org.gnome.desktop.interface color-scheme, gtk-theme,
-    //               accent-color, text-scaling-factor, enable-animations;
+    //               accent-color, text-scaling-factor, enable-animations,
+    //               overlay-scrolling;
     //               org.gnome.desktop.a11y.interface high-contrast
     //   kdeglobals  [General] ColorScheme, AccentColor; [Colors:Window]
     //               BackgroundNormal; [KDE] AnimationDurationFactor
@@ -315,6 +371,7 @@ namespace UltraCanvas {
             std::optional<std::string> gsAccentColor;    // accent-color (GNOME 47)
             std::optional<double> gsTextScale;           // text-scaling-factor
             std::optional<bool> gsEnableAnimations;      // enable-animations
+            std::optional<bool> gsOverlayScrolling;      // overlay-scrolling
             std::optional<bool> gsHighContrast;          // org.gnome.desktop.a11y.interface high-contrast
             std::string kdeGlobals;                      // ~/.config/kdeglobals, empty when absent
             std::string gtkSettingsIni;                  // ~/.config/gtk-3.0/settings.ini (gtk-4.0 first), empty when absent
@@ -327,7 +384,8 @@ namespace UltraCanvas {
         // high contrast from GSettings or a theme named HighContrast;
         // reduced motion from GSettings, XSETTINGS or kdeglobals' animation
         // factor; the accent from GSettings' name or kdeglobals; the text
-        // scale from GSettings. The fonts are left to the font detectors;
+        // scale from GSettings, and whether bars hide (not in a KDE session,
+        // where GNOME's key says nothing). The fonts are left to the font detectors;
         // `source` names what answered the look. Pure.
         inline HostAppearance HostAppearanceFromSources(const Sources& in) {
             HostAppearance host = DefaultHostAppearance();
@@ -415,6 +473,9 @@ namespace UltraCanvas {
 
             // the text scale
             if (in.gsTextScale && *in.gsTextScale >= 0.5 && *in.gsTextScale <= 4.0) host.textScale = *in.gsTextScale;
+
+            // scrollbars that hide
+            if (!in.kdeSession && in.gsOverlayScrolling) host.overlayScrollbars = *in.gsOverlayScrolling;
             return host;
         }
     }
@@ -425,7 +486,8 @@ namespace UltraCanvas {
     // "contrast=high" / "contrast=normal" (or "high-contrast"),
     // "motion=reduce" / "motion=full" (or "reduce-motion"), "accent=#rrggbb"
     // / "accent=none", "font=<family> <points>" and "mono=<family> <points>"
-    // in the GTK form, "scale=<factor>"; comma-separated, in any order, a
+    // in the GTK form, "scale=<factor>", "scrollbar=slim|normal|wide",
+    // "scrollbarshow=always|pointing|system", "corners=square|soft|round"; comma-separated, in any order, a
     // part it does not understand ignored. True when anything changed; the
     // source then carries "+override". Pure.
     inline bool ApplyHostAppearanceOverride(HostAppearance& host, const std::string& spec) {
@@ -446,6 +508,9 @@ namespace UltraCanvas {
             else if (key == "contrast" && (lower == "high" || lower == "normal")) { host.highContrast = lower == "high"; applied = true; }
             else if (key == "motion" && (lower == "reduce" || lower == "full")) { host.reduceMotion = lower == "reduce"; applied = true; }
             else if (key == "lighttext" && (lower == "firm" || lower == "plain")) { host.firmLightText = lower == "firm"; applied = true; }
+            else if (key == "scrollbar") { if (auto w = ScrollbarWidthFromName(lower)) { host.scrollbarWidth = *w; applied = true; } }
+            else if (key == "scrollbarshow") { if (auto s = ScrollbarShowFromName(lower)) { host.scrollbarShow = *s; applied = true; } }
+            else if (key == "corners") { if (auto c = CornerStyleFromName(lower)) { host.corners = *c; applied = true; } }
             else if (key == "accent") {
                 Color color;
                 if (lower == "none") { host.accent.reset(); applied = true; }
@@ -494,6 +559,10 @@ namespace UltraCanvas {
         line += ", mono " + host.monoFont.fontFamily + " " + number(host.monoFont.fontSize);
         if (host.textScale != 1.0) line += ", scale " + number(host.textScale);
         if (!host.firmLightText) line += ", plain light text";
+        if (host.scrollbarWidth != ScrollbarWidth::Normal) line += std::string(", ") + NameOf(host.scrollbarWidth) + " scrollbars";
+        if (host.scrollbarShow == ScrollbarShow::WhilePointing) line += ", scrollbars while pointing";
+        if (host.scrollbarShow == ScrollbarShow::AsDesktop) line += host.overlayScrollbars ? ", scrollbars hidden as the desktop's" : ", scrollbars shown as the desktop's";
+        if (host.corners != CornerStyle::Soft) line += std::string(", ") + NameOf(host.corners) + " corners";
         line += ", from " + host.source;
         return line;
     }

@@ -7,6 +7,7 @@
 // Both render *at* the requested size rather than rendering small and
 // scaling up: the whole point of a vector source is that the resolution is
 // chosen at rasterization time.
+// Version: 1.5.0 - LockVectorDrawing: one worker thread draws at a time, whoever started it
 // Version: 1.4.0 - a drawing a reader turns into a document (EMF, WMF, DXF, ODG...) reports
 //                  its page as its natural size and is drawn scaled to the pixels asked for;
 //                  the plugin's element left it 0 x 0, so a square canvas, drawing unscaled
@@ -17,7 +18,7 @@
 //                  one needed or wrong (an /Encrypt dictionary behind a refusal)
 // Version: 1.2.0 - RasterizeVectorDocument: a whole page at any size
 // Version: 1.1.0 - RasterizeVectorElements
-// Last Modified: 2026-11-20
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorRaster.h"
@@ -320,6 +321,11 @@ const char* VectorRasterSourceName(VectorRasterSource source) {
         case VectorRasterSource::GraphicsPlugin: return "graphics plugin";
         default:                                 return "none";
     }
+}
+
+std::unique_lock<std::mutex> LockVectorDrawing() {
+    static std::mutex drawing;
+    return std::unique_lock<std::mutex>(drawing);
 }
 
 bool IsVectorGraphicsPath(const std::string& path) {

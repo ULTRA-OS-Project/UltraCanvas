@@ -48,4 +48,6 @@ one copy per user does on a desktop.
   display: the desktop must appear there; every application must start on it with something the APK
   carries - UltraPaint a JPEG, UltraFiler a folder, ArtCreator an SVG, UltraViewer a PNG and an `.m4a`, Texter a
   JSON file - and report having read it (size, entries, shapes, size, lines); and the
-  desktop must come back to the phone when the display goes.
+  desktop must come back to the phone when the display goes. There a finger presses a
+  window's title-bar buttons - maximize twice, minimize, then close on the window that has
+  the focus - and each must do what it says.

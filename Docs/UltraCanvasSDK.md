@@ -17,7 +17,9 @@ label), as a workflow artifact, and every release build of `main`
 attaches the same archives to a GitHub release. Linux x86_64 and arm64 and
 Windows x86_64 are in every release; macOS arm64 is built in a run of its own
 that starts when the others are out, so it joins the release some hours
-later - and is missing from a version whose macOS build failed; Windows arm64
+later. It is built for the newest version alone: a version that a newer one
+follows before its macOS build has started has none, nor has one whose macOS
+build failed; Windows arm64
 is in a release dispatched by the changelog fold (nearly all of them - not one
 made by a plain push to `main`); macOS x86_64 (Intel) only when a release is
 dispatched with the Build workflow's `intel` input, or added to a release
@@ -44,13 +46,17 @@ version in the name is the framework's, from the first line of
 https://start.ultraos.eu/pub/<version>/<archive>
 https://start.ultraos.eu/pub/<version>/SHA256SUMS
 https://start.ultraos.eu/pub/LATEST
+https://start.ultraos.eu/pub/LATEST-<OS>-<arch>
 https://start.ultraos.eu/pub/0.9.465/UltraCanvas-SDK-Windows-0.9.465-x86_64.zip
 ```
 
 `LATEST` is one line, the newest version on the server. The upload writes
 it once that version's files are all in place, and never moves it back to
 an older version; UltraCanvasStart reads it to offer a newer SDK
-(`Apps/UltraCanvasStart/README.md`, *Updating the SDK*).
+(`Apps/UltraCanvasStart/README.md`, *Updating the SDK*). `LATEST-<OS>-<arch>`
+(`LATEST-MacOS-arm64`) is the same for one platform: the newest version with
+an archive for it, which UltraCanvasStart offers while the newest of all has
+none.
 
 The `publish-sdk-website` job of `.github/workflows/build.yml` uploads them
 there over SFTP, into `<ULTRAOS_SFTP_DIR>/<version>/`, which the web server
@@ -61,7 +67,8 @@ other settings. The *SDK website check* workflow
 (`.github/workflows/sdk-website-check.yml`, *Run workflow* in the Actions tab)
 tests those settings without a release: it logs in, writes, renames and
 removes a probe file in the directory. Run with a version in its `latest`
-input, it sets `LATEST` to that version instead, after checking that the
+input, it sets `LATEST` (and that of each platform the version has an
+archive for) to that version instead, after checking that the
 version's `SHA256SUMS` is there. Each version of `main` also has a GitHub release tagged
 `v<version>` (the `publish-sdk` job of `.github/workflows/build.yml` creates
 it from the release build that `changelog-fold.yml` dispatches, with the
@@ -72,9 +79,9 @@ https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/v<version>/<ar
 ```
 
 Only the newest five versions, and the newest two that begin a series
-(`x.y.0`), keep their release there; `.github/workflows/release-prune.yml`
-deletes the others every six hours. For an address that has to last, use the
-website's.
+(`x.y.0`), keep their release there, and the newest that has macOS archives
+when none of those does; `.github/workflows/release-prune.yml` deletes the
+others every six hours. For an address that has to last, use the website's.
 
 UltraCanvasStart's Framework step names the archive for the platform and
 architecture it runs on and the version it was built from. *Download* fetches
@@ -85,7 +92,9 @@ same for an archive downloaded by hand (`Apps/UltraCanvasStart/engine/StartSdk.h
 `UltraCanvasStart-<OS>-<version>-<arch>` (a `.tar.xz` on Linux, a `.zip` on
 Windows, a signed and notarized `.dmg` on macOS): the application, the
 libraries it loads and nothing else, for a computer that has neither the
-toolchain nor a clone yet (`Apps/UltraCanvasStart/README.md`). The workflow
+toolchain nor a clone yet (`Apps/UltraCanvasStart/README.md`). The suite's
+Windows installer, `UltraCanvas-Setup-Windows-<version>-<arch>.exe`, is there
+as well, for people who want the applications (`Docs/GettingStarted.md`). The workflow
 artifacts (seven days, a signed-in browser) remain for pull-request builds,
 and for the minutes between a merge and the end of its release build.
 
@@ -263,8 +272,12 @@ glib, tinyxml2 and libvips through pkg-config:
 ## Compatibility
 
 An SDK is built on one platform leg and is for that platform and architecture
-only. The Linux SDK follows Ubuntu 22.04's library ABI; a newer distribution
-runs it, an older one may not. The Windows SDK's DLL expects the MSYS2 runtime
+only. The Linux SDK is for Ubuntu 22.04 and the distributions built on it
+(Linux Mint 21, Pop!_OS 22.04): it links that release's libraries by their
+versions - ICU 70, fmt 8, tinyxml2 9, dav1d 5, OpenLDAP 2.5. On another
+release, newer or older, an application most likely does not link or does not
+start; on Ubuntu 24.04 neither works. Build the framework from a clone there.
+UltraCanvasStart says so before it downloads the SDK. The Windows SDK's DLL expects the MSYS2 runtime
 DLLs it was built against (`libc++.dll`, cairo, pango, vips and the rest) on
 `PATH`, as any MSYS2-built program does. The macOS SDK's core is a shared
 `libUltraCanvas.dylib` too: the libraries it was built against are in `deps/lib`

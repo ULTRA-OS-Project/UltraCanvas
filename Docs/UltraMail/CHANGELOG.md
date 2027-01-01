@@ -1,3 +1,9 @@
+#### 2027-01-01 *0.10.119*
+- **Any picture, drawing or 3D model in a message.** The picture tool of the compose window and of the signature editor offered PNG, JPEG and GIF only. It now offers everything FileLoader makes a picture of - a camera's HEIC, a TIFF, a drawing, a PDF's first page, a 3D model - and what mail programs do not show goes into the message as a PNG or JPEG.
+
+#### 2026-12-31 *0.10.118*
+- The message, plain or HTML, has the message list's scrollbar.
+
 #### 2026-12-30 *0.10.117*
 - **A cloud link that ends says until when it works.** *Cloud link…* put the
   address of a file into the message without a word that it stops working -

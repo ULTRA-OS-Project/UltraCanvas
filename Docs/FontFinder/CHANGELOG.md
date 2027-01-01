@@ -1,3 +1,6 @@
+#### 2026-12-31 *0.1.5*
+- The font cards fill the width beside the scrollbar, however wide it is.
+
 #### 2026-12-16 *0.1.4*
 - **19 texts that were English in 28 languages are translated** (German
   had them): the file-information rows and the card settings.

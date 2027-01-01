@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminServer.cpp
+// Version: 0.5.0 - DuckDB
 // Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.3.0 - Monitor
 // Version: 0.2.0 - the server engines through UltraDatabase
@@ -6,6 +7,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminServer.h"
 
+#include "DbAdminDuckdb.h"
 #include "DbAdminExport.h"   // QuotedName
 #include "DbAdminFormat.h"   // HumanSize
 
@@ -79,6 +81,7 @@ UltraDbResult SqliteFileInfo(const std::string& connection, const std::string& s
 
 std::vector<ServerView> ServerViews(SqlEngine engine) {
     if (engine == SqlEngine::Sqlite) return {ServerView::FileInfo};
+    if (engine == SqlEngine::DuckDb) return {ServerView::FileInfo, ServerView::Settings};
     return {ServerView::Sessions, ServerView::Monitor, ServerView::Settings, ServerView::Sizes};
 }
 
@@ -135,6 +138,8 @@ void Shown(const UltraDbResultSet& rows, ServerView view, UltraDbResultSet& out)
 UltraDbResult ReadServerView(const std::string& connection, SqlEngine engine, ServerView view,
                              const std::string& schema, const std::string& filter, UltraDbResultSet& out) {
     out.Clear();
+    if (engine == SqlEngine::DuckDb)
+        return view == ServerView::Settings ? DuckdbSettings(connection, filter, out) : DuckdbFileInfo(connection, out);
     if (engine == SqlEngine::Sqlite || view == ServerView::FileInfo) return SqliteFileInfo(connection, schema, out);
     UltraDbResultSet rows;
     UltraDbResult result = UltraDbResult::Ok();

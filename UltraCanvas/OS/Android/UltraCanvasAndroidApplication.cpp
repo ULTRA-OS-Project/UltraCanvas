@@ -1,5 +1,6 @@
 // OS/Android/UltraCanvasAndroidApplication.cpp
 // Android platform implementation for UltraCanvas Framework.
+// Version: 1.6.0 - WindowDecoratedBy: a modal window's title bar in desktop mode takes presses
 // Version: 1.9.0 - OpenAppSettingsAndroid; the files another app hands over (nativeOnOpenFiles)
 // Version: 1.8.0 - the phone's dark mode and text size (DetectHostAppearanceNative), read again when
 //                 they change
@@ -18,7 +19,7 @@
 // Version: 1.1.0 - RegisterPlatformBundledFonts: the bundled fonts' registration, shared with a tool
 // Version: 1.0.1 - InitializeNative marks the application initialized, so Run() runs
 // Version: 1.0.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 // The public headers first: they define the base classes and then pull in the
@@ -233,6 +234,10 @@ namespace UltraCanvas {
         // when the desktop is on its screen instead (PresentSurface).
         if (UltraCanvasAndroidDesktop::Get().IsEnabled()) return true;
         return phoneWindows.HasScreen(window);
+    }
+
+    UltraCanvasWindowBase* UltraCanvasAndroidApplication::WindowDecoratedBy(UltraCanvasWindowBase* window) {
+        return UltraCanvasAndroidDesktop::Get().ClientOfFrame(window);
     }
 
     void UltraCanvasAndroidApplication::OnPhoneScreenChanged(UltraCanvasAndroidWindow* top) {

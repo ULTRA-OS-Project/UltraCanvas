@@ -1,3 +1,13 @@
+#### 2027-01-01 *0.48.0*
+- **Appearance > Wallpaper**: *Browse...* offered seven picture formats. It now offers everything the desktop can show - every bitmap format, layered images, drawings, PDFs and 3D models - and the preview shows a drawing or a 3D model as the desktop does.
+
+#### 2026-12-31 *0.47.0*
+- **Scrollbars, chosen once for every application.** *Appearance > Look* has
+  three new choices under *Shape*: how wide scrollbars are (*Slim*, *Normal*,
+  *Wide*), when they show (*Always*, *While pointing at the view*, *System*)
+  and how round corners are, which shapes the scrollbars' ends for now. The
+  preview has a small list that shows them.
+
 #### 2026-12-30 *0.46.0*
 - **Desktop > Keyboard shortcuts**, a new page: the key combinations with which
   UltraDesktop opens Applications, switches between windows, shows the

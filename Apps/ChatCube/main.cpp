@@ -27,6 +27,7 @@
 // has launched; the providers linked in, one copy kept by the system.
 // Packaging: Apps/ChatCube/ios/README.md.
 //
+// Version: 0.2.8 - the scrollbars the person chose (TakeHostShape)
 // Version: 0.2.7 - the storage large files go through (ChatCubeCloud.h), before the networks start
 // Version: 0.2.6 - macOS: the provider modules in the bundle's Contents/PlugIns/UltraIM (package-macos.sh)
 // Version: 0.2.5 - --relay <url>: the relay to use, kept as the Settings window keeps it
@@ -45,7 +46,7 @@
 // Version: 0.1.2 - --dark
 // Version: 0.1.1 - --debug and --log
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ui/ChatCubeCloud.h"
@@ -341,6 +342,7 @@ int main(int argc, char** argv) {
     app.SetThemeProvider([](const UltraCanvas::HostAppearance& host) {
         UltraCanvas::UltraCanvasTheme theme = ChatCube::ThemeFor(ChatCube::DarkLook(host.dark));
         theme.TakeHostFonts(host);
+        theme.TakeHostShape(host);
         return theme;
     });
 

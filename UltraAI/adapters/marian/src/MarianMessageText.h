@@ -2,8 +2,9 @@
 // Cuts a chat message into what the models can translate - one sentence each -
 // and what must come through as it was written: line breaks, links, mentions,
 // emoji.
+// Version: 0.2.0 - WriteWideMarks
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-31
 // Author: UltraAI Module
 #pragma once
 
@@ -38,5 +39,9 @@ bool HasLetters(std::string_view text);
 std::string TranslateAroundProtected(
     const std::string& sentence,
     const std::function<std::string(const std::string&)>& translate);
+
+// `text` in Japanese or Chinese with its own marks beside its characters: the
+// models write "?" and "," for "？" and "，" (Japanese has "、").
+std::string WriteWideMarks(std::string_view text, bool japanese);
 
 } // namespace UltraAI::Marian

@@ -595,7 +595,8 @@ disabledBtn->SetDisabled(true);
 ## Keyboard Support
 
 Buttons support keyboard interaction:
-- **Space/Enter**: Activates the button when focused
+- **Space/Enter**: Activates the button when focused - not with Super, Ctrl or
+  Alt held, which is a shortcut (Super+Space: the next keyboard layout)
 - **Tab**: Navigate to button (if focus enabled)
 - **A click takes the keyboard** unless `SetFocusOnClick(false)`: then Tab
   still reaches the button, but a click leaves the focus where it was. A

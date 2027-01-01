@@ -36,6 +36,7 @@ add_executable(UltraDBAdmin
     engine/DbAdminCompare.cpp
     engine/DbAdminConnections.cpp
     engine/DbAdminDocuments.cpp
+    engine/DbAdminDuckdb.cpp
     engine/DbAdminDump.cpp
     engine/DbAdminEditBuffer.cpp
     engine/DbAdminExport.cpp
@@ -48,6 +49,7 @@ add_executable(UltraDBAdmin
     engine/DbAdminRelations.cpp
     engine/DbAdminRoutines.cpp
     engine/DbAdminSearch.cpp
+    engine/DbAdminSequence.cpp
     engine/DbAdminServer.cpp
     engine/DbAdminSnippets.cpp
     engine/DbAdminSqlLog.cpp

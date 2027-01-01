@@ -169,7 +169,8 @@ because X11's headers `#define` those two words.
   on its way from one to the other.
 - The bar's buttons do not take the keyboard focus: the canvas keeps it while
   a tool is picked.
-- A focused slot picks its tool with Space or Return.
+- A focused slot picks its tool with Space or Return - not with Super, Ctrl or
+  Alt held, which is somebody's shortcut.
 
 ## See Also
 

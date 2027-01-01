@@ -1,10 +1,11 @@
-{% load static %}<!doctype html>
+{% load static portal_seo %}<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}{{ brand }}{% endblock %}</title>
 <meta name="description" content="{% block description %}UltraStore: the apps of ULTRA OS and UltraCanvas for Linux, Windows and macOS.{% endblock %}">
+{% page_links %}
 {% block meta %}{% endblock %}
 <link rel="stylesheet" href="{% static 'portal/vendor/bootstrap/bootstrap.min.css' %}">
 <link rel="stylesheet" href="{% static 'portal/portal.css' %}">
@@ -84,6 +85,7 @@
 {% endif %}
 <script src="{% static 'portal/vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
 {% block scripts %}{% endblock %}
+<script src="{% static 'portal/shield.js' %}"></script>
 <script src="{% static 'portal/portal.js' %}"></script>
 </body>
 </html>

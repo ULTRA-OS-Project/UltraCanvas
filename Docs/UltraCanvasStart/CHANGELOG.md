@@ -1,3 +1,29 @@
+#### 2027-01-01 *0.4.10*
+- **On Ubuntu 24.04 it warns before it downloads an SDK that does not work
+  there.** The Linux SDK links the library versions of Ubuntu 22.04. On 24.04
+  the Tools step found nothing missing, the SDK was downloaded and unpacked,
+  and only then the new project failed to link. The Framework step now says
+  that the SDK is made for Ubuntu 22.04 and names the way that works, a clone
+  built from source, and *Download* asks before it fetches the SDK. The same
+  goes for every other Linux that is not built on Ubuntu 22.04; Linux Mint 21
+  and Pop!_OS 22.04 are, and get no warning. `--update-check`, `--update-sdk`
+  and the report of `--check` and `--plan` say it too.
+
+#### 2026-12-31 *0.4.9*
+- **A Mac is offered the newest SDK that has macOS files.** macOS is built
+  after the other platforms, and only for the newest version, so the newest
+  release often has no macOS archive for a while. *Newest SDK* on the
+  Framework step then said "0.9.816 is out, without ... yet" and offered
+  nothing, although 0.9.813 had one and was newer than the SDK in use. It now
+  offers that version - *Download 0.9.813*, with the UltraCanvasStart of the
+  same release linked - and says that 0.9.816 has none for this machine yet.
+  `--update-check` and `--update-sdk` do the same, and so does every other
+  platform a release lacks (Windows on ARM, macOS on Intel). The version is
+  named in `pub/LATEST-<OS>-<arch>`, a new file beside `pub/LATEST`, asked for
+  only when the newest version lacks this machine's archive; a server without
+  it is answered as before.
+- The scrollbars are the theme's, in the width chosen in UOS-Settings.
+
 #### 2026-12-13 *0.4.8*
 - **A dark look.** Under a dark desktop, or with the Theme button set to
   Dark, UltraCanvasStart kept the light page, white cards and light buttons

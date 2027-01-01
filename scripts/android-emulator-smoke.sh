@@ -24,7 +24,9 @@
 # window resize in place and rebuild its surface. Then the demo is started
 # once more the way the launcher starts it, with its About window, which must
 # close on a tap on its OK button and uncover the main window (see
-# about_window_check).
+# about_window_check) - once with the display turned on its side while the
+# window is open, where the button must still be on the screen, and once
+# upright.
 #
 # Whatever happens it leaves the evidence in OUT_DIR: a screenshot, the whole
 # logcat, the crash buffer, and the app's own lines (tags UltraCanvas and
@@ -65,18 +67,28 @@ trap collect EXIT
 # could not be used on a phone at all. On a display so small that the button
 # is below its edge, the back button closes the window instead - the same
 # close request, to the same window on top.
+# about_window_check ROTATION NAME: the About window with the display at
+# ROTATION (0 upright; 1 on its side, turned once the window is up); NAME
+# goes into the lines and the screenshots.
 about_window_check() {
+    local rotation="$1" name="$2"
     local ok="" first="" scale="" window="" screens=0 frames=0 now_screens=0 now_frames=0
-    local bx="" by="" bw="" bh="" tx="" ty="" how="" tap="" last="" waited
+    local bx="" by="" bw="" bh="" tx="" ty="" bottom="" right="" how="" tap="" last="" turned="" waited
 
+    # Started upright, as the launcher shows it. For the pass on its side the
+    # display is turned once the About window is up, as a person turns the
+    # phone: both windows on the surface are resized in place, and the one on
+    # top presents the turned frame. (Started with the display already set on
+    # its side, the demo came up on its side at 160 dpi and stayed upright at
+    # 420 dpi: a phone's launcher is upright whatever user_rotation says.)
     adb shell settings put system user_rotation 0
     adb shell am force-stop "$package"
-    sleep 3   # the display is portrait again before the app measures it
+    sleep 3   # the display is upright again before the app measures it
     adb logcat -c
     adb shell am start -W -n "$package/$activity"
     for ((waited = 0; waited < 90; waited += 2)); do
-        ok="$(adb logcat -d -s UltraCanvas:V | grep -m1 'Demo: About OK button at' || true)"
-        first="$(adb logcat -d -s UltraCanvas:V | grep -m1 'first frame presented' || true)"
+        ok="$(adb logcat -d -s UltraCanvas:V | grep 'Demo: About OK button at' | tail -n 1 || true)"
+        first="$(adb logcat -d -s UltraCanvas:V | grep -E '(first|resized) frame presented' | tail -n 1 || true)"
         [ -n "$ok" ] && [ -n "$first" ] && break
         if [ "$waited" -ge 10 ] && [ -z "$(adb shell pidof "$package" | tr -d '\r')" ]; then
             echo "::error::$package died when started with its About window (see logcat-crash.txt)"
@@ -89,8 +101,38 @@ about_window_check() {
         echo "::error::started with its About window, the demo did not present it within 90s (frame: ${first:-none}; OK button: ${ok:-not reported})"
         exit 1
     fi
+    if [ "$rotation" = 1 ]; then
+        sleep 2   # the About window is up before the display turns under it
+        adb shell settings put system user_rotation 1
+    fi
+    # The frame on the screen has the orientation asked for: the first one,
+    # or the one after the turn.
+    turned=""
+    for ((waited = 0; waited < 60; waited += 2)); do
+        first="$(adb logcat -d -s UltraCanvas:V | grep -E '(first|resized) frame presented' | tail -n 1 || true)"
+        window="$(sed -n 's/.*, window \([0-9]*x[0-9]*\).*/\1/p' <<<"$first")"
+        if [ -n "$window" ] && [ "$rotation" = 1 ] && [ "${window%x*}" -gt "${window#*x}" ]; then
+            turned=1
+        elif [ -n "$window" ] && [ "$rotation" != 1 ] && [ "${window%x*}" -lt "${window#*x}" ]; then
+            turned=1
+        fi
+        [ -n "$turned" ] && break
+        if [ -z "$(adb shell pidof "$package" | tr -d '\r')" ]; then
+            echo "::error::$package died when the display was turned with its About window open (see logcat-crash.txt)"
+            adb logcat -d -b crash | tail -40 || true
+            exit 1
+        fi
+        sleep 2
+    done
+    if [ -z "$turned" ]; then
+        echo "::error::the About window is ${window:-unknown} 60s after the display was set $name: with two windows on the surface the turn was not seen as a resize"
+        exit 1
+    fi
     sleep 3   # the screenshot shows the About window, settled
-    adb exec-out screencap -p > "$out/screenshot-about.png" || true
+    adb exec-out screencap -p > "$out/screenshot-about-$name.png" || true
+    # Settled: the button's place in the frame that is on the screen now.
+    ok="$(adb logcat -d -s UltraCanvas:V | grep 'Demo: About OK button at' | tail -n 1 || true)"
+    first="$(adb logcat -d -s UltraCanvas:V | grep -E '(first|resized) frame presented' | tail -n 1 || true)"
 
     # The screen went to the main window when it was shown and to the About
     # window after it; only the About window, on top, has presented a frame.
@@ -111,9 +153,13 @@ about_window_check() {
     fi
     read -r tx ty < <(awk -v x="$bx" -v y="$by" -v w="$bw" -v h="$bh" -v s="$scale" \
         'BEGIN { printf "%d %d\n", (x + w / 2) * s, (y + h / 2) * s }')
-    if [ "$tx" -gt 0 ] && [ "$ty" -gt 0 ] && [ "$tx" -lt "${window%x*}" ] && [ "$ty" -lt "${window#*x}" ]; then
+    # The whole button, not only its middle: the window scrolls its text and
+    # keeps the button in view, however small the screen.
+    read -r bottom right < <(awk -v x="$bx" -v y="$by" -v w="$bw" -v h="$bh" -v s="$scale" \
+        'BEGIN { printf "%d %d\n", (y + h) * s, (x + w) * s }')
+    if [ "$bx" -ge 0 ] && [ "$by" -ge 0 ] && [ "$right" -le "${window%x*}" ] && [ "$bottom" -le "${window#*x}" ]; then
         adb shell input tap "$tx" "$ty"
-        how="a tap on OK at $tx,$ty px"
+        how="a tap on OK at $tx,$ty px ($name)"
         for ((waited = 0; waited < 20; waited += 1)); do
             tap="$(adb logcat -d -s UltraCanvas:V | grep -m1 'first tap:' || true)"
             [ -n "$tap" ] && break
@@ -129,8 +175,8 @@ about_window_check() {
             exit 1
         fi
     else
-        adb shell input keyevent KEYCODE_BACK
-        how="the back button (OK is at $tx,$ty px, outside the ${window} window)"
+        echo "::error::the About window's OK button is not wholly on the screen ($name): at $bx,$by ${bw}x${bh} x $scale in the ${window} window"
+        exit 1
     fi
 
     # The About window gone, the main window has the screen and presents the
@@ -161,7 +207,7 @@ about_window_check() {
         exit 1
     fi
     sleep 2   # the screenshot shows the main window, uncovered
-    adb exec-out screencap -p > "$out/screenshot-about-closed.png" || true
+    adb exec-out screencap -p > "$out/screenshot-about-$name-closed.png" || true
     echo "android-emulator-smoke: $how closed the About window; the main window has the screen ($(adb logcat -d -s UltraCanvas:V | grep 'phone screen: window' | tail -1 | sed 's/.*phone screen: //'))"
 }
 
@@ -296,7 +342,8 @@ for ((elapsed = 0; elapsed < timeout; elapsed += 2)); do
             fi
             sleep 3   # the landscape screenshot shows the settled UI
             adb exec-out screencap -p > "$out/screenshot-landscape.png" || true
-            about_window_check
+            about_window_check 1 landscape
+            about_window_check 0 portrait
             echo "android-emulator-smoke: PASS"
             exit 0
         fi

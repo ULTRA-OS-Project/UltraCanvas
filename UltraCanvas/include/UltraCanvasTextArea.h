@@ -1,5 +1,7 @@
 // UltraCanvasTextArea.h
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.33.0 - the scrollbars are the theme's (TextAreaStyle::scrollbarStyle for the two colours, the width,
+//                  the radius and the inset): stronger under the pointer, a click on the track turns a page
 // Version: 3.32.0 - OnWheelTravel: a wheel event's measured travel scrolls the text
 // Version: 3.31.1 - lineLayoutsWidth (was tablesLaidOutWidth): every line, not only a table, is laid out
 //                  again when the area has another width than it was laid out for
@@ -73,7 +75,7 @@
 // Version: 3.9.2 - SetCursorPosition(pos, true) extends the selection from its anchor
 //                 (the flag was ignored); GetCursorPosition() is const
 // Version: 3.9.1 - TextAreaStyle: scrollbarWidth, scrollbarCornerRadius, scrollbarThumbInset
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -86,6 +88,7 @@
 #include "UltraCanvasMarkdownInlineFormat.h"
 #include "UltraCanvasMarkdownLineFormat.h"
 #include "UltraCanvasSpellChecker.h"
+#include "UltraCanvasScrollbarPainter.h"
 #include "UltraCanvasSmoothScroll.h"
 #include "UltraCanvasSyntaxLineState.h"
 #include "UltraCanvasTimer.h"
@@ -368,16 +371,8 @@ namespace UltraCanvas {
         // Syntax highlighting mode
         bool highlightSyntax;
 
-        Color scrollbarTrackColor;
-        Color scrollbarColor;
-        // Thickness of the scrollbar track in px, and the corner radius of the
-        // track and thumb (0 = square). The defaults keep the classic 15px
-        // square bar; a reading pane can match ScrollbarStyle::Modern() with
-        // 12 / 6 / inset 0 so its bar looks like the list views' beside it.
-        int   scrollbarWidth = 15;
-        float scrollbarCornerRadius = 0.0f;
-        // Gap between the track's edge and the thumb (0 = the thumb fills the track).
-        int   scrollbarThumbInset = 2;
+        // The bars beside and below the text
+        ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default());
 
         // Syntax highlighting colors
         struct TokenStyles {
@@ -1279,9 +1274,17 @@ namespace UltraCanvas {
         // match, so matches outside the view can be seen.
         void DrawScrollbarSearchMarks(IRenderContext* context, int trackX, int trackY,
                                       int trackWidth, int trackHeight);
-        // Fills a scrollbar track or thumb, rounded per style.scrollbarCornerRadius.
-        void FillScrollbarRect(IRenderContext* context, const Rect2Dd& r);
-        int ScrollbarWidth() const { return std::max(1, style.scrollbarWidth); }
+        void LayoutScrollbars();
+        // The room a bar takes of the text's
+        int ScrollbarWidth() const { return style.scrollbarStyle.Gutter(); }
+        // A press on a bar: its thumb is held, its track turns a page. False
+        // where the press is not on a bar.
+        bool PressScrollbars(const UCEvent& event);
+        // The view where the held thumb is; false while none is held.
+        bool DragScrollbars(const UCEvent& event);
+        bool ReleaseScrollbars();
+        // Whether the pointer is on a bar, which is stronger then.
+        bool PointAtScrollbars(const Point2Dd& point);
 
         // Event handlers
         bool HandleMouseDown(const UCEvent& event);
@@ -1602,11 +1605,8 @@ namespace UltraCanvas {
         // is now the authoritative scroll state.
         int maxLineWidth;
         Rect2Df visibleTextArea;
-        Rect2Df horizontalScrollThumb;
-        Rect2Df verticalScrollThumb;
-        Point2Di dragStartOffset;
-        bool isDraggingHorizontalThumb = false;
-        bool isDraggingVerticalThumb = false;
+        PaintedScrollbar verticalBar, horizontalBar;
+        int laidOutBarWidth = -1;   // ScrollbarWidth() when the visible area was worked out
         bool isCursorMoved = false;
         // Accessibility: the text interface, and what assistive technology
         // last heard. A change of text is noted (AnnounceTextChange) and told

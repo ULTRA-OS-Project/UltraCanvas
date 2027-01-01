@@ -1159,9 +1159,12 @@ editor->InsertInlineImageFromMemory("icon.png", "image/png", bytes, "warning");
 The two `...FromFile` calls read the file through `LoadOfficePicture`
 (`UltraCanvasOfficeClipboard.h`): PNG, JPEG, GIF, BMP, TIFF, WebP, SVG, EMF
 and WMF are stored as they are; any other picture this build reads (HEIC,
-AVIF, TGA, QOI, a camera's raw ...) is stored as PNG, no larger than 4096
-pixels on its longer side; a file that is no picture is refused (`false`),
-whatever its name says. Saved as `.docx`, an SVG picture gets a PNG copy
+AVIF, TGA, QOI, a camera's raw ...), a drawing (DXF, CorelDRAW ...), a PDF's
+first page or a 3D model is stored as PNG, or as JPEG where the PNG would be
+large, no larger than 4096 pixels on its longer side; a file that is no picture
+is refused (`false`), whatever its name says. A large model takes seconds: an
+*Insert picture* reads it with `LoadOfficePictureInBackground` and passes the
+bytes to `InsertImageFromMemory`. Saved as `.docx`, an SVG picture gets a PNG copy
 beside it, which Word before 2016 and other programs draw
 ([UltraCanvasDrawingML](UltraCanvasDrawingML.md#an-svg-picture)).
 
@@ -1303,7 +1306,7 @@ RichTextEditStyle style = edit->GetStyle();
 style.adaptDocumentColors = false;      // always the document's own colours
 edit->SetStyle(style);
 
-// The same rule for an application's own drawing:
+// The same rule for an application's own drawing (UltraCanvasTheme.h):
 Color shown = AdaptDocumentColorToPage(Color(0, 0, 0), style.pageColor, style.textColor);
 ```
 

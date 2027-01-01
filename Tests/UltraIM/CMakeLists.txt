@@ -57,11 +57,12 @@ if(TARGET UltraIMDirectCore)
         endif()
     endforeach()
     # DirectDeviceTests end to end takes longer than a test may (five minutes
-    # on a build machine): it runs in five goes, a test each. The program
+    # on a build machine): it runs in seven goes, a test each. The program
     # says which parts a go holds, and refuses a part that is in none.
     # "DirectDeviceTests" itself is the first, with the units Windows runs.
     foreach(_go devices:DirectDeviceTests links:DirectDeviceLinkTests history:DirectDeviceHistoryTests
-                files:DirectDeviceFileTests twin:DirectDeviceTwinTests)
+                files:DirectDeviceFileTests twin:DirectDeviceTwinTests end:DirectDeviceEndTests
+                email:DirectDeviceEmailTests)
         string(REPLACE ":" ";" _go "${_go}")
         list(GET _go 0 _go_name)
         list(GET _go 1 _go_test)

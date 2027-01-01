@@ -1,3 +1,33 @@
+#### 2027-01-01 *0.4.69*
+- **The wallpaper can be any picture, drawing or 3D model**: *Change wallpaper...* offered only bitmap files. It now offers everything FileLoader makes a picture of - every bitmap format, layered images, drawings (SVG, DXF, DWG, CorelDRAW, Xara, Illustrator, EPS, EMF, WMF, ODG), PDFs and 3D models (STL, OBJ, STEP, 3DS, COLLADA and more).
+- A drawing or a model is made into a picture of exactly each screen's size and sharpness, by *Wallpaper size*, in the background: what the screen showed stays until it is there. It is made anew when the screen's size changes, and is there at once at the next start.
+- **The clock radio is readable on the bar.** At that size its red digits were
+  thin and dark; they are a lighter red now, sharp, without the unlit segments
+  behind them. With 12 hours a dot marks PM.
+- **A twelfth clock design, the LCD watch**: dark digits on a grey-green display,
+  for the bar's clock and the clock card.
+
+#### 2026-12-31 *0.4.68*
+- **The Windows installer asks which layout the desktop starts with**: *Taskbar
+  and toolbar*, *Top strip and dock* or *One panel with labels*, each with its
+  picture. Installed over an earlier version, *Keep the layout I have* is
+  chosen.
+- `UltraDesktop --set-layout bars`, `dock` or `panel` puts the layout into the
+  settings and exits; a running desktop changes to it.
+
+#### 2026-12-31 *0.4.67*
+- The widget board and the apps window keep the room the scrollbar takes, in
+  whatever width is chosen in UOS-Settings.
+
+#### 2026-12-30 *0.4.66*
+- **The loudspeaker's symbol shows what you hear through.** While the sound goes
+  to headphones, a headset or earphones - by cable or by Bluetooth - it is a
+  headset instead of a loudspeaker, and it is blue while the output, headset or
+  loudspeaker, is connected by Bluetooth. The tooltip says it in words
+  ("Headphones: 63%", with the Bluetooth device's name), and the volume panel is
+  headed *Headphones*. A change shows within two seconds, volume and mute
+  included; it was ten.
+
 #### 2026-12-30 *0.4.65*
 - **Asia and Australia is a map, as Europe and Africa is.** The Earth card and
   the live Earth background showed the round Earth under that name. The map is

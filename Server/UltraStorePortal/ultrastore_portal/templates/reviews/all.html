@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load portal_pictures %}
+{% block title %}Reviews of {{ app.name }} - UltraStore{% endblock %}
+{% block description %}{% if app.rating_count %}{{ app.name }} has {{ app.rating_avg }} out of 5 stars from {{ app.rating_count }} rating{{ app.rating_count|pluralize }} in UltraStore. What its users say.{% else %}What the users of {{ app.name }} say in UltraStore.{% endif %}{% endblock %}
+{% block content %}
+<div class="d-flex align-items-center gap-3 mb-4">
+  <a href="{{ app.get_absolute_url }}" aria-label="{{ app.name }}">{% if app.icon %}{% picture app.icon_picture "64px" class="app-icon" width=64 height=64 lazy=False %}{% else %}<span class="app-icon">{{ app.name|slice:":1" }}</span>{% endif %}</a>
+  <div class="min-w-0"><h1 class="h2 mb-0">Reviews of {{ app.name }}</h1><a class="fw-semibold" href="{{ app.get_absolute_url }}">Back to the app</a></div>
+</div>
+{% if app.rating_count %}
+<div class="reviews" id="reviews">
+  <div>{% include "reviews/_summary.html" %}</div>
+  <div class="min-w-0">
+    {% include "reviews/_sorts.html" %}
+    {% for review in page %}{% include "reviews/_review.html" with whole=True %}{% empty %}<div class="empty mt-3">No such review.</div>{% endfor %}
+    {% if page.has_other_pages %}
+    <div class="d-flex flex-wrap align-items-center justify-content-center gap-3 mt-4">
+      {% if page.has_previous %}<a class="btn btn-outline-secondary btn-sm" href="?{{ query }}{% if query %}&amp;{% endif %}page={{ page.previous_page_number }}">Previous</a>{% endif %}
+      <span class="text-secondary">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+      {% if page.has_next %}<a class="btn btn-outline-secondary btn-sm" href="?{{ query }}{% if query %}&amp;{% endif %}page={{ page.next_page_number }}">Next</a>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% else %}{% include "reviews/_section.html" %}{% endif %}
+{% endblock %}

@@ -1,5 +1,10 @@
 // include/UltraIM/UltraIMCore.h
 // UltraIM - the public instant-messaging API (UltraIM_* functions)
+// Version: 0.1.27 - UltraIM_AnswerHistoryAsk
+// Version: 0.1.26 - UltraIM_CancelRecovery: a recovery given up by the computer that asked for it
+// Version: 0.1.25 - UltraIM_ShowPlanPass, UltraIM_StopRecovery, UltraIM_GetPendingRecovery: a phone number is
+//                   confirmed only with a paid plan, and an account comes back by a link texted to it
+// Version: 0.1.24 - UltraIM_AcceptTerms, UltraIM_DeleteAccount
 // Version: 0.1.23 - UltraIM_EditMessage takes a message that is still being sent; UltraIM_CanEditMessage,
 //                   UltraIM_AnnounceMessage; for providers: UltraIM_WordsToSend
 // Version: 0.1.22 - UltraIM_SetFileStore, UltraIM_GetFileStore: a storage for files too large for a network's own way
@@ -36,7 +41,7 @@
 // Version: 0.1.2 - UltraIM_ResendAuthCode
 // Version: 0.1.1 - UltraIM_FetchSharedCredentials
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -406,6 +411,25 @@ void UltraIM_StartRecovery(const std::string& providerId, const std::string& ser
                            UltraIMRecoveryChallengeCallback onResult);
 void UltraIM_FinishRecovery(const std::string& providerId, const UltraIMRecoveryAnswer& answer,
                             UltraIMResultCallback onResult);
+// What an SMS costs. A service texts the phone's code only for an account
+// whose owner pays for a plan (the profile's paidPlan, paidUntil): the
+// application gets a pass from where the plan is paid (ChatCube: the owner's
+// ULTRA OS account) and UltraIM_ShowPlanPass hands it over - Ok once the
+// service took it, PermissionDenied for a pass it does not take or a plan
+// that has ended, CapabilityMissing for a service that checks none.
+// UltraIM_StartRecovery takes the account's confirmed phone number in place
+// of the address (the challenge says byPhone, and after how many seconds the
+// account is handed over once the texted link was confirmed);
+// UltraIM_FinishRecovery says NeedsInput until then, across restarts, and
+// UltraIM_GetPendingRecovery what the provider kept of it - false for none.
+// On every device signed in to the account the profile says that such a
+// recovery waits (recoveryWaitingUntil), and UltraIM_StopRecovery stops it.
+// UltraIM_CancelRecovery is for the computer that asked: it gives up what it
+// asked for (by address or number), and the account does not come to it.
+void UltraIM_ShowPlanPass(const std::string& providerId, const std::string& pass, UltraIMResultCallback onResult);
+void UltraIM_StopRecovery(const std::string& providerId, UltraIMResultCallback onResult);
+bool UltraIM_GetPendingRecovery(const std::string& providerId, UltraIMPendingRecovery& outRecovery);
+void UltraIM_CancelRecovery(const std::string& providerId);
 
 // ---- The account's devices ----------------------------------------------------
 // For a provider whose UltraIMProviderInfo::deviceLinking is set (ChatCube
@@ -501,6 +525,24 @@ void UltraIM_FinishLogOutCodeSetup(const std::string& providerId, const std::str
                                    UltraIMResultCallback onResult);
 void UltraIM_RemoveLogOutCode(const std::string& providerId, UltraIMResultCallback onResult);
 
+// The terms of the provider's service. UltraIM_AcceptTerms keeps which
+// version the owner accepted ("1.0"): asked before the account is made, the
+// provider remembers it and tells the service at its first sign-in. The
+// version accepted last - on this device or another of the account - is
+// UltraIMAccountProfile::acceptedTerms; one that is older never replaces it.
+void UltraIM_AcceptTerms(const std::string& providerId, const std::string& version, UltraIMResultCallback onResult);
+
+// Deletes the account, for good (UltraIMProviderInfo::accountDeletion): at
+// the service, with everything kept there about it, and on this device with
+// the chats - an AccountGone event follows; the account's other devices learn
+// of it from the service and do the same. On the account's main device alone
+// (PermissionDenied elsewhere). For an owner whose authenticator confirms
+// such things (UltraIMDeviceSafety::logOutByCode) with its `code`: NeedsInput
+// asks for it, AuthFailed says it was wrong. NotConnected: the service could
+// not be reached, and nothing was deleted. CapabilityMissing: a service that
+// cannot do it.
+void UltraIM_DeleteAccount(const std::string& providerId, const std::string& code, UltraIMResultCallback onResult);
+
 // The history from another device of the account (UltraIMTypes.h:
 // UltraIMHistoryScope, UltraIMHistoryState). UltraIM_RequestHistory, on a
 // device of an account that is on others too - a device that was just
@@ -512,6 +554,13 @@ void UltraIM_RemoveLogOutCode(const std::string& providerId, UltraIMResultCallba
 // stays). Ok says it was begun, not that anything has arrived.
 void UltraIM_RequestHistory(const std::string& providerId, UltraIMHistoryScope scope, UltraIMResultCallback onResult);
 UltraIMHistoryState UltraIM_GetHistoryState(const std::string& providerId);
+// On a device that has the messages: the owner's answer to another of the
+// account's devices that asks for those from before it was linked and
+// waits (UltraIMHistoryState::asks). Allowed, it is given them - as far back
+// as it asked, from now on without a question; refused, it is told so and
+// asks no more. NotFound: that device does not ask.
+void UltraIM_AnswerHistoryAsk(const std::string& providerId, const std::string& deviceId, bool allow,
+                              UltraIMResultCallback onResult);
 
 // The spare key: so that a lost main device does not cost the account, one
 // linked device keeps a copy of the account's key that only a passphrase
