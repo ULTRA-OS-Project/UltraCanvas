@@ -46,11 +46,6 @@ on:
       - 'scripts/engine_gallery_entries.py'
       - 'scripts/sd_server_smoke_test.py'
 
-  # While this branch has no pull request yet; removed before it gets one.
-  push:
-    branches: [claude/dreamy-wright-rw7sj1]
-    paths: ['.github/workflows/sd-server.yml', 'scripts/sd_server_smoke_test.py']
-
 permissions:
   contents: read
 
