@@ -85,6 +85,8 @@ struct Attachment {
 struct Help {
     std::string channel;                       // "app", "page", "mail", "team": where it was asked, or that the team wrote first
     std::string aboutKind, aboutId, aboutTitle;   // "order", its number, "UltraPaint, 2027-01-02"; each may be empty
+    // As it is asked for: "order:k3...", "storage", "".
+    std::string About() const { return aboutId.empty() ? aboutKind : aboutKind + ":" + aboutId; }
     bool waitingForYou = false;                // the team asked, or wrote first
     int64_t continues = 0;                     // the solved one this goes on with
     std::string solvedAt;
@@ -154,6 +156,10 @@ struct NewItem {
 struct FittingAnswer {
     std::string id, text;
 };
+
+// The help page in the browser, which answers without an account too:
+// "<the store>/help/?about=order:..." beside "<the store>/feedback".
+std::string HelpPageUrl(const std::string& serviceUrl, const std::string& about = {});
 
 struct Person {
     std::string id, name;

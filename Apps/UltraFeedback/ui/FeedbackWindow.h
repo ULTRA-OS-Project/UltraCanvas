@@ -69,6 +69,10 @@ private:
     // ----- acting -----
     bool SignedIn() const { return session_.SignedIn(); }
     void AskToSignIn();
+    // A question without a session: sign in, or ask on the page in the
+    // browser, which needs an address only.
+    void AskHowToGetHelp(const std::string& about);
+    void OpenAccount();
     void FollowSession();               // the shared session, read again
     void RenewSession();                // the next access token, when this one ran out
     void RefreshUnread();

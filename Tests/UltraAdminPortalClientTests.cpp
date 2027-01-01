@@ -286,12 +286,41 @@ static void TestTheConversations() {
     Check(!Has(portal.Last().body, "\"after\""), "a note says nothing of the kind");
 }
 
+// UltraFeedback's side: a question is sent with what it is about, and the
+// page in the browser is found beside the service.
+static void TestAskingTheTeam() {
+    FakePortal portal;
+    portal.reply = {200, R"({"id": 11, "kind": "support", "title": "How do I end the subscription", "status": "new", "private": true,
+        "help": {"channel": "app", "about": {"kind": "order", "id": "k3", "title": "Nord Notes, 2026-12-20"}, "waiting_for_you": false, "continues": 7, "solved_at": null}})", ""};
+    const UltraFeedback::Client client(Portal::FeedbackUrl(kPortal), portal.Call());
+    UltraFeedback::NewItem question;
+    question.kind = UltraFeedback::kHelp;
+    question.title = "How do I end the subscription";
+    question.body = "I do not need it any more.";
+    question.about = "order:k3";
+    question.continues = 7;
+    const auto sent = client.AddItem("the-token", question);
+    Check(sent && sent.Value().help && sent.Value().help->About() == "order:k3" && sent.Value().help->aboutTitle == "Nord Notes, 2026-12-20", "what a question is about comes back as it was asked");
+    Check(Has(portal.Last().body, R"("about":"order:k3")") && Has(portal.Last().body, R"("continues":7)"), "a question names what it is about and what it goes on with");
+    question.kind = "error";
+    client.AddItem("the-token", question);
+    Check(!Has(portal.Last().body, "about") && !Has(portal.Last().body, "continues"), "a public report names neither");
+    portal.reply = {200, R"({"answers": [{"id": "help-subscription", "text": "A subscription ends with the month you paid for."}]})", ""};
+    const auto answers = client.Answers("End the subscription", "de");
+    Check(answers && answers.Value().size() == 1 && answers.Value()[0].id == "help-subscription" && portal.Last().method == "POST" && Has(portal.Last().url, "/feedback/v1/help/answers"), "the answers that may fit");
+    Check(portal.Last().authorization.empty(), "a question looked up before it is sent says nothing of who asks");
+    Check(UltraFeedback::HelpPageUrl("https://store.ultraos.example/feedback/", "order:k3") == "https://store.ultraos.example/help/?about=order%3Ak3", "the help page beside the service");
+    Check(UltraFeedback::HelpPageUrl("http://127.0.0.1:8080") == "http://127.0.0.1:8080/help/", "a service at the root");
+    Check(UltraFeedback::Help{}.About().empty(), "a question about nothing in particular");
+}
+
 int main() {
     TestWhoAndWhatWaits();
     TestPeople();
     TestOrders();
     TestReports();
     TestTheConversations();
+    TestAskingTheTeam();
     std::printf("%d checks, %d failed\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

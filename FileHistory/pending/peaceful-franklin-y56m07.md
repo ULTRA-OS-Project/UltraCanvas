@@ -161,3 +161,19 @@ The day a subscription is cancelled and why, and downloads by the day
 ## Apps/UltraFeedbackAdmin/CMakeLists.txt
 ## Apps/UltraFeedbackAdmin/main.cpp
 the sign-in, the conversation with its answer and the triage come from Apps/UltraAdminShared, which UltraAdminSupport uses too
+
+## Apps/UltraFeedback/main.cpp
+## Apps/UltraFeedback/core/FeedbackClient.cpp
+## Apps/UltraFeedback/core/FeedbackClient.h
+## Apps/UltraFeedback/ui/NewItemDialog.cpp
+## Apps/UltraFeedback/ui/NewItemDialog.h
+## Apps/UltraFeedback/ui/FeedbackWindow.cpp
+## Apps/UltraFeedback/ui/FeedbackWindow.h
+## Apps/UltraFeedback/ui/FeedbackUi.cpp
+## Apps/UltraFeedback/ui/FeedbackUi.h
+a question to the team (Help): --about, the picker, the answers that may fit, the door without a session, a question that goes on with a solved one; the form sends with the session of the moment
+
+## Apps/UltraAccount/ui/AccountWindow.cpp
+## Apps/UltraAccount/ui/AccountWindow.h
+## Apps/UltraStore/ui/StorePurchases.cpp
+Get help opens UltraFeedback with --about

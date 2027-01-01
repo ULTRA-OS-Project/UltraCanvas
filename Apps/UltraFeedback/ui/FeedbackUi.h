@@ -45,6 +45,10 @@ struct Choice {
     std::string value, label;
 };
 std::vector<Choice> ChoicesOf(const std::string& field);   // empty: the field is typed
+// What a question to the team can be about, and what one is about: the
+// purchase by its name, else the choice's label.
+std::vector<Choice> AboutChoices();
+std::string AboutText(const Help& help);
 // A field's answer as a person reads it: a choice's label, anything else as it is.
 std::string FieldValueText(const std::string& field, const std::string& value);
 // "UltraMail", "UltraCanvas (framework) - Menus and dialogs", the name typed for Other, or "".

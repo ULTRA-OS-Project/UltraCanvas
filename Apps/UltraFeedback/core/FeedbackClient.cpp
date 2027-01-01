@@ -350,6 +350,16 @@ Result<Person> Client::SetMail(const std::string& token, bool on) const {
     return Map<Person>(Ask("PUT", "/v1/me/settings", token, Serialize(body)), PersonOf);
 }
 
+std::string HelpPageUrl(const std::string& serviceUrl, const std::string& about) {
+    std::string url = serviceUrl;
+    while (!url.empty() && url.back() == '/') url.pop_back();
+    const std::string service = "/feedback";
+    if (url.size() > service.size() && url.compare(url.size() - service.size(), service.size(), service) == 0) url.resize(url.size() - service.size());
+    url += "/help/";
+    if (!about.empty()) AddQuery(url, "about", about);
+    return url;
+}
+
 Result<Item> Client::AddItem(const std::string& token, const NewItem& item) const {
     JSONValue body = JSONValue::MakeObject();
     body.Set("kind", JSONValue(item.kind));

@@ -104,6 +104,19 @@ std::vector<Choice> ChoicesOf(const std::string& field) {
     return {};
 }
 
+std::vector<Choice> AboutChoices() {
+    return {{"account", Tr("My account and signing in")}, {"storage", Tr("My cloud storage")}, {"order", Tr("Something I bought")},
+            {"app", Tr("An app I publish")},              {"decision", Tr("A decision I got")}, {"", Tr("Something else")}};
+}
+
+std::string AboutText(const Help& help) {
+    if (!help.aboutTitle.empty()) return help.aboutTitle;
+    if (help.aboutKind.empty()) return {};
+    for (const Choice& choice : AboutChoices())
+        if (choice.value == help.aboutKind) return choice.label;
+    return {};
+}
+
 std::string FieldValueText(const std::string& field, const std::string& value) {
     for (const Choice& choice : ChoicesOf(field))
         if (choice.value == value) return choice.label;
