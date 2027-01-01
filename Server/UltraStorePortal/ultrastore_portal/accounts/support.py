@@ -32,9 +32,10 @@ from django.db.models import Q
 from ..feedback import conversations
 from ..feedback import services as feedback
 from ..feedback.constants import SUPPORT
-from ..feedback.models import Item
+from ..feedback.models import Entry, Help, Item
 from ..store.services import report_names
 from . import factor_removal, operators, staff, two_factor
+from .addresses import account_of, same
 from .models import User
 
 CONVERSATION, ORDER, REPORT, REASON = "conversation", "order", "report", "reason"
@@ -63,6 +64,7 @@ class Source:
     trust: str = ""              # of a conversation: conversations.trust
     user: User | None = None     # whose it is, when that is known
     email: str = ""              # the address, where there is only one
+    asked: bool = False          # of a conversation: the person wrote to the team in it
 
     def said(self) -> dict:
         """As the audit log keeps it: never an address."""
@@ -91,7 +93,8 @@ def source_of(operator, kind: str, ref: str, reason: str) -> Source:
         item = Item.objects.select_related("author", "help").filter(pk=ref).first() if ref.isdecimal() else None
         if item is None:
             raise Refused(404, "no_such_item", "There is no such conversation")
-        return Source(kind, ref, trust=trust_of(item), user=item.author, email=item.help.email if item.kind == SUPPORT else "")
+        asked = item.kind == SUPPORT and (item.help.channel != Help.TEAM or item.entries.filter(kind=Entry.COMMENT, staff=False).exists())
+        return Source(kind, ref, trust=trust_of(item), user=item.author, email=item.help.email if item.kind == SUPPORT else "", asked=asked)
     if kind == ORDER:
         _need(operator, "orders")
         order = Order.objects.select_related("buyer").filter(public_id=ref).first()
@@ -118,29 +121,27 @@ def source_of(operator, kind: str, ref: str, reason: str) -> Source:
 
 
 def person_of(operator, source: Source, account: str = "") -> User:
-    """Whose page opens from there: the person the conversation is with, or
-    the order's buyer. `account`, a number or an address, names another one
-    only where no conversation says who it is."""
+    """Whose page opens from there: the person the conversation is with, the
+    order's buyer, whoever wrote or publishes what was reported. `account`, a
+    number or an address, names one where a reason is given in words; beside
+    anything else it has to be theirs, or the audit log would name something
+    that has nothing to do with them."""
     _need(operator, "people")
     if source.kind == CONVERSATION:
         if source.trust == conversations.NOTHING:
             raise Refused(403, "nobody_known", "Nobody has shown whose account this is. Answer how to go on: sign in, or prove the address on the help page")
-        found = source.user if source.trust == conversations.ACCOUNT else _by_email(source.email)
+        found = source.user if source.trust == conversations.ACCOUNT else account_of(source.email)
         if found is None:
             raise Refused(404, "no_such_account", "There is no account with this address")
-        if account and account not in (str(found.pk), found.email):
-            raise Refused(403, "another_account", "This conversation is not with the owner of that account")
-    elif account:
-        found = User.objects.filter(pk=account).first() if account.isdecimal() else _by_email(account)
+    elif source.kind == REASON:
+        found = User.objects.filter(pk=account).first() if account.isdecimal() and len(account) < 19 else account_of(account)
     else:
-        found = source.user or (_by_email(source.email) if source.email else None)
+        found = source.user or account_of(source.email)
+    if source.kind != REASON and account and found is not None and account not in (str(found.pk), found.email):
+        raise Refused(403, "another_account", "This has nothing to do with that account. Say why you open it")
     if found is None or found.state == User.ERASED:
         raise Refused(404, "no_such_account", "There is no such account")
     return found
-
-
-def _by_email(email: str) -> User | None:
-    return User.objects.filter(email=email.strip().lower()).first()
 
 
 def refusal(operator, source: Source, subject: User, action: str) -> tuple[str, str] | None:
@@ -154,8 +155,8 @@ def refusal(operator, source: Source, subject: User, action: str) -> tuple[str, 
         return "address_only", "This person proved an address and was not signed in: that is enough for a lost sign-in, and for nothing else"
     if source.kind == CONVERSATION and source.trust == conversations.NOTHING:
         return "nobody_known", "Nobody has shown whose account this is"
-    if action == FACTOR and source.kind != CONVERSATION:
-        return "ask_them", "Only the person can ask for this: open the account from the conversation with them"
+    if action == FACTOR and not source.asked:   # nor one the team began, before they answered in it
+        return "ask_them", "Only the person can ask for this: open the account from the conversation in which they wrote to the team"
     return None
 
 
@@ -211,7 +212,8 @@ def page(operator, source: Source, subject: User) -> dict:
     if operators.opens(operator, "orders"):
         out["orders"] = [order_row(order) for order in bought_by(subject)[:50]]
     if operators.opens(operator, "feedback"):
-        found = Item.objects.filter(Q(author=subject) | Q(author=None, help__email=subject.email, help__confirmed_at__isnull=False)).order_by("-updated_at")[:20]
+        found = [item for item in Item.objects.filter(Q(author=subject) | Q(author=None, help__email=subject.email, help__confirmed_at__isnull=False))
+                 .select_related("help").order_by("-updated_at")[:20] if item.author_id is not None or same(item.help.email, subject.email)]
         out["conversations"] = [{"id": item.pk, "kind": item.kind, "title": item.title, "status": item.status, "updated_at": feedback.iso(item.updated_at)} for item in found]
     if operators.opens(operator, "store"):
         out["publishers"] = [{"slug": row.publisher.slug, "name": row.publisher.name, "state": row.publisher.state, "role": row.role}
@@ -274,11 +276,11 @@ def search(operator, text: str) -> dict:
     from ..store.models import Report
     from ..store.services import audit
 
-    text = text.strip()
+    text = text.replace("\0", "").strip()
     out: dict = {"people": [], "orders": [], "conversations": [], "reports": []}
     number = int(text) if text.isdecimal() and len(text) <= 15 else None
     if operators.opens(operator, "people") and "@" in text:
-        found = _by_email(text)
+        found = account_of(text)
         if found is not None and found.state != User.ERASED:
             out["people"].append({"id": str(found.pk), "email": found.email, "name": found.name, "state": found.state})
         audit(operator, "person.search", "account", str(found.pk) if found is not None else "none")
@@ -286,12 +288,14 @@ def search(operator, text: str) -> dict:
         which = (Q(payer_email__iexact=text) | Q(buyer__email__iexact=text) if "@" in text
                  else Q(receipt_no=number) | Q(payments__receipt_no=number) if number is not None
                  else Q(public_id=text.lower()) | Q(licence_id=text) | Q(provider_transaction=text) | Q(payments__provider_transaction=text))
-        out["orders"] = [order_row(order) for order in Order.objects.select_related("app").filter(which).distinct().order_by("-pk")[:50]] if text else []
+        orders = Order.objects.select_related("app", "buyer").filter(which).distinct().order_by("-pk")[:50] if text else []
+        out["orders"] = [order_row(order) for order in orders if "@" not in text or same(order.payer_email, text) or (order.buyer is not None and same(order.buyer.email, text))]
     if operators.opens(operator, "feedback"):
         items = (Item.objects.filter(pk=number) if number is not None else Item.objects.filter(Q(help__email=text.lower()) | Q(author__email=text.lower(), kind=SUPPORT))
                  if "@" in text and operators.opens(operator, "people") else Item.objects.none())
         out["conversations"] = [{"id": item.pk, "kind": item.kind, "title": item.title, "status": item.status, "updated_at": feedback.iso(item.updated_at)}
-                                for item in items.order_by("-updated_at")[:20]]
+                                for item in items.select_related("help", "author").order_by("-updated_at")[:20]
+                                if "@" not in text or same(item.author.email if item.author_id is not None else item.help.email, text)]
     if operators.opens(operator, "reports") and text:
         reports = Report.objects.filter(Q(public_id=text) | Q(pk=number) if number is not None else Q(public_id=text) | Q(target=text))
         out["reports"] = report_rows(reports[:20])

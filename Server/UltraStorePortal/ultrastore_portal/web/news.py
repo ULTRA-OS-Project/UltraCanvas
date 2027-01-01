@@ -16,6 +16,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from ..news import services
+from ..accounts import operators
 from ..news.models import Post, PostImage
 from ..store.models import AuditEntry
 from .forms import NewsPostForm, check_image
@@ -37,8 +38,8 @@ def news_list(request):
 
 def news_post(request, slug: str):
     post = get_object_or_404(Post, slug=slug)
-    if not post.is_readable and not request.user.is_staff:
-        raise Http404   # a draft or a scheduled post: only the staff see it ahead
+    if not post.is_readable and not (request.user.is_authenticated and operators.opens(request.user, "news") and not operators.factor_missing(request.user)):
+        raise Http404   # a draft or a scheduled post: only who reads the news area sees it ahead
     return render(request, "news/post.html", {
         "post": post, "blocks": services.blocks(post),
         "cover_url": services.picture_card(post.cover)["url"] if post.cover else ""})

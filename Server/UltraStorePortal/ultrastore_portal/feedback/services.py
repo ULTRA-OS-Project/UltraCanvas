@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import re
 from pathlib import Path
 from typing import Any
 
@@ -97,10 +98,13 @@ def account_erased(user) -> None:
     board stays, with nobody's name on it; how to reach them, which a form
     may have asked for, goes; so does what they chose here. Their
     conversations with the team are nobody else's: those are emptied."""
+    from ..accounts import addresses
     from . import conversations
 
-    for row in Help.objects.filter(item__author=user, emptied_at=None).select_related("item"):
-        conversations.empty(row)
+    theirs = Help.objects.filter(Q(item__author=user) | Q(item__author=None, email=user.email), emptied_at=None).select_related("item")
+    for row in theirs:   # those written signed out with the same address too
+        if row.item.author_id == user.pk or addresses.same(row.email, user.email):
+            conversations.empty(row)
     Preference.objects.filter(user=user).delete()
     for item in Item.objects.filter(author=user):
         item.author_name = FORMER_NAME
@@ -242,7 +246,7 @@ ORDERS = {"top": ("-votes", "-id"), "new": ("-id",), "active": ("-updated_at", "
 
 
 def list_items(*, viewer=None, staff: bool = False, mine: bool = False, kind: str = "", product: str = "", status: str = "",
-               assignee: str | None = None, query: str = "", sort: str = "top", offset: int = 0, limit: int = 50,
+               assignee: str | None = None, or_nobody: bool = False, query: str = "", sort: str = "top", offset: int = 0, limit: int = 50,
                help_too: bool = False) -> tuple[list[dict], int]:
     """A page of items and how many there are in all. Without `staff` or
     `mine` only the public ones. The conversations of Help are in a list
@@ -264,7 +268,7 @@ def list_items(*, viewer=None, staff: bool = False, mine: bool = False, kind: st
     elif status:
         rows = rows.filter(status=status)
     if assignee is not None:
-        rows = rows.filter(assignee=assignee)
+        rows = rows.filter(assignee__in=[assignee, ""] if or_nobody else [assignee])
     for word in words_of(query):
         rows = rows.filter(Q(title__icontains=word) | Q(body__icontains=word))
     total = rows.count()
@@ -317,9 +321,13 @@ def add_entry(row: Item, *, kind: str, author=None, author_name: str, staff: boo
     return {"id": entry.pk, "item_id": row.pk, "kind": kind, "author_name": author_name, "staff": staff, "body": body, "created_at": iso(now)}
 
 
+# "That was not me" (accounts/factor_removal.py): who presses it is taken for the person.
+THEIR_LINK = re.compile(r"https?://\S+/factor-removal/\S+")
+
+
 def entries(row: Item, *, viewer=None, staff: bool = False) -> list[dict]:
     rows = row.entries.all() if staff else row.entries.exclude(kind=Entry.NOTE)
-    return [{"id": e.pk, "kind": e.kind, "author_name": e.author_name, "staff": e.staff, "body": e.body,
+    return [{"id": e.pk, "kind": e.kind, "author_name": e.author_name, "staff": e.staff, "body": THEIR_LINK.sub("(a link only they get)", e.body) if staff else e.body,
              "own": viewer is not None and e.author_id == viewer.pk, "created_at": iso(e.created_at)} for e in rows]
 
 

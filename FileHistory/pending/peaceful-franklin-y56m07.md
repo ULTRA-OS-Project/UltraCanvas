@@ -177,3 +177,46 @@ a question to the team (Help): --about, the picker, the answers that may fit, th
 ## Apps/UltraAccount/ui/AccountWindow.h
 ## Apps/UltraStore/ui/StorePurchases.cpp
 Get help opens UltraFeedback with --about
+
+## Server/UltraStorePortal/ultrastore_portal/accounts/addresses.py
+New: whether two email addresses are the same one, compared letter by letter after the database found them
+
+## Server/UltraStorePortal/ultrastore_portal/accounts/support.py
+A person's page opens by exactly the address, a given account has to be the source's, and a second factor is taken off only from a conversation the person wrote in
+
+## Server/UltraStorePortal/ultrastore_portal/accounts/factor_removal.py
+A removal ends when the person changes the second factor, and never takes off one younger than itself
+
+## Server/UltraStorePortal/ultrastore_portal/accounts/staff.py
+An invitation is worth what its sender may say today; the audit log names its number, not the address
+
+## Server/UltraStorePortal/ultrastore_portal/accounts/closure.py
+An erased account's invitations and operator name go too
+
+## Server/UltraStorePortal/ultrastore_portal/accounts/operators.py
+An operator's answer names the name people read
+
+## Server/UltraStorePortal/ultrastore_portal/billing/refunds.py
+## Server/UltraStorePortal/ultrastore_portal/billing/services.py
+## Server/UltraStorePortal/ultrastore_portal/billing/models.py
+## Server/UltraStorePortal/ultrastore_portal/billing/migrations/0010_refund_once.py
+A refund asked for twice with the same key is made once; one's own purchase is always decided by a colleague
+
+## Server/UltraStorePortal/ultrastore_portal/feedback/conversations.py
+## Server/UltraStorePortal/ultrastore_portal/feedback/services.py
+Exact addresses, one query for a whole list's titles, quiet conversations end, and the link that stops a removal is not shown to the team
+
+## Server/UltraStorePortal/ultrastore_portal/api/feedback.py
+or_nobody and assignee_was: a colleague's work is not listed and not taken unseen; answers are checked one after the other
+
+## Server/UltraStorePortal/ultrastore_portal/identity/sessions.py
+A sign-in ended elsewhere leaves the browser, and what was sent from its page is not done as the other account
+
+## Server/UltraStorePortal/ultrastore_portal/web/storage_accounts.py
+The storage accounts open with a reason, as in UltraAdminSupport; the list is for who reads the audit log
+
+## Server/UltraStorePortal/ultrastore_portal/web/news.py
+A draft is seen ahead by who reads the news area
+
+## Server/UltraStorePortal/ultrastore_portal/web/account.py
+Changing two-factor sign-in ends a removal that was asked for

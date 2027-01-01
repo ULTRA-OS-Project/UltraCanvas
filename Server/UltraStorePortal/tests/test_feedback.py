@@ -266,6 +266,21 @@ class FeedbackCase(Service):
         self.assertEqual(self.get("/v1/me/following", self.ben).json()["items"], [])
 
     # -- the thread --------------------------------------------------------
+    def test_who_has_an_item(self):
+        """Taken by two at once, the second one is told; and the list of what
+        is mine or nobody's is the service's, not what a page leaves over."""
+        ids = [self.new_item()["id"] for _ in range(3)]
+        take = lambda item, body: self.put(f"/v1/admin/items/{item}", body, STAFF)   # noqa: E731
+        self.assertEqual(take(ids[0], {"assignee": "Dana", "assignee_was": ""}).json()["assignee"], "Dana")
+        late = take(ids[0], {"assignee": "Tom", "assignee_was": "", "priority": "high"})
+        self.assertEqual((late.status_code, late.json()["error"]), (409, "assigned_meanwhile"))
+        self.assertEqual(self.get(f"/v1/admin/items/{ids[0]}", STAFF).json()["priority"], "", "nothing of it is kept")
+        self.assertEqual(take(ids[0], {"assignee": "Tom", "assignee_was": "Dana"}).json()["assignee"], "Tom", "read before, it is no mistake")
+        take(ids[1], {"assignee": "Dana"})
+        found = lambda **query: sorted(i["id"] for i in self.get("/v1/admin/items", STAFF, **query).json()["items"])   # noqa: E731
+        self.assertEqual(found(assignee="Dana", or_nobody="1"), ids[1:])
+        self.assertEqual(found(assignee="Dana"), [ids[1]])
+
     def test_the_thread_with_the_team_and_what_is_unread(self):
         item = self.new_item()
         path, team_path = f"/v1/items/{item['id']}", f"/v1/admin/items/{item['id']}"

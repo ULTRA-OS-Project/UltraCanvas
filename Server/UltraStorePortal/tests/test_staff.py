@@ -272,6 +272,19 @@ class StaffPageTests(TestCase):
         self.assertEqual(page.get(late).status_code, 404)
         self.assertEqual(page.get("/operator/join/nonsense/").status_code, 404)
 
+    def test_an_invitation_is_worth_what_its_sender_may_say(self):
+        link = self.invited(roles=["admin"])
+        boss = User.objects.create_user("boss@example.org", PASSWORD, email_verified=True, is_staff=True, operator_roles=["admin"])
+        staff.set_roles(self.alex.pk, ["support"], boss)
+        self.do(self.dana, link)
+        self.dana.refresh_from_db()
+        self.assertFalse(self.dana.is_staff)
+        self.assertEqual(staff.waiting_invitations(), [])
+        staff.set_roles(self.alex.pk, ["admin"], boss)
+        self.do(self.dana, link)
+        self.dana.refresh_from_db()
+        self.assertEqual(self.dana.roles, ["admin"])
+
     def test_what_an_invitation_needs(self):
         for given, says in (({"email": "dana@example.org"}, "at least one role"), ({"email": "nonsense", "roles": "support"}, "not an email address"),
                             ({"email": "dana@example.org", "roles": "emperor"}, "no such role"), ({"email": "sam@example.org", "roles": "support"}, "an operator already")):

@@ -33,9 +33,9 @@ item carries `help`: {channel, about: {kind, id, title}, waiting_for_you, contin
 The team (Authorization: Bearer <an operator's session from POST <root>/v1/operators/signin, api/operators.py, or the staff token>;
           an auditor reads, the other roles write):
   GET  /v1/admin/me                     {id, name, role, permissions}
-  GET  /v1/admin/items[?kind=&product=&status=&assignee=&q=&sort=&offset=&limit=]   every item, private ones included
+  GET  /v1/admin/items[?kind=&product=&status=&assignee=&or_nobody=1&q=&sort=&offset=&limit=]   every item, private ones included
   GET  /v1/admin/items/{id}             with the team's notes, the priority, the assignee, the author's account id
-  PUT  /v1/admin/items/{id}             {status?, priority?, assignee?, release_target?, kind?, product?, product_other?, component?, private?, title?}
+  PUT  /v1/admin/items/{id}             {status?, priority?, assignee?, assignee_was?, release_target?, kind?, product?, product_other?, component?, private?, title?}
   POST /v1/admin/items/{id}/comments    {body, internal?, status?}: an answer the person reads, or a note for the team
                                         (an answer is also mailed to the sender, in their language); `after` - the last
                                         entry that was read: 409 answered_meanwhile when somebody else wrote since
@@ -199,7 +199,7 @@ def optional_text(body: dict, name: str, max_length: int, min_length: int = 0) -
     value = body.get(name)
     if value is None:
         return None
-    if not isinstance(value, str) or not min_length <= len(value) <= max_length:
+    if not isinstance(value, str) or not min_length <= len(value) <= max_length or "\0" in value:
         raise Refused(400, "bad_request", f"{name} is a text of {min_length} to {max_length} characters" if min_length
                       else f"{name} is a text of at most {max_length} characters")
     return value
@@ -561,12 +561,13 @@ def admin_items(request):
     check_listing(kind, status)
     offset, limit = page(request)
     items, total = services.list_items(staff=True, kind=kind, product=request.GET.get("product", ""), status=status,
-                                       assignee=request.GET.get("assignee"), query=request.GET.get("q", ""), sort=request.GET.get("sort", "new"),
+                                       assignee=request.GET.get("assignee"), or_nobody=request.GET.get("or_nobody") == "1", query=request.GET.get("q", ""), sort=request.GET.get("sort", "new"),
                                        offset=offset, limit=limit, help_too=help_too(request))
     beside = {row.pk: row for row in Item.objects.filter(pk__in=[i["id"] for i in items], kind=SUPPORT).select_related("help", "author")}
+    titles = conversations.titles_of(row.help for row in beside.values())
     for found in items:
         if found["id"] in beside:
-            found["help"] = conversations.describe(beside[found["id"]], who=who)
+            found["help"] = conversations.describe(beside[found["id"]], who=who, titles=titles)
     return {"items": items, "total": total, "offset": offset}
 
 
@@ -622,6 +623,10 @@ def admin_update(request, item_id: int):
         changes["priority"] = sent["priority"]
     if sent["assignee"] is not None:
         changes["assignee"] = sent["assignee"].strip()
+        # `assignee_was`: who had it when the writer read it. A colleague who took it since keeps it until that was read.
+        was = optional_text(body, "assignee_was", 120)
+        if was is not None and found.assignee and found.assignee not in (was.strip(), changes["assignee"]):
+            raise Refused(409, "assigned_meanwhile", f"{found.assignee} has this now: read it again first")
     if sent["release_target"] is not None:
         changes["release_target"] = sent["release_target"].strip()
     if sent["title"] is not None:
@@ -654,6 +659,7 @@ def admin_comment(request, item_id: int):
         check_status(found.kind, status)
     # `after`: the last entry the writer has read. Somebody else's answer since then is read first.
     if not internal and body.get("after") is not None:
+        Item.objects.select_for_update().get(pk=found.pk)   # two at the same moment: one after the other
         newer = found.entries.filter(pk__gt=whole(body["after"], "after"), kind=Entry.COMMENT).exclude(staff=True, operator=who["id"]).first()
         if newer is not None:
             raise Refused(409, "answered_meanwhile", f"{newer.author_name} wrote here meanwhile: read it first")

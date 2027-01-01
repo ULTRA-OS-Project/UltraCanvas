@@ -44,7 +44,7 @@ from django.db import transaction
 from django.template.loader import render_to_string
 from django.utils import timezone
 
-from .models import FactorRemoval, OperatorSession, TwoFactor, User
+from .models import FactorRemoval, OperatorSession, StaffInvitation, TwoFactor, User
 
 REACTIVATE_SALT = "ultrastore-portal.reactivate-account"
 REACTIVATE_MAX_AGE = 15 * 60
@@ -210,8 +210,9 @@ def erase(user) -> User:
     feedback.account_erased(user)                 # what they wrote stays, without their name
     reviews.account_erased(user)
     AuditEntry.objects.filter(actor=user).update(actor_name=f"account {user.pk}")
+    StaffInvitation.objects.filter(email=user.email).delete()
     user.email = f"erased-{user.pk}@erased.invalid"
-    user.name = ""
+    user.name = user.operator_name = ""
     user.email_verified = False
     user.is_active = False
     user.set_unusable_password()

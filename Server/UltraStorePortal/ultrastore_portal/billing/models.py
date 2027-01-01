@@ -144,10 +144,15 @@ class Payment(models.Model):
     payout = models.ForeignKey("Payout", null=True, blank=True, on_delete=models.PROTECT, related_name="payments")
     receipt_no = models.PositiveBigIntegerField(null=True, blank=True, unique=True)
     note = models.CharField(max_length=300, blank=True)
+    # What whoever asked for this refund called it: asked for again under the
+    # same name - the answer was lost, a button was pressed twice - it is not
+    # made again (services.refund).
+    once = models.CharField(max_length=40, null=True, blank=True, default=None)
     at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
         ordering = ["id"]
+        constraints = [models.UniqueConstraint(fields=["order", "once"], name="payment_once")]   # a payment without a name has None: as many as there are
 
     def __str__(self) -> str:
         return f"{self.kind} {self.amount} {self.currency}"

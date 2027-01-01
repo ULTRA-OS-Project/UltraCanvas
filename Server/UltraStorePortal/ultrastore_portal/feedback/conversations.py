@@ -37,6 +37,7 @@ from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
+from ..accounts import addresses
 from . import mail, services
 from .constants import SUPPORT
 from .models import Attachment, Entry, Follow, Help, Item, Reply
@@ -67,9 +68,9 @@ def _orders(user, email: str = ""):
     """What an account bought, or - without one - what was paid for under
     an address somebody proved to read: its receipts went there."""
     from ..billing.models import Order
-    from ..billing.services import bought_by
+    from ..billing.services import bought_by, paid_under
 
-    return bought_by(user) if user is not None else Order.objects.filter(payer_email__iexact=email, paid_at__isnull=False).order_by("-paid_at") if email else Order.objects.none()
+    return bought_by(user) if user is not None else Order.objects.filter(pk__in=paid_under(email)).order_by("-paid_at")
 
 
 def _apps(user):
@@ -119,6 +120,23 @@ def read_about(text: str, user=None, email: str = "") -> tuple[str, str]:
     return kind, ref
 
 
+def titles_of(rows) -> dict[tuple[str, str], str]:
+    """about_title for a whole list, the orders and the apps in one query each."""
+    from ..billing.models import Order
+    from ..store.models import App
+
+    asked = {(row.about_kind, row.about_ref) for row in rows if row.about_ref}
+    orders = {order.public_id: order for order in Order.objects.filter(public_id__in=[ref for kind, ref in asked if kind == "order"])}
+    apps = dict(App.objects.filter(app_id__in=[ref for kind, ref in asked if kind == "app"]).values_list("app_id", "name"))
+    out = {("order", ref): _bought(orders.get(ref)) for kind, ref in asked if kind == "order"}
+    out.update({("app", ref): apps.get(ref, ref) for kind, ref in asked if kind == "app"})
+    return out
+
+
+def _bought(order) -> str:
+    return "" if order is None else f"{order.app_name}, {order.paid_at:%Y-%m-%d}" if order.paid_at else order.app_name
+
+
 def about_title(kind: str, ref: str) -> str:
     """What it is about in words, as it reads today; empty for a kind without a which."""
     from ..billing.models import Order
@@ -127,8 +145,7 @@ def about_title(kind: str, ref: str) -> str:
     if not ref:
         return ""
     if kind == "order":
-        order = Order.objects.filter(public_id=ref).first()
-        return f"{order.app_name}, {order.paid_at:%Y-%m-%d}" if order is not None and order.paid_at else order.app_name if order is not None else ""
+        return _bought(Order.objects.filter(public_id=ref).first())
     what, _, which = ref.partition(":") if kind == "decision" else (kind, "", ref)
     if what == "app":
         return App.objects.filter(app_id=which).values_list("name", flat=True).first() or which
@@ -334,8 +351,9 @@ def address_of(token: str) -> tuple[str, str] | None:
 
 def of_address(email: str) -> list[Item]:
     """The conversations somebody without an account has at an address."""
-    return list(Item.objects.filter(kind=SUPPORT, author=None, help__email=email, help__confirmed_at__isnull=False, help__emptied_at=None)
-                .select_related("help").order_by("-updated_at")[:20])
+    found = Item.objects.filter(kind=SUPPORT, author=None, help__email=email, help__confirmed_at__isnull=False, help__emptied_at=None) \
+        .select_related("help").order_by("-updated_at")[:40]
+    return [item for item in found if addresses.same(item.help.email, email)][:20]
 
 
 def begun_today(email: str) -> int:
@@ -357,7 +375,7 @@ def empty(row: Help) -> None:
     item.attachments.all().delete()
     item.entries.exclude(kind=Entry.STATUS).delete()
     item.entries.update(author=None, author_name="")
-    Item.objects.filter(pk=item.pk).update(title="(no longer kept)", body="", fields={}, author=None, author_name=services.FORMER_NAME, comments=0)
+    Item.objects.filter(pk=item.pk).update(title="(no longer kept)", body="", status="solved", fields={}, author=None, author_name=services.FORMER_NAME, comments=0)
     Help.objects.filter(pk=row.pk).update(email="", secret="", about_ref="", waiting_since=None, emptied_at=timezone.now())
     for sha256 in hashes:
         if not Attachment.objects.filter(sha256=sha256).exists():
@@ -365,8 +383,10 @@ def empty(row: Help) -> None:
 
 
 def maintain() -> int:
-    """The daily part: what was solved HELP_KEEP_DAYS ago is emptied."""
-    over = Help.objects.filter(emptied_at=None, item__status="solved", solved_at__lt=timezone.now() - dt.timedelta(days=settings.HELP_KEEP_DAYS))
+    """The daily part: what was solved HELP_KEEP_DAYS ago is emptied, and
+    what nobody wrote a word in for as long, solved or not."""
+    before = timezone.now() - dt.timedelta(days=settings.HELP_KEEP_DAYS)
+    over = Help.objects.filter(Q(item__status="solved", solved_at__lt=before) | Q(item__updated_at__lt=before), emptied_at=None)
     count = 0
     for row in over.select_related("item"):
         with transaction.atomic():
@@ -375,11 +395,14 @@ def maintain() -> int:
     return count
 
 
-def describe(item: Item, *, who: dict | None = None) -> dict:
+def describe(item: Item, *, who: dict | None = None, titles: dict | None = None) -> dict:
     """What is beside a conversation: for its person, and - `who` - for the
-    team, of whom each reads only what their roles open."""
+    team, of whom each reads only what their roles open. `titles`: of a list,
+    looked up before (titles_of)."""
     row = item.help
-    title = about_title(row.about_kind, row.about_ref)
+    title = (titles or {}).get((row.about_kind, row.about_ref))
+    if title is None:
+        title = about_title(row.about_kind, row.about_ref)
     out = {"channel": row.channel, "about": {"kind": row.about_kind, "id": row.about_ref, "title": title}, "waiting_for_you": item.status == "clarifying",
            "continues": row.continues_id or 0, "solved_at": services.iso(row.solved_at)}
     if who is None:

@@ -26,7 +26,7 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 
 from ..identity import hosts
-from . import two_factor
+from . import addresses, two_factor
 from .models import OperatorSession, StaffInvitation, User
 from .roles import named
 
@@ -81,7 +81,7 @@ def invite(email: str, roles, actor) -> StaffInvitation:
         raise Refused("That is not an email address.")
     if not roles:
         raise Refused("Choose at least one role.")
-    subject = User.objects.filter(email=email).first()
+    subject = addresses.account_of(email)
     if subject is not None and subject.is_staff:
         raise Refused("This is an operator already: change their roles below.")
     StaffInvitation.objects.filter(email=email, accepted__isnull=True, withdrawn__isnull=True).update(withdrawn=timezone.now())
@@ -90,12 +90,12 @@ def invite(email: str, roles, actor) -> StaffInvitation:
     words = render_to_string("mail/staff_invitation.txt", {"by": actor.display_name, "roles": roles, "link": link, "days": INVITATION_DAYS,
                                                            "account": subject is not None, "signup": hosts.account_url("signup")})
     transaction.on_commit(lambda: send_mail("UltraStore: join the team", words, None, [email]))
-    _audit(actor, "staff.invite", email, roles=roles)
+    _audit(actor, "staff.invite", f"invitation {row.pk}", roles=roles)   # the address is the invitation's, and goes with it
     return row
 
 
 def waiting_invitations() -> list[StaffInvitation]:
-    return [row for row in StaffInvitation.objects.filter(accepted__isnull=True, withdrawn__isnull=True).select_related("invited_by") if row.good]
+    return [row for row in StaffInvitation.objects.filter(accepted__isnull=True, withdrawn__isnull=True).select_related("invited_by") if row.good and _stands(row)]
 
 
 @transaction.atomic
@@ -106,7 +106,7 @@ def withdraw(pk: int, actor) -> None:
         raise Refused("There is no such invitation any more.")
     row.withdrawn = timezone.now()
     row.save(update_fields=["withdrawn"])
-    _audit(actor, "staff.withdraw", row.email)
+    _audit(actor, "staff.withdraw", f"invitation {row.pk}")
 
 
 def invitation_of(token: str) -> StaffInvitation | None:
@@ -116,7 +116,12 @@ def invitation_of(token: str) -> StaffInvitation | None:
     except (signing.BadSignature, KeyError, TypeError, ValueError):
         return None
     row = StaffInvitation.objects.select_related("invited_by").filter(pk=pk).first()
-    return row if row is not None and row.good else None
+    return row if row is not None and row.good and _stands(row) else None
+
+
+def _stands(row: StaffInvitation) -> bool:
+    """An invitation is worth as much as whoever sent it may say today."""
+    return row.invited_by is not None and row.invited_by.may(CHANGE)
 
 
 @transaction.atomic
@@ -124,7 +129,7 @@ def accept(invitation: StaffInvitation, user) -> None:
     """The person the invitation went to, signed in with that address."""
     row = StaffInvitation.objects.select_for_update().get(pk=invitation.pk)
     subject = User.objects.select_for_update().get(pk=user.pk)
-    if not row.good:
+    if not row.good or not _stands(row):
         raise Refused("This invitation is not good any more. Ask for another one.")
     if subject.email != row.email or not subject.email_verified:
         raise Refused(f"The invitation went to {row.email}. Sign in with that account.")

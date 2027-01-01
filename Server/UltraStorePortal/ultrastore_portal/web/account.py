@@ -437,6 +437,8 @@ def two_factor_page(request):
                 codes = two_factor.turn_on(user, code.cleaned_data["code"])
                 if codes is None:
                     code.add_error("code", "That is not the code the app shows now. Check the clock of the phone, and try the next code.")
+                else:
+                    factor_removal.changed_by_them(user)
         elif action in ("setup", "disable", "codes"):
             password = PasswordForm(request.POST, user=user, prefix="password")
             if shield.tries("two-factor", str(user.pk), client_address(request), 10, shield.QUARTER):
@@ -447,6 +449,7 @@ def two_factor_page(request):
                     two_factor.begin(user)
                 elif action == "disable":
                     two_factor.turn_off(user)
+                    factor_removal.changed_by_them(user)
                     messages.success(request, "Two-factor sign-in is off. The password alone signs this account in again.")
                 else:
                     codes = two_factor.new_recovery_codes(user)

@@ -27,6 +27,7 @@ from django.conf import settings
 from django.contrib.auth import authenticate
 from django.utils import timezone
 
+from ..feedback.constants import TEAM_NAME
 from ..identity import hosts
 from . import shield, two_factor
 from .models import OperatorSession, User
@@ -131,6 +132,6 @@ def describe(user: User) -> dict:
     """An operator as the applications read one. `role` is the roles in
     words, for the applications from before an operator could have several."""
     factor = two_factor.is_on(user)
-    return {"id": str(user.pk), "email": user.email, "name": user.name or user.email, "shown_name": user.shown_to_people,
+    return {"id": str(user.pk), "email": user.email, "name": user.name or user.email, "shown_name": user.shown_to_people or TEAM_NAME,
             "role": user.role, "roles": user.roles, "permissions": sorted(user.permissions), "areas": opened(user.roles),
             "two_factor": factor, "two_factor_due": "" if factor or user.second_factor_due is None else user.second_factor_due.isoformat()}

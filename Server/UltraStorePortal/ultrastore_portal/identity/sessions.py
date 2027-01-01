@@ -25,6 +25,7 @@ from datetime import datetime, timezone as utc
 from django.contrib.auth import get_user_model, login, logout
 from django.contrib.auth.signals import user_logged_in, user_logged_out
 from django.dispatch import receiver
+from django.shortcuts import redirect
 from django.utils import timezone
 
 from . import hosts
@@ -137,10 +138,11 @@ def sign_in(request, user, backend: str | None = None) -> None:
         request.session[OTHERS] = waiting
 
 
-def switch(request, user_id) -> bool:
+def switch(request, user_id, *, over: bool = False) -> bool:
     """The browser acts as another of its accounts from now on. No password:
     that account gave its own here, and its sign-in has not ended. Whether
-    there was such an account."""
+    there was such an account. `over`: the sign-in of the one it acts as now
+    has ended, so that one does not wait here: it signs in again."""
     waiting = others(request)
     chosen = next((entry for entry in waiting if str(entry["user"]) == str(user_id)), None)
     if chosen is None:
@@ -148,7 +150,9 @@ def switch(request, user_id) -> bool:
     user = get_user_model().objects.filter(pk=chosen["user"], is_active=True).first()
     if user is None:
         return False
-    waiting = _with_current(request, [entry for entry in waiting if entry is not chosen])
+    waiting = [entry for entry in waiting if entry is not chosen]
+    if not over:
+        waiting = _with_current(request, waiting)
     request._sign_in_resumed = (chosen["sid"], chosen["auth_time"])
     login(request, user, backend=BACKEND)
     request.session[OTHERS] = waiting
@@ -189,7 +193,8 @@ class SignInMiddleware:
     sign-in does: on every other host because it followed it, and on the
     account's own because somebody ended it from elsewhere ("sign out
     everywhere", accounts/staff.py). There, another account that waits in the
-    same browser takes its place."""
+    same browser takes its place - for the next page: what was sent from a
+    page of the one whose sign-in ended is not done as the other."""
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -204,6 +209,8 @@ class SignInMiddleware:
                         logout(request)
                 elif record is not None and record.over:
                     waiting = others(request)
-                    if not (waiting and switch(request, waiting[0]["user"])):
+                    if not (waiting and switch(request, waiting[0]["user"], over=True)):
                         logout(request)
+                    elif request.method not in ("GET", "HEAD", "OPTIONS"):
+                        return redirect("account:profile")
         return self.get_response(request)

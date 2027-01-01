@@ -167,10 +167,20 @@ def not_me(user) -> bool:
 
 def has_it(user) -> None:
     """Somebody signed in with the second factor: it is not lost."""
+    _not_needed(user, "The account was signed in to with the second factor: it is not lost, and stays on.")
+
+
+def changed_by_them(user) -> None:
+    """The person, signed in, turned the second factor off or set up a new
+    one: there is nothing left to take off, and the new one is not it."""
+    _not_needed(user, "The person changed two-factor sign-in on their own page: nothing is taken off any more.")
+
+
+def _not_needed(user, note: str) -> None:
     for row in _open().filter(user=user):
         _stop(row, FactorRemoval.FACTOR)
         _audit(user, "account.factor_removal_stopped", user, by=FactorRemoval.FACTOR)
-        _note(row, "The account was signed in to with the second factor: it is not lost, and stays on.")
+        _note(row, note)
 
 
 def link(row: FactorRemoval) -> str:
@@ -191,6 +201,10 @@ def of_link(token: str) -> FactorRemoval | None:
 def _carry_out(pk: int) -> bool:
     row = _open().select_for_update().filter(pk=pk, due_at__lte=timezone.now()).first()
     if row is None:
+        return False
+    factor = two_factor.of(row.user)
+    if factor is None or factor.enabled_at is None or factor.enabled_at > row.started_at:   # not the one that was lost
+        changed_by_them(row.user)
         return False
     two_factor.turn_off(row.user)
     row.done_at = timezone.now()

@@ -11,23 +11,27 @@ import re
 import threading
 from decimal import Decimal
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.cache import cache
 from django.db import IntegrityError, connection, transaction
 from django.test import Client, TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from ultrastore_portal import waiting
-from ultrastore_portal.accounts import closure, factor_removal, operators, totp, two_factor
-from ultrastore_portal.accounts.models import FactorRemoval, TwoFactor
+from ultrastore_portal.accounts import addresses, closure, factor_removal, operators, staff, totp, two_factor
+from ultrastore_portal.accounts.models import FactorRemoval, StaffInvitation, TwoFactor
 from ultrastore_portal.billing import refunds
 from ultrastore_portal.billing import services as billing
 from ultrastore_portal.billing.models import Order, Payment, RefundRequest
 from ultrastore_portal.feedback import conversations
-from ultrastore_portal.feedback.models import Entry, Help
+from ultrastore_portal.feedback import services as feedback
+from ultrastore_portal.feedback.models import Entry, Help, Item
 from ultrastore_portal.identity.models import SignIn
 from ultrastore_portal.reviews.models import AppReview
+from ultrastore_portal.storage import services as storage
 from ultrastore_portal.store.models import App, AuditEntry, Publisher, PublisherMember, Report
 
 User = get_user_model()
@@ -262,7 +266,9 @@ class FactorTests(Support):
         self.refused(self.confirm("ada"), 403, "forbidden")
         self.assertTrue(two_factor.is_on(self.anna))
         self.assertIsNone(FactorRemoval.objects.get().confirmed_at)
-        # The database has room for one open at a time.
+        # The database has room for one open at a time, where it can say so (MySQL and MariaDB cannot: there start() alone does).
+        if not connection.features.supports_partial_indexes:
+            return
         with self.assertRaises(IntegrityError), transaction.atomic():
             FactorRemoval.objects.create(user=self.anna, conversation=1)
 
@@ -359,7 +365,7 @@ class RefundTests(Support):
         # Nor in parts, by a word of the sender, in another currency, or by asking and deciding oneself.
         other = self.bought("89.00", buyer=self.anna)
         self.assertEqual(self.good(self.refund(other, amount="45.00"))["state"], "made")
-        self.assertEqual(self.good(self.refund(other, amount="10.00", note="the rest", limit="1000", state="made"))["state"], "asked")
+        self.assertEqual(self.good(self.refund(other, amount="10.00", note="the rest", limit="1000", state="made", once="another-one"))["state"], "asked")
         other.refresh_from_db()
         self.assertEqual(other.refunded, Decimal("45.00"))
         self.assertEqual(self.good(self.refund(self.bought("5.00", buyer=self.anna, currency="USD"), note="In dollars"))["state"], "asked")
@@ -367,6 +373,18 @@ class RefundTests(Support):
         self.refused(self.post(f"refunds/{request.pk}/decide", "sam", {"make": True, "code": self.code("sam")}), 403, "forbidden")
         self.refused(self.refund(self.bought("89.00", buyer=self.anna)), 400, "bad_request")   # says nothing why
         self.refused(self.refund(order, note="Once more"), 409, "asked_already")
+
+    def test_asked_for_twice_it_is_made_once(self):
+        """The answer was lost on the way, and the button is pressed again."""
+        order = self.bought("49.00", buyer=self.anna)
+        for _ in range(2):
+            done = self.good(self.refund(order, amount="45.00"))   # more than is left, and more than the limit, the second time
+            self.assertEqual((done["state"], done["order"]["refunded"]), ("made", "45.00"))
+        self.assertEqual(Payment.objects.filter(order=order, kind=Payment.REFUND).count(), 1)
+        self.refused(self.refund(order, amount="2.00"), 409, "already_made")
+        self.assertEqual(self.good(self.refund(order, amount="2.00", once="another-one"))["order"]["refunded"], "47.00")
+        # The name is the order's: another order has its own.
+        self.assertEqual(self.good(self.refund(self.bought(buyer=self.anna)))["state"], "made")
 
     def test_the_finance_decides(self):
         talk = self.talk(author=self.anna)
@@ -482,6 +500,147 @@ class ReportTests(Support):
         self.assertEqual(self.good(self.post(f"reviews/{review.pk}/restore", "sam"))["removed_at"], "")
         self.assertEqual(self.good(self.post("people/open", "sam", {"from": {"kind": "report", "id": report.pk}}))["email"], "anna@example.org")
         self.refused(self.post("shared/stop", "sam", {"word": "nothing", "because": "x"}), 400, "invalid")
+
+
+class WhoseTests(Support):
+    """What opens something belongs to exactly who it opens for."""
+
+    def test_an_address_that_only_looks_alike(self):
+        """Where the database takes á for a, or ı for i, a mailbox at another
+        domain opens nothing of this one (MySQL's usual collation does)."""
+        self.factor(self.anna)
+        self.bought(email="anna@example.org")
+        self.talk(email="anna@example.org", title="My private question")
+        other = "anna@ex\u00e1mple.org"
+        self.assertEqual([c for c in conversations.choices(email=other) if c[0].startswith("order:")], [])
+        self.assertEqual(len([c for c in conversations.choices(email="anna@example.org") if c[0].startswith("order:")]), 1)
+        self.assertEqual(conversations.of_address(other), [])
+        self.assertEqual(len(conversations.of_address("anna@example.org")), 1)
+        self.refused(self.post("people/open", "sam", {"from": self.talk(email=other)}), 404, "no_such_account")
+        self.assertFalse(addresses.same("kim@gmail.com", "kim@gma\u0131l.com"))
+        self.assertTrue(addresses.same(" Kim@Gmail.com", "kim@gmail.com"))
+        self.assertIsNone(addresses.account_of(other))
+        self.bought(email="kim@gmail.com")
+        for alike in ("kim@gma\u0131l.com", "kim@gm\u00e1il.com"):
+            self.assertEqual([c for c in conversations.choices(email=alike) if c[0].startswith("order:")], [], alike)
+        self.assertEqual(addresses.account_of("Anna@Example.org"), self.anna)
+        self.assertEqual(list(billing.bought_by(self.anna).values_list("payer_email", flat=True)), ["anna@example.org"])
+
+    def test_the_log_names_what_it_was_opened_from(self):
+        order = self.bought(buyer=self.ben)
+        source = {"kind": "order", "id": order.public_id}
+        self.refused(self.post("people/open", "sam", {"from": source, "account": "anna@example.org"}), 403, "another_account")
+        self.assertEqual(self.good(self.post("people/open", "sam", {"from": source, "account": str(self.ben.pk)}))["email"], self.ben.email)
+        self.assertFalse(AuditEntry.objects.filter(action="person.open", target=str(self.anna.pk)).exists())
+
+    def test_a_second_factor_is_asked_for_by_the_person(self):
+        """Not by an operator who writes first and takes their own words for a request."""
+        self.factor(self.anna)
+        item = conversations.begin_by_team(who={"id": str(self.team["sam"].pk), "name": "Sam"}, author=self.anna, about="account", title="Hello there", body="Hi")
+        source = {"from": {"kind": "conversation", "id": item.pk}}
+        self.refused(self.post(f"people/{self.anna.pk}/factor", "sam", {**source, "code": self.code("sam")}), 403, "ask_them")
+        wish = Item.objects.create(kind="feature", title="A dark theme", author=self.anna, author_name="Anna")
+        self.refused(self.post(f"people/{self.anna.pk}/factor", "sam", {"from": {"kind": "conversation", "id": wish.pk}, "code": self.code("sam")}), 403, "ask_them")
+        item.entries.create(kind=Entry.COMMENT, author=self.anna, author_name="Anna", body="I have lost my telephone")
+        self.good(self.post(f"people/{self.anna.pk}/factor", "sam", {**source, "code": self.code("sam")}))
+
+    def test_a_new_factor_is_not_the_lost_one(self):
+        self.factor(self.anna)
+        browser = Client()
+        browser.force_login(self.anna)
+        for change in ("disable", "new"):
+            row = factor_removal.start(self.anna, self.team["sam"], conversation=self.talk(author=self.anna)["id"])
+            factor_removal.confirm(row.pk, self.team["sue"])
+            if change == "disable":
+                browser.post("/account/two-factor/", {"action": "disable", "password-password": PASSWORD})
+                self.assertIsNone(factor_removal.open_of(self.anna), "ended at once, not when it is due")
+            else:   # set up anew without the page, in whatever way: it is younger than what was lost
+                TwoFactor.objects.filter(user=self.anna).update(enabled_at=timezone.now() + dt.timedelta(hours=1))
+            FactorRemoval.objects.filter(pk=row.pk).update(due_at=timezone.now() - dt.timedelta(minutes=1))
+            self.assertEqual(factor_removal.maintain(), 0)
+            row.refresh_from_db()
+            self.assertEqual((row.done_at, row.stopped_by), (None, FactorRemoval.FACTOR))
+            self.factor(self.anna)
+        self.assertTrue(two_factor.is_on(self.anna))
+
+    def test_the_team_does_not_read_their_link(self):
+        """Who presses "That was not me" is taken for the person."""
+        self.factor(self.anna)
+        row = factor_removal.start(self.anna, self.team["sam"], conversation=self.talk(author=self.anna)["id"])
+        factor_removal.confirm(row.pk, self.team["sue"])
+        item = Item.objects.get(title__startswith="Two-factor sign-in will be taken off")
+        self.assertIn("/factor-removal/", feedback.entries(item, viewer=self.anna)[0]["body"] if feedback.entries(item, viewer=self.anna) else item.body)
+        seen = self.client.get(f"/feedback/v1/admin/items/{item.pk}", headers=self.session["sam"]).content.decode()
+        self.assertNotIn("/factor-removal/", seen)
+        self.assertIn("a link only they get", seen)
+
+    def test_ones_own_purchase_is_looked_at_by_a_colleague(self):
+        for order in (self.bought(buyer=self.team["sam"]), self.bought(email=self.team["sam"].email)):
+            answer = self.good(self.post(f"orders/{order.public_id}/refund", "sam", {"once": "0123456789", "code": self.code("sam"), "note": "Mine"}))
+            self.assertEqual((answer["state"], answer["order"]["refunded"]), ("asked", "0.00"))
+
+    def test_what_no_order_holds(self):
+        order = self.bought("40.00", buyer=self.anna)
+        for amount in ("1e30", "NaN", "0.001", "-5", "1e-400", "a lot"):
+            self.refused(self.post(f"orders/{order.public_id}/refund", "sam", {"once": "0123456789", "amount": amount, "code": self.code("sam")}), 400, "bad_amount")
+            self.factor(self.team["sam"])
+        self.refused(self.post("people/open", "sam", {"from": {"kind": "reason", "reason": "a good one"}, "account": "a\0b"}), 400, "bad_request")
+        self.refused(self.post("people/open", "sam", {"from": {"kind": "reason", "reason": "a good one"}, "account": "9" * 60}), 404, "no_such_account")
+
+    def test_the_list_costs_no_query_for_each(self):
+        def queries(more: int) -> int:
+            for _ in range(more):
+                conversations.begin(title="One question", body="b", author=self.anna, about="order:" + self.bought(buyer=self.anna).public_id)
+            with CaptureQueriesContext(connection) as asked:
+                answer = self.client.get("/feedback/v1/admin/items?kind=support", headers=self.session["sam"]).json()
+            self.assertTrue(all(i["help"]["about"]["title"].startswith("Nord Paint, ") for i in answer["items"]))
+            return len(asked)
+        self.assertEqual(queries(2), queries(6))
+
+    def test_the_storage_pages_ask_for_a_reason_too(self):
+        browser = Client()
+        browser.force_login(self.team["sam"])
+        pages, page = "/operator/storage/accounts/", f"/operator/storage/accounts/{self.anna.pk}/"
+        self.assertNotContains(browser.get(pages + "?search=example.org"), "anna@example.org")
+        self.assertRedirects(browser.get(page), pages)
+        self.assertEqual(browser.post(page, {"action": "stop", "why": "because"}).status_code, 302)
+        self.assertEqual(storage.stopped(self.anna), "")
+        for asked in ({"email": "anna@example.org", "why": ""}, {"email": "anna@example", "why": "They called"}, {"email": "", "why": "They called"}):
+            self.assertRedirects(browser.post(pages, asked), pages)
+        self.assertRedirects(browser.post(pages, {"email": "anna@example.org", "why": "They called"}), page)
+        self.assertEqual(AuditEntry.objects.get(action="person.open").detail, {"opened_from": "reason", "message": "They called"})
+        browser.post(page, {"action": "stop", "why": "because"})
+        self.assertEqual(storage.stopped(self.anna), "because")
+        # An operator's own account is an admin's to change, here as there.
+        boss = self.team["alex"]
+        browser.post(pages, {"email": boss.email, "why": "Curious"})
+        browser.post(f"/operator/storage/accounts/{boss.pk}/", {"action": "stop", "why": "because"})
+        self.assertEqual(storage.stopped(boss), "")
+        # Who reads the audit log reads the list, and opening one from it is written down too.
+        auditor = Client()
+        auditor.force_login(self.team["ada"])
+        self.assertContains(auditor.get(pages + "?search=example.org"), "anna@example.org")
+        self.assertEqual(auditor.get(page).status_code, 200)
+        self.assertEqual(AuditEntry.objects.filter(action="person.open").first().detail, {"opened_from": "storage"})
+
+    def test_nothing_of_an_erased_person_is_left(self):
+        """Written signed out with the same address, too; and what nobody wrote in for years."""
+        guests = self.talk(email="anna@example.org", title="Lost my phone", body="I am Anna")
+        staff.invite("anna@example.org", ["support"], self.team["alex"])
+        self.team["mo"].operator_name = "Mo Miller"
+        self.team["mo"].save()
+        closure.erase(self.anna)
+        closure.erase(self.team["mo"])
+        item = Item.objects.select_related("help").get(pk=guests["id"])
+        self.assertEqual((item.body, item.help.email, item.help.emptied_at is not None), ("", "", True))
+        self.assertFalse(StaffInvitation.objects.exists())
+        self.assertFalse(AuditEntry.objects.filter(target__contains="@").exists())
+        self.assertEqual(User.objects.get(pk=self.team["mo"].pk).operator_name, "")
+        old = Item.objects.get(pk=self.talk(email="ben@example.org")["id"])
+        Item.objects.filter(pk=old.pk).update(updated_at=timezone.now() - dt.timedelta(days=settings.HELP_KEEP_DAYS + 1))
+        self.assertEqual(conversations.maintain(), 1)
+        old.refresh_from_db()
+        self.assertEqual((old.body, old.status), ("", "solved"), "and it is in nobody's list of open ones")
 
 
 @skipUnlessDBFeature("has_select_for_update")

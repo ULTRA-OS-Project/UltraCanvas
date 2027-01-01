@@ -98,7 +98,14 @@ class NewsCase(TestCase):
         self.assertEqual(self.client.get("/news/draft/").status_code, 404)
         self.assertEqual(self.client.get("/news/later/").status_code, 404)
         self.signin(self.ada)
-        self.assertEqual(self.client.get("/news/draft/").status_code, 200)   # the staff see it ahead
+        self.assertEqual(self.client.get("/news/draft/").status_code, 200)   # who reads the news area sees it ahead
+        for role, code in (("finance", 404), ("auditor", 200)):
+            User.objects.filter(pk=self.ada.pk).update(operator_roles=[role])
+            self.client.force_login(User.objects.get(pk=self.ada.pk))
+            self.assertEqual(self.client.get("/news/draft/").status_code, code, role)
+        User.objects.filter(pk=self.ada.pk).update(second_factor_due=timezone.localdate())   # the days for a second factor are over
+        self.assertEqual(self.client.get("/news/draft/").status_code, 404)
+        self.client.force_login(self.alex)
         self.assertIn("/news/new/", self.client.get("/sitemap.xml").content.decode())
 
     # -- writing -------------------------------------------------------------

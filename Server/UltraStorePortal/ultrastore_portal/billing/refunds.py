@@ -25,6 +25,7 @@ from django.utils import timezone
 
 from ..store.services import audit
 from . import services
+from ..accounts.addresses import same
 from .models import Order, RefundRequest
 from .services import BillingError, money
 
@@ -40,7 +41,7 @@ def limit_of(actor, order: Order) -> Decimal | None:
     """What this operator may still give back on this order alone; None: no limit."""
     if actor.may(MANAGE):
         return None
-    if not actor.may(ASK) or order.currency != "EUR":
+    if not actor.may(ASK) or order.currency != "EUR" or order.buyer_id == actor.pk or same(order.payer_email, actor.email):   # one's own purchase: a colleague looks at it
         return Decimal("0.00")
     return max(Decimal("0.00"), settings.SUPPORT_REFUND_LIMIT - order.refunded)
 
@@ -68,6 +69,8 @@ def refund(order: Order, actor, *, amount: str = "", revoke: bool | None = None,
     note = " ".join(note.split())[:300]
     if not order.paid_at:
         raise BillingError(409, "not_paid", "The order is not paid")
+    if services.refund_made(order, once, amount):   # the answer was lost: less is left by now, and the limit too
+        return None
     value, limit = _value(order, amount), limit_of(actor, order)
     if limit is None or value <= limit:
         services.refund(order, actor, amount=money(value), revoke=revoke, note=note, once=once)
