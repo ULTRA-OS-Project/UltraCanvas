@@ -314,7 +314,12 @@ void TestBuiltinData() {
         for (const auto& f : klein->files) EXPECT_TRUE(f.sha256.size() == 64 && f.sizeBytes > 1000000);
         const LocalModelInfo* chatModel = catalogue.Find("qwen3-4b-q4");
         EXPECT_TRUE(chatModel && chatModel->files[0].sha256 == klein->files[1].sha256);
-        EXPECT_TRUE(SafeEngineArgs(klein->engineArgs) == klein->engineArgs);
+        // Ours names tensors to convert; in somebody else's list such a
+        // pattern is dropped, and the model works without it on most GPUs.
+        EXPECT_TRUE(std::find(klein->engineArgs.begin(), klein->engineArgs.end(), "--tensor-type-rules") !=
+                    klein->engineArgs.end());
+        EXPECT_TRUE(SafeEngineArgs(klein->engineArgs) ==
+                    (std::vector<std::string>{"--cfg-scale", "1.0", "--steps", "4"}));
         EXPECT_TRUE(std::find(klein->tags.begin(), klein->tags.end(), "editing") != klein->tags.end());
     }
     EXPECT_TRUE(SafeEngineArgs({"--steps", "4;rm"}).empty());

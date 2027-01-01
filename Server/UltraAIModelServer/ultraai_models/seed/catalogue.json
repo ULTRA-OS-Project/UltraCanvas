@@ -774,7 +774,9 @@
         "--cfg-scale",
         "1.0",
         "--steps",
-        "4"
+        "4",
+        "--tensor-type-rules",
+        "(modulation[a-z_.]*\\.(lin|1)|final_layer\\.linear|(img|txt)_in|in_layer|out_layer)\\.weight$=f16"
       ],
       "tags": [
         "images",

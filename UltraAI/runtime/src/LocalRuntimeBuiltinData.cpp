@@ -25,6 +25,13 @@
 // making them on 2026-12-11): a newer one has to do without, or with a build
 // of our own, as whisper-server's are.
 //
+// sd-server is built by this repository (.github/workflows/sd-server.yml); its
+// bundles are the entries the published release carries. While there are none,
+// no picture model is offered.
+//
+// FLUX.2 klein's --tensor-type-rules: nine weights of the file are BF16, which
+// not every graphics unit computes with; they become F16 as they are read.
+//
 // Try a new entry on the pinned engine before it goes in: a GGUF newer than
 // the engine may not load on it, as Qwen4's did not on b11669.
 // Version: 0.9.0 - sd-server and FLUX.2 klein 4B: making pictures
@@ -416,7 +423,7 @@ const char* BuiltinCatalogueJson() {
         {"name": "full_encoder_small_decoder.safetensors", "url": "https://huggingface.co/black-forest-labs/FLUX.2-small-decoder/resolve/main/full_encoder_small_decoder.safetensors", "sha256": "ea4273f02d1fafbf8e1d1c2cf6018ed8748652eb0bf34f2dd91171f16f15ab62", "size": 249519092, "role": "vae"}
       ],
       "requires": {"memoryBytes": 8000000000, "gpuMemoryBytes": 5500000000},
-      "engineArgs": ["--cfg-scale", "1.0", "--steps", "4"],
+      "engineArgs": ["--cfg-scale", "1.0", "--steps", "4", "--tensor-type-rules", "(modulation[a-z_.]*\\.(lin|1)|final_layer\\.linear|(img|txt)_in|in_layer|out_layer)\\.weight$=f16"],
       "tags": ["images", "editing", "recommended"]
     }
   ]
