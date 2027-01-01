@@ -168,9 +168,9 @@ namespace {
         }
     }
 
-    void RegistryGlobal(void* data, wl_registry* registry, uint32_t name, const char* interface, uint32_t version) {
+    void RegistryGlobal(void* data, wl_registry* registry, uint32_t name, const char* interfaceName, uint32_t version) {
         auto& c = *static_cast<Connection*>(data);
-        const std::string what = interface ? interface : "";
+        const std::string what = interfaceName ? interfaceName : "";
         if (what == wl_output_interface.name) {
             auto o = std::make_unique<Output>();
             o->registryName = name;

@@ -1,5 +1,6 @@
 # UltraCanvas/CMakeLists.txt
 # UltraCanvas Core Library - Builds as separate static library with optional plugins
+# Version: 1.5.10 - Wayland: wlr-screencopy and xdg-output; XFixes for the pointer in a recording
 # Version: 1.5.9 - uc-localisation: UltraLocalisationOrder.cpp
 # Version: 1.5.8 - the system's audio decoder on Windows, macOS, iOS and Android; libopusenc without a pkg-config file
 # Version: 1.5.7 - uc-audiofx: the time stretch

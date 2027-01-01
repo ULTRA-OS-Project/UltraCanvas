@@ -2645,16 +2645,16 @@ int main(int argc, char** argv) {
                     UltraCanvasDesktopShell::CaptureScreenArea(0, 0, 100, 60, elsewhereWithout, &captureError);
                 // Where the two differ, in the area's own pixels
                 int changed = 0;
-                bool near = true;
+                bool closeToIt = true;
                 for (int y = 0; taken && y < 100; ++y) {
                     for (int x = 0; x < 100; ++x) {
                         const size_t p = static_cast<size_t>(y) * with.stride + x * 4;
                         if (std::equal(with.pixels.begin() + p, with.pixels.begin() + p + 3, without.pixels.begin() + p)) continue;
                         ++changed;
-                        near = near && std::abs(x - 50) <= 40 && std::abs(y - 50) <= 40;
+                        closeToIt = closeToIt && std::abs(x - 50) <= 40 && std::abs(y - 50) <= 40;
                     }
                 }
-                Check(taken && changed > 4 && near, "the mouse pointer is in an area captured with it, where it stands (" +
+                Check(taken && changed > 4 && closeToIt, "the mouse pointer is in an area captured with it, where it stands (" +
                                                         std::to_string(changed) + " pixels) " + captureError);
                 Check(taken && elsewhere.pixels == elsewhereWithout.pixels, "and not in one it is not over");
             }
