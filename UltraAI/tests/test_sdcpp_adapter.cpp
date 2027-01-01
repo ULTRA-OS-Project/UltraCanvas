@@ -12,10 +12,15 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <iostream>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace UltraAI;
@@ -209,6 +214,44 @@ json BodyOf(const ImageGenRequest& request) {
     return body;
 }
 
+void TestLargePictures() {
+    // Whole up to two megapixels, in tiles above, or where the caller says.
+    ImageGenRequest request;
+    request.prompt = "a kettle";
+    request.width  = 1920;
+    request.height = 1088;
+    EXPECT_TRUE(!BodyOf(request).contains("vae_tiling_params"));
+    request.options["tiles_above"] = int64_t(1024 * 1024);
+    EXPECT_EQ(BodyOf(request)["vae_tiling_params"]["enabled"], true);
+    request.options.clear();
+    request.height = 1408;
+    EXPECT_EQ(BodyOf(request)["vae_tiling_params"]["enabled"], true);
+
+    // The tiles move the progress on, and never back.
+    auto transport = std::make_shared<ScriptedTransport>();
+    transport->ScriptResponse(Json(202, Accepted()));
+    transport->ScriptResponse(Json(200, Running("tiling", 1, 2, 4)));       // a picture read
+    transport->ScriptResponse(Json(200, Running("sampling", 1, 4, 4)));
+    transport->ScriptResponse(Json(200, Running("tiling", 1, 1, 4)));       // the picture written
+    transport->ScriptResponse(Json(200, Running("tiling", 1, 3, 4)));
+    transport->ScriptResponse(Json(200, Done()));
+    auto images = CreateStableDiffusionCppImageGen(Config(), nullptr, transport);
+    std::mutex mutex;
+    std::vector<double> steps;
+    std::atomic<bool> ended{false};
+    images->GenerateJob(request, [&](const ImageJobEvent& event) {
+        std::lock_guard<std::mutex> lock(mutex);
+        steps.push_back(event.progress);
+        if (event.kind == ImageJobEventKind::Completed || event.kind == ImageJobEventKind::Error) ended = true;
+    });
+    for (int i = 0; i < 1000 && !ended; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    EXPECT_TRUE(ended.load());
+    std::lock_guard<std::mutex> lock(mutex);
+    EXPECT_TRUE(std::is_sorted(steps.begin(), steps.end()));
+    EXPECT_TRUE(std::any_of(steps.begin(), steps.end(), [](double s) { return s > 0.86 && s < 0.90; }));
+    EXPECT_TRUE(std::any_of(steps.begin(), steps.end(), [](double s) { return s > 0.92 && s < 0.97; }));
+}
+
 void TestEditing() {
     ImageGenRequest request;
     request.prompt = "make it winter";
@@ -324,6 +367,7 @@ void TestFailures() {
 int main() {
     TestImageBytes();
     TestTextToImage();
+    TestLargePictures();
     TestEditing();
     TestRefusals();
     TestFailures();

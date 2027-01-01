@@ -536,6 +536,7 @@ void TestFitAndBundles() {
     EXPECT_TRUE(hasIn(sdArgs, "--weight-residency-ttl", "120"));
     EXPECT_TRUE(hasIn(sdArgs, "--steps", "4"));
     EXPECT_TRUE(std::find(sdArgs.begin(), sdArgs.end(), "--disable-image-metadata") != sdArgs.end());
+    EXPECT_TRUE(std::find(sdArgs.begin(), sdArgs.end(), "--conv-direct") == sdArgs.end());
     for (const char* llamaOnly : {"--host", "--port", "--alias", "--n-gpu-layers", "--model"}) {
         EXPECT_TRUE(std::find(sdArgs.begin(), sdArgs.end(), llamaOnly) == sdArgs.end());
     }
@@ -544,6 +545,7 @@ void TestFitAndBundles() {
     sdArgs = BuildEngineArgs(sd, picture, "cpu", 4323, "/root/runtime.key", linuxGpu);
     EXPECT_TRUE(hasIn(sdArgs, "--model", "/models/klein/klein.gguf"));
     EXPECT_TRUE(!hasIn(sdArgs, "--diffusion-model", "/models/klein/klein.gguf"));
+    EXPECT_TRUE(hasIn(sdArgs, "--conv-direct", "auto,vae=on"));
     EXPECT_EQ(EngineHealthPath("sd-server"), std::string("/v1/models"));
     EXPECT_EQ(EngineHealthPath("llama-server"), std::string("/health"));
 
@@ -712,15 +714,32 @@ void TestInstall() {
     EXPECT_EQ(Sha(PathFromUtf8(tiny.primaryFile)), fx.modelSha);
     EXPECT_TRUE(rt.RemoveModel("tiny").IsOk());
 
-    // A failed transfer reports the network error; the next try resumes.
-    fx.fetcher.failNext = 1;
+    // A transfer that breaks is taken up again by itself; only when it breaks
+    // every time does the install fail, with the network's error. An address
+    // that is refused is not asked twice.
+    fx.fetcher.failNext = 3;
+    failure.clear();
+    fx.fetcher.calls.clear();
     rt.InstallModel("tiny-embed", [&](const InstallProgress& p) {
         if (p.state == InstallProgress::State::Failed) failure = p.error;
     });
     rt.WaitForJobs();
     EXPECT_TRUE(failure.find("simulated") != std::string::npos);
+    EXPECT_EQ(fx.fetcher.calls.size(), size_t(3));
+
+    const auto sources = fx.fetcher.sources;
+    fx.fetcher.sources.clear();
+    fx.fetcher.calls.clear();
     rt.InstallModel("tiny-embed", nullptr);
     rt.WaitForJobs();
+    EXPECT_EQ(fx.fetcher.calls.size(), size_t(1));
+    fx.fetcher.sources = sources;
+
+    fx.fetcher.failNext = 1;
+    fx.fetcher.calls.clear();
+    rt.InstallModel("tiny-embed", nullptr);
+    rt.WaitForJobs();
+    EXPECT_EQ(fx.fetcher.calls.size(), size_t(2));
     EXPECT_TRUE(rt.FindModel("tiny-embed", embed));
     EXPECT_TRUE(embed.installed);
 

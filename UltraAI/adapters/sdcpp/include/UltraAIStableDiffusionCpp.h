@@ -31,9 +31,10 @@
 //     "preview"          — bool, default true: rough pictures while it is made
 //                          (PreviewImage events of GenerateJob; cost nothing).
 //     "sample_method"    — the engine's sampler ("euler", ...).
-//     "tiles_above"      — int64, default 1048576: a picture of more pixels is
-//                          decoded in tiles, which takes longer and spares
-//                          the 4 GB a megapixel otherwise needs at the end.
+//     "tiles_above"      — int64, default 2097152: a picture of more pixels is
+//                          decoded in tiles. That spares the 2 to 5 GB each
+//                          megapixel otherwise takes at the end, but the tiles
+//                          can show as faint lines.
 //     "poll_interval_ms" — default 500.
 //
 // Progress (GenerateJob): InProgress events carry the whole work's fraction,

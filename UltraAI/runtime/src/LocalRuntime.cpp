@@ -222,6 +222,11 @@ Error UltraNetFetch(const std::string& url, const std::string& destPathUtf8, boo
 }
 #endif
 
+// How often a file is asked for before its download counts as failed, and
+// how long the wait after the first failure is (twice that after the second).
+constexpr int kDownloadAttempts = 3;
+constexpr int kDownloadRetryMs  = 1000;
+
 struct Job {
     InstallProgress progress;
     InstallProgressCallback onProgress;
@@ -835,34 +840,47 @@ Error LocalRuntime::Impl::DownloadVerified(const std::string& url, const fs::pat
     // last part, so a second run resumes what the first left.
     std::string partName = sha256.empty() ? PathToUtf8(dest.filename()) : sha256.substr(0, 32);
     const fs::path part = paths_.downloads / PathFromUtf8(partName + ".part");
-    const bool resume = fs::is_regular_file(part, ec) && fs::file_size(part, ec) > 0;
 
     if (job) {
         job->progress.state = InstallProgress::State::Downloading;
         Report(job);
     }
-    uint64_t lastReported = 0;
-    Error error = fetch_(url, PathToUtf8(part), resume,
-                         [&](uint64_t now, uint64_t total) {
-                             if (job) {
-                                 if (job->cancel) return false;
-                                 const uint64_t fileTotal = total ? total : expectedSize;
-                                 job->progress.bytesDone  = doneBefore + now;
-                                 job->progress.bytesTotal = totalAll ? totalAll : fileTotal;
-                                 if (now - lastReported >= 4u * 1024 * 1024 || now == fileTotal) {
-                                     lastReported = now;
-                                     Report(job);
-                                 }
-                             }
-                             return true;
-                         });
-    if (!error.IsOk()) {
-        if (error.code != ErrorCode::Cancelled) {
-            // A failed transfer keeps its .part for a resume; a refused
-            // one (4xx) does not.
-            if (error.message.find("HTTP 4") != std::string::npos) fs::remove(part, ec);
+    Error error;
+    for (int attempt = 1;; ++attempt) {
+        const bool resume = fs::is_regular_file(part, ec) && fs::file_size(part, ec) > 0;
+        uint64_t lastReported = 0;
+        error = fetch_(url, PathToUtf8(part), resume,
+                       [&](uint64_t now, uint64_t total) {
+                           if (job) {
+                               if (job->cancel) return false;
+                               const uint64_t fileTotal = total ? total : expectedSize;
+                               job->progress.bytesDone  = doneBefore + now;
+                               job->progress.bytesTotal = totalAll ? totalAll : fileTotal;
+                               if (now - lastReported >= 4u * 1024 * 1024 || now == fileTotal) {
+                                   lastReported = now;
+                                   Report(job);
+                               }
+                           }
+                           return true;
+                       });
+        if (error.IsOk()) break;
+        if (error.code == ErrorCode::Cancelled) return error;
+        // A failed transfer keeps its .part for a resume; a refused
+        // one (4xx) does not.
+        const bool refused = error.message.find("HTTP 4") != std::string::npos;
+        if (refused) fs::remove(part, ec);
+        // A download of gigabytes outlives a lost connection or a server
+        // that is busy for a moment: it goes on where it stopped.
+        const bool busy = error.message.find("HTTP 408") != std::string::npos ||
+                          error.message.find("HTTP 429") != std::string::npos;
+        if (error.code != ErrorCode::NetworkError || (refused && !busy) ||
+            attempt >= kDownloadAttempts) {
+            return error;
         }
-        return error;
+        for (int waited = 0; waited < attempt * kDownloadRetryMs; waited += 50) {
+            if (job && job->cancel) return MakeError(ErrorCode::Cancelled, "cancelled");
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        }
     }
     if (job && job->cancel) return MakeError(ErrorCode::Cancelled, "cancelled");
 

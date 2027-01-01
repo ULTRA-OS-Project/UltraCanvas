@@ -239,6 +239,12 @@ std::vector<std::string> BuildEngineArgs(const EngineInfo& engine, const LocalMo
         }
         if (!textEncoder.empty()) give("--llm", textEncoder);
         if (!vae.empty()) give("--vae", vae);
+        // The last step, from the model's picture to pixels, in one piece and
+        // without the large helper the engine picks for a processor: for a
+        // megapixel 7 GB in all instead of 10, in less time, the same picture.
+        if (accelerator == "cpu" || (accelerator.empty() && hardware.accelerators == std::vector<std::string>{"cpu"})) {
+            give("--conv-direct", "auto,vae=on");
+        }
         for (const std::string& a : ThreadArgs(hardware)) args.push_back(a);
         for (const std::string& a : engine.defaultArgs) args.push_back(a);
         for (const std::string& a : model.engineArgs) args.push_back(a);

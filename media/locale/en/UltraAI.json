@@ -588,6 +588,7 @@
   "{0} stopped.": "{0} stopped.",
   "{0} to download; it needs {1} of memory and runs best with {2}.": "{0} to download; it needs {1} of memory and runs best with {2}.",
   "{0} tokens in, {1} out  ·  this chat: {2} in, {3} out": "{0} tokens in, {1} out  ·  this chat: {2} in, {3} out",
+  "{0}, of which {1} are here already with another model": "{0}, of which {1} are here already with another model",
   "{0}, {1} parts": "{0}, {1} parts",
   "{0}: cancelled.": "{0}: cancelled.",
   "{0}: cancelled. A partial download is kept and resumed next time.": "{0}: cancelled. A partial download is kept and resumed next time.",

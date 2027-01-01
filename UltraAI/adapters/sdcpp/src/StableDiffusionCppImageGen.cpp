@@ -49,9 +49,10 @@ constexpr int64_t kMostPixels     = 4LL * 1024 * 1024;
 constexpr int32_t kUsualSide      = 1024;
 constexpr int32_t kMostPictures   = 8;
 // The last step, from the model's picture to pixels, takes memory with the
-// pixels: 4 GB for a megapixel. Larger pictures go through it in tiles, which
-// needs next to none and some more time.
-constexpr int     kMostPixelsWhole = 1024 * 1024;
+// pixels: 2 to 5 GB for a megapixel. Done in tiles it takes next to none, but
+// the tiles differ in colour and show as lines in a plain sky: only for
+// pictures too large to go through it whole.
+constexpr int     kMostPixelsWhole = 2 * 1024 * 1024;
 
 // The general default of a minute is no time for a picture on a CPU.
 constexpr int kPictureTimeoutMs   = 30 * 60 * 1000;
