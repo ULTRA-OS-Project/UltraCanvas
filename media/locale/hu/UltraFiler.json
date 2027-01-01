@@ -766,7 +766,6 @@
   "Work": "Munka",
   "xdg-email was not found - install xdg-utils (or a desktop environment) to share files by e-mail.": "Az xdg-email nem található – a fájlok e-mailben való megosztásához telepítse az xdg-utils csomagot (vagy egy asztali környezetet).",
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Zstandard hosszú mód: egyezések 128 MB-on át (zstd --long=27)",
-  "{0} (default)": "{0} (alapértelmezett)",
   "{0} (files only)": "{0} (csak fájlok)",
   "{0} (UltraCloud code {1})": "{0} (UltraCloud-kód: {1})",
   "{0} - asked again once the transfer under way ends": "{0} – újbóli lekérés, amint a folyamatban lévő átvitel befejeződik",

@@ -16,6 +16,7 @@
 // AccountStore, not here. This dialog asks how long it must wait, greys the
 // button and counts down, but if it did not, the store would still refuse.
 //
+// Version: 0.3.0 - a FormDialog: as tall as its texts are in the person's language
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -23,11 +24,6 @@
 #define LOCKSCREENDIALOG_H
 
 #include "BrandHeader.h"
-
-#include "UltraCanvasButton.h"
-#include "UltraCanvasLabel.h"
-#include "UltraCanvasModalDialog.h"
-#include "UltraCanvasTextInput.h"
 
 #include <cstdint>
 #include <functional>
@@ -37,7 +33,7 @@
 namespace UltraCanvas {
 namespace Authenticator {
 
-class LockScreenDialog : public UltraCanvasModalDialog {
+class LockScreenDialog : public FormDialog {
 public:
     LockScreenDialog() = default;
     ~LockScreenDialog() override = default;
@@ -87,8 +83,7 @@ private:
     bool quitting_ = false;
     uint32_t lastWaitShown_ = 0;
 
-    static constexpr long kDialogWidth  = 440;
-    static constexpr long kDialogHeight = 300 + kBrandHeaderHeight;
+    static constexpr long kDialogWidth = 440;
 };
 
 } // namespace Authenticator

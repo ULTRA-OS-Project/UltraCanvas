@@ -11,7 +11,8 @@
 // The tests derive keys at a small Argon2id cost so they run in a second; the
 // production profiles are checked by value, not by running them.
 //
-// Self-contained: no test framework, no UI stack.
+// Self-contained: no test framework, no UI stack. The password card has its
+// own test, UltraPasswordCardTest.
 //
 // Author: UltraCanvas Framework / ULTRA OS
 #include "core/CsvExchange.h"
@@ -147,7 +148,7 @@ static void TestModel() {
     // Every method has a description and a level; passkeys rate strongest.
     for (SignInMethod m : AllSignInMethods()) {
         const auto& info = GetSignInMethodInfo(m);
-        Check(info.method == m && std::strlen(info.description) > 20, "method info");
+        Check(info.method == m && info.description.size() > 20, "method info");
     }
     Check(GetSignInMethodInfo(SignInMethod::Passkey).level == SecurityLevel::VeryStrong,
           "passkey is very strong");

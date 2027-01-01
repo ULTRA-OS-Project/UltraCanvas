@@ -16,6 +16,7 @@
 // form and the window renders it. That keeps the whole security-relevant core
 // buildable and testable without the framework (Tests/UltraPasswordTests.cpp).
 //
+// Version: 0.2.0 - the texts of a sign-in method and of a rating are the interface's language's, asked for each time
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -56,18 +57,19 @@ enum class SecurityLevel : uint8_t {
     VeryStrong = 5,   // phishing-resistant: passkey or hardware key
 };
 
+// The texts are in the interface's language.
 struct SignInMethodInfo {
     SignInMethod  method;
-    const char*   name;          // "Passkey", "Password + authenticator app"
-    const char*   shortName;     // for the chip on the card: "Passkey", "2FA app"
-    const char*   description;   // one sentence: what it is and why it rates as it does
+    std::string   name;          // "Passkey", "Password + authenticator app"
+    std::string   shortName;     // for the chip on the card: "Passkey", "2FA app"
+    std::string   description;   // what it is and why it rates as it does
     SecurityLevel level;
     bool          usesPassword;  // the entry's password field is meaningful
 };
 
-const SignInMethodInfo& GetSignInMethodInfo(SignInMethod method);
+SignInMethodInfo GetSignInMethodInfo(SignInMethod method);
 const std::vector<SignInMethod>& AllSignInMethods();
-const char* SecurityLevelName(SecurityLevel level);
+std::string SecurityLevelName(SecurityLevel level);
 
 // ===== GROUPS AND ENTRIES =====
 // The id of the invisible top level. Groups and entries whose parent is this

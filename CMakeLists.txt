@@ -3486,14 +3486,14 @@ if (BUILD_TESTS)
 
     # Authenticator vault: confidentiality on disk, wrong-password refusal,
     # tamper detection over the whole container, and durability of each
-    # mutation. Links only UltraCrypt, so it runs headless.
+    # mutation. Links only UltraCrypt and UltraLocalisation, so it runs headless.
     add_executable(UltraAuthenticatorStoreTests
         Tests/UltraAuthenticatorStoreTests.cpp
         Apps/UltraAuthenticator/store/EncryptedFileStore.cpp
         # The default vault folder, and a vault moved into it from where 0.2.6 kept it.
         Apps/UltraAuthenticator/VaultLocation.cpp
     )
-    target_link_libraries(UltraAuthenticatorStoreTests PRIVATE UltraCrypt)
+    target_link_libraries(UltraAuthenticatorStoreTests PRIVATE UltraCrypt UltraLocalisation)
     target_compile_features(UltraAuthenticatorStoreTests PRIVATE cxx_std_20)
     set_target_properties(UltraAuthenticatorStoreTests PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
@@ -3546,9 +3546,30 @@ if (BUILD_TESTS)
                  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     endif()
 
+    # UltraPassword's password card in every shipped language: Show and Hide,
+    # Copy, the ways to sign in. Builds the card without a window.
+    if(TARGET UltraPasswordCore AND TARGET UltraPassword)
+        add_executable(UltraPasswordCardTest
+            Tests/UltraPasswordCardTest.cpp
+            Apps/UltraPassword/ui/EntryCard.cpp
+        )
+        target_include_directories(UltraPasswordCardTest PRIVATE
+            ${ULTRACANVAS_INCLUDE_DIRS}
+            ${CMAKE_CURRENT_SOURCE_DIR}/Apps/UltraPassword/ui)
+        target_link_libraries(UltraPasswordCardTest PRIVATE UltraPasswordCore ${ULTRACANVAS_LIBRARY})
+        target_compile_features(UltraPasswordCardTest PRIVATE cxx_std_20)
+        target_compile_definitions(UltraPasswordCardTest PRIVATE
+            UC_LOCALE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/media/locale")
+        set_target_properties(UltraPasswordCardTest PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME UltraPasswordCardTest COMMAND UltraPasswordCardTest
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+
     # Encrypted backup file: round trip, refusal to reuse the master password,
     # tamper detection, and that a restore never overwrites a live account.
-    # Links only UltraCrypt, so it runs headless.
+    # Links only UltraCrypt and UltraLocalisation, so it runs headless.
     add_executable(UltraAuthenticatorExportTests
         Tests/UltraAuthenticatorExportTests.cpp
         Apps/UltraAuthenticator/AccountStore.cpp
@@ -3560,7 +3581,7 @@ if (BUILD_TESTS)
     target_include_directories(UltraAuthenticatorExportTests PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/Apps/UltraAuthenticator
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvas/include)
-    target_link_libraries(UltraAuthenticatorExportTests PRIVATE UltraCrypt)
+    target_link_libraries(UltraAuthenticatorExportTests PRIVATE UltraCrypt UltraLocalisation)
     target_compile_features(UltraAuthenticatorExportTests PRIVATE cxx_std_20)
     set_target_properties(UltraAuthenticatorExportTests PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
@@ -3568,6 +3589,20 @@ if (BUILD_TESTS)
     add_test(NAME UltraAuthenticatorExportTests
              COMMAND UltraAuthenticatorExportTests
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+
+    # UltraAuthenticator's window and every dialog in every shipped language:
+    # nothing cut off, nothing over anything else, nothing left in English.
+    # Opens a real window, so it runs under Xvfb and skips itself without a
+    # DISPLAY.
+    if(TARGET UltraAuthenticatorUi)
+        add_executable(UltraAuthenticatorWindowTest Tests/UltraAuthenticatorWindowTest.cpp)
+        target_link_libraries(UltraAuthenticatorWindowTest PRIVATE UltraAuthenticatorUi)
+        set_target_properties(UltraAuthenticatorWindowTest PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME UltraAuthenticatorWindowTest COMMAND UltraAuthenticatorWindowTest
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
 
     # In-memory QR decode. Unlike the suites around it this one links the whole
     # framework, because the QR plugin is compiled into the UltraCanvas library
@@ -3601,7 +3636,7 @@ if (BUILD_TESTS)
     # Account layer: the boundary the UI talks to. Covers duplicate refusal,
     # HOTP counter durability across a reopen, type-mismatch refusal, and that
     # no seed, URI or label reaches the disk in the clear. Links only
-    # UltraCrypt, so it runs headless.
+    # UltraCrypt and UltraLocalisation, so it runs headless.
     add_executable(UltraAuthenticatorAccountTests
         Tests/UltraAuthenticatorAccountTests.cpp
         Apps/UltraAuthenticator/AccountStore.cpp
@@ -3617,7 +3652,7 @@ if (BUILD_TESTS)
     target_include_directories(UltraAuthenticatorAccountTests PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/Apps/UltraAuthenticator
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvas/include)
-    target_link_libraries(UltraAuthenticatorAccountTests PRIVATE UltraCrypt)
+    target_link_libraries(UltraAuthenticatorAccountTests PRIVATE UltraCrypt UltraLocalisation)
     target_compile_features(UltraAuthenticatorAccountTests PRIVATE cxx_std_20)
     set_target_properties(UltraAuthenticatorAccountTests PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin

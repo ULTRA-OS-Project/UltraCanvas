@@ -3373,6 +3373,21 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: UltraCanvasThemeTest")
 endif()
 
+# ===== VAULT APPS THEME TEST =====
+# UltraPassword's and UltraAuthenticator's colours (their Theme.h) under the
+# four looks without a display: every text readable on its surface, an open
+# window following a change.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building VaultAppsThemeTest...")
+    add_executable(VaultAppsThemeTest ${CMAKE_CURRENT_SOURCE_DIR}/VaultAppsThemeTest.cpp)
+    target_include_directories(VaultAppsThemeTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/UltraPassword)
+    target_link_libraries(VaultAppsThemeTest PRIVATE ${ULTRACANVAS_LIBRARY})
+    target_compile_features(VaultAppsThemeTest PRIVATE cxx_std_20)
+    set_target_properties(VaultAppsThemeTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME VaultAppsThemeTest COMMAND VaultAppsThemeTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: VaultAppsThemeTest")
+endif()
+
 # ===== HOST APPEARANCE TEST =====
 # UltraCanvasHostAppearance.h without a display: the default, the raw-value
 # conversions of the Windows backend, the ULTRACANVAS_HOST_APPEARANCE
@@ -11377,6 +11392,25 @@ if(TARGET UltraCanvas AND "MediaViewer" IN_LIST uc_widgets_in)
     message(STATUS "    Test registered: MediaViewerSwipeTest")
 else()
     message(STATUS "  MediaViewerSwipeTest skipped (UltraCanvas target not present, or MediaViewer not compiled in)")
+endif()
+
+# A video's end: the viewer moves on to the next clip on the UI thread.
+if(TARGET UltraCanvas AND ULTRACANVAS_ENABLE_VIDEO AND "MediaViewer" IN_LIST uc_widgets_in)
+    message(STATUS "  Building MediaViewerVideoEndTest...")
+    add_executable(MediaViewerVideoEndTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/MediaViewerVideoEndTest.cpp
+    )
+    target_include_directories(MediaViewerVideoEndTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(MediaViewerVideoEndTest PRIVATE cxx_std_20)
+    target_link_libraries(MediaViewerVideoEndTest PRIVATE UltraCanvas)
+    set_target_properties(MediaViewerVideoEndTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME MediaViewerVideoEndTest COMMAND MediaViewerVideoEndTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: MediaViewerVideoEndTest")
+else()
+    message(STATUS "  MediaViewerVideoEndTest skipped (UltraCanvas target not present, no video, or MediaViewer not compiled in)")
 endif()
 
 # The viewer's layout for a phone: Back, the caption, the menu, a tap that hides them.
