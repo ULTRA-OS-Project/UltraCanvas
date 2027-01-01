@@ -130,16 +130,16 @@ int main() {
     letter->SetStyle(style);
     letter->SetFontSize(12);
     letter->Arrange(Rect2Df(0, 0, 31, 31), lctx);
-    const Coverage small = Draw(*letter, 0.0);
+    const Coverage atRest = Draw(*letter, 0.0);
     letter->SetIconScale(2.0f, 2.0f);
     letter->Arrange(Rect2Df(0, 0, 31, 31), lctx);
-    const Coverage large = Draw(*letter, 0.0);
+    const Coverage grown = Draw(*letter, 0.0);
     letter->SetIconScale(1.0f);
     letter->Arrange(Rect2Df(0, 0, 31, 31), lctx);
     const Coverage again = Draw(*letter, 0.0);
     const auto ink = [](const Coverage& c) { return 2 * c.black + c.grey; };
-    std::printf("  (a letter: %d, at twice its size %d, again %d)\n", ink(small), ink(large), ink(again));
-    Check(ink(small) > 0 && ink(large) > 2 * ink(small) && ink(again) == ink(small),
+    std::printf("  (a letter: %d, at twice its size %d, again %d)\n", ink(atRest), ink(grown), ink(again));
+    Check(ink(atRest) > 0 && ink(grown) > 2 * ink(atRest) && ink(again) == ink(atRest),
           "without an icon the text grows, and has its size again");
 
     std::printf("%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);
