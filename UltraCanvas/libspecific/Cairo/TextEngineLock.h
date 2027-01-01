@@ -11,7 +11,7 @@ namespace UltraCanvas {
     // enough: the font files under them belong to cairo, one set for the
     // process. Cairo keeps at most ten of them open, and to open the eleventh
     // it closes another one after reading, without its lock, that no thread
-    // uses it (_cairo_ft_unscaled_font_lock_face, up to cairo 1.18.4 at
+    // uses it (_cairo_ft_unscaled_font_lock_face, up to cairo 1.18.6 at
     // least); it also opens files on one FreeType library from several
     // threads at once. So a thumbnail worker that met a new font could close
     // the font the UI thread was measuring a label in: an access violation
