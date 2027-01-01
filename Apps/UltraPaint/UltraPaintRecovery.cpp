@@ -70,7 +70,7 @@ bool PaintRecovery::Keep(const UCRasterDocument& doc, int untitledNumber, std::s
     // Nobody else's business, whatever the umask says.
     fs::permissions(folder, fs::perms::owner_all, fs::perm_options::replace, ec);
 
-    const fs::path copy = folder / (NewName() + ".ucd");
+    const fs::path copy = folder / PathFromUtf8(NewName() + ".ucd");
     JSONValue note = JSONValue::MakeObject();
     note.Set("image", JSONValue(doc.GetFilePath()));
     note.Set("untitled", JSONValue(static_cast<int64_t>(untitledNumber)));
