@@ -1,7 +1,5 @@
 // core/UltraCanvasKeyShortcut.cpp
 // A key combination as a value. See the header.
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasKeyShortcut.h"

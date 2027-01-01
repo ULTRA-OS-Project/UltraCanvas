@@ -5,9 +5,6 @@
 // the engine on the worker (PlanStory) and opens the result on the timeline
 // as an ordinary project (BuildStoryDocument), so every automatic choice can
 // be changed afterwards.
-// Version: 0.2.0 - no palette parameter: the wizard's elements follow the theme
-// Version: 0.1.0
-// Last Modified: 2026-10-11
 // Author: UltraCanvas Framework
 #pragma once
 

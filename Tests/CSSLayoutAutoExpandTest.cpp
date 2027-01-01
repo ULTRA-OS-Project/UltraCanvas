@@ -14,8 +14,6 @@
 // sizes UltraCanvasBadge / UltraCanvasLabel publish at runtime, without the
 // render context those need to measure real text.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-04
 // Author: UltraCanvas Framework
 
 #include "CSSLayout/CSSLayout.h"

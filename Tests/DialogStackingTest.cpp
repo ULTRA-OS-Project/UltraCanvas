@@ -12,8 +12,6 @@
 //
 // The config checks need no display; the window checks read the X11
 // properties under Xvfb and skip without a DISPLAY (or on another backend).
-// Version: 1.0.0
-// Last Modified: 2026-11-11
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

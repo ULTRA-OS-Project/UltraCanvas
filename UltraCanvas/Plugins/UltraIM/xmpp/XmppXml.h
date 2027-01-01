@@ -10,10 +10,6 @@
 // its own has its parent's. Written back, an element says xmlns="..." only
 // where its namespace differs from its parent's - never a prefix.
 //
-// Version: 0.1.2 - Ns::Reactions (XEP-0444)
-// Version: 0.1.1 - Ns::Tls (STARTTLS)
-// Version: 0.1.0
-// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 #pragma once
 

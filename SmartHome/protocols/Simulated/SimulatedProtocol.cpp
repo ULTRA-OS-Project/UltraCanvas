@@ -15,7 +15,6 @@
 // and the clock; callbacks are fired with neither held, because the manager
 // answers an update by reading the device straight back.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SimulatedProtocol.h"
 

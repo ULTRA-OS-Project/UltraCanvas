@@ -2,58 +2,6 @@
 // ChatCube Direct: the envelope, the store, and two providers end to end
 // through a local relay (P2P, read receipts, offline queue, groups, calls),
 // and two on the local network with no relay at all
-// Version: 0.2.10 - a recovery by the phone number given up by the computer that asked (CancelRecovery)
-// Version: 0.2.9 - TestPuzzle: UltraShield's puzzle, with the relay's own answers; every ID the tests make solves one
-// Version: 0.2.8 - what an SMS costs (relay 1.19): no code for a phone number without a paid plan's pass, and the
-//                  ID back by the link texted to its number - stopped by its owner's device, and handed over after
-//                  the wait to a computer that was closed meanwhile
-// Version: 0.2.7 - TestASocketClosedAtOnce: a relay that closes the socket in the moment it is connected
-// Version: 0.2.6 - a message changed before it left, and a caption: the edit comes after its message
-// Version: 0.2.5 - TestCodeNotSent: an e-mail and an SMS the relay could not send are in the profile, told by an
-//                  event, and an error when asked for again
-// Version: 0.2.4 - TestRelayOutOfReach: started with no relay to reach, the chats are there, the local network
-//                  stays through every try again, and what was written goes once the relay is back
-// Version: 0.2.3 - TestCallOtherDevices: one account on two ChatCubes - the other stops ringing
-// Version: 0.2.2 - TestVideoCallWithoutVideo: a video call to a ChatCube without video goes on as a voice call
-// Version: 0.2.1 - TestScreenShare: a voice call carries a shared screen, sharper than a camera, and stops
-// Version: 0.2.0 - people accept each other first (contact requests); what the suites share is
-//                  DirectTestSupport.h; what someone who means harm can do is DirectSecurityTests.cpp
-// Version: 0.1.17 - TestLastSeen: when a contact was last online, hidden and shown again by its owner, and what
-//                   changed while the relay was not connected
-// Version: 0.1.16 - HasStoredSession: before and after an identity is made, and without opening the vault
-// Version: 0.1.15 - TestProfilePictureDelivery: a file that arrived is kept with the data too, and moved
-//                   there with its message's record from the cache an older version kept it in
-// Version: 0.1.14 - TestProfilePictureDelivery: the pictures kept with the data, moved there from the cache's
-//                   media folder at the first start; a phone number longer than the relay takes refused
-//                   before anything is stored
-// Version: 0.1.13 - TestProfilePictureDelivery: a second picture replaces the first, the chat AddContact
-//                   hands back has it, a relay request refused for one recipient still delivers to the
-//                   other, and a picture whose file is lost is asked for and comes again
-// Version: 0.1.12 - TestProfilePicture: the owner's picture set, delivered sealed to a contact, refused when
-//                   too large or no picture, sent to a contact added later, removed
-// Version: 0.1.11 - a group renamed, a member taken out by the owner (and not by anyone else), added back, and
-//                   leaving it; a 1:1 conversation deleted on one side (TestGroupManagement)
-// Version: 0.1.10 - deleting: the store's RemoveMessage; end to end by the rules (a read text, an unread one,
-//                   a file, a group), the other side's own check
-// Version: 0.1.9 - TestStoreSearch: words, kinds, links and pages from the store; the links table filled for
-//                  a history from before it
-// Version: 0.1.8 - the authenticator's setup code waits for a 30-second step with room left: computed a
-//                  step back and checked after the password work, it was refused when a step boundary
-//                  passed in between, and the wrong codes it then counted paused the rest
-// Version: 0.1.8 - the relay's WebSocket probed once it is up: a uvicorn without a WebSocket library fails
-//                  the suite with one line naming the package, not with every relayed check
-// Version: 0.1.7 - the e-mail confirmed by the link the relay e-mails; recovery by an e-mailed link, approved on
-//                  its page while the new computer asks (FinishRecovery: NeedsInput until then)
-// Version: 0.1.6 - the e-mail and phone confirmed with the relay's codes, recovery on, and the ID recovered on a
-//                  second, empty computer - signed in as the same person
-// Version: 0.1.5 - the account's profile (e-mail, phone) and its sign-in protection: a password, an
-//                  authenticator code, both, and back to the device key, across restarts
-// Version: 0.1.4 - a picture over the link, a file through the relay's queue to someone away, a picture to a
-//                  group, and a picture over the local network with no relay - each read back byte for byte
-// Version: 0.1.3 - the relay's port probed free, three tries
-// Version: 0.1.2 - the plaintext check on the sealed bytes
-// Version: 0.1.1 - TestRelayRedirect: the relay behind a redirector
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"

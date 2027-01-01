@@ -5,8 +5,6 @@
 // Certification Declaration signing key, and one test declaration as made by
 // the SDK. Public test keys: no real device or product uses them.
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #pragma once

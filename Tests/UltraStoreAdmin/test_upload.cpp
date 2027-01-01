@@ -2,7 +2,6 @@
 // The publish folder onto a host, through a transport that only records:
 // the order (catalog.json last), what is skipped as unchanged, what a broken
 // upload leaves for the next one, the schemes.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "admin_helpers.h"
 

@@ -5,14 +5,6 @@
 // application holds, sorted by a click on a column's title, and the machine itself on a third as
 // the framework's UltraCanvasHardwareInfoPanel shows it (CPU load and
 // temperature, memory, storage, the network interfaces and the rest).
-// Version: 0.8.0 - the Memory page sorted by a click on a column's title
-// Version: 0.7.0 - the Memory page: the applications by the memory they hold
-// Version: 0.6.1 - Open(over): the Task Manager opens on the desktop's monitor
-// Version: 0.6.0 - the colours from the theme in force, again when it changes (ApplyLook)
-// Version: 0.5.0 - the desktop's own windows left out; Windows' display numbers
-// Version: 0.4.0 - the state as an icon and a word
-// Version: 0.3.0 - the display column, Show onto a display, Kill task
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -1,7 +1,5 @@
 // core/DataFormats/UltraCanvasCADPalette.cpp
 // The ACI palette resolution declared in DataFormats/UltraCanvasCADPalette.h.
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 
 #include "DataFormats/UltraCanvasCADPalette.h"

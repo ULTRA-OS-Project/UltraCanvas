@@ -1,7 +1,4 @@
 // Apps/ChatCube/ui/ChatCubeCloud.cpp
-// Version: 0.2.0 - AskPlanPass
-// Version: 0.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeCloud.h"

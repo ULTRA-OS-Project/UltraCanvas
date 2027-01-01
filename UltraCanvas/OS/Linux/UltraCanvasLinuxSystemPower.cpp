@@ -53,8 +53,6 @@
 //   - Suspend: logind's Manager.CanSuspend ("yes") and Suspend(false) - no
 //     password prompt; a session that may not suspend is told so.
 //
-// Version: 1.1.1
-// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSystemPowerBackend.h"

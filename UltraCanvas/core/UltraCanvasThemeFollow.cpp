@@ -6,8 +6,6 @@
 // installs a theme change handler; it is added after the application's own
 // (installed at Initialize), so it runs after the windows were walked and a
 // colour set here stands over the themed style.
-// Version: 1.0.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasThemeFollow.h"

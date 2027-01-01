@@ -4,8 +4,6 @@ payment, money that is not owed, and changing the provider.
 
 Stripe is a stand-in with its own books here (`FakeStripe`), reached through
 the transport the module leaves open for it: nothing touches the network.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

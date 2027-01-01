@@ -11,9 +11,6 @@
 // and linked but never executed: a window needs a display server, and CI
 // has none.
 //
-// Version: 1.1.0 - an effect of the AudioFX module, which the package carries
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

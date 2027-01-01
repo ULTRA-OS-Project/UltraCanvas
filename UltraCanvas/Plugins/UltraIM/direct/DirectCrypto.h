@@ -1,15 +1,5 @@
 // Plugins/UltraIM/direct/DirectCrypto.h
 // ChatCube Direct - identity keys, the end-to-end message envelope, signed signalling
-// Version: 0.4.2 - IdDeletionMessage
-// Version: 0.4.1 - RecoverMessage
-// Version: 0.4.0 - SignalMessage names both devices: signalling is a device's, signed with its own key
-// Version: 0.3.1 - Identity::IsKnown (a linked device has its ID's public key alone); Envelope::ownCopy, ownPeer
-// Version: 0.3.0 - an envelope names the two devices it is between (fromDevice, toDevice: "fd", "td"), which
-//                  are authenticated with the rest of it
-// Version: 0.2.1 - SecurityCode
-// Version: 0.2.0 - the envelope of a session with forward secrecy (v 2, DirectRatchet.h); SealWith, OpenWith
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 

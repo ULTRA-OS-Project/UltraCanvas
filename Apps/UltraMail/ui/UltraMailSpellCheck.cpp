@@ -1,8 +1,4 @@
 // Apps/UltraMail/ui/UltraMailSpellCheck.cpp
-// Version: 0.3.0 - the subject line
-// Version: 0.2.1 - the menu offers a word together with its neighbour: "mor eintelligent"
-// Version: 0.2.0 - Correct Spelling as You Type, Replacement List
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailSpellCheck.h"
 

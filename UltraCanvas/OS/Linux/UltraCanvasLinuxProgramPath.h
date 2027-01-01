@@ -4,8 +4,6 @@
 // "<path> (deleted)": the file that is open is gone, and at <path> is the
 // updated program, which is the one to name to anybody else (a startup
 // entry, a desktop service).
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 

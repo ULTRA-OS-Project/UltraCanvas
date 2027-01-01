@@ -10,8 +10,6 @@
 #                      whole security-relevant surface builds and tests headless
 #                      (Tests/UltraPasswordTests.cpp).
 #   UltraPassword      the GUI, built only when the framework is available.
-# Version: 0.1.1 - the core links UltraLocalisation
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT TARGET UltraCrypt)

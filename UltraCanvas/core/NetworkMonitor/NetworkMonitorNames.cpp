@@ -9,8 +9,6 @@
 // a source's thread can feed the table while the UI reads it and Stop can
 // join that thread without a callback waiting on a lock Stop holds.
 //
-// Version: 0.4.0
-// Last Modified: 2026-09-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NetworkMonitor/NetworkMonitorNames.h"
 #include "NetworkMonitor/NetworkMonitorBackend.h"

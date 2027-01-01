@@ -1,7 +1,5 @@
 // core/UltraCanvasRichTextPrint.cpp
 // A rich document's pages, drawn for a printer that cannot take its PDF.
-// Version: 1.0.1 - the pages are laid out without the editor's font notice
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRichTextPrint.h"

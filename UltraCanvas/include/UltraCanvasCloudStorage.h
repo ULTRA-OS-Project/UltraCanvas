@@ -1,7 +1,5 @@
 // include/UltraCanvasCloudStorage.h
 // Cloud-storage folder discovery (OneDrive / Google Drive / Dropbox / iCloud)
-// Version: 1.0.0
-// Last Modified: 2026-08-26
 // Author: UltraCanvas Framework
 //
 // Separate from UltraCanvasUtils.h (where the companion

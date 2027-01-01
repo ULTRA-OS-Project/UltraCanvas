@@ -25,9 +25,6 @@
 // needs the application's loop and every call works from any thread.
 // Without a portal (no xdg-desktop-portal, no session bus) every call
 // fails with the reason.
-// Version: 1.1.0 - keys by the names KeyShortcut writes ("PageUp", "Left", ";"), "Ctrl++"
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"

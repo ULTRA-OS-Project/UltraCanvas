@@ -1,9 +1,6 @@
 // VideoFX/ultracanvas/VideoFXUltraCanvasFormats.cpp
 // VideoFX's converter in the framework's media codec registry
 // (VideoFXUltraCanvasFormats.h).
-// Version: 0.2.0 - the rewrapper (VideoFX_RewrapVideoFile) on every type it registers
-// Version: 0.1.0
-// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 #include "VideoFXUltraCanvasFormats.h"
 

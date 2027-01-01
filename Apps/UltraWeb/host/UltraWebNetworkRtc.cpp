@@ -4,10 +4,6 @@
 // process-wide dispatcher, which another module might want); each event is
 // translated here and posted to the UI thread, where a closed peer drops it.
 // Built without UltraRTC (ULTRAWEB_HAS_RTC unset), there is no engine.
-// Version: 0.2.0 - calls: tracks, the offer, the microphone, the camera, the speaker,
-//                  pictures to a sink; track events
-// Version: 0.1.0
-// Last Modified: 2026-11-12
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebRtc.h"

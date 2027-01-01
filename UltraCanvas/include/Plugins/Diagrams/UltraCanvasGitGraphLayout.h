@@ -4,8 +4,6 @@
 // space - no render context, no fonts, no window - so it can be unit-tested
 // on its own (see Tests/GitGraphLayoutTest.cpp).
 //
-// Version: 1.0.0
-// Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 
 #pragma once

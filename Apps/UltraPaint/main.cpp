@@ -6,19 +6,6 @@
 // One UltraPaint per user: a second start hands its images to the running
 // copy, which opens each in a tab of the window used last (UltraCanvasSingleInstance.h);
 // --help and --version print and quit without asking it.
-// Version: 1.7.0 - told to quit without a question (a logout, a newer copy, the display gone), a copy of each
-//                  unsaved image is kept and offered at the next start; SIGHUP is answered like SIGTERM
-// Version: 1.6.1 - a signal to quit is answered by the main loop (RequestExitFromSignal); leaving from
-//                  inside the handler could crash or hang
-// Version: 1.6.0 - the browser build: the window fills the browser window, and follows it
-// Version: 1.5.0 - the browser build: a main() for the page, one window, no single-instance lock
-// Version: 1.4.0 - the fatal-error box in the person's language and in Unicode (the native
-//                  dialog's MessageBoxW, not MessageBoxA)
-// Version: 1.3.0 - a second start's images open as tabs of the window used last
-// Version: 1.2.0 - one UltraPaint per user: a second start's images open in
-//                  the running copy, a start without images brings it forward
-// Version: 1.1.1
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include <cstdlib>

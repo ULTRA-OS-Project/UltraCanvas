@@ -1,7 +1,5 @@
 // include/UltraCanvasPopulationChart.h
 // Population pyramid chart component for demographic visualization
-// Version: 1.0.0
-// Last Modified: 2025-01-19
 // Author: UltraCanvas Framework
 
 #pragma once

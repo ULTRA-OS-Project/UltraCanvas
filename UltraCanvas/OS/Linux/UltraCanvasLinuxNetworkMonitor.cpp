@@ -14,8 +14,6 @@
 // process is counted and reported through the capabilities' notes rather
 // than silently left out of the table.
 //
-// Version: 0.2.0
-// Last Modified: 2026-09-19
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NetworkMonitor/NetworkMonitorAddress.h"
 #include "NetworkMonitor/NetworkMonitorBackend.h"

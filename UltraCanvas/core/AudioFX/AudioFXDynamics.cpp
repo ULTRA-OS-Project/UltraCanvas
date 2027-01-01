@@ -1,9 +1,5 @@
 // core/AudioFX/AudioFXDynamics.cpp
 // AudioFX: volume and dynamics - gain, normalize, compressor, limiter, gate, fades.
-// Version: 1.2.0 - the gate
-// Version: 1.1.0 - the limiter
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "AudioFXInternal.h"

@@ -2,7 +2,6 @@
 // The UltraSocial local store on UltraDatabase: connected accounts and the
 // post history (what was published where, with the resulting permalink or
 // the error). Credentials are NOT here — they live in the CredentialVault.
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

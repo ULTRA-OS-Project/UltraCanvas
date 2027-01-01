@@ -1,9 +1,5 @@
 // Plugins/Diagrams/UltraCanvasBlockDiagram.cpp
 // Interactive block diagram component - Complete implementation with 3D isometric rendering
-// Version: 2.4.1 - a press on the empty canvas (deselect) is the diagram's
-// Version: 2.4.0 - BlockConnectionStyle (was ConnectionStyle)
-// Version: 2.3.4
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 //
 // Changelog 2.3.3:

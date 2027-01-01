@@ -1,26 +1,5 @@
 // Apps/UltraPress/ui/UltraPressWindow.cpp
 // The editor window: lists, preview and the property pane from the registry.
-// Version: 0.12.0 - a post's author in the property pane; a saved page keeps the date of its change
-// Version: 0.11.0 - every text a person reads goes through Tr (UltraLocalisation): captions, buttons,
-//                   tooltips, the status line and a new block's sample text; console lines stay English
-// Version: 0.10.0 - the side column's look button opens the Theme choice: System, Light or Dark
-//                   (the framework's dialog), where it only flipped light and dark
-// Version: 0.9.0 - the look is the policy's theme (no SetCurrent here); the toggle goes through onLookChosen
-// Version: 0.8.7 - the host dialog's sign-in reported on the console, step by step
-// Version: 0.8.6 - SetDark writes no file
-// Version: 0.8.4 - the look remembered through UltraPressSettings
-// Version: 0.8.3 - the address checked as typed, said under the field
-// Version: 0.8.2 - the site's settings in the property pane
-// Version: 0.8.0 - the look: the theme's colours, light or dark, remembered in the settings folder
-// Version: 0.7.4 - the rich editor's toolbar: the formatting discoverable
-// Version: 0.7.3 - a richtext block edits in place
-// Version: 0.7.2 - an FAQ question edits in place; a paragraph field keeps its text when left
-// Version: 0.7.0 - text edited in place
-// Version: 0.6.0 - the media library
-// Version: 0.5.1 - Publish prunes
-// Version: 0.5.0 - Publish and Host...
-// Version: 0.3.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressWindow.h"
 #include "UltraPressMediaDialog.h"

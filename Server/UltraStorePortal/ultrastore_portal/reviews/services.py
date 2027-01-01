@@ -9,8 +9,6 @@ pages, the structured data and the catalog show those two.
 Who may review: a signed-in account, once for each app. Not the app's own
 publisher, and not the store's operators. An app nobody can have without
 paying is reviewed by who paid for it; whoever paid is marked as a buyer.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

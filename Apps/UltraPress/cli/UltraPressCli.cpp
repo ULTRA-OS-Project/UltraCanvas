@@ -1,15 +1,5 @@
 // Apps/UltraPress/cli/UltraPressCli.cpp
 // The commands: new, check, page, publish, import, hosts, help, --version.
-// Version: 0.7.3 - docs --navigation
-// Version: 0.7.2 - hosts add --port; an ftp host's scheme checked before it is stored
-// Version: 0.7.1 - media prune; a picture's pixels in the list
-// Version: 0.6.0 - media: the library listed, files added and removed; check finds missing media
-// Version: 0.5.1 - publish --prune; hosts add --key
-// Version: 0.5.0 - hosts: the UltraCloud accounts a site is published to; publish --to
-// Version: 0.4.1 - help names the window, the same program since there is one
-// Version: 0.4.0 - import: a WordPress export as a site
-// Version: 0.1.0
-// Last Modified: 2026-11-06
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressCli.h"
 

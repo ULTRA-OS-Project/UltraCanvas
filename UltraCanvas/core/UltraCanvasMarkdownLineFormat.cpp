@@ -1,7 +1,5 @@
 // UltraCanvasMarkdownLineFormat.cpp
 // List, quote and heading markers in front of Markdown lines: read, switched on and off
-// Version: 1.1.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #include "UltraCanvasMarkdownLineFormat.h"
 

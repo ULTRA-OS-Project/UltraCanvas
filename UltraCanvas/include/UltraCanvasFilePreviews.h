@@ -29,9 +29,6 @@
 // registry's lock, so it must itself be safe to run concurrently (each call
 // opening its own document, as all the built-in ones do).
 //
-// Version: 1.1.0 - the built-in providers draw a workbook's first printed page (.ods, .xlsx and their templates)
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #pragma once
 

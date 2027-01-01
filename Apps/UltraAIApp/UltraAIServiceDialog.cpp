@@ -1,7 +1,4 @@
 // Apps/UltraAIApp/UltraAIServiceDialog.cpp
-// Version: 0.1.2 - the title goes through TrF (the service name comes translated)
-// Version: 0.1.1
-// Last Modified: 2026-12-14
 
 #include "UltraAIServiceDialog.h"
 #include "UltraCanvasApplication.h"

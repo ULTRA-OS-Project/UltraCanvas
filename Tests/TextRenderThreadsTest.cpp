@@ -18,9 +18,6 @@
 // the heap was corrupted - this test aborted in malloc now and then, on CI
 // too ("malloc(): unaligned tcache chunk detected"). Unlocked, this part
 // aborted in about every second run of six seconds.
-// Version: 1.1.0 - contexts made and destroyed on eight threads at once
-// Version: 1.0.0
-// Last Modified: 2026-11-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRenderContext.h"

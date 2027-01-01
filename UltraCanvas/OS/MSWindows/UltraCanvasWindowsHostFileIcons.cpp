@@ -23,13 +23,6 @@
 // passed on: the shell's icon for it is the blank "no program" page, which
 // says nothing about the file, so it is reported as no icon and the file
 // display draws its own type icon (an archive with "7Z" on it) instead.
-// Version: 1.3.0 - the shell is asked with HostFileIconProbeName, never the
-//                  file's path, so ".exe" is the type's icon and not the
-//                  first program's
-// Version: 1.2.0 - a type no program is registered for answers no icon, not
-//                  the shell's blank page, so the caller draws its own
-// Version: 1.1.0
-// Last Modified: 2026-11-01
 // Author: UltraCanvas Framework
 #include "UltraCanvasHostFileIcons.h"
 #include "UltraCanvasWindowsIcons.h"

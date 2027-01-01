@@ -21,8 +21,6 @@
 //   * UltraCanvasFileLoader: the kind a .ppt is (also renamed), LoadPresentation,
 //     the outline; the slides drawn; the deck written as .pptx and read back.
 // UC_PPT_TEST_DUMP=<dir> writes the drawn slides there as .ppm.
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCompoundFile.h"

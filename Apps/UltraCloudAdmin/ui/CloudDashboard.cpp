@@ -3,7 +3,6 @@
 // the range before it - tiles, charts, the cost by storage hoster and the
 // packages.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "CloudAdminWindow.h"
 

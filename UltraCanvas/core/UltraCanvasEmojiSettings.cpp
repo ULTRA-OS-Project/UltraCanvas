@@ -1,8 +1,6 @@
 // core/UltraCanvasEmojiSettings.cpp
 // Emoji.conf, the bundled emoji fonts, and the fontconfig rules that pick one.
 // See UltraCanvasEmojiSettings.h.
-// Version: 1.0.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasEmojiSettings.h"

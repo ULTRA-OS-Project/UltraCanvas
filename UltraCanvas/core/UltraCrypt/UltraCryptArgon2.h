@@ -2,8 +2,6 @@
 // Internal to UltraCrypt: Argon2id (RFC 9106) with any number of lanes, for
 // UltraCrypt_DeriveKeyFromPassword when the parameters ask for more than one -
 // libsodium's crypto_pwhash fixes parallelism at 1. Not a public header.
-// Version: 1.0.0
-// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -1,0 +1,23 @@
+# UltraCanvas/libspecific/Cairo/ImageCairo.cpp
+
+- **2.16.1** (2026-12-23) a Netpbm and a Radiance HDR file, which hold no transparency, are written on white as a JPEG is, not on black
+- **2.16.0** AVIF and HEIF written lossless keep the colour at full resolution, whatever the quality; ReleaseCachedFiles may be called from several threads (the export previews)
+- **2.15.1** an export without transparency (preserveTransparency off, or a JPEG) writes what was see-through white: the alpha band alone was dropped, and the colour hidden under the transparency - usually black - showed
+- **2.15.0** the turn by the EXIF orientation is UltraCanvasFileLoader's (OrientDecodedImage, SetReadImagesUpright): GetVImage and the alpha-inverted pixmap ask it, every pixmap is made with no_rotate when pictures are read as stored, and only an upright pixmap is kept on disk
+- **2.14.0** GetVImage turns a picture upright by its EXIF orientation, as every pixmap is: a camera's portrait stored on its side reported its stored size (GetWidth / GetHeight swapped against what was drawn) and read whole sideways
+- **2.13.2** the image library is started by the first image read where nothing started it (a test, a tool, a library user): libvips called before its init crashed in its error path
+- **2.13.1** FinishImageMagickWarmUp: the warm-up thread is waited for before the process exits (an exit handler on POSIX, the application's destructor), not detached - a dlopen after libgomp's finaliser restarted libgomp and aborted the exit
+- **2.13.0** WarmUpImageMagickInBackground: ImageMagick's start-up off the UI thread, so the first TGA / PCX / PSD does not wait for it
+- **2.12.0** BMP read by the framework's own libvips loader (VipsBmpPlugin, stb_image): no ImageMagick start-up on the first BMP
+- **2.11.0** the framework's JPEG XL loader and saver registered where libvips has none (VipsJxlPlugin)
+- **2.10.0** a picture without an alpha channel decodes to an RGB24 pixmap (no alpha, a copy when composited); GetPixmap keeps a large fitted pixmap on disk as a QOI blob between runs
+- **2.9.1** GetVImage of a pixel-made picture through the C call, for libvips 8.12 (Ubuntu 22.04)
+- **2.9.0** FromBgra / FromRgba: a picture from pixels, scaled from its own surface
+- **2.8.0** GIF through libvips everywhere: its gifsave, else the framework's encoder registered as ucgifsave (VipsGifPlugin)
+- **2.7.0** VipsCanDecode asks libheif whether it decodes HEIC (HEVC) and AVIF (AV1) here
+- **2.6.0** ICO and QOI written by the framework's own libvips savers (VipsIcoPlugin, VipsQoiLoader), registered with the loaders; no ImageMagick for either
+- **2.6.0** ...and so is one that arrives as bytes (LoadFromMemory sniffs the SVG)
+- **2.8.0** a build without libvips reads JPEG, BMP and GIF through the bundled stb_image (StbRasterDecode)
+- **2.7.0** a build without libvips reads PNG through cairo's own reader
+- **2.5.0** An SVG libvips cannot load is read through the vector preview seam and rendered by the core's vector renderer (the WebAssembly build)
+- **2.4.0** GetFresh reads a file saved over again, RemoveFromCacheIfChanged drops it; RemoveFromCache releases libvips' cached operations too; pixmap keys carry the source stamp

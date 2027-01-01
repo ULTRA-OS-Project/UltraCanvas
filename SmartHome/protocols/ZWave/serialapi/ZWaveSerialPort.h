@@ -2,8 +2,6 @@
 // A raw serial port at 115200 8N1: the line a Z-Wave controller stick talks
 // on. termios on Linux and macOS, the Win32 comm API on Windows.
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #pragma once

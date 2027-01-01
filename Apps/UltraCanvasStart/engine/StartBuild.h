@@ -4,8 +4,6 @@
 // toolchain, the SDK and the skeleton work together before the hand-over,
 // and so a test can compile what ScaffoldProject writes. Everything runs
 // through RunProcessCaptured with an argument list, never a shell.
-// Version: 0.1.1 - onOutput as it comes
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

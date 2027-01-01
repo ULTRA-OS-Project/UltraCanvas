@@ -1,0 +1,49 @@
+# UltraCanvas/core/UltraCanvasRichTextEdit.cpp
+
+- **1.34.1** (2026-12-31) a key with Super held types nothing (Super+Space typed a space)
+- **1.34.0** the scrollbars are UltraCanvasScrollbarPainter's
+- **1.33.0** a double-click on a chart selects it and calls onChartActivated; it no longer opens the chart's frame for words
+- **1.32.1** a correction of two words, the space between them having been in the wrong place
+- **1.32.0** the Spelling menu and the suggestions for a host's own (BuildSpellingMenuItems, BuildSpellSuggestionItems, RequestSpellCheck); the words of the replacement list
+- **1.31.0** words corrected as they are typed (RequestAutoCorrection, ApplyAutoCorrection); the context menu from the keyboard (OpenSpellSuggestions, OpenContextMenuAtCaret); a chosen correction leaves the caret and the view; tracked deletions are blank to the spell checker
+- **1.30.0** tables: the lines between columns dragged with the pointer (MoveColumnLine, FinishColumnDrag); the view's own grid drawn as one continuous grid, and every line of a table once, over the fills (DrawTableLines): of two cells' lines on one edge the wider; SetCellBorders and the other calls of RichTableScope, ApplyTableDesign
+- **1.29.0** Paste takes pictures: a clipboard image with no text beside it and picture files copied in a file manager (GetClipboardPictures); a drop and InsertImageFromFile / InsertInlineImageFromFile take every picture type this build reads, stored as PNG where the document formats do not carry it (LoadOfficePicture), and refuse a file that is no picture; a drop holding no picture is left to the host
+- **1.28.0** a selected chart: GetSelectedChartFrame, GetSelectedChart, SelectChart, SetSelectedChart (its engine chart made again), RemoveSelectedChart; InsertChart selects the new chart on request; an undo or redo makes the charts anew (a chart's data may have changed)
+- **1.27.0** a notBold run (a regular word in a heading) is drawn regular
+- **1.26.1** a space hidden at a line's end is out of the line's set height: a line of "exactly" or "at least" no longer grows by it, nor jumps as the caret comes to its end or leaves it
+- **1.26.0** a paragraph marked right-to-left is laid out right to left whatever its first letter (its base direction): its mixed text ordered so, its tab stops from the right, Left and Right off its ends
+- **1.25.3** a right-to-left paragraph's tab stops are measured from the column's right edge
+- **1.25.2** a right-to-left paragraph's indents are the mirror image: its left indent on the right, its right indent on the left, a hanging first line reaching out to the right
+- **1.25.1** the caret where the layout puts it, to the fraction of a pixel (ITextLayout::GetCursorRect): a paragraph's second line in DejaVu Serif showed its caret 0.6 px above the line
+- **1.25.0** GetEffectiveParagraphFormat, GetEffectiveTableProperties, lists and cell shading; a paragraph stating no spacing has its style's; a cell's fill on the view's grid too
+- **1.24.1** a Windows metafile picture of its own size is laid out (and tiled in a fill) at that size, not at the twice as large pixels it is drawn in (PictureOwnSizePx)
+- **1.24.0** GetImageDisplaySize, GetImageNaturalSize: a picture's size through the layout's own resolution (PictureLayoutSize), its own pixels where it states 0
+- **1.23.0** the font report names every family the document uses (FontReport::namedFamilies)
+- **1.22.0** FromTheme: the page the lighter of well and panel, the desk a shade darker
+- **1.21.0** a paragraph's last line is as tall as its others: a line spacing factor times its fonts' height, line gap included (SpacedLayoutHeight) - a one-line paragraph in Palatino at Word's single spacing was 1.0 em tall instead of 1.2, at 1.15 1.0 instead of 1.38; a picture paragraph (Image block) fills its frame and keeps its paragraph's indent
+- **1.20.0** document observers; GoToPosition, GoToRange; heading sections moved and promoted
+- **1.19.0** SetPageSetup, SetParagraphFormat, Get/SetTableProperties, Get/SetSelectedImageWrap, InsertNote with its text, GoToPreviousChange, GoToNextComment / GoToPreviousComment / GoToComment; an undo or redo that changes the page lays the document out again
+- **1.18.0** InsertChart; Paste takes a chart copied from a spreadsheet (the office clipboard)
+- **1.17.0** a document's stated colours follow a dark page (DocumentColor, AdaptDocumentColorToPage)
+- **1.16.0** a frame's chart (RichTextFrame::chart) is drawn by the chart engine (UltraCanvasRichDocumentChart.h)
+- **1.15.1** a document's own bullet is drawn in the text's colour, half as large again
+- **1.15.0** a heading in its style's size and font; the first paragraph's space above; a hanging first line left of the column; a paragraph whose float does not fit its page moves on
+- **1.14.2** a line without words has its paragraph's set line height (a cell's, a body paragraph's)
+- **1.14.1** a cell's runs with a line multiple of their own (RichTextRun::lineSpacing)
+- **1.14.0** columns that give way to their content; a table nested in a cell edited in place; spaces a line ends with take no room; no break after a slash where the document says so
+- **1.13.0** column breaks; tables nested in cells; a cell's line heights; empty first and last lines of a cell; turned pictures and drawings in a line; pictures stretched to their size; white paper for print and export
+- **1.12.0** in a table cell: a picture or drawing behind or in front of the text floats from the cell (turned when it says so), a frame or drawing stands in the line; a box in a line makes its line as tall as it is where lines keep their fonts' gap
+- **1.11.0** document text layouts (glyphs not rounded to pixels), the font's line gap, kerning by the document, an empty line of a set height (paragraph spacing in a cell)
+- **1.10.0** a section's own header, footer and page margins (RichSectionSetup::furniture): laid out page by page, and edited where they are shown
+- **1.9.4** a table row is as tall as its document says (RichTableRow::heightPt); a picture placed from the page keeps its width; floats are cut at the edges of their page; an offset may put a float in a margin
+- **1.9.3** the font report reads the text in text frames too, and the whole document while a header, a note or a frame is edited
+- **1.9.2** the font report leaves out a family an installed font stands in for by name (FontFamilySubstitute: Helvetica drawn in Arial)
+- **1.9.1** a picture anchored in a text frame stays in the line while the frame's words are edited (it vanished: no pass places a float there), and a frame anchored in it keeps its words before their paragraph (they were hidden) - those in its drawing's shapes too (LayoutAnchoredFrameWords)
+- **1.9.0** a text frame's words edited in place (EditFrame); EMF and WMF pictures and fills drawn through the vector readers (LoadDocumentPicture)
+- **1.8.0** pattern and picture fills; a header's or footer's floats are placed, picked up, moved and resized while it is edited (they used to vanish)
+- **1.7.0** floating frames and drawings are selected, moved by dragging (their new offsets kept) and resized - a drawing's shapes scale with it; gradient fills
+- **1.6.0** drawn shapes in frames (RichTextFrame::shapes): lines, rectangles, ellipses, outlines and groups, filled, outlined, dashed, with arrowheads, turned and mirrored; a group member's words in its box
+- **1.5.0** a run's own letter spacing (RichTextRun::letterSpacingPt), over the tracking
+- **1.4.0** RichTextEditStyle::letterSpacing: extra room between every two letters
+- **1.3.0** the font report and its notice: the fonts the document needs that the computer lacks, each a link to its download page
+- **1.2.1** list bullets "•" "◦" "▪" are drawn as shapes

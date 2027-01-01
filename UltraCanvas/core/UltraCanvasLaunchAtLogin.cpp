@@ -2,9 +2,6 @@
 // The platform-independent half of UltraCanvasLaunchAtLogin: the id check,
 // and the fallback for platforms with no startup list (Android, iOS,
 // WebAssembly). The backends are OS/<Platform>/UltraCanvas*LaunchAtLogin.*.
-// Version: 1.1.0 - programs without a window; LaunchAtLoginArguments
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #include "UltraCanvasLaunchAtLogin.h"
 #include "UltraCanvasUtils.h"          // RunsInMacAppSandbox

@@ -13,13 +13,6 @@
 # compile to the stubs the manager's EnsureBuiltins() links against. The DuckDB
 # files need no library to build and load it at run time: a target that
 # compiles them links ${CMAKE_DL_LIBS}.
-# Version: 0.7.0 - the DuckDB driver
-# Version: 0.6.0 - the asynchronous queries (UltraDatabaseAsync.cpp)
-# Version: 0.5.0 - the SQL Server (ODBC) and MongoDB drivers, the document API
-# Version: 0.4.0 - the encrypting SQLite VFS (UltraDatabaseEncryption.h)
-# Version: 0.3.0 - the relay (UltraDatabaseRelay.h): its wire format, driver and server
-# Version: 0.2.0 - the MySQL / MariaDB driver, the server views
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 function(ultradatabase_sources out_var ultracanvas_dir)

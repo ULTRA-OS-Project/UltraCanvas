@@ -3,35 +3,6 @@
 With two hosts (identity/hosts.py) these pages are the account's own, at
 its address; what they link to and send people on to in the store is named
 by its whole address then.
-
-Version: 0.25.0 - the account's doors (accounts/shield.py): making an account, the
-                  confirmation link again and a new password are counted in the
-                  database and cost a network that asks often a puzzle (shield_ask);
-                  signing in is counted there too, and an account that has had
-                  wrong passwords costs every further try the puzzle
-Version: 0.24.0 - and how much of it is used; leaving says that the files go too
-Version: 0.22.0 - the profile says how much cloud storage the account has
-Version: 0.12.0 - the second factor: a sign-in with the password of an account
-                  that has one goes on to its code (signin_code), also when a
-                  closed account comes back; the account's page for setting
-                  it up, turning it off and new recovery codes (two_factor_page)
-Version: 0.11.0 - a sign-up a service's request started says so in the mailed
-                  link: opened where the browser cannot go back by itself
-                  (another browser, half an hour later), it says where to
-                  sign in instead of leaving the person in the store
-Version: 0.10.0 - several accounts signed in on one browser: signing in
-                  as someone else adds an account, `choose` picks the one to go
-                  on with; signing up while signed in, and with a way back
-                  (`next`) that the mailed link follows in the browser that
-                  signed up
-Version: 0.9.0 - the recovery keys applications left with the account, on its
-                 page, each with *Remove*
-Version: 0.8.0 - closing the account, deleting it, taking a deletion back,
-                 and reactivating a closed one from the sign-in page
-                 (accounts/closure.py)
-Version: 0.4.0 - the account at an address of its own; signing in again when
-                 a service asks for it; the services a person let in
-Version: 0.1.0
 """
 
 from __future__ import annotations

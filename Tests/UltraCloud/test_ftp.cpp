@@ -2,8 +2,6 @@
 // FTP helpers: transports, URLs (the trailing slash that decides list from
 // retrieve), listing entries, error mapping; and the provider's calls against
 // a fake FTP seam. Headless - no server is contacted.
-// Version: 0.2.0 - the server form helpers; Verify refuses a foreign scheme
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

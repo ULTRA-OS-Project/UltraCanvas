@@ -17,7 +17,6 @@
 //
 // A cryptocurrency is a currency here like any other, read by its price in
 // dollars ("BTC-USD"). It is traded at weekends too, when the others stand still.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

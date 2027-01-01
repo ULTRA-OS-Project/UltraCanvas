@@ -1,7 +1,6 @@
 // Apps/UltraStore/web/WebPlatform.cpp
 // The two sides of WebPlatform.h: the browser, and the desktop over a
 // publish folder.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "WebPlatform.h"
 

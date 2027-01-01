@@ -2,8 +2,6 @@
 // OpenAI IEmbeddings adapter (POST {baseUrl}/v1/embeddings). Batched input,
 // optional truncated dimensions, float encoding. Works against self-hosted
 // OpenAI-compatible servers via a custom baseUrl (keyless allowed there).
-// Version: 0.1.0
-// Last Modified: 2026-08-21
 // Author: UltraAI Module
 
 #include "UltraAIOpenAI.h"
@@ -98,7 +96,7 @@ public:
         if (!key.empty()) {
             net.headers.push_back({"authorization", "Bearer " + key});
         }
-        net.body = body.dump();
+        net.body = Dump(body);
 
         Error transportError;
         TransportResponse resp = transport_->Request(net, &transportError);

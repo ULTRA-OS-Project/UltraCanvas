@@ -12,10 +12,6 @@
 // list says, so a CI row notices a decoder that went missing:
 //   UC_AUDIO_EXPECT="load=m4a,aac,alac,aiff save=opus"
 // Headless. Exits non-zero on any failure.
-// Version: 1.1.0 - the environment other programs inherit is as it was before;
-//                  damaged files from eight threads at once
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAudio.h"

@@ -1,6 +1,5 @@
 // core/IODeviceManager/UltraCanvasIODeviceScannerESCLProtocol.cpp
 // Reading and writing eSCL's XML, and the unit arithmetic around it.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "IODeviceManager/UltraCanvasIODeviceScannerESCLProtocol.h"

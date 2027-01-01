@@ -22,10 +22,6 @@
 // Put, Fetch and Remove wait for the network; everything else answers at once,
 // or with an Answer on the UI thread.
 //
-// Version: 0.2.0 - AskPlanPass: the pass that says the account pays for a plan, which ChatCube's relay takes
-//                  before it texts the code that confirms a phone number
-// Version: 0.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -22,9 +22,6 @@
 // Every event goes through the application's own dispatch. Opens a real
 // window, so it runs under Xvfb (xvfb-run -a) and skips itself without a
 // DISPLAY - unless ULTRACANVAS_TEST_DISPLAY_REQUIRED=1, where that fails.
-// Version: 1.1.0 - the media viewer, the diagrams, the drawing surfaces and the screen area picker
-// Version: 1.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

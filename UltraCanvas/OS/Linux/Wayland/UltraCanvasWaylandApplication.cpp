@@ -1,21 +1,5 @@
 // OS/Linux/Wayland/UltraCanvasWaylandApplication.cpp
 // The Wayland windowing backend's application. See the header.
-// Version: 0.7.0 - the compositor gone: onDisplayLost before the application ends (ConnectionLost)
-// Version: 0.6.3 - a signal's exit request wakes the waiting loop (SetSignalWakeDescriptor)
-// Version: 0.6.2 - the watch on the settings folder ends before the application does
-// Version: 0.6.1 - virtualKey of a letter key under a layout without Latin letters: the letter
-//                  another layout has on it, so Ctrl+C is Ctrl+C in Russian too
-// Version: 0.6.0 - smooth scrolling goes on as the travel it measured (UCEvent::wheelNotches, marked
-//                  wheelTouchpad from fingers) instead of being added up into whole notches here;
-//                  a wheel's discrete step carries its one notch
-// Version: 0.5.1 - an output's size in millimetres is kept
-// Version: 0.5.0 - the session lock (ext-session-lock-v1); xdg_wm_base at
-//                  version 3 for popups that move
-// Version: 0.4.0 - DetectHostAppearanceNative (LinuxHostAppearance) and the config folders' watch
-// Version: 0.3.0 - xdg-activation (RaiseAndFocus); the keyboard window
-// Version: 0.2.0 - the layer shell global; FindOutputAt
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWaylandApplication.h"

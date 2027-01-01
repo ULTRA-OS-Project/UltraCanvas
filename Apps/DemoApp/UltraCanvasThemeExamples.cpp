@@ -7,9 +7,6 @@
 // Appearance.conf, the file UOS-Settings' Look page writes over the host.
 // The page re-reads itself on every theme change, so a pick here, a change
 // of the desktop, or a save on the Look page shows at once.
-// Version: 1.1.0 - the application's own look: the System / Light / Dark choice (UltraCanvasAppLookChoice.h)
-// Version: 1.0.0
-// Last Modified: 2026-12-11
 // Author: UltraCanvas Framework
 #include "UltraCanvasDemo.h"
 #include "UltraCanvasDemoPageKit.h"

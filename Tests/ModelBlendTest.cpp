@@ -25,8 +25,6 @@
 //
 // argv[1] is the .blend. Without it only the synthetic cases run.
 //
-// Version: 2.1.0
-// Last Modified: 2026-10-05
 // Author: UltraCanvas Framework
 
 #include "Models/Blend/UltraCanvasBlendConverter.h"

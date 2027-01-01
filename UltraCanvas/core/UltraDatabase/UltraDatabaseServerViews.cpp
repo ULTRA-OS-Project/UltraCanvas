@@ -20,9 +20,6 @@
 // _requests, _connections and dm_os_performance_counters) and
 // sys.configurations. It stops a query only by ending its session (KILL),
 // so stopping the query alone is answered Unsupported.
-// Version: 0.3.0 - SQL Server
-// Version: 0.2.0 - the server's status (UltraDb_ServerStatus)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDatabaseInternal.h"
 

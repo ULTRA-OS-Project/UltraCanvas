@@ -1,10 +1,6 @@
 // Apps/EmailCleaner/engine/EmailCleanerIngest.cpp
 // Parsing (over UltraNet's MIME reader), classification and the walk over
 // UltraMail's cached message bodies.
-// Version: 0.3.1 - Sent / Trash by name read past the case mask of a cache directory
-// Version: 0.3.0 - cached messages read through UltraMailStorage (sealed at rest)
-// Version: 0.2.0 - outgoing mail: recipients recorded, not analysed
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerIngest.h"
 #include "UltraMailStorage.h"

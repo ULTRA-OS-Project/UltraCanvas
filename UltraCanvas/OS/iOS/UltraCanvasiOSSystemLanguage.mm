@@ -1,8 +1,6 @@
 // OS/iOS/UltraCanvasiOSSystemLanguage.mm
 // The languages the user chose in Settings, most preferred first, as BCP 47
 // tags ("de-DE", "zh-Hans-CN").
-// Version: 1.0.0
-// Last Modified: 2026-11-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSystemLanguage.h"

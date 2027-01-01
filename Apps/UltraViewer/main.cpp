@@ -11,16 +11,6 @@
 // Every format plugin this build produced registers itself before main(),
 // because the executable links UltraCanvasAllFormats (as UltraFiler does) -
 // see UltraCanvas/Plugins/UltraCanvasAllFormats.h.
-// Version: 1.2.1 - a signal to quit is answered by the main loop (RequestExitFromSignal); leaving from
-//                  inside the handler could crash or hang
-// Version: 1.2.0 - a video's Save as: VideoFX's converter is registered with FileLoader
-//                  (VideoFX_RegisterWithFileLoader) where VideoFX is built
-// Version: 1.1.1 - the drawing and 3D format plugins are linked and registered:
-//                  a CDR, XAR, DXF or DWG shows the drawing, not its stored preview
-// Version: 1.1.0 - one UltraViewer per user: a second start's files are shown
-//                  in the running viewer, a start without files brings it forward
-// Version: 1.0.1
-// Last Modified: 2026-11-15
 // Author: UltraCanvas Framework
 
 #include <cstdlib>

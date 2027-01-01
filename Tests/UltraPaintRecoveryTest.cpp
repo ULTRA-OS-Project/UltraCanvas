@@ -11,8 +11,6 @@
 //
 // The data folder is pointed at a scratch folder first, so the user's own is
 // never read or written. Headless.
-// Version: 1.0.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraPaintRecovery.h"

@@ -18,10 +18,6 @@
 // starts it, with the program's arguments, instead of looking for an
 // executable - so a desktop button that starts "UltraFiler" starts the hosted
 // one.
-// Version: 1.1.0 - programs: the program names an application stands in for
-//                  (IdForProgram, which UltraCanvasDesktopShell::LaunchProgram asks)
-// Version: 1.0.0
-// Last Modified: 2026-11-24
 // Author: UltraCanvas Framework
 #pragma once
 

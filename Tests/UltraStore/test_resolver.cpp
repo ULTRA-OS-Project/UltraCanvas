@@ -2,7 +2,6 @@
 // Every row of the platform model, the Rosetta fallback, "not available",
 // and the install plan with its dependencies: order, what is skipped as
 // installed, what is missing, what cycles.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "fixtures.h"

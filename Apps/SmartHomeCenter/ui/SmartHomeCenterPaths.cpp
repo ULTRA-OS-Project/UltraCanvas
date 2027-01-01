@@ -1,5 +1,4 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterPaths.cpp
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SmartHomeCenterPaths.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8 / GetEnvUtf8

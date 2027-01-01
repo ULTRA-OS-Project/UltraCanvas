@@ -4,11 +4,6 @@
 // window function, magnitude mode, dynamic range, frequency cap) plus the
 // inherited heatmap display options (colour map, reverse, colour bar, log scale),
 // with a live "frames x bins" readout of the most recent transform.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the panel and
-//                  the chart in cards, the panel a column whose labels, controls
-//                  and checkboxes size to their text
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

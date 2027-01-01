@@ -8,9 +8,6 @@
 // A row whose entry has a button and the status line at the foot are the
 // Wi-Fi and Bluetooth panels' (UltraDesktopPanelRow); an entry's action
 // that failed is also said in a warning dialog (UltraDesktopPopupPanel::Warn).
-// Version: 0.2.0 - the rows and the status line of the wireless panels; a
-//   failed action in a warning dialog
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

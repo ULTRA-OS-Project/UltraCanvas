@@ -7,8 +7,6 @@
 // loader reports none of this: it hands over a rendering, whose pixel size,
 // channels and 72 dpi are its own choice, not the file's.
 // Plain C++ and tinyxml2 (miniz for .svgz) - no libvips.
-// Version: 1.0.0
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 #pragma once
 

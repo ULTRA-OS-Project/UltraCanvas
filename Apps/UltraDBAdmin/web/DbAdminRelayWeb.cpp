@@ -1,6 +1,4 @@
 // Apps/UltraDBAdmin/web/DbAdminRelayWeb.cpp
-// Version: 0.2.0 - StartRelaySignIn, TakeRelayTicket
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminRelayWeb.h"
 

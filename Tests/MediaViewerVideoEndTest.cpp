@@ -17,8 +17,6 @@
 // The clips are a codec of the test's own, so no video backend is needed.
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
-// Version: 1.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/libspecific/Video/VideoCodecPlugin.h"

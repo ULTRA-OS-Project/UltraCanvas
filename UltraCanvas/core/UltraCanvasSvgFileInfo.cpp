@@ -1,7 +1,5 @@
 // core/UltraCanvasSvgFileInfo.cpp
 // See UltraCanvasSvgFileInfo.h.
-// Version: 1.0.0
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSvgFileInfo.h"

@@ -12,8 +12,6 @@
 // (UltraCanvasDataFolder.h): ~/.local/share/UltraPaint/Recovery on Linux.
 // A copy stays until its image is saved, closed without saving, or deleted
 // in the offer.
-// Version: 1.0.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 #pragma once
 

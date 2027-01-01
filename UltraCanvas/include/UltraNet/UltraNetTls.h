@@ -11,8 +11,6 @@
 // TLS, XMPP's direct TLS, SMTPS ...); HTTPS, WSS and FTPS go through
 // UltraNet_Http*, UltraNet_WebSocket* and UltraNet_Ftp*, which carry their
 // own TLS.
-// Version: 0.4.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -7,8 +7,6 @@
 // file when the build wrote one and the browser takes it. For looking at a
 // site before it is uploaded (`ultrapress serve`), not for the internet:
 // it answers one request at a time, GET and HEAD only.
-// Version: 0.1.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

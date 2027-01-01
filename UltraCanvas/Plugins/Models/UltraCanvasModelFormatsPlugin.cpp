@@ -5,9 +5,6 @@
 //
 // Extension dispatch itself lives in UltraCanvasModelFormatsDispatch.cpp,
 // which has no UI dependency.
-// Version: 1.1.0 - the model preview seam saves a model as another format (ConvertModelFile)
-// Version: 1.0.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "Models/UltraCanvasModelFormatsPlugin.h"

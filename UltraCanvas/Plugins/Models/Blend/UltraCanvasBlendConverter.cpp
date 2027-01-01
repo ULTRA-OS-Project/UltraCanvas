@@ -4,8 +4,6 @@
 // See UltraCanvasBlendConverter.h for what this reads and, just as important,
 // what it does not.
 //
-// Version: 2.0.0
-// Last Modified: 2026-10-05
 // Author: UltraCanvas Framework
 
 #include "Models/Blend/UltraCanvasBlendConverter.h"

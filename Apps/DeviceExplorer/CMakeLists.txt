@@ -8,7 +8,6 @@
 # the Windows spooler, eSCL) — UltraCanvas/CMakeLists.txt decides that, so this
 # file adds nothing for it.
 #
-# Version: 0.2.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 # Needs the UltraCanvas UI library, built by add_subdirectory(UltraCanvas)

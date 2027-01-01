@@ -2,8 +2,6 @@
 // Internal: the arithmetic of background music - its volume envelope, the
 // ducker that lowers it under the segments' own sound, and the slideshow
 // length that matches a song. Pure C++, no FFmpeg, unit-tested.
-// Version: 0.13.0
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework
 #pragma once
 

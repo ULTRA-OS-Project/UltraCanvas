@@ -4,7 +4,6 @@
 // project to scaffold, and the notes a platform needs (Xcode, MSYS2, Rosetta).
 // Also renders the plan as a plain-text report for the terminal, the report
 // page and the clipboard.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

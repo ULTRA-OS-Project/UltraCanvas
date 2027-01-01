@@ -6,8 +6,6 @@
 // that matches the frames it shows, at the cut within a frame. Skips
 // itself without the FFmpeg engine, and the player part without a
 // playing player (no GStreamer plugins).
-// Version: 1.0.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 #include "UltraVideoDocument.h"
 

@@ -5,9 +5,6 @@
 // text, and the parts an element draws itself as objects of their own.
 // Applications do not use this header; elements describe themselves through
 // UltraCanvasAccessibility.h.
-// Version: 1.2.0 - parts (IAccessibleParts) as objects: PartIdMap, Part, PartCount, PartAt, PartScreenBounds
-// Version: 1.1.0
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -14,10 +14,6 @@
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
-// Version: 1.2.0 - a modal window's title bar takes presses
-// Version: 1.1.0 - a long title on a narrow window leaves the buttons their size, on the bar
-// Version: 1.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

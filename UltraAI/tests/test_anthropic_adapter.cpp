@@ -340,6 +340,24 @@ void TestCountTokens() {
     EXPECT_EQ(llm->CountTokens("claude-opus-5", {longMsg}), 100);
 }
 
+// "Gr\xFC dich" is Latin-1, not UTF-8: the byte reaches the wire as U+FFFD
+// instead of throwing.
+void TestInvalidUtf8() {
+    auto transport = std::make_shared<ScriptedTransport>();
+    transport->ScriptResponse(JsonResponse(200, json{
+        {"id", "msg_1"}, {"model", "claude-opus-5"},
+        {"content", json::array({json{{"type", "text"}, {"text", "hi"}}})},
+        {"stop_reason", "end_turn"}}));
+    auto llm = CreateAnthropicTextLLM(TestConfig(), nullptr, transport);
+
+    ChatRequest req;
+    Message m; m.role = Role::User; m.text = "Gr\xFC dich";
+    req.messages.push_back(m);
+    EXPECT_TRUE(llm->Chat(req).error.IsOk());
+    EXPECT_TRUE(json::parse(transport->Requests()[0].body)["messages"].dump()
+                    .find("Gr\xEF\xBF\xBD dich") != std::string::npos);
+}
+
 void TestMissingCredentials() {
     auto transport = std::make_shared<ScriptedTransport>();
     TextLLMConfig cfg;                       // no apiKey, no vault ref
@@ -499,6 +517,7 @@ int main() {
     TestStreaming();
     TestStreamTerminalError();
     TestCountTokens();
+    TestInvalidUtf8();
     TestMissingCredentials();
     TestFactoryRegistration();
     TestProviderOptionsPassthrough();

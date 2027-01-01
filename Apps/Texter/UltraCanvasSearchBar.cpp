@@ -1,10 +1,5 @@
 // Apps/Texter/UltraCanvasSearchBar.cpp
 // Inline search and replace bar implementation
-// Version: 1.5.0 - the bar's texts go through Tr
-// Version: 1.4.1 - the settings and history menus open anchored to their buttons:
-//                  above them when the bar is at the foot of the window
-// Version: 1.4.0
-// Last Modified: 2026-10-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSearchBar.h"

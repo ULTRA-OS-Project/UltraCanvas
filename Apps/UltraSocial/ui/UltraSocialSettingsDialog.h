@@ -5,8 +5,6 @@
 // LinkedIn sign in through. They come set as standard
 // (UltraSocialSettings.h); this is where they are changed. A dumb form, like
 // the account wizard: saving runs in UltraSocialApp.
-// Version: 0.1.0 - sign-in settings set as standard, editable here
-// Last Modified: 2026-11-14
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

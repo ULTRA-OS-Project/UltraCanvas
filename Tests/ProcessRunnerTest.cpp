@@ -16,8 +16,6 @@
 //
 // POSIX-only: the checks run real programs (/bin/true, /bin/cat), and the
 // point is to exercise the pipe behaviour rather than to mock it.
-// Version: 1.1.0 - onOutput: the output arrives while the child still runs
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasUtils.h"

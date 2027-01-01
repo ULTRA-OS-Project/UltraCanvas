@@ -8,8 +8,6 @@
 // UnloadLaTeXModule()); allocation/deallocation of views always happen inside
 // the module via the matching create/destroy entry points.
 //
-// Version: 1.2.0
-// Last Modified: 2026-09-12
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_PLUGIN_LATEX

@@ -1,11 +1,5 @@
 // Apps/UltraAIApp/UltraAITopicsPage.cpp
 // The settings window's "Model topics" page (UltraAITopicsPage.h).
-// Version: 0.1.3 - the dark look: the theme's colours, followed on a theme change
-// Version: 0.1.2 - the topic table's columns fit beside its scrollbar (State was cut off)
-// Version: 0.1.1 - no default gallery address: Refresh needs a model server; a catalogue
-//                  source's models are offered for a topic once installed
-// Version: 0.1.0
-// Last Modified: 2026-12-13
 // Author: UltraAI Module
 
 #include "UltraAITopicsPage.h"

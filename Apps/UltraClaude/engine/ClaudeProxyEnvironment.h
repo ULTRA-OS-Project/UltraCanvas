@@ -17,7 +17,6 @@
 //                   proxy variables are removed. The CLI itself takes only an
 //                   HTTP proxy, so its own connections then go directly.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

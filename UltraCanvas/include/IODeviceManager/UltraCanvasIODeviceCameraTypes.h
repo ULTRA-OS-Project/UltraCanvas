@@ -1,7 +1,6 @@
 // include/IODeviceManager/UltraCanvasIODeviceCameraTypes.h
 // Camera vocabulary: resolutions, pixel formats, frames, controls and
 // capabilities, shared by webcams, DSLRs and network cameras.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

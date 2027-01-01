@@ -2,9 +2,6 @@
 // OpenAI-compatible ISpeechToText: file transcription over the audio API
 // (POST {baseUrl}/v1/audio/transcriptions, /v1/audio/translations), a
 // multipart upload. See include/UltraAIOpenAI.h.
-// Version: 0.1.1 - the words inside segments (whisper.cpp's server)
-// Version: 0.1.0
-// Last Modified: 2026-11-10
 // Author: UltraAI Module
 
 #include "UltraAIOpenAI.h"

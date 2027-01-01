@@ -12,9 +12,6 @@
 // Videos) carry icons of their own without anything being stored here — those
 // live in `media/icons` and are resolved by UltraFilerWindow. This class only
 // holds what the user set, which is also why it wins over them.
-// Version: 1.0.1 - the errors go through Tr (UltraLocalisation)
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,13 +1,5 @@
 // core/UltraCanvasSpreadsheetFormatMenu.cpp
 // Cell-formatting menu for UltraCanvasSpreadsheet.
-// Version: 1.3.1 - hiding rows recalculates SUBTOTAL
-// Version: 1.3.0 - the cell menu's clipboard, clear, insert, delete and spelling entries
-//                  (BuildSpreadsheetCellMenuItems); the header menus (BuildSpreadsheetHeaderMenuItems) and
-//                  what they do; Highlight negative numbers, Custom format, Convert text to numbers
-// Version: 1.2.0 - the rename and delete sheet dialogs through Tr / TrF
-// Version: 1.1.0 - the refused-entry dialog (AskValidationFailure) and a list rule's popup (ShowValidationListAt)
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetFormatMenu.h"

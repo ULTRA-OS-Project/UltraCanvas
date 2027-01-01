@@ -6,8 +6,6 @@
 // of the application, through the watched file - shows in the others. A
 // control holds nothing that owns it: the handler keeps the element weakly
 // and takes itself off the application once the element is gone.
-// Version: 1.0.0
-// Last Modified: 2026-12-11
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAppLookChoice.h"

@@ -1,9 +1,5 @@
 // core/UltraCanvasGradientEditor.cpp
 // The gradient ramp editor: see the header.
-// Version: 1.0.1 - a left press off the stops and the strip, which takes the
-//                  focus, is the editor's
-// Version: 1.0.0
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasGradientEditor.h"

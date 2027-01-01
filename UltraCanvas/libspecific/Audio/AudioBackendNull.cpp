@@ -2,8 +2,6 @@
 // No-op audio backend. Built when ULTRACANVAS_ENABLE_AUDIO is OFF or when no
 // platform backend is available. All operations succeed-but-do-nothing so app
 // code can compile and run unchanged; IsAvailable() returns false.
-// Version: 0.1.0
-// Last Modified: 2026-06-12
 // Author: UltraCanvas Framework
 
 #include "IAudioBackend.h"

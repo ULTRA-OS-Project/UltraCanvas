@@ -8,8 +8,6 @@
 //   - two rows selected upwards show the same bullet: the first one, holding
 //     the caret, showed its "-" as source.
 // Runs headless under Xvfb; skips when there is no display.
-// Version: 1.0.0
-// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

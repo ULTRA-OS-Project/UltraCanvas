@@ -10,8 +10,6 @@
 // iOS builds this file too: its EGL and OpenGL ES are ANGLE's on Metal
 // (UltraCanvas/OS/iOS/packaging/ports/angle), and nothing here is Android's
 // but the name.
-// Version: 1.0.0
-// Last Modified: 2026-08-10
 // Author: UltraCanvas Framework
 #include "GL/GLContextManager.h"
 #include "UltraCanvasGLSurface.h"

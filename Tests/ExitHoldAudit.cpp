@@ -15,8 +15,6 @@
 // (la_objclose), so holding there opens the window every time, and a test run
 // with this library fails on every exit that still has such a thread.
 // ExitDuringWarmUpTest is run with it.
-// Version: 1.0.0
-// Last Modified: 2026-11-19
 // Author: UltraCanvas Framework
 
 #include <link.h>

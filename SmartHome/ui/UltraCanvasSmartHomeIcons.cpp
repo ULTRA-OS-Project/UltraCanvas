@@ -1,5 +1,4 @@
 // ui/UltraCanvasSmartHomeIcons.cpp
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSmartHomeIcons.h"

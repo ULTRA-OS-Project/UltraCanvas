@@ -12,9 +12,6 @@
 // Built with the Vector plug-in from the main build, as a deterministic smoke
 // test (FuzzSmokeMain.cpp), and from the reader's sources alone as a
 // libFuzzer binary; see Tests/Fuzz/README.md.
-// Version: 1.0.1 - a block reference budget of 20,000 elements
-// Version: 1.0.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "../../UltraCanvas/Plugins/Vector/UltraCanvasCADConverters.h"

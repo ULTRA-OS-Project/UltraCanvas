@@ -3,7 +3,6 @@
 // password) as a modal dialog; the discovery/verify pipeline (provider presets
 // -> autoconfig -> DNS SRV -> probing, via UltraNet) is a later engine slice,
 // so on submit the entered identity is handed back through onSubmit.
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -1,11 +1,6 @@
 // VideoFX/core/VideoFXProbe.cpp
 // Media inspection: VideoFX_Probe, frame and thumbnail extraction, saving a
 // frame as PNG / JPEG; the host application's picture reader.
-// Version: 0.14.1 - a frame scaled to RGBA no longer overruns its buffer (kSwsSlack)
-// Version: 0.14.0 - VideoFX_SetPictureReader: picture types the host reads
-//                  go through its reader in Probe, ExtractFrame, ExtractThumbnails
-// Version: 0.10.0
-// Last Modified: 2026-10-14
 // Author: UltraCanvas Framework
 
 #include "VideoFXBackend.h"

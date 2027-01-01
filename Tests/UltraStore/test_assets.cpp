@@ -1,7 +1,6 @@
 // Tests/UltraStore/test_assets.cpp
 // AssetCache: URLs resolved against the catalog's, files fetched once and
 // kept.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "helpers.h"

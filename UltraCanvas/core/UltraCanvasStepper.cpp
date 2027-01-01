@@ -1,7 +1,5 @@
 // core/UltraCanvasStepper.cpp
 // Platform-independent stepper / wizard-progress control implementation.
-// Version: 1.0.2 - the completed marker's check is a stroked path, not a glyph
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasStepper.h"

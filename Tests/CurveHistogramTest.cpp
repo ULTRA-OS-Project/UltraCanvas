@@ -5,8 +5,6 @@
 // are left out, and an empty count removes every backdrop. The image viewer
 // and UltraPaint both fill their Curves dialog this way.
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCurveEditor.h"

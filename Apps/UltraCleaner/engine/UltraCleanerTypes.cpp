@@ -1,7 +1,4 @@
 // Apps/UltraCleaner/engine/UltraCleanerTypes.cpp
-// Version: 0.1.1 - FormatByteSize as the person's formats write it, in units of 1024
-//                  (UltraLocalisation::FormatFileSize)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCleanerTypes.h"
 #include "UltraLocalisation/UltraLocalisation.h"

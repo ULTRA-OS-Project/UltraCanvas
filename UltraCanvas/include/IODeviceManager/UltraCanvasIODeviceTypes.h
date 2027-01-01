@@ -2,7 +2,6 @@
 // Device-generic vocabulary shared by every IODeviceManager category
 // (scanner, camera, printer, ...): identity, transport, lifecycle state and
 // the result type every blocking operation returns.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

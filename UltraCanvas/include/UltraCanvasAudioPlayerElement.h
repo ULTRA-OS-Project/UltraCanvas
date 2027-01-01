@@ -2,10 +2,6 @@
 // Composite UI control wrapping UltraCanvasAudioPlayer, built from child widgets
 // (icon buttons, sliders, label) arranged by a flex row layout so the framework
 // owns alignment/centering instead of hand-computed draw offsets.
-// Version: 0.4.0 - AudioPlayerStyle::FromTheme, ApplyTheme: the bar follows the theme; a SetStyle by hand stops
-//                  the following
-// Version: 0.3.1
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #pragma once
 

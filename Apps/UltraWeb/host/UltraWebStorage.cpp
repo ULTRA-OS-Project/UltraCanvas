@@ -1,7 +1,5 @@
 // Apps/UltraWeb/host/UltraWebStorage.cpp
 // An app's storage (UltraWebStorage.h).
-// Version: 0.2.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebStorage.h"

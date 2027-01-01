@@ -7,7 +7,6 @@
 // Kept free of every UltraCanvas UI header on purpose, so the window, the
 // headless --list mode and the test all build the same tree from the same
 // code, and the test needs nothing but the IODeviceManager sources to run.
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

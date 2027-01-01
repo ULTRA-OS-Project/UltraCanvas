@@ -6,7 +6,6 @@
 // exports its windows instead of a desktop. Compiled only when FreeRDP is
 // available (ULTRAWIN_HAS_FREERDP); the header is safe to include always.
 // Not installed; include only from core/UltraWin/*.cpp and tests.
-// Version: 0.1.0 (Stage 2b)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

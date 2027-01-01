@@ -13,7 +13,6 @@
 //
 // The HTTP call is a function the caller hands in, as for the checkout; hand
 // it UltraNetHttpCall() without a token.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -11,9 +11,6 @@
 // - A search finds a text in capitals or not, in every script, however an
 //   accent is written, and without it: "uber" finds "Übersetzer", "über" does
 //   not find "Ubersetzer".
-// Version: 1.1.0 - ContainsText
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #include "UltraLocalisation/UltraLocalisation.h"
 

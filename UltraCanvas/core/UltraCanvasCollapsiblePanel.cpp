@@ -1,7 +1,6 @@
 // core/UltraCanvasCollapsiblePanel.cpp
 // The fold, the header strip, the chevron and the resize grip
 // (UltraCanvasCollapsiblePanel.h).
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #include "UltraCanvasCollapsiblePanel.h"
 #include <algorithm>

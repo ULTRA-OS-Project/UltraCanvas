@@ -10,8 +10,6 @@
 // definition.
 //
 // Driven by a fake scanner, so it runs with no scanner attached.
-// Version: 1.0.0
-// Last Modified: 2026-09-14
 // Author: UltraCanvas Framework
 
 #include "IODeviceManager/UltraCanvasIODeviceScanner.h"

@@ -19,7 +19,6 @@
 // An operator signs in with their account at the UltraStore portal; every
 // role reads, and who manages the money there changes plans and prices here.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ULTRACLOUDADMIN_CLOUDADMINWINDOW_H

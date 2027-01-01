@@ -14,8 +14,6 @@
 // renditions of modern icons, the classic Windows DIB frames with their
 // 1-bit transparency mask, and the run-length encoded RGB and ARGB
 // renditions of an icns with the mask element that belongs to them.
-// Version: 1.0.0
-// Last Modified: 2026-09-05
 // Author: UltraCanvas Framework
 #pragma once
 #include "UltraCanvasImage.h"

@@ -2,7 +2,6 @@
 // The cards of the store's pages: their grid, their size in it and their
 // look, for the pages (StoreWindow.cpp) and the advertisements among them
 // (StoreAds.cpp).
-// Version: 0.1.0 - taken out of StoreWindow.cpp
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -2,9 +2,6 @@
 // Demonstration of the profile picture: the row of a profile page (choose,
 // crop, change, remove), pictures and initials at the sizes a messenger
 // uses, and the cropper on its own with its zoom slider.
-// Version: 1.0.1 - no identifier named small (a <windows.h> macro: char, from the RPC headers)
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

@@ -11,7 +11,6 @@
 // goes into UltraNetResult::diagnostics, one "Name: value" line each.
 // Header-only so each loadable plug-in DSO can use it.
 //
-// Version: 0.2.0 - UltraNetResult::diagnostics: the full connection chain
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -1,7 +1,5 @@
 // Plugins/Charts/UltraCanvasQuadrantChart.cpp
 // Quadrant chart element for strategic analysis (SWOT, BCG, Eisenhower, risk & priority matrices)
-// Version: 1.1.0
-// Last Modified: 2026-07-29
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasQuadrantChart.h"

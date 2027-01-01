@@ -1,8 +1,5 @@
 // Plugins/Charts/UltraCanvasParallelCoordinateChart.cpp
 // Parallel coordinate chart element - first native client of the chart engine
-// Version: 1.0.1 - the shared common-scale axis declares ChartAxisRole::Value
-// Version: 1.0.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasParallelCoordinateChart.h"

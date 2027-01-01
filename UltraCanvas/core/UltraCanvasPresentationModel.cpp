@@ -2,11 +2,6 @@
 // What the deck model does beside reading and writing
 // (include/UltraCanvasPresentationPptx.h): a new slide from a layout.
 //
-// Version: 1.2.0 - PptxGroupIds, PptxNewGroupId, PptxPictureNaturalSize
-// Version: 1.1.0 - a shape's text to a rich document and back
-// Version: 1.0.1 - a layout's placeholder with no place of its own takes its master's
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #include "UltraCanvasPresentationPptx.h"
 #include "UltraCanvasPptxSlideRender.h"   // PptxBulletText

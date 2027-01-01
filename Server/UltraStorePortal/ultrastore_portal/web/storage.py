@@ -2,13 +2,6 @@
 have more (/storage/), buying one, and the operator's page where the free
 amount and the offers are set (/operator/storage/). What the operator
 decides for one account is storage_accounts.py.
-
-Version: 0.6.0 - an offer has a first and a last day
-Version: 0.5.0 - the offers' names; no column for a price that no offer has
-Version: 0.4.0 - an account's own amount, and one that is stopped
-Version: 0.3.0 - how large a file ChatCube sends through the cloud; a shared file stopped (/operator/storage/shared/)
-Version: 0.2.0 - how much is used; the page is there as soon as there is a storage
-Version: 0.1.0
 """
 
 from __future__ import annotations

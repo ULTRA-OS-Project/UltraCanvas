@@ -12,8 +12,6 @@ same checks, the code verifier included.
     /account/signout/         the store's session ended, then the account's
 
 With one host none of this is used: the account's session is the store's.
-
-Version: 0.4.0
 """
 
 from __future__ import annotations

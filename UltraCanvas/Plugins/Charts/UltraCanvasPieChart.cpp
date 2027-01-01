@@ -1,9 +1,5 @@
 // Plugins/Charts/UltraCanvasPieChart.cpp
 // Comprehensive pie / donut / 3D chart element for UltraCanvas
-// Version: 1.0.3 - a centre number a little too wide for the hole is drawn smaller
-// Version: 1.0.2 - a centre caption too wide for the hole is left out, the number stays
-// Version: 1.0.1
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasPieChart.h"
 #include "Plugins/Charts/UltraCanvasChartNumber.h"

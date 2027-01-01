@@ -3,7 +3,6 @@
 // own pixels (opaque B G R x taken as such, straight alpha premultiplied),
 // scales to a box by every fit mode, knows whether it is transparent, and -
 // with libvips - saves as PNG and reads back the same.
-// Version: 0.1.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasImage.h"

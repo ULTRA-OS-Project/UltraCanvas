@@ -7,8 +7,6 @@
 // the PE walk (section table, three-level resource tree, group icon naming
 // the icon resource) is exercised without shipping an executable in the
 // source tree.
-// Version: 1.0.0
-// Last Modified: 2026-09-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasIconResource.h"

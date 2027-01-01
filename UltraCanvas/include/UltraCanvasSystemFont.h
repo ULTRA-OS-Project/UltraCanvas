@@ -24,8 +24,6 @@
 //   UltraCanvas::ParseKdeFontEntry("Noto Sans,10,-1,5,50,0,0,0,0,0", family, points);  // "Noto Sans", 10
 //   const std::string value = UltraCanvas::ReadIniValue("[Settings]\ngtk-font-name=Cantarell 11\n", "Settings", "gtk-font-name");
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-02
 // Author: UltraCanvas Framework
 #pragma once
 

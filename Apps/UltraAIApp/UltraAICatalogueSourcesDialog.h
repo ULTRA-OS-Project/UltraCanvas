@@ -5,8 +5,6 @@
 // remove one, add one by the address of its list - a LocalAI model gallery
 // (its index.yaml) or an UltraAI catalogue.json. Every change is saved at
 // once; "Refresh catalogue" on the page downloads the lists.
-// Version: 0.1.0
-// Last Modified: 2026-11-15
 // Author: UltraAI Module
 #pragma once
 

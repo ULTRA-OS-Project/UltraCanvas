@@ -40,9 +40,6 @@ The team (Authorization: Bearer <an operator's session from POST <root>/v1/opera
 
 Errors are {"error", "error_description"} with a 4xx status, as everywhere
 in the portal's JSON service.
-
-Version: 0.2.0 - the team signs in at the portal: an operator's session is the portal's own (accounts/operators.py)
-Version: 0.1.0
 """
 
 from __future__ import annotations

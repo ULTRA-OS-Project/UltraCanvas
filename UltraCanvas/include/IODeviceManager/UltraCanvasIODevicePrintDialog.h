@@ -20,7 +20,6 @@
 // the name a dialog returns to a device, and turning a dialog answer into an
 // IOPrintJob, are both ordinary functions over data, and neither needs a
 // dialog or a printer to run.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -17,8 +17,6 @@
 // first packet) and the registry's lookup, which tries both orientations,
 // turns a connection that came to a listener here into an Accepted.
 //
-// Version: 0.5.0
-// Last Modified: 2026-09-23
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NetworkMonitor/NetworkMonitorConntrack.h"
 #include "NetworkMonitor/NetworkMonitorEvents.h"

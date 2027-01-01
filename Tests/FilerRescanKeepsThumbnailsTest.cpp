@@ -17,10 +17,6 @@
 //     nothing is opened, copied, renamed or deleted by its name.
 //
 // Runs on a display (Xvfb in CI); skips without one.
-// Version: 1.2.0 - FilerEntry::unavailable
-// Version: 1.1.0 - UpdateFileList
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

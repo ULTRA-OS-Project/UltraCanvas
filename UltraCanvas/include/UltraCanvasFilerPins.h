@@ -17,9 +17,6 @@
 //       // a folder that exists, in the order it was pinned
 //   }
 //
-// Version: 1.1.0 - UltraFiler keeps a pin whose drive is not connected, so one that does not answer
-//                  must not hold the dialog up: FoldersThatAnswer
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #pragma once
 

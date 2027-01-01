@@ -4,7 +4,6 @@
 // (UltraCanvasSingleInstance.h): a second start brings the running window
 // forward. The commands never initialise the application, so they run on a
 // headless machine, in a script or in CI.
-// Version: 0.1.0
 // Author: UltraAI Module
 #include "Commands.h"
 #include "ServerAdminWindow.h"

@@ -22,7 +22,6 @@
 // sockets, no HTTP, no device. That is deliberate - the fiddly parts of eSCL
 // are parsing a capability document and getting the units right, and neither
 // should need a scanner on the network to test.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

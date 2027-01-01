@@ -1,7 +1,5 @@
 // Plugins/Charts/UltraCanvasConnectionRenderer.cpp
 // Reusable connection / ribbon drawing toolkit for radial chart elements.
-// Version: 1.0.0
-// Last Modified: 2026-07-29
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasConnectionRenderer.h"
 

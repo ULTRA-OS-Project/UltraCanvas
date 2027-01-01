@@ -1,6 +1,5 @@
 // core/UltraCanvasAccessibility.cpp
 // The platform-neutral accessibility layer: listeners and text helpers.
-// Version: 1.1.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAccessibility.h"

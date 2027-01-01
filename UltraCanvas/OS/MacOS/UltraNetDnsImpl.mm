@@ -1,6 +1,5 @@
 // OS/MacOS/UltraNetDnsImpl.mm
 // libresolv-backed DNS-record queries on macOS. Same API surface as Linux.
-// Version: 0.4.0 - per-call servers, A / AAAA, the deadline bounds the retries
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "../../core/UltraNet/UltraNetDnsImpl.h"

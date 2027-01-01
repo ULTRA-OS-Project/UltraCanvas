@@ -3,8 +3,6 @@
 // build the Word formats without the image pipeline (WordFormatsTest,
 // LaTeXDocumentTest): no drawing, a fixed small "copy" - the PNG signature and
 // a marker - so the .docx writer's two parts and its blip can be checked.
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #include "UltraCanvasOfficeClipboard.h"
 

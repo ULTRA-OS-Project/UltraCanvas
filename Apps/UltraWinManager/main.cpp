@@ -2,11 +2,6 @@
 // Entry point for UltraWin Manager — the graphical front-end for Windows
 // applications on ULTRA OS (environments, installed programs, and the
 // Windows VM). Bootstrap follows the UltraAI dashboard app.
-// Version: 0.1.2 - a signal to quit is answered by the main loop (RequestExitFromSignal); leaving from
-//                  inside the handler could crash or hang
-// Version: 0.1.1 - one UltraWin Manager per user: a second start brings the
-//                  running window forward instead of opening another copy
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWinManagerWindow.h"

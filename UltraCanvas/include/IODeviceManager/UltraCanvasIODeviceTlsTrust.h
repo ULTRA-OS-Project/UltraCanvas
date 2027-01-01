@@ -31,7 +31,6 @@
 // for a person to recognise it by - shared by every application. ULTRACANVAS_DEVICE_CERTIFICATES names another
 // file; ULTRACANVAS_DEVICE_TLS_TOFU=0 stops new keys being learned (devices
 // already listed are still reached).
-// Version: 1.0.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

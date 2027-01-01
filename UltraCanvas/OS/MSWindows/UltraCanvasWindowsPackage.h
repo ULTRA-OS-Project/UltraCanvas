@@ -16,14 +16,6 @@
 // which shows the toasts and does not link the core, includes it as well.
 // Internal to the Windows sources; not a public header.
 //
-// Version: 1.3.0 - the kind of window an application of any installed package
-//                  shows, read from that package's manifest (KindOfApplication)
-// Version: 1.2.0 - the package's folder, and the Application Id the manifest
-//                  gives one of its programs (ApplicationIdOfProgram)
-// Version: 1.1.0 - header-only; the package family name, another process's
-//                  AppUserModelID, any text in the manifest
-// Version: 1.0.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 

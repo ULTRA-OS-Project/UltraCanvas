@@ -6,8 +6,6 @@
 // zone classification - the chart's answer, which must agree with what it
 // draws - level lookup, validation, and the Slack preset in both its forms.
 //
-// Version: 1.0.0
-// Last Modified: 2026-10-24
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasImportancePerformanceModel.h"

@@ -1,7 +1,5 @@
 // include/UltraCanvasUI.h
 // Main UltraCanvas Framework Entry Point - Unified System
-// Version: 2.1.2
-// Last Modified: 2025-01-07
 // Author: UltraCanvas Framework
 #ifndef ULTRACANVAS_UI_H
 #define ULTRACANVAS_UI_H

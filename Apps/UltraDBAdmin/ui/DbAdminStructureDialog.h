@@ -8,7 +8,6 @@
 // What they return is staged (StructureEdit), not written: Apply does that.
 // Each stays open on a mistake: Save asks the caller, and closes only when it
 // reports no error.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

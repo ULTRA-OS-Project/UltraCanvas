@@ -41,6 +41,10 @@ if(ULTRAAI_ADAPTER_QWEN)
     add_subdirectory(qwen)
 endif()
 
+if(ULTRAAI_ADAPTER_QWENCLOUD)
+    add_subdirectory(qwencloud)
+endif()
+
 if(ULTRAAI_ADAPTER_COLIBRI)
     add_subdirectory(colibri)
 endif()

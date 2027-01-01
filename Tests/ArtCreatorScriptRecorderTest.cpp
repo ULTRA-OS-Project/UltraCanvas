@@ -2,8 +2,6 @@
 // Script > Record Script, on ArtCreator's real window: what is done with the
 // mouse, the panels and the menus is recorded; the script, run on the same
 // drawing in a new window, must draw the same. Part of ArtCreatorScriptTest.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorWindow.h"

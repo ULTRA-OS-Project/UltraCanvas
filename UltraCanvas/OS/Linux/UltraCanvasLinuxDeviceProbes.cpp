@@ -1,10 +1,6 @@
 // OS/Linux/UltraCanvasLinuxDeviceProbes.cpp
 // The procfs and sysfs device probes of UltraCanvasDesktopShell on Linux,
 // shared by the X11 and the Wayland backends. See the header.
-// Version: 1.1.0 - the battery's time to empty and to full (energy or charge over the rate);
-//                  a peripheral's battery (scope "Device") is not the computer's
-// Version: 1.0.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLinuxDeviceProbes.h"

@@ -7,8 +7,6 @@
 // came out 2px larger when built without a position.
 //
 // Headless: elements laid out by the CSSLayout engine, no window.
-// Version: 1.0.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasUIElement.h"

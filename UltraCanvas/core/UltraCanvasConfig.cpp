@@ -1,8 +1,5 @@
 // core/UltraCanvasConfig.cpp
 // Utils
-// Version: 1.2.0 - GetResourcesDir: the runtime's resources (ULTRACANVAS_RUNTIME_DIR) after the application's own
-// Version: 1.1.0
-// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasConfig.h"

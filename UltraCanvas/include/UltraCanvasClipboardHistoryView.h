@@ -17,19 +17,6 @@
 // The actions are painted into the row, as UltraMail's contact list paints its
 // bin, and hit-tested through onCellClicked; the keyboard reaches them too
 // (Enter copies, F2 edits, Delete deletes - the window handles those keys).
-// Version: 1.7.0 - the meta line without the program the entry came from; an image's
-//                  reads "Dimensions 1200 × 730 pixels · 147 KB", its title "Image" alone
-// Version: 1.6.0 - the age at the right end of the meta line, the text's lines and size gone from it;
-//                  SetCoveredFrom: the selected row's actions stay clear of what covers the rows' right part
-// Version: 1.5.0 - the Link tile's colours in the style (linkTile*, linkGlyph), dark under a dark theme;
-//                  under a dark theme the selected row is the soft accent with ink, and the icons and
-//                  the pin on a selected row take the selected title's colour
-// Version: 1.4.0 - ClipboardRowStyle::FromTheme: the rows from the theme over Light() or Dark()
-// Version: 1.3.0 - the text in the person's language (Tr); ClipboardEntryKindLabel,
-//                  ClipboardEntryDisplayTitle
-// Version: 1.2.0 - ClipboardRowAction::SaveAs, shown with ClipboardRowStyle::saveAction;
-//                  the icons left of the text (ClipboardRowStyle::actionsLeftOfText)
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 #pragma once
 

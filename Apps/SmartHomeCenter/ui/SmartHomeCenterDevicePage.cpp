@@ -1,9 +1,4 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterDevicePage.cpp
-// Version: 0.5.0 - tabs beside the history (SmartHomeCenterDevicePanels.cpp): linked devices, shared with,
-//                  device settings; a banner offering a failed device's replacement
-// Version: 0.4.0 - type sizes from the theme (Type), its words through Tr
-// Version: 0.3.0 - a dark look: the history chart, the badge and the facts take the colours of the look in force
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SmartHomeCenterControls.h"
 #include "SmartHomeCenterPages.h"

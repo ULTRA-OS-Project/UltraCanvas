@@ -1,0 +1,8 @@
+# UltraCanvas/Plugins/Vector/XAR/UltraCanvasXARPlugin.cpp
+
+- **2.7.2** (2026-12-06) the binary readers (ReadByte ... ReadRelativeCoord, the strings) check every read against the stream or the record it is taken from (Readable): a handler that misjudges a record's length reads zeros, not past the buffer; coordinates are kept within 2^30 millipoints (WithinCoordRange)
+- **2.7.1** a compressed section inflates to at most the in-memory limit (UltraCanvasFileLoader::GetMaxDecompressedSize) instead of without a ceiling; a relative coordinate's delta wraps in 32 bits, and a page's size is clamped, instead of overflowing an int; a truncated compressed section fails instead of looping for ever (all found by XARReaderFuzzer)
+- **2.7.0** a text's tab ruler (TAG_TEXT_RULER), its story-level left indent and the tabs before each span (TAG_TEXT_TAB) read; a list line drawn on its tab stops (XARLayoutTabbedLine, shared with the converter) instead of the fixed 0.375 em / 1.5 em indents, which stay for a list line without tabs; ordinary text with tabs set on its tab stops too
+- **2.6.0** rounded QuickShapes, Designer's 3D extrude (XARExtrudeNode), absolute paths without 4-byte padding, unknown atomic records as Skipped nodes, a mould without its stored result drawn from its sources (ResolveMould), Xara's default arrowheads drawn (DrawXaraArrowheads), a complex text story's matrix read first (it has no position before it), diamond fills drawn with square contours (DiamondPixmap), not as radial ones
+- **2.3.1** the element draws at its own origin: it placed the page by its position in the parent a second time, so a drawing anywhere but the parent's top-left corner sat that far down and right, cut off
+- **2.3.0**

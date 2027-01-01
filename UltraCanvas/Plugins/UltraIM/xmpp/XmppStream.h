@@ -25,10 +25,6 @@
 // worker, which may wait). An iq result or error a waiter asked for is the
 // waiter's alone.
 //
-// Version: 0.3.0 - StartPinging: TCP asks a silent server (XEP-0199)
-// Last Modified: 2026-11-17
-// Version: 0.2.0 - the TCP binding (RFC 6120): ConnectTcp, STARTTLS, direct TLS, OpenStream
-// Version: 0.1.0
 // Author: UltraCanvas Framework
 #pragma once
 

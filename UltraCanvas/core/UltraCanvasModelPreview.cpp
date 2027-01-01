@@ -2,9 +2,6 @@
 // The provider seam declared in UltraCanvasModelPreview.h: one installed
 // provider, guarded, folded together with core's own STL loader.
 //
-// Version: 1.1.0 - ConvertModelFile, WritableModelExtensions
-// Version: 1.0.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasModelPreview.h"

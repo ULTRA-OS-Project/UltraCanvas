@@ -38,10 +38,6 @@
 //     source gave them, and sorting by one column then another leaves a
 //     predictable result instead of an arbitrary one.
 //
-// Version: 1.2.0 - the text filter ignores capitals in every script; GetFilterText is the text as it was set
-// Version: 1.1.0 - CompareText and CompareNatural in the order of the interface's language
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 

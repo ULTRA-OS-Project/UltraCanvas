@@ -3,7 +3,6 @@
 // writers - the spreadsheet's export and UltraDBAdmin's streamed one: what
 // is quoted and how, the line endings, "quote all fields", and a record read
 // back by CSVParse as the fields that went in. Header-only, no UI.
-// Version: 0.1.0
 // Author: UltraCanvas Framework
 #include "UltraCanvasCSVImport.h"
 

@@ -10,10 +10,6 @@
 // Headless: builds the element tree with HTMLElementBuilder and lays it out
 // with the CSSLayout engine; text is measured on, and pages are painted
 // into, an offscreen render context.
-// Version: 1.0.1 - the painted boxes leave out the coloured fringes subpixel
-//                  antialiasing puts on black text
-// Version: 1.0.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 
 #include "HTMLReader/HTMLElementBuilder.h"

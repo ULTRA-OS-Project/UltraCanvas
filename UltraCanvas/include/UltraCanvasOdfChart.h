@@ -6,10 +6,6 @@
 // the .odt reader and writer and the .odp writer - into UCRichDocument's
 // chart model, RichChart, as UltraCanvasDrawingML does for Office's charts.
 //
-// Version: 1.1.0 - a spreadsheet's chart: series ranges into the sheet's cells (OdfChartSeriesSource),
-//                  written and read back (ReadOdfChartSources)
-// Version: 1.0.0 - WriteOdfChartObject and ReadOdfChartObject, moved out of the .odt plugin
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,8 +1,5 @@
 // Apps/ChatCube/ui/ChatCubeForwardWindow.cpp
 // Where forwarded messages go - see the header.
-// Version: 0.1.1 - the search ignores capitals in every script; an accent may be left out
-// Version: 0.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeForwardWindow.h"

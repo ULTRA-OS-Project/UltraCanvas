@@ -6,7 +6,6 @@
 // of Stage 2). Provisioning prepares the machine (disk image, unattended
 // answer file, machine manifest); installing Windows requires user-supplied
 // install media and a Windows license.
-// Version: 0.1.0 (Stage 2a)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

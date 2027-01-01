@@ -10,7 +10,6 @@
 // The one place a name has to be in the text - the schema in front of
 // sqlite_master - goes through QuoteIdentifier, after the schema has been
 // checked against the connection's own list.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDatabaseInternal.h"
 

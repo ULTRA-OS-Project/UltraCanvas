@@ -1,7 +1,5 @@
 // core/UltraCanvasPluginLoader.cpp
 // Low-level DSO helpers shared by the framework's plugin loaders
-// Version: 1.0.0
-// Last Modified: 2026-08-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPluginLoader.h"

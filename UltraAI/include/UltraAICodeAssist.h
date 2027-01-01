@@ -3,8 +3,6 @@
 // refactoring, language translation, bug detection, test generation, FIM
 // completion). Distinct from ITextLLM because the request shape, output
 // shape, and capability metadata differ enough to deserve a dedicated API.
-// Version: 0.1.0
-// Last Modified: 2026-05-08
 // Author: UltraAI Module
 #pragma once
 

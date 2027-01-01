@@ -2,8 +2,6 @@
 // UCAudioStreamDecoder: MP3 decoded as it comes in, the way an internet radio
 // does - in pieces of any size, joined in the middle of a frame, behind an ID3
 // tag, without an end. The sound is a 440 Hz tone. No device is opened.
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "ToneMp3.h"

@@ -4,11 +4,6 @@
 // dark presentation funnel with badges and annotations, a horizontal sales
 // funnel with a terminal callout, and a playground exposing every shape, scale
 // and colour mode live.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): a page title
-//                  and description, the tabs in a card that fills the area,
-//                  every tab a flex page whose notes wrap beside or under the chart
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

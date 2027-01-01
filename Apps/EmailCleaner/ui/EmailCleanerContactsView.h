@@ -9,7 +9,6 @@
 // "Delete selected…" removes them from the address book after a confirmation.
 // The view only shows and selects: reading and deleting are the app's
 // (onDelete), since the address book is UltraMail's file.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

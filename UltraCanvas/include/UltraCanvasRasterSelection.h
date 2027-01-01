@@ -6,8 +6,6 @@
 // (replace, add, subtract, intersect). Every painting and filter operation
 // consults it through Coverage(): a pixel outside the selection is left
 // alone, a feathered edge is affected proportionally.
-// Version: 1.0.0
-// Last Modified: 2026-09-06
 // Author: UltraCanvas Framework
 #pragma once
 

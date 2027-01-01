@@ -3,8 +3,6 @@
 // (AMediaExtractor finds the sound in the file, AMediaCodec decodes it). It
 // reads AAC in .m4a / .m4b and raw AAC (.aac), which every Android decodes,
 // and Matroska audio; no library and no licence comes with it.
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_ENABLE_AUDIO

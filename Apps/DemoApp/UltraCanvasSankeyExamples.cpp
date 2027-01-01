@@ -1,10 +1,5 @@
 // Apps/DemoApp/UltraCanvasSankeyExamples.cpp
 // Interactive Sankey diagram demonstration page
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the tabs in a
-//                  card, each tab's controls in rows that wrap, every text sized
-//                  to fit, buttons as wide as their text
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

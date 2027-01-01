@@ -67,11 +67,6 @@
 // someone not yet among the contacts is added and asked back; an invitation
 // to a room is accepted and the room bookmarked.
 //
-// Version: 0.3.1 - reactions (XEP-0444): reactors_, ApplyReactions
-// Version: 0.3.0 - XmppTimings::pingTimeoutMs: TCP pings a silent server (XEP-0199)
-// Version: 0.2.0 - the TCP binding: STARTTLS, direct TLS, DNS SRV, the endpoint kept; SetTlsOptions
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,6 +1,5 @@
 // Apps/UltraToDo/ui/ClipboardFiles.cpp
 // See ClipboardFiles.h.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ClipboardFiles.h"
 

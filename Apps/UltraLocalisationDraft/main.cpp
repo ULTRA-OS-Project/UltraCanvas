@@ -23,8 +23,6 @@
 // entry stays untranslated and is reported, which the catalogue check
 // would otherwise refuse.
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-02
 // Author: UltraCanvas Framework
 #include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraCanvasPathUtf8.h"

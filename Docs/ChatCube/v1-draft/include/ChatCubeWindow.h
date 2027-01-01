@@ -23,8 +23,6 @@
 //  └──────────────────┴──────────────────────────────────────┘
 //
 // All positioning via layout managers — NO manual coordinates (Rule 15.1).
-// Version: 1.0.0
-// Last Modified: 2026-04-13
 // Author: UltraCanvas Framework
 #pragma once
 

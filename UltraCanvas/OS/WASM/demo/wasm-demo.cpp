@@ -1,8 +1,6 @@
 // OS/WASM/demo/wasm-demo.cpp
 // Minimal UltraCanvas application used to validate the WASM backend in a
 // browser: a window, pango-rendered labels, and a button wired to onClick.
-// Version: 1.0.0
-// Last Modified: 2026-08-12
 // Author: UltraCanvas Framework
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasWindow.h"

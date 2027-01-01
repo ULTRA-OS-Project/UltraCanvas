@@ -2,8 +2,6 @@
 // The picture formats taken from the clipboard, the best first, where a
 // program offers a picture in several. Shared by the X11 and Wayland
 // clipboard backends.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 

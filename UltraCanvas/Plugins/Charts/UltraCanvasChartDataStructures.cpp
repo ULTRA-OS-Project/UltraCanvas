@@ -1,11 +1,5 @@
 // Plugins/Charts/UltraCanvasChartDataStructures.cpp
 // Essential data structures for chart rendering
-// Version: 1.0.3 - a CSV row whose x or y is not a number is skipped, wherever it is
-//                  (it was plotted at the origin)
-// Version: 1.0.2 - a CSV's first line is a header only when its x and y columns
-//                  are not numbers ("5,120,0,May" is data)
-// Version: 1.0.1
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 
 #include <sstream>

@@ -34,11 +34,6 @@
 // time, the holder of the recorder lease (AcquireRecorder).
 //
 // Not thread-safe: use one instance from one thread.
-// Version: 1.4.0 - ClipboardHistoryPolicy::afterCopy: UltraClipboard's window stays, minimizes or closes after Copy
-// Version: 1.3.0 - MarkCopiedBack / ClipboardRecordResult::CopiedBack: put back from the list, it keeps its place
-// Version: 1.2.0 - ClipboardHistoryPolicy::iconSide: the row's icons left or right of its text
-// Version: 1.1.0 - ClipboardHistoryPolicy::previewStyle: how UltraClipboard previews an image
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #pragma once
 

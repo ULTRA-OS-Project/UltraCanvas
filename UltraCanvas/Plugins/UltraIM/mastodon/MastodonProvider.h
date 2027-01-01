@@ -37,12 +37,6 @@
 // (http://127.0.0.1:47819/callback). The access token is kept in UltraVault;
 // credentials.accessToken signs in with one directly.
 //
-// Version: 0.1.3 - a video's preview picture: the server's (preview_url) fetched into the media folder
-//                  (previewUrls_, QueueMedia)
-// Version: 0.1.2 - reactions: favourites (a star) and emoji reactions on a status
-// Version: 0.1.1 - the accounts' pictures fetched and shown (QueueAvatar, AvatarOf)
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 

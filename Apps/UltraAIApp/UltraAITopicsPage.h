@@ -21,8 +21,6 @@
 // and saved at once like the other pages. The refresh runs on a thread of
 // its own; install progress comes from the runtime's worker; both are
 // marshalled onto the UI thread.
-// Version: 0.1.0
-// Last Modified: 2026-11-06
 // Author: UltraAI Module
 #pragma once
 

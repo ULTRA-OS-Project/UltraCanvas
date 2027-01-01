@@ -4,10 +4,6 @@
 // config.ini - ~/.config/UltraCanvas/UltraViewer/config.ini on Linux). The
 // settings dialog (the gear in the viewer's info bar) applies a change at
 // once and saves it right away.
-// Version: 1.1.0 - Auto-replay (playback.autoreplay): the viewer's repeat toggle
-// Version: 1.0.0 - how long the viewer may be left alone before it forgets
-//                  the passwords Unlock was given
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,6 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopWallpaperPictures.cpp
 // The wallpaper from a drawing, a 3D model or a layered image. See the header.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopWallpaperPictures.h"

@@ -1,7 +1,5 @@
 // Apps/UltraClaude/engine/ChatStore.cpp
 // See ChatStore.h.
-// Version: 0.1.0
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatStore.h"

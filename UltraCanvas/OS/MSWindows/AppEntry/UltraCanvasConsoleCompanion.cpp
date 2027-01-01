@@ -1,7 +1,5 @@
 // OS/MSWindows/AppEntry/UltraCanvasConsoleCompanion.cpp
 // The console half of an application that is a GUI program on Windows.
-// Version: 1.0.0
-// Last Modified: 2026-10-15
 // Author: UltraCanvas Framework
 //
 // Built as <App>.com beside <App>.exe by ultracanvas_windows_console_companion()

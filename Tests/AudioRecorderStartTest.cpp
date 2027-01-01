@@ -8,8 +8,6 @@
 //
 // The recorder is compiled into the test with a backend of its own, so no
 // sound device is involved.
-// Version: 0.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAudioRecorder.h"

@@ -2,7 +2,6 @@
 // Device registry and backend dispatch. Platform-neutral: every backend
 // reaches the manager through a registered enumerator, so this file never
 // names a platform API.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "../../include/IODeviceManager/UltraCanvasIODeviceManager.h"

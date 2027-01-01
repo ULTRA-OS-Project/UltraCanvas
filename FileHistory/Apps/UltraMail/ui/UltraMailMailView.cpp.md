@@ -1,0 +1,37 @@
+# Apps/UltraMail/ui/UltraMailMailView.cpp
+
+- **0.30.1** the filter panel's sender and subject: an accent may be left out ("uber" finds "Über")
+- **0.30.0** the Date column in the region's formats and the language's months (UltraMailDateText)
+- **0.29.0** the five messages below the selected one and the two above are made ready (PrefetchAround), so opening one of them shows it at once
+- **0.28.2** the filter panel's date fields show a whole date in a narrow list too: its Clear button goes under them there
+- **0.28.1** the search field is emptied on a switch to another account, and filled again on the way back (it narrowed the next account's list)
+- **0.28.0** the drafts kept on this computer in the account's Drafts folder: their rows name the recipients, a double click opens them for writing, and Edit and Delete are what their menu offers; Add folder under the tree
+- **0.27.0** messages being deleted show it at once: their rows red, "deleting {n}…" in the title, each row gone as the server confirms it (MarkDeleting, MessageDeleted); a second Delete leaves them alone
+- **0.26.0** a filter belongs to its account: leaving a filtered account parks it, the next account's list starts unfiltered, and coming back puts it on again and asks: "The account ... has the filter activated "...".", Keep filter / Reset filter (a moment after the switch); a message OpenMessage cannot show for a filter or the search takes them off
+- **0.25.1** the title's "{n} messages" and "{n} unread" are mail's own texts (TrNC "mail"), not the ones shared with chat-style applications
+- **0.25.0** the search field also finds a word in the text of the downloaded messages (IndexBodyText, read off the UI thread); the Date column in local time (it was UTC); the texts that bypassed Tr go through it
+- **0.24.0** several messages selected at once and acted on together (the row menu, the Delete key); "Delete" in the row menu; the filter panel beside the search field (an address, the subject, a span of days); a refresh of the list keeps it scrolled where it was instead of bringing the selected message back into view; a message deleted or moved from here hands the pane to the next one
+- **0.23.0** the reading pane's "Add to contacts" (a "Re:" from a stranger) goes to onAddContact
+- **0.22.0** the panes, the folder tree and the message list follow a change of the look (Theme::Follow); the cards are the look's
+- **0.21.0** the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
+- **0.20.0** SetSecureKeys / onCertificateLearnt for signed and encrypted mail
+- **0.19.1** RescanSender reads the message files through UltraMailStorage
+- **0.19.0** ShowInbox: an account's inbox under a filter (the account bar's counters); onFilterChanged; the "today" fact for New today
+- **0.18.1** a row's tooltip only where its cell cut the text off: the sender's name and address, the whole subject or the date, on one line (it was "sender <address> - unread" and the date on a second line, over every cell)
+- **0.18.0** the Date column is as wide as its widest date plus 6 px, and never narrower than its header's caption and sort triangle; re-measured from UltraCanvasListView::OnModelChanged
+- **0.17.0** Always trust / Block this sender / Block everything from the domain in both menus; RescanSender (off the UI thread)
+- **0.16.0** the reading pane's sender menu: copy the address, the sender's mail, the address book, spam (SenderMenuItems)
+- **0.15.0** RecheckShownMessage: the message on screen scanned again when the scam warnings change
+- **0.14.2** ShowPendingPreviewNow: the selected message in the window's first frame at start
+- **0.14.1** the folder tree, the list's rebuild and the reading pane in the timing trace, step by step (UltraMailTrace.h)
+- **0.14.0** OpenMessage
+- **0.13.0** a row whose badge has no icon asks for it when painted (lazy sender icons); IconCached shows it when it arrives
+- **0.12.0** folders by the server's own separator ("INBOX.Drafts" is Drafts under Inbox); a folder gone from the server falls back to the inbox
+- **0.11.0** a click on a column header sorts the list by it (again: the other way round); rows go into the model in one go; the reading pane renders once per selection, after the list is painted, and not again when a sync adds mail above it
+- **0.10.0** forwards onComposeTo
+- **0.9.0** SetLinkTooltips
+- **0.8.0** forwards the reading pane's links and hovered link
+- **0.7.0** SetFolderTreeWidth: the folder tree fitted to its rows (+10 px) or a fixed width
+- **0.6.0** SetBodyOptions; trusted picture hosts reach the preview
+- **0.5.0** a sender-badge column left of Subject, painted by the list delegate; the folder's stored scan verdicts are read once per list, and a row re-badges when the pane scans its body.
+- **0.4.0** folder sidebar (per-account roots), UltraCanvasListView message list with a read/unread colour delegate, and a reading-pane toggle (side-by-side, or Gmail open-in-place).

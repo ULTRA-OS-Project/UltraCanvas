@@ -18,12 +18,6 @@
 // does on iOS - and the library is the system's own picker, which runs
 // outside the app: it needs no permission, and the app gets the chosen
 // photos and no others, converted from HEIC to JPEG by the picker.
-// Version: 1.4.0 - opening a picture asks where from: the photo library (PHPickerViewController) or Files
-// Version: 1.3.0 - SelectFolder notes the picked folder for FolderAccess::Remember
-// Version: 1.2.0 - SaveContent (export) and SelectFolder through the document picker
-// Version: 1.1.0 - OpenFile and OpenMultipleFiles through the document picker
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasNativeDialogs.h"

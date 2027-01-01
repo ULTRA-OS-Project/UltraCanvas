@@ -1,7 +1,5 @@
 // Plugins/Charts/Engine/Charts/UltraCanvasEngineMekkoChart.cpp
 // Mekko (Marimekko / mosaic) chart on the chart engine.
-// Version: 1.0.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasEngineMekkoChart.h"

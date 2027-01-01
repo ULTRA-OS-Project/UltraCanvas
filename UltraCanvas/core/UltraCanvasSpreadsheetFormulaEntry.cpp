@@ -4,10 +4,6 @@
 // missing (greyed behind the text, the brackets added when the entry ends),
 // the box naming and explaining the argument at the caret, the cells the
 // formula reads outlined in the sheet, and the range a new SUM is given.
-// Version: 1.2.0 - the hint and the outlines in the grid's colours, which follow the theme
-// Version: 1.1.0 - the arguments of OFFSET, INDIRECT, ROW and COLUMN explained
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheet.h"

@@ -4,9 +4,6 @@
 // its year and the name of the day as each region writes them, and which
 // parts the clock puts on an upright bar, a lying one and in the panel, and
 // that enlarged, as the settings show it, it cuts no name of a day.
-// Version: 1.1.0 - the names of the days, enlarged
-// Version: 1.0.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraDesktopSettings.h"

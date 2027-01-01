@@ -3,14 +3,6 @@
 // lists come in, and the fallback backend for platforms with none. The
 // platform halves are OS/Linux/UltraCanvasLinuxWireless.cpp and
 // OS/MSWindows/UltraCanvasWindowsWireless.cpp.
-// Version: 1.3.1 - names are in the order of the interface's language, accents with their letter
-// Version: 1.3.0 - the reasons a call fails with are translated (Tr): they
-//   are shown to the person as they are, in a panel's status line and in a
-//   warning dialog
-// Version: 1.2.0 - SetPairingHandler tells the backend (PairingHandlerChanged)
-// Version: 1.1.0 - the pairing handler (SetPairingHandler, AskPairing)
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWirelessBackend.h"

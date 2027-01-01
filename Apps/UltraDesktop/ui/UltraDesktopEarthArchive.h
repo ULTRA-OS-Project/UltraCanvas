@@ -15,9 +15,6 @@
 //
 // Reading and writing are plain file access, for a worker thread; an
 // EarthArchive is a folder's name and is copied into one.
-// Version: 0.3.0 - MoveOldGlobes: Asia's kept globes apart from its map's pictures
-// Version: 0.2.0 - a picture as a file for another program to open (FileOf, EarthPictureToOpen)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

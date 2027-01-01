@@ -6,10 +6,6 @@
 // Network.framework, but it remains functional through macOS 14/15 and
 // matches our "zero extra dependencies" rule. A Network.framework backend
 // can replace this file later without API changes.
-// Version: 0.4.0 - Read answers -2 for a read that timed out (not 0, which is the peer
-//                  closing); the sockets carry SO_NOSIGPIPE (UltraNetSocket.cpp)
-// Last Modified: 2026-11-17
-// Version: 0.3.1 (Stage 3 hardening)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "../../core/UltraNet/UltraNetTlsImpl.h"

@@ -23,9 +23,6 @@
 //              (onDisplayLost) before the process ends
 //
 // Needs a display; skips without one.
-// Version: 1.1.0 - the display server closes the connection (onDisplayLost)
-// Version: 1.0.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "DisplayRequired.h"

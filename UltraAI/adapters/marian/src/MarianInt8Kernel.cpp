@@ -1,6 +1,4 @@
 // UltraAI/adapters/marian/src/MarianInt8Kernel.cpp
-// Version: 0.1.0
-// Last Modified: 2026-12-25
 // Author: UltraAI Module
 
 #include "MarianInt8Kernel.h"

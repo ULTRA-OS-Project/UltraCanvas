@@ -8,13 +8,6 @@
 // bound to the selected shape's fill. The page is the reference for what
 // the framework provides (Docs/UltraCanvas/UltraCanvasVectorCanvas.md) and
 // what an application adds on top.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): toolbar,
-//                  canvas, side panel and status in one card that fills the
-//                  area, the canvas takes the space the panel leaves
-// Version: 1.0.1 - Undo and Redo use the shared line icons ArtCreator's
-//                  toolbar uses, not Texter's thin outlines
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

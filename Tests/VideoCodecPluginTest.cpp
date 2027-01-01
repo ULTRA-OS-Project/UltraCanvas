@@ -14,13 +14,6 @@
 // "load" them and fail later, after the caller had shown a player.
 // Also: a player destroyed while a frame callback runs, which may still ask it
 // for its position.
-// Version: 1.4.0 - damaged videos end at once, for a thumbnail and in the player
-//                  (TestDamagedVideosEndAtOnce, GStreamer only)
-// Version: 1.3.0 - a player destroyed in the middle of a frame callback
-//                  (TestPlayerDestroyedDuringAFrame)
-// Version: 1.2.0 - LoadFromFile refuses an empty, missing or folder source (TestPlayerRefusesNoFile)
-// Version: 1.1.0 - the backend's start / stop race (TestBackendStopsRightAfterStart)
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/libspecific/Video/VideoCodecPlugin.h"

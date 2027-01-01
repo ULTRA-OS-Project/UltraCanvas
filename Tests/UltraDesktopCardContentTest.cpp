@@ -6,8 +6,6 @@
 // board writes for itself - a pasted picture, a long text -, with only those
 // ever removed again. Headless: a clipboard of its own stands in for the
 // platform's.
-// Version: 1.0.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraDesktopCardContent.h"

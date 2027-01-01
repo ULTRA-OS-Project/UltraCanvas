@@ -1,7 +1,5 @@
 // Tests/EmailCleaner/test_classifier.cpp
 // Text normalisation, keyword matching and the structural spam signals.
-// Version: 0.1.1 - loan and credit offers
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

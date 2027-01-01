@@ -37,9 +37,6 @@
 //     navigator->SetFilterText("budget");           // what the search box does
 //     sidePanel->AddChild(navigator);
 //
-// Version: 1.0.0 - headings (followed by the caret, moved by dragging or the buttons, promoted and demoted),
-//                  tables, pictures, charts, comments, bookmarks, notes, tracked changes; search with finds
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #pragma once
 

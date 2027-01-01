@@ -4,8 +4,6 @@
 // last at one end of the bar - and which screen's taskbar a window is on when
 // each shows its own screen's (DesktopSettings::appsShown). No UI in here,
 // which is what lets the test run it.
-// Version: 0.2.0 - TaskbarOfWindow, MergeShownOrder: each screen's own applications
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

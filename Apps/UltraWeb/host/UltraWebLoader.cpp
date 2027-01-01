@@ -1,8 +1,5 @@
 // Apps/UltraWeb/host/UltraWebLoader.cpp
 // Address bar → module bytes (UltraWebLoader.h).
-// Version: 0.3.0 - errors in the user's language (Tr)
-// Version: 0.2.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebLoader.h"

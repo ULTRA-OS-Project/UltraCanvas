@@ -3,8 +3,6 @@
 // synthesis returns the audio hex-encoded in the response body; streaming
 // synthesis delivers the same hex in SSE chunks, which is what makes
 // low-latency playback possible.
-// Version: 0.1.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 
 #include "UltraAIMiniMax.h"
@@ -346,7 +344,7 @@ private:
         outNet.headers   = {{"content-type", "application/json"},
                             {"authorization", "Bearer " + key}};
         if (stream) outNet.headers.push_back({"accept", "text/event-stream"});
-        outNet.body      = body.dump();
+        outNet.body      = Dump(body);
         return true;
     }
 

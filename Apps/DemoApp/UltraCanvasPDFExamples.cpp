@@ -2,11 +2,6 @@
 // PDF viewer demo for the UltraCanvas demo app: loads a bundled sample document
 // into an UltraCanvasPDFView with a navigation / zoom / search toolbar.
 // Programmer's guide: Docs/UltraCanvas/UltraCanvasPDFExamples.md
-// Version: 1.7.0 - the shared page look (UltraCanvasDemoPageKit): the viewer in a
-//                  card that fills the page area, a wrapping toolbar, buttons and
-//                  labels sized to their text
-// Version: 1.6.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

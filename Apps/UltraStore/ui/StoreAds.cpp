@@ -13,7 +13,6 @@
 //
 // The rest of a page is as it would be without them: they are asked for
 // after the page is there, and take no result's place.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "StoreWindow.h"
 

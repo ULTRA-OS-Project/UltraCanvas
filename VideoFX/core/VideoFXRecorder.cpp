@@ -3,8 +3,6 @@
 // time, encoded into a file as they arrive. The encoder is chosen and set up
 // as an export's is (the same quality, preset and hardware rules); the frame
 // clock is the caller's, mapped onto the file's rate.
-// Version: 0.17.0
-// Last Modified: 2026-11-01
 // Author: UltraCanvas Framework
 
 #include "VideoFX/VideoFX.h"

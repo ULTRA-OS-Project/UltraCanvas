@@ -1,8 +1,6 @@
 // Apps/UltraPress/ui/UltraPressHtmlSiteWindow.cpp
 // See UltraPressHtmlSiteWindow.h: an existing website walked by its links
 // and its text edited where it is shown.
-// Version: 1.0.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressHtmlSiteWindow.h"
 

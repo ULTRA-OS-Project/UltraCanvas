@@ -12,8 +12,6 @@
 // which does not link the UltraCanvas library) names such an attachment with
 // it, and UltraMail and the media viewer refuse to open one.
 // UltraCanvasFileAssociations.h includes it.
-// Version: 1.0.0 - moved out of UltraCanvasFileAssociations.cpp, header-only
-// Last Modified: 2026-10-30
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -4,9 +4,6 @@
 // image masks and an optional center image with words flowing around it.
 // Option set modelled on the union of wordcloud2.js, d3-cloud, the Python
 // `wordcloud` package, ECharts wordCloud, Highcharts wordcloud and Kumo.
-// Version: 1.0.1 - InvalidateLayout() overrides the layout engine's and calls it; the cache alone is DropLayoutCache()
-// Version: 1.0.0
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
 #pragma once
 

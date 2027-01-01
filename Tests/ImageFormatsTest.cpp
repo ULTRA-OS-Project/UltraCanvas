@@ -21,12 +21,6 @@
 // opened paid for ImageMagick's start-up (seconds on Windows).
 //
 // Headless; needs libvips (reports SKIP without it).
-// Version: 1.2.0 - an RLE4 BMP through ucbmpload; ImageMagick warmed up in the background
-// Version: 1.1.0 - BMP through ucbmpload, not magickload
-// Version: 1.0.2 - no CI exception any more: JPEG XL decodes on every runner
-// Version: 1.0.1 - UC_IMAGE_FORMATS_OPTIONAL named for the 22.04 runner (no libjxl)
-// Version: 1.0.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasImage.h"

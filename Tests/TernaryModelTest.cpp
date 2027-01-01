@@ -3,15 +3,6 @@
 // points that have none, the reading direction's label edges, the ticks,
 // validation and the shipped samples. UI-free.
 //
-// Version: 1.3.0 - the USDA classes against the Soil Survey Manual's own wording, at
-//   every whole percent (boundaries included), and edgeLean
-// Version: 1.2.0 - Phase 3: the zoom - spans, the mapping both ways, ticks over
-//   the visible range, validation of minimums, minimums in the JSON
-// Version: 1.1.0 - Phase 2: the USDA outlines against the class rules on a
-//   grid, ties on shared edges, the De Finetti curve, bubble sizes, the JSON
-//   round trip of every sample and its refusals, the CSV both ways
-// Version: 1.0.0
-// Last Modified: 2026-11-06
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasTernaryModel.h"

@@ -1,7 +1,5 @@
 // Plugins/Documents/eBook/TXTEngine.cpp
 // Plain-text engine implementation + builtin engine registration.
-// Version: 1.0.0
-// Last Modified: 2026-07-02
 // Author: UltraCanvas Framework
 
 #include "TXTEngine.h"

@@ -1,9 +1,6 @@
 // core/UltraCanvasAudioRecorder.cpp
 // Skeleton implementation. Backend wiring (input stream + data callback) is a
 // TODO; this file holds the public-API contract and state machine.
-// Version: 0.1.1 - Start sets up what the device's thread writes before the device starts, not after
-// Version: 0.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAudioRecorder.h"

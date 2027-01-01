@@ -1,8 +1,4 @@
 // Apps/UltraDBAdmin/engine/DbAdminSqlScript.cpp
-// Version: 0.5.0 - the texts in the person's language (Tr / TrF / TrN)
-// Version: 0.4.0 - MySQL / MariaDB through UltraDb_MysqlScriptStatements
-// Version: 0.3.0 - StatementSpans, StatementAt, ExplainSql
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminSqlScript.h"
 

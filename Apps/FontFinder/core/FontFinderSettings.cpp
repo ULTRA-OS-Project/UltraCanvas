@@ -1,6 +1,5 @@
 // Apps/FontFinder/core/FontFinderSettings.cpp
 // See FontFinderSettings.h.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "FontFinderSettings.h"
 

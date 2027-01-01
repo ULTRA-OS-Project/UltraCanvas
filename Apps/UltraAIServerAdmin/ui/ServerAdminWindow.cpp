@@ -1,8 +1,5 @@
 // Apps/UltraAIServerAdmin/ui/ServerAdminWindow.cpp
 // UltraAI ServerAdmin's window (ServerAdminWindow.h).
-// Version: 0.3.0 - a dark look: the shell and the status line take the theme's colours and follow a change of look
-// Version: 0.2.0 - Connection > Display > Theme: System, Light or Dark for this program alone
-// Version: 0.1.0
 // Author: UltraAI Module
 
 #include "ServerAdminWindow.h"

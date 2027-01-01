@@ -34,15 +34,6 @@
 //
 // Builds the mail view on an in-memory store in a real window, so it runs
 // under Xvfb (xvfb-run -a) and skips itself without a DISPLAY.
-// Version: 1.6.0 - the messages around the one being read are made ready (PrefetchAround)
-// Version: 1.5.0 - the list's title in a narrow list
-// Version: 1.4.0 - the filter panel's date fields in a narrow list
-// Version: 1.3.0 - a deletion shows while it runs (MarkDeleting, MessageDeleted)
-// Version: 1.3.0 - so does what the search field holds
-// Version: 1.2.0 - a filter belongs to its account (Keep filter / Reset filter)
-// Version: 1.1.0 - the search field looks in the messages' text
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasApplication.h"

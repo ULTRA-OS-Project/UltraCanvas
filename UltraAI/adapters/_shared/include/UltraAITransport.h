@@ -10,8 +10,6 @@
 // streaming), a raw byte stream (chunked bodies that are not SSE, such as
 // streamed audio or newline-delimited JSON), and a WebSocket stream
 // (bidirectional progress channels such as ComfyUI's /ws).
-// Version: 0.3.0
-// Last Modified: 2026-09-24
 // Author: UltraAI Module
 #pragma once
 

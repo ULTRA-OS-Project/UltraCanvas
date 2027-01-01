@@ -1,7 +1,5 @@
 // Plugins/Charts/Engine/UltraCanvasChartAnalysis.cpp
 // Trend lines, moving averages and derived candle series for the chart engine.
-// Version: 1.0.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/UltraCanvasChartAnalysis.h"

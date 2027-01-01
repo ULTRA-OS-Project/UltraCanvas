@@ -2,8 +2,6 @@
 // Helpers shared by the OpenAI text and embeddings adapters: base-URL
 // normalization, the keyless-when-self-hosted credential rule, request
 // option pass-through, and error-body refinement.
-// Version: 0.1.0
-// Last Modified: 2026-08-21
 // Author: UltraAI Module
 #pragma once
 
@@ -23,13 +21,28 @@ using nlohmann::json;
 
 constexpr const char* kDefaultBaseUrl = "https://api.openai.com";
 
+// The request's text. A stray byte that is not UTF-8 (a prompt read from an
+// old file) goes out as U+FFFD; the library would throw on it.
+inline std::string Dump(const json& body) {
+    return body.dump(-1, ' ', false, json::error_handler_t::replace);
+}
+
 inline json ParseJsonLenient(const std::string& text) {
     return json::parse(text, nullptr, /*allow_exceptions=*/false);
 }
 
+// The endpoints are appended with their "/v1", so one the caller copied along
+// ("https://host/v1", the form most services print) is taken off again.
 inline std::string NormalizeBaseUrl(const std::string& configured) {
     std::string base = configured.empty() ? kDefaultBaseUrl : configured;
-    while (!base.empty() && base.back() == '/') base.pop_back();
+    auto trimSlashes = [&base] {
+        while (!base.empty() && base.back() == '/') base.pop_back();
+    };
+    trimSlashes();
+    if (base.size() > 3 && base.compare(base.size() - 3, 3, "/v1") == 0) {
+        base.resize(base.size() - 3);
+        trimSlashes();
+    }
     return base;
 }
 

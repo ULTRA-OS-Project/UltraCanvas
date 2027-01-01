@@ -3,10 +3,6 @@ offers, videos, albums and podcasts, e-books and audiobooks), each with its
 listing, its cover and pictures, its file and sample, its tracks, published
 and taken down; the deliveries of goods; the quote requests; the replies to
 reviews.
-
-Version: 0.3.0 - a new product is sent to the store
-Version: 0.2.0 - a new product is sent to the operator first; a changed card sends its ad again
-Version: 0.1.0
 """
 
 from __future__ import annotations

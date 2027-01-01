@@ -17,8 +17,6 @@ Anyone holding a key's id - it is in the application's own file:
 
 Errors are {"error", "error_description"} with a 4xx status, as everywhere
 in the portal's JSON service.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

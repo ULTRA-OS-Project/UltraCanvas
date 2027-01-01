@@ -12,7 +12,6 @@
 // Where the openssl CLI is unavailable (or on Windows, where the probe does
 // not spawn subprocesses), the entries report IMPLEMENTED rather than
 // pretending the surface is unverifiable in principle.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ApiStatus.h"

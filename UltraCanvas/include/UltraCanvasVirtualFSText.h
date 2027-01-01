@@ -7,8 +7,6 @@
 //
 //   ReportError(TrF("Deleting inside {0} failed: {1}", archive, VirtualFSResultText(result)));
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -2,7 +2,6 @@
 // Date arithmetic and the four text forms this application needs. Every digit
 // is assembled by hand: no stream, no printf, no locale - the same rule the
 // money type follows, and for the same reason.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUDate.h"
 

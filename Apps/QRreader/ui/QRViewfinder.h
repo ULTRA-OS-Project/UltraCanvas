@@ -4,8 +4,6 @@
 // the start page it is around the QR code, on the others around the picture
 // or over what the camera sees. A container: what is inside is laid out as
 // in any other.
-// Version: 0.2.0 - onTap
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

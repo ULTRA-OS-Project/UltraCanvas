@@ -1,6 +1,4 @@
 // Apps/UltraCanvasStart/engine/StartBuild.cpp
-// Version: 0.1.1 - cmake's output reaches onOutput as it comes
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "StartBuild.h"
 

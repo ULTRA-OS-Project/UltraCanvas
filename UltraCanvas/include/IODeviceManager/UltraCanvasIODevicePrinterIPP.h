@@ -4,7 +4,6 @@
 // The backend itself is internal; this is only what
 // UltraCanvasIODeviceBackends.cpp needs to attach it, and the one query the
 // Windows spooler backend borrows.
-// Version: 0.3.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -1,7 +1,5 @@
 // include/UltraCanvasVideoDevices.h
 // Camera device enumeration and camera permission helpers
-// Version: 0.1.0
-// Last Modified: 2026-06-15
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASVIDEODEVICES_H

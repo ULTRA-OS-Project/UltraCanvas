@@ -1,8 +1,6 @@
 // VideoFX/OS/MSWindows/VideoFXExecutableDir.cpp
 // Directory of the running executable (Windows), as UTF-8: read through the
 // wide API, since the ANSI one cannot hold a Thai or emoji folder name.
-// Version: 0.2.0
-// Last Modified: 2026-09-29
 // Author: UltraCanvas Framework
 
 #include "VideoFXPlatform.h"

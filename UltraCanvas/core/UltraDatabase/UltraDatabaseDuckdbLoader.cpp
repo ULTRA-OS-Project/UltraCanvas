@@ -3,7 +3,6 @@
 // opens, and closes what is still open before the library goes at exit. The
 // library is large and few programs want it, so no build links it: see
 // UltraDatabaseDuckdb.h for where it is looked for.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDatabaseDuckdbApi.h"
 #include "UltraDatabaseInternal.h"

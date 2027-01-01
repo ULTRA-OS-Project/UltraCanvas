@@ -1,10 +1,4 @@
 // Apps/UltraSocial/ui/UltraSocialStartPage.cpp
-// Version: 0.3.0 - a dark look: the texts take their colours from the look
-//                  in force (UltraSocialTheme.h)
-// Version: 0.2.0 - a gear in the top-right corner opens Settings (the
-//                  sign-in settings that come set as standard)
-// Version: 0.1.0 - UltraMail's start page for UltraSocial
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialStartPage.h"
 

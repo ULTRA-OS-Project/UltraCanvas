@@ -9,7 +9,6 @@
 //
 // Blocking: call from a worker thread in a window. JSON in and out is
 // UltraCanvasJSON.
-// Version: 0.1.0
 // Author: UltraAI Module
 #pragma once
 

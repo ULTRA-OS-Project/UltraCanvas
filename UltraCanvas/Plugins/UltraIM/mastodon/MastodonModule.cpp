@@ -1,7 +1,5 @@
 // Plugins/UltraIM/mastodon/MastodonModule.cpp
 // The module's entry point: ultraim_mastodon.so registers the Mastodon provider.
-// Version: 0.1.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 #include "MastodonProvider.h"
 

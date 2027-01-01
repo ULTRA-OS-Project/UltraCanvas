@@ -2,8 +2,6 @@
 // ListView item delegate that renders chat message bubbles
 // Handles all ChatMessageType variants: text, image, file, sticker,
 // audio, video, date separator, system event, forwarded, reply
-// Version: 1.0.0
-// Last Modified: 2026-04-13
 // Author: UltraCanvas Framework
 #pragma once
 

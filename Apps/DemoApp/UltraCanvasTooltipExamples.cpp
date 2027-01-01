@@ -3,11 +3,6 @@
 // Pango markup, and structured TooltipContent (title, two- and three-column
 // table rows with color swatches and per-column alignment including decimal
 // alignment, bullet lists, separators) plus style presets.
-// Version: 1.3.0 - the shared page look (UltraCanvasDemoPageKit): each hover
-//                  target a small card with its caption, cards that wrap,
-//                  buttons as wide as their text
-// Version: 1.2.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

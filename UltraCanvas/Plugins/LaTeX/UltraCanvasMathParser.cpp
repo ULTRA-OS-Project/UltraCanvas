@@ -1,8 +1,6 @@
 // Plugins/LaTeX/UltraCanvasMathParser.cpp
 // LaTeX math parser of the native math engine. See UltraCanvasMathParser.h.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-09
 // Author: UltraCanvas Framework
 
 #include "Plugins/LaTeX/UltraCanvasMathParser.h"

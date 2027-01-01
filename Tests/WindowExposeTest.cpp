@@ -20,8 +20,6 @@
 //
 // X11 only; runs headless under Xvfb. Skips - rather than fails - without a
 // display, and fails there with ULTRACANVAS_TEST_DISPLAY_REQUIRED=1.
-// Version: 1.0.0
-// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

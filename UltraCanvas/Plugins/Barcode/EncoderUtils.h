@@ -2,8 +2,6 @@
 // Shared helpers used by individual symbology encoders. Not part of the
 // public API — only included by encoder TUs in this directory.
 //
-// Version: 1.0.0
-// Last Modified: 2026-05-19
 // Author: UltraCanvas Framework
 
 #pragma once

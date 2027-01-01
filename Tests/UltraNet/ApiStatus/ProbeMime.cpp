@@ -2,7 +2,6 @@
 // Probes for UltraNet/UltraNetMime.h — transfer-encoding codecs, RFC 2047
 // header words, message parsing and building. All pure functions: the whole
 // area is verifiable offline.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ApiStatus.h"

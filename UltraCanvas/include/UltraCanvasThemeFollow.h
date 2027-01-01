@@ -28,8 +28,6 @@
 // removed.
 //
 // doc-check: std::shared_ptr<UltraCanvas::UltraCanvasContainer> card; std::shared_ptr<UltraCanvas::UltraCanvasLabel> caption;
-// Version: 1.0.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 

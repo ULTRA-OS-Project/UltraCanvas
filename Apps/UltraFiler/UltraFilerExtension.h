@@ -1,10 +1,6 @@
 // Apps/UltraFiler/UltraFilerExtension.h
 // Where another edition of UltraFiler joins in with features of its own
 // (UltraCanvasAppExtension.h). UltraFiler itself registers none.
-// Version: 1.2.0 - OnFilerCreated, OnViewChosen: a display type of the extension's own
-// Version: 1.1.0 - OnWindowBuilt, ExtendExtrasMenu
-// Version: 1.0.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 #pragma once
 

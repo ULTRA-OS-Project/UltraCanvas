@@ -17,8 +17,6 @@
 //   where it is instead of jumping to the top.
 //
 // Runs headless: no application, so the scrollbar jumps instead of gliding.
-// Version: 1.0.0
-// Last Modified: 2026-10-16
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTreeView.h"

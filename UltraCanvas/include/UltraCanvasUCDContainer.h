@@ -44,10 +44,6 @@
 //
 // UI-free, no libvips: compression is the vendored miniz, so it builds
 // wherever the framework does (wasm included).
-// Version: 1.2.0 - Writer::SetQuick: the sections packed fast rather than small
-// Version: 1.1.0 - password protection: Writer::SetPassword, Reader::NeedsPassword / Unlock
-// Version: 1.0.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 #pragma once
 

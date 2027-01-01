@@ -19,9 +19,6 @@
 // opening the device the first time, and starting and stopping it, waits for
 // the system's sound server, and the window must not wait with it.
 //
-// Version: 0.2.0 - SetOutputDevice and Preview take the device's name too: it is found by that once its id changed
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

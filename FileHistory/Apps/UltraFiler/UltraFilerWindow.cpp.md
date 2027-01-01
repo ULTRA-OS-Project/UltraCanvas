@@ -1,0 +1,77 @@
+# Apps/UltraFiler/UltraFilerWindow.cpp
+
+- **1.75.0** (2026-12-31) the preview pane shows a file iCloud has not put on the device once the viewer has downloaded it, rather than the folder's first picture in its place; a film, a book or a larger file is left to be opened (iOS)
+- **1.74.1** the folder tree's scrollbar is the theme's, as the file view's beside it
+- **1.74.0** extensions are told of the built window and take part in Extras (UltraFilerExtension.h)
+- **1.73.0** a file's context menu takes the registered extensions' entries (UltraFilerExtension.h), of which UltraFiler has none
+- **1.72.0** the search field's text stays in sight: its "Scan sub folder" button becomes an icon as soon as its words and what was typed do not both fit (FitScanButton); in a language with longer words it covered the whole field
+- **1.71.3** the tab strips' designs are the framework's (UltraCanvasTabDesign)
+- **1.71.2** the home folder's name, the status bar with what a drive is doing, the History and Favorites tabs, the drive cards, the search's "no match" and the titles of the message boxes are in the user's language
+- **1.71.1** Extras > Open location (its entries, the System heading, the hover of a folder that is not there) and the New folder, Drive and Preview buttons go through Tr; New folder is as wide as its text
+- **1.71.0** Extras > Open location opens every location in a new tab; the active tab stays on its folder (OpenLocation)
+- **1.70.0** what the History holds of a USB stick or network drive that is not connected is left out and back with the drive; opening the view forgot it for good
+- **1.69.0** a favorite on a USB stick or network drive that is not connected stays, greyed out; it was forgotten. Pins are read behind the window (ReadPins)
+- **1.68.0** Favorites: a selected file (or folder) shows in the preview pane, as in the History (WirePagePreview, MakePageSplit); Refresh and unpinning keep the scroll position and the selection
+- **1.67.0** a file handed over (command line, a later start) is selected in its folder
+- **1.66.0** right-click on a path bar (the window's, the split view's, a remote drive's): Open folder, Open in new tab, Copy path (PathBarFolderMenu)
+- **1.65.0** History: a selected file (or folder) shows in the preview pane, as in the folder display; the three lists are read on a worker thread - at start-up, whenever the window comes to the front, and when the view opens - and shown from memory, where opening the view looked up every entry on the UI thread and only then began to read the system's list (ReadHistory); a narrow window no longer cuts the command bar's captions: the search field gives way to 200 px, the dropdowns' texts end in "…", then the captions turn into icons (an eye, two arrows, a play sign in a frame), then the Video setting goes (FitCommandBar)
+- **1.64.0** a drawing program's own document (a .xar, a .cdr, a CAD drawing, a layered image) starts the program registered for it instead of UltraViewer, when "Start the registered program" is chosen (OpenInUltraViewer, UltraFilerOpenRules.h)
+- **1.63.0** the History lists what was used in other programs: the system's own recent files, read on a worker thread and merged with the recorded lists (RefreshSystemRecents, UltraFilerSystemRecents.h)
+- **1.62.0** a drive card on the Computer page has a context menu: Open, Open in new tab, Copy path, Pin, Safely remove (USB sticks, cards, external disks), Eject (RAM discs), Configure / Remove (remote drives), Open prompt, Attributes, Refresh drives; the tree's row of a removable drive offers Safely remove too. Safely remove closes the tabs, split view and preview on the drive and Explorer's windows on it first; refused, it names the programs holding the drive and offers Close programs, End programs and Force remove; finding none on Windows without administrator rights, Look as administrator (an elevated copy lists them); a program only an administrator may close, Close / End as administrator; a service is named with "Can't be closed"
+- **1.61.0** the previewed file zooms from the keyboard wherever the focus is: Ctrl++ / Ctrl+- step, Ctrl+0 fits (the "ufl-preview-zoom" filter, PreviewZoomKeyOf); a preview that was clicked into keeps + / - / 0 / 1 from the type-ahead
+- **1.60.0** iOS: "+ Drive > Folder from the Files app..." picks a folder outside the container; the "Files app" section keeps it across launches
+- **1.59.1** iOS: an .app is never a bundle to launch or hide (macOS only)
+- **1.59.0** FTP and the other drives: a pasted or dropped folder uploads as a tree; a failed upload or download asks Retry / Skip / Skip all / Stop; a file uploaded shows the thumbnail of the file it came from (or of a preview copy) without anything being fetched; New Folder on a drive goes into rename; each upload shows in the display as it lands, which scrolls to follow it (not while a name is being typed in it: that refresh waits for the rename)
+- **1.58.0** Print asks for a password-protected PDF's password and prints its unlocked pages (PrintProtectedFiles, PrintFileAskingForPassword), instead of sending the user to UltraViewer
+- **1.57.0** Print prints pictures, drawings, PDFs, word-processing documents and decks too, as the Media Viewer prints them (PrintFileWithDialog, UltraCanvasMediaPrint.h); plain text as before
+- **1.56.5** the toolbar's New menu carries the filer's New > icons (NewFolderIconPath, NewDocumentIconPath)
+- **1.56.4** the folder tree's context menu and the Add drive menu carry icons (MenuIconPath): the file display's copy / delete / paste / pin / refresh pictures, and new ones for the drives - server, cloud, RAM, eject
+- **1.56.3** the Extras entries this window adds carry menu icons (MenuIconPath, media/icons/menu/), as the filer's own entries above them do
+- **1.56.2** a folder pinned to the tree carries the icon and name of its own row: a drive, a cloud folder, a RAM disc or Home no longer shows as a plain folder under Pinned, and Home / File System keep those names there
+- **1.56.1** the tree's sections come and go through SetNodeVisible (the scrollbar follows); pinning a file closes the menu, pinning a folder keeps it open for the other flag
+- **1.56.0** EntryCountOf (a host asks what a folder it handed over lists)
+- **1.55.1** a conflict's sizes as the person's formats write them (FormatFileSize)
+- **1.55.0** the Computer page is a step of Back / Forward; a drive's ring opens it from anywhere on it (DriveRingChart); the RAM disc and network symbols half the size
+- **1.54.0** the status line confirms Copy / Cut: what went to the clipboard (ClipboardNote)
+- **1.53.0** Edit in ArtCreator: a drawing's context menu starts ArtCreator with it
+- **1.52.0** Edit in UltraPaint: a picture's context menu starts UltraPaint with it (BuildOpenMenuItems, on every folder display's openMenuProvider)
+- **1.51.0** IsOpen (MobilePC hands a later start's folders to an open window)
+- **1.50.0** Settings > Display > Favorite folders applied to every file display (ApplyFavoriteHighlight): a fill, border or shade, its colour, the heart
+- **1.49.1** the preview pane is left as it is while a selection rectangle is drawn in the folder display, and follows the selection once it is let go
+- **1.49.0** the path bar in the colours of Settings > Display > Path bar: #E4E6E9 for the folders on the way and #0078D7 for the folder shown, by default, as before
+- **1.48.1** the Computer page's drive cards follow a dark / light switch (ApplyLook rebuilds them)
+- **1.48.0** dark theme: the line-art icons (cloud, network, server, FTP, computer, phone) in the tree and the file displays drawn in the theme's ink; any light drive colour in the tree comes down to the ground's depth, not only the exact default; the Computer page shows a symbol (RAM chip, server, cloud, phone) for a drive with no size, and why a phone has none
+- **1.47.0** Run in background: the operation on the status bar (words, bar, Show), its bar's track in the theme's colour
+- **1.46.1** the Computer page's card of a RAM disc without a size of its own (Windows without ImDisk) no longer shows the system drive's pie: "No size of its own"
+- **1.46.0** Settings > Display > Display mode: the settings are read before the window is built and the mode is the theme policy, so the window is built in its look
+- **1.45.5** the "New ▾" button's Folder entry is translated, like the context menu's New > Folder
+- **1.45.4** the path bars under Dark: dark grey segments, the current folder's segment in the arrow's strong blue with white, the seams in the ground; set again by ApplyLook on every theme change instead of following the theme themselves
+- **1.45.3** split view under a dark theme: the right-hand pane takes the current theme when it joins the window (it was built at start-up, under the light look, and out of the window missed every change since); the preview's viewers likewise when the pane is put up again; the folder preview follows the theme (its style set by hand had stopped it)
+- **1.45.2** the status line's quieter half ("3 drives, 424.5 GB free ...") takes the look's statusQuiet (a fixed #6b6b73 before, near unreadable on the dark well), and is written again on a theme change
+- **1.45.1** the drive rows of the folder tree keep a dark tint under a dark theme while their colour is the default (a light blue band before), again on a theme change; the path bars take the theme's colours (a light grey strip before) and follow it; the tool buttons name every state's colour (a disabled Back was a light grey block); the selected tree row's text by contrast with its background (dark on blue in dark)
+- **1.45.0** the look is the theme's (UltraFilerLook.h): every colour set by hand is a role, ApplyLook on a theme change
+- **1.44.0** a file on a drive with no preview is fetched and opened in its program (OpenRemoteFile); programs and launchers are refused
+- **1.43.1** Display > Path bar: the path bar names a drive by its volume, as the tree does ("My Passport Ultra (D:)"), or by its letter alone
+- **1.43.0** a drive's row under Remote Drives takes Delete (the drive is forgotten, its files are not touched) and Configure drive; Refresh on every folder row of the tree and in the folder display's menu, asking a drive's server again; a file on a drive that is gone, or refused, is said in a dialog
+- **1.42.7** the tree's Cloud Storage, Remote Drives and RAM Discs rows open the Computer page with only that section (they did nothing)
+- **1.42.6** the Computer page has a Remote Drives and a RAM Discs section, each with the same cards as Drives, shown while it has one
+- **1.42.5** a drive letter shows its volume's name, as Explorer does ("My Passport Ultra (D:)"), in the tree and on the Computer page
+- **1.42.4** the folder tree follows what a display's folder watch saw change on disk (onFolderChangedOnDisk), so a folder deleted after a locked file in it was let go leaves the tree
+- **1.42.3** messages built from English pieces are whole translated sentences: the search status line (started, finished, stopped, its "in *.txt, match case" qualifier) and the quit-during-transfers question and its details, counts through TrN
+- **1.42.2** the texts the wrapping tool 1.1.0 finds (the page kit's buttons, dropdown items, dialog buttons, tree nodes) go through Tr
+- **1.42.1** the interface strings go through Tr (UltraLocalisation)
+- **1.42.0** the viewer window is titled by the file on show (no fixed title), so the title follows browsing
+- **1.41.0** "Linux" (WSL distributions) and "Network" (computers and their shares) sections in the folder tree; \\NAS opens a computer
+- **1.40.0** the tab strip's "+" can open the Computer page (Settings > Display > New tab: newTabStart)
+- **1.39.0** the folder tree no longer lists macOS applications as folders (IsTreeHiddenAppBundle), as the Finder does not
+- **1.38.0** a macOS application is never pinned into the folder tree's Pinned section (it was a folder row that opened the bundle); the tree's own "Pin > To Favorites" files it under Apps, and earlier tree pins of applications move to Favorites > Apps
+- **1.37.0** a double-click on a macOS application in the folder display launches it (it did nothing); History lists it under Apps; pinning one files it under the Favorites' Apps tab, and earlier pins under Folders are moved there
+- **1.36.0** pictures, audio and video open in UltraViewer (OpenInUltraViewer)
+- **1.35.0** a drive's folder being fetched or updated says so on the status bar (the display only slides a thin bar along its foot); a drop is asked about at once during a transfer, counting the uploads still on their way
+- **1.34.0** closing during an upload or a download asks first ("An upload is still running — quit anyway?"); for one to an FTP drive it says what was sent is removed later
+- **1.34.0** the split view's right-hand display is retired like a closed tab when the split view goes off (its workers stop, it is destroyed once they have) and made again, with its folder and history, when it comes back
+- **1.33.0** a closed tab's folder display is told to stop its workers and destroyed once they are gone (RetireDisplay), so a busy worker no longer freezes the window as the tab closes
+- **1.32.0** the connection log button on every remote drive; add-drive sign-ins in the connection log; "+ Drive > Connection log..."
+- **1.31.0** OpenFolders: a second start's folders open in new tabs (an open one is switched to) and the window comes forward
+- **1.30.1** the New and Add-drive menus open anchored to their buttons (OpenMenuAnchored): above them when there is no room below
+- **1.30.0**

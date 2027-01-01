@@ -5,10 +5,6 @@
 // UltraCanvasEnginePieChart, UltraCanvasEnginePolarChart). Every example of
 // the legacy chart's own demo page is offered; picking one rebuilds BOTH
 // charts from the same data, so the two sides always show the same thing.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): checkboxes and
-//                  buttons as wide as their text, the old width as a minimum
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasEngineComparison.h"

@@ -1,6 +1,5 @@
 // Tests/UltraMail/test_framework.h
 // Tiny zero-dependency test framework for the UltraMail engine suite.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

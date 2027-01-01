@@ -1,7 +1,6 @@
 // Tests/UltraCleaner/test_scanner.cpp
 // The scanner, driven with synthetic rules over a temporary tree so the
 // tests never depend on what happens to be in the running user's caches.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "test_support.h"

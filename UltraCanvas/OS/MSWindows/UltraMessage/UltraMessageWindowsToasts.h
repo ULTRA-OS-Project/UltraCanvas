@@ -12,7 +12,6 @@
 // through the toast's own events while the broker runs. Internal to the
 // presenter; the platform-neutral half (the ID, the XML, the arguments) is in
 // UltraMessageAdapter.h, where the tests reach it.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

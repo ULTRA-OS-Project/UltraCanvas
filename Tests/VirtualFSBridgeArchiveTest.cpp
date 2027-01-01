@@ -11,8 +11,6 @@
 //
 // Archives are written below the directory given as the first argument
 // (ctest passes one in the build tree), else the system temp directory.
-// Version: 1.0.0
-// Last Modified: 2026-10-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVirtualFSBridge.h"

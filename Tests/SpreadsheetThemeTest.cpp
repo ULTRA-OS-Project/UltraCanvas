@@ -5,8 +5,6 @@
 // a printed cell keeps the document's colours on white paper.
 //
 // The grid drew itself in fixed colours, so it stood white in a dark window.
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRenderContext.h"

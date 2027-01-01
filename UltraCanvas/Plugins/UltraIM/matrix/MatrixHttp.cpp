@@ -1,9 +1,5 @@
 // Plugins/UltraIM/matrix/MatrixHttp.cpp
 // Matrix provider - the homeserver's client-server API over UltraNet HTTP
-// Version: 0.1.2 - progress callbacks for Download and Upload
-// Version: 0.1.1 - Download and Upload
-// Version: 0.1.0
-// Last Modified: 2026-10-29
 // Author: UltraCanvas Framework
 
 #include "MatrixHttp.h"

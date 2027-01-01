@@ -15,8 +15,6 @@
 #   FBX     -> zlib (its arrays are deflate streams)
 # All are detected here and reported; the plugin builds without any of them.
 #
-# Version: 1.0.0
-# Last Modified: 2026-09-10
 # Author: UltraCanvas Framework
 
 cmake_minimum_required(VERSION 3.16)

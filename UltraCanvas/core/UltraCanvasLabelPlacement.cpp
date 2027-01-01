@@ -1,7 +1,5 @@
 // core/UltraCanvasLabelPlacement.cpp
 // Shared shape-label placement solver for diagrams and charts
-// Version: 2.0.0
-// Last Modified: 2026-08-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLabelPlacement.h"

@@ -1,10 +1,5 @@
 // Apps/UltraPress/engine/UltraPressPublish.cpp
 // Static publishing and the starter site.
-// Version: 0.8.3 - the errors of a publish through Tr; the starter site and the .htaccess stay as written
-// Version: 0.8.2 - the output's paths through SitePathText
-// Version: 0.5.1 - the output mirrors the site: stale files removed
-// Version: 0.1.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressPublish.h"
 

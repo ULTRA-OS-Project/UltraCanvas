@@ -1,7 +1,5 @@
 // Apps/UltraPaint/UltraPaintRecovery.cpp
 // The copies kept of unsaved images when UltraPaint has to quit. See the header.
-// Version: 1.0.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraPaintRecovery.h"

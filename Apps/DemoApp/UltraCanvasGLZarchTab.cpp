@@ -3,10 +3,6 @@
 // David Braben's Zarch (Acorn Archimedes, 1987). A checkerboarded biome terrain
 // scrolls toward the camera while a low-poly hover-ship bobs above it, dropping a
 // shadow, surrounded by cone "trees" and a particle exhaust trail.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the title spans the tab
-//                  and wraps, the control panel is a column of labels and controls
-//                  sized to their text; surfaces keep their absolute placement
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

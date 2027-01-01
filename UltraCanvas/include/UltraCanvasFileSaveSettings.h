@@ -29,10 +29,6 @@
 // (FileSavePicture: a drawing has no pixel size and is drawn sharp at any) -
 // and comes back with that save, never remembered for the next one.
 //
-// Version: 1.3.0 - FileSaveSettingSpec::UnusedWhen: a setting another one switches off (Quality when
-//                  Lossless is on); FileSavePicture::pixels: the picture itself, for the preview
-// Version: 1.2.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 

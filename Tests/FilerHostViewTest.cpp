@@ -3,8 +3,6 @@
 // view is a child of the widget, shown while its type is chosen and only
 // then; it hears the keys first and leaves the widget those it does not take;
 // taking it back gives the type back to the widget. Opens no window.
-// Version: 1.0.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFilerWidget.h"

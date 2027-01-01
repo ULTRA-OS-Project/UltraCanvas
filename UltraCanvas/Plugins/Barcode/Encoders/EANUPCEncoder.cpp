@@ -12,8 +12,6 @@
 // compressed 12-digit GTIN, with parity from the number system + check.
 // ISBN-13: an EAN-13 with 978/979 prefix, HRI shows formatted ISBN above.
 //
-// Version: 1.0.0
-// Last Modified: 2026-05-19
 // Author: UltraCanvas Framework
 
 #include "../EncoderUtils.h"

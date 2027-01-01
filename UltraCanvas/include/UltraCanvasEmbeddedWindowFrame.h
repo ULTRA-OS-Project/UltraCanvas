@@ -5,8 +5,6 @@
 // title moves the window, a double click maximizes or restores it. Made by a
 // backend that runs the embedded window manager (the Android desktop mode),
 // which composites it like any other window.
-// Version: 1.0.0
-// Last Modified: 2026-11-24
 // Author: UltraCanvas Framework
 #pragma once
 

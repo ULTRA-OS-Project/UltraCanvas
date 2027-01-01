@@ -21,10 +21,6 @@
 // a UI timer reads those devices back four times a second and updates their
 // tiles in place, so a slider being dragged is never rebuilt under the
 // pointer and a burst of changes costs one refresh.
-// Version: 0.4.1 - FitToScreen: the window no larger than its screen
-// Version: 0.4.0 - type sizes from the theme (Type), its words through Tr; a note to the log carries
-//                  whether it is an alert, not a prefix to recognise
-// Version: 0.2.0 - Rooms, a page per device, Scenes, Settings, first run
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

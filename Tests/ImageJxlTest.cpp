@@ -24,11 +24,6 @@
 // libjxl, Ubuntu 24.04's) or the framework's VipsJxlPlugin on a libjxl of
 // its own (CI's ubuntu-22.04 rows, whose libvips has none). Reports SKIP
 // where there is neither.
-// Version: 1.2.1 - runs through the framework's own jxlload / jxlsave where libvips has none
-// Version: 1.2.0 - a large picture saved three times (the jxlsave tile race)
-// Version: 1.1.0 - the JXL-art samples in media/images
-// Version: 1.0.0
-// Last Modified: 2026-10-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasImage.h"
