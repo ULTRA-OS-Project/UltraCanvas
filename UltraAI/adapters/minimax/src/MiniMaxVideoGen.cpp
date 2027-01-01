@@ -8,8 +8,9 @@
 //
 // The poll loop is the shared RunJobPoll; the worker context holds copies of
 // everything it needs so a job outliving its adapter is safe.
+// Version: 0.1.1 - a text that is not valid UTF-8 no longer throws
 // Version: 0.1.0
-// Last Modified: 2026-08-24
+// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "UltraAIMiniMax.h"
@@ -160,7 +161,7 @@ bool BuildSubmitRequest(const VideoGenRequest& request,
     outNet.url       = ctx.baseUrl + "/v1/video_generation";
     outNet.timeoutMs = ctx.timeoutMs;
     outNet.headers   = AuthHeaders(ctx.apiKey, /*json=*/true);
-    outNet.body      = body.dump();
+    outNet.body      = Dump(body);
     return true;
 }
 

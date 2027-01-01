@@ -3,8 +3,10 @@
 // every capability except TextLLM (kept in TextLLMFactory.cpp for clarity).
 // Each capability owns a small registry; mock adapters self-register when
 // the corresponding ULTRAAI_HAS_*_ADAPTER macro is defined.
+// Version: 0.2.0 - the qwen-cloud provider (hosted Qwen): embeddings, speech,
+//                  images
 // Version: 0.1.0
-// Last Modified: 2026-05-08
+// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "UltraAIEmbeddings.h"
@@ -42,6 +44,9 @@
 #endif
 #ifdef ULTRAAI_HAS_QWEN_ADAPTER
 #include "UltraAIQwen.h"
+#endif
+#ifdef ULTRAAI_HAS_QWENCLOUD_ADAPTER
+#include "UltraAIQwenCloud.h"
 #endif
 #ifdef ULTRAAI_HAS_LOCAL_ADAPTER
 #include "UltraAILocal.h"
@@ -186,6 +191,13 @@ Registry<IEmbeddings, EmbeddingsConfig>& EmbedsReg() {
                 };
             }
 #endif
+#ifdef ULTRAAI_HAS_QWENCLOUD_ADAPTER
+            if (!r.providers.count("qwen-cloud")) {
+                r.providers["qwen-cloud"] = [](const EmbeddingsConfig& cfg, Error* err) {
+                    return CreateQwenCloudEmbeddings(cfg, err);
+                };
+            }
+#endif
 #ifdef ULTRAAI_HAS_LOCAL_ADAPTER
             if (!r.providers.count("local")) {
                 r.providers["local"] = [](const EmbeddingsConfig& cfg,
@@ -218,6 +230,13 @@ Registry<ISpeechToText, SpeechToTextConfig>& SttReg() {
             if (!r.providers.count("openai")) {
                 r.providers["openai"] = [](const SpeechToTextConfig& cfg, Error* err) {
                     return CreateOpenAISpeechToText(cfg, err);
+                };
+            }
+#endif
+#ifdef ULTRAAI_HAS_QWENCLOUD_ADAPTER
+            if (!r.providers.count("qwen-cloud")) {
+                r.providers["qwen-cloud"] = [](const SpeechToTextConfig& cfg, Error* err) {
+                    return CreateQwenCloudSpeechToText(cfg, err);
                 };
             }
 #endif
@@ -264,6 +283,13 @@ Registry<ITextToSpeech, TextToSpeechConfig>& TtsReg() {
                 };
             }
 #endif
+#ifdef ULTRAAI_HAS_QWENCLOUD_ADAPTER
+            if (!r.providers.count("qwen-cloud")) {
+                r.providers["qwen-cloud"] = [](const TextToSpeechConfig& cfg, Error* err) {
+                    return CreateQwenCloudTextToSpeech(cfg, err);
+                };
+            }
+#endif
 #ifdef ULTRAAI_HAS_MOONSHINE_ADAPTER
             if (!r.providers.count("moonshine")) {
                 r.providers["moonshine"] = [](const TextToSpeechConfig& cfg,
@@ -303,6 +329,13 @@ Registry<IImageGen, ImageGenConfig>& ImgReg() {
                 r.providers["minimax"] = [](const ImageGenConfig& cfg,
                                             Error* err) {
                     return CreateMiniMaxImageGen(cfg, err);
+                };
+            }
+#endif
+#ifdef ULTRAAI_HAS_QWENCLOUD_ADAPTER
+            if (!r.providers.count("qwen-cloud")) {
+                r.providers["qwen-cloud"] = [](const ImageGenConfig& cfg, Error* err) {
+                    return CreateQwenCloudImageGen(cfg, err);
                 };
             }
 #endif

@@ -1,6 +1,7 @@
 // UltraAI/adapters/anthropic/src/AnthropicTextLLM.cpp
 // Anthropic (Claude) ITextLLM adapter: Messages API serialization, response
 // parsing, SSE stream-event assembly, token counting, error mapping.
+// Version: 0.3.1 - a text that is not valid UTF-8 no longer throws
 // Version: 0.3.0 - API version 2026-10-21: no sampling fields, no document in an
 //                  assistant turn; claude-opus-5-5 by default and the current
 //                  models; forced tool choice as auto + an instruction where the
@@ -9,7 +10,7 @@
 // Version: 0.2.0 - Message Batches (ITextBatch); the results of one turn's
 //                 tool calls go back in one user message
 // Version: 0.1.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "UltraAIAnthropicTextLLM.h"
@@ -92,6 +93,12 @@ std::string Base64Encode(const std::vector<uint8_t>& bytes) {
         out += kAlphabet[(n >> 6) & 63];  out += '=';
     }
     return out;
+}
+
+// The request's text. A stray byte that is not UTF-8 (a prompt read from an
+// old file) goes out as U+FFFD; the library would throw on it.
+std::string Dump(const json& body) {
+    return body.dump(-1, ' ', false, json::error_handler_t::replace);
 }
 
 json ParseJsonLenient(const std::string& text) {
@@ -639,7 +646,7 @@ private:
             beta = beta.empty() ? std::string(kFallbackBeta) : beta + "," + kFallbackBeta;
         }
         if (!beta.empty()) net.headers.push_back({"anthropic-beta", beta});
-        net.body = body.dump();
+        net.body = Dump(body);
         return true;
     }
 
@@ -694,7 +701,7 @@ public:
             if (!b.empty()) beta = b;
         }
         json body = {{"requests", std::move(requests)}};
-        return Exchange("POST", "/v1/messages/batches", body.dump(), beta);
+        return Exchange("POST", "/v1/messages/batches", Dump(body), beta);
     }
 
     BatchJob Get(const std::string& batchId) override {

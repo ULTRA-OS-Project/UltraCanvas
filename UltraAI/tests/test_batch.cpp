@@ -439,6 +439,27 @@ void TestOpenAIBatch() {
     EXPECT_EQ(job.error.providerCode, "invalid_json_line");
 }
 
+// "Gr\xFC dich" is Latin-1, not UTF-8: the byte reaches the wire as U+FFFD
+// instead of throwing.
+void TestInvalidUtf8() {
+    auto transport = std::make_shared<ScriptedTransport>();
+    transport->ScriptResponse(JsonResponse(200, AnthropicBatchObject("in_progress", 1, 0, 0, 0)));
+    auto batch = CreateAnthropicTextBatch(KeyConfig(), nullptr, transport);
+    EXPECT_TRUE(batch->Submit({Item("a", "Gr\xFC dich")}).error.IsOk());
+    EXPECT_TRUE(json::parse(transport->Requests()[0].body).dump()
+                    .find("Gr\xEF\xBF\xBD dich") != std::string::npos);
+
+    // OpenAI's requests go up as a JSONL file.
+    auto files = std::make_shared<ScriptedTransport>();
+    files->ScriptResponse(JsonResponse(200, json{{"id", "file-1"}}));
+    files->ScriptResponse(JsonResponse(200, json{{"id", "batch_1"}, {"status", "validating"}}));
+    TextBatchConfig cfg = KeyConfig();
+    cfg.defaultModel = "gpt-5-mini";
+    auto openai = CreateOpenAITextBatch(cfg, nullptr, files);
+    EXPECT_TRUE(openai->Submit({Item("a", "Gr\xFC dich")}).error.IsOk());
+    EXPECT_TRUE(files->Requests()[0].body.find("Gr\xEF\xBF\xBD dich") != std::string::npos);
+}
+
 void TestAnthropicGroupsToolResults() {
     auto transport = std::make_shared<ScriptedTransport>();
     transport->ScriptResponse(JsonResponse(200, json{
@@ -503,6 +524,7 @@ int main() {
     TestAnthropicBatch();
     TestAnthropicBatchCurrentApi();
     TestOpenAIBatch();
+    TestInvalidUtf8();
     TestAnthropicGroupsToolResults();
     std::cout << "ultraai batch tests passed" << std::endl;
     return 0;
