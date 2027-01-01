@@ -37,7 +37,7 @@ class Command(BaseCommand):
         sub.add_parser("domain").add_argument("domain")
 
     def handle(self, *args, what: str, **options):
-        if what in ("maintain", "check") and not services.enabled():
+        if not services.enabled() and (what == "check" or what == "maintain" and not services.papers_there()):
             raise CommandError("UltraVerify is off (ULTRASTORE_PORTAL_VERIFY)")
         getattr(self, what)(**{key: options[key] for key in ("vat_id", "name", "domain") if key in options})
 

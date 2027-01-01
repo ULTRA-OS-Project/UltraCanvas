@@ -30,8 +30,9 @@ from ultrastore_portal.accounts import closure
 from ultrastore_portal.identity import provider
 from ultrastore_portal.identity.models import Client as Service
 from ultrastore_portal.identity.models import Consent, Grant
+from ultrastore_portal.store import upkeep
 from ultrastore_portal.store.models import AuditEntry
-from ultrastore_portal.verify import constants, people, services, show, told
+from ultrastore_portal.verify import constants, names, people, services, show, told
 from ultrastore_portal.verify.methods import document as papers
 from ultrastore_portal.verify.methods.picture import clean
 from ultrastore_portal.verify.models import Call, Case, Disclosure, Evidence, Mark, PhoneCode, Proof
@@ -144,6 +145,53 @@ class IdentityTests(PeopleCase):
         self.meet(case, name="Eve Fremd", birthday=born(16), before=services.OTHER)
         self.assertEqual((services.age_over(self.dana.pk), Mark.objects.count()), (16, 0))
 
+    def over(self) -> None:
+        """The document of the check has run out: another one may be asked for."""
+        Proof.objects.filter(kind=Proof.IDENTITY).update(valid_until=timezone.localdate() - dt.timedelta(days=1))
+
+    def test_a_birthday_put_right_makes_younger_as_well(self):
+        self.checked(birthday=born(30))
+        self.over()
+        self.checked(birthday=born(17), before=services.SAME)
+        self.assertEqual(services.age_over(self.dana.pk), 16)
+        self.assertFalse(services.identified(self.dana.pk))
+
+    def test_a_weaker_check_changes_nothing_of_a_stronger_ones_age(self):
+        self.checked(birthday=born(30))
+        self.over()
+        self.checked(way=Case.PICTURE, birthday=born(17), before=services.SAME)
+        age = services.age_proof(self.dana.pk)
+        self.assertEqual((age.facts["over"], age.strength), (18, Proof.MET))
+
+    def test_a_picture_makes_nobody_older_than_they_were_met(self):
+        self.checked(birthday=born(17))
+        self.over()
+        self.checked(way=Case.PICTURE, birthday=born(40), before=services.SAME)
+        age = services.age_proof(self.dana.pk)
+        self.assertEqual((age.facts["over"], age.strength), (18, Proof.SEEN))     # what the picture says, for what a picture is worth
+        self.assertIsNone(told.statement(self.dana.pk, "age_18", Proof.MET))
+
+    def test_who_turned_eighteen_meanwhile_keeps_it_from_the_call(self):
+        self.checked(birthday=born(17, 200))
+        self.later(300)
+        self.over()
+        self.checked(way=Case.PICTURE, birthday=born(18, 100), before=services.SAME)
+        age = services.age_proof(self.dana.pk)
+        self.assertEqual((age.facts["over"], age.strength), (18, Proof.MET))
+
+    def test_an_age_deleted_at_this_moment_is_no_error(self):
+        self.checked(birthday=born(17, 200))
+        self.later(200)
+        real = services.opened_person
+
+        def deleted_meanwhile(proof):
+            Proof.objects.filter(kind=Proof.AGE).delete()
+            return real(proof)
+
+        with mock.patch.object(services, "opened_person", deleted_meanwhile):
+            services.age_proof(self.dana.pk)
+        self.assertEqual(services.age_over(self.dana.pk), 0)
+
     def test_through_the_pages_with_a_picture(self):
         page = self.as_(self.dana).get("/verify/")
         self.assertContains(page, "Send a picture of your document")
@@ -253,6 +301,25 @@ class PictureTests(PeopleCase):
         said = AuditEntry.objects.filter(action="verify.papers_gone").order_by("-id").first()
         self.assertEqual(said.detail["left"], 0)
 
+    def test_switched_off_a_picture_is_gone_in_time_as_well(self):
+        with self.committed():
+            case = services.ask_for_identity(self.dana, Case.PICTURE)
+            services.send_picture(case, self.dana, SimpleUploadedFile("id.jpg", picture()))
+        with override_settings(VERIFY=False):
+            self.assertIn(("verify", "maintain"), upkeep.parts(upkeep.DAILY))
+            with self.committed():
+                call_command("verify", "maintain", stdout=io.StringIO())
+            self.assertEqual(len(self.files()), 1)
+            self.later(15)
+            sent = len(mail.outbox)
+            with self.committed():
+                call_command("verify", "maintain", stdout=io.StringIO())
+            self.assertEqual((self.files(), Evidence.objects.count(), len(mail.outbox)), ([], 0, sent))
+            # And then there is nothing to do any more.
+            self.assertNotIn(("verify", "maintain"), upkeep.parts(upkeep.DAILY))
+            with self.assertRaisesRegex(CommandError, "is off"):
+                call_command("verify", "maintain", stdout=io.StringIO())
+
     def test_what_cannot_be_deleted_is_said_until_it_is(self):
         folder = self.folder / "verify"
         folder.mkdir()
@@ -326,7 +393,9 @@ class ScopeTests(PeopleCase):
         said = self.answer(self.dana, "openid age_18")
         at = services.age_proof(self.dana.pk).at.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         expected = {"verification": {"trust_framework": "ultraverify", "assurance_level": "met", "time": at}, "claims": {"age_over_18": True}}
-        self.assertEqual((said["info"], said["claims"]["verified_claims"]), ({"verified_claims": expected}, expected))
+        self.assertEqual(said["info"], {"verified_claims": expected})
+        # The token is the service's to keep, and travels in the address when it signs somebody out: nothing of it is in there.
+        self.assertNotIn("verified_claims", said["claims"])
         self.assertEqual(said["tokens"]["scope"], "openid age_18")
         self.assertNotIn(str(proof.person_hash), json.dumps(said))
         document = Client().get("/.well-known/openid-configuration").json()
@@ -411,6 +480,33 @@ class ScopeTests(PeopleCase):
         self.assertEqual(list(Disclosure.objects.filter(ended_at__isnull=False).values_list("scope", "ended_by_person")), [("verified_name", False)])
         people.delete(self.dana, "age")
         self.assertEqual(self.info(), {})
+
+    def test_a_yes_is_to_the_name_that_was_on_the_page(self):
+        """Another name - after a deletion, or a marriage - is not told on the yes to the one before."""
+        self.checked()
+        self.answer(self.dana, "openid verified_name age_18")
+        with self.committed():
+            services.withdraw_identity(self.dana)
+        self.checked(name="Dana Anders")
+        self.assertEqual(self.info()["verified_claims"]["claims"], {"age_over_18": True})
+        self.assertContains(self.asks(self.dana, "openid verified_name")[1], "Dana Anders")
+        self.answer(self.dana, "openid verified_name age_18")
+        Proof.objects.filter(kind=Proof.IDENTITY).update(valid_until=timezone.localdate() - dt.timedelta(days=1))
+        self.checked(name="Dana Anders")               # the same name: nothing to ask
+        self.assertIn("name", json.dumps(self.info()))
+        Proof.objects.filter(kind=Proof.IDENTITY).update(valid_until=timezone.localdate() - dt.timedelta(days=1))
+        self.checked(name="Dana Neu", before=services.SAME)
+        self.assertEqual(self.info()["verified_claims"]["claims"], {"age_over_18": True})
+        self.assertIsNotNone(Disclosure.objects.filter(scope="verified_name").order_by("-id").first().ended_at)
+
+    def test_another_person_at_the_account_said_yes_to_nothing(self):
+        self.checked()
+        self.answer(self.dana, "openid verified_name age_18")
+        Proof.objects.filter(kind=Proof.IDENTITY).update(valid_until=timezone.localdate() - dt.timedelta(days=1))
+        self.checked(name="Eve Fremd", before=services.OTHER)
+        self.assertEqual(self.info(), {})
+        self.assertFalse(Disclosure.objects.filter(ended_at__isnull=True).exists())
+        self.assertEqual(Consent.objects.get().scope, "openid")
 
     def test_the_access_taken_back_altogether(self):
         self.checked()
@@ -506,6 +602,29 @@ class MarkTests(PeopleCase):
         self.do(self.dana, "/verify/mark/", {"action": "hide"})
         self.assertEqual(Client().get(url).status_code, 404)
 
+    def test_the_mark_under_an_older_review_goes_with_the_accounts_name(self):
+        """A review keeps the name it was signed with."""
+        self.checked()
+        self.named("Dana Beispiel")
+        people.show_mark(self.dana)
+        before, otherwise = (self.dana.pk, "Dana Beispiel"), (self.dana.pk, "Dana Ultra")
+        self.assertEqual(list(people.marks_of([before, otherwise])), [before])
+        self.named("Dana Maria Beispiel")
+        people.renamed(self.dana)
+        self.assertEqual(list(people.marks_of([before, otherwise])), [before])      # the same person's name in another spelling
+        self.named("Ultra Support")
+        people.renamed(self.dana)
+        self.assertEqual(people.marks_of([before, (self.dana.pk, "Ultra Support")]), {})
+
+    def test_a_vowel_sign_makes_another_name(self):
+        """In Latin letters an accent is left out; elsewhere the sign is the letter."""
+        self.checked(name="मीना कुमार")
+        for name, good in (("मीना कुमार", True), ("मोनू कुमारी", False), ("मना कमर", False)):
+            self.named(name)
+            people.show_mark(self.dana) if good else self.refused("is not the name we checked", people.show_mark, self.dana)
+        self.assertNotEqual(names.plain("かき"), names.plain("がき"))
+        self.assertEqual(names.plain("Ēṣa Ćwik Ёлкин"), names.plain("esa cwik елкин"))
+
     def test_whose_name_it_is(self):
         self.checked()
         for name, good in (("Dana Beispiel", True), ("Beispiel, Dana", True), ("Maria Beispiel", True), ("dana maria beispiel", True), ("Dana", False), ("Beispiel", False),
@@ -580,6 +699,15 @@ class PhoneTests(PeopleCase):
 
 
 class ShowTests(PeopleCase):
+    def test_a_code_is_worth_the_weaker_of_the_two_checks_it_is_made_of(self):
+        """The age from a call, the name from a picture."""
+        self.checked(birthday=born(30))
+        Proof.objects.filter(kind=Proof.IDENTITY).update(valid_until=timezone.localdate() - dt.timedelta(days=1))
+        self.checked(way=Case.PICTURE, birthday=born(30), name="Eve Fremd", before=services.SAME)
+        self.assertEqual(services.age_proof(self.dana.pk).strength, Proof.MET)
+        shown = show.check(show.make(self.dana, "age_18")["code"])
+        self.assertEqual((shown.name, shown.strength), ("Eve F.", Proof.SEEN))
+
     def test_a_code_says_one_thing_and_who(self):
         self.checked()
         made = show.make(self.dana, "age_18")

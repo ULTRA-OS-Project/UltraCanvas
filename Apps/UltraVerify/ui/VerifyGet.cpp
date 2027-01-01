@@ -231,9 +231,7 @@ void VerifyWindow::BuildCase() {
     if (check.open && check.purpose != "renewal")
         add("uvCaseTakeBack", Tr("Take it back"), [this]() {
             UltraCanvasAlert::Confirm(Tr("Take the check back? What you sent for it is deleted."), Tr("Take it back"),
-                                      [this](bool yes) {
-                                          if (yes) ActOnCase("take_back", {}, "");
-                                      },
+                                      WhenYes([this]() { ActOnCase("take_back", {}, ""); }),
                                       window_.get());
         });
     row->AddStretchSpacer(1);
@@ -356,6 +354,7 @@ void VerifyWindow::AddPicture(UltraCanvasContainer& pane, const Case& check) {
                                       }
                                       made.first->SetStamp((me_ && !me_->copyFor.empty() ? me_->copyFor : std::string("Copy for UltraVerify")) + ", " + Today());
                                       picture_->SetPicture(made.first);
+                                      noNumber_->SetChecked(false);   // it was said of the picture before
                                       pictureRoom_->SetVisible(true);
                                       choosePicture_->SetThemeVariant(ButtonVariant::Standard);   // sending it is next
                                       picture_->SetFocus(true);

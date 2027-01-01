@@ -871,9 +871,10 @@ change the person's affiliate profile (*Affiliates*, *The application*;
 likewise); `verify` lets it show and change what is proven of the person
 (*UltraVerify*, *The application*; likewise). `age_16`, `age_18`,
 `verified_name` and `organisations` are what UltraVerify confirmed, and are
-told differently from the others (*What a service is told*). The identity token carries them too, with `iss`, `aud`,
-`exp`, `iat`, `auth_time`, `nonce`, `sid` (the sign-in) and `at_hash`, signed
-RS256.
+told differently from the others, at `/oauth/userinfo` alone (*What a service
+is told*). The identity token carries the name and the address too, with `iss`,
+`aud`, `exp`, `iat`, `auth_time`, `nonce`, `sid` (the sign-in) and `at_hash`,
+signed RS256.
 
 **Who a person is to a service** (`sub`). Our own services (`trusted`) all
 see the same subject for a person, so cloud storage and the chat know they
@@ -2379,7 +2380,8 @@ Neither confirms anything alone:
    not recorded. Written down are the name, the birthday, the kind and country
    of the document and its last day - **never its number**, and no picture.
 5. A written authority is a PDF, PNG or JPEG, encrypted as it arrives. It is
-   deleted when the verifier has decided on it, after 14 days at the latest.
+   deleted when the verifier has decided on it, after 14 days at the latest -
+   also when UltraVerify is switched off meanwhile.
 6. The verifier confirms. A name that is easily taken for one confirmed
    already is shown first (*Nordfertigunq* for *Nordfertigung*).
 
@@ -2433,7 +2435,7 @@ of these on their page (`/verify/`).
 **The mark.** An adult who wants it has *Identity checked* beside their name
 under their reviews. It is beside **one** name, the one that was checked:
 whoever changes the name their account shows loses the mark until the two match
-again. The page it leads to says what was checked and when, and no more than
+again, under the reviews they wrote before as well. The page it leads to says what was checked and when, and no more than
 the name already there. Nobody under 18 has one.
 
 ### What a service is told
@@ -2455,8 +2457,11 @@ service*) asks by scope:
 - **The person says yes on the consent page**, for our own services as well, and
   each time something new is asked for.
 - **They see who was told** (`/verify/told/`) and end it there; it is looked up
-  each time a service asks and is not in its token, so it ends at once. The
-  record of it is kept for 24 months.
+  each time a service asks (`/oauth/userinfo`) and is not in its tokens, so it
+  ends at once. The record of it is kept for 24 months.
+- **A yes is to what was on the page.** After the proof was deleted, with another
+  name on the next document, or when another person uses the account, the
+  services are told nothing of the new check until the person said yes again.
 - Only our own services may have these scopes as yet; the admin site refuses
   another (V10 of the proposal: outside services not before phase 5).
 
@@ -2472,7 +2477,8 @@ with the first name and an initial, as a QR code good for five minutes. It is
 signed with an Ed25519 key made from `VERIFY_KEY`; whoever scans it needs the public keys of `GET /v1/verify/keys` and no network.
 A telephone without the application opens the page the code is the address of.
 That one was made is a line in the audit log; that one was checked is written
-down nowhere. What a code cannot do is keep somebody from handing a friend
+down nowhere (`deploy/nginx.conf` keeps the page's address out of the access
+log). What a code cannot do is keep somebody from handing a friend
 their telephone: the name is there to be asked for.
 
 ### The application

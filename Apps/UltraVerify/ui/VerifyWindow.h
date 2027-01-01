@@ -78,6 +78,9 @@ private:
     void FollowSession();               // the shared session, read again
     void RenewSession();                // the next access token, when this one ran out
     bool SignedIn() const { return session_.SignedIn(); }
+    // The answer to a question: done only when the person who was asked is
+    // still the one signed in - another application can change that meanwhile.
+    std::function<void(bool)> WhenYes(std::function<void()> then);
 
     void StartSignIn(UltraAccount::SignInStart start);
     void CancelSignIn();
@@ -136,7 +139,8 @@ private:
     void BuildOrganisation();
     void LoadManaged();
     void ShowManaged(const Managed& managed);
-    void ChangeManaged(const std::string& action, const Fields& fields, const std::string& done);
+    void SayLoading();
+    void ChangeManaged(const std::string& id, const std::string& action, const Fields& fields, const std::string& done);
 
     // ----- Get verified (VerifyGet.cpp) -----
     void BuildGet();
@@ -163,6 +167,7 @@ private:
     Client client_;
     UltraAccount::Client accountClient_;
     UltraAccount::Session session_;
+    UltraAccount::Session kept_;        // the one this machine keeps, as last read: another one is followed
 
     std::vector<SigningKey> keys_;
     std::optional<Me> me_;

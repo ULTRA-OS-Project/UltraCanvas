@@ -9,7 +9,9 @@
 #include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include <algorithm>
 #include <ctime>
+#include <utility>
 
 #ifndef ULTRAVERIFY_VERSION
 #error "ULTRAVERIFY_VERSION is set by Apps/UltraVerify/CMakeLists.txt from Docs/UltraVerify/CHANGELOG.md"
@@ -24,6 +26,7 @@ constexpr unsigned kTickMs = 1000;        // the time left of a code
 constexpr int kTicksPerLook = 5;          // how often the shared session is looked at again
 constexpr int kTicksPerRenewal = 10;      // an access token that ran out is asked for again
 constexpr int kTicksPerKeys = 60;         // while there are no keys yet
+constexpr int kTicksPerKeysAgain = 3600;  // and after: a key taken out of use is not good here either
 constexpr float kNavigationWidth = 190.0f, kNavigationWidest = 270.0f;
 constexpr const char* kPageIds[] = {"proofs", "check", "organisation", "get"};
 } // namespace
@@ -42,7 +45,7 @@ VerifyWindow::~VerifyWindow() {
 // The frame
 // ===========================================================================
 bool VerifyWindow::Create() {
-    session_ = UltraAccount::Session::Load();
+    session_ = kept_ = UltraAccount::Session::Load();
     keys_ = UltraVerify::LoadKeys();
 
     WindowConfig config;
@@ -341,7 +344,8 @@ bool VerifyWindow::Handled(const Error& error) {
 
 void VerifyWindow::FollowSession() {
     const UltraAccount::Session now = UltraAccount::Session::Load();
-    if (now.token == session_.token && now.refreshToken == session_.refreshToken) return;
+    if (now.token == kept_.token && now.refreshToken == kept_.refreshToken) return;
+    kept_ = now;
     // The same person with the next access token (this application or another
     // renewed it): nothing on screen changes, unless the old token had run
     // out and what was asked with it was refused - or the person has just
@@ -378,6 +382,14 @@ void VerifyWindow::RenewSession() {
                });
 }
 
+std::function<void(bool)> VerifyWindow::WhenYes(std::function<void()> then) {
+    return [this, then = std::move(then), who = session_.userId](bool yes) {
+        if (!yes) return;
+        FollowSession();
+        if (who == session_.userId) then();
+    };
+}
+
 void VerifyWindow::Tick() {
     ++ticks_;
     UpdateShown();
@@ -387,7 +399,7 @@ void VerifyWindow::Tick() {
     }
     if (ticks_ % kTicksPerLook == 0) FollowSession();
     if (ticks_ % kTicksPerRenewal == 0 && SignedIn() && !session_.Fresh(std::time(nullptr))) RenewSession();
-    if (ticks_ % kTicksPerKeys == 0 && keys_.empty()) LoadKeys();
+    if (ticks_ % (keys_.empty() ? kTicksPerKeys : kTicksPerKeysAgain) == 0) LoadKeys();
 }
 
 // ===========================================================================
@@ -441,8 +453,10 @@ void VerifyWindow::FinishSignIn(const std::shared_ptr<SignInRun>& run, const Res
     if (kept) {
         FollowSession();   // reads it back, as every other application does
     } else {
-        session_ = signedIn.Value();
+        session_ = signedIn.Value();   // until this window closes, or the machine's session changes
         me_.reset();
+        case_.reset();
+        organisation_.clear();
         LoadMe();
     }
     Decide();

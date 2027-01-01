@@ -497,6 +497,17 @@ class IdentityTests(AffiliateCase):
             with self.assertRaisesRegex(services.AffiliateError, "anna"):
                 services.take_in(twin, self.operator, phone_confirmed=True)
 
+    def test_who_was_checked_and_deleted_it_is_not_written_down_again(self):
+        """The programme's own record moves with the first daily run; the
+        person may have been met, and gone again, before it."""
+        with VERIFY:
+            self.verified(self.anna)
+            verify.withdraw_identity(self.anna.user)                # their age stays: it is proven
+            self.assertEqual(services.maintain()["moved"], 1)
+            self.assertEqual((verify.checked(self.anna.user_id), verify.age_over(self.anna.user_id)), (None, 18))
+            self.anna.refresh_from_db()
+            self.assertEqual((self.anna.id_name, self.anna.id_birth_date), ("", None))
+
     def test_without_the_key_it_stays_where_it_is(self):
         with VERIFY, override_settings(VERIFY_KEY=""), self.assertLogs("ultrastore_portal.affiliates.verification", "ERROR"):
             self.assertEqual(services.maintain()["moved"], 0)
@@ -525,6 +536,7 @@ class IdentityTests(AffiliateCase):
             with self.captureOnCommitCallbacks(execute=True):
                 self.assertEqual(services.maintain()["asked"], 1)
             self.assertEqual([(m.to, "go on being paid" in m.body) for m in mail.outbox], [([self.anna.user.email], True)])
+            self.assertTrue(mail.outbox[-1].body.rstrip().endswith("/verify/") or "/verify/\n" in mail.outbox[-1].body, mail.outbox[-1].body)   # the page with what to do
             self.assertEqual(services.maintain()["asked"], 0)
             last = verification.due()
             self.anna.refresh_from_db()

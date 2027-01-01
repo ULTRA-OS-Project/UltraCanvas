@@ -95,9 +95,13 @@ def choices(user) -> list[dict]:
     return [*out, {"what": "identity", "organisation": "", "text": TEXTS["identity"]}] + [{"what": "acts", "organisation": row["id"], "text": f"{TEXTS['acts']} {row['name']}"} for row in services.acts_for(user.pk)]
 
 
+def _identity(account: int) -> Proof | None:
+    return Proof.objects.filter(kind=Proof.IDENTITY, account=account, withdrawn_at__isnull=True).order_by("-id").first()
+
+
 def _name(account: int) -> dict | None:
     """The name for the code. An age is true after the document ran out, and so is the name."""
-    return services.opened_person(Proof.objects.filter(kind=Proof.IDENTITY, account=account, withdrawn_at__isnull=True).order_by("-id").first())
+    return services.opened_person(_identity(account))
 
 
 def make(user, what: str, organisation: str = "") -> dict:
@@ -105,9 +109,10 @@ def make(user, what: str, organisation: str = "") -> dict:
     row = next((row for row in choices(user) if row["what"] == what and row["organisation"] == (organisation if what == "acts" else "")), None)
     if row is None:
         raise services.Refused("There is no such proof to show. A code has your first name and an initial on it, from your identity check.")
-    proof = services.age_proof(user.pk) if what in ("age_16", "age_18") else services.checked(user.pk)
+    # An age and a name can be from two checks: the code is worth the weaker.
+    strength = min((proof.strength for proof in (services.age_proof(user.pk) if what in ("age_16", "age_18") else None, _identity(user.pk)) if proof is not None), key=Proof.RANK.get)
     now = int(time.time())
-    payload = {"s": what, "n": people.first_and_initial(_name(user.pk)), "l": proof.strength, "t": now}
+    payload = {"s": what, "n": people.first_and_initial(_name(user.pk)), "l": strength, "t": now}
     if what == "acts":
         payload["o"] = services.mark(organisation)["name"]
     signed = _key_id(_public()) + "." + _b64(json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode())

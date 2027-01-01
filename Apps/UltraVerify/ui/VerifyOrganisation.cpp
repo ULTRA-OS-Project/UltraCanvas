@@ -52,14 +52,21 @@ void VerifyWindow::BuildOrganisation() {
         which->onSelectionChanged = [this, there](int index, const DropdownItem&) {
             if (index < 0 || static_cast<size_t>(index) >= there.size()) return;
             organisation_ = there[static_cast<size_t>(index)].first;
+            SetNotice("");
+            SayLoading();      // nothing of the other one is left to press
             LoadManaged();
         };
         pane.AddChild(which);
     }
     managedPane_ = Ui::MakeColumn("uvManaged", Ui::kGap);
-    managedPane_->AddChild(Ui::MakeWrapped("uvManagedLoading", Tr("Loading…"), Ui::SizeBody(), LabelVariant::Muted));
+    SayLoading();
     pane.AddChild(managedPane_);
     LoadManaged();
+}
+
+void VerifyWindow::SayLoading() {
+    managedPane_->ClearChildren();
+    managedPane_->AddChild(Ui::MakeWrapped("uvManagedLoading", Tr("Loading…"), Ui::SizeBody(), LabelVariant::Muted));
 }
 
 void VerifyWindow::LoadManaged() {
@@ -67,18 +74,21 @@ void VerifyWindow::LoadManaged() {
     Ask<Managed>([id](const Client& client, const std::string& token) { return client.GetManaged(token, id); },
                  [this, id](const Managed& managed) {
                      if (id == organisation_) ShowManaged(managed);
+                 },
+                 [this, id](const Error&) {
+                     if (id == organisation_ && managedPane_) managedPane_->ClearChildren();   // the notice says why
                  });
 }
 
-void VerifyWindow::ChangeManaged(const std::string& action, const Fields& fields, const std::string& done) {
+void VerifyWindow::ChangeManaged(const std::string& id, const std::string& action, const Fields& fields, const std::string& done) {
     SetNotice("");
-    Ask<Managed>([id = organisation_, action, fields](const Client& client, const std::string& token) { return client.Manage(token, id, action, fields); },
-                 [this, done](const Managed& managed) {
-                     if (!managed.gone) {
-                         ShowManaged(managed);
-                     } else {          // whoever steps down, or ends it, has no more to see of it
-                         organisation_.clear();
+    Ask<Managed>([id, action, fields](const Client& client, const std::string& token) { return client.Manage(token, id, action, fields); },
+                 [this, id, done](const Managed& managed) {
+                     if (managed.gone) {          // whoever steps down, or ends it, has no more to see of it
+                         if (id == organisation_) organisation_.clear();
                          LoadMe();
+                     } else if (id == organisation_) {
+                         ShowManaged(managed);
                      }
                      SetNotice(done);
                  });
@@ -106,12 +116,10 @@ void VerifyWindow::ShowManaged(const Managed& m) {
             if (person.me || m.mayManage) {
                 end = Ui::MakePill(id + "End", person.me ? Tr("Step down") : Tr("Take off"), 90);
                 end->SetAccessibleName(end->GetText() + ": " + person.name);
-                end->onClick = [this, account = std::to_string(person.account), name = person.name, me = person.me]() {
+                end->onClick = [this, which = m.id, account = std::to_string(person.account), name = person.name, me = person.me]() {
                     UltraCanvasAlert::Confirm(me ? Tr("Step down? You act for it no more, and somebody has to ask you again.") : TrF("Take {0} off? They act for it no more.", name),
                                               me ? Tr("Step down") : Tr("Take off"),
-                                              [this, account](bool yes) {
-                                                  if (yes) ChangeManaged("end", {{"account", account}}, "");
-                                              },
+                                              WhenYes([this, which, account]() { ChangeManaged(which, "end", {{"account", account}}, ""); }),
                                               window_.get());
                 };
             }
@@ -123,7 +131,7 @@ void VerifyWindow::ShowManaged(const Managed& m) {
             if (m.mayManage) {
                 back = Ui::MakePill(id + "Back", Tr("Take back"), 90);
                 back->SetAccessibleName(Tr("Take back") + ": " + invitation.email);
-                back->onClick = [this, which = std::to_string(invitation.id)]() { ChangeManaged("uninvite", {{"invitation", which}}, ""); };
+                back->onClick = [this, which = m.id, mail = std::to_string(invitation.id)]() { ChangeManaged(which, "uninvite", {{"invitation", mail}}, ""); };
             }
             people->AddContent(MakeEntry(id, invitation.email, TrF("Asked; the link in the mail is good until {0}", DayText(invitation.until)), {back}));
         }
@@ -134,9 +142,9 @@ void VerifyWindow::ShowManaged(const Managed& m) {
             email->SetAccessibleName(Tr("Their email address"));
             row->AddChild(email);
             auto invite = Ui::MakePill("uvInvite", Tr("Ask them to act for it"), 150);
-            invite->onClick = [this, weak = std::weak_ptr<UltraCanvasTextInput>(email)]() {
+            invite->onClick = [this, which = m.id, weak = std::weak_ptr<UltraCanvasTextInput>(email)]() {
                 const auto line = weak.lock();
-                if (line && !Trimmed(line->GetText()).empty()) ChangeManaged("invite", {{"email", Trimmed(line->GetText())}}, Tr("They were asked by mail."));
+                if (line && !Trimmed(line->GetText()).empty()) ChangeManaged(which, "invite", {{"email", Trimmed(line->GetText())}}, Tr("They were asked by mail."));
             };
             row->AddChild(invite);
             people->AddContent(row);
@@ -166,7 +174,7 @@ void VerifyWindow::ShowManaged(const Managed& m) {
             row->AddChild(copy);
             site->AddContent(row);
         }
-        site->AddActionButton("uvSiteCheck", Tr("Check it now"), [this]() { ChangeManaged("check_domain", {}, Tr("The website is proven.")); }, 120.0f);
+        site->AddActionButton("uvSiteCheck", Tr("Check it now"), [this, which = m.id]() { ChangeManaged(which, "check_domain", {}, Tr("The website is proven.")); }, 120.0f);
     }
     auto row = Ui::MakeRow("uvSiteRow");
     auto domain = Ui::Grow(CreateTextInput("uvDomain", 0, 0, 0, Ui::kControlHeight));
@@ -174,9 +182,9 @@ void VerifyWindow::ShowManaged(const Managed& m) {
     domain->SetAccessibleName(Tr("Domain"));
     row->AddChild(domain);
     auto save = Ui::MakePill("uvDomainSave", Tr("Save"), 80);
-    save->onClick = [this, weak = std::weak_ptr<UltraCanvasTextInput>(domain)]() {
+    save->onClick = [this, which = m.id, weak = std::weak_ptr<UltraCanvasTextInput>(domain)]() {
         const auto line = weak.lock();
-        if (line && !Trimmed(line->GetText()).empty()) ChangeManaged("domain", {{"domain", Trimmed(line->GetText())}}, "");
+        if (line && !Trimmed(line->GetText()).empty()) ChangeManaged(which, "domain", {{"domain", Trimmed(line->GetText())}}, "");
     };
     row->AddChild(save);
     site->AddContent(row);
@@ -184,11 +192,9 @@ void VerifyWindow::ShowManaged(const Managed& m) {
 
     if (m.confirmed && m.mayManage) {
         auto end = Ui::MakeSection("uvEnd", Tr("End the confirmation"), Tr("The mark and the public page say at once that it is over, and nobody acts for it here any more."));
-        end->AddActionButton("uvEndButton", Tr("End the confirmation"), [this, name = m.name]() {
+        end->AddActionButton("uvEndButton", Tr("End the confirmation"), [this, which = m.id, name = m.name]() {
             UltraCanvasAlert::Confirm(TrF("End the confirmation of {0}? It has to be checked from the start again.", name), Tr("End the confirmation"),
-                                      [this](bool yes) {
-                                          if (yes) ChangeManaged("leave", {}, "");
-                                      },
+                                      WhenYes([this, which]() { ChangeManaged(which, "leave", {}, ""); }),
                                       window_.get());
         }, 120.0f);
         managedPane_->AddChild(end);

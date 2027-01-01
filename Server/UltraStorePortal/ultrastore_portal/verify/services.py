@@ -168,15 +168,17 @@ def checked(account: int | None, least: str = Proof.SEEN) -> Proof | None:
 
 
 def age_proof(account: int | None) -> Proof | None:
-    """What is proven of somebody's age. People get older: while their
-    birthday is sealed here, a proof that says 16 says 18 from that day on."""
+    """What is proven of somebody's age. People get older: while the birthday
+    it was worked out from is sealed here, a proof that says 16 says 18 from
+    that day on - not by the birthday of a weaker check that came later."""
     proof = Proof.objects.valid().filter(kind=Proof.AGE, account=account).order_by("-id").first() if account is not None else None
     if proof is not None and proof.facts["over"] < constants.ADULT:
-        person = opened_person(Proof.objects.filter(kind=Proof.IDENTITY, account=account, withdrawn_at__isnull=True).order_by("-id").first())
+        identity = Proof.objects.filter(kind=Proof.IDENTITY, account=account, withdrawn_at__isnull=True).order_by("-id").first()
+        person = opened_person(identity) if identity is not None and identity.at_least(proof.strength) else None
         now = people_of.old_enough(dt.date.fromisoformat(person["birthday"]), timezone.localdate()) if person else 0
         if now > proof.facts["over"]:
             proof.facts = {**proof.facts, "over": now}
-            proof.save(update_fields=["facts"])
+            Proof.objects.filter(pk=proof.pk).update(facts=proof.facts)   # it may be deleted at this moment
     return proof
 
 
@@ -884,6 +886,7 @@ def _write_down(case: Case, operator, method: str, before: str, given: dict) -> 
     if not answer.ok:
         raise Refused(answer.text)
     held = Proof.objects.filter(kind=Proof.IDENTITY, account=case.account).order_by("-id").first()
+    age_proof(case.account)   # as old as the birthday before says they are today: it goes now
     try:
         proof = _prove(Proof.IDENTITY, method, answer, account=case.account, case=case, by=operator)
     except seal.SealError as error:
@@ -894,11 +897,14 @@ def _write_down(case: Case, operator, method: str, before: str, given: dict) -> 
     if before == OTHER:
         Mark.objects.filter(account=case.account).delete()
         Proof.objects.filter(kind=Proof.PHONE, account=case.account).delete()
+        told.ask_anew(case.account)   # the yes to telling a service was somebody else's
         for row in Representative.objects.filter(account=case.account, ended_at__isnull=True).select_related("organisation"):
             if row.organisation_id == case.organisation_id:   # it goes on, and who may act is decided for this person
                 Representative.objects.filter(pk=row.pk).update(ended_at=timezone.now(), sealed="")
             else:
                 _step_out(row, "another person uses the account that acted for it")
+    elif held is not None and held.person_hash != proof.person_hash:
+        told.ask_anew(case.account, ["verified_name"])   # they said yes to the name from before
     audit(operator, "verify.identity", "verify_case", case.public_id, account=case.account, proof=proof.pk, strength=proof.strength,
           **({"before": before} if before else {}))
     _identity_changed(case)
@@ -909,11 +915,12 @@ def _write_down(case: Case, operator, method: str, before: str, given: dict) -> 
 
 
 def _prove_age(identity: Proof, answer: methods.Answer, *, case: Case | None, by, same: bool) -> None:
-    """How old they are, without the birthday. What was proven better before,
-    of the same person, stays."""
+    """How old they are, without the birthday. What a stronger check said of
+    the same person stays; one as strong, or stronger, takes its place also
+    when it says less: the birthday from before was wrong."""
     over = people_of.old_enough(dt.date.fromisoformat(answer.person["birthday"]), timezone.localdate())
     held = age_proof(identity.account)
-    if same and held is not None and held.facts["over"] >= over and held.at_least(identity.strength):
+    if same and held is not None and held.facts["over"] >= over and not identity.at_least(held.strength):
         return
     _prove(Proof.AGE, identity.method, methods.Answer(True, facts={"over": over}, strength=identity.strength), account=identity.account, case=case, by=by)
 
@@ -1297,6 +1304,7 @@ def withdraw_identity(user) -> None:
         _forget_notes(user)
         for case in Case.objects.select_for_update().filter(account=user.pk, state__in=Case.OPEN):
             _settle(case)
+        told.ask_anew(user.pk, ["verified_name", "organisations"])   # another check, another yes
         told.look_again(user.pk)
         audit(user, "verify.identity_withdraw", "account", str(user.pk))
 
@@ -1429,6 +1437,10 @@ def maintain() -> dict:
     said to whom forgotten after its months."""
     now, today = timezone.now(), timezone.localdate()
     done = {"papers": 0, "left": 0, "lapsed": 0, "looked_up": 0, "ended": 0, "renewals": 0}
+    if not enabled():   # nobody decides now, and a picture's days go on
+        with atomic():
+            done["papers"] = papers.remove(Evidence.objects.filter(created__lt=now - dt.timedelta(days=constants.EVIDENCE_DAYS)))
+        return {**done, "left": _prove_gone()}
     with atomic():
         old = Evidence.objects.filter(created__lt=now - dt.timedelta(days=constants.EVIDENCE_DAYS))
         cases = set(old.values_list("case_id", flat=True))
@@ -1473,6 +1485,12 @@ def maintain() -> dict:
         for proof in ending.select_related("organisation"):
             done["renewals"] += _look_again(proof.organisation, f"The confirmation ends on {proof.valid_until:%Y-%m-%d}.")
     return done
+
+
+def papers_there() -> bool:
+    """Whether a paper or a picture is kept: then there is something to do
+    every day, also while UltraVerify is off."""
+    return Evidence.objects.exists() or bool(papers.unnamed())
 
 
 def left_over() -> list[str]:

@@ -73,8 +73,10 @@ It is prepared on the device before anything is sent (`core/DocumentPicture.h`):
 3. What nobody is to see is covered with black boxes: dragged with the mouse
    or a finger, or with the keyboard (Enter puts one in the middle, the arrow
    keys move it, with Shift they change its size, Delete takes it away). A box
-   is part of the picture that is sent, not a layer over it. It cannot be sent
-   before the person has said that the number is covered.
+   is part of the picture that is sent, not a layer over it. It is sent only
+   with a box on it, or when the person has said of this picture that no number
+   is to be seen. Whether the box is over the number nobody checks here: the
+   verifier sees it, and the picture is deleted with the decision.
 
 The picture is held in memory only, and the file dialog's small previews are
 not kept on the disk in this application. The service makes the picture anew

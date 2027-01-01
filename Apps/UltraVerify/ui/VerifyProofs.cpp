@@ -62,9 +62,9 @@ void VerifyWindow::BuildProofs() {
 }
 
 void VerifyWindow::DeleteProof(const std::string& kind, const std::string& question) {
-    UltraCanvasAlert::Confirm(question, Tr("Delete"), [this, kind](bool yes) {
-        if (yes) ChangeMe([kind](const Client& client, const std::string& token) { return client.DeleteProof(token, kind); }, Tr("It is deleted."));
-    }, window_.get());
+    UltraCanvasAlert::Confirm(question, Tr("Delete"), WhenYes([this, kind]() {
+        ChangeMe([kind](const Client& client, const std::string& token) { return client.DeleteProof(token, kind); }, Tr("It is deleted."));
+    }), window_.get());
 }
 
 // ----- the code to show -----

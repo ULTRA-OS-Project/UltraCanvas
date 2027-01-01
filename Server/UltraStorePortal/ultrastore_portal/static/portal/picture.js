@@ -55,7 +55,7 @@
     input.addEventListener("change", function () {
       var file = input.files[0];
       if (ready) { ready = false; return; }   // the prepared picture, put there below
-      covers = []; picture = null; say("");
+      covers = []; picture = null; bare.checked = false; say("");   // it was said of the picture before
       box.hidden = true;
       if (!file) return;
       var image = new Image(), address = URL.createObjectURL(file);

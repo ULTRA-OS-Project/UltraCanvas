@@ -43,10 +43,12 @@ LATE = dt.timedelta(hours=48)   # a day left out is no alarm yet
 
 def parts(which: str) -> list[tuple[str, str]]:
     """The parts this store has: without a bucket there is no storage to
-    look after, and no check while UltraVerify is off."""
+    look after, and no check while UltraVerify is off - but what was sent to
+    it before is deleted in time."""
     from ..storage import objects
+    from ..verify import services as verify
 
-    here = {"storage": lambda: not objects.missing_settings(), "verify": lambda: settings.VERIFY}
+    here = {"storage": lambda: not objects.missing_settings(), "verify": lambda: settings.VERIFY or verify.papers_there()}
     return [part for part in PARTS[which] if part[0] not in here or here[part[0]]()]
 
 

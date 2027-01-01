@@ -19,6 +19,7 @@ from django.utils import timezone
 
 from .. import texts
 from ..identity import hosts
+from ..store.models import Setting
 from ..store.services import audit
 from . import constants, methods, names, seal, services, told
 from .db import atomic
@@ -54,6 +55,7 @@ def delete(user, kind: str) -> None:
             raise Refused("There is no such proof.")
         if kind == Proof.AGE:
             services.withdraw_identity(user)
+            told.ask_anew(user.pk)
         audit(user, "verify.proof_delete", "account", str(user.pk), kind=kind)
         told.look_again(user.pk)
 
@@ -84,7 +86,8 @@ def send_phone_code(user, number: str) -> str:
     if not seal.configured() or not texts.can_send():
         raise Refused("No text can be sent at the moment. Try again in a few days.")
     with atomic():
-        get_user_model().objects.select_for_update().get(pk=user.pk)   # two at once count one after the other
+        Setting.objects.get_or_create(key="verify.texts", defaults={"value": ""})
+        Setting.objects.select_for_update().get(key="verify.texts")   # two at once, of two accounts as well, are counted one after the other
         try:
             row, code, used_up = phones.make(user.pk, cleaned)
         except phones.TooMany as refused:
@@ -186,16 +189,18 @@ def _holds(mark: Mark, name: str) -> Proof | None:
 
 def marks_of(shown) -> dict[tuple[int, str], dict]:
     """The marks beside the names a page shows: for each (account, name) that
-    has one - few do - {"mark", "url"}. None while the account is closed."""
+    has one - few do - {"mark", "url"}. None while the account is closed, or
+    calls itself something else now; a name from before, under a review, keeps
+    the mark as long as it is the checked one in another spelling."""
     shown = {(account, name) for account, name in shown if account is not None}
     if not shown or not services.enabled():
         return {}
     found = {mark.account: mark for mark in Mark.objects.filter(account__in={account for account, _ in shown})}
     if found:       # the accounts may be in another database: asked for apart
-        there = set(get_user_model().objects.filter(pk__in=found, is_active=True).values_list("pk", flat=True))
-        found = {account: mark for account, mark in found.items() if account in there}
+        called = dict(get_user_model().objects.filter(pk__in=found, is_active=True).values_list("pk", "name"))
+        found = {account: mark for account, mark in found.items() if account in called and _holds(mark, called[account]) is not None}
     return {(account, name): {"mark": "Identity checked", "url": hosts.verify_url("person", found[account].public_id)}
-            for account, name in shown if account in found and _holds(found[account], name) is not None}
+            for account, name in shown if account in found and (name == called[account] or is_called(account, name))}
 
 
 def mark_of(account: int, name: str) -> dict | None:
@@ -227,7 +232,9 @@ def take_over(account: int, *, name: str, birthday, document: str, country: str,
     Raises seal.SealError without the key. Returns the kinds that were made."""
     made = []
     with atomic():
-        if name and birthday and not Proof.objects.filter(kind=Proof.IDENTITY, account=account).exists():
+        # Somebody who was checked here, and deleted it, is not written down again.
+        been = Proof.objects.filter(kind__in=(Proof.IDENTITY, Proof.AGE), account=account).exists() or Case.objects.filter(account=account, state=Case.CONFIRMED).exists()
+        if name and birthday and not been:
             words = name.split()
             person = {"first": " ".join(words[:-1]), "surname": words[-1], "birthday": birthday.isoformat()}
             longest = people_of.years(timezone.localtime(at).date(), constants.IDENTITY_YEARS)

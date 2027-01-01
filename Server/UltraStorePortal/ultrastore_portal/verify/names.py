@@ -27,12 +27,29 @@ LOOK_ALIKE = str.maketrans({
 CLOSE = 0.88
 
 
+def _accented(letter: str) -> bool:
+    """Whether a sign on this letter is an accent, which names are written
+    with and without. In other scripts it is a vowel, or makes another letter."""
+    return unicodedata.name(letter, "").startswith(("LATIN ", "GREEK ", "CYRILLIC "))
+
+
+def _without_accents(text: str) -> str:
+    out, letter = [], ""
+    for c in unicodedata.normalize("NFKD", text):
+        if unicodedata.category(c)[0] != "M":
+            letter = c
+        elif _accented(letter):
+            continue
+        out.append(c)
+    return "".join(out)
+
+
 def plain(name: str) -> str:
     """Lower case, without accents and signs: "Müller & Söhne" is "mueller soehne"."""
     text = unicodedata.normalize("NFKC", name or "").casefold().translate(GERMAN)
-    text = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+    text = _without_accents(text)
     text = re.sub(r"(?<=\b\w)\.\s?(?=\w\b)", "", text)      # e. V., s.r.l.
-    return " ".join(re.sub(r"[^\w]+", " ", text).split())
+    return " ".join("".join(c if unicodedata.category(c)[0] in "LMN" else " " for c in text).split())
 
 
 def core(name: str) -> str:

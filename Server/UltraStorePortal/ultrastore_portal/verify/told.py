@@ -14,7 +14,9 @@ A service asks at the account's sign-in, by scopes:
   children.
 - **Nothing is told without the person's yes** on the consent page, for our own
   services as well (identity/views.py), and nothing any more once they take it
-  back: it is looked up each time a service asks, not carried in its token.
+  back: it is looked up each time a service asks (/oauth/userinfo), and is in
+  no token it keeps. Once the proof is deleted, or the account is another
+  person's, a service is told of the next one only after another yes.
 - **Only our own services may ask** as yet (decision V10): identity/models.py,
   Client.clean.
 
@@ -145,8 +147,8 @@ def settled(user, client: Client, consent: Consent | None, scopes) -> bool:
 
 
 def verified_claims(user, client: Client, scopes) -> dict:
-    """{"verified_claims": ...} for the token or the userinfo answer, and {}
-    when there is nothing to say. What is said is written down."""
+    """{"verified_claims": ...} for the userinfo answer, and {} when there is
+    nothing to say. What is said is written down."""
     wanted = asked(scopes)
     consent = Consent.objects.filter(user=user, client=client).first() if wanted and services.enabled() else None
     if consent is None:
@@ -187,12 +189,24 @@ def take_back(user, pk: int) -> Disclosure:
         row = told(user.pk).filter(pk=pk, ended_at__isnull=True).first()
         if row is None:
             raise services.Refused("That is taken back already.")
-        for consent in Consent.objects.select_for_update().filter(user=user, client__client_id=row.client):
-            consent.scope = " ".join(scope for scope in consent.scope.split() if scope != row.scope)
-            consent.save(update_fields=["scope"])
+        _unsay(Consent.objects.filter(user=user, client__client_id=row.client), {row.scope})
         _end(told(user.pk).filter(client=row.client, scope=row.scope), by_person=True)
         audit(user, "verify.told_end", "oidc_client", row.client, scope=row.scope)
         return row
+
+
+def _unsay(consents, scopes: set) -> None:
+    for consent in consents.select_for_update():
+        consent.scope = " ".join(scope for scope in consent.scope.split() if scope not in scopes)
+        consent.save(update_fields=["scope"])
+
+
+def ask_anew(account: int, scopes=VERIFIED) -> None:
+    """What the person said yes to is not what would be told now: no service
+    hears the new of it before they are asked again."""
+    with transaction.atomic():
+        _unsay(Consent.objects.filter(user_id=account), set(scopes))
+        _end(told(account).filter(scope__in=list(scopes)), by_person=False)
 
 
 def declined(user, client: Client, scopes) -> None:

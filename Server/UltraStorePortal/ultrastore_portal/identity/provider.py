@@ -16,7 +16,8 @@ or hybrid flow, no password grant, no request objects.
     password_changed every grant and every other sign-in ends
 
 What UltraVerify confirmed (age_18 and its like) is told by verify/told.py:
-looked up each time, and only while the person's yes to it stands.
+looked up each time at userinfo, only while the person's yes to it stands, and
+in no token.
 
 What is refused, and how:
 
@@ -235,8 +236,8 @@ def subject(user, client: Client) -> str:
     return keys.b64(hmac.new(keys.subject_secret(), message, hashlib.sha256).digest())
 
 
-def claims_for(user, client: Client, scopes) -> dict:
-    claims = told.verified_claims(user, client, scopes)
+def claims_for(user, scopes) -> dict:
+    claims = {}
     if "profile" in scopes:
         claims["name"] = user.display_name
     if "email" in scopes:
@@ -259,7 +260,7 @@ def id_token(grant: Grant, access_token: str = "", scope: str | None = None, wit
     if access_token:
         half = hashlib.sha256(access_token.encode()).digest()[:16]
         claims["at_hash"] = keys.b64(half)
-    claims.update(claims_for(grant.user, grant.client, scopes))
+    claims.update(claims_for(grant.user, scopes))   # nothing of UltraVerify's: a service keeps this token
     return keys.sign(claims)
 
 
@@ -318,7 +319,8 @@ def userinfo(access_token: str) -> dict:
     row = find_token(access_token, Token.ACCESS)
     if row is None or not row.live or not row.grant.user.is_active or "openid" not in row.scope.split():
         raise OAuthError("invalid_token", "The access token is wrong, ran out, or was taken back.", 401)
-    return {"sub": subject(row.grant.user, row.grant.client), **claims_for(row.grant.user, row.grant.client, row.scope.split())}
+    user, client, scopes = row.grant.user, row.grant.client, row.scope.split()
+    return {"sub": subject(user, client), **told.verified_claims(user, client, scopes), **claims_for(user, scopes)}
 
 
 def person_of(access_token: str):

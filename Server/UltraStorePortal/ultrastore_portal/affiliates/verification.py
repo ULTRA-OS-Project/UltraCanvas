@@ -127,7 +127,7 @@ def remind() -> int:
                     "Who is an affiliate of the store is known to it by a video call with UltraVerify. Yours was checked by the programme itself, from your document, "
                     f"before there was UltraVerify. Please have it checked there by {last:%d %B %Y}: it takes a few minutes and costs nothing. "
                     "Your links go on counting and you go on being paid. What the programme had written down of your document is in UltraVerify now, "
-                    "sealed, and no longer in the programme.", hosts.verify_url("get"))
+                    "sealed, and no longer in the programme.", hosts.verify_url("home"))
         profile.verify_told = today
         profile.save(update_fields=["verify_told"])
         told += 1
