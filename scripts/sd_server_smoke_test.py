@@ -4,8 +4,8 @@
 Starts the server with the arguments of the local runtime
 (local_detail::BuildEngineArgs for sd-server), checks that it answers only to
 its key, asks for one small picture through the job API the UltraAI adapter
-speaks, and checks the PNG that comes back: its size, and that it shows
-something rather than one flat colour. Run by .github/workflows/sd-server.yml
+speaks, and checks the PNG that comes back: its size, and that it shows what
+was asked for, a red apple on a white table. Run by .github/workflows/sd-server.yml
 on every build; it works the same on a developer's machine:
 
     python3 -I scripts/sd_server_smoke_test.py --server build/bin/sd-server \\
@@ -162,6 +162,23 @@ def png_pixels(data):
     return width, height, channels, bytes(out)
 
 
+def mean_colour(pixels, width, channels, left, top, right, bottom):
+    """The mean red, green and blue of a part of the picture."""
+    total, count = [0, 0, 0], (right - left) * (bottom - top)
+    for y in range(top, bottom):
+        row = pixels[(y * width + left) * channels:(y * width + right) * channels]
+        for c in range(3):
+            total[c] += sum(row[c::channels])
+    return [t / count for t in total]
+
+
+def red_lead(pixels, width, height, channels):
+    """By how much red leads the other two in the middle quarter of the picture."""
+    red, green, blue = mean_colour(pixels, width, channels, width * 3 // 8, height * 3 // 8,
+                                   width * 5 // 8, height * 5 // 8)
+    return red - max(green, blue)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--server", required=True, type=pathlib.Path)
@@ -275,6 +292,14 @@ def main():
         print(f"{width}x{height}, {len(picture)} bytes, mean {mean:.1f}, spread {spread:.1f}")
         if spread < 15:
             return fail("the picture is one flat colour")
+        # A device that computes wrongly still gives the picture shapes. The
+        # apple is in the middle and red (by 100 and more in right pictures,
+        # by less than nothing in a wrong one), the table below it light.
+        lead = red_lead(pixels, width, height, channels)
+        table = mean_colour(pixels, width, channels, 0, height * 3 // 4, width, height)
+        print(f"the middle is redder by {lead:.0f}, the lower edge is {sum(table) / 3:.0f} light")
+        if lead < 60 or sum(table) / 3 < 180:
+            return fail("this is no red apple on a white table: the device computes wrongly")
         if str(args.diffusion.resolve()).encode() in picture:
             return fail("the picture names a file of this computer")
         if args.expect and args.expect not in log_file.read_text(errors="replace"):
