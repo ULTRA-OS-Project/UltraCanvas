@@ -1204,7 +1204,7 @@ void UltraCanvasLocalisationEditor::ArrangeWindow() {
 void UltraCanvasLocalisationEditor::ApplyDetailLook(const UltraCanvasTheme& theme) {
     if (!detailPanel) return;
     detailPanel->SetBackgroundColor(theme.roles.well);
-    detailPanel->SetBorders(1.0f, theme.roles.line, 4.0f);
+    detailPanel->SetBorders(1.0f, theme.roles.line, ThemeRadius::Control);
     const Color muted = MarkColorsFor(theme).muted;
     if (detailSets) detailSets->SetTextColor(muted);
 }

@@ -147,7 +147,7 @@ std::shared_ptr<UltraCanvasContainer> FigureRow(const std::string& id, const std
     const PanelPalette& colors = PanelColors();
     auto line = Row(id, 24);
     line->SetBackgroundColor(colors.row);
-    line->SetBorders(0, Colors::Transparent, 6);
+    line->SetBorders(0, Colors::Transparent, ThemeRadius::Control);
     line->SetPadding(2, 8);
     auto label = Line(id + ".Name", name, 180, 18, 9.5f, colors.text);
     label->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f);
@@ -189,7 +189,7 @@ std::shared_ptr<UltraCanvasContainer> MarketTile(const std::string& id, float wi
     tile->layout.SetFlexColumn().SetFlexGap(2).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     tile->layoutItem.SetFlexShrink(0.0f);
     tile->SetBackgroundColor(PanelColors().row);
-    tile->SetBorders(0, Colors::Transparent, 6);
+    tile->SetBorders(0, Colors::Transparent, ThemeRadius::Control);
     tile->SetPadding(4, 8);
     tile->SetTooltip(tip);
     return tile;
@@ -347,7 +347,7 @@ std::shared_ptr<UltraCanvasButton> Headline(const std::string& id, const std::st
     style.hoverTextColor = colors.linkHover;
     style.pressedTextColor = colors.linkHover;
     style.borderWidth = 0;
-    style.cornerRadius = 4;
+    style.cornerRadius = ThemeRadius::Control;
     style.fontSize = 10.5f;
     style.textAlign = TextAlignment::Left;
     style.wrap = TextWrap::WrapWord;
@@ -2030,7 +2030,7 @@ void UltraDesktopWidgetBoard::FillStocks(const DesktopWidget& widget, CardView& 
         const StockQuote* quote = hub_.Quote(symbol);
         auto row = Row(rowId, 36);
         row->SetBackgroundColor(colors.row);
-        row->SetBorders(0, Colors::Transparent, 6);
+        row->SetBorders(0, Colors::Transparent, ThemeRadius::Control);
         row->SetPadding(2, 8);
         auto names = CreateContainer(rowId + ".Names", 0, 0, 0, 0);
         names->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
@@ -2676,7 +2676,7 @@ void UltraDesktopWidgetBoard::BuildMemory(CardView& view) {
         const bool drawn = i < 3;
         auto row = Row(rowId, 24);
         row->SetBackgroundColor(colors.row);
-        row->SetBorders(0, Colors::Transparent, 6);
+        row->SetBorders(0, Colors::Transparent, ThemeRadius::Control);
         row->SetPadding(2, 8);
         row->SetTooltip(parts[i].tip);
         auto key = CreateContainer(rowId + ".Key", 0, 0, 10, 10);

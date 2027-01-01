@@ -187,7 +187,7 @@
   "Screens": "Pantalles",
   "Screens and layout": "Pantalles i disposició",
   "Scrollbars": "Barres de desplaçament",
-  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners shape the scrollbars' ends for now; buttons and fields keep theirs.": "Les barres de desplaçament que només es mostren en apuntar apareixen quan el punter és sobre una vista i mentre aquesta es desplaça; Sistema fa el mateix que aquest ordinador. De moment, les cantonades donen forma als extrems de les barres de desplaçament; els botons i els camps conserven les seves.",
+  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners are those of buttons, fields, lists and menus, and of the scrollbars' ends.": "Les barres de desplaçament que només es mostren en apuntar apareixen quan el punter és sobre una vista i mentre aquesta es desplaça; Sistema fa el mateix que aquest ordinador. Les cantonades són les dels botons, els camps, les llistes i els menús, i les dels extrems de les barres de desplaçament.",
   "Search first, then choose the place here": "Cerqueu primer i després trieu el lloc aquí",
   "Searching...": "S'està cercant…",
   "Second battery warning": "Segon avís de bateria",

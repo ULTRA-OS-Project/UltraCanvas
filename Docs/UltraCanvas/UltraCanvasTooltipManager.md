@@ -212,7 +212,7 @@ struct TooltipStyle {
     int paddingTop = 7, paddingBottom = 7;
     int maxWidth = 450;        // text wraps beyond this width
     int borderWidth = 1;
-    float cornerRadius = 6.0f;
+    float cornerRadius = ThemeRadius::Surface;   // the theme's, or a number of pixels
     int columnGap = 14;        // gap between adjacent table columns
     int rowSpacing = 2;        // vertical gap between content blocks
 

@@ -131,8 +131,8 @@ inline float SizeSmall()     { return static_cast<float>(UltraCanvas::UltraCanva
 constexpr float kPagePadding   = 10.0f;
 constexpr float kGap           = 8.0f;
 constexpr float kInnerGap      = 6.0f;
-constexpr float kCardRadius    = 8.0f;
-constexpr float kControlRadius = 5.0f;
+constexpr float kCardRadius    = UltraCanvas::ThemeRadius::Surface;
+constexpr float kControlRadius = UltraCanvas::ThemeRadius::Control;
 constexpr float kControlHeight = 24.0f;
 constexpr float kToolbarHeight = 28.0f;
 

@@ -72,7 +72,7 @@ classes.
 
 - **Checkbox states**: Unchecked, Checked and (optionally) Indeterminate, with
   a click cycling through them
-- **Three box shapes**: square (`Standard`) or rounded corners (`Rounded`,
+- **Three box shapes**: the theme's corners (`Standard`) or always rounded (`Rounded`,
   `Material`)
 - **Radio buttons** with a ring and a centre dot; clicking the selected radio
   changes nothing
@@ -197,7 +197,7 @@ struct LabeledToggleVisualStyle {
     // Focus ring
     bool hasFocusRing = true;
     Color focusRingColor = Color(0, 120, 215, 128);
-    float focusRingWidth = 2.0f;
+    float focusRingWidth = 0.0f;   // 0: the theme's focus line; FocusRingWidth() is the width either way
 };
 ```
 
@@ -356,14 +356,15 @@ Setting the state in code:
 
 ```cpp
 enum class CheckboxStyle {
-    Standard,   // Default square checkbox
-    Rounded,    // Rounded corners
+    Standard,   // The theme's corners for a mark: 3 px, square or 5 px by the person's choice
+    Rounded,    // Rounded, under square corners too
     Material    // Material Design (rounded with material colors)
 };
 ```
 
-`Standard` draws square corners and ignores `cornerRadius`; `Rounded` and
-`Material` round the box by `cornerRadius`. `Material` does not change any
+All three round the box by `cornerRadius`, the theme's for a mark unless a
+number is set; `Rounded` and `Material` keep at least 2 px where the person
+chose square corners. `Material` does not change any
 colour by itself: set `boxColor` and `checkmarkColor` as well (the demo uses
 blue `Color(33, 150, 243, 255)` with a white checkmark).
 
@@ -389,7 +390,7 @@ struct CheckboxVisualStyle {
     // Layout
     float boxSize = 16.0f;
     float borderWidth = 1.0f;
-    float cornerRadius = 2.0f;
+    float cornerRadius = ThemeRadius::Mark;   // the theme's, or a number of pixels
     float checkmarkThickness = 2.0f;
 };
 ```
@@ -873,8 +874,7 @@ Each control draws, in this order:
 
 1. **The indicator**, at 4 px from the left and centred vertically:
    - checkbox: the box, filled and bordered in the colours of the current
-     state, with square corners for `Standard` and `cornerRadius` for the
-     other two styles; then the tick (three points joined by a line of
+     state, rounded by `cornerRadius`; then the tick (three points joined by a line of
      `checkmarkThickness`) when checked, or a horizontal dash when
      indeterminate;
    - radio: the ring, and the dot when checked.

@@ -185,7 +185,7 @@
   "Screens": "螢幕",
   "Screens and layout": "螢幕和版面配置",
   "Scrollbars": "捲軸",
-  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners shape the scrollbars' ends for now; buttons and fields keep theirs.": "僅在指向時顯示的捲軸會在指標位於檢視上方以及檢視捲動時出現；「系統」則與這部電腦的做法一致。目前「角落」只決定捲軸兩端的形狀；按鈕和欄位保留各自的角落。",
+  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners are those of buttons, fields, lists and menus, and of the scrollbars' ends.": "僅在指向時顯示的捲軸會在指標位於檢視上方以及檢視捲動時出現；「系統」則與這部電腦的做法一致。「角落」適用於按鈕、欄位、清單和功能表，以及捲軸的兩端。",
   "Search first, then choose the place here": "請先搜尋，然後在此選擇地點",
   "Searching...": "正在搜尋...",
   "Second battery warning": "第二次電池警告",

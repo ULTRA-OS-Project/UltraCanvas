@@ -195,7 +195,7 @@
   "Screens": "الشاشات",
   "Screens and layout": "الشاشات والتخطيط",
   "Scrollbars": "أشرطة التمرير",
-  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners shape the scrollbars' ends for now; buttons and fields keep theirs.": "أشرطة التمرير التي تظهر عند الإشارة فقط تظهر حين يكون المؤشر فوق العرض وأثناء تمريره؛ أما «النظام» فيفعل ما يفعله هذا الكمبيوتر. تحدد الزوايا حاليًا شكل طرفي أشرطة التمرير؛ وتحتفظ الأزرار والحقول بزواياها.",
+  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners are those of buttons, fields, lists and menus, and of the scrollbars' ends.": "أشرطة التمرير التي تظهر عند الإشارة فقط تظهر حين يكون المؤشر فوق العرض وأثناء تمريره؛ أما «النظام» فيفعل ما يفعله هذا الكمبيوتر. تنطبق الزوايا على الأزرار والحقول والقوائم، وعلى طرفي أشرطة التمرير.",
   "Search first, then choose the place here": "ابحث أولًا، ثم اختر المكان هنا",
   "Searching...": "جارٍ البحث...",
   "Second battery warning": "تحذير البطارية الثاني",

@@ -233,7 +233,6 @@ std::shared_ptr<UltraCanvasButton> MakeButton(const std::string& id, const std::
                                               std::function<void()> onClick, const std::string& iconFile = "") {
     auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, width, 28, label);
     b->SetFontSize(TextFontSize());
-    b->SetCornerRadius(4.0f);
     // every state named: the two-colour forms lighten the disabled face, which suits only a light look
     const ThemeRoles& roles = UltraCanvasTheme::Current().roles;
     b->SetColors(roles.raised, roles.hover, roles.pressed, roles.panel);

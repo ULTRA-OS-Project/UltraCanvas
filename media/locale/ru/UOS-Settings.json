@@ -189,7 +189,7 @@
   "Screens": "Экраны",
   "Screens and layout": "Экраны и компоновка",
   "Scrollbars": "Полосы прокрутки",
-  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners shape the scrollbars' ends for now; buttons and fields keep theirs.": "Полосы прокрутки, показываемые только при наведении, появляются, когда указатель находится над областью и пока она прокручивается; «Система» поступает так же, как этот компьютер. Углы пока задают форму концов полос прокрутки; у кнопок и полей остаются свои.",
+  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners are those of buttons, fields, lists and menus, and of the scrollbars' ends.": "Полосы прокрутки, показываемые только при наведении, появляются, когда указатель находится над областью и пока она прокручивается; «Система» поступает так же, как этот компьютер. Углы относятся к кнопкам, полям, спискам и меню, а также к концам полос прокрутки.",
   "Search first, then choose the place here": "Сначала выполните поиск, затем выберите место здесь",
   "Searching...": "Поиск...",
   "Second battery warning": "Второе предупреждение об аккумуляторе",

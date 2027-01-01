@@ -185,7 +185,7 @@
   "Screens": "화면",
   "Screens and layout": "화면 및 레이아웃",
   "Scrollbars": "스크롤 막대",
-  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners shape the scrollbars' ends for now; buttons and fields keep theirs.": "가리킬 때만 표시되는 스크롤 막대는 포인터가 보기 위에 있거나 보기가 스크롤되는 동안 나타납니다. 시스템은 이 컴퓨터와 같은 방식을 따릅니다. 모서리는 지금은 스크롤 막대 끝의 모양에만 적용되며, 단추와 필드는 원래 모서리를 유지합니다.",
+  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners are those of buttons, fields, lists and menus, and of the scrollbars' ends.": "가리킬 때만 표시되는 스크롤 막대는 포인터가 보기 위에 있거나 보기가 스크롤되는 동안 나타납니다. 시스템은 이 컴퓨터와 같은 방식을 따릅니다. 모서리는 단추, 필드, 목록, 메뉴와 스크롤 막대의 끝에 적용됩니다.",
   "Search first, then choose the place here": "먼저 검색한 다음 여기에서 장소를 선택하세요",
   "Searching...": "검색 중...",
   "Second battery warning": "두 번째 배터리 경고",

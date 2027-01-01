@@ -126,7 +126,7 @@ namespace UltraCanvas {
         Color backgroundColor       = Colors::White;
         Color borderColor           = Color(180, 180, 180, 255);
         float borderWidth           = 1.0f;
-        float cornerRadius          = 4.0f;
+        float cornerRadius          = ThemeRadius::Surface;   // or a number of pixels, as the cells'
 
         // Header / navigation bar
         Color headerBackgroundColor = Colors::White;
@@ -166,7 +166,7 @@ namespace UltraCanvas {
         float footerHeight          = 32.0f;
         float panelPadding          = 8.0f;
         float weekNumberColumnWidth = 26.0f;
-        float cellCornerRadius      = 4.0f;
+        float cellCornerRadius      = ThemeRadius::Mark;
 
         // Fonts
         std::string fontFamily;
@@ -476,7 +476,7 @@ namespace UltraCanvas {
         Color caretColor        = Colors::Black;
 
         float borderWidth   = 1.0f;
-        float cornerRadius   = 3.0f;
+        float cornerRadius   = ThemeRadius::Control;   // or a number of pixels
         float paddingLeft    = 8.0f;
         float buttonWidth    = 28.0f;
 

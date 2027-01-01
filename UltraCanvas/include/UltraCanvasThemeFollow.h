@@ -11,7 +11,7 @@
 // UltraCanvasThemeFollow keeps the function that set it and calls it again:
 //
 //   UltraCanvasThemeFollow::Fill(card, &ThemeRoles::panel);
-//   UltraCanvasThemeFollow::Frame(card, 1.0f, &ThemeRoles::line, 8.0f);
+//   UltraCanvasThemeFollow::Frame(card, 1.0f, &ThemeRoles::line, ThemeRadius::Surface);
 //   UltraCanvasThemeFollow::Ink(caption, &ThemeRoles::inkMuted);
 //   UltraCanvasThemeFollow::Fill(stripe, Palette::RowStripe);        // Color RowStripe(), the application's
 //   UltraCanvasThemeFollow::Style(chart, "bars", [](auto& c, const UltraCanvasTheme& t) {

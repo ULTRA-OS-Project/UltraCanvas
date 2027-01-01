@@ -330,7 +330,7 @@ struct ButtonStyle {
     TextWrap wrap = TextWrap::WrapNone;      // WrapWord: several lines, from the top of the text area
 
     int iconSpacing = 4;          // space between icon and text
-    float cornerRadius = 3.0f;
+    float cornerRadius = ThemeRadius::Control;   // the theme's, or a number of pixels
 
     bool useIconAsMask = false;
     Color iconMaskColor = Colors::Transparent;   // transparent = follow the text color

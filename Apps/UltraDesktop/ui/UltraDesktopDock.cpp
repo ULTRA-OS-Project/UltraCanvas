@@ -6,6 +6,7 @@
 
 #include "UltraCanvasButton.h"
 #include "UltraCanvasLabel.h"
+#include "UltraCanvasTheme.h"
 #include "UltraCanvasWaveSeparator.h"
 #include "UltraCanvasWindow.h"
 
@@ -95,7 +96,7 @@ void UltraDesktopDock::Fill(const DockSettings& settings, const Look& look, floa
 
     name_ = CreateLabel("Dock.Name", 0, 0, 0, 0, "");
     name_->SetBackgroundColor(look.bar);
-    name_->SetBorders(1, look.line, 7);
+    name_->SetBorders(1, look.line, ThemeRadius::Surface);
     name_->SetTextColor(look.ink);
     name_->SetFontSize(12);
     name_->SetWrap(TextWrap::WrapNone);

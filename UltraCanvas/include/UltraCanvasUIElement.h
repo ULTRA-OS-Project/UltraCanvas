@@ -337,6 +337,8 @@ namespace UltraCanvas {
         }
 
         // ===== BORDER SETTERS =====
+        // A radius is a number of pixels, or one of ThemeRadius for the
+        // corners the theme gives a control, a surface or a mark.
         void SetBorders(float width, const Color& color = Colors::Black, float borderRadius = 0.0f, const UCDashPattern& dash = UCDashPattern()) {
             SetBorderLeft(width, color, borderRadius, dash);
             SetBorderRight(width, color, borderRadius, dash);

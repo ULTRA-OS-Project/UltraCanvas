@@ -185,7 +185,7 @@
   "Screens": "屏幕",
   "Screens and layout": "屏幕和布局",
   "Scrollbars": "滚动条",
-  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners shape the scrollbars' ends for now; buttons and fields keep theirs.": "仅在指向时显示的滚动条会在指针位于视图上方以及视图滚动时出现；“系统”则与这台计算机的做法一致。目前“角”只决定滚动条两端的形状；按钮和字段保持各自的角。",
+  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners are those of buttons, fields, lists and menus, and of the scrollbars' ends.": "仅在指向时显示的滚动条会在指针位于视图上方以及视图滚动时出现；“系统”则与这台计算机的做法一致。“角”适用于按钮、字段、列表和菜单，以及滚动条的两端。",
   "Search first, then choose the place here": "请先搜索，然后在此选择地点",
   "Searching...": "正在搜索…",
   "Second battery warning": "第二次电池警告",

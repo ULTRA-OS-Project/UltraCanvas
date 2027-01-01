@@ -118,3 +118,6 @@ SetIconScale: without an icon the text grows
 ## Apps/UltraDesktop/ui/UltraDesktopDock.cpp
 ## Tests/UltraDesktopDockTest.cpp
 symbols and letters in the dock's ink rise over the dock with the dock's ground under them
+
+## Apps/UltraDesktop/ui/UltraDesktopDock.cpp
+the name over an icon has the theme's corners

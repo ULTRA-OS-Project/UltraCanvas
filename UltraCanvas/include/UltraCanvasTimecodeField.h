@@ -36,7 +36,7 @@ struct TimecodeFieldStyle {
     std::string fontFamily = "Ubuntu Mono";        // tabular figures, so the digits never jitter
     float fontSize    = 12.0f;                     // pixels; the field
     float readoutSize = 18.0f;                     // pixels; the readout variant
-    float cornerRadius = 4.0f;
+    float cornerRadius = ThemeRadius::Control;   // or a number of pixels
     float paddingX    = 8.0f;
 
     static TimecodeFieldStyle LightPalette();

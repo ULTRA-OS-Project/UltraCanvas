@@ -189,7 +189,7 @@
   "Screens": "Екрани",
   "Screens and layout": "Екрани та компонування",
   "Scrollbars": "Смуги прокручування",
-  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners shape the scrollbars' ends for now; buttons and fields keep theirs.": "Смуги прокручування, які показуються лише під час наведення, з’являються, коли вказівник над областю і поки вона прокручується; «Система» робить так само, як цей комп’ютер. Кути поки що визначають форму кінців смуг прокручування; кнопки й поля зберігають свої.",
+  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners are those of buttons, fields, lists and menus, and of the scrollbars' ends.": "Смуги прокручування, які показуються лише під час наведення, з’являються, коли вказівник над областю і поки вона прокручується; «Система» робить так само, як цей комп’ютер. Кути стосуються кнопок, полів, списків і меню, а також кінців смуг прокручування.",
   "Search first, then choose the place here": "Спершу виконайте пошук, потім виберіть тут населений пункт",
   "Searching...": "Пошук...",
   "Second battery warning": "Друге попередження про акумулятор",

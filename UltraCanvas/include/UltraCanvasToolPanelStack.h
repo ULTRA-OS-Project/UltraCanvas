@@ -115,7 +115,7 @@ namespace UltraCanvas {
         float railIconSize    = 20.0f;
         float padding         = 6.0f;     // around the panels
         float panelGap        = 6.0f;     // between them
-        float cornerRadius    = 6.0f;
+        float cornerRadius    = ThemeRadius::Control;   // or a number of pixels
         float contentPadding  = 8.0f;     // inside a panel, around its content
         float flyoutWidth     = 286.0f;
         FontStyle titleFont;              // bold, the body size

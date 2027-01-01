@@ -34,6 +34,9 @@ namespace UltraCanvas {
         int sortIndicatorSize = 8;
 
         int rowHeight = 24;
+        // The corners of a selected or hovered row's highlight: square across
+        // the view, ThemeRadius::Mark in a list a control opened.
+        float rowCornerRadius = 0.0f;
         int headerHeight = 26;
         bool showHeader = false;
         bool showGridLines = false;
@@ -167,6 +170,15 @@ namespace UltraCanvas {
         int GetFocusedRow() const { return focusedRow; }
 
         void SetStyle(const ListViewStyle& style);
+
+        // The panel a list is while a control has it open over the window (a
+        // dropdown, an auto-complete, a font picker), the same as a menu's:
+        // the corners of a surface, a little room inside the border and the
+        // rows' highlights rounded. Called after SetStyle. OpenedFrame is
+        // what the panel takes beside its rows, across or down.
+        void SetOpenedLook(float borderWidth, const Color& borderColor);
+        static float OpenedFrame(float borderWidth) { return 2.0f * (borderWidth + kOpenedPadding); }
+        static constexpr float kOpenedPadding = 4.0f;
         const ListViewStyle& GetStyle() const;
         // The style from the theme, and the theme handed on to the delegate
         // (IItemDelegate::ApplyTheme: the default delegate's ink, text on the

@@ -187,7 +187,7 @@
   "Screens": "Näytöt",
   "Screens and layout": "Näytöt ja asettelu",
   "Scrollbars": "Vierityspalkit",
-  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners shape the scrollbars' ends for now; buttons and fields keep theirs.": "Vain osoitettaessa näkyvät vierityspalkit ilmestyvät, kun osoitin on näkymän päällä ja kun näkymä vierii; Järjestelmä toimii kuten tämä tietokone. Kulmat muotoilevat toistaiseksi vierityspalkkien päät; painikkeet ja kentät pitävät omansa.",
+  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners are those of buttons, fields, lists and menus, and of the scrollbars' ends.": "Vain osoitettaessa näkyvät vierityspalkit ilmestyvät, kun osoitin on näkymän päällä ja kun näkymä vierii; Järjestelmä toimii kuten tämä tietokone. Kulmat koskevat painikkeita, kenttiä, luetteloita ja valikoita sekä vierityspalkkien päitä.",
   "Search first, then choose the place here": "Hae ensin ja valitse sitten paikka tästä",
   "Searching...": "Haetaan...",
   "Second battery warning": "Toinen akkuvaroitus",

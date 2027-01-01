@@ -325,7 +325,6 @@ void ChatCubeProfileWindow::Build(UltraCanvasWindowBase* host) {
         DropdownStyle dropStyle = DropdownStyle::FromTheme(UltraCanvasTheme::Current(), drop.GetStyle());
         dropStyle.fontSize = kTextFont;
         dropStyle.cornerRadius = kControlRadius;
-        dropStyle.itemHeight = 28.0f;
         dropStyle.maxItemWidth = static_cast<float>(kFieldWidth + 60);
         drop.SetStyle(dropStyle);
     });

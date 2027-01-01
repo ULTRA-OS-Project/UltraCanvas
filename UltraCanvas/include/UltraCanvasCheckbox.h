@@ -12,8 +12,8 @@ namespace UltraCanvas {
 
 // ===== CHECKBOX VISUAL VARIANT =====
     enum class CheckboxStyle {
-        Standard,   // Default square checkbox
-        Rounded,    // Rounded corners
+        Standard,   // The theme's corners for a mark (CheckboxVisualStyle::cornerRadius)
+        Rounded,    // Rounded corners, under the square look too
         Material    // Material Design (rounded with material colors)
     };
 
@@ -39,7 +39,7 @@ namespace UltraCanvas {
         // Layout
         float boxSize = 16.0f;
         float borderWidth = 1.0f;
-        float cornerRadius = 2.0f;
+        float cornerRadius = ThemeRadius::Mark;   // or a number of pixels
         float checkmarkThickness = 2.0f;
 
         // The theme's roles: the well for the box with the control border,
@@ -62,7 +62,6 @@ namespace UltraCanvas {
         Color GetCurrentBoxColor() const;
         Color GetCurrentBoxBorderColor() const;
         Color GetCurrentCheckmarkColor() const;
-        float GetEffectiveCornerRadius() const;
 
         void DrawCheckmark(IRenderContext* ctx);
         void DrawIndeterminateMark(IRenderContext* ctx);
@@ -71,6 +70,7 @@ namespace UltraCanvas {
         bool fontSizeByHand = false;     // SetFont / SetFontSize: ApplyTheme keeps them
         bool fontFamilyByHand = false;
         void DrawIndicator(IRenderContext* ctx) override;
+        float GetIndicatorCornerRadius() const override;
         Size2Df GetIndicatorSize() const override { return {visualStyle.boxSize, visualStyle.boxSize}; }
         void OnActivate() override { Toggle(); }
         const LabeledToggleVisualStyle& GetBaseVisualStyle() const override { return visualStyle.base; }

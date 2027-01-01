@@ -727,7 +727,6 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSignInPage() {
         DropdownStyle dropStyle = DropdownStyle::FromTheme(UltraCanvasTheme::Current(), drop.GetStyle());
         dropStyle.fontSize = kTextFont;
         dropStyle.cornerRadius = kControlRadius;
-        dropStyle.itemHeight = 28.0f;
         dropStyle.maxItemWidth = kFormWidth + 60;
         drop.SetStyle(dropStyle);
     });

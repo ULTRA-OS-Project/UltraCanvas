@@ -189,7 +189,7 @@
   "Screens": "Obrazovky",
   "Screens and layout": "Obrazovky a rozložení",
   "Scrollbars": "Posuvníky",
-  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners shape the scrollbars' ends for now; buttons and fields keep theirs.": "Posuvníky zobrazované jen při ukázání se objeví, když je ukazatel nad pohledem a když se pohled posouvá; Systém se chová jako tento počítač. Rohy zatím určují tvar konců posuvníků; tlačítka a pole si ponechávají své.",
+  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners are those of buttons, fields, lists and menus, and of the scrollbars' ends.": "Posuvníky zobrazované jen při ukázání se objeví, když je ukazatel nad pohledem a když se pohled posouvá; Systém se chová jako tento počítač. Rohy platí pro tlačítka, pole, seznamy a nabídky a pro konce posuvníků.",
   "Search first, then choose the place here": "Nejprve hledejte, pak zde vyberte místo",
   "Searching...": "Hledání...",
   "Second battery warning": "Druhé upozornění na baterii",

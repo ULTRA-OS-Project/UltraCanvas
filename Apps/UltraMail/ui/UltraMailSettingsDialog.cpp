@@ -371,7 +371,6 @@ namespace {
                                                   std::function<void()> onClick) {
         auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, width, 28, label);
         b->SetFontSize(kTextFontSize);
-        b->SetCornerRadius(4.0f);
         StyleQuietButton(b, /*withText=*/true);
         if (onClick) b->SetOnClick(std::move(onClick));
         b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
@@ -1692,7 +1691,6 @@ void SettingsDialog::Show(UltraCanvasWindowBase* parent, Preferences* prefs,
 std::shared_ptr<UltraCanvasButton> SettingsDialog::MakeGearButton(
         const std::string& id, float height, std::function<void()> onClick) {
     auto gear = std::make_shared<UltraCanvasButton>(id, 0, 0, 30, height, "");
-    gear->SetCornerRadius(4.0f);
     StyleQuietButton(gear, /*withText=*/false);
     gear->SetIcon(NormalizePath(GetResourcesDir() + "media/icons/settings.svg"));
     gear->SetIconSize(15, 15);

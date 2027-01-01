@@ -3,7 +3,8 @@
 a thumb itself - also in a file whose other drawing is exempt -, a layout that
 reads trackSize for the room beside the content, an application's own theme
 without the person's scrollbars; and nothing for a bar drawn by the painter,
-for a thumbnail, or for a style that states its size. Run with
+for a thumbnail, or for a style that states its size. And about corners and the
+focus line: a style that starts at a number, a line stroked by hand. Run with
 
     python3 -m unittest discover -s scripts/tests -v
 """
@@ -90,6 +91,41 @@ void View::DrawThumbStrip(IRenderContext* ctx) {
         root = SCRIPT.parent.parent
         painter = root / "UltraCanvas" / "core" / "UltraCanvasScrollbar.cpp"
         self.assertEqual([f.kind for f in check.check_file(painter)], [])
+
+
+class Shape(unittest.TestCase):
+    """Corners and the focus line, of the framework's elements."""
+
+    kinds = Scrollbars.kinds
+
+    STROKED = """
+void Field::Render(IRenderContext* ctx) {
+    if (editable && IsFocused()) {
+        ctx->SetStrokePaint(style.focus);
+        ctx->SetStrokeWidth(2.0f);
+        ctx->DrawRoundedRectangle(box, 4);
+    }
+}
+"""
+
+    def test_corners_that_start_at_a_number(self):
+        style = "struct S {\n    float cornerRadius = 4.0f;   // of the box\n    int borderRadius = 6;\n};\n"
+        self.assertEqual(self.kinds(style, "UltraCanvas/include/Field.h"), ["own-corners"] * 2)
+
+    def test_corners_of_the_theme_square_ones_and_a_reason(self):
+        style = ("struct S {\n    float cornerRadius = ThemeRadius::Control;\n    float barCornerRadius = 0.0f;\n"
+                 "    float pillCornerRadius = 14.0f;   // own corners: a pill\n};\n")
+        self.assertEqual(self.kinds(style, "UltraCanvas/include/Field.h"), [])
+
+    def test_an_application_may_have_its_own(self):
+        self.assertEqual(self.kinds("struct S {\n    float cornerRadius = 4.0f;\n};\n", "Apps/Shop/Look.h"), [])
+
+    def test_a_focus_line_stroked_by_hand(self):
+        self.assertEqual(self.kinds(self.STROKED), ["own-focus-line"])
+
+    def test_the_one_focus_line(self):
+        drawn = "void F::Render(IRenderContext* ctx) {\n    if (IsFocused()) { DrawFocusLine(ctx, box, style.focus); }\n}\n"
+        self.assertEqual(self.kinds(drawn), [])
 
 
 if __name__ == "__main__":

@@ -2979,8 +2979,8 @@ void UOSSettingsWindow::BuildLookPage() {
             Tr("Firm light text is drawn a little stronger on a dark ground, so it reads as "
                "clearly as dark text on a light one; Plain draws every text once."),
             Tr("Scrollbars shown only while pointing appear when the pointer is over a view and "
-               "while it scrolls; System does as this computer does. The corners shape the "
-               "scrollbars' ends for now; buttons and fields keep theirs."),
+               "while it scrolls; System does as this computer does. The corners are those of "
+               "buttons, fields, lists and menus, and of the scrollbars' ends."),
             Tr("Written to Appearance.conf in the UltraCanvas settings folder; a running "
                "application follows it within a moment, as it follows a change of the desktop."),
             Tr("ULTRACANVAS_HOST_APPEARANCE still overrules it for one run.")});
@@ -3088,7 +3088,7 @@ void UOSSettingsWindow::RefreshLookPreview() {
     AppearanceSettings::Load().ApplyTo(host);
     const UltraCanvasTheme theme = UltraCanvasTheme::FromHost(host);
     lookPreview_->SetBackgroundColor(theme.roles.panel);
-    lookPreview_->SetBorders(1, theme.roles.line, 6);
+    lookPreview_->SetBorders(1, theme.roles.line, ThemeRadius::Surface);
     previewLabel_->SetStyle(LabelStyle::FromTheme(theme, previewLabel_->GetStyle()));
     previewButton_->SetStyle(ButtonStyle::FromTheme(theme, previewButton_->GetStyle(), ButtonVariant::Primary));
     previewInput_->SetStyle(TextInputStyle::FromTheme(theme, previewInput_->GetStyle()));

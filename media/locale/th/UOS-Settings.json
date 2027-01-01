@@ -185,7 +185,7 @@
   "Screens": "หน้าจอ",
   "Screens and layout": "หน้าจอและเลย์เอาต์",
   "Scrollbars": "แถบเลื่อน",
-  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners shape the scrollbars' ends for now; buttons and fields keep theirs.": "แถบเลื่อนที่แสดงเฉพาะเมื่อชี้จะปรากฏเมื่อตัวชี้อยู่เหนือมุมมองและขณะที่มุมมองเลื่อน ส่วนระบบจะทำตามคอมพิวเตอร์เครื่องนี้ ขณะนี้มุมจะกำหนดรูปร่างปลายของแถบเลื่อนเท่านั้น ปุ่มและช่องต่าง ๆ ยังคงมุมเดิมไว้",
+  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners are those of buttons, fields, lists and menus, and of the scrollbars' ends.": "แถบเลื่อนที่แสดงเฉพาะเมื่อชี้จะปรากฏเมื่อตัวชี้อยู่เหนือมุมมองและขณะที่มุมมองเลื่อน ส่วนระบบจะทำตามคอมพิวเตอร์เครื่องนี้ มุมมีผลกับปุ่ม ช่อง รายการ และเมนู รวมถึงปลายของแถบเลื่อน",
   "Search first, then choose the place here": "ค้นหาก่อน แล้วเลือกสถานที่ที่นี่",
   "Searching...": "กำลังค้นหา...",
   "Second battery warning": "คำเตือนแบตเตอรี่ครั้งที่สอง",

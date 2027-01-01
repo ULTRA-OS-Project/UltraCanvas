@@ -39,7 +39,13 @@ namespace UltraCanvas {
 
         // Dimensions
         float borderWidth = 1.0f;
-        float itemHeight = 24.0f;
+        // A row of the open list. 0: UltraCanvasTheme::RowHeight, one height
+        // for every list and menu, growing with the text; RowHeight() is
+        // the height either way.
+        float itemHeight = 0.0f;
+        float RowHeight() const {
+            return itemHeight > 0.0f ? itemHeight : static_cast<float>(UltraCanvasTheme::Current().RowHeight());
+        }
         int maxVisibleItems = 8;
         int maxPopupWidth = 400;
         int minPopupWidth = 100;        // however narrow the field is

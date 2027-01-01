@@ -226,6 +226,9 @@ namespace UltraCanvas {
 
     void UltraCanvasUIElement::Render(IRenderContext* ctx, const Rect2Df& /*dirtyRect*/) {
         auto bnds = GetLocalBounds();
+        // A popup has a surface of its own: rounded corners stay transparent
+        // on it, and their soft edges do not build up from paint to paint.
+        if (IsPopupElement() && bordersVisual) ctx->Clear(Colors::Transparent);
         float leftWidth   = GetBorderLeftWidth();
         float rightWidth  = GetBorderRightWidth();
         float topWidth    = GetBorderTopWidth();
@@ -240,22 +243,22 @@ namespace UltraCanvas {
 
             const BordersVisual* bv = bordersVisual ? &(*bordersVisual) : nullptr;
             if (leftWidth > 0 && bv) {
-                leftRadius = bv->left.radius;
+                leftRadius = ThemeCorners(bv->left.radius, bnds.width, bnds.height);
                 leftColor  = bv->left.color;
                 leftDash   = bv->left.dashPattern;
             }
             if (rightWidth > 0 && bv) {
-                rightRadius = bv->right.radius;
+                rightRadius = ThemeCorners(bv->right.radius, bnds.width, bnds.height);
                 rightColor  = bv->right.color;
                 rightDash   = bv->right.dashPattern;
             }
             if (topWidth > 0 && bv) {
-                topRadius = bv->top.radius;
+                topRadius = ThemeCorners(bv->top.radius, bnds.width, bnds.height);
                 topColor  = bv->top.color;
                 topDash   = bv->top.dashPattern;
             }
             if (bottomWidth > 0 && bv) {
-                bottomRadius = bv->bottom.radius;
+                bottomRadius = ThemeCorners(bv->bottom.radius, bnds.width, bnds.height);
                 bottomColor  = bv->bottom.color;
                 bottomDash   = bv->bottom.dashPattern;
             }
@@ -271,8 +274,8 @@ namespace UltraCanvas {
             // No border, but maybe rounded corners (SetBorderRadius).
             float radius = 0.f;
             if (bordersVisual) {
-                radius = std::max({ bordersVisual->left.radius, bordersVisual->right.radius,
-                                    bordersVisual->top.radius, bordersVisual->bottom.radius });
+                radius = std::max({ ThemeCorners(bordersVisual->left.radius), ThemeCorners(bordersVisual->right.radius),
+                                    ThemeCorners(bordersVisual->top.radius), ThemeCorners(bordersVisual->bottom.radius) });
             }
             ctx->SetFillPaint(backgroundColor);
             if (radius > 0.f) {

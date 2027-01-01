@@ -246,7 +246,7 @@ struct TextInputStyle {
     
     // Dimensions
     int borderWidth = 1;
-    int borderRadius = 4;
+    int borderRadius = static_cast<int>(ThemeRadius::Control);   // or a number of pixels
     int paddingLeft = 8;
     int paddingRight = 8;
     int paddingTop = 2;
@@ -880,7 +880,6 @@ inline TextInputStyle TextInputStyle::Default() {
 inline TextInputStyle TextInputStyle::Material() {
     TextInputStyle style;
     style.focusBorderColor = Color(25, 118, 210);
-    style.borderRadius = 4;
     style.paddingLeft = 12;
     style.paddingRight = 12;
     style.enableFocusAnimation = true;
@@ -900,7 +899,6 @@ inline TextInputStyle TextInputStyle::Outlined() {
     style.backgroundColor = Colors::Transparent;
     style.disabledBackgroundColor = Colors::Transparent;   // no face to grey
     style.borderWidth = 2;
-    style.borderRadius = 4;
     return style;
 }
 

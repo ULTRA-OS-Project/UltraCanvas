@@ -3,6 +3,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasReferencePointPicker.h"
+#include "UltraCanvasControlFrame.h"
 #include <algorithm>
 #include <cmath>
 
@@ -89,9 +90,14 @@ namespace UltraCanvas {
     void UltraCanvasReferencePointPicker::Render(IRenderContext* ctx, const Rect2Df& /*dirtyRect*/) {
         const Rect2Df g = GridRect();
         const bool disabled = IsDisabled();
-        const Color frame = disabled ? style.disabledColor : (IsFocused() ? style.focusColor : style.frameColor);
-        ctx->DrawFilledRectangle(Rect2Dd(g.x, g.y, g.width, g.height), style.backgroundColor,
-                                 style.frameWidth, frame, style.cornerRadius);
+        ControlFrame frame;
+        frame.face = style.backgroundColor;
+        frame.border = disabled ? style.disabledColor : style.frameColor;
+        frame.borderWidth = style.frameWidth;
+        frame.radius = style.cornerRadius;
+        frame.focused = IsFocused() && !disabled;
+        frame.focusColor = style.focusColor;
+        DrawControlFrame(ctx, Rect2Dd(g.x, g.y, g.width, g.height), frame);
 
         // Thin lines joining the points: the box the points stand for.
         const Point2Df tl = PointCentre(0), br = PointCentre(8);

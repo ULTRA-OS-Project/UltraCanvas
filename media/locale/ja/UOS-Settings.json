@@ -185,7 +185,7 @@
   "Screens": "画面",
   "Screens and layout": "画面とレイアウト",
   "Scrollbars": "スクロール バー",
-  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners shape the scrollbars' ends for now; buttons and fields keep theirs.": "ポイントしている間だけ表示されるスクロール バーは、ポインターがビューの上にあるときとスクロール中に現れます。「システム」はこのコンピューターの動作に従います。角の設定は今のところスクロール バーの端の形に使われ、ボタンやフィールドの角は変わりません。",
+  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners are those of buttons, fields, lists and menus, and of the scrollbars' ends.": "ポイントしている間だけ表示されるスクロール バーは、ポインターがビューの上にあるときとスクロール中に現れます。「システム」はこのコンピューターの動作に従います。角の設定は、ボタン、フィールド、リスト、メニューと、スクロール バーの端に使われます。",
   "Search first, then choose the place here": "先に検索してから、ここで場所を選択してください",
   "Searching...": "検索しています...",
   "Second battery warning": "2 回目のバッテリー警告",

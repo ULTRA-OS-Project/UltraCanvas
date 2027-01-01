@@ -186,7 +186,7 @@ void ChatCubeTermsPage::AddRule(const HouseRule& rule) {
     OnLook(c.box, [](UltraCanvasCheckbox& box) {
         CheckboxVisualStyle style = box.GetVisualStyle();
         style.boxSize = 20.0f;
-        style.cornerRadius = 5.0f;
+        style.cornerRadius = ThemeRadius::Control;
         style.checkmarkThickness = 2.6f;
         box.SetVisualStyle(style);
     });

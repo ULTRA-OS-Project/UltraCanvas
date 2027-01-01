@@ -443,7 +443,8 @@ void UltraCanvasSpreadsheet::RenderHeaderSortButton(IRenderContext* ctx, const R
                                                     bool sorted, bool ascending, const Color& color) {
     ctx->SetStrokePaint(Color(color.r, color.g, color.b, 140));
     ctx->SetStrokeWidth(1.0f);
-    ctx->DrawRoundedRectangle(Rect2Dd(button.x + 0.5, button.y + 0.5, button.width - 1, button.height - 1), 2.0);
+    ctx->DrawRoundedRectangle(Rect2Dd(button.x + 0.5, button.y + 0.5, button.width - 1, button.height - 1),
+                              ThemeCorners(ThemeRadius::Mark, button.width, button.height));
 
     const double cx = button.x + button.width * 0.5;
     const double cy = button.y + button.height * 0.5;
@@ -2470,7 +2471,6 @@ void UltraCanvasSpreadsheet::StyleCellEditor() {
     AutoCompleteStyle names = AutoCompleteStyle::FromTheme();
     names.minPopupWidth = 340;
     names.maxPopupWidth = 520;
-    names.itemHeight = 22.0f;
     cellEditor->SetAutocompleteStyle(names);
     TextInputStyle ts;
     // The sheet paints the cell (or the formula bar) behind it; the editor
