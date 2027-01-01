@@ -548,6 +548,7 @@
   "No match for \"{0}\".": "No match for \"{0}\".",
   "no name given": "no name given",
   "No preview of {0}": "No preview of {0}",
+  "No preview of {0} - it is not on this device; open it to download it": "No preview of {0} - it is not on this device; open it to download it",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it",
   "No preview of {0}: {1}": "No preview of {0}: {1}",
   "No program could be found that locks a file on {0}. To find the programs that do, look as administrator - Windows asks for your permission first.": "No program could be found that locks a file on {0}. To find the programs that do, look as administrator - Windows asks for your permission first.",

@@ -426,6 +426,7 @@
   "No match for \"{0}\".": "Keine Treffer für „{0}“.",
   "no name given": "kein Name angegeben",
   "No preview of {0}": "Keine Vorschau von {0}",
+  "No preview of {0} - it is not on this device; open it to download it": "Keine Vorschau von {0} – die Datei ist nicht auf diesem Gerät; öffnen Sie sie, um sie herunterzuladen",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Keine Vorschau von {0} – die Datei ist zu groß, um sie nur zum Ansehen abzurufen; kopieren Sie sie auf diesen Computer, um sie zu öffnen",
   "No preview of {0}: {1}": "Keine Vorschau von {0}: {1}",
   "No program could be found that locks a file on {0}. To find the programs that do, look as administrator - Windows asks for your permission first.": "Es wurde kein Programm gefunden, das eine Datei auf {0} sperrt. Um die Programme zu finden, die das tun, suchen Sie als Administrator – Windows bittet zuerst um Ihre Erlaubnis.",

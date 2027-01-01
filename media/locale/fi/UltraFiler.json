@@ -426,6 +426,7 @@
   "No match for \"{0}\".": "Ei osumia haulle ”{0}”.",
   "no name given": "nimeä ei annettu",
   "No preview of {0}": "Ei esikatselua: {0}",
+  "No preview of {0} - it is not on this device; open it to download it": "Kohteesta {0} ei ole esikatselua – se ei ole tällä laitteella; avaa se, niin se ladataan",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Kohteesta {0} ei ole esikatselua – se on liian suuri noudettavaksi pelkkää katsomista varten; kopioi se tähän tietokoneeseen avataksesi sen",
   "No preview of {0}: {1}": "Ei esikatselua: {0}: {1}",
   "No program could be found that locks a file on {0}. To find the programs that do, look as administrator - Windows asks for your permission first.": "Ohjelmaa, joka lukitsee tiedoston kohteessa {0}, ei löytynyt. Löydät tällaiset ohjelmat etsimällä järjestelmänvalvojana – Windows pyytää ensin lupaasi.",
