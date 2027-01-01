@@ -1,5 +1,6 @@
 // Apps/UltraVideo/UltraVideoWindow.cpp
 // The editor window (UltraVideoWindow.h).
+// Version: 0.16.3 - Alt+Space is a shortcut of the desktop, not the play key
 // Version: 0.16.2 - the scrollbars the person chose (TakeHostShape)
 // Version: 0.16.1 - the zoom slider is reached by Tab; dragging it leaves the keys with the timeline
 // Version: 0.16.0 - the eye opens the Theme choice - System, Light or Dark for UltraVideo alone
@@ -24,7 +25,7 @@
 // Version: 0.6.0 - OpenFiles: files handed over by a second start
 // Version: 0.5.0 - Import, the overlay and a sound on A2 offer FileLoader's types the engine reads
 // Version: 0.4.0
-// Last Modified: 2026-12-30
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 #include "UltraVideoWindow.h"
 #include "UltraVideoFormats.h"
@@ -2795,7 +2796,12 @@ bool UltraVideoWindow::OnKey(const UCEvent& event) {
                 return true;
             }
             return false;
-        case UCKeys::Space: TogglePlay(); return true;
+        case UCKeys::Space:
+            // With Alt it is somebody's shortcut (the window's menu, on many
+            // desktops), as with Ctrl or Super, which went back above.
+            if (event.alt) return false;
+            TogglePlay();
+            return true;
         case UCKeys::V: SetTool(TimelineTool::Select); return true;
         case UCKeys::B: SetTool(TimelineTool::Blade); return true;
         case UCKeys::T: SetTool(TimelineTool::Trim); return true;
