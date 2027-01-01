@@ -816,7 +816,7 @@ namespace UltraCanvas {
         dep(Tr("Embedded SQL engine (Stage 1)"), "SQLite (public domain)", "SQLite (public domain)", "SQLite (public domain)");
         dep(Tr("Networked drivers (Stage 2)"),
             "libpq (PostgreSQL)\nMariaDB Connector/C (LGPL 2.1)\nlibmongoc (Apache 2)\nunixODBC (LGPL 2.1) (all optional)",
-            "libpq, MariaDB Connector/C,\nlibmongoc, unixODBC\n(where installed; in no package)",
+            "libpq (PostgreSQL)\nMariaDB Connector/C (LGPL 2.1)\nlibmongoc (Apache 2) (all optional)\nunixODBC (where installed;\nin no package)",
             "ODBC (system)\nlibpq (PostgreSQL)\nMariaDB Connector/C (LGPL 2.1)\nlibmongoc (Apache 2) (all optional)");
         same("DuckDB", "DuckDB (MIT)\n(loaded at run time;\nin no package)");
 

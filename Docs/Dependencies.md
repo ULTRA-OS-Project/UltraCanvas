@@ -238,6 +238,7 @@ their *License* is likewise marked **—** (OS component).
 | Ubuntu fonts (bundled) | [design.ubuntu.com/font](https://design.ubuntu.com/font) | [launchpad.net/ubuntu-font-family](https://launchpad.net/ubuntu-font-family) | [UFL 1.0](https://spdx.org/licenses/Ubuntu-font-1.0.html) |
 | unixODBC | [unixodbc.org](https://www.unixodbc.org/) | [github.com/lurcher/unixODBC](https://github.com/lurcher/unixODBC) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
 | usrsctp (with libdatachannel, bundled) | [github.com/sctplab/usrsctp](https://github.com/sctplab/usrsctp) | [github.com/sctplab/usrsctp](https://github.com/sctplab/usrsctp) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
+| utf8proc (with libmongoc, macOS) | [juliastrings.github.io/utf8proc](https://juliastrings.github.io/utf8proc/) | [github.com/JuliaStrings/utf8proc](https://github.com/JuliaStrings/utf8proc) | [MIT](https://spdx.org/licenses/MIT.html) |
 | Uvicorn (the servers) | [uvicorn.org](https://www.uvicorn.org/) | [github.com/Kludex/uvicorn](https://github.com/Kludex/uvicorn) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
 | V4L2 (Video4Linux2) | [docs.kernel.org](https://docs.kernel.org/userspace-api/media/v4l/v4l2.html) | [git.linuxtv.org/v4l-utils.git](https://git.linuxtv.org/v4l-utils.git) | — |
 | visioncortex | [visioncortex.org](https://www.visioncortex.org/) | [github.com/visioncortex/visioncortex](https://github.com/visioncortex/visioncortex) | [MIT](https://spdx.org/licenses/MIT.html) |
@@ -587,10 +588,10 @@ bundled file of code and one of data (the last row).
 | Purpose | Linux | macOS | Windows |
 |---|---|---|---|
 | Embedded SQL engine (Stage 1) | SQLite (system libsqlite3) | SQLite (system libsqlite3) | SQLite (system libsqlite3) |
-| PostgreSQL driver | libpq (`libpq-dev`) | libpq when found (not in CI's vcpkg set) | libpq (MSYS2 `postgresql`) |
-| MySQL / MariaDB driver | MariaDB Connector/C (`libmariadb-dev`), the shared library | Connector/C when found (not in CI's vcpkg set) | MariaDB Connector/C (MSYS2 `libmariadbclient`), the shared library |
+| PostgreSQL driver | libpq (`libpq-dev`) | libpq from vcpkg (`MacOS/deps/vcpkg.json`), or Homebrew's `libpq` | libpq (MSYS2 `postgresql`) |
+| MySQL / MariaDB driver | MariaDB Connector/C (`libmariadb-dev`), the shared library | MariaDB Connector/C from vcpkg, with the ways to sign in built into it (`MacOS/deps/ports/libmariadb`), or Homebrew's `mariadb-connector-c` | MariaDB Connector/C (MSYS2 `libmariadbclient`), the shared library |
 | ODBC driver (SQL Server and any other ODBC source) | unixODBC (`unixodbc-dev`); the database's own ODBC driver - Microsoft's or FreeTDS for SQL Server - is the user's to install | unixODBC or iODBC when found | ODBC (system, `odbc32`) |
-| MongoDB driver | libmongoc with libbson, 1.x (`libmongoc-dev`) or 2.x | libmongoc when found (not in CI's vcpkg set) | libmongoc 2.x with libbson (MSYS2 `mongo-c-driver`) |
+| MongoDB driver | libmongoc with libbson, 1.x (`libmongoc-dev`) or 2.x | libmongoc 2.x with libbson and utf8proc from vcpkg, or Homebrew's `mongo-c-driver` | libmongoc 2.x with libbson (MSYS2 `mongo-c-driver`) |
 | DuckDB driver | libduckdb 1.4 or later, loaded at run time (no Ubuntu package: [duckdb.org](https://duckdb.org/docs/installation/)) | the same (Homebrew `duckdb`) | the same, `duckdb.dll` (MSYS2 `duckdb`) |
 
 > The build prefers the system libsqlite3 (pkg-config, then a plain

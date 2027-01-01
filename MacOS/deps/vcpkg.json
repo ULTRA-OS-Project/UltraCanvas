@@ -26,8 +26,15 @@
       "features": [ "aom" ]
     },
     "libflac",
+    { "$comment": "UltraDatabase's MySQL / MariaDB driver: the overlay port, with the ways to sign in inside the library.", "name": "libmariadb" },
     "libogg",
     "libopusenc",
+    {
+      "$comment": "UltraDatabase's PostgreSQL driver: the client library with TLS. lz4 and zlib, vcpkg's defaults, are for PostgreSQL's own programs.",
+      "name": "libpq",
+      "default-features": false,
+      "features": [ "openssl" ]
+    },
     "librevenge",
     "libsodium",
     {
@@ -41,6 +48,7 @@
     },
     "libvorbis",
     "lz4",
+    { "$comment": "UltraDatabase's MongoDB driver (it brings libbson and utf8proc); TLS is Apple's, with the system's certificates.", "name": "mongo-c-driver" },
     "mp3lame",
     "mupdf",
     { "$comment": "UltraCrypt's X.509 and CMS (S/MIME). tesseract's curl brings it too; named for UltraCrypt's own use.", "name": "openssl" },

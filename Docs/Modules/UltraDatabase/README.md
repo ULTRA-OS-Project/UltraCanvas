@@ -837,8 +837,15 @@ idea* above).
   `caching_sha2_password`, MySQL 8's own, too - in `libmariadb3/plugin`. The
   Windows and Linux packages and the Windows SDK carry them; an application
   that ships `libmariadb` itself has to bring them along, on Linux with
-  `MARIADB_PLUGIN_DIR` naming their folder. PARSEC needs Connector/C 3.4,
-  which Ubuntu 22.04 and 24.04, and so the portable Linux package, do not have.
+  `MARIADB_PLUGIN_DIR` naming their folder. The macOS packages and SDK have
+  them all inside `libmariadb.3.dylib`, so there is no file to bring. PARSEC
+  needs Connector/C 3.4, which Ubuntu 22.04 and 24.04, and so the portable
+  Linux package, do not have.
+- **A MySQL or MariaDB server on the same machine is not verified.**
+  Connector/C 3.4 leaves the certificate unchecked when `host` is exactly
+  `127.0.0.1` or `::1` (on Windows also `localhost`) or a socket file, even
+  with `VerifyFull`, unless `options["ssl_ca"]` names the authority; any other
+  name or address is checked. Over TCP it is encrypted all the same.
 - **No client files for the server.** The MySQL driver turns `LOAD DATA
   LOCAL` off: with it on, a server could ask for any file the program can
   read.

@@ -4628,6 +4628,16 @@ if(ULTRACANVAS_ENABLE_DATABASE)
         include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/UltraDatabaseSources.cmake)
         ultradatabase_sources(ULTRADATABASE_SOURCES ${CMAKE_CURRENT_SOURCE_DIR})
 
+        # Homebrew keeps both client libraries below off pkg-config's path.
+        if(ULTRACANVAS_MACOS_DEPS_HOMEBREW)
+            foreach(_uc_db_formula libpq mariadb-connector-c)
+                ultracanvas_macos_dep_prefix(${_uc_db_formula} _uc_db_prefix)
+                if(EXISTS "${_uc_db_prefix}/lib/pkgconfig")
+                    set(ENV{PKG_CONFIG_PATH} "${_uc_db_prefix}/lib/pkgconfig:$ENV{PKG_CONFIG_PATH}")
+                endif()
+            endforeach()
+        endif()
+
         # PostgreSQL, for the multi-user mode. Optional and soft-failing: with
         # libpq the driver registers itself, without it the same source
         # compiles to a stub and a "postgresql" connection reports that the

@@ -700,7 +700,11 @@ one MPL file stays under it and its source is published here.
   Windows packages `libmariadb.dll` (MSYS2's build, unmodified; its source is
   the release tag of its version below, its recipe MSYS2's
   `mingw-w64-libmariadbclient`), each with the library's own sign-in plug-ins:
-  `lib/mariadb/plugin` and `parsec.dll`. The macOS packages have neither.
+  `lib/mariadb/plugin` and `parsec.dll`. The macOS packages carry
+  `libmariadb.3.dylib`, built from the release tag of the version with the
+  recipe and the build patches in `MacOS/deps/ports/libmariadb`, which put the
+  plug-ins inside the library; they are under the same licence but for the
+  Ed25519 arithmetic (ref10), which is in the public domain.
 - **Upstream:** https://github.com/mariadb-corporation/mariadb-connector-c
 - **Linked, not vendored, and dynamically:** the system package is used
   (`libmariadb-dev`; Homebrew's `mariadb-connector-c`, vcpkg's `libmariadb`,
@@ -725,12 +729,17 @@ one MPL file stays under it and its source is published here.
 
 - **Used by:** UltraDatabase's drivers (`UltraCanvas/core/UltraDatabase/`).
 - **Linked, not vendored:** the system's packages. Every one but SQLite is
-  optional; without it that one driver reports that it is missing. The Linux
-  and Windows packages carry SQLite, libpq and libmongoc with libbson.
+  optional; without it that one driver reports that it is missing. The Linux,
+  Windows and macOS packages carry SQLite, libpq and libmongoc with libbson;
+  the macOS ones also **utf8proc**, which libmongoc uses there.
 - **Licenses:** SQLite — public domain (https://www.sqlite.org/copyright.html);
   libpq — PostgreSQL License, Copyright (c) 1996-2026 The PostgreSQL Global
   Development Group; unixODBC — LGPL 2.1 or later (Windows' ODBC is part of the
-  system); libmongoc and libbson — Apache License 2.0, Copyright MongoDB, Inc.
+  system); libmongoc and libbson — Apache License 2.0, Copyright MongoDB, Inc.;
+  utf8proc — MIT, Copyright (c) 2014-2021 Steven G. Johnson, Jiahao Chen, Tony
+  Kelman, Jonas Fonseca and other contributors, and (c) 2009, 2013 Public
+  Software Group e. V., with data of the Unicode Character Database, Copyright
+  (c) 1991-2007 Unicode, Inc. (https://github.com/JuliaStrings/utf8proc).
 - The ODBC driver of the database itself (Microsoft's for SQL Server, or
   FreeTDS) is installed by the user under its own terms.
 - **DuckDB** — MIT License, Copyright 2018-2026 Stichting DuckDB Foundation

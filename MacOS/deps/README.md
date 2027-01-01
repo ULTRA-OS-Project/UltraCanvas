@@ -41,7 +41,11 @@ libassuan and libgpg-error) but no GnuPG, which stays the user's own
 | `ports/mupdf` | MuPDF, not in vcpkg: a shared libmupdf against vcpkg's freetype, harfbuzz and friends, as Homebrew built it, with its lcms2mt fork's `cms*` symbols kept out of the library's exports. Without libcrypto (PDF signatures, which the apps do not use), and with pkg-config confined to vcpkg's prefix, so it never links a library of the build machine's Homebrew |
 | `ports/zbar` | zbar, not in vcpkg: the library only. The Android and iOS sysroots build it from here as well |
 | `ports/pango` | vcpkg's port with Objective-C named among the build's languages on macOS: pango's CoreText backend needs the compiler, and in a cross build (the x86_64 libraries on Apple silicon) meson takes it only from what the port names |
+| `ports/libmariadb` | vcpkg's port with every way to sign in built into the library - MySQL 8's `caching_sha2_password` and MariaDB's PARSEC among them - where vcpkg makes files of them that an app would not find. Kerberos (GSSAPI) is left out |
 | `ports/librevenge` | librevenge, not in vcpkg: needed by the vendored libcdr (CorelDRAW plug-in) |
+
+The ports that start from vcpkg's own (libvips, pango, libmariadb) and its
+patches are vcpkg's, MIT License, Copyright (c) Microsoft Corporation.
 
 The vcpkg commit is pinned in `scripts/macos-deps.sh` (`VCPKG_COMMIT`); every
 library's version is the one at that commit.

@@ -80,6 +80,7 @@ brew install mupdf                                        # PDF plug-in
 brew install c-ares libsodium                             # UltraNet DNS, UltraCrypt
 brew install leptonica tesseract                          # OCR plug-in
 brew install flac libvorbis opus opusfile libopusenc lame # audio codecs
+brew install libpq mariadb-connector-c mongo-c-driver     # UltraDatabase's servers
 ```
 
 Homebrew's ICU is keg-only; the CDR plug-in's CMake adds its `pkgconfig`

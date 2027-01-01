@@ -145,6 +145,7 @@ database:
       apt: "libmongoc-dev"
       brew: "mongo-c-driver"
       msys2: "mingw-w64-x86_64-mongo-c-driver"
+      vcpkg: "mongo-c-driver"         # brings libbson and utf8proc (MIT) along
       license: "Apache-2.0"
     libduckdb:
       min_version: "1.4"
