@@ -1,6 +1,10 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.43.0 - Appearance > Wallpaper: any file FileLoader makes a picture of - every bitmap type,
+//                  layered images, drawings, 3D models - in the dialog and the preview
+// Version: 0.42.0 - Look > Shape: the scrollbars' width, when they show, the corners; a list in the preview;
+//                  lines of Appearance.conf this version does not know are kept
 // Version: 0.41.0 - Desktop > Keyboard shortcuts: the desktop's key combinations, each taken by pressing it
 // Version: 0.40.1 - the logo over the page tree with its lettering, the version for the look in force;
 //                  no frame around the tree
@@ -86,7 +90,7 @@
 // Version: 0.3.0 - Desktop: the Windows desktop, beside Explorer, or instead of it
 // Version: 0.2.0 - Desktop: UltraDesktop in place of the Windows desktop
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UOSSettingsWindow.h"
@@ -1657,12 +1661,28 @@ void UOSSettingsWindow::RefreshWallpaperPage() {
         pictures.push_back({pictures.empty() ? kDefaultWallpaper : picture.name, picture.name, nullptr,
                             GetResourcesDir() + picture.thumbnail});
     }
-    // An own picture may have been moved, or its path mistyped.
-    const bool readable = !own || wallpaperPreview_->LoadFromFile(settings.wallpaper);
+    const ImageFitMode shownAs = fit == "whole"     ? ImageFitMode::Contain
+                                 : fit == "stretch" ? ImageFitMode::Fill
+                                                    : ImageFitMode::Cover;
+    // An own picture may have been moved, or its path mistyped. A drawing or
+    // a 3D model is made into one, as the desktop does; the page is
+    // refreshed when it is there.
+    const bool made = own && UltraDesktop::UltraDesktopWallpaperPictures::Makes(settings.wallpaper);
+    UltraDesktop::UltraDesktopWallpaperPictures::Answer picture;
+    if (made) {
+        if (!wallpaperPictures_) {
+            wallpaperPictures_ = std::make_unique<UltraDesktop::UltraDesktopWallpaperPictures>(
+                    [this]() { RefreshWallpaperPage(); });
+        }
+        picture = wallpaperPictures_->Picture(settings.wallpaper, kPreviewWidth, kPreviewHeight,
+                                              window ? window->GetDeviceScale() : 1.0f, shownAs);
+    }
+    const bool readable = !own || (made ? picture.picture || picture.making
+                                        : wallpaperPreview_->LoadFromFile(settings.wallpaper));
     if (own) {
         pictures.push_back({settings.wallpaper, Tr("Own picture"),
                             readable ? std::function<std::string()>() : [] { return Pictures::NoPicture(); },
-                            readable ? settings.wallpaper : std::string()});
+                            readable && !made ? settings.wallpaper : std::string(), picture.picture});
     }
     wallpapers_->SetOptions(std::move(pictures));
     wallpapers_->SetValue(earth ? "" : settings.wallpaper.empty() || settings.wallpaper == shipped.front().name
@@ -1696,15 +1716,18 @@ void UOSSettingsWindow::RefreshWallpaperPage() {
 
     // What the screen shows: the picture in its size, or a drawing of the
     // Earth for the live one, which the desktop fetches.
-    wallpaperPreview_->SetFitMode(fit == "whole"     ? ImageFitMode::Contain
-                                  : fit == "stretch" ? ImageFitMode::Fill
-                                                     : ImageFitMode::Cover);
+    wallpaperPreview_->SetFitMode(shownAs);
     const std::string fileName = own ? PathToUtf8(PathFromUtf8(settings.wallpaper).filename()) : std::string();
     if (earth || !readable) {
         const std::string svg = earth ? Pictures::Earth() : Pictures::NoPicture();
         wallpaperPreview_->LoadFromImage(UCImage::LoadFromMemory(reinterpret_cast<const uint8_t*>(svg.data()), svg.size()));
         wallpaperName_->SetText(earth ? UltraDesktop::EarthViewName(earth->id)
                                       : fileName + "\n" + Tr("The picture could not be read."));
+        return;
+    }
+    if (made) {
+        wallpaperPreview_->LoadFromPixmap(picture.picture);   // empty while it is made
+        wallpaperName_->SetText(fileName);
         return;
     }
     // A shipped one from its JPEG, which every build can read.
@@ -1737,8 +1760,7 @@ void UOSSettingsWindow::BrowseWallpaper() {
     FileDialogOptions options;
     options.title = Tr("Choose a wallpaper");
     options.parentWindow = window.get();
-    options.AddFilter(Tr("Pictures"), std::vector<std::string>{"jpg", "jpeg", "png", "webp",
-                                                           "avif", "heic", "bmp"});
+    UltraCanvasFileLoader::AddPictureLoadTypes(options);
     UltraCanvasFileLoader::OpenFileDialog(options, [this](DialogResult result,
                                                           const std::string& path) {
         if (result == DialogResult::OK && !path.empty() && wallpaper_) ChooseWallpaper(path);
@@ -2753,6 +2775,10 @@ namespace {
     const double kFontSizes[] = {8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 24};
     const int kScales[] = {100, 110, 125, 150, 175, 200};
     constexpr int kSegmentSystem = 0;
+    // The words in the file, in the order the page offers them.
+    const char* const kBarWidths[3] = {"slim", "normal", "wide"};
+    const char* const kBarShows[3] = {"always", "pointing", "system"};
+    const char* const kCorners[3] = {"square", "soft", "round"};
 
     // The name of a colour in the person's language; "" for one of their own.
     std::string AccentName(const std::string& accent) {
@@ -2767,7 +2793,7 @@ namespace {
 void UOSSettingsWindow::BuildLookPage() {
     auto page = MakeScrollPage("uos-page-look", Tr("Look"),
             Tr("The look every application takes: light or dark, the accent colour, the "
-               "font and its size, the text scale and high contrast. System follows the "
+               "font and its size, the text scale, high contrast and the scrollbars. System follows the "
                "computer's own setting; a choice here overrules it for every application "
                "at once, and a running application follows within a moment."));
 
@@ -2881,6 +2907,17 @@ void UOSSettingsWindow::BuildLookPage() {
     lightText_ = segmented("uos-look-lighttext", {Tr("Firm"), Tr("Plain")}, 200);
     AddRow(*text, "uos-look-lighttext-row", Tr("Light text"), lightText_, 200);
 
+    auto shape = AddGroup(*page, "uos-look-shape-group", Tr("Shape"));
+    barWidth_ = segmented("uos-look-bar-width", {Tr("Slim"), Tr("Normal"), Tr("Wide")}, 300);
+    AddRow(*shape, "uos-look-bar-width-row", Tr("Scrollbars"), barWidth_, 300);
+    barShow_ = dropdown("uos-look-bar-show", 300);
+    barShow_->AddItem(DropdownItem(Tr("Always")));
+    barShow_->AddItem(DropdownItem(Tr("While pointing at the view")));
+    barShow_->AddItem(DropdownItem(Tr("System")));
+    AddRow(*shape, "uos-look-bar-show-row", Tr("Show scrollbars"), barShow_, 300);
+    corners_ = segmented("uos-look-corners", {Tr("Square"), Tr("Soft"), Tr("Round")}, 300);
+    AddRow(*shape, "uos-look-corners-row", Tr("Corners"), corners_, 300);
+
     // The preview: a few elements styled from the theme the choices give,
     // on that theme's panel - the page shows the result by being it.
     lookPreview_ = std::make_shared<UltraCanvasContainer>("uos-look-preview");
@@ -2910,6 +2947,14 @@ void UOSSettingsWindow::BuildLookPage() {
         previewControls->AddChild(e);
     }
     lookPreview_->AddChild(previewControls);
+    // The names of the accent colours: a list too long for its four rows.
+    previewList_ = std::make_shared<UltraCanvasListView>("uos-look-preview-list", 0, 0, 240, 100);
+    auto names = std::make_shared<UltraCanvasSimpleListModel>();
+    for (const AccentChoice& choice : kAccents) names->AddItem(Tr(choice.name));
+    previewList_->SetModel(names);
+    previewList_->SetRowHeight(24);
+    previewList_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    lookPreview_->AddChild(previewList_);
     page->AddChild(lookPreview_);
 
     lookStatus_ = MakeLabel("uos-look-status", "", TextFontSize(), MutedTextColor());
@@ -2927,6 +2972,9 @@ void UOSSettingsWindow::BuildLookPage() {
             Tr("The text scale multiplies the computer's own: 125 % makes every text a quarter larger."),
             Tr("Firm light text is drawn a little stronger on a dark ground, so it reads as "
                "clearly as dark text on a light one; Plain draws every text once."),
+            Tr("Scrollbars shown only while pointing appear when the pointer is over a view and "
+               "while it scrolls; System does as this computer does. The corners shape the "
+               "scrollbars' ends for now; buttons and fields keep theirs."),
             Tr("Written to Appearance.conf in the UltraCanvas settings folder; a running "
                "application follows it within a moment, as it follows a change of the desktop."),
             Tr("ULTRACANVAS_HOST_APPEARANCE still overrules it for one run.")});
@@ -2960,6 +3008,15 @@ void UOSSettingsWindow::RefreshLookPage() {
     scale_->SetSelectedIndex(scaleIndex);
     contrast_->SetSelectedIndex(s.contrast == "high" ? 1 : s.contrast == "normal" ? 2 : kSegmentSystem);
     lightText_->SetSelectedIndex(s.lightText == "plain" ? 1 : 0);
+    const auto place = [](const char* const (&words)[3], const std::string& word, int standard) {
+        for (int i = 0; i < 3; ++i) {
+            if (word == words[i]) return i;
+        }
+        return standard;
+    };
+    barWidth_->SetSelectedIndex(place(kBarWidths, s.scrollbar, 1));
+    barShow_->SetSelectedIndex(place(kBarShows, s.scrollbarShow, 0));
+    corners_->SetSelectedIndex(place(kCorners, s.corners, 1));
     refreshing_ = false;
     RefreshLookPreview();
 }
@@ -2979,19 +3036,29 @@ void UOSSettingsWindow::ShowAccent(const std::string& accent) {
 
 void UOSSettingsWindow::SaveLook() {
     if (!look_) return;
-    AppearanceSettings s;
+    // Over what the file says: lines of a later version stay in it.
+    AppearanceSettings s = AppearanceSettings::Load();
     s.look = look_->GetValue();
     Color accent;
     s.accent = ColorFromHex(accentHex_->GetText(), accent) ? HexOfColor(accent) : "system";
     const int font = font_->GetSelectedIndex();
-    if (font >= 1 && font <= static_cast<int>(fontFamilies_.size())) s.font = fontFamilies_[static_cast<size_t>(font - 1)];
+    s.font = font >= 1 && font <= static_cast<int>(fontFamilies_.size()) ? fontFamilies_[static_cast<size_t>(font - 1)] : "system";
     const int size = fontSize_->GetSelectedIndex();
-    if (size >= 1 && size <= static_cast<int>(std::size(kFontSizes))) s.fontSize = kFontSizes[size - 1];
+    s.fontSize = size >= 1 && size <= static_cast<int>(std::size(kFontSizes)) ? kFontSizes[size - 1] : 0.0;
     const int scale = scale_->GetSelectedIndex();
-    if (scale >= 0 && scale < static_cast<int>(std::size(kScales))) s.scale = kScales[scale] / 100.0;
+    s.scale = scale >= 0 && scale < static_cast<int>(std::size(kScales)) ? kScales[scale] / 100.0 : 1.0;
     const int contrast = contrast_->GetSelectedIndex();
     s.contrast = contrast == 1 ? "high" : contrast == 2 ? "normal" : "system";
     s.lightText = lightText_->GetSelectedIndex() == 1 ? "plain" : "firm";
+    // A line the file does not have is written when it says something else
+    // than what holds without it.
+    const auto take = [](std::string& line, const char* const (&words)[3], int chosen, int standard) {
+        if (chosen < 0 || chosen > 2 || (line.empty() && chosen == standard)) return;
+        line = words[chosen];
+    };
+    take(s.scrollbar, kBarWidths, barWidth_->GetSelectedIndex(), 1);
+    take(s.scrollbarShow, kBarShows, barShow_->GetSelectedIndex(), 0);
+    take(s.corners, kCorners, corners_->GetSelectedIndex(), 1);
     // The system's reason goes with the path: "could not be written" alone
     // left a report with nothing to go on (in use? access denied?).
     std::string why;
@@ -3020,6 +3087,11 @@ void UOSSettingsWindow::RefreshLookPreview() {
     previewButton_->SetStyle(ButtonStyle::FromTheme(theme, previewButton_->GetStyle(), ButtonVariant::Primary));
     previewInput_->SetStyle(TextInputStyle::FromTheme(theme, previewInput_->GetStyle()));
     previewPick_->SetStyle(DropdownStyle::FromTheme(theme, previewPick_->GetStyle()));
+    ListViewStyle list = ListViewStyle::FromTheme(theme, previewList_->GetStyle());
+    list.scrollbarStyle = list.scrollbarStyle.WithShape(theme.shape.scrollbar);
+    previewList_->SetStyle(list);
+    previewList_->SetBackgroundColor(list.backgroundColor);
+    previewList_->SetBorders(1, theme.roles.lineStrong);
     lookPreview_->RequestRedraw();
 }
 

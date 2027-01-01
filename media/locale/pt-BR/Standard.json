@@ -230,6 +230,7 @@
   "The drive could not be removed safely.": "Não foi possível remover a unidade com segurança.",
   "The drive is no longer plugged in.": "A unidade não está mais conectada.",
   "the encrypted connection could not be set up": "não foi possível estabelecer a conexão criptografada",
+  "The file could not be downloaded.": "Não foi possível baixar o arquivo.",
   "The screen's brightness could not be changed.": "Não foi possível alterar o brilho da tela.",
   "the server asks for a sign-in": "o servidor exige login",
   "The system bus is not reachable: {0}": "Não é possível acessar o barramento do sistema: {0}",
@@ -416,6 +417,9 @@
   "Kept: the existing file is not older": "Mantido: o arquivo existente não é mais antigo",
   "Kept: the existing file is not smaller": "Mantido: o arquivo existente não é menor",
   "Kodak Cineon — film scanning": "Kodak Cineon — digitalização de filmes",
+  "language|Czech": "Tcheco",
+  "language|Dutch": "Holandês",
+  "language|Polish": "Polonês",
   "Last seen": "Visto por último",
   "Line below": "Linha embaixo",
   "Line ending:": "Final de linha:",
@@ -478,6 +482,7 @@
   "Nextcloud: create an app password under Settings → Security and use it here.": "Nextcloud: crie uma senha de aplicativo em Configurações → Segurança e use-a aqui.",
   "No 3D reader in this build handles .{0}": "Esta compilação não tem leitor 3D para .{0}",
   "no answer came in time": "nenhuma resposta chegou a tempo",
+  "No answer from the file's provider in five minutes.": "O provedor do arquivo não respondeu em cinco minutos.",
   "No cloud account yet — add one to attach links.": "Ainda não há nenhuma conta na nuvem — adicione uma para anexar links.",
   "no connection to the server": "não foi possível conectar-se ao servidor",
   "No file chosen": "Nenhum arquivo escolhido",
@@ -850,5 +855,6 @@
     "one": "{n} não lida",
     "other": "{n} não lidas"
   },
-  "Fit to screen": "Ajustar à tela"
+  "Fit to screen": "Ajustar à tela",
+  "{0} (default)": "{0} (padrão)"
 }

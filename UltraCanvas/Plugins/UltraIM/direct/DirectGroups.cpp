@@ -556,6 +556,7 @@ void DirectProvider::AddNotices(const std::string& conversationId, const std::ve
 
 void DirectProvider::CreateGroup(const std::string& title, const std::vector<std::string>& memberIds,
                                  UltraIMConversationCallback onResult) {
+    if (const UltraIMResult chats = MayChat(); !chats) return onResult(chats, {});
     std::shared_ptr<RelayClient> relay = Relay();
     if (state_ != UltraIMConnectionState::Connected) {
         onResult(UltraIMResult::Error(UltraIMResultCode::NotConnected, "Not signed in"), {});
@@ -669,6 +670,7 @@ void DirectProvider::RenameGroup(const std::string& conversationId, const std::s
 
 void DirectProvider::AddGroupMembers(const std::string& conversationId, const std::vector<std::string>& memberIds,
                                      UltraIMConversationCallback onResult) {
+    if (const UltraIMResult chats = MayChat(); !chats) return onResult(chats, {});
     std::shared_ptr<RelayClient> relay;
     std::string groupId;
     const UltraIMResult target = GroupRequestTarget(conversationId, relay, groupId);
@@ -811,6 +813,7 @@ void DirectProvider::FetchPublicGroups(const std::string& query, UltraIMPublicGr
 }
 
 void DirectProvider::JoinGroup(const std::string& conversationId, UltraIMConversationCallback onResult) {
+    if (const UltraIMResult chats = MayChat(); !chats) return onResult(chats, {});
     std::shared_ptr<RelayClient> relay;
     std::string groupId;
     const UltraIMResult target = GroupRequestTarget(conversationId, relay, groupId);

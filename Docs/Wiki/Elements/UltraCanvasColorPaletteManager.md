@@ -17,6 +17,7 @@ The component documentation with explained, compiled C++ examples:
 - [UltraCanvasColorPaletteManager](../../UltraCanvas/UltraCanvasColorPaletteManager.md)
 - [UltraCanvasColorPicker](../../UltraCanvas/UltraCanvasColorPicker.md)
 - [UltraCanvasColorSwatchBar](../../UltraCanvas/UltraCanvasColorSwatchBar.md)
+- [UltraCanvasThemeShapeProposal](../../UltraCanvas/UltraCanvasThemeShapeProposal.md)
 
 ## Creating it
 

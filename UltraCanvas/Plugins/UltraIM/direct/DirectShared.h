@@ -45,6 +45,13 @@ inline int64_t ReadMarkWithin(int64_t saidMs, int64_t nowMs) {
     return saidMs < nowMs + kReadMarkSlackMs ? saidMs : nowMs + kReadMarkSlackMs;
 }
 
+inline std::string Trimmed(const std::string& text) {
+    size_t first = 0, last = text.size();
+    while (first < last && std::isspace(static_cast<unsigned char>(text[first]))) ++first;
+    while (last > first && std::isspace(static_cast<unsigned char>(text[last - 1]))) --last;
+    return text.substr(first, last - first);
+}
+
 inline bool IsGroupId(const std::string& id) {
     return id.rfind(kGroupPrefix, 0) == 0;
 }

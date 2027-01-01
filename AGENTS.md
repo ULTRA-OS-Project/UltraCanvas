@@ -222,7 +222,13 @@ before adding cross-module code. A one-page summary of the modules is
   a plugin registered once is offered everywhere - and the conversions
   between them: a drawing saved as a bitmap is
   `SaveVectorDocument(document, path, size, ...)` with the types from
-  `AddVectorDocumentSaveTypes`, drawn at the size the Settings give. A
+  `AddVectorDocumentSaveTypes`, drawn at the size the Settings give; a place
+  that shows one picture (a desktop's background, a card) takes bitmaps,
+  drawings and 3D models alike - `AddPictureLoadTypes(opts)` in its dialog,
+  `LoadPicture(path, request, error)` for the pixels in its exact size - not
+  the Bitmap category alone - and a picture sent out as a file (a mail, a
+  website, a post) takes them, too: `LoadPictureAs(path, formats, picture,
+  error)` converts to a type the receiver shows. A
   dialog's file types are `AddLoadTypes(opts, label, {categories})` and
   `AddSaveTypes(opts, category)` (`AddImageSaveTypes`,
   `AddTextDocumentLoadTypes` / `AddTextDocumentSaveTypes`); a codec the
@@ -553,6 +559,11 @@ its own, and twenty minutes after the oldest pending entry at the latest. Its
 ten-minute schedule is only the fallback: GitHub ran it every six to ten
 hours, and until a fold builds, every pull request recompiles what was merged
 since the last one (main's ccache is saved by release builds alone).
+`downstream-update.yml` tells a repository that has this one as a submodule
+of every commit on `main`, once two repository secrets say which (its header
+names them). A push made with `GITHUB_TOKEN` starts no workflow, so it lists
+the workflows that commit to `main` by name: rename one, or add one, and
+change that list too.
 A pull request builds two rows - Linux x86_64 and Windows x86_64 - and main
 builds Linux arm64 as well, where the release is made. **macOS is not in the standard build** (since 2026-12-29): its row took
 131 minutes in the median, Linux and Windows 47 and 41, and its runners are
@@ -570,8 +581,14 @@ for macOS arm64 alone, "Build - macos-arm64 (release)", which adds its
 archives to the version's release some hours later. An error no pull request
 built shows in that run, and only the macOS archives are missing until it is
 fixed; look at the newest of those runs in the Actions list, because no
-commit status speaks for them. A Build dispatched by hand
-has no macOS row either unless it is a release or ticks one of the macOS
+commit status speaks for them. It runs on `main`, or on the version's tag
+once `main`'s `build.yml` is no longer that version's. Only the newest version
+is built: one of those runs builds, the newest waits, and a version that a newer
+one follows meanwhile gets no macOS archives. A version that is built twice -
+a fold of applications alone keeps the framework's number - gets its macOS run
+from the later build, and a push without a new number none when the release has
+its macOS archives. A Build dispatched by
+hand has no macOS row either unless it is a release or ticks one of the macOS
 inputs below. Windows ARM is built on a release
 dispatch (changelog-fold.yml's, the run that makes nearly every release -
 not a plain push to main), with
@@ -1151,7 +1168,8 @@ and never introduce a new literal copy of one:
   workflow). So a tag without a release is a version whose build failed or is
   still going, or an old one: `release-prune.yml`
   (`scripts/prune_releases.py`) deletes every release but those of the newest
-  five versions and the newest two `x.y.0`, and leaves the tags. A release
+  five versions, the newest two `x.y.0` and the newest with macOS archives, and
+  leaves the tags. A release
   whose files something downloads needs a tag that is not a bare
   `v<x>.<y>.<z>` (`translation-models-r1`), or it is deleted with them.
   The next version keeps each file's own habit: the component that changed
@@ -1391,6 +1409,16 @@ and never introduce a new literal copy of one:
    README, its mirror (`python3 scripts/generate_llms_txt.py`). Do **not**
    commit `llms.txt` / `llms-full.txt`: `main` regenerates them after the
    merge, and CI refuses a pull request that changes them.
+7. **A script under `scripts/` runs on Python 3.10**, the `python3` of the
+   `ubuntu-22.04` runners that the workflows run it on, even when your own
+   Python is newer. Use no syntax from 3.11 or later, such as a backslash or
+   the f-string's own quote inside an f-string's `{...}`, or `except*`.
+   Use no library added since 3.10, such as `tomllib` or `typing.Self`. On
+   2026-12-03 one such f-string in `generate_wiki.py` stopped
+   `llms-regenerate.yml` before it reached `llms.txt`. The source checks run
+   `scripts/tests/test_scripts_compile.py` on 3.10, which catches the syntax
+   but not a library call. Run a script you changed on 3.10 if you can
+   (`uv run --no-project --python 3.10 python scripts/<script>.py`).
 
 ## Reporting back (AI sessions)
 
@@ -1686,8 +1714,11 @@ For assistants:
    CMakeLists.txt` shows what `main` added). `scripts/check_merge_drops.py`
    checks it: every code line one side added to a build file (`CMakeLists.txt`,
    `*.cmake`) must be somewhere in the merge's build files - where it was, or
-   in the file its block moved to - unless both sides edited the same statement
-   and one value was chosen. `merge_main.py` runs it on the staged merge and
+   in the file its block moved to - unless both sides put another value in the
+   place of the same one and the merge keeps one of them, or both edited one
+   line of a list and the merge has it with both edits. Two lines that each add
+   something (`list(APPEND ...)`, a test, a library of a target) are both
+   needed. `merge_main.py` runs it on the staged merge and
    does not commit one that leaves a line out; *Source checks* runs it on every
    merge commit a pull request carries (`--base FETCH_HEAD --head <the
    pull request's head>`). A line meant to go is named in the merge commit's

@@ -1,6 +1,7 @@
 // UltraAI/adapters/marian/src/MarianVocabulary.cpp
+// Version: 0.2.0 - EndsClause
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "MarianVocabulary.h"
@@ -328,6 +329,14 @@ std::string Vocabulary::Decode(const std::vector<int32_t>& ids) const {
 bool Vocabulary::StartsWord(int32_t id) const {
     return id >= 0 && static_cast<size_t>(id) < pieces_.size() &&
            std::string_view(pieces_[static_cast<size_t>(id)].text).substr(0, kSpace.size()) == kSpace;
+}
+
+bool Vocabulary::EndsClause(int32_t id) const {
+    if (id < 0 || static_cast<size_t>(id) >= pieces_.size()) return false;
+    const std::string_view text = pieces_[static_cast<size_t>(id)].text;
+    for (const std::string_view mark : {"\u3001", "\uFF0C", "\uFF1B", ","})
+        if (text.size() >= mark.size() && text.substr(text.size() - mark.size()) == mark) return true;
+    return false;
 }
 
 bool Vocabulary::IsText(int32_t id) const {

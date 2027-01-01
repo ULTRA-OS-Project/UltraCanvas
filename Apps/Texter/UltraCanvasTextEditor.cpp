@@ -1,5 +1,6 @@
 // Apps/Texter/UltraCanvasTextEditor.cpp
 // Complete text editor implementation with multi-file tabs and autosave
+// Version: 2.20.0 - Image in a word processor document takes drawings and 3D models too
 // Version: 2.19.0 - bold, italic, super- and subscript of a Markdown tab format the selection or the word
 //                   at the caret and take the format away again; the sample text goes on an empty
 //                   line only, and is selected exactly in every language; a code block encloses whole
@@ -59,7 +60,7 @@
 // Version: 2.3.4 - Dark-theme menus take the dark menu style's separators, outline
 //                  and shortcut colours
 // Version: 2.3.3 - The profile folder and comment author read as UTF-8
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"
@@ -87,6 +88,7 @@
 #include "UltraCanvasRichTextPrint.h"
 #include "IODeviceManager/UltraCanvasIODevicePrintDialog.h"
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasOfficeClipboard.h"   // LoadOfficePictureInBackground
 #include "Plugins/Documents/Word/UltraCanvasWordDocumentIO.h"
 #include "UltraCanvasClipboard.h"
 #include "UltraCanvasUtils.h"
@@ -3512,23 +3514,29 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
                     opts.title = Tr("Insert Image");
                     opts.initialDirectory = lastOpenedDirectory;
                     opts.parentWindow = GetWindow();
-                    // Every picture type this build reads (FileLoader's
-                    // list), and SVG, which the image reader draws too
-                    UltraCanvasFileLoader::AddLoadTypes(opts, Tr("Images"), {MediaFormatCategory::Bitmap});
-                    if (!opts.filters.empty()) opts.filters.back().extensions.push_back("svg");
+                    // FileLoader's list: pictures, drawings, 3D models
+                    UltraCanvasFileLoader::AddPictureLoadTypes(opts);
                     opts.AddFilter(Tr("All Files"), "*");
                     UltraCanvasFileLoader::OpenFileDialog(
                         opts,
                         [this](DialogResult result, const std::string& path) {
-                            if (result != DialogResult::OK || path.empty()) return;
                             auto* edit = GetActiveRichEdit();
+                            if (result != DialogResult::OK || path.empty() || !edit) return;
                             // The bytes are copied into the document's media
-                            // store, so the picture survives the save.
-                            if (edit && !edit->InsertImageFromFile(path)) {
-                                UltraCanvasDialogManager::ShowError(
-                                    Tr("Could not read the image file."),
-                                    Tr("Insert Image"), nullptr, this);
-                            }
+                            // store, so the picture survives the save. Into
+                            // the document it was chosen for, whichever tab
+                            // is in front once a large 3D model is drawn.
+                            LoadOfficePictureInBackground(path, OfficePictureUse::Document,
+                                [this, edit, alive = edit->weak_from_this()](bool read, OfficePicture& picture) {
+                                    if (alive.expired()) return;
+                                    if (read) {
+                                        edit->InsertImageFromMemory(picture.name, picture.mimeType, picture.bytes);
+                                    } else {
+                                        UltraCanvasDialogManager::ShowError(
+                                            Tr("Could not read the image file."),
+                                            Tr("Insert Image"), nullptr, this);
+                                    }
+                                });
                         });
                 } else if (auto doc = GetActiveDocument(); doc && doc->textArea) {
                     doc->textArea->InsertTextAroundSelection("![", "](image path)", Tr("Image title"));
@@ -4617,7 +4625,6 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
             TextAreaStyle& style = textArea.GetStyle();
             style.currentLineColor = Color(210, 210, 210, 255);
             style.lineNumbersBackgroundColor = Color(212, 212, 212, 255);
-            style.scrollbarTrackColor = Color(212, 212, 212, 255);
             textArea.RequestRedraw();
             return;
         }

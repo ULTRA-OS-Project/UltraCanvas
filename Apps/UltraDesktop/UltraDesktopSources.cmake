@@ -8,6 +8,7 @@
 # Defines ULTRADESKTOP_UI_DIR and ULTRADESKTOP_UI_SOURCES (absolute paths).
 # A new source goes here, not into either CMakeLists.txt.
 #
+# Version: 0.10.0 - the wallpaper from a drawing or a 3D model (UltraDesktopWallpaperPictures)
 # Version: 0.9.0 - the Earth card's kept pictures, its player and their movie (UltraDesktopEarthArchive, ...Player, ...Movie)
 # Version: 0.8.0 - the countries of the news feeds and the radio card (UltraDesktopCountries, UltraDesktopRadio)
 # Version: 0.7.0 - the live wallpaper (UltraDesktopLiveWallpaper)
@@ -47,6 +48,7 @@ set(ULTRADESKTOP_UI_SOURCES
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopDesktopIcons.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopTasksWindow.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopVolumePanel.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopWallpaperPictures.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWeatherPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWidgetBoard.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopToolbarClock.cpp

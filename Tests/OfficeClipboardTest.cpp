@@ -10,7 +10,8 @@
 //    their copy; else a document's selection as a text box, plain text as a
 //    text box, tab-separated text as a table, a picture as a picture;
 //  - pictures (OfficePicture): which files are pictures, a picture kept in
-//    its type or stored as PNG, a file that is no picture refused; a
+//    its type or stored as PNG, a drawing, a 3D model, a PDF's page and a
+//    camera's raw file made a picture, a file that is no picture refused; a
 //    clipboard image and copied picture files pasted into a document and
 //    onto a slide, text beside an image pasted as the text;
 //  - a chart copied from the grid: on the office clipboard while the system
@@ -22,6 +23,7 @@
 
 #include "UltraCanvasClipboard.h"
 #include "UltraCanvasClipboardDib.h"
+#include "UltraCanvasFileLoader.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasOfficeClipboard.h"
 #include "UltraCanvasPathUtf8.h"
@@ -392,6 +394,9 @@ int main() {
         Check(IsOfficePictureFile("/home/me/Holiday Photo.JPG") && IsOfficePictureFile("drawing.svg") &&
                   IsOfficePictureFile("scan.webp") && IsOfficePictureFile("C:\\Pictures\\logo.emf"),
               "picture files by their names");
+        Check(IsOfficePictureFile("bracket.stl") && IsOfficePictureFile("IMG_1.NEF") && IsOfficePictureFile("poster.ucd"),
+              "a 3D model, a camera's raw file and a layered image are pictures too");
+        Check(!IsOfficePictureFile("manual.pdf"), "a PDF is a document to open");
         Check(!IsOfficePictureFile("report.docx") && !IsOfficePictureFile("notes.md") &&
                   !IsOfficePictureFile("/folder.png/readme") && !IsOfficePictureFile(""),
               "documents and files without an extension are no pictures");
@@ -444,6 +449,50 @@ int main() {
                   !LoadOfficePicture(PathToUtf8(folder), OfficePictureUse::Document, picture) &&
                   !LoadOfficePicture(PathToUtf8(folder / "missing.png"), OfficePictureUse::Document, picture),
               "LoadOfficePicture refuses text, a text named .png, a folder and a missing file");
+
+        // What no office file keeps: drawn, or decoded, as PNG or JPEG.
+        {
+            const std::string facets =
+                "solid t\n"
+                "facet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 40 0 0\nvertex 0 30 0\nendloop\nendfacet\n"
+                "facet normal 0 -1 1\nouter loop\nvertex 0 0 0\nvertex 40 0 0\nvertex 20 15 30\nendloop\nendfacet\n"
+                "endsolid t\n";
+            const std::string model = WriteFile(folder, "bracket.stl", std::vector<uint8_t>(facets.begin(), facets.end()));
+            for (const OfficePictureUse use : {OfficePictureUse::Document, OfficePictureUse::Slide}) {
+                const bool read = LoadOfficePicture(model, use, picture);
+                Check(read && picture.mimeType == "image/png" && picture.name == "bracket.png" && picture.title == "bracket" &&
+                          picture.widthPx == kOfficePictureDrawnSide && picture.heightPx > 0,
+                      "a 3D model is a picture of it [" + picture.name + ", " + std::to_string(picture.widthPx) + " x " +
+                          std::to_string(picture.heightPx) + "]");
+                const auto shown = read ? UCImage::LoadFromMemory(picture.bytes) : nullptr;
+                Check(shown && shown->HasTransparency(), "...with nothing painted behind it");
+            }
+            // Many a camera's raw file starts like a TIFF: stored as one, no
+            // office program shows it. A TIFF is kept.
+            FileBytesResult tiff = UltraCanvasFileLoader::LoadFile(std::string(UC_MEDIA_DIR) + "/images/dice.tiff");
+            const std::shared_ptr<UCImage> readsTiff = tiff.success ? UCImage::LoadFromMemory(tiff.bytes) : nullptr;
+            if (!readsTiff || !readsTiff->IsValid()) {
+                std::printf("skip: this image pipeline reads no TIFF\n");
+            } else {
+                Check(LoadOfficePicture(WriteFile(folder, "scan.tiff", tiff.bytes), OfficePictureUse::Slide, picture) &&
+                          picture.mimeType == "image/tiff" && picture.bytes == tiff.bytes,
+                      "a TIFF is kept as it is");
+                Check(LoadOfficePicture(WriteFile(folder, "IMG_1.NEF", tiff.bytes), OfficePictureUse::Slide, picture) &&
+                          (picture.mimeType == "image/png" || picture.mimeType == "image/jpeg") && picture.title == "IMG_1" &&
+                          picture.widthPx == readsTiff->GetWidth(),
+                      "a camera's raw file is not [" + picture.name + "]");
+            }
+            // Without a running application the background is here and now.
+            bool called = false;
+            LoadOfficePictureInBackground(model, OfficePictureUse::Slide, [&called](bool read, OfficePicture& made) {
+                called = read && made.title == "bracket";
+            });
+            Check(called, "LoadOfficePictureInBackground hands the picture over");
+            LoadOfficePictureInBackground(wordsFile, OfficePictureUse::Slide, [&called](bool read, OfficePicture& made) {
+                called = read || !made.bytes.empty();
+            });
+            Check(!called, "...and says when there is none");
+        }
 
         if (havePng) {
             // A name outside ASCII, as a person's pictures have.

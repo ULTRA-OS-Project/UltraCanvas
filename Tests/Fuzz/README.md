@@ -145,6 +145,11 @@ The targets set the in-memory limit (`UltraCanvasFileLoader::SetMaxDecompressedS
 to 256 MiB, as a viewer of files from strangers would, so a size a header
 only claims fails the read rather than the fuzzer's memory limit.
 
+A reader measures the texts of a drawing, so these fuzzers load fonts.
+fontconfig keeps the entries of its font patterns in a way LeakSanitizer
+cannot follow and would report as leaked; `FuzzLeakSuppressions.cpp` leaves
+out what fontconfig itself allocated, and nothing else.
+
 The libFuzzer binaries are built with AddressSanitizer and
 UndefinedBehaviorSanitizer. `.github/workflows/html-fuzz.yml` runs each
 target for four minutes whenever its reader changes, and for forty on

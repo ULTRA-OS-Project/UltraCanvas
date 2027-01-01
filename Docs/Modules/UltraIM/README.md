@@ -324,8 +324,8 @@ A messenger that allows one reaction per person puts a new one in place of
 the last by itself.
 
 **Reporting to the moderators.** A provider whose `UltraIMProviderInfo::reporting`
-is true (Telegram, so far) takes a report of a chat, or of messages in it,
-with `UltraIM_Report`. The network leads, a step at a time. The first call
+is true (Telegram, and ChatCube Direct with relay 1.18.0) takes a report of a
+chat, or of messages in it, with `UltraIM_Report`. The network leads, a step at a time. The first call
 names no reason, and each answer (`UltraIMReportState`) says what the next
 call must bring, until it says `Done`:
 
@@ -348,6 +348,38 @@ void ReportStep(const std::string& chat, const std::vector<std::string>& message
         // Done: made; ChooseMessages: report a message instead
     });
 }
+```
+
+ChatCube Direct's report goes to whoever runs the relay. Its options are the
+reasons the relay takes (`violence`, `fraud`, ...); a `+` after the one chosen
+says that the words were asked for already, so an empty text is an answer and
+not a reason to ask. Of the messages named, up to 20 go with it: sender, time,
+kind and text - never a picture or a file, since the relay cannot read what it
+carries. A public group can be reported by its id without being in it.
+
+**The terms, and the end of an account.** Which version of its service's terms
+the owner accepted is kept with `UltraIM_AcceptTerms(provider, "1.0", cb)`:
+before there is an account, the provider remembers it and tells the service at
+the first sign-in. `UltraIMAccountProfile::acceptedTerms` is the version
+accepted last, on any of the account's devices; an older one never replaces it.
+
+`UltraIM_DeleteAccount(provider, code, cb)` deletes the account for good, where
+`UltraIMProviderInfo::accountDeletion` is set (ChatCube Direct with relay
+1.18.0): at the service with everything kept there about it, and on this device
+with its chats. An `AccountGone` event follows, and the account's other devices
+do the same when they hear of it. Only the main device can (`PermissionDenied`
+elsewhere). `NeedsInput` asks for the authenticator's code when one confirms
+such things, `AuthFailed` says it was wrong, `NotConnected` that nothing was
+deleted because the service could not be reached. An account that was deleted
+elsewhere without the key's word for it - on the relay's web page - only shows
+in `UltraIMDeviceSafety::isDeletedAtService`: this device keeps its chats until
+the owner deletes them with the same call.
+
+```cpp
+UltraIM_DeleteAccount("direct", "", [](const UltraIMResult& result) {
+    if (result.code == UltraIMResultCode::NeedsInput) { /* ask for the authenticator's code, call again with it */ }
+    else if (!result) { /* result.message says why; nothing was deleted */ }
+});
 ```
 
 **Searching the history.** `UltraIM_SearchMessages(provider, search, cb)`
@@ -540,6 +572,47 @@ confirmed one is refused with the reason (ChatCube Direct with relay 1.17.0;
 an older relay sends a link only to an account with recovery on, and leaves
 `linkSent` false).
 
+An account may not be able to chat before its e-mail address is confirmed
+(ChatCube Direct with relay 1.20): `waitsForEmail` says so. Sending, calling,
+adding a contact, accepting a request and making or joining a group are then
+refused with `PermissionDenied`; what others send arrives, and what waits in
+the outbox leaves once the address is confirmed. A `ProfileChange` event says
+when it changes - at once when the e-mailed link is opened. A host shows why,
+and offers `UltraIM_ResendContactCode` and the profile.
+
+**What an SMS costs.** A code by SMS is paid for by whoever runs the service,
+so a service may text one only for an account whose owner pays for a plan
+(ChatCube Direct with relay 1.19.0: the plan of the owner's ULTRA OS
+account). The profile says `phoneCodesAvailable` (the service texts codes and
+can tell a plan), `paidPlan` and `paidUntil` (seconds since 1970; the plan the
+service knows for this account). The application gets a **pass** from where
+the plan is paid - ChatCube from the owner's cloud account,
+`UltraCloud::CloudService::GetPlanPass` - and
+`UltraIM_ShowPlanPass(provider, pass, cb)` hands it over: `Ok` once the
+service took it, `PermissionDenied` for a pass it does not take or a plan that
+has ended, `CapabilityMissing` for a service that checks none. Without a plan
+a number is kept, not confirmed, and `UltraIM_ResendContactCode` for the phone
+answers `PermissionDenied`.
+
+**The account back by its phone number.** Where the profile says
+`phoneRecoveryAvailable`, `UltraIM_StartRecovery` takes the account's
+confirmed phone number in place of the address: the link is texted, and the
+challenge says `byPhone` and `waitSeconds`. A number can come into other
+hands, so the account is handed over only that long after the link was
+confirmed - a day, as ChatCube's relay is set. `UltraIM_FinishRecovery` says
+`NeedsInput` all that time, and `AuthFailed` when the owner stopped it. The
+provider keeps such a recovery while it waits, also across a restart:
+`UltraIM_GetPendingRecovery(provider, out)` answers what it kept - the
+service, the recovery's id, the number it was asked with, and `releaseAt`
+(seconds since 1970) once the link was confirmed - or false for none, and
+`UltraIM_FinishRecovery` with that id takes it up again. On every device
+signed in to the account a `ProfileChange` event says that such a recovery was
+confirmed: the profile's `recoveryWaitingUntil` is when the account is handed
+over (0: none), and `UltraIM_StopRecovery(provider, cb)` stops it. The
+computer that asked gives it up with `UltraIM_CancelRecovery(provider)`:
+nothing is kept of it, and the account does not come there (a recovery by the
+address too).
+
 **One account on several devices.** A provider whose
 `UltraIMProviderInfo::deviceLinking` is set (ChatCube Direct) lists the
 account's devices - `UltraIM_FetchDevices(provider, cb)`: an `UltraIMDevice`
@@ -612,6 +685,23 @@ devices, and answers `NotConnected` when none of them can be reached and
 `NotFound` when those that can do not have it. A device that was away for
 longer than its service keeps a message fetches what it missed the same
 way, by itself (`UltraIMHistoryState::catchingUp`).
+
+**The earlier chats are the owner's to give.** What was written since a
+device was linked is given to it whenever it asks. What was written before
+is given unasked only by the main device, to a device it linked a moment
+ago; otherwise the device that has the messages asks its owner first. On
+that device `UltraIMHistoryState::asks` lists who asks and waits
+(`UltraIMHistoryAsk`: the device, how far back it asks - `sinceMs`, 0 for
+everything - and since when), a `HistoryChange` event says that the list
+changed, and `UltraIM_AnswerHistoryAsk(provider, deviceId, allow, cb)` is
+the owner's answer: allowed, the device is given the messages as far back
+as it asked, from then on without a question; refused, it is told so
+(`NotFound`: that device does not ask). An application asks the owner when
+an entry appears - by the device's name from `UltraIM_FetchDevices` - and
+makes "no" the answer of a careless Enter. On the device that asked,
+`awaitsApproval` says that it waits for that answer and `approvalDeviceId`
+on which device; `refused` that the owner said no there, after which
+nothing more is asked for until `UltraIM_RequestHistory` is called again.
 
 **Online, and when last.** A contact and a 1:1 conversation carry the other
 person's `presence` and `lastSeenMs`, when they were last online in
@@ -1031,7 +1121,16 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     had logged out is neither given the history nor asked for it. An answer
     is taken only for the question that was asked, and one that does not
     get on is taken for the end. `RequestHistory`, `GetHistoryState`, the
-    `HistoryChange` event.
+    `HistoryChange` event. Who is given how much is one rule
+    (`DirectHistory.h`: `HistoryGivingFor`): what was written since the
+    asking device was linked, always; what was written before, unasked only
+    by the main device within `historyAllowMs` of linking it, else after
+    the owner allowed it there (`AnswerHistoryAsk`; kept as
+    `history-grant/<device>`, forgotten at a logout). A request that is not
+    given is answered `{"type": "history-wait"}` - `approval`, and later
+    `allowed` or `refused` - to a device that says it understands that.
+    A device that asks turns to the main device first, so that no other
+    device asks its owner about what that one gives unasked.
   - *A file of an earlier message* (`DirectOwnFiles.cpp`): the history
     brings a message's preview, not its file. `DownloadAttachment` asks
     another of the owner's devices for it (`{"type": "file-request"}`: the
@@ -1326,6 +1425,20 @@ A fifth go of `DirectDeviceTests` is about a computer that has the ID and is
 none of its devices, because another one began the ID's list
 (`DirectDeviceTwinTests`, `go:twin`): it is linked, and the ID is recovered
 on it, and its chats and what was written on it meanwhile stay and go out.
+
+A sixth (`DirectDeviceEndTests`, `go:end`) is about the end of an ID: the terms
+accepted reach the relay and the owner's other device; reports of a person, a
+message, a group; the ID deleted by its main device, which the linked one, a
+contact and a group all see; not by a linked one, not without the
+authenticator's code; and deleted on the relay's web page, where the device
+only says so.
+
+A seventh (`DirectDeviceEmailTests`, `go:email`) has a relay of its own, one
+that lets nobody chat before their e-mail address is confirmed: what is
+refused until the link is opened and what waits and goes then, the address
+changed on one of the ID's devices, and an ID recovered by an address nobody
+had confirmed. The other suites' relay does not ask
+(`CHATCUBE_RELAY_REQUIRE_EMAIL=0`): their people give no address.
 
 ## Provider: Matrix
 

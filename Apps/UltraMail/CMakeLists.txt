@@ -3,6 +3,7 @@
 # (account / folder / message store on UltraDatabase) and, on top of it, the
 # UltraMail GUI executable (Toolbox, account wizard, reading view, composer,
 # contacts) linking the UltraCanvas UI library.
+# Version: 0.8.0 - the format plugins (UltraCanvasAllFormats): a drawing or a 3D model as a message's picture
 # Version: 0.7.0 - the drafts store and the compose window's spell checking
 # Version: 0.6.0 - the engine links UltraLocalisation (the scan's reasons through Tr)
 # Version: 0.5.0
@@ -195,6 +196,12 @@ endif()
 target_link_libraries(UltraMail PRIVATE UltraMailEngine ${ULTRACANVAS_LIBRARY})
 if(TARGET fmt::fmt)
     target_link_libraries(UltraMail PRIVATE fmt::fmt)
+endif()
+# Every format plugin of this build, registered before main() with no code
+# here: the picture put in a message may be a drawing or a 3D model
+# (UltraCanvasFileLoader::LoadPictureAs).
+if(TARGET UltraCanvasAllFormats)
+    target_link_libraries(UltraMail PRIVATE ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)
 endif()
 target_compile_features(UltraMail PRIVATE cxx_std_20)
 

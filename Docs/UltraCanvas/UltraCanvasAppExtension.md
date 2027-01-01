@@ -69,7 +69,7 @@ program, so what belongs to a window is kept per window.
 | UltraPaint | `UltraPaintExtension` | `OnWindowBuilt`: the menu bar | `GetMenuBar`, `GetActiveDocument`, `GetHostWindow` |
 | ArtCreator | `ArtCreatorExtension` | `RegisterCommands`, `ExtendDefaultMenus`: commands for the menus, toolbars and shortcuts | `GetActiveDocument`, `GetSelection`, `GetHistory`, `GetHostWindow` |
 | UltraOffice | `UltraOfficeExtension` | `ExtendFileMenu` | `GetActiveHost`; the window itself is the dialogs' parent |
-| UltraFiler | `UltraFilerExtension` | `ExtendFileMenu`: the context menu of files and folders | the `FilerEntry` list it is given, `GetHostWindow` |
+| UltraFiler | `UltraFilerExtension` | `ExtendFileMenu`: the context menu of files and folders; `ExtendExtrasMenu`: its Extras, which are there with nothing selected as well; `OnWindowBuilt` | the `FilerEntry` list it is given, `VisibleFiler`, `OpenFolders`, `GetHostWindow` |
 | ChatCube | `ChatCubeExtension` | `ExtendFeatureMenu` (the + menu), `ExtendMessageMenu` | the ids and the message it is given with the `UltraIM_*` calls, `GetHostWindow` |
 
 Many features need no interface at all, because the framework has a registry

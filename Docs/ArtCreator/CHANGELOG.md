@@ -1,3 +1,26 @@
+#### 2027-01-01 *0.8.48*
+- **A text can be centred from top to bottom.** The height of its frame was a
+  guess, 1.2 times the size, and a word put in the middle of a card stood too
+  low. The frame now has as much room above the capitals as the font has below the
+  line they stand on, so capitals and figures are in its middle in every font.
+  *Align*, the height in the option bar, the handles and `centerY`, `y` and
+  `height` in a script use it. It is the same for every word of a font: names
+  centred side by side stay on one line.
+
+#### 2026-12-31 *0.8.47*
+- **A text is as wide as its letters, so centring one puts it in the middle.**
+  ArtCreator counted every letter as equally wide: "iiii" had the same frame as
+  "WWWW". The frame now follows the letters in the font they are drawn in, and
+  with it everything that uses it: *Align*, the width in the option bar, the
+  handles round a selected text, clicking one, and `centerX`, `x` and `width`
+  in a script.
+- **Letters are spaced evenly at every size.** Small letters stood too close
+  together or too far apart, because each one was put on a whole point.
+
+#### 2026-12-30 *0.8.46*
+- **The Script Editor is the framework's now** (`UltraCanvasScriptWindow`). It
+  looks and works as before; the output is emptied when a script starts.
+
 #### 2026-12-30 *0.8.45*
 - **Another edition of ArtCreator can add commands.** `ArtCreatorExtension.h`:
   a feature in a source file of its own registers commands for the menus,

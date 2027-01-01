@@ -5,14 +5,16 @@
 // password or code):
 //                        ChatCube
 //      Chat directly with the people you know - end-to-end encrypted
-//   A new ID, in two steps - the name first, the rest on its own page:
-//                 Step 1 of 2: your name
+//   A new ID, in four steps - the name first; the terms and the house rules,
+//   which are pages of their own in this one's place (ChatCubeTermsPage); and
+//   the rest:
+//                 Step 1 of 4: your name
 //                 [ Your name               ]
 //                 [ Next                    ]
 //                 [ Recover my ChatCube ID  ]
 //                       status line
 //
-//                 Step 2 of 2: keeping your ID safe
+//                 Step 4 of 4: keeping your ID safe
 //                 [ E-mail address          ]   to recover the account
 //                 [ Phone number (+...)     ]   with, kept for you alone
 //                 [x] Also find people on this network
@@ -136,6 +138,12 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.81 - ShowHistoryAsks, AskAboutHistory: a device that asks for the earlier chats later than at linking
+// Version: 0.3.80 - RecoveryWaits, WaitingRecoveryText, ShowWaitingRecovery, WatchRecovery, CancelRecovery: a recovery by
+//                   phone number goes on with its window closed
+// Version: 0.3.79 - idWindow_, OpenIdWindow, LeaveSignInForm, ShowChatsWithoutId; FitCallBar
+// Version: 0.3.78 - ResumeRecovery, PollRecoveryEvery: a recovery by the phone number waits a day; recoveryWarned_
+// Version: 0.3.77 - WatchCallDevices, callWarning_: a headset unplugged during a call is said under the call bar
 // Version: 0.3.76 - GetHostWindow: what an extension opens its dialogs over (ChatCubeExtension.h)
 // Version: 0.3.75 - callDeviceNote_: what a call going on made of the devices chosen in Settings
 // Version: 0.3.74 - RefreshMessages, LoadEarlierWhenNear, refreshAtEnd_: an open chat that gets earlier messages keeps
@@ -302,7 +310,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-29
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -319,6 +327,9 @@
 #include "ChatCubeTranslation.h"
 #include "ChatCubeUserWindow.h"
 #include "ChatCubeMessageWindow.h"
+#include "ChatCubeLegalWindow.h"
+#include "ChatCubeReportWindow.h"
+#include "ChatCubeTermsPage.h"
 #include "ChatCubePeoplePicker.h"
 #include "ChatCubeScreenShare.h"
 #include "ChatCubeEmoji.h"
@@ -352,6 +363,7 @@ class UltraCanvasImageElement;
 class UltraCanvasLabel;
 class UltraCanvasListView;
 class UltraCanvasMenu;
+class UltraCanvasModalDialog;
 class UltraCanvasProfilePicture;
 class UltraCanvasSegmentedControl;
 class UltraCanvasSplitPane;
@@ -392,6 +404,25 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildSidebar();
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildConversationPane();
     void ShowSignInPage();
+    void FitSignInPage(int windowWidth);
+    // Bringing an ID here (recovering it, linking this device) while the
+    // chats are open: the sign-in form in a window of its own, over them and
+    // not modal, so every other messenger stays in use. False on a phone, or
+    // when no window could be opened: the page is shown instead.
+    bool OpenIdWindow();
+    bool IdWindowOpen() const;
+    void CloseIdWindow();               // and the form back in the main window
+    void TakeSignInPageHome();
+    // Cancel / Back to the chats, the window's x, Escape: what the form
+    // started ends, and the chats are there.
+    void LeaveSignInForm();
+    void ForgetSignInForm();
+    // No ChatCube ID on this device, and other messengers signed in on it:
+    // their chats, under a notice with the ways to have an ID here again.
+    void ShowChatsWithoutId();
+    bool WithoutId() const { return withoutId_ && !hasIdentity_; }
+    // Another messenger than ChatCube's own is connected, or has a kept sign-in.
+    bool HasOtherMessengers() const;
     // The Connecting page; `failed`: with the error and Try again / Settings.
     void ShowConnectingPage(bool failed = false);
     void ShowChatView();
@@ -516,15 +547,47 @@ private:
     // chat: it got earlier messages).
     void AskForHistory();
     void OnHistoryChanged(const std::string& conversationId);
+    // Another of the owner's devices asks this one for the chats from before
+    // it was linked, later than at linking: the owner is asked here - once
+    // for each time it asks - and a question nobody waits for any more goes.
+    void ShowHistoryAsks(const UltraIMHistoryState& state);
+    void AskAboutHistory(const UltraIMHistoryAsk& ask, const std::string& deviceName);
     // The ChatCube ID is on this device no more: the first page again.
     void OnAccountGone(const std::string& why);
     // The relay says something new of the profile: whether the e-mail with the
     // address's link, or the SMS with the phone number's code, could not be
     // sent, which the status line then says.
     void OnProfileChanged();
-    void ShowSignUpStep(int step);     // a new ID's step: 0 the name, 1 the rest
+    // An ID does not chat before its e-mail address is confirmed (the
+    // profile's waitsForEmail): the notice over the chats asks for it, with
+    // Send again and Edit profile, and nothing is written, called, added or
+    // joined on ChatCube's own network - the other messengers go on.
+    void NoteProfile(const UltraIMAccountProfile& profile);
+    void SendConfirmationAgain();
+    std::string WhyNoChat(const std::string& providerId) const;    // "" when it may
+    bool MayChat(const std::string& providerId);                   // and says why not
+    void ShowSignUpStep(int step);     // a new ID's step on the form: 0 the name, 1 the rest
+    // Between the two, and once for an ID that is here already: the terms and
+    // the house rules (ChatCubeTermsPage), in the place of what is shown.
+    void ShowTermsPage(ChatCubeTermsPage::Step step, ChatCubeTermsPage::Reason reason);
+    void LeaveTermsPage();              // Back to the name; Later, to the chats
+    void OnTermsAccepted();
+    void AskForTerms();                 // connected: an ID that did not accept the terms in force
     void Recover();
     void PollRecovery();
+    // A recovery by the phone number waits a day for the ID: asked for again
+    // after ChatCube was closed (the network kept it), every few seconds
+    // while the link is still to be confirmed and once a minute after.
+    // It is the network's, not the form's: the form closed, the notice over
+    // the chats says when the ID comes (WaitingRecoveryText) and the asking
+    // goes on (WatchRecovery); CancelRecovery alone gives it up.
+    void ResumeRecovery();
+    bool RecoveryWaits(UltraIMPendingRecovery& pending) const;
+    std::string WaitingRecoveryText(const UltraIMPendingRecovery& pending) const;
+    void ShowWaitingRecovery(const UltraIMPendingRecovery& pending);
+    void WatchRecovery();
+    void CancelRecovery();
+    void PollRecoveryEvery(int milliseconds);
     void StopRecoveryPolling();
     void AddContact();
     void AddContactById(const std::string& id);
@@ -1007,9 +1070,10 @@ private:
     // ("Show the whole message"), or one written in Markdown.
     void ShowWholeMessage(const UltraIMMessage& m);
     // A message translated on this device (Settings > Handling >
-    // Translation, off until turned on). Its menu's items for that - how many
-    // they are; what Translate does: finds out the language, or asks it when
-    // that is not clear, and asks before it downloads one.
+    // Translation, off until turned on: Translate opens that page until then).
+    // Its menu's items for that - how many they are; what Translate does:
+    // finds out the language, or asks it when that is not clear, and asks
+    // before it downloads one.
     int  AddTranslationItems(UltraCanvas::UltraCanvasMenu& menu, const UltraIMMessage& message);
     std::vector<UltraCanvas::MenuItemData> LanguageItems(const UltraIMMessage& message);
     void TranslateMessage(const UltraIMMessage& message, const std::string& source);
@@ -1194,6 +1258,12 @@ private:
     void Report(const std::string& provider, const std::string& conversationId,
                 const std::vector<std::string>& messageIds, const std::string& optionId = std::string(),
                 const std::string& text = std::string());
+    // The same on ChatCube's own network: the relay's operator, asked for in a
+    // window (ChatCubeReportWindow). `name`: who or what it is about.
+    void ReportToRelay(const std::string& conversationId, const std::vector<std::string>& messageIds,
+                       const std::string& name, bool isGroup);
+    // Whether that network takes a report now.
+    bool CanReport(const std::string& provider) const;
     // The open conversation gone (left, deleted, its network signed out of).
     void CloseConversationView();
 
@@ -1235,6 +1305,10 @@ private:
     void SetCallFullWindow(bool on);
     void OnCallEvent(const UltraIMEvent& event);
     void UpdateCallBar();
+    // The call bar's buttons with their words while there is room beside the
+    // name; narrower, as icons that say the words in their tooltips - Hang up
+    // (Accept, Decline) last.
+    void FitCallBar();
     // Someone calls: the ring, and - as Settings > Calls and sounds >
     // Incoming calls says - the window to the front and a notification with
     // Accept and Decline while ChatCube is not in front.
@@ -1246,6 +1320,9 @@ private:
     // The devices and sounds of Settings > Calls and sounds, handed on. In a
     // call, the call bar and the status line say what became of its devices.
     void ApplyCallSettings();
+    // Once a second in a call: whether its microphone or speaker went silent
+    // (a headset unplugged) or is back. The strip under the call bar says so.
+    void WatchCallDevices();
     std::string ContactName(const std::string& contactId) const;
 
     // ---- UltraIM -------------------------------------------------------------
@@ -1262,6 +1339,13 @@ private:
     std::unique_ptr<ChatCubeSettingsWindow> settingsWindow_;   // made when the gear is first pressed
 
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> signInPage_;
+    std::vector<std::shared_ptr<UltraCanvas::UltraCanvasUIElement>> signInFrame_;   // around its card: not in idWindow_
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     signInHeading_;     // in idWindow_: what it is for
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    signInCancel_;
+    std::shared_ptr<UltraCanvas::UltraCanvasWindow>    idWindow_;          // signInPage_ is in it while it is open
+    bool        idClosed_ = true;
+    bool        withoutId_ = false;     // the chats are shown without an ID here (WithoutId)
+    uint64_t    signInTry_ = 0;         // counts the cancelled: a late answer to one is nobody's
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> name_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> email_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> phone_;
@@ -1275,6 +1359,7 @@ private:
     UltraIMAuthStep unlockStep_ = UltraIMAuthStep::Idle;
     // Recovering an ID instead of making one (a computer without one).
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    recoverToggle_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    recoverStop_;       // gives up the one by the phone number
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> recoverAddress_;
     bool        recovering_ = false;
     // Linking this device to an ID that is on another one, instead of
@@ -1290,14 +1375,24 @@ private:
     std::string        historyStatus_;              // what the status line said of them last
     bool               historyRunning_ = false;     // seen on their way: "copied" is said when they are here
     bool               historyWaited_ = false;      // ... or waited for, with nothing asked: that line goes again
+    // The devices that ask this one for the earlier chats: since when each
+    // asks (the question was put for that), and its question while it is open.
+    std::map<std::string, int64_t> historyAsksPut_;
+    std::map<std::string, std::weak_ptr<UltraCanvas::UltraCanvasModalDialog>> historyAskDialogs_;
     UltraIMDeviceLink  deviceLink_;        // where the pairing stands
-    // Making an ID: 0 - the name (Next); 1 - recovery, network and protection
+    // Making an ID: 0 - the name (Next); then the terms and the house rules,
+    // pages of their own (termsPage_); 1 - recovery, network and protection
     // (Create my ChatCube ID, Back).
     int signUpStep_ = 0;
-    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     signUpStepLabel_;   // "Step 1 of 2: your name"
-    std::shared_ptr<UltraCanvas::UltraCanvasButton>    signUpBack_;        // step 2 back to step 1
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     signUpStepLabel_;   // "Step 1 of 4: your name"
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    signUpBack_;        // the last step back to the rules
+    std::unique_ptr<ChatCubeTermsPage>                 termsPage_;
+    bool termsAsked_ = false;          // asked of an ID that is here already, this time ChatCube runs
+    bool deletingId_ = false;          // Settings > Extras > Delete my ID, waiting for the relay
     std::string recoveryId_;           // "" until the link is on its way
     uint64_t    recoveryTimer_ = 0;    // asks the relay whether it was opened (0: none)
+    int         recoveryEveryMs_ = 0;  // how often it asks
+    int64_t     recoveryWarned_ = 0;   // the recovery of this ID the owner was asked about (when it is handed over)
     bool        recoveryAsking_ = false;
     // ChatCube's own network, and the start of the others.
     bool        signingIn_ = false;    // a SignIn not answered yet
@@ -1305,6 +1400,11 @@ private:
     bool        ownOnline_ = false;    // connected, and its lists read
     std::string ownProblem_;           // why it could not connect ("" nothing to say)
     bool        ownNotListed_ = false; // ... because this device is none of the ID's (BringIdHere)
+    bool        ownDeleted_ = false;   // ... because the ID was deleted at the relay, on its web page
+    bool        emailWaits_ = false;   // connected, and no chat before the e-mail address is confirmed
+    bool        emailLinkFailed_ = false;      // ... and the last link could not be sent
+    std::string emailToConfirm_;       // the address ("" none yet)
+    bool        bannerAsksEmail_ = false;      // what the notice says now
     bool        othersStarted_ = false;
     int         ownRetryMs_ = 0;       // the wait before the last retry (0 none yet)
     uint64_t    ownRetryTimer_ = 0;
@@ -1341,6 +1441,10 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerRetry_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerLink_;       // these two instead: ownNotListed_
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerRecover_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerNew_;        // WithoutId
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerSend_;       // the address's link once more
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerProfile_;    // the address, to give or to correct
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerDelete_;      // the ID is gone at the relay: here too
     // Compact, over Me, New chat and Messengers: the way back and the page's name.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> pageHeader_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    pageBack_;
@@ -1545,6 +1649,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     requestText_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    requestDelete_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    requestBlock_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    requestReport_;
     UltraIMMessage replyTo_;            // replying when its messageId is set
     UltraIMMessage editing_;            // editing when its clientMessageId is set
     // Search.
@@ -1662,6 +1767,8 @@ private:
     std::unique_ptr<ChatCubeAddMembersWindow>          addMembersWindow_;
     std::unique_ptr<ChatCubeUserWindow>                userWindow_;     // who a chat is with
     std::unique_ptr<ChatCubeMessageWindow>             messageWindow_;  // a message whole
+    std::unique_ptr<ChatCubeLegalWindow>               legalWindow_;    // the terms, the privacy declaration
+    std::unique_ptr<ChatCubeReportWindow>              reportWindow_;   // a report to the relay's operator
     std::unique_ptr<MessageAlerts>                     alerts_;          // the notifications
     std::unique_ptr<Sounds>                            sounds_;          // the ring, the chime and the rest
     std::string                                        callNotice_;      // the call's notification, "" none shown
@@ -1673,6 +1780,8 @@ private:
 
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> callBar_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     callText_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> callWarning_;     // under it: nobody hears us, or we do not
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     callWarningText_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    callAccept_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    callMute_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    callCamera_;
@@ -1685,12 +1794,24 @@ private:
     bool             callFullWindow_ = false;   // its picture across the window (SetCallFullWindow)
     bool             callNoMicrophone_ = false; // the call's devices that would not open
     bool             callNoSpeaker_ = false;
+    bool             callMicrophoneSilent_ = false; // ... and those that opened and were unplugged since
+    bool             callSpeakerSilent_ = false;
     std::string      callDeviceNote_;           // what the last change of the devices could not open (DeviceMoveNote)
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> videoPanel_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> chatBody_;     // under the call's pictures
     std::shared_ptr<UltraCanvas::UltraCanvasVideoTile> remoteVideo_;
     std::shared_ptr<UltraCanvas::UltraCanvasVideoTile> selfVideo_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    callEnd_;
+    // The bar's buttons, what each says now and its width with it (FitCallBar).
+    struct CallButton {
+        std::shared_ptr<UltraCanvas::UltraCanvasButton> button;
+        std::string words;
+        int width = 0;
+    };
+    std::vector<CallButton> callWords_;
+    bool callMuteIcon_ = false;         // what the two icons show now: muted ...
+    bool callCameraIcon_ = true;        // ... and the camera on
+    int  layoutWidth_ = 0;              // the window's width, as UpdateLayoutMode was told last
     std::string      callId_;               // empty: no call
     std::string      callContact_;
     bool             callIncoming_ = false;

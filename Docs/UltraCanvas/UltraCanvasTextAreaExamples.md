@@ -62,7 +62,7 @@ The **UltraCanvasTextArea** is an advanced multi-line text editing control withi
 
 **Header:** `UltraCanvasTextArea.h`  
 **Implementation:** `UltraCanvasTextArea.cpp`  
-**Version:** 3.27.0 - misspelled words corrected as they are typed; the suggestions by keyboard  
+**Version:** 3.28.0 - the theme's scrollbar (`scrollbarStyle`); 3.27.0 - misspelled words corrected as they are typed; the suggestions by keyboard  
 **Last Modified:** 2026-12-23  
 **Author:** UltraCanvas Framework  
 
@@ -144,11 +144,7 @@ struct TextAreaStyle {
     bool highlightSyntax;
     
     // Scrollbars
-    Color scrollbarTrackColor;
-    Color scrollbarColor;
-    int   scrollbarWidth = 15;          // track thickness in px
-    float scrollbarCornerRadius = 0.0f; // 0 = square; 6 with width 12 matches ScrollbarStyle::Modern()
-    int   scrollbarThumbInset = 2;      // gap between track edge and thumb (0 = thumb fills the track)
+    ScrollbarStyle scrollbarStyle;      // the theme's bar, as every element's (UltraCanvasScrollbarExamples.md)
     
     // Token styles for syntax highlighting
     struct TokenStyles {
@@ -806,7 +802,7 @@ whether opening it should move the caret.
 The text area handles the following events:
 
 ### Keyboard Events
-- **Text Input**: Character insertion
+- **Text Input**: Character insertion; a key with Super (Command on a Mac), Ctrl or Alt held is a shortcut and types nothing
 - **Arrow Keys**: Cursor navigation
 - **Home/End**: Line navigation
 - **Page Up/Down**: Page scrolling

@@ -1,13 +1,18 @@
 // Apps/UltraAuthenticator/ScanAccountDialog.cpp
+// Version: 0.4.1 - a camera that fails is reported in the person's language, and a refused one as refused
+// Version: 0.4.0 - every text in the person's language; laid out by its content (FormDialog.h)
+// Version: 0.3.0 - the colours follow the look (Theme.h); room for the introduction's third line
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ScanAccountDialog.h"
 #include "Theme.h"
 
+#include "UltraCanvasDebug.h"
 #include "UltraCanvasDesktopShell.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCrypt/UltraCryptCore.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 namespace UltraCanvas {
 namespace Authenticator {
@@ -27,17 +32,17 @@ bool LooksLikeOtpAuth(const std::string& text) {
     return true;
 }
 
-const char* const kNotAccountMessage =
-    "That QR code is not an authenticator account. Look for the one the "
-    "service shows during two-factor setup.";
+std::string NotAccountMessage() {
+    return Tr("That QR code is not an authenticator account. Look for the one the "
+              "service shows during two-factor setup.");
+}
 
 // What to say when a one-off decode found nothing. The scanner leaves the
 // error empty for an image with no code in it and fills it only when the
 // scan could not run (an unreadable file, no decoder), and the two deserve
 // different sentences: the friendly hint the caller passes in, or the reason.
-std::string NoCodeStatus(const std::string& friendly, const std::string& reasonPrefix,
-                         const std::string& error) {
-    return error.empty() ? friendly : reasonPrefix + error;
+std::string NoCodeStatus(const std::string& friendly, const std::string& error) {
+    return error.empty() ? friendly : TrF("The image could not be read: {0}", error);
 }
 
 } // namespace
@@ -49,37 +54,19 @@ ScanAccountDialog::~ScanAccountDialog() {
 }
 
 void ScanAccountDialog::CreateScanAccountDialog() {
-    DialogConfig cfg;
-    cfg.title      = "Scan account QR code";
-    cfg.width      = kDialogWidth;
-    cfg.height     = kDialogHeight;
-    cfg.message    = "";
-    cfg.buttons    = DialogButtons::NoButtons;
-    cfg.position   = DialogPosition::CenterParent;
-    cfg.resizable  = false;
-    cfg.dialogType = DialogType::Custom;   // see AddAccountDialog for why
-    autoSizeHeight = false;
-    CreateDialog(cfg);
+    CreateForm(Tr("Scan account QR code"), kDialogWidth);
 
-    const long margin     = Theme::kMargin;
-    const long fieldWidth = kDialogWidth - 2 * margin;
-    long y = margin;
-
-    hintLabel_ = std::make_shared<UltraCanvasLabel>(
-        "scan-hint", margin, y, fieldWidth, 36,
-        "Point the camera at the QR code the service showed you, or read it "
-        "from an image file or from this screen. Nothing is recorded — no "
-        "picture is ever saved.");
-    hintLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    hintLabel_->SetTextColor(Theme::kTextSecondary);
-    hintLabel_->SetWrap(TextWrap::WrapWord);
+    hintLabel_ = Form::Caption("scan-hint",
+                               Tr("Point the camera at the QR code the service showed you, or read it "
+                                  "from an image file or from this screen. Nothing is recorded — no "
+                                  "picture is ever saved."));
     AddChild(hintLabel_);
-    y += 46;
 
     // The catalogue's recorder element draws the live preview; this dialog only
     // reads frames off its recorder. Nothing here paints video by hand.
     preview_ = std::make_shared<UltraCanvasVideoRecorderElement>(
-        "scan-preview", margin, y, fieldWidth, 340);
+        "scan-preview", 0, 0, kDialogWidth - 2 * Theme::kMargin, 340);
+    preview_->layoutItem.SetFlexShrink(0);
     VideoCaptureConfig capture;
     capture.captureAudio = false;      // a QR code has no sound; do not open a mic
     capture.width        = 1280;
@@ -98,51 +85,47 @@ void ScanAccountDialog::CreateScanAccountDialog() {
     preview_->SetStyle(previewStyle);
     preview_->onPermissionChanged = [this](CameraPermission permission) {
         if (permission == CameraPermission::Denied) {
-            SetStatus("Camera access was refused. You can still read the code "
-                      "from an image or from the screen, or type its setup key.",
+            cameraRefused_ = true;
+            SetStatus(Tr("Camera access was refused. You can still read the code "
+                         "from an image or from the screen, or type its setup key."),
                       true);
             StopScanning();
             cameraOpened_ = false;
         }
     };
+    // The system's words for it are English and about pipelines: into the log.
     preview_->onError = [this](const std::string& message) {
-        SetStatus(message, true);
+        debugOutput << "UltraAuthenticator: camera: " << message << std::endl;
+        ShowCameraFailed();
     };
     AddChild(preview_);
-    y += 350;
 
-    statusLabel_ = std::make_shared<UltraCanvasLabel>(
-        "scan-status", margin, y, fieldWidth, 36, "Looking for a QR code…");
-    statusLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    statusLabel_->SetTextColor(Theme::kTextMuted);
-    statusLabel_->SetWrap(TextWrap::WrapWord);
+    // Two lines from the start: what it says changes while the camera looks.
+    statusLabel_ = Form::ErrorLine("scan-status", 36);
+    statusLabel_->SetText(Tr("Looking for a QR code…"));
+    Theme::SetInk(statusLabel_, Theme::TextMuted);
     AddChild(statusLabel_);
 
     // The bottom row: the two other sources on the left, Cancel on the right.
-    const long buttonY = kDialogHeight - 54;
-    imageBtn_ = std::make_shared<UltraCanvasButton>(
-        "scan-from-image", margin, buttonY, 130, 32);
-    imageBtn_->SetText("From image…");
+    auto sources = Form::Row("scan-sources");
+    imageBtn_ = Form::Button("scan-from-image", Tr("From image…"), 130);
     Theme::StyleSecondary(imageBtn_);
     imageBtn_->onClick = [this]() { ScanImageFile(); };
-    AddChild(imageBtn_);
-
-    screenBtn_ = std::make_shared<UltraCanvasButton>(
-        "scan-from-screen", margin + 140, buttonY, 130, 32);
-    screenBtn_->SetText("From screen");
+    sources->AddChild(imageBtn_);
+    screenBtn_ = Form::Button("scan-from-screen", Tr("From screen"), 130);
     Theme::StyleSecondary(screenBtn_);
     screenBtn_->onClick = [this]() { ScanScreen(); };
-    AddChild(screenBtn_);
+    sources->AddChild(screenBtn_);
 
-    auto cancelBtn = std::make_shared<UltraCanvasButton>(
-        "scan-cancel", kDialogWidth - margin - 100, buttonY, 100, 32);
-    cancelBtn->SetText("Cancel");
+    auto buttons = Form::Buttons("scan-right");
+    auto cancelBtn = Form::Button("scan-cancel", Tr("Cancel"));
     Theme::StyleSecondary(cancelBtn);
     cancelBtn->onClick = [this]() {
         StopScanning();
         CloseDialog(DialogResult::Cancel);
     };
-    AddChild(cancelBtn);
+    buttons->AddChild(cancelBtn);
+    AddChild(Form::Ends("scan-buttons", sources, buttons));
 
     if (!QRCodeUtils::IsDecoderAvailable()) {
         // Built without libzbar. Say so plainly instead of showing a preview
@@ -150,15 +133,14 @@ void ScanAccountDialog::CreateScanAccountDialog() {
         // the same decoder, so they go too.
         imageBtn_->SetDisabled(true);
         screenBtn_->SetDisabled(true);
-        SetStatus("This build has no QR decoder, so scanning is unavailable. "
-                  "Add the account by typing its setup key instead.", true);
+        SetStatus(Tr("This build has no QR decoder, so scanning is unavailable. "
+                     "Add the account by typing its setup key instead."), true);
         return;
     }
 
     // live=true: the moving preview is what the user aims with.
     if (!preview_->OpenCamera(true)) {
-        SetStatus("No camera is available. Read the code from an image or from "
-                  "the screen instead, or type its setup key.", true);
+        ShowCameraFailed();
         return;
     }
     cameraOpened_ = true;
@@ -168,7 +150,14 @@ void ScanAccountDialog::CreateScanAccountDialog() {
 void ScanAccountDialog::SetStatus(const std::string& text, bool isError) {
     if (!statusLabel_) return;
     statusLabel_->SetText(text);
-    statusLabel_->SetTextColor(isError ? Theme::kDanger : Theme::kTextMuted);
+    Theme::SetInk(statusLabel_, isError ? Theme::Danger : Theme::TextMuted);
+}
+
+void ScanAccountDialog::ShowCameraFailed() {
+    if (cameraRefused_ || accepted_) return;   // what it says is more to the point
+    cameraFailed_ = true;
+    SetStatus(Tr("No camera is available. Read the code from an image or from "
+                 "the screen instead, or type its setup key."), true);
 }
 
 void ScanAccountDialog::StartScanning() {
@@ -197,6 +186,11 @@ void ScanAccountDialog::PollFrame() {
 
     UCVideoFramePtr frame = recorder->GetPreviewFrame();
     if (!frame || !frame->IsValid()) return;
+    // Another camera was chosen, and it works.
+    if (cameraFailed_ && recorder->GetState() == VideoRecordingState::Ready) {
+        cameraFailed_ = false;
+        SetStatus(Tr("Looking for a QR code…"));
+    }
 
     std::string error;
     auto results = QRCodeUtils::ScanQRCodeImage(*frame, &error);
@@ -210,10 +204,10 @@ void ScanAccountDialog::ScanImageFile() {
     if (accepted_) return;
 
     FileDialogOptions opts;
-    opts.SetTitle("Open the QR code image");
-    opts.AddFilter("Images", std::vector<std::string>{
+    opts.SetTitle(Tr("Open the QR code image"));
+    opts.AddFilter(Tr("Images"), std::vector<std::string>{
         "png", "jpg", "jpeg", "webp", "gif", "bmp", "tif", "tiff", "qoi", "avif"});
-    opts.AddFilter("All files", std::vector<std::string>{ "*" });
+    opts.AddFilter(Tr("All files"), std::vector<std::string>{ "*" });
     opts.SetParentWindow(this);
     // The picked file is a seed in the clear. It must not turn up in the
     // desktop's recent-files list for anyone to open later.
@@ -228,8 +222,7 @@ void ScanAccountDialog::ScanImageFile() {
             // or thumbnailed by this app. What is on disk was there already.
             std::string error;
             auto results = QRCodeUtils::ScanQRCodeFile(path, &error);
-            OfferResults(results, NoCodeStatus("No QR code was found in that image.",
-                                               "The image could not be read: ", error));
+            OfferResults(results, NoCodeStatus(Tr("No QR code was found in that image."), error));
         });
 }
 
@@ -241,7 +234,7 @@ void ScanAccountDialog::ScanScreen() {
     DesktopScreenImage shot;
     std::string error;
     if (!UltraCanvasDesktopShell::CaptureScreenImage(shot, &error)) {
-        SetStatus("The screen could not be captured: " + error, true);
+        SetStatus(TrF("The screen could not be captured: {0}", error), true);
         return;
     }
 
@@ -256,10 +249,9 @@ void ScanAccountDialog::ScanScreen() {
     }
 
     OfferResults(results,
-                 NoCodeStatus("No QR code is visible on the screen. Put the page "
-                              "showing the code beside this window, where nothing "
-                              "covers it, and try again.",
-                              "The screen could not be decoded: ", error));
+                 NoCodeStatus(Tr("No QR code is visible on the screen. Put the page "
+                                 "showing the code beside this window, where nothing "
+                                 "covers it, and try again."), error));
 }
 
 bool ScanAccountDialog::OfferResults(const std::vector<QRScanResult>& results,
@@ -280,10 +272,10 @@ bool ScanAccountDialog::OfferResults(const std::vector<QRScanResult>& results,
     // once; a deliberate one-off scan says it every time, since each is a
     // separate attempt the user is waiting on.
     if (!noCodeMessage.empty()) {
-        SetStatus(kNotAccountMessage, true);
+        SetStatus(NotAccountMessage(), true);
     } else if (!reportedNonAccountCode_) {
         reportedNonAccountCode_ = true;
-        SetStatus(kNotAccountMessage);
+        SetStatus(NotAccountMessage());
     }
     return false;
 }

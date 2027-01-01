@@ -7,10 +7,10 @@
 # under the MPL 2.0; every one is checked against the SHA-256 in that list
 # (scripts/fetch_translation_models.py --copy).
 #
-# The list names the release (translation-models-r1), so there is nothing to
+# The list names the release (translation-models-r3), so there is nothing to
 # type here: when `main` gets a list whose release is not there, it is made. A
 # published release is never replaced, because applications in use read it: a
-# list with other files names the next one (-r2, -r3 ...). A pull request that
+# list with other files names the next one (-r4, -r5 ...). A pull request that
 # changes the list makes the copy and publishes nothing.
 # Docs/Modules/UltraAI/OfflineTranslation.md ("ULTRA OS's own copy").
 
@@ -94,7 +94,7 @@ jobs:
             exit 0
           fi
           {
-            echo "The models of ChatCube's and UltraAI's offline translation: German, French, Portuguese, Russian and Spanish, each to and from English."
+            echo "The models of ChatCube's and UltraAI's offline translation: 29 languages, each to and from English."
             echo
             echo "ChatCube downloads a language from here when its user asks for one; there is nothing to install by hand."
             echo "They are Mozilla's Firefox Translations models, unchanged, under the [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/). Their sources: https://github.com/mozilla/translations"

@@ -140,6 +140,8 @@ when you do not need it, and `Docs/Dependencies.md` says which library each
 feature pulls in. If you would rather not build the framework at all, the SDK
 ([`UltraCanvasSDK.md`](UltraCanvasSDK.md)) is the framework already built for
 each of these platforms; the compiler and the libraries above are still needed.
+On Linux the SDK is for Ubuntu 22.04 alone (and what is built on it, such as
+Linux Mint 21): on any other release, Ubuntu 24.04 included, build the framework.
 
 ## Step 2 — Clone and build the whole tree once
 
@@ -630,12 +632,21 @@ from the same folder (`Windows/Installer/UltraCanvasSetup.nsi`, through
 `scripts/build-windows-installer.sh`; first `pacman -S mingw-w64-clang-x86_64-nsis`
 in CLANG64, or NSIS for Windows, which CLANGARM64 has to use, as it has no NSIS
 package). CI builds the installer on both Windows rows, installs and
-uninstalls it once, and uploads it as an artifact. It installs for
+uninstalls it once, and uploads it as an artifact; a release build of `main`
+puts it on the version's
+[release page](https://github.com/ULTRA-OS-Project/UltraCanvas/releases),
+where no sign-in is needed. It installs for
 the current account without administrator rights, into
 `%LOCALAPPDATA%\Programs\UltraCanvas`. Every GUI program gets a Start-menu
-entry, and the suite gets an *Apps & features* entry. The finish page offers
-UltraDesktop as the Windows desktop. The uninstaller gives the Windows desktop
-back first, then removes exactly the files it installed.
+entry, and the suite gets an *Apps & features* entry. A page asks which of
+its three layouts UltraDesktop starts with (`/LAYOUT=bars`, `dock` or `panel`
+for a silent run, `/S`), and the finish page offers UltraDesktop as the
+Windows desktop. The installer of one processor refuses the other
+(`Windows/Installer/UltraCanvasCheckMachine.nsh`, exit code 216): both start
+on every Windows, and the arm64 one used to put programs on Intel and AMD
+computers that Windows then refused with *This app can't run on your PC*.
+The uninstaller gives the Windows desktop back first, then removes exactly
+the files it installed.
 `--no-sign` skips Authenticode signing when no certificate is present;
 `SignUltraDemo.ps1` and `SignUltraTexter.ps1` are the signing scripts the
 release uses. They read the certificate's password from
@@ -669,7 +680,8 @@ folder (`Windows/Installer/UltraCanvasAppSetup.nsi`, through
 `scripts/build-windows-installer.sh --app <App>`), beside the store archive.
 `<version>` is the application's own, from its changelog. It installs for the
 current account into `%LOCALAPPDATA%\Programs\<Name>`, with one Start-menu
-entry and an *Apps & features* entry of its own, named and iconed after the
+entry and an *Apps & features* entry of its own, refuses the wrong processor
+as the suite's does, is named and iconed after the
 app's desktop entry (`Apps/<App>/<App>.desktop`), and has nothing of the
 suite's desktop. Installed again over an earlier version, it runs that
 version's uninstaller first. Its uninstaller removes exactly its own files,

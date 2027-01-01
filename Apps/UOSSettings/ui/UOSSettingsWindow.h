@@ -74,6 +74,8 @@
 // Everything about the desktop is in UltraDesktop's own settings file, which
 // the running desktop watches and follows within a second.
 //
+// Version: 0.32.0 - a drawing or a 3D model as the wallpaper (wallpaperPictures_)
+// Version: 0.31.0 - the Shape group of the Look page
 // Version: 0.30.0 - Desktop > Keyboard shortcuts (BuildShortcutsPage, shortcutRows_)
 // Version: 0.29.0 - the pages by subject; the choices as pictures (PictureChoice); ReadDesktop and
 //                  ChangeDesktop, MakeList, AddStatus / ShowStatus in place of a Save and a status
@@ -117,13 +119,15 @@
 //                  beside Explorer, or UltraDesktop instead of Explorer
 // Version: 0.2.0 - Desktop: UltraDesktop in place of the Windows desktop
 // Version: 0.1.0
-// Last Modified: 2026-12-29
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
 #include "UltraCanvasSettingsPageKit.h"   // the window, the tree of pages, the page look
+#include "UltraCanvasListView.h"
 #include "UltraCanvasWindow.h"   // UltraCanvasWindow is a per-platform typedef
 #include "UltraDesktopPanelWork.h"     // Apps/UltraDesktop: the place search and the key, off the UI thread
+#include "UltraDesktopWallpaperPictures.h"   // Apps/UltraDesktop: a drawing or a 3D model as the wallpaper
 #include "UltraDesktopSettings.h"      // Apps/UltraDesktop: ScreenBars
 #include "UltraDesktopWidgetFeeds.h"   // Apps/UltraDesktop: WeatherPlace
 #include "UltraCanvasDesktopShell.h"   // DesktopScreenInfo, DesktopReplacement
@@ -341,6 +345,8 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> wallpaper_;
     std::shared_ptr<PictureChoice> wallpapers_;           // ULTRA OS's, and the person's own
     std::shared_ptr<PictureChoice> wallpaperFit_;
+    // The person's own one, when it is a drawing or a 3D model; made when needed.
+    std::unique_ptr<UltraDesktop::UltraDesktopWallpaperPictures> wallpaperPictures_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> liveEarth_;        // these three only with a network
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> liveEarthEvery_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> liveEarthSize_;
@@ -432,12 +438,16 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> scale_;               // 100 % ...
     std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> contrast_;    // System / High / Normal
     std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> lightText_;   // Firm / Plain
+    std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> barWidth_;    // Slim / Normal / Wide
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> barShow_;             // Always / While pointing / System
+    std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> corners_;     // Square / Soft / Round
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> lookStatus_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> lookPreview_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> previewLabel_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> previewButton_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> previewInput_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> previewPick_;
+    std::shared_ptr<UltraCanvas::UltraCanvasListView> previewList_;   // longer than it is tall: the scrollbar
     std::vector<std::string> fontFamilies_;    // the font dropdown's rows after "System"
 
     // ----- Notification registrations -----

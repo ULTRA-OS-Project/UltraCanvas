@@ -254,6 +254,9 @@ class App(models.Model):
     suspend_reason = models.TextField(blank=True)
 
     downloads = models.PositiveBigIntegerField(default=0, editable=False)
+    # Counted from its reviews and written by nothing else (reviews/services.py, recount).
+    rating_avg = models.DecimalField(max_digits=2, decimal_places=1, default=0, editable=False)
+    rating_count = models.PositiveIntegerField(default=0, editable=False)
     first_published = models.DateTimeField(null=True, blank=True, editable=False)
     last_published = models.DateTimeField(null=True, blank=True, editable=False, db_index=True)
     created = models.DateTimeField(auto_now_add=True)
@@ -511,7 +514,7 @@ class Report(models.Model):
 
     OPEN, RESOLVED, DISMISSED = "open", "resolved", "dismissed"
     STATES = [(OPEN, "Open"), (RESOLVED, "Resolved"), (DISMISSED, "Dismissed")]
-    TARGET_KINDS = [("app", "App"), ("release", "Release"), ("merchant", "Publisher"), ("ad", "Advertisement")]
+    TARGET_KINDS = [("app", "App"), ("release", "Release"), ("merchant", "Publisher"), ("ad", "Advertisement"), ("review", "Review")]
 
     public_id = models.CharField(max_length=32, unique=True, default=_report_id, editable=False)
     secret = models.CharField(max_length=64, default=_report_secret, editable=False)

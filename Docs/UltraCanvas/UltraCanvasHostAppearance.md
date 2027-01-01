@@ -43,6 +43,10 @@ std::optional<Color> accent = host.accent;     // the desktop's accent, when it 
 FontStyle ui = host.uiFont;                    // Segoe UI 9, Helvetica Neue 13, Ubuntu 12 ...
 FontStyle mono = host.monoFont;                // Consolas, Menlo, Ubuntu Mono ...
 double scale = host.textScale;                 // Windows "Text size": 1.0 to 2.25
+bool overlay = host.overlayScrollbars;         // the desktop hides scrollbars that are not in use
+ScrollbarWidth bars = host.scrollbarWidth;     // Slim, Normal, Wide: Appearance.conf or the override, never the host
+ScrollbarShow shown = host.scrollbarShow;      // Shown, WhilePointing, AsDesktop (overlayScrollbars)
+CornerStyle corners = host.corners;            // Square, Soft, Round
 std::string source = host.source;              // "windows-registry", "macos-appkit", "default", "+override"
 ```
 
@@ -102,6 +106,14 @@ hand-painted panel reads the new roles from `UltraCanvasTheme::Current()`.
 | iOS | `UITraitCollection` `userInterfaceStyle`, `accessibilityContrast` or Darken Colors, Reduce Motion | the app's tint colour | the bundled Ubuntu 12 and Ubuntu Mono 12; Dynamic Type: the body font's size over its 17 pt default | the root view's trait changes |
 | Everywhere | The `default`: light, no accent, the bundled Ubuntu 12 and Ubuntu Mono 12, when nothing answers | | | |
 
+Whether the desktop hides scrollbars that are not in use
+(`overlayScrollbars`) is read on three of them: GSettings
+`org.gnome.desktop.interface overlay-scrolling` on Linux,
+`NSScroller.preferredScrollerStyle` on macOS (and its change notification),
+`HKCU\Control Panel\Accessibility\DynamicScrollbars` on Windows. It counts
+only where the person chose `scrollbarshow=system`; the default is to show
+them always.
+
 ## The override
 
 `ULTRACANVAS_HOST_APPEARANCE` is applied over what the host said, on every
@@ -122,6 +134,9 @@ ULTRACANVAS_HOST_APPEARANCE="dark,font=Noto Sans 14,mono=Fira Code 13,accent=#e9
 | `font=<family> <points>`, `mono=<family> <points>` | the fonts, in the GTK form (`Noto Sans Bold 10.5`: style words dropped) |
 | `scale=<factor>` | the text scale, 0.5 to 4 |
 | `lighttext=firm`, `lighttext=plain` | light text drawn firmer on a dark ground, or every text once |
+| `scrollbar=slim`, `scrollbar=normal`, `scrollbar=wide` | the scrollbars, 6, 8 or 12 px |
+| `scrollbarshow=always`, `scrollbarshow=pointing`, `scrollbarshow=system` | always, while the pointer is over the view, or as the desktop does |
+| `corners=square`, `corners=soft`, `corners=round` | the corners; the scrollbars' ends follow them |
 
 The portal and GSettings are asked only inside a desktop session
 (`XDG_CURRENT_DESKTOP` or `DESKTOP_SESSION` set): with no desktop running -

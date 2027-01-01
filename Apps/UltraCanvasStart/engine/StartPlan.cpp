@@ -1,4 +1,5 @@
 // Apps/UltraCanvasStart/engine/StartPlan.cpp
+// Version: 0.1.9 - the report warns where the SDK is not for this system
 // Version: 0.1.8 - the SDK step names the archive's address and the Download button
 // Version: 0.1.7 - an installed MSYS2 is updated before pacman installs
 // Version: 0.1.6 - Windows without MSYS2: winget sets it up before pacman installs
@@ -209,6 +210,10 @@ std::string RenderReport(const Plan& plan) {
     out += "\n";
     out += std::string("  Framework: ") + (plan.choices.useSdk ? "prebuilt SDK" : "built from source") +
            (plan.choices.cloneFramework ? ", repository cloned" : "") + "\n";
+    // Under the choice, so that --check says it too, which stops before the plan.
+    if (plan.choices.useSdk && target == p.platform && !SdkFitsSystem(p)) {
+        out += "  Warning: " + SdkSystemWarning(p) + "\n";
+    }
     out += std::string("  AI assistant: ") + (plan.choices.useAi
                ? AssistantName(plan.choices.assistant) + (plan.choices.cloudOnly ? " via GitHub, no local compiler" : " locally")
                : "no") + "\n";

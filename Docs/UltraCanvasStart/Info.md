@@ -34,7 +34,10 @@ steps:
 4. **Framework** - downloads the SDK package for your platform, verifies it
    against the published checksums and unpacks it. You can also point it at
    an archive you downloaded yourself, or choose to build the framework from
-   a clone of the source instead.
+   a clone of the source instead. The Linux SDK is for Ubuntu 22.04: on
+   another release, such as Ubuntu 24.04, the step says so and asks before it
+   downloads, because an application does not build with it there. Choose the
+   clone on such a system.
 5. **Project** - writes a new application: `CMakeLists.txt`, `main.cpp`,
    `CMakePresets.json`, a `README.md`, and the instruction file for your AI
    assistant.
@@ -49,8 +52,9 @@ be copied for support.
 Each UltraCanvas Start downloads the SDK of its own release, and also asks
 the server for the newest one. When a newer SDK is out, the Framework step
 says so and offers **Download** for it, with a link to the UltraCanvas Start
-of that release, whose checks know what the new SDK needs. **Move a
-project...** then points an existing application at the new SDK, so its next
+of that release, whose checks know what the new SDK needs. While the newest
+release has no package for your computer yet - macOS follows the other
+platforms - it offers the newest one that has. **Move a project...** then points an existing application at the new SDK, so its next
 build uses it. From a terminal: `UltraCanvasStart --update-check`,
 `--update-sdk <folder>` and `--update-project <folder> --sdk <prefix>`. UltraCanvas Start also runs without a window -
 `UltraCanvasStart --check`, `--plan` and `--create` work over ssh and in
@@ -86,12 +90,13 @@ framework build first.
 
 | Package | Built for |
 |---|---|
-| `UltraCanvas-SDK-Linux-<version>-x86_64.tar.xz`, `-arm64` | Linux, Ubuntu 22.04 library ABI and newer |
+| `UltraCanvas-SDK-Linux-<version>-x86_64.tar.xz`, `-arm64` | Ubuntu 22.04 and the distributions built on it (Linux Mint 21, Pop!_OS 22.04) |
 | `UltraCanvas-SDK-Windows-<version>-x86_64.zip`, `-arm64` | Windows with the MSYS2 CLANG64 / CLANGARM64 toolchain |
 | `UltraCanvas-SDK-MacOS-<version>-arm64.tar.gz`, `-x86_64` | macOS, Apple silicon and Intel |
 
 Linux x86_64 and arm64 and Windows x86_64 are in every release. macOS arm64
-joins a release some hours after the others, Windows arm64 is in nearly every
+joins a release some hours after the others, unless a newer version came out
+before its build started; Windows arm64 is in nearly every
 release and macOS Intel only in some.
 
 Each package contains:
@@ -116,6 +121,7 @@ to verify the download, and on the GitHub release:
 https://start.ultraos.eu/pub/<version>/<archive>
 https://start.ultraos.eu/pub/<version>/SHA256SUMS
 https://start.ultraos.eu/pub/LATEST          (the newest version, one line)
+https://start.ultraos.eu/pub/LATEST-<OS>-<arch>   (the newest one with a package for that platform)
 https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/v<version>/<archive>
 ```
 

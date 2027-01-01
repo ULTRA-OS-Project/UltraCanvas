@@ -203,6 +203,7 @@ Methods: `IsValid`, `IsEmpty`, `DayOfWeek`, `ISOWeek`, `ToOrdinal`, `FromOrdinal
 | `fontFamily` | `std::string fontFamily` | Fonts |
 | `fontSize` | `float fontSize = 12.0f` |  |
 | `headerFontSize` | `float headerFontSize = 13.0f` |  |
+| `scrollbarStyle` | `ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default())` | The bar beside the scrolling strip of months |
 
 Methods: `FromTheme`
 

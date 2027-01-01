@@ -1,5 +1,6 @@
 // Plugins/Diagrams/UltraCanvasMatrixDiagram.cpp
 // Matrix diagram element: L, T, X, Y and House arrangements, ordinal cell marks, roll-ups
+// Version: 1.6.3 - Space with Ctrl, Alt or Super is a shortcut (the next keyboard layout), not a click on the cell
 // Version: 1.6.2 - a dim level colour (the Correlation scale's dark-green ++ in the dark theme) is lightened just enough to read, keeping its hue
 // Version: 1.6.1 - a level colour too dark for the dark theme (HighMediumLow's High) is drawn in the label colour, as competitors are
 // Version: 1.6.0 - the C shape: a cube drawn as stacked isometric slices, one per depth item
@@ -12,7 +13,7 @@
 // Version: 1.1.0 - Phase 2: X (blank or captioned hub) and Y shapes on one cell lattice, form header band, cell tint, hover bands across panels
 // Version: 1.0.1 - InvalidateLayout() overrides the layout engine's and calls it; the cache alone is DropLayoutCache()
 // Version: 1.0.0
-// Last Modified: 2026-10-19
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasMatrixDiagram.h"
@@ -3106,6 +3107,9 @@ namespace UltraCanvas {
     }
 
     bool UltraCanvasMatrixDiagram::HandleKeyDown(const UCEvent& event) {
+        // Space with a modifier is somebody's shortcut (Super+Space is the next
+        // keyboard layout).
+        if (event.virtualKey == UCKeys::Space && (event.ctrl || event.alt || event.meta)) return false;
         if (panZoomEnabled && (event.ctrl || event.meta)) {
             switch (event.virtualKey) {
                 case UCKeys::Plus:

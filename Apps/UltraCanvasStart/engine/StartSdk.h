@@ -2,6 +2,11 @@
 // The prebuilt SDK: the artifact CI publishes for each platform
 // (Docs/UltraCanvasSDK.md), how it is named, where it is found, and how an
 // archive of it is unpacked into a prefix an application's CMake can use.
+// Version: 0.6.0 - SdkFitsSystem / SdkSystemWarning: the Linux SDK is for Ubuntu 22.04
+// Version: 0.5.0 - an SDK is offered from the newest version that has this
+//                  machine's archive (pub/LATEST-<OS>-<arch>) when the newest of
+//                  all lacks it (SdkPlatformLatestUrl, SdkUpdateCheck::available,
+//                  SdkVersionToOffer)
 // Version: 0.4.0 - the update check: pub/LATEST names the newest version on the
 //                  server (SdkLatestUrl, ParseLatestVersion, CheckSdkUpdate);
 //                  SdkPrefixVersion reads an unpacked SDK's version;
@@ -32,6 +37,25 @@ std::string SdkArtifactName(Platform platform, const std::string& version,
 // The archive's file name: .tar.xz on Linux, .tar.gz on macOS, .zip on Windows.
 std::string SdkArchiveName(Platform platform, const std::string& version,
                            const std::string& architecture);
+
+// The Ubuntu release the Linux SDK is built on: the ubuntu-22.04 rows of
+// .github/workflows/build.yml (scripts/tests/test_build_rows.py holds the two
+// together). The SDK links that release's libraries by their versions - ICU 70,
+// fmt 8, tinyxml2 9, dav1d 5, OpenLDAP 2.5 - which no other release packages
+// together: on Ubuntu 24.04 the skeleton does not link, and an application
+// that does link does not start.
+inline constexpr const char* kSdkUbuntuVersion  = "22.04";
+inline constexpr const char* kSdkUbuntuCodename = "jammy";
+
+// Whether an application can be built with the prebuilt SDK on this machine.
+// False on a Linux other than that Ubuntu release and the distributions built
+// on it; true where the distribution could not be read, and on the other
+// platforms, whose SDKs carry the libraries they need.
+bool SdkFitsSystem(const SystemProfile& profile);
+
+// What to say before such an SDK is fetched, and what to do instead; empty
+// where the SDK fits. Plain text, one paragraph.
+std::string SdkSystemWarning(const SystemProfile& profile);
 
 // Where the SDKs are published. Every release build of main uploads its six
 // archives, with a SHA256SUMS beside them, to the UltraOS server
@@ -92,7 +116,15 @@ SdkDownloadResult DownloadSdk(Platform platform, const std::string& version,
 //
 // after every release it uploads - one line, the version ("0.9.604"), and
 // never older than the version it replaces. SdkLatestUrl is its address.
+//
+// A release can lack an archive: macOS is built after the others, and only
+// for the newest version. So the script keeps the same line for each
+// platform, the newest version that has an archive for it:
+//
+//   https://start.ultraos.eu/pub/LATEST-MacOS-arm64
 std::string SdkLatestUrl(const std::string& base = SdkDownloadBase());
+std::string SdkPlatformLatestUrl(Platform platform, const std::string& architecture,
+                                 const std::string& base = SdkDownloadBase());
 
 // The version a LATEST file names: its first line that is not blank, with
 // spaces, a UTF-8 BOM and a CR taken off, if it is x.y.z (digits and two
@@ -115,19 +147,28 @@ struct SdkUpdateCheck {
     std::string installed;       // the version compared against
     std::string latest;          // the version LATEST names
     bool newer = false;          // latest is newer than installed
-    // Whether that version's SHA256SUMS lists this platform's archive. A
-    // release can lack one (macOS Intel is not in every release): then
-    // there is nothing to download for this machine yet.
-    bool archiveListed = false;
     std::string archive;         // the archive's name for this machine, of `latest`
+    // The newest version whose SHA256SUMS lists an archive for this machine:
+    // `latest`, or an older one while `latest` lacks it. Empty when the
+    // server names none.
+    std::string available;
     std::string error;           // why the check failed, when !ok
 };
 
-// Reads LATEST, then the SHA256SUMS of the version it names, blocking. A build without the network library
-// answers ok false with an error that says so. `base` as for DownloadSdk.
+// Reads LATEST and the SHA256SUMS of the version it names, blocking; when
+// that lists no archive for this machine, LATEST-<OS>-<arch> and the
+// SHA256SUMS of the version that names. A server without that file, and one
+// that names a version newer than LATEST (which was set back), leave
+// `available` empty. A build without the network library answers ok false
+// with an error that says so. `base` as for DownloadSdk.
 SdkUpdateCheck CheckSdkUpdate(Platform platform, const std::string& installed,
                               const std::string& architecture,
                               const std::string& base = SdkDownloadBase());
+
+// The version to download over `installed`: check.available when it is newer
+// (an empty `installed` is older than all), otherwise empty. The window asks
+// again with the SDK in use now, which can differ from check.installed.
+std::string SdkVersionToOffer(const SdkUpdateCheck& check, const std::string& installed);
 
 // UltraCanvasStart itself, on the same GitHub release as the SDK:
 // UltraCanvasStart-<OS>-<version>-<arch> as a .tar.xz on Linux, a .zip on

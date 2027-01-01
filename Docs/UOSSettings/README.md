@@ -84,15 +84,18 @@ The look every UltraCanvas application takes, over what the computer says:
 | **Text scale** | 100 % to 200 %, over the computer's own text scale |
 | **Contrast** | *System*, *High*, *Normal* |
 | **Light text** | *Firm* (light text on a dark ground drawn a little stronger, the default) or *Plain* |
+| **Scrollbars** | *Slim* (6 px), *Normal* (8 px, the default), *Wide* (12 px: for a touch screen, or a hand that is not steady) |
+| **Show scrollbars** | *Always* (the default), *While pointing at the view* (and for a second after it scrolled), *System*: as the computer does - hidden on a Mac with a trackpad, on Windows 11 unless *Always show scrollbars* is on, and where GNOME's overlay scrolling is |
+| **Corners** | *Square*, *Soft* (the default) or *Round*; for now they shape the scrollbars' ends |
 
 *System* follows the computer - Windows' and macOS' light or dark mode and
 accent, the desktop's theme and fonts on Linux; a choice here comes before
 it for every application. Under the rows a preview strip - a label, a
-button, a field and a dropdown on the panel colour - is styled from the
-theme the choices give, so the page shows the result. Every change is
-written at once to `Appearance.conf` in the settings folder below, through
-`UltraCanvas::AppearanceSettings` (`UltraCanvasAppearanceSettings.h`; the
-file and the watcher are *The setting* in
+button, a field, a dropdown and a list that scrolls, on the panel colour - is
+styled from the theme the choices give, so the page shows the result. Every
+change is written at once to `Appearance.conf` in the settings folder below,
+through `UltraCanvas::AppearanceSettings` (`UltraCanvasAppearanceSettings.h`;
+the file and the watcher are *The setting* in
 [`UltraCanvasTheme.md`](../UltraCanvas/UltraCanvasTheme.md)), and a running
 application follows it within a moment, as it follows a change of the
 desktop. `ULTRACANVAS_HOST_APPEARANCE` still overrules it for one run.
@@ -105,13 +108,18 @@ fontsize=system
 scale=1.25
 contrast=system
 lighttext=firm
+scrollbar=wide
 ```
+
+The three lines of the shape (`scrollbar`, `scrollbarshow`, `corners`) are
+written once they differ from the default. Lines this version does not know
+are kept.
 
 ### Appearance > Wallpaper
 
 | Field | What it does |
 |---|---|
-| **The picture** | What the desktop shows now, on a 16:9 screen, with its name. Under it the pictures ULTRA OS brings - *ULTRA OS A* (the default), *H* and *K* - and, once chosen, the person's own: a click shows it (`wallpaper`: empty for the default, the name of one of ULTRA OS's, or a path). The field takes a path, *Browse...* opens the file dialog; choosing a picture ends *Live Earth*. |
+| **The picture** | What the desktop shows now, on a 16:9 screen, with its name. Under it the pictures ULTRA OS brings - *ULTRA OS A* (the default), *H* and *K* - and, once chosen, the person's own: a click shows it (`wallpaper`: empty for the default, the name of one of ULTRA OS's, or a path). The field takes a path, *Browse...* opens the file dialog with every bitmap, layered image, drawing and 3D type this build reads (FileLoader's `AddPictureLoadTypes`); a drawing or a 3D model is shown here as the desktop makes it into a picture. Choosing a picture ends *Live Earth*. |
 | **Wallpaper size** | How the picture meets the screen: *Fill the screen, edges cut off* (the default), *Show the whole picture* or *Stretch to the screen* (`wallpaperFit`: `fill`, `whole`, `stretch`). Also on the wallpaper's right-click menu. Grayed out while *Live Earth* is *Europe and Africa as a globe* or *Asia and Australia as a globe*: the round Earth is always shown whole, on black. |
 | **Live Earth** | The newest picture of the Earth from space in the wallpaper's place: one of the ten pictures of UltraDesktop's Earth widget, or *Off* (the default) (`liveEarth`). This row and the next two are there only in a build with network support. |
 | **New picture** | How often the desktop looks for a new picture of the Earth: every 10 or 30 minutes, every hour, every 3 (the default) or 6 hours, or once a day (`liveEarthMinutes`). |

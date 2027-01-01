@@ -2,6 +2,11 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.31.0 - the wallpaper is any file FileLoader makes a picture of: every bitmap type, layered images,
+//                  drawings and 3D models, drawn in the screen's size (ChooseWallpaper, LoadWallpaper,
+//                  TickWallpaperPictures)
+// Version: 0.30.0 - the loudspeaker's symbol is a headset while the sound goes to one, and blue over Bluetooth;
+//                  the output is read with every device poll
 // Version: 0.29.0 - the shortcuts are the settings' (ApplyShortcuts; DesktopSettings::shortcuts), taken over
 //                  as they change; tooltips and menus name the ones that work
 // Version: 0.28.0 - programs open on the monitor clicked on; what is open on another comes over
@@ -163,6 +168,7 @@
 #include "UltraDesktopBluetoothPanel.h"
 #include "UltraDesktopDevicePanel.h"
 #include "UltraDesktopLiveWallpaper.h"
+#include "UltraDesktopWallpaperPictures.h"
 #include "UltraDesktopWindowPreviews.h"
 #include "UltraDesktopWindowSwitcher.h"
 #include "UltraDesktopWeatherPanel.h"
@@ -260,7 +266,7 @@ constexpr int   kInfoIconCompact   = 18;
 // come late: their red dot says a device is on, and that must stay seen.
 const char* const kInfoFoldOrder[] = {"keyboard", "vpn", "usb", "tasks", "lan",
                                       "mail", "chat", "notifications", "battery", "bluetooth", "webcam", "mic", "speaker", "wifi"};
-constexpr int   kPollsPerSpeakerRead = 5;   // the loudspeaker every 10 s
+constexpr int   kPollsPerSpeakerRead = 1;   // the loudspeaker every 2 s: a headset plugged in is seen at once
 // The desktop's own picture, and the framework's for a package without it.
 const char* const kDefaultWallpaper  = "media/images/desktop/ULTRA OS A.avif";
 const char* const kFallbackWallpaper = "media/images/landscape.jpg";
@@ -489,6 +495,7 @@ struct BarPalette {
     Color clockBack;
     Color clockInk;
     Color clockTicks;
+    Color bluetooth;    // the loudspeaker's symbol while the sound goes out by Bluetooth
     const char* logo;   // the ULTRA OS logo drawn for this ground
 };
 
@@ -497,11 +504,13 @@ const BarPalette kDarkBars{
     Color(74, 74, 74, 255),    Color(20, 20, 20, 255),    Color(110, 110, 110, 255),
     Color(150, 150, 150, 255), Color(255, 255, 255, 255), Color(120, 120, 120, 255),
     Color(0, 0, 0, 255),       Color(255, 255, 255, 255), Color(255, 255, 255, 140),
+    Color(90, 180, 255, 255),
     "ultraos-logo-text-dark.png"};
 const BarPalette kLightBars{
     Color(218, 218, 222, 255), Color(244, 244, 246, 255), Color(196, 196, 202, 255),
     Color(170, 176, 190, 255), Color(32, 32, 36, 255),    Color(160, 160, 166, 255),
     Color(250, 250, 250, 255), Color(20, 20, 20, 255),    Color(20, 20, 20, 140),
+    Color(0, 90, 200, 255),
     "ultraos-logo-text-light.png"};
 } // namespace
 
@@ -555,6 +564,7 @@ UltraDesktopWindow::~UltraDesktopWindow() {
     widgetBoard_.reset();
     widgetWindow_.reset();
     liveWallpaper_.reset();
+    wallpaperPictures_.reset();
     if (widgetHub_ && widgetListener_) widgetHub_->RemoveListener(widgetListener_);
     widgetHub_.reset();
     volumePanel_.reset();
@@ -687,6 +697,7 @@ bool UltraDesktopWindow::Initialize(const std::string& settingsPath, const Taskb
 
     // The Earth behind the icons, for the wallpapers the bars are built around.
     liveWallpaper_ = std::make_unique<UltraDesktopLiveWallpaper>(settings_, [this]() { ShowWallpaper(); });
+    wallpaperPictures_ = std::make_unique<UltraDesktopWallpaperPictures>([this]() { ShowWallpaper(); });
 
     // The widgets' data, before the bars that show the weather.
     widgetHub_ = std::make_unique<UltraDesktopWidgetHub>(settings_);
@@ -796,7 +807,18 @@ void UltraDesktopWindow::LoadWallpaper(UltraDesktopWallpaper& wallpaper) const {
     wallpaper.SetBackgroundColor(Colors::Transparent);
     wallpaper.SetCaption({});
     const std::string path = WallpaperPath();
-    if (wallpaper.LoadFromFile(path)) return;
+    if (wallpaperPictures_ && UltraDesktopWallpaperPictures::Makes(path)) {
+        // A drawing, a 3D model, a layered image: a picture of it in this
+        // screen's size. Until it is there, what is shown stays; until the
+        // screen's size is known, TickWallpaperPictures waits for it.
+        const Size2Di& size = at_->wallpaperSize;
+        const auto made = wallpaperPictures_->Picture(path, size.width, size.height, at_->window->GetDeviceScale(),
+                                                      wallpaper.GetFitMode());
+        if (made.picture && wallpaper.LoadFromPixmap(made.picture)) return;
+        if (made.making || size.width <= 0 || size.height <= 0) return;
+    } else if (wallpaper.LoadFromFile(path)) {
+        return;
+    }
     // An AVIF this build cannot read (no libheif): the same picture as JPEG.
     const std::string twin = JpegTwin(path);
     if (!twin.empty() && wallpaper.LoadFromFile(twin)) return;
@@ -1229,7 +1251,9 @@ void UltraDesktopWindow::SyncInfoRows() {
     for (const auto& item : at_->infoRows->GetItems()) {
         auto button = std::dynamic_pointer_cast<UltraCanvasButton>(item);
         if (!button) continue;
-        const std::string words = ShortenWords(button->GetTooltip(), kPanelLabelBytes);
+        // Of several lines the first: a row has one.
+        const std::string tooltip = button->GetTooltip();
+        const std::string words = ShortenWords(tooltip.substr(0, tooltip.find('\n')), kPanelLabelBytes);
         if (button->GetText() != words) button->SetText(words);
     }
 }
@@ -2331,7 +2355,9 @@ void UltraDesktopWindow::ReadSpeaker() {
 }
 
 // The speaker icon: red while muted (on top of the yellow for playing), the
-// volume in the words. Playing or not is the device poll's.
+// volume in the words. Playing or not is the device poll's. Headphones, a
+// headset or earphones turn the loudspeaker into a headset; what is connected
+// by Bluetooth is blue.
 void UltraDesktopWindow::ApplySpeaker() {
     ForEachScreen([this]() { ApplySpeakerHere(); });
 }
@@ -2339,16 +2365,28 @@ void UltraDesktopWindow::ApplySpeaker() {
 void UltraDesktopWindow::ApplySpeakerHere() {
     if (!at_->info) return;
     const bool playing = haveLastActivity_ && lastActivity_.speakerPlaying;
+    const bool known = haveSpeaker_ && speaker_.available;
+    const bool headphones = known && speaker_.headphones;
+    const bool bluetooth = known && speaker_.bluetooth;
     std::string words;
-    if (!(haveSpeaker_ && speaker_.available)) {
+    if (!known) {
         words = playing ? Tr("Loudspeaker, playing") : Tr("Loudspeaker");
+    } else if (headphones && speaker_.muted) {
+        words = playing ? Tr("Headphones: muted, playing") : Tr("Headphones: muted");
+    } else if (headphones) {
+        words = playing ? TrF("Headphones: {0}%, playing", speaker_.volumePercent)
+                        : TrF("Headphones: {0}%", speaker_.volumePercent);
     } else if (speaker_.muted) {
         words = playing ? Tr("Loudspeaker: muted, playing") : Tr("Loudspeaker: muted");
     } else {
         words = playing ? TrF("Loudspeaker: {0}%, playing", speaker_.volumePercent)
                         : TrF("Loudspeaker: {0}%", speaker_.volumePercent);
     }
-    if (haveSpeaker_ && speaker_.available && speaker_.muted) {
+    // The blue in words, for a reader who does not see it: a line of its own
+    // (the panel layout's row has room for the first one only). A product
+    // name, the same in every language, and the device's own.
+    if (bluetooth) words += speaker_.device.empty() ? "\nBluetooth" : "\nBluetooth: " + speaker_.device;
+    if (known && speaker_.muted) {
         InfoBar("speaker")->SetItemBadgeDot("speaker", kMarkerOn);
     } else if (haveLastActivity_ && lastActivity_.speakerPlaying) {
         InfoBar("speaker")->SetItemBadgeDot("speaker", kMarkerActive);
@@ -2357,6 +2395,14 @@ void UltraDesktopWindow::ApplySpeakerHere() {
     }
     if (auto button = std::dynamic_pointer_cast<UltraCanvasButton>(InfoWidget("speaker"))) {
         button->SetTooltip(words);
+        // Only on a change: this runs every two seconds, and both redraw.
+        const std::string symbol = headphones ? "headset.svg" : "speaker.svg";
+        if (at_->speakerSymbol != symbol) {
+            at_->speakerSymbol = symbol;
+            button->SetIcon(IconPath(symbol));
+        }
+        const Color tint = bluetooth ? Bars().bluetooth : Colors::Transparent;   // transparent: the bar's ink
+        if (button->GetStyle().iconMaskColor != tint) button->SetIconMaskColor(tint);
     }
 }
 
@@ -2565,6 +2611,7 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildInfoGroup(bool vert
     add("webcam", Tr("Webcam"), "webcam.svg", [this]() { OpenDevicePanel("webcam"); });
     add("mic", Tr("Microphone"), "mic.svg", [this]() { OpenDevicePanel("mic"); });
     add("speaker", Tr("Loudspeaker"), "speaker.svg", [this]() { OpenVolumePanel(); });
+    at_->speakerSymbol = "speaker.svg";   // ApplySpeakerHere puts the headset there
     if (auto battery = add("battery", Tr("Battery"), "battery.svg", [this]() { OpenDevicePanel("battery"); })) {
         battery->onContextMenu = [this](int windowX, int windowY) { ShowBatteryMenu(windowX, windowY); };
     }
@@ -2989,7 +3036,7 @@ void UltraDesktopWindow::ChooseWallpaper() {
     options.parentWindow = at_->window.get();
     const std::string current = WallpaperPath();
     if (!current.empty()) options.initialDirectory = PathToUtf8(PathFromUtf8(current).parent_path());
-    UltraCanvasFileLoader::AddLoadTypes(options, Tr("Pictures"), {MediaFormatCategory::Bitmap});
+    UltraCanvasFileLoader::AddPictureLoadTypes(options);
     UltraCanvasFileLoader::OpenFileDialog(options, [this](DialogResult result, const std::string& path) {
         if (result != DialogResult::OK || path.empty()) return;
         SetWallpaper(path);
@@ -3007,6 +3054,22 @@ void UltraDesktopWindow::ShowWallpaper() {
     ForEachScreen([this]() {
         if (at_->wallpaper) LoadWallpaper(*at_->wallpaper);
         if (at_->window) at_->window->RequestRedraw();
+    });
+}
+
+void UltraDesktopWindow::TickWallpaperPictures() {
+    ForEachScreen([this]() {
+        if (!at_->wallpaper || !at_->window) return;
+        const Size2Di now(static_cast<int>(std::lround(at_->wallpaper->GetWidth())),
+                          static_cast<int>(std::lround(at_->wallpaper->GetHeight())));
+        const float scale = at_->window->GetDeviceScale();
+        if (now.width <= 0 || now.height <= 0 || (now == at_->wallpaperSize && scale == at_->wallpaperScale)) return;
+        at_->wallpaperSize = now;
+        at_->wallpaperScale = scale;
+        // Any other wallpaper fits itself to its new size.
+        if (!(liveWallpaper_ && liveWallpaper_->Image()) && UltraDesktopWallpaperPictures::Makes(WallpaperPath())) {
+            LoadWallpaper(*at_->wallpaper);
+        }
     });
 }
 
@@ -4019,6 +4082,7 @@ void UltraDesktopWindow::OnTimer() {
     PlaceToDoBoard();
     if (widgetHub_) widgetHub_->Tick();
     TickLiveWallpaper();
+    TickWallpaperPictures();
     if (desktopIcons_ && settings_.dropFilesOn == "desktop" && ++desktopIconTicks_ >= kDesktopIconTicks) {
         desktopIconTicks_ = 0;
         desktopIcons_->Refresh();

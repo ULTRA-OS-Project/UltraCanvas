@@ -1,5 +1,6 @@
 // UltraCanvasTextInput.cpp
 // Advanced text input component with validation, formatting, and feedback systems
+// Version: 1.17.1 - a key with Super, Ctrl or Alt held types nothing (Super+Space typed a space)
 // Version: 1.17.0 - spell checking (UltraCanvasTextInput_SpellCheck.cpp): its marks, the
 //                  completed word, the menu and its key, an undone correction
 // Version: 1.16.0 - GetTextPositionBounds
@@ -15,7 +16,7 @@
 //                  SetInputType(Search) shows the clear button
 // Version: 1.10.0 - TextInputStyle::FromTheme
 // Version: 1.9.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-31
 // V1.9.0: An input method's composition is drawn in the line at the caret,
 //   underlined, with the caret inside it; the scroll keeps that caret in view.
 //   Composing over a selection replaces the selection; committed text, an
@@ -1618,8 +1619,10 @@ namespace UltraCanvas {
             OpenSpellSuggestions()) return true;
 
         // Handle printable characters from KeyDown events
-        // UCEvent already has 'character' and 'text' fields populated by X11
-        if (event.character != 0 && event.character >= 32 && event.character < 127) {
+        // UCEvent already has 'character' and 'text' fields populated by X11 -
+        // with Super, Ctrl or Alt held as well, where the key is a shortcut.
+        const bool types = event.MayTypeText();
+        if (types && event.character != 0 && event.character >= 32 && event.character < 127) {
             // One key press, one undo step: InsertText() replaces the
             // selection and saves the state itself, so nothing is saved here.
             std::string charStr(1, event.character);
@@ -1723,6 +1726,7 @@ namespace UltraCanvas {
                 break;
 
             case UCKeys::Space:
+                if (!types) break;
                 // A regular character: InsertText() saves the one undo step.
                 InsertText(" ");
                 CorrectCompletedWord();
@@ -1730,7 +1734,7 @@ namespace UltraCanvas {
 
             default:
                 // Check if it's a printable character using event.text field
-                if (!event.text.empty()) {
+                if (types && !event.text.empty()) {
                     // Strip ASCII control characters; keep everything else,
                     // including multi-byte UTF-8 sequences (bytes >= 128).
                     std::string filteredText;

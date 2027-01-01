@@ -1,3 +1,9 @@
+#### 2027-01-01 *0.1.6*
+- **"New item" shows all of its texts.** The sentence at the end, who can read
+  the report, was cut off, and the checkbox *Keep this report between me and
+  the team* ran past the edge in Greek and Russian. The checkbox takes a second
+  line there.
+
 #### 2026-12-16 *0.1.5*
 - **"Following" in the sidebar and on an item's button are two texts now.**
   The sidebar's entry names a list (the items you follow), the button a

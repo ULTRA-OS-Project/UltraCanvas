@@ -1,5 +1,6 @@
 // include/UltraCanvasEvent.h - Enhanced Version
 // Event system for UltraCanvas Framework with Linux optimizations
+// Version: 2.8.0 - UCEvent::MayTypeText: whether a key press may type its text, or is a shortcut
 // Version: 2.6.0 - UCEvent::heldButtons: the mouse buttons held during a MouseMove, where the
 //                  platform says (Windows, X11) - a press whose release went to another window
 // Version: 2.7.0 - UCEvent::wheelTouchpad, WheelTravel(); wheelNotches is set by Wayland and the web
@@ -9,7 +10,7 @@
 //                  and fractions of one, where the platform measures it (Windows, macOS)
 // Version: 2.4.0 - UCEvent::fromTouch: a mouse event a touch backend made from a finger
 // Version: 2.3.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #ifndef ULTRA_CANVAS_EVENT_H
@@ -388,6 +389,20 @@ namespace UltraCanvas {
 
         // Modifier keys
         bool ctrl = false, shift = false, alt = false, meta = false;
+
+        // Whether this key press may type its text. With Super (a Mac's
+        // Command) or Ctrl held it is a shortcut - Super+Space is the next
+        // keyboard layout, not a space - and so it is with Alt, but on a Mac:
+        // Option makes characters there (@, the Euro sign), in the browser
+        // too, which does not say what it runs on. AltGr is reported as no
+        // modifier at all.
+        bool MayTypeText() const {
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
+            return !ctrl && !meta;
+#else
+            return !ctrl && !meta && !alt;
+#endif
+        }
 
         // Timing (useful for double-click detection, animations)
         std::chrono::steady_clock::time_point timestamp = std::chrono::steady_clock::now();

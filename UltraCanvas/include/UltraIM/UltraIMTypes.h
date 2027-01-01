@@ -1,5 +1,13 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
+// Version: 0.1.36 - the history given later than at linking is the owner's to allow: UltraIMHistoryAsk;
+//                   UltraIMHistoryState::awaitsApproval, refused, approvalDeviceId, asks
+// Version: 0.1.35 - UltraIMAccountProfile::waitsForEmail: no chat before the e-mail address is confirmed
+// Version: 0.1.34 - a phone number confirmed only with a paid plan, and an account back by a link texted to it:
+//                   UltraIMAccountProfile::paidPlan, paidUntil, phoneRecoveryAvailable, recoveryWaitingUntil;
+//                   UltraIMRecoveryChallenge::byPhone, waitSeconds; UltraIMPendingRecovery
+// Version: 0.1.31 - UltraIMAccountProfile::acceptedTerms; UltraIMProviderInfo::accountDeletion;
+//                   UltraIMDeviceSafety::isDeletedAtService
 // Version: 0.1.30 - changing a message while it is still being sent: UltraIMEditSupport, the MessageEditFailed event
 // Version: 0.1.29 - UltraIMDeviceSafety::isNotListedHere: the account is on this device, which is none of its devices;
 //                   UltraIMRecoveryChallenge::linkSent
@@ -441,6 +449,31 @@ struct UltraIMAccountProfile {
     bool emailLinkFailed = false;
     bool phoneCodeFailed = false;
     bool recoveryEnabled = false;
+    // What an SMS costs the service: it texts the phone's code only for an
+    // account whose owner pays for a plan (ChatCube Direct, relay 1.19: the
+    // plan of the owner's ULTRA OS account, which the application shows the
+    // service a pass for - UltraIM_ShowPlanPass). paidPlan: the service knows
+    // one that is paid for now, until paidUntil (seconds since 1970; 0 for
+    // none). Without one a number is kept and not confirmed, and
+    // UltraIM_ResendContactCode is refused (PermissionDenied).
+    bool    paidPlan = false;
+    int64_t paidUntil = 0;
+    // The service brings the account back by a link texted to the confirmed
+    // number too (UltraIM_StartRecovery with the number).
+    bool    phoneRecoveryAvailable = false;
+    // Such a recovery was confirmed by the texted link, and the account is
+    // handed to the computer that asked at this time (seconds since 1970; 0:
+    // none under way) - unless its owner stops it before, from any device
+    // signed in to it (UltraIM_StopRecovery). A ProfileChange event says when
+    // this changes.
+    int64_t recoveryWaitingUntil = 0;
+    // The account cannot chat yet: the service takes no message, call,
+    // contact or group from it before its e-mail address is confirmed
+    // (ChatCube Direct, relay 1.20). What was written meanwhile is refused
+    // (PermissionDenied); what others send arrives. True as well when there
+    // is no address to confirm. A ProfileChange event says when it changes -
+    // at once when the e-mailed link is opened.
+    bool waitsForEmail = false;
     // The owner's profile picture: a square picture file (UTF-8 path, JPEG,
     // PNG or WebP) that the contacts see beside the name, "" for none.
     // FetchAccountProfile fills it and says whether the service takes one at
@@ -458,6 +491,10 @@ struct UltraIMAccountProfile {
     // changes it.
     bool lastSeenSupported = false;
     bool lastSeenShared = true;
+    // The version of the service's terms the owner accepted last ("1.0"), on
+    // this device or - as the service remembers it - on another; "" for
+    // none. Read by FetchAccountProfile; UltraIM_AcceptTerms changes it.
+    std::string acceptedTerms;
 };
 
 // The two ways the service reaches the owner: a link by e-mail, a code by SMS.
@@ -471,9 +508,18 @@ enum class UltraIMContactChannel { Email, Phone };
 // recovery is on). The asking computer finds out by asking again
 // (FinishRecovery) until then; only it can - the provider keeps what proves
 // it asked.
+// An owner who cannot read the address any more asks with the account's
+// confirmed phone number instead, and the link is texted (ChatCube Direct,
+// relay 1.19). A number can come into other hands, so the account is handed
+// over only waitSeconds after the link was confirmed, and until then every
+// device signed in to it can stop it. FinishRecovery says NeedsInput all that
+// time; the provider keeps such a recovery across restarts, and
+// UltraIM_GetPendingRecovery says where it stands.
 struct UltraIMRecoveryChallenge {
     std::string recoveryId;         // what FinishRecovery names
     int         expiresInSeconds = 0;
+    bool        byPhone = false;    // the link goes by SMS to the number asked with
+    int         waitSeconds = 0;    // byPhone: between the link's confirmation and the account
     // The service knows that this device has the account (the device showed
     // it: UltraIMDeviceSafety::isNotListedHere), and the link is on its way -
     // also with recovery off. False: a service that does not say whether the
@@ -483,6 +529,16 @@ struct UltraIMRecoveryChallenge {
 struct UltraIMRecoveryAnswer {
     std::string server;             // the same service StartRecovery asked
     std::string recoveryId;
+};
+// A recovery by the phone number this computer asked for and still waits
+// for: what the provider kept of it (UltraIM_GetPendingRecovery).
+struct UltraIMPendingRecovery {
+    std::string server;
+    std::string recoveryId;
+    std::string address;            // the number it was asked with
+    // The link was confirmed, and the account is handed over then (seconds
+    // since 1970); 0 while the link has not been confirmed.
+    int64_t     releaseAt = 0;
 };
 
 // ---- The account's devices ---------------------------------------------------
@@ -536,6 +592,12 @@ struct UltraIMDeviceSafety {
     // here (UltraIM_StartRecovery: this becomes the main device) or this
     // device is linked (UltraIM_StartDeviceLink). The chats stay either way.
     bool        isNotListedHere = false;
+    // The service says that the account was deleted there, and this device
+    // cannot tell by itself that its owner did it (UltraIM_DeleteAccount on
+    // the main device says so to the others; a web page of the service's
+    // does not): the account and the chats are still here, and
+    // UltraIM_DeleteAccount removes them - on any of its devices.
+    bool        isDeletedAtService = false;
     // The spare key: a copy of the account's key that only a passphrase
     // opens, kept by one linked device, which becomes the main device with
     // it (UltraIM_BecomeMainDevice) should the main device be lost.
@@ -555,6 +617,17 @@ struct UltraIMDeviceSafety {
 //   Nothing     none (UltraIM_RequestHistory: called off)
 enum class UltraIMHistoryScope { Nothing, Recent, Everything };
 
+// A device of the account that asks this one for the messages from before it
+// was linked, and is not given them unasked - that happens only on the main
+// device, for a device it linked a moment ago. The owner answers here
+// (UltraIM_AnswerHistoryAsk): a linked device that came into the wrong hands
+// cannot fetch what was written before it had a part in it.
+struct UltraIMHistoryAsk {
+    std::string deviceId;
+    int64_t     sinceMs = 0;    // how far back it asks (0: everything)
+    int64_t     askedMs = 0;    // since when it asks here
+};
+
 // Where that stands (UltraIM_GetHistoryState; a HistoryChange event says
 // that it changed).
 struct UltraIMHistoryState {
@@ -573,6 +646,16 @@ struct UltraIMHistoryState {
     int                 chatsTotal = 0;     // 0 until the other device has said which chats it has
     int                 chatsDone = 0;
     int                 messages = 0;       // messages brought so far
+    // The device that was asked (`approvalDeviceId`) gives nothing until
+    // the owner allows it there - it asks, on its screen; this device asks
+    // it again now and then. `refused`: the owner said no there, and
+    // nothing more is asked for until UltraIM_RequestHistory is called again.
+    bool                awaitsApproval = false;
+    bool                refused = false;
+    std::string         approvalDeviceId;
+    // On a device that has the messages: who asks for them and waits for
+    // the owner's word here (UltraIM_AnswerHistoryAsk).
+    std::vector<UltraIMHistoryAsk> asks;
 };
 
 // Linking a device to the account: begun on the new device
@@ -685,6 +768,9 @@ struct UltraIMProviderInfo {
     // The account's devices are listed, and one more is linked, from here
     // (UltraIM_FetchDevices, UltraIM_StartDeviceLink).
     bool                    deviceLinking = false;
+    // The account can be deleted from here, at the service too
+    // (UltraIM_DeleteAccount).
+    bool                    accountDeletion = false;
 };
 
 // What a provider does with the words of one of our messages

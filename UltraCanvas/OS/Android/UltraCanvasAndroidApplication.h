@@ -3,6 +3,7 @@
 // Runs inside android_native_app_glue's android_main thread: the framework's
 // blocking Run() loop is hosted there and CollectAndProcessNativeEvents pumps
 // the glue's ALooper (activity commands + input queue).
+// Version: 1.2.0 - WindowDecoratedBy: a title bar of desktop mode belongs to its window
 // Version: 1.3.0 - DetectHostAppearanceNative
 // Version: 1.2.2 - a tap on the field that has the caret asks for the soft keyboard again (tapToCheck)
 // Version: 1.2.1 - fingerDown: a pending keyboard hide waits until the finger lifts
@@ -12,7 +13,7 @@
 //                 screen, the finger and the keys
 // Version: 1.0.1 - firstTapLogged
 // Version: 1.0.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -102,6 +103,10 @@ namespace UltraCanvas {
         void PhoneWindowHidden(UltraCanvasAndroidWindow* window);
         // Whether this window is the one that presents onto the surface.
         bool HasPhoneScreen(const UltraCanvasAndroidWindow* window) const;
+
+        // Desktop mode: the window a title bar belongs to, so that a modal
+        // window's own title bar takes presses (UltraCanvasApplicationBase).
+        UltraCanvasWindowBase* WindowDecoratedBy(UltraCanvasWindowBase* window) override;
 
         // Run a nested pump until `isResolved()` returns true, for a modal
         // Java dialog whose answer arrives on the Java UI thread. Returns

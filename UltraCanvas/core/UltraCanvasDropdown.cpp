@@ -2,6 +2,7 @@
 // Interactive dropdown/combobox component with icon support and multi-selection
 // Uses ListView popup for rendering dropdown items
 // The history is in the header (include/UltraCanvasDropdown.h).
+// Version: 1.7.1 - Super+Space, Ctrl+Space and Alt+Space open nothing and tick nothing
 // Version: 1.7.0 - the button's text ends in "…" where it does not fit
 // Version: 1.6.0 - ForgetDestroyedWindow reaches its popup list, which SetWindow reaches too
 // Version: 1.5.0 - SetFontSize: a size set by hand, kept through ApplyTheme
@@ -16,7 +17,7 @@
 // Version: 1.0.4 - type-ahead, the keyboard focus, Return chooses, DropdownItem::tooltip,
 //                  DropdownStyle::buttonShowsText
 // Version: 1.0.3 - DropdownStyle::FromTheme, ApplyTheme
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-30
 #include "UltraCanvasDropdown.h"
 #include <algorithm>
 #include <cctype>
@@ -1129,8 +1130,10 @@ namespace UltraCanvas {
 
     bool UltraCanvasDropdown::HandleKeyDown(const UCEvent &event) {
         if (!dropdownOpen || items.empty()) {
-            // Open on Down/Space when closed
-            if (event.virtualKey == UCKeys::Down || event.virtualKey == UCKeys::Space) {
+            // Open on Down/Space when closed; Super+Space, Ctrl+Space and
+            // Alt+Space are somebody's shortcut (the keyboard layout's).
+            if (event.virtualKey == UCKeys::Down ||
+                (event.virtualKey == UCKeys::Space && !event.ctrl && !event.alt && !event.meta)) {
                 OpenDropdown();
                 return true;
             }
@@ -1155,6 +1158,7 @@ namespace UltraCanvas {
             }
 
             case UCKeys::Space:
+                if (event.ctrl || event.alt || event.meta) return false;
                 if (multiSelectEnabled) {
                     auto* sel = popupListView->GetSelection();
                     int focusedRow = sel ? sel->GetCurrentRow() : -1;

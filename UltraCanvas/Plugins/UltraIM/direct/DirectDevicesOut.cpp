@@ -26,6 +26,8 @@
 // sessions go, and so do the chats when the entry said "erase". A relay
 // alone can lock a device out; it cannot make one forget anything.
 //
+// Version: 0.4.4 - NoteSkipped: what a device that is logged out was allowed of the earlier chats is forgotten
+// Version: 0.4.3 - RenewSession: an ID that was deleted (OnIdDeleted), or blocked by the operator of the relay
 // Version: 0.4.2 - GetDeviceSafety: isNotListedHere
 // Version: 0.4.1 - a link that could not be e-mailed is an error of its own (PluginError; relay 1.16.1)
 // Version: 0.4.0 - what left by an older list of devices goes to those that were linked by then as well
@@ -121,6 +123,7 @@ UltraIMDeviceSafety DirectProvider::GetDeviceSafety() const {
     safety.isMainDevice = !safety.isLinkedDevice && !safety.isNotListedHere &&
                           GetOwnDevices().mainDevice == GetDeviceId();
     safety.isLoggedOutHere = loggedOutHere_;
+    safety.isDeletedAtService = idDeleted_;
     std::string copy;
     {
         std::lock_guard<std::mutex> lock(accountMutex_);
@@ -448,7 +451,12 @@ void DirectProvider::NoteSkipped(const std::string& userId, const JSONValue& lis
         if (now.empty()) skipped_.erase(userId);
         else skipped_[userId] = std::move(now);
     }
-    // The owner's own: the list they look at says who is logged out.
+    // The owner's own: the list they look at says who is logged out - and
+    // what such a device was allowed of the earlier chats is forgotten: let
+    // back in, it asks anew.
+    if (userId == identity_.userId) {
+        for (const auto& device : list.GetElements()) ForgetHistoryGrant(device.GetString());
+    }
     if (changed && userId == identity_.userId) TellDevices();
 }
 
@@ -755,6 +763,7 @@ void DirectProvider::RenewSession(RelayClient* relay) {
     relay->Request("POST", "/v1/login/challenge", &challenge, [this, relay](const RelayResponse& c) {
         if (!c.Ok()) {
             checkingSession_ = false;
+            if (c.status == 410) OnIdDeleted(c, nullptr);
             return;
         }
         const std::string nonce = c.body["nonce"].GetString();
@@ -787,6 +796,9 @@ void DirectProvider::RenewSession(RelayClient* relay) {
             } else if (l.status == 403 && refused == "logged_out") {
                 // Said once; asked again from time to time (TendSession).
                 if (!loggedOutHere_.exchange(true)) SetState(UltraIMConnectionState::Error, kLoggedOut);
+            } else if (l.status == 403 && refused == "id_blocked") {
+                // By the operator of the relay (1.18), which says why.
+                SetState(UltraIMConnectionState::Error, l.error);
             } else if (l.status == 403 && refused == "unknown_device") {
                 SetState(UltraIMConnectionState::Error,
                          "This device is no longer one of this ChatCube ID's devices.");
@@ -909,6 +921,8 @@ void DirectProvider::ForgetIdentityNow(bool erase, bool keepSpare) {
         codeAccepted_ = false;
         email_.clear();
         phone_.clear();
+        profileUnsent_ = 0;
+        profileRelay_.clear();
         logoutAddress_.clear();
         spareWords_.clear();
         spareFor_.clear();
@@ -916,6 +930,7 @@ void DirectProvider::ForgetIdentityNow(bool erase, bool keepSpare) {
     }
     logoutOffered_ = false;
     loggedOutHere_ = false;
+    waitsForEmail_ = false;
     mainElsewhere_ = false;
     for (const char* key : {"device_name", "device_name_sent", "spare_device", "spare_pending"})
         start_.Set(key, std::string());

@@ -328,7 +328,8 @@ Rendered as an overlay icon button and/or a context-menu row depending on config
 | `sectionInset` | `int sectionInset = 4` | px from the tiles' edges to the texts |
 | `sectionSpacing` | `int sectionSpacing = 8` | px between a section and the next header |
 | `stickySectionHeaders` | `bool stickySectionHeaders = true` | the current one stays at the top while scrolling |
-| `fastScrollHandle` | `bool fastScrollHandle = false` | In place of the thin scrollbar, a handle a finger can take hold of (the layouts that scroll down). It shows while the album scrolls and for fastScrollHideMs after (0 = always), and while it is dragged a label beside it says where: what fastScrollLabel answers, or the section's title. Opt-in. |
+| `scrollbarStyle` | `ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default())` |  |
+| `fastScrollHandle` | `bool fastScrollHandle = false` | In place of the scrollbar, a handle a finger can take hold of (the layouts that scroll down). It shows while the album scrolls and for fastScrollHideMs after (0 = always), and while it is dragged a label beside it says where: what fastScrollLabel answers, or the section's title. Opt-in. |
 | `fastScrollHideMs` | `int fastScrollHideMs = 1500` |  |
 | `hoverScrim` | `bool hoverScrim = true` | darken a tile slightly on hover |
 | `hoverZoom` | `bool hoverZoom = false` | subtle image zoom on hover (Crop/Zoom) |
@@ -411,20 +412,19 @@ Subtitle-link hit rects recomputed each frame (items with a `link`).
 | `rect` | `Rect2Di rect` |  |
 | `itemIndex` | `size_t itemIndex` |  |
 
-### struct `ScrollbarGeom`
+### struct `FastScrollHandle`
 
-Scrollbar geometry (vertical for the scrolling layouts, horizontal for the filmstrip), shared by the renderer and the event handler so a click hits exactly what is drawn. `active` is false when nothing overflows.
+The finger-sized handle in its place.
 
 | Field | Declaration | Notes |
 |---|---|---|
-| `active` | `bool active = false` |  |
-| `horizontal` | `bool horizontal = false` |  |
-| `track` | `Rect2Di track` | clickable track region |
-| `thumb` | `Rect2Di thumb` | draggable thumb |
-| `travel` | `int travel = 0` | pixels the thumb can move |
+| `active` | `bool active = false` | the album has one now |
+| `shown` | `bool shown = false` | it hides while nothing scrolls |
+| `rect` | `Rect2Di rect` |  |
+| `travel` | `int travel = 0` | pixels it can move |
 | `maxScroll` | `int maxScroll = 0` |  |
-| `handle` | `bool handle = false` | the finger-sized handle, not the thin bar |
-| `shown` | `bool shown = true` | the handle hides while nothing scrolls |
+
+Methods: `Hit`
 
 ---
 

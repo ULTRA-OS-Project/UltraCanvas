@@ -56,6 +56,8 @@
 //     (UltraCanvasWindowsTrayHost.cpp).
 //   - The end of the session: ExitWindowsEx; the lock: LockWorkStation.
 //   - The loudspeaker: the default render endpoint's IAudioEndpointVolume.
+// Version: 1.19.0 - ReadAudioOutput says whether it is a headset (the endpoint's form factor) and whether
+//                  it is connected by Bluetooth (the sound card behind it)
 // Version: 1.18.0 - ListScreens says how large a monitor is: its EDID, which Windows keeps in the registry
 // Version: 1.17.0 - ListScreens says what a monitor is called ("DELL U2720Q") and whether it is the
 //                  computer's own panel: the display configuration (QueryDisplayConfig)
@@ -101,7 +103,7 @@
 // Version: 1.2.0 - DesktopReplacement::Instead, EndSession, LaunchShortcut;
 //                  our own Shell_TrayWnd is not Explorer's taskbar
 // Version: 1.1.0 - ReplaceSystemDesktop / RestoreSystemDesktop
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 // IVirtualDesktopManager, DWMWA_CLOAKED and the cloaking events are declared
@@ -134,6 +136,7 @@
 #include <windows.h>
 #include <audiopolicy.h>
 #include <dwmapi.h>
+#include <devicetopology.h>
 #include <endpointvolume.h>
 #include <mmdeviceapi.h>
 #include <propsys.h>
@@ -254,6 +257,11 @@ namespace {
     // PKEY_Device_FriendlyName, whose header defines it only under INITGUID.
     const PROPERTYKEY kKeyDeviceFriendlyName =
         {{0xA45C254E, 0xDF1C, 0x4EFD, {0x80, 0x20, 0x67, 0xD1, 0x46, 0xA8, 0x50, 0xE0}}, 14};
+    // PKEY_AudioEndpoint_FormFactor and PKEY_Device_InstanceId, for the same reason.
+    const PROPERTYKEY kKeyEndpointFormFactor =
+        {{0x1DA5D803, 0xD492, 0x4EDD, {0x8C, 0x23, 0xE0, 0xC0, 0xFF, 0xEE, 0x7F, 0x0E}}, 0};
+    const PROPERTYKEY kKeyDeviceInstanceId =
+        {{0x78C34FC8, 0x104A, 0x4ACA, {0x9E, 0xA4, 0x52, 0x4D, 0x52, 0x99, 0x6E, 0x57}}, 256};
 
     // ===== THE PNG CACHE FOR ICONS =====
     // The taskbar and the app starter draw image files. An executable's or a
@@ -2452,9 +2460,45 @@ bool OpenDisplaySettings(std::string& error) {
 // ===== THE LOUDSPEAKER =====
 
 namespace {
+    // What the endpoint is connected to: the sound card's place in Windows'
+    // device tree ("HDAUDIO\\...", "USB\\...", "BTHENUM\\..."). The endpoint's
+    // own place says only that it is one ("SWD\\MMDEVAPI\\..."), so the way goes
+    // through its topology. Empty where that is refused.
+    std::string EndpointHardware(IMMDeviceEnumerator* enumerator, IMMDevice* endpoint) {
+        std::string place;
+        IDeviceTopology* topology = nullptr;
+        if (FAILED(endpoint->Activate(__uuidof(IDeviceTopology), CLSCTX_ALL, nullptr,
+                                      reinterpret_cast<void**>(&topology))) || !topology) {
+            return place;
+        }
+        IConnector* connector = nullptr;
+        LPWSTR adapterId = nullptr;
+        if (SUCCEEDED(topology->GetConnector(0, &connector)) && connector &&
+            SUCCEEDED(connector->GetDeviceIdConnectedTo(&adapterId)) && adapterId) {
+            IMMDevice* adapter = nullptr;
+            IPropertyStore* properties = nullptr;
+            if (SUCCEEDED(enumerator->GetDevice(adapterId, &adapter)) && adapter &&
+                SUCCEEDED(adapter->OpenPropertyStore(STGM_READ, &properties)) && properties) {
+                PROPVARIANT value;
+                PropVariantInit(&value);
+                if (SUCCEEDED(properties->GetValue(kKeyDeviceInstanceId, &value)) && value.vt == VT_LPWSTR && value.pwszVal) {
+                    place = Narrow(value.pwszVal);
+                }
+                PropVariantClear(&value);
+            }
+            Release(properties);
+            Release(adapter);
+        }
+        if (adapterId) CoTaskMemFree(adapterId);
+        Release(connector);
+        Release(topology);
+        return place;
+    }
+
     // The default playback endpoint's volume control, with the endpoint's
-    // name; nullptr with the reason in `error`. The caller releases it.
-    IAudioEndpointVolume* DefaultOutputVolume(std::string& name, std::string& error) {
+    // name and, asked for, what it is; nullptr with the reason in `error`.
+    // The caller releases it.
+    IAudioEndpointVolume* DefaultOutputVolume(std::string& name, std::string& error, AudioOutputHints* hints = nullptr) {
         IMMDeviceEnumerator* enumerator = nullptr;
         if (FAILED(CoCreateInstance(kClsidMMDeviceEnumerator, nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator),
                                     reinterpret_cast<void**>(&enumerator)))) {
@@ -2463,6 +2507,11 @@ namespace {
         }
         IMMDevice* device = nullptr;
         const HRESULT found = enumerator->GetDefaultAudioEndpoint(eRender, eConsole, &device);
+        if (SUCCEEDED(found) && device && hints) {
+            // Bluetooth's enumerators are BTHENUM (music), BTHHFENUM (calls)
+            // and the ones for Bluetooth LE, which begin the same way.
+            if (EndpointHardware(enumerator, device).rfind("BTH", 0) == 0) hints->bus = "bluetooth";
+        }
         Release(enumerator);
         if (FAILED(found) || !device) {
             error = Tr("No loudspeaker is set as the default output.");
@@ -2474,6 +2523,13 @@ namespace {
             PropVariantInit(&value);
             if (SUCCEEDED(properties->GetValue(kKeyDeviceFriendlyName, &value)) && value.vt == VT_LPWSTR && value.pwszVal) {
                 name = Narrow(value.pwszVal);
+            }
+            PropVariantClear(&value);
+            PropVariantInit(&value);
+            if (hints && SUCCEEDED(properties->GetValue(kKeyEndpointFormFactor, &value)) && value.vt == VT_UI4) {
+                if (value.ulVal == Headphones) hints->formFactor = "headphone";
+                else if (value.ulVal == Headset) hints->formFactor = "headset";
+                else if (value.ulVal == Speakers) hints->formFactor = "speaker";
             }
             PropVariantClear(&value);
             Release(properties);
@@ -2493,7 +2549,8 @@ namespace {
 DesktopAudioOutput ReadAudioOutput() {
     ComScope com;
     DesktopAudioOutput out;
-    IAudioEndpointVolume* volume = DefaultOutputVolume(out.device, out.error);
+    AudioOutputHints hints;
+    IAudioEndpointVolume* volume = DefaultOutputVolume(out.device, out.error, &hints);
     if (!volume) return out;
     float level = 0.0f;
     BOOL muted = FALSE;
@@ -2501,6 +2558,7 @@ DesktopAudioOutput ReadAudioOutput() {
         out.available = true;
         out.volumePercent = static_cast<int>(level * 100.0f + 0.5f);
         out.muted = muted != FALSE;
+        DescribeAudioOutput(out, hints);
     } else {
         out.error = Tr("The output's volume could not be read.");
     }

@@ -19,18 +19,17 @@
 //    codes that are rejected. They are grouped under a warning, and left at
 //    the values the account arrived with unless deliberately touched.
 //
+// Version: 0.2.0 - a FormDialog: as tall as its texts are in the person's language
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef EDITACCOUNTDIALOG_H
 #define EDITACCOUNTDIALOG_H
 
+#include "FormDialog.h"
 #include "UltraCrypt/UltraOtp.h"
 
 #include "UltraCanvasDropdown.h"
-#include "UltraCanvasLabel.h"
-#include "UltraCanvasModalDialog.h"
-#include "UltraCanvasTextInput.h"
 
 #include <functional>
 #include <memory>
@@ -39,7 +38,7 @@
 namespace UltraCanvas {
 namespace Authenticator {
 
-class EditAccountDialog : public UltraCanvasModalDialog {
+class EditAccountDialog : public FormDialog {
 public:
     EditAccountDialog() = default;
     ~EditAccountDialog() override = default;
@@ -67,8 +66,7 @@ private:
     std::shared_ptr<UltraCanvasTextInput> counterInput_;   // HOTP only
     std::shared_ptr<UltraCanvasLabel>     errorLabel_;
 
-    static constexpr long kDialogWidth  = 480;
-    static constexpr long kDialogHeight = 500;
+    static constexpr long kDialogWidth = 480;
 };
 
 } // namespace Authenticator

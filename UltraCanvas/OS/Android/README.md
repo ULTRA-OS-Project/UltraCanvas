@@ -20,7 +20,9 @@ on the demo's tree filter field landing on it, a word typed into that field
 reaching it, and an in-place rotation to landscape. The smoke test also
 starts the demo as a person does - with its About window over the main one -
 and requires a tap on that window's OK button to land on it and to bring the
-main window back (written 2026-12-06, not yet run on an emulator). Dialogs,
+main window back (seen passing at 160 and 420 dpi since 2026-12-06), also
+after the display was turned on its side with that window open: the button
+must be wholly on the screen both ways. Dialogs,
 the IME's own composing path, gestures and everything else past that are
 still designed and reviewed, not seen working. See
 [`packaging/`](packaging/README.md), and
@@ -118,6 +120,25 @@ MobilePC (`Apps/MobilePC`) is built on it. Without `Enable()` none of it runs.
   first frame on each output is logged (`desktop frame presented on ...`) for
   `scripts/android-mobilepc-smoke.sh`, which the `emulator-mobilepc` job runs
   with a simulated second display.
+- **What a window became** is logged too: `desktop window '<title>':
+  minimized | maximized | restored` and `desktop window '<title>' closed, N
+  window(s)` (windows with a title bar only). After each frame in which they
+  moved, `desktop title bar of '<title>': minimize at X,Y maximize at X,Y
+  close at X,Y px` says where the buttons of the focused window's title bar
+  are in the output's pixels (the topmost window with a title bar when the
+  focus is on none; not during a drag). The last such line is the bar as it
+  is on screen: the smoke test, once the desktop is back on the phone's own
+  screen, taps maximize twice, minimize, and close on the window that then
+  has the focus, and requires each line. Until 2026-12-06 a press on one of
+  these buttons was taken for a press on the title, and nothing pressed them
+  in a test. Its first run found the buttons off the phone's 320-point
+  screen: squeezed past the bar's edge by a long title, on windows that kept
+  their cascade from the TV - both fixed in the core (the title bar, and the
+  window manager's `SetOutputSize`). Its second found a modal dialog with the
+  focus whose title bar took no press: the core blocked it like any window
+  that is not the modal one. The application now answers
+  `WindowDecoratedBy` from `ClientOfFrame`, and the test closes such a dialog
+  by its close button first.
 - **The desktop shell** (`UltraCanvasDesktopShell`) is answered from here
   through its embedded host: the window list, activating, minimising and
   closing, window bounds, the one screen, reserved bar strips, the shell
@@ -163,7 +184,11 @@ and key, whatever was shown over it. The core's modal check then discarded
 the tap, because it was not aimed at the modal window: the demo's About
 window was drawn and its OK button could not be pressed. The emulator smoke
 test had always started the demo with `--no-about`; its last step now starts
-it without.
+it without - once turning the display on its side while the About window
+is open, once upright. The About window
+scrolls its text above an OK button that stays in view (2026-12-31): a
+phone gives the window its screen, and on one turned on its side the button
+lay below the bottom edge.
 
 Not handled: a window made while the surface is gone (the application is in
 the background) fails to create, as before; and a window smaller than the

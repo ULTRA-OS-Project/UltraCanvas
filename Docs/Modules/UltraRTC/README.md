@@ -44,7 +44,7 @@ engine choice and phases: [`Docs/Research/ChatCubeDirectPlan.md`](../../Research
 ## What this build can do
 
 ```cpp
-std::string version = UltraRtc_GetVersion();        // the API's version, "0.4.0"; engine or not
+std::string version = UltraRtc_GetVersion();        // the API's version, "0.5.0"; engine or not
 UltraRtcCapabilities caps = UltraRtc_GetCapabilities();
 if (!caps.available) { /* no engine in this build: every call answers Unsupported */ }
 // caps.engine "libdatachannel 0.24.6"; caps.dataChannels, caps.audio (Opus), caps.video (VP8)
@@ -160,6 +160,22 @@ It waits for the devices it opens. `UltraRtc_GetPreferredDevices` reads the
 choice back; it is kept before `UltraRtc_Initialize`, across
 `UltraRtc_Shutdown` and in a build without an engine. A `deviceId` given
 outright is opened as given, and fails when it is not there.
+
+A headset unplugged during a call ends nothing and answers no error: the
+sound just stops. Ask once a second or so, and say it:
+
+```cpp
+UltraRtcSilentDevices silent = UltraRtc_GetSilentDevices();
+if (silent.microphone) { /* nobody hears us any more */ }
+if (silent.speaker)    { /* we hear nothing any more */ }
+UltraRtc_SetPreferredDevices(UltraRtc_GetPreferredDevices());   // look again: it is back, or the default
+```
+
+It is told from the sound, two seconds after the last: a microphone delivers
+in a quiet room too, and a speaker takes what is pushed - so one is missed
+only while the other side is heard. Where the system moves the sound to
+another device by itself (one that was opened as the system's default), it
+goes on, and nothing is silent.
 
 `UltraRtc_SendAudioFrame` / `UltraRtc_SetAudioFrameCallback` feed and read
 the track directly (tests, an application with its own audio): PCM of any

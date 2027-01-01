@@ -41,6 +41,8 @@
 // app - UltraAuthenticator scans the QR code from this screen, any other
 // authenticator from a phone. Changing it asks for what protects it now.
 //
+// Version: 0.1.8 - a phone number is confirmed only with a paid plan: ShowPlan shows the relay the pass of the
+//                  owner's ULTRA OS Cloud account (SetCloud), and the row under the number says what is missing
 // Version: 0.1.7 - FitToWidth: a narrow window (a phone) has everything as wide as it has room for
 // Version: 0.1.6 - ConnectionChanged: what the relay says (confirmed, recovery) read again when it is back;
 //                  while it cannot be reached the window says so instead of "offers no recovery"
@@ -57,6 +59,7 @@
 #pragma once
 
 #include "UltraCanvasWindow.h"
+#include "ChatCubeCloud.h"
 #include "UltraIM/UltraIMTypes.h"
 
 #include <functional>
@@ -80,6 +83,9 @@ class ChatCubeProfileWindow {
 public:
     explicit ChatCubeProfileWindow(std::string providerId);
     ~ChatCubeProfileWindow();
+    // The owner's ULTRA OS Cloud account, as ChatCube has it: where the pass
+    // for a paid plan comes from (ShowPlan). None: a ChatCube without it.
+    void SetCloud(std::shared_ptr<CloudStorage> cloud) { cloud_ = std::move(cloud); }
 
     // Opens the window over `host` (or brings it forward) and fills it from
     // the provider. With `preset`, the protection list starts on it - the
@@ -126,6 +132,14 @@ private:
     // it is: shown as saved here and told to the main window.
     void PictureAfterFailedSave(const std::string& error, bool pictureAlone = false);
     void UpdateVerification();
+    // A phone number is confirmed only for an ID whose owner pays for a plan
+    // (an SMS costs the relay's operator money). When the relay knows of
+    // none, or of one that ends soon: asks the owner's ULTRA OS Cloud account
+    // for its pass and shows it to the relay - once each time the window
+    // opens - and has the code sent that a number typed before did not get.
+    void ShowPlan();
+    // The relay confirms numbers, and knows no paid plan for this ID.
+    bool NeedsPlan() const { return profile_.phoneCodesAvailable && !profile_.paidPlan && !profile_.phoneVerified; }
     void Confirm(UltraIMContactChannel channel);
     void SendAgain(UltraIMContactChannel channel);
     void UpdateRecovery();
@@ -135,6 +149,9 @@ private:
     UltraIMSignInProtection Chosen() const;
 
     std::string providerId_;
+    std::shared_ptr<CloudStorage> cloud_;
+    bool planAsked_ = false;                // this opening asked the account for its pass
+    CloudStorage::PlanPass planState_ = CloudStorage::PlanPass::NotSignedIn;    // and what it said
     UltraIMSignInProtection current_ = UltraIMSignInProtection::DeviceKey;
     bool authenticatorShown_ = false;       // a set-up waits for its first code
     bool closed_ = true;

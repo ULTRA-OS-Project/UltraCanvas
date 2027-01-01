@@ -1,9 +1,10 @@
 // core/UltraCanvasEBookViewer.cpp
 // eBook reading widget: engine chapters → HTML::ElementBuilder → CSSLayout.
+// Version: 2.3.1 - zoom to width counts the scrollbar the content really has
 // Version: 2.3.0 - the open contents button in the theme's accent
 // Version: 2.2.2 - Prev, Next and Theme show flat icons, not "◀" "▶" "☾"
 // Version: 2.2.1 - the system font size (pt) is converted to the builder's CSS px
-// Last Modified: 2026-10-11
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasEBookViewer.h"
@@ -374,10 +375,10 @@ void UltraCanvasEBookViewer::ZoomToWidth() {
     float paneWidth = contentScroll->GetWidth();
     if (paneWidth <= 0.f) return;
     constexpr float kReadingMarginsPx = 28.f * 2.f;
-    constexpr float kScrollbarPx = 16.f;
+    const float scrollbarPx = static_cast<float>(contentScroll->GetContainerStyle().scrollbarStyle.Gutter());
     constexpr float kTargetCharsPerLine = 50.f;
     constexpr float kAverageAdvanceEm = 0.5f;
-    float usableWidth = paneWidth - kReadingMarginsPx - kScrollbarPx;
+    float usableWidth = paneWidth - kReadingMarginsPx - scrollbarPx;
     if (usableWidth <= 0.f) return;
 
     float targetFont = usableWidth / (kTargetCharsPerLine * kAverageAdvanceEm);

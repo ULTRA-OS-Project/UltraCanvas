@@ -12,16 +12,21 @@
 //   - a position given in the config is kept;
 //   - CenterOnActiveWindow() centres over the active window, and leaves the
 //     application's first window where it is.
+// And a window as tall as its content (WindowConfig::autoResizeToContent)
+// goes on following it when X11's report of the size before arrives late,
+// keeps a size a person dragged it to, and gives up when the size is refused.
 //
 // Opens real windows, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY. Xvfb has no window manager, so a position asked for is
 // the position the window gets.
+// Version: 1.1.0 - a window that follows its content, and the late reports of its size
 // Version: 1.0.0
-// Last Modified: 2026-12-17
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasContainer.h"
 #include "UltraCanvasWindow.h"
 
 #include <cstdlib>
@@ -72,6 +77,43 @@ std::string PosText(int x, int y) {
 // Within a pixel: the outer frame and the configured size can differ by a
 // rounding step on a scaled display.
 bool Near(int a, int b) { return a - b <= 1 && b - a <= 1; }
+
+// A window as tall as the one box in it.
+struct Fitted {
+    std::shared_ptr<UltraCanvasWindow> window;
+    std::shared_ptr<UltraCanvasContainer> box = std::make_shared<UltraCanvasContainer>("box");
+
+    Fitted(UltraCanvasWindowBase* parent, int height) {
+        WindowConfig config = Config("Fitted", 200, 60);
+        config.type = WindowType::Dialog;
+        config.parentWindow = parent;
+        config.autoResizeToContent = true;
+        config.resizable = false;
+        window = CreateWindow(config);
+        if (!window || !window->IsCreated()) return;
+        window->layout.SetFlexColumn();
+        box->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        box->size.width = CSSLayout::Dimension::Px(200);
+        window->AddChild(box);
+        window->Show();
+        Content(height);
+    }
+    void Content(int height) {
+        box->size.height = CSSLayout::Dimension::Px(static_cast<float>(height));
+        box->InvalidateLayout();
+        window->UpdateAndRender();
+    }
+    // The platform's report of the window's size.
+    void Report(int height) {
+        UCEvent event;
+        event.type = UCEventType::WindowResize;
+        event.width = window->LogicalToPhysical(200);
+        event.height = window->LogicalToPhysical(height);
+        window->OnEvent(event);
+        window->UpdateAndRender();
+    }
+    int Height() const { return window->GetConfig().height; }
+};
 
 } // namespace
 
@@ -154,6 +196,34 @@ int main() {
              Near(vx, wantX) && Near(vy, wantY));
         TEST("CenterOnActiveWindow sets no transient parent", viewer->GetConfig().parentWindow == nullptr);
         viewer->Close();
+    }
+
+    // ----- a window as tall as its content -----
+    if (Fitted fitted(origin.get(), 100); fitted.window && fitted.window->IsCreated()) {
+        TEST("a window is made as tall as its content: " + std::to_string(fitted.Height()), fitted.Height() == 100);
+        fitted.Report(100);
+        fitted.Content(160);
+        // X11 reports the size before once more, then the new one.
+        fitted.Report(100);
+        fitted.Report(160);
+        TEST("a late report of the size before is no drag: " + std::to_string(fitted.Height()), fitted.Height() == 160);
+        fitted.Content(240);
+        TEST("and the window goes on following its content: " + std::to_string(fitted.Height()), fitted.Height() == 240);
+        fitted.Report(240);
+        // Dragged by a person: theirs to keep.
+        fitted.Report(300);
+        fitted.Content(180);
+        TEST("a size a person gave it stays: " + std::to_string(fitted.Height()), fitted.Height() == 300);
+        fitted.window->Close();
+    }
+    if (Fitted refused(origin.get(), 100); refused.window && refused.window->IsCreated()) {
+        refused.Report(100);
+        refused.Content(160);
+        // A window manager that keeps its own size: asked a few times, not for ever.
+        int asked = 0;
+        for (int i = 0; i < 50 && refused.Height() == 160; ++i, ++asked) refused.Report(100);
+        TEST("a size the window manager refuses is given up, after " + std::to_string(asked) + " times", asked < 10);
+        refused.window->Close();
     }
 
     // ----- a parent at the monitor's edge: the dialog stays on the monitor -----

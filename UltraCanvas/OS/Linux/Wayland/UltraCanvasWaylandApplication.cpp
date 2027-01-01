@@ -1,5 +1,6 @@
 // OS/Linux/Wayland/UltraCanvasWaylandApplication.cpp
 // The Wayland windowing backend's application. See the header.
+// Version: 0.6.2 - the watch on the settings folder ends before the application does
 // Version: 0.6.1 - virtualKey of a letter key under a layout without Latin letters: the letter
 //                  another layout has on it, so Ctrl+C is Ctrl+C in Russian too
 // Version: 0.6.0 - smooth scrolling goes on as the travel it measured (UCEvent::wheelNotches, marked
@@ -12,7 +13,7 @@
 // Version: 0.3.0 - xdg-activation (RaiseAndFocus); the keyboard window
 // Version: 0.2.0 - the layer shell global; FindOutputAt
 // Version: 0.1.0
-// Last Modified: 2026-12-29
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWaylandApplication.h"
@@ -394,6 +395,8 @@ namespace UltraCanvas {
     }
 
     UltraCanvasWaylandApplication::~UltraCanvasWaylandApplication() {
+        // Reports on a thread of its own, and wakes this event loop
+        StopSettingsWatcher();
         if (display) ShutdownNative();
         if (instance == this) instance = nullptr;
     }

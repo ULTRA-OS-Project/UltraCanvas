@@ -12,7 +12,7 @@
 // still goes to onFileActivated. The scratch folder has a Thai name, so on
 // Windows every step goes through UTF-16.
 // Version: 1.0.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFilerWidget.h"
@@ -133,6 +133,15 @@ int main() {
     Check(asked.empty(), "onFolderActivated is not asked about a file");
     Check(files.size() == 1 && SameFolder(filer->GetPath(), apps),
           "which goes to onFileActivated, the display staying put");
+
+    std::cout << "\n-- Several entries selected by path --\n";
+    size_t told = 0;
+    filer->onSelectionChanged = [&told](const std::vector<FilerEntry>& entries) { told = entries.size(); };
+    const std::string note = PathToUtf8(apps / "notes.txt"), folder = PathToUtf8(artCreator);
+    Check(filer->SelectPaths({note, folder, PathToUtf8(apps / "not-there")}) == 2 &&
+          filer->GetSelectedEntries().size() == 2 && told == 2, "those that are displayed become the selection");
+    Check(filer->SelectPaths({note}) == 1 && filer->GetSelectedEntries().front().path == note, "in place of the ones before");
+    Check(filer->SelectPaths({}) == 0 && filer->GetSelectedEntries().empty() && told == 0, "and none of them clears it");
 
     filer.reset();
     RemoveFileSystemTree(root, ec);

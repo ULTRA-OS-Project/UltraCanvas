@@ -1,0 +1,23 @@
+{# One review. `whole`: the page of all of them, where a long one is shown to its end. #}
+<article class="review" id="review-{{ review.pk }}">
+  <header class="review-by">
+    <span class="mark tint-{{ review.tint }}" aria-hidden="true">{{ review.initials }}</span>
+    <b>{{ review.name }}</b>
+    {% if mine.pk == review.pk %}<span class="badge bg-primary-subtle text-primary-emphasis">Your review</span>{% endif %}
+    {% if review.bought %}<span class="bought">Verified purchase</span>{% endif %}
+    <span class="text-secondary">· <time datetime="{{ review.written|date:"Y-m-d" }}">{{ review.written|date:"j M Y" }}</time>{% if review.edited_at %}, changed{% endif %}{% if review.version %} · Version {{ review.version }}{% endif %}</span>
+  </header>
+  <div class="d-flex flex-wrap align-items-center gap-2">{% include "reviews/_stars.html" with rating=review.rating %}{% if review.title %}<b class="text-ink">{{ review.title }}</b>{% endif %}</div>
+  {% if review.text %}<p class="review-text{% if not whole %} is-cut{% endif %}">{{ review.text|linebreaksbr }}</p>{% endif %}
+  {% if review.reply %}<div class="review-reply"><b>{{ app.publisher.name }} replied <span class="text-secondary fw-normal">· {{ review.replied_at|date:"j M Y" }}</span></b><p>{{ review.reply|linebreaksbr }}</p></div>{% endif %}
+  <footer class="review-do">
+    {% if review.helpful %}<span>{{ review.helpful }} found this helpful</span>{% endif %}
+    {% if mine.pk == review.pk %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'store:review_write' app.app_id %}">Edit</a>
+    {% else %}
+    {% if review.title or review.text %}<form method="post" action="{% url 'store:review_helpful' app.app_id review.pk %}">{% csrf_token %}{% if whole %}<input type="hidden" name="from" value="all">{% endif %}<button class="btn btn-sm {% if review.pk in voted %}btn-soft-primary{% else %}btn-outline-secondary{% endif %}" aria-pressed="{% if review.pk in voted %}true{% else %}false{% endif %}">Helpful<span class="visually-hidden">: the review by {{ review.name }}</span></button></form>{% endif %}
+    <a href="{% url 'store:review_report' app.app_id review.pk %}" rel="nofollow">Report<span class="visually-hidden"> the review by {{ review.name }}</span></a>
+    {% endif %}
+    {% if my_publisher.pk == app.publisher_id %}<a href="{% url 'console:reviews' %}#review-{{ review.pk }}">{% if review.reply %}Change the reply{% else %}Reply{% endif %}</a>{% endif %}
+    {% if may.reports_handle %}<a href="{% url 'operator:review' review.pk %}">Moderate</a>{% endif %}
+  </footer>
+</article>

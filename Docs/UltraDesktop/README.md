@@ -236,7 +236,7 @@ stands for all UltraFiler windows.
   calendar view with today marked, and **Clock settings...**.
 - **Clock settings** (`UltraDesktopClockSettings`), which a right click on the
   clock opens: on the left the clock as the bar shows it, larger, on the bar's
-  ground; on the right the gauge's eleven designs as small clocks that run
+  ground; on the right the gauge's twelve designs as small clocks that run
   (`UltraCanvasGalleryPicker`), **Seconds** on or off (the Roman dial has
   none), **Hours** as the regional format writes them, 24 or 12, the **Name of
   the day** (off, *Mo*, *Monday*) and the **Date** (off, *28 Dec*, *28/12*,
@@ -500,8 +500,10 @@ stands for all UltraFiler windows.
   volume on a slider, its mute on a switch - through the sound server
   (PulseAudio or PipeWire on Linux, Core Audio on Windows; the panel says so
   when none answers). The icon shows a red dot while muted and reads the
-  volume again every ten seconds, so a change made with the keyboard's
-  volume keys shows.
+  output again every two seconds, so a change made with the keyboard's
+  volume keys shows. It is a headset instead of a loudspeaker while the sound
+  goes to headphones, a headset or earphones, and blue while the output -
+  either kind - is connected by Bluetooth; the tooltip says both in words.
 - **Tray icons**: where the desktop hosts the notification area - as the
   shell on Windows, and on Linux, where it is the StatusNotifierWatcher the
   tray programs register with - the programs' icons are reached from the
@@ -542,7 +544,8 @@ Appearance.conf once (`lookMigrated`), unless a look was chosen there
 already.
 
 - **The wallpaper** (right click): *Change wallpaper...* (an Open dialog
-  with every picture type this build reads, through FileLoader), *Default
+  with every bitmap, layered image, drawing and 3D type this build reads,
+  through FileLoader's `AddPictureLoadTypes`), *Default
   wallpaper* (when another or the live Earth is set), *Live Earth* and *Wallpaper
   size* (below), *Theme* (*Dark*, *Light*, *As the system*), *Taskbar
   position* (*on the left*, *at the top*, *at the bottom*), *Drop files*
@@ -589,6 +592,26 @@ hour, every 3 - the default - or 6 hours, once a day).
   source; *About the picture...* on the menu has the credit in full. *Look for a
   new one now* does not wait for the interval.
 - *Change wallpaper...* and *Default wallpaper* end it.
+
+The picture file is any FileLoader makes a picture of:
+
+- a **photo** or other bitmap is scaled to the screen as it is decoded, and an
+  animated GIF or WebP plays;
+- a **drawing** (SVG, DXF, DWG, CorelDRAW, Xara, Illustrator, EPS, EMF, WMF,
+  ODG), a PDF's first page, a **layered image** (`.ucd`, `.ucraster`) and a
+  **3D model** (STL, OBJ, STEP, 3DS, COLLADA, ...) are converted for each
+  screen: `UltraDesktopWallpaperPictures` has `UltraCanvasFileLoader::LoadPicture`
+  draw them on a worker thread in the screen's own pixels and by *Wallpaper
+  size*, on white paper for a drawing and before a dark backdrop for a model.
+  What the screen showed stays until the picture is there. It is made again when
+  the screen's size changes, and kept in the thumbnail cache, so it is there at
+  once at the next start.
+
+Which types those are depends on the format plugins, all of which the desktop
+links (`UltraCanvasAllFormats`); inside MobilePC, which links none, it is
+bitmaps, layered images, SVG, STL and what else the framework itself reads. A
+file nothing reads shows the framework's landscape; `ULTRACANVAS_DEBUG_LOG=1`
+says why.
 
 *Wallpaper size* (`wallpaperFit`) is for both kinds: *Fill the screen, edges cut
 off* (the default), *Show the whole picture* (bars where the proportions differ,
@@ -1011,13 +1034,17 @@ which `ReserveBarEdges` reserves, so maximised windows stop short of them, and
 
 The pictures UOS-Settings shows are `media/images/desktop/layout-bars.svg`,
 `layout-dock.svg` and `layout-panel.svg`, named by
-the `Layouts` table in `UltraDesktopSettings.cpp`.
+the `Layouts` table in `UltraDesktopSettings.cpp`. The Windows installer's
+*Desktop Layout* page shows the same three (`Windows/Installer/UltraCanvasSetup.nsi`)
+and has UltraDesktop keep the choice with `--set-layout`: a layout added to the
+table is added there too.
 
 ## Command line
 
 ```
 UltraDesktop                    open the desktop
 UltraDesktop --edge bottom      taskbar on the bottom edge for this run
+UltraDesktop --set-layout dock  keep a layout (bars, dock, panel) in the settings and exit
 UltraDesktop --settings <file>  another settings file
 UltraDesktop --windows          print the open windows and exit
 UltraDesktop --apps             print the installed applications and exit
@@ -1172,7 +1199,7 @@ has gone. `theme` records what the bars show, `dark` or `light` - the look
 itself is Appearance.conf's, and `lookMigrated` says the desktop's earlier
 choice was handed to it; `clock` is the toolbar's clock: its `design`
 (`classic`, `station`, `minimal`, `roman`, `pilot`, `bauhaus`, `daynight`,
-`rings`, `digital`, `segments` or `figures`), whether it shows the `seconds`,
+`rings`, `digital`, `segments`, `lcd` or `figures`), whether it shows the `seconds`,
 its `hours` (`region`, `24` or `12`), the `date` (`none`, `short`, `numbers`
 or `year`) and the `weekday` (`none`, `short` or `long`). A file from before
 it has `clockStyle` instead (`analog-date`, `analog`, `digital-date`,

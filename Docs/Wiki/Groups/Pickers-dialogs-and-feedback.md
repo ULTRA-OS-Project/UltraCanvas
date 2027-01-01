@@ -29,6 +29,8 @@
 | `UltraCanvasProgressDialog` | Progress of a long operation (ring + percentage + Cancel) | - |
 | `UltraCanvasScreenAreaPicker` | Let the person choose an area of the screen - a rectangle dragged or a window clicked over the frozen, dimmed screen - for a screenshot or a recording; `UltraCanvasScreenAreaSelection` is its marquee | - |
 | [`UltraCanvasScreenAreaSelection`](../Elements/UltraCanvasScreenAreaSelection.md) | Let the person choose an area of the screen - a rectangle dragged or a window clicked over the frozen, dimmed screen - for a screenshot or a recording; `UltraCanvasScreenAreaSelection` is its marquee | `onSelected`, `onCancelled` (+5 inherited) |
+| `UltraCanvasScriptPermissionsWindow` | The Script Editor of an application with UltraScript: a script to type, open, save, run and stop, its output, the reference, the three syntaxes - and the list of which application may control which | - |
+| `UltraCanvasScriptWindow` | The Script Editor of an application with UltraScript: a script to type, open, save, run and stop, its output, the reference, the three syntaxes - and the list of which application may control which | - |
 | `UltraCanvasSplashScreen` | Startup splash (logo, version, "GUI by" attribution, timeout) | - |
 | [`UltraCanvasStartPage`](../Elements/UltraCanvasStartPage.md) | The page an application shows with nothing open yet - title, why this page, the entries opened last as buttons, the open action, a section of the app's own fields for a new thing, a status line; `PreferredHeight()` … | `SetRecent`, `SetRecentTiles`, `SetRecentTiles`, `AddActionBeside`, `AddAction`, `AddButton`, `onHeightChanged` (+8 inherited) |
 | [`UltraCanvasTimeClockView`](../Elements/UltraCanvasTimeClockView.md) | Time, clock face | `onTimeChanged`, `onAccepted` (+5 inherited) |
@@ -40,6 +42,8 @@ Not elements themselves (models, helpers, dialogs built from elements), but part
 
 | Type | Used for | Header |
 |---|---|---|
+| `UltraCanvasScriptWindow` | The Script Editor of an application with UltraScript: a script to type, open, save, run and stop, its output, the reference, the three syntaxes - and the list of which application may control which | `UltraCanvasScriptWindow.h` |
+| `UltraCanvasScriptPermissionsWindow` | The Script Editor of an application with UltraScript: a script to type, open, save, run and stop, its output, the reference, the three syntaxes - and the list of which application may control which | `UltraCanvasScriptWindow.h` |
 | `UltraCanvasProgressDialog` | Progress of a long operation (ring + percentage + Cancel) | `UltraCanvasProgressDialog.h` |
 | `UltraCanvasNativeDialogs` | Native OS file, message and print dialog | `UltraCanvasNativeDialogs.h` |
 | `UltraCanvasCurvesDialog` | Edit an image's tone curves (per channel, over a histogram) | `dialogs/UltraCanvasCurvesDialog.h` |

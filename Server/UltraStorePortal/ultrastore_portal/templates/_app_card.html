@@ -3,6 +3,6 @@
   <span class="min-w-0">
     <span class="name d-block">{{ app.name }}</span>
     <span class="line">{{ app.summary }}</span>
-    <span class="d-flex flex-wrap gap-2 align-items-center small text-secondary"><span>{{ app.publisher.name }}</span><span class="price">{{ app.price_label }}</span></span>
+    <span class="d-flex flex-wrap gap-2 align-items-center small text-secondary"><span>{{ app.publisher.name }}</span><span class="price">{{ app.price_label }}</span>{% if app.rating_count %}<span class="rated"><span class="rate one" aria-hidden="true" style="--rating:5"></span><b><span class="visually-hidden">Rated </span>{{ app.rating_avg }}<span class="visually-hidden"> out of 5</span></b> ({{ app.rating_count }})</span>{% endif %}</span>
   </span>
 </a>
