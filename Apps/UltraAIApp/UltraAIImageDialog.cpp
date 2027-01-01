@@ -162,6 +162,11 @@ std::shared_ptr<UltraCanvasTextInput> MakeEntry(const std::string& id, int width
 
 // ===== ONE RUN =====
 
+bool UltraAIImageDialog::Run::IsCancelled() {
+    std::lock_guard<std::mutex> lock(mutex);
+    return cancelled;
+}
+
 void UltraAIImageDialog::Run::Cancel() {
     StreamHandle running;
     {
@@ -695,7 +700,8 @@ void UltraAIImageDialog::OnRunEvent(const ImageJobEvent& event) {
             break;
         case ImageJobEventKind::InProgress:
             progressBar_->SetValue(std::clamp(event.progress, 0.0, 1.0) * 100.0);
-            if (event.totalSteps > 0) runState_ = TrF("Step {0} of {1}", event.step, event.totalSteps);
+            // A step that ends after Cancel does not take its word back.
+            if (event.totalSteps > 0 && !run_->IsCancelled()) runState_ = TrF("Step {0} of {1}", event.step, event.totalSteps);
             UpdateRunStatus();
             break;
         case ImageJobEventKind::PreviewImage:

@@ -74,6 +74,7 @@ private:
         bool cancelled = false;
         UltraAI::StreamHandle handle;
         void Cancel();
+        bool IsCancelled();
         void SetHandle(UltraAI::StreamHandle h);
     };
 
