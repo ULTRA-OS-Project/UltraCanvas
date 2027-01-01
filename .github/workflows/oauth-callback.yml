@@ -1,5 +1,5 @@
 # The OAuth sign-in service (Server/OAuthCallback): its tests, on every change
-# to it. Pure Python, no system packages.
+# to it. Pure Python, and nginx for the test of deploy/nginx.conf.
 name: OAuth sign-in service
 
 on:
@@ -20,5 +20,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      # On the runner image already; without it the test would skip itself.
+      - run: command -v nginx || { sudo apt-get update && sudo apt-get install -y nginx-light; }
       - run: pip install -e '.[test]'
       - run: python -m pytest -q

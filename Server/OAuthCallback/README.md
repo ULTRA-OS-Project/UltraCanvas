@@ -141,11 +141,45 @@ curl https://oauth-callback.ultraos.eu/healthz
 The service listens on `127.0.0.1:8787` only; nginx terminates TLS, adds the
 security headers, limits each address to 30 requests a minute (the service
 has its own limit of 60 behind it) and keeps the redirect's query string -
-the authorization code - out of its access log, which `deploy/logrotate`
-deletes after 14 days, as UltraMail's privacy notice promises. **One worker**: the sign-ins
-in flight are in the process's memory, so `--workers 2` would lose half of
-them. The log never carries a code or a token, only the provider and the
-outcome.
+the authorization code - out of its access log and its error log, which
+`deploy/logrotate` deletes after 14 days, as UltraMail's privacy notice
+promises. **One worker**: the sign-ins in flight are in the process's memory,
+so `--workers 2` would lose half of them. The service's own log (systemd's
+journal) carries the provider, the application and the outcome of each
+sign-in, never a visitor's address, a code or a token: start it with
+`python -m oauth_callback`, which turns uvicorn's access log off -
+`uvicorn oauth_callback.app:app` would write all three. `tests/test_log.py`
+checks the service's log and nginx's.
+
+### Updating from 1.0.1 or older
+
+Those versions wrote every visitor's address and every authorization code to
+the journal, and nginx wrote the codes to its error log while the service was
+down. Update both, then delete what they wrote:
+
+```sh
+cd /opt/oauth-callback                   # with the new files copied over it
+sudo venv/bin/pip install .
+sudo systemctl restart oauth-callback
+
+site=/etc/nginx/sites-available/oauth-callback.ultraos.eu
+sudo cp "$site" /root/oauth-callback.nginx.old
+sudo cp deploy/nginx.conf "$site"
+sudo sed -E -i 's/^( *)# (ssl_certificate|include )/\1\2/' "$site"   # the certificate certbot made
+sudo nginx -t                            # only go on when it says "successful"
+sudo rm -f /var/log/nginx/oauth-callback.error.log*
+sudo systemctl reload nginx
+
+sudo journalctl --rotate
+sudo journalctl --vacuum-time=1s         # every service's journal, see below
+sudo zgrep -l 'GET /callback/' /var/log/syslog*   # rsyslog's copy: delete the files it names
+```
+
+journald cannot delete the lines of one service alone: `--vacuum-time=1s`
+deletes the archived journal of **every** service on the machine. Save what is
+still needed from the others first. Afterwards
+`sudo journalctl -u oauth-callback --grep 'GET /'` has to find nothing, also
+after a new sign-in.
 
 ### Settings
 
@@ -169,7 +203,9 @@ Server/OAuthCallback/
 │   ├── sessions.py     the sign-ins in flight (memory, TTL, long-poll)
 │   ├── ratelimit.py    per-address sliding window
 │   └── __main__.py     `python -m oauth_callback`
-├── tests/test_app.py   the whole protocol against mocked providers
+├── tests/
+│   ├── test_app.py     the whole protocol against mocked providers
+│   └── test_log.py     what the service and nginx write down
 ├── deploy/             nginx.conf, oauth-callback.service, logrotate
 ├── .env.example
 └── pyproject.toml
