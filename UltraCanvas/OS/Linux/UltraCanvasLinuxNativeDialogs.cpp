@@ -1,6 +1,7 @@
 // OS/Linux/UltraCanvasNativeDialogsLinux.cpp
 // Linux implementation of native OS dialogs using GTK+
 // Uses unified DialogType, DialogButtons, DialogResult from UltraCanvasModalDialog.h
+// Version: 2.5.0 - a signal that asks the program to quit closes the open dialog (RunGtkDialog)
 // Version: 2.4.0 - the dialogs take the application's look, light or dark: a GTK theme that has it is
 //                  chosen (the desktop's, its -dark sibling, or the built-in Adwaita) and its dark half asked for
 // Version: 2.3.0 - builds without X11 (the Wayland backend): no dialog parenting there
@@ -172,6 +173,20 @@ namespace UltraCanvas {
             } else {
                 gtk_window_set_keep_above(GTK_WINDOW(dialog), TRUE);
             }
+        }
+
+        // gtk_dialog_run holds the main thread, so a signal that asks the
+        // program to quit would wait for the person to close the dialog: the
+        // dialog looks for one and answers as if it had been closed.
+        gint RunGtkDialog(GtkWidget* dialog) {
+            const guint watch = g_timeout_add(200, [](gpointer shown) -> gboolean {
+                if (UltraCanvasApplicationBase::IsExitSignalled())
+                    gtk_dialog_response(GTK_DIALOG(shown), GTK_RESPONSE_DELETE_EVENT);
+                return G_SOURCE_CONTINUE;
+            }, dialog);
+            const gint response = gtk_dialog_run(GTK_DIALOG(dialog));
+            g_source_remove(watch);
+            return response;
         }
 
 // Process pending GTK events
@@ -388,7 +403,7 @@ namespace UltraCanvas {
                                    nullptr);
         }
 
-        gint response = gtk_dialog_run(GTK_DIALOG(dialog));
+        gint response = RunGtkDialog(dialog);
         gtk_widget_destroy(dialog);
         FinishNativeDialog();
 
@@ -489,7 +504,7 @@ namespace UltraCanvas {
         }
 
         std::string result;
-        if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
+        if (RunGtkDialog(dialog) == GTK_RESPONSE_ACCEPT) {
             char* filename = gtk_file_chooser_get_filename(chooser);
             if (filename) {
                 result = filename;
@@ -565,7 +580,7 @@ namespace UltraCanvas {
         }
 
         std::vector<std::string> results;
-        if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
+        if (RunGtkDialog(dialog) == GTK_RESPONSE_ACCEPT) {
             GSList* filenames = gtk_file_chooser_get_filenames(chooser);
             GSList* iter = filenames;
             while (iter) {
@@ -675,7 +690,7 @@ namespace UltraCanvas {
                          G_CALLBACK(OnSaveFilterChanged), &filterList);
 
         std::string result;
-        while (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
+        while (RunGtkDialog(dialog) == GTK_RESPONSE_ACCEPT) {
             char* filename = gtk_file_chooser_get_filename(chooser);
             if (!filename) break;
             const std::string accepted = filename;
@@ -705,7 +720,7 @@ namespace UltraCanvas {
                         GTK_BUTTONS_YES_NO, "\"%s\" already exists.", leaf.c_str());
                 gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(ask),
                         "Do you want to replace it?");
-                const bool replace = gtk_dialog_run(GTK_DIALOG(ask)) == GTK_RESPONSE_YES;
+                const bool replace = RunGtkDialog(ask) == GTK_RESPONSE_YES;
                 gtk_widget_destroy(ask);
                 if (!replace) {
                     gtk_file_chooser_set_current_name(chooser, leaf.c_str());
@@ -752,7 +767,7 @@ namespace UltraCanvas {
         }
 
         std::string result;
-        if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
+        if (RunGtkDialog(dialog) == GTK_RESPONSE_ACCEPT) {
             char* folder = gtk_file_chooser_get_filename(chooser);
             if (folder) {
                 result = folder;
@@ -838,7 +853,7 @@ namespace UltraCanvas {
 
         gtk_widget_show_all(dialog);
 
-        if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_OK) {
+        if (RunGtkDialog(dialog) == GTK_RESPONSE_OK) {
             result.result = DialogResult::OK;
             result.value = gtk_entry_get_text(GTK_ENTRY(entry));
         }
@@ -1072,7 +1087,7 @@ namespace UltraCanvas {
 
         gtk_print_unix_dialog_set_manual_capabilities(GTK_PRINT_UNIX_DIALOG(dialog), capabilities);
 
-        if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_OK) {
+        if (RunGtkDialog(dialog) == GTK_RESPONSE_OK) {
             GtkPrintUnixDialog* printDialog = GTK_PRINT_UNIX_DIALOG(dialog);
 
             GtkPrinter* printer = gtk_print_unix_dialog_get_selected_printer(printDialog);

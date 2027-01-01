@@ -6,6 +6,8 @@
 // One UltraPaint per user: a second start hands its images to the running
 // copy, which opens each in a tab of the window used last (UltraCanvasSingleInstance.h);
 // --help and --version print and quit without asking it.
+// Version: 1.6.1 - a signal to quit is answered by the main loop (RequestExitFromSignal); leaving from
+//                  inside the handler could crash or hang
 // Version: 1.6.0 - the browser build: the window fills the browser window, and follows it
 // Version: 1.5.0 - the browser build: a main() for the page, one window, no single-instance lock
 // Version: 1.4.0 - the fatal-error box in the person's language and in Unicode (the native
@@ -93,8 +95,6 @@ int main(int, char*[]) {
 }
 #else
 
-static UltraCanvasApplication* g_app = nullptr;
-
 // `error` is already in the person's language (Tr); before the application
 // has loaded the catalogues, Tr answers in English, so the earliest failure
 // still says something. The log keeps `logText`, in English.
@@ -111,10 +111,8 @@ static void HandleFatalError(const std::string& error, const std::string& logTex
 }
 
 #ifdef __linux__
-static void SignalHandler(int signal) {
-    debugOutput << "\nReceived signal " << signal << " - shutting down gracefully..." << std::endl;
-    if (g_app) g_app->RequestExit();
-    std::exit(EXIT_SUCCESS);
+static void SignalHandler(int) {
+    UltraCanvasApplicationBase::RequestExitFromSignal();
 }
 #endif
 
@@ -168,7 +166,6 @@ int main(int argc, char* argv[]) {
     if (start == UltraCanvasSingleInstance::Start::HandedOff) return EXIT_SUCCESS;   // the running copy opened them
 
     UltraCanvasApplication app;
-    g_app = &app;
 
 #ifdef __linux__
     signal(SIGINT, SignalHandler);

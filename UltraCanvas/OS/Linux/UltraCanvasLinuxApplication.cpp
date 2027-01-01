@@ -1,5 +1,6 @@
 // OS/Linux/UltraCanvasLinuxApplication.cpp
 // Complete Linux application implementation with all methods
+// Version: 1.15.2 - a signal's exit request wakes the waiting loop (SetSignalWakeDescriptor)
 // Version: 1.15.1 - virtualKey of a letter key under a first layout without Latin letters ("ru,us"):
 //                   the letter another layout has on it, so Ctrl+C is Ctrl+C
 // Version: 1.15.0 - a MouseMove carries the buttons held (UCEvent::heldButtons, from the state)
@@ -392,9 +393,11 @@ namespace UltraCanvas {
         if (wakeupFd < 0) {
             debugOutput << "UltraCanvas: Failed to create eventfd for wakeup" << std::endl;
         }
+        SetSignalWakeDescriptor(wakeupFd);
     }
 
     void UltraCanvasLinuxApplication::ShutdownWakeUp() {
+        SetSignalWakeDescriptor(-1);
         if (wakeupFd >= 0) {
             close(wakeupFd);
             wakeupFd = -1;

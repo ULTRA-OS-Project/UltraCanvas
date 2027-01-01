@@ -1,5 +1,6 @@
 // OS/Linux/Wayland/UltraCanvasWaylandApplication.cpp
 // The Wayland windowing backend's application. See the header.
+// Version: 0.6.3 - a signal's exit request wakes the waiting loop (SetSignalWakeDescriptor)
 // Version: 0.6.2 - the watch on the settings folder ends before the application does
 // Version: 0.6.1 - virtualKey of a letter key under a layout without Latin letters: the letter
 //                  another layout has on it, so Ctrl+C is Ctrl+C in Russian too
@@ -582,9 +583,11 @@ namespace UltraCanvas {
         if (wakeupFd < 0) {
             debugOutput << "UltraCanvas Wayland: eventfd failed: " << std::strerror(errno) << std::endl;
         }
+        SetSignalWakeDescriptor(wakeupFd);
     }
 
     void UltraCanvasWaylandApplication::ShutdownWakeUp() {
+        SetSignalWakeDescriptor(-1);
         if (wakeupFd >= 0) {
             close(wakeupFd);
             wakeupFd = -1;

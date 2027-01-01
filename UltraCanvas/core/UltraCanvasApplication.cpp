@@ -1,5 +1,7 @@
 // UltraCanvasApplication.cpp
 // Main UltraCanvas App
+// Version: 1.33.0 - RequestExitFromSignal wakes the waiting loop through the descriptor it waits on, and ends the
+//                  process on a later second signal; IsExitSignalled for a loop that is not ours
 // Version: 1.32.3 - a modal window's own title bar is not blocked (WindowDecoratedBy): where title bars are
 //                  windows of their own, a modal dialog could not be closed by its close button or moved
 // Version: 1.32.2 - the bundled fonts of the start count as a change of the fonts (GetFontSetGeneration)
@@ -100,12 +102,15 @@
 #include "UltraCanvasSettingsFolder.h"
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
+#include <chrono>
 #include <cmath>
 #include <atomic>
 #include <iostream>
 #include <fstream>
 #include <sstream>
 #include <filesystem>
+#include <cstdint>
 #include <cstdlib>
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasClipboard.h"
@@ -1616,13 +1621,41 @@ namespace UltraCanvas {
     }
 
     namespace {
-        // Set from a signal handler, read by the loop. A lock-free atomic
-        // store is the whole of what the handler does.
+        // Set from a signal handler, read by the loop. The handler touches
+        // lock-free atomics, the clock and write(), nothing else.
         std::atomic<bool> g_exitRequestedFromSignal{false};
+        // When the signal not answered yet arrived (steady clock, ms); 0: none.
+        std::atomic<long long> g_exitSignalledAt{0};
+        std::atomic<int> g_signalWakeDescriptor{-1};
+        static_assert(std::atomic<bool>::is_always_lock_free && std::atomic<int>::is_always_lock_free);
     }
 
     void UltraCanvasApplicationBase::RequestExitFromSignal() {
-        g_exitRequestedFromSignal.store(true, std::memory_order_relaxed);
+        const int interrupted = errno;   // belongs to the code the signal broke into
+        const long long now = std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now().time_since_epoch()).count();
+        long long first = 0;
+        if (!g_exitSignalledAt.compare_exchange_strong(first, now) && now - first >= SignalPatience.count())
+            std::_Exit(EXIT_FAILURE);
+        g_exitRequestedFromSignal.store(true);
+#ifdef __linux__
+        // An idle loop waits without an end, and the signal interrupts that
+        // wait only on the main thread and only once it has begun.
+        const int fd = g_signalWakeDescriptor.load();
+        if (fd >= 0) {
+            const std::uint64_t one = 1;
+            [[maybe_unused]] const ssize_t written = ::write(fd, &one, sizeof(one));
+        }
+#endif
+        errno = interrupted;
+    }
+
+    bool UltraCanvasApplicationBase::IsExitSignalled() {
+        return g_exitRequestedFromSignal.load();
+    }
+
+    void UltraCanvasApplicationBase::SetSignalWakeDescriptor(int fd) {
+        g_signalWakeDescriptor.store(fd);
     }
 
     void UltraCanvasApplicationBase::RunOnce() {
@@ -1632,8 +1665,9 @@ namespace UltraCanvas {
         // loop (e.g. Ladybird's Core::EventLoop bridge) can drive one iteration.
         // A signal's exit request is honoured here, on the main thread, where
         // logging and the exit-request callback are safe.
-        if (g_exitRequestedFromSignal.exchange(false, std::memory_order_relaxed)) {
-            RequestExit();
+        if (g_exitRequestedFromSignal.exchange(false)) {
+            // Refused is answered too: the next signal asks anew.
+            if (!RequestExit()) g_exitSignalledAt.store(0);
             if (!running) return;
         }
         CollectAndProcessNativeEvents();

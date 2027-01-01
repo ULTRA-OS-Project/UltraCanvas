@@ -1,5 +1,7 @@
 // include/UltraCanvasBaseApplication.h
 // Main UltraCanvas Framework Entry Point - Unified System
+// Version: 1.27.0 - RequestExitFromSignal wakes a loop that waits, and a second signal ends a program that
+//                  no longer reacts
 // Version: 1.26.0 - WindowDecoratedBy: whose title bar a window is, so a modal window's is not blocked
 // Version: 1.25.0 - the views the pointer enters and leaves are drawn again (RedrawPointedViews); another
 //                  shape of the theme lays the windows out again
@@ -794,9 +796,19 @@ namespace UltraCanvas {
         // the exit-request callback, neither of which is async-signal-safe;
         // this only sets a lock-free flag that the next loop iteration
         // (RunOnce) turns into a RequestExit() on the main thread, so main
-        // returns and the application's own destructors run in order.
+        // returns and the application's own destructors run in order. It wakes
+        // a loop that waits (Linux), whichever thread the signal arrived on.
+        // A second signal SignalPatience or more after one that is still not
+        // answered - the main thread is stuck, or its clean-up is - ends the
+        // process at once, with EXIT_FAILURE and no clean-up. Signals closer
+        // together count as one: a shell and `timeout` send two in a row.
         // Static: a handler has no instance to reach safely.
         static void RequestExitFromSignal();
+        // That a signal asked and the main loop has not seen it yet: for a
+        // loop of someone else's that holds the main thread meanwhile, a
+        // native dialog's, which ends itself then.
+        static bool IsExitSignalled();
+        static constexpr std::chrono::milliseconds SignalPatience{3000};
 
         bool IsInitialized() const { return initialized; }
         bool IsRunning() const { return running; }
@@ -881,6 +893,10 @@ namespace UltraCanvas {
         virtual void InitializeWakeUp() = 0;
         virtual void ShutdownWakeUp() = 0;
 
+        // The eventfd WakeUpEventLoop() writes to, for RequestExitFromSignal(),
+        // which may call write() and no virtual of ours. Set once it is open,
+        // -1 before it is closed.
+        static void SetSignalWakeDescriptor(int fd);
     };
 }
 
