@@ -1907,18 +1907,18 @@ int main() {
         service.CancelContext(9102);
 
         // The first word of a German text, with the English dictionary in use.
-        class HelloBackend : public LexiconSpellBackend {
+        class DanceBackend : public LexiconSpellBackend {
         public:
             using LexiconSpellBackend::LexiconSpellBackend;
             std::vector<std::string> GetSuggestions(const std::string& word, int) override {
-                if (word == "Hallo") return { "Hello" };
+                if (word == "danke") return { "dance" };
                 if (word == "sentance") return { "sentence" };
                 return {};
             }
         };
-        service.SetBackend(std::make_unique<HelloBackend>(std::map<std::string, std::set<std::string>>{
-            { "en-US", { "hello", "a", "sentence", "we", "meet", "today", "then", "go", "home" } },
-            { "de-DE", { "hallo", "wir", "treffen", "uns" } } }));
+        service.SetBackend(std::make_unique<DanceBackend>(std::map<std::string, std::set<std::string>>{
+            { "en-US", { "dance", "a", "sentence", "we", "meet", "today", "then", "go", "home" } },
+            { "de-DE", { "danke", "wir", "treffen", "uns" } } }));
         service.SetLanguage("en-US");
         const auto correctionOf = [&service](const std::string& text) {
             std::mutex answerMutex;
@@ -1938,14 +1938,14 @@ int main() {
         SpellLanguageDetectionOptions detection;
         detection.minimumWords = 4;
         service.SetLanguageDetectionOptions(detection);
-        TEST("With one language only, a word of another is a slip", correctionOf("Hallo ") == "Hello");
+        TEST("With one language only, a word of another is a slip", correctionOf("danke ") == "dance");
         detection.enabled = true;
         service.SetLanguageDetectionOptions(detection);
-        TEST("Where languages are looked for, a word another one knows stays", correctionOf("Hallo ").empty());
+        TEST("Where languages are looked for, a word another one knows stays", correctionOf("danke ").empty());
         TEST("The dictionary in use is still the same", service.GetLanguage() == "en-US");
         TEST("A word none of them knows is corrected", correctionOf("a sentance ") == "sentence");
         TEST("So is every word once there is enough to tell the language",
-             correctionOf("we meet today then go home Hallo ") == "Hello");
+             correctionOf("we meet today then go home danke ") == "dance");
         service.SetLanguageDetectionOptions(SpellLanguageDetectionOptions());
         service.SetAutoCorrectEnabled(false);
     }

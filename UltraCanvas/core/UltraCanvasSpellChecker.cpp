@@ -1969,7 +1969,7 @@ bool UltraCanvasSpellChecker::ServeAutoCorrection() {
     if (job.correction.correction.empty()) return true;
     // A text too short to tell its language may be the start of one in another:
     // where languages are looked for, a word one of them knows is no slip -
-    // "Hallo" is not made "Hello" before the German behind it has been typed.
+    // "danke" is not made "dance" before the German behind it has been typed.
     const SpellLanguageDetectionOptions detection = GetLanguageDetectionOptions();
     if (detection.enabled &&
         static_cast<int>(SpellCheckText::TokenizeWords(job.correction.text).size()) <= detection.minimumWords) {

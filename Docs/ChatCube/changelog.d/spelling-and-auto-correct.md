@@ -4,7 +4,7 @@
   status line:
   - *Auto-correct* corrects a word as soon as it is typed. It is off until you
     tick it; Ctrl+Z takes a correction back.
-  - Beside it stands the language. *Auto: Deutsch* is the one ChatCube found you
+  - Beside it stands the language. *Auto: Deutsch (Germany)* is the one ChatCube found you
     writing in, and it changes by itself after about four words in another. A
     click opens the list to choose one that stays, or *Detect Language
     Automatically* again. *Check spelling* there switches it all off.

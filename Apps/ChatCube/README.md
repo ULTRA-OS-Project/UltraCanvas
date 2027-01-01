@@ -525,10 +525,10 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
      meant. It is off until you tick it. Ctrl+Z takes a correction back, and
      that word is then left as you write it. The last word of a message that
      you send with Enter right behind it is not corrected.
-   - **The language** beside it. *Auto: Deutsch* is the language ChatCube
+   - **The language** beside it. *Auto: Deutsch (Germany)* is the language ChatCube
      found you writing in: after about four words in another one it changes
      by itself. A click on it opens the list; choose a language there and it
-     stays, shown as *Deutsch* alone, until you choose *Detect Language
+     stays, shown without the *Auto*, until you choose *Detect Language
      Automatically* again. The list also has *Check spelling*, to switch all
      of it off, and the *Replacement List* of your own abbreviations, which
      Auto-correct applies.
