@@ -2642,7 +2642,12 @@ the price; `Docs/Modules/UltraAI/Batches.md`. Speech on this computer
 `InstallMoonshineVoice`, `ReviewedMoonshineVoices` /
 `IsReviewedMoonshineVoice`, `DefaultMoonshineVoice`) serves
 `ITextToSpeech` through Moonshine Voice in-process, with Kokoro voices and
-the licence-reviewed Piper ones; `Docs/Modules/UltraAI/Adapters.md`. Offline
+the licence-reviewed Piper ones; `Docs/Modules/UltraAI/Adapters.md`. Hosted
+Qwen (`UltraAIQwenCloud.h`, provider `qwen-cloud`, Alibaba Cloud's DashScope
+API: `CreateQwenCloudTextLLM`, `CreateQwenCloudEmbeddings`,
+`CreateQwenCloudImageGen`, `CreateQwenCloudTextToSpeech`,
+`CreateQwenCloudSpeechToText`) serves chat, embeddings, images and speech;
+`Docs/Modules/UltraAI/Adapters.md`. Offline
 translation with small models (`UltraAIMarianTranslator.h`, opt-in
 `ULTRAAI_ADAPTER_MARIAN`, provider `marian`: `CreateMarianTranslator`,
 `ListMarianModels`, `GuessMarianLanguage`, `HasWordsToTranslate`) between
@@ -7111,7 +7116,7 @@ and wraps its open-source engine so that the engine can be replaced.
 | **UltraDatabase** | Named connections, parameter binding only (no string-built SQL), transactions, cursors, async queries, migrations. SQLite is bundled; PostgreSQL, MySQL / MariaDB, Microsoft SQL Server and MongoDB are implemented, each built in where its client library is found, and DuckDB for analytics, its library loaded at run time; Redis / Valkey is planned |
 | **UltraCrypt / UltraVault** | AEAD-only cryptography (XChaCha20-Poly1305 + Argon2id on libsodium) and a credential vault |
 | **VirtualFS** | Virtual filesystem, archives, compression, RAM discs |
-| **UltraAI** | Provider-agnostic AI: text LLMs, embeddings, speech-to-text, text-to-speech, vision, image / video / music generation, translation, code assist. Adapters for Anthropic, OpenAI (and OpenAI-compatible servers), local Qwen / llama.cpp / Ollama / vLLM, and mocks for tests |
+| **UltraAI** | Provider-agnostic AI: text LLMs, embeddings, speech-to-text, text-to-speech, vision, image / video / music generation, translation, code assist. Adapters for Anthropic, OpenAI (and OpenAI-compatible servers), local Qwen / llama.cpp / Ollama / vLLM, hosted Qwen, and mocks for tests |
 | **UltraMessage** | Desktop notification / message feed and its journal |
 | **NetworkMonitor** | System-wide socket table with the process that owns each socket |
 | **WasmHost** | Runs sandboxed WebAssembly modules (wasmtime, WASI preview 1, a memory cap per instance, a time limit per call) |
@@ -8460,7 +8465,7 @@ each opening a dialog that tries out one AI capability.
 - A settings window to choose providers, allow a cloud fallback and edit
   endpoints.
 - Uses the module's providers: Anthropic, OpenAI-compatible servers, local
-  Qwen / Ollama / llama.cpp, ComfyUI, MiniMax, and mocks.
+  Qwen / Ollama / llama.cpp, hosted Qwen, ComfyUI, MiniMax, and mocks.
 - Ultra AI Pool: shares this computer's models, or an AI service, with
   universities and schools that cannot pay for AI, while nobody uses it; shows
   the pool's capacity and a map of offers and users
@@ -9482,8 +9487,8 @@ user chooses a cloud service or a local model.
 **Capabilities:**
 - Text LLMs, embeddings, speech-to-text, text-to-speech and vision.
 - Image, video and music generation, translation and code assist.
-- Adapters: Anthropic, OpenAI and OpenAI-compatible servers, Qwen,
-  llama.cpp, Ollama, vLLM, ComfyUI, ElevenLabs, MiniMax, and a mock for
+- Adapters: Anthropic, OpenAI and OpenAI-compatible servers, Qwen (local
+  and hosted), llama.cpp, Ollama, vLLM, ComfyUI, ElevenLabs, MiniMax, and a mock for
   tests.
 - API keys are resolved through UltraVault.
 
@@ -116973,6 +116978,7 @@ and friends report what this build actually has.
 | `elevenlabs` | `ITextToSpeech` | cloud, direct or through a hosted relay |
 | `local` | `ITextLLM`, `IEmbeddings` | local — an engine the runtime downloads and supervises |
 | `qwen` | `ITextLLM`, `IEmbeddings` | local server |
+| `qwen-cloud` | `ITextLLM`, `IEmbeddings`, `IImageGen`, `ITextToSpeech`, `ISpeechToText` | cloud |
 | `colibri` | `ITextLLM` | local — a colibri server, installed by the user or by UltraAI on request |
 | `comfyui` | `IImageGen`, `IVideoGen` | local server |
 | `llama-cpp` | `ITextLLM`, `IEmbeddings` | local, in-process |
@@ -117379,6 +117385,140 @@ and a set-up colibri, then a local Qwen server, then cloud providers.
 
 An explicitly configured `baseUrl` that refuses `/v1/models` is still used:
 requests that name a model work, and the model list is simply empty.
+
+**Drafting (`draft_num_predict`) on Ollama.** Some models, Qwen4 among them,
+have extra layers that guess the next few tokens ahead. They take memory of
+their own, and a model that only just fits the graphics card can lose layers to
+the processor with them and answer far more slowly. Every request for a Qwen4
+model on an Ollama server therefore goes out with `draft_num_predict` 0, which
+is `/set parameter draft_num_predict 0` in `ollama run`. Where the card has room
+to spare, drafting can be faster; set the number yourself, for any model:
+
+```cpp
+cfg.providerOptions["draft_num_predict"] = int64_t{4};   // 0 turns it off
+```
+
+In UltraAI it is a field of the endpoint (*Accounts > New endpoint*, *Tokens
+drafted ahead*, 0 to 64): left empty, the rule above holds.
+
+`ChatRequest::options` takes it for one request. Ollama drops the parameter
+without a word on `/v1/chat/completions`, so these requests go to its own
+`/api/chat`, with everything else in `options` passed on as a model parameter
+(`num_ctx`, `top_k`, ...); all others keep the `/v1` way. A model is known as
+Qwen4 by its name. The `openai` provider with an Ollama `baseUrl` does the same.
+Pictures go to `/api/chat` as bytes, not as an address. vLLM and llama.cpp's
+server decide about drafting when they start, and the `local` runtime's engine
+does not draft unless a catalogue entry's `engineArgs` ask for it.
+
+For the Qwen models Alibaba Cloud hosts, use `qwen-cloud`, below. For Qwen
+models UltraAI downloads and runs itself, use `local`: its catalogue has them
+from 1.7B to 35B, Qwen4 among them, with Qwen3-VL for pictures.
+
+---
+
+## `qwen-cloud` — hosted Qwen (Alibaba Cloud Model Studio)
+
+Header: `UltraAIQwenCloud.h`. The Qwen models Alibaba Cloud serves through
+its DashScope API: chat, embeddings, images and speech. Cloud provider; a key
+is required, and the canonical vault reference `ai.qwen-cloud.api_key` is used
+when the config names neither a key nor a reference. The text-LLM translator
+is available under the same id.
+
+```cpp
+TextLLMConfig cfg;
+cfg.providerId = "qwen-cloud";   // key: ai.qwen-cloud.api_key
+auto llm = CreateTextLLM(cfg);
+
+ChatRequest req;
+Message m; m.role = Role::User; m.text = "summarise this changelog";
+req.messages.push_back(std::move(m));
+ChatResponse resp = llm->Chat(req);
+```
+
+**Region.** A key belongs to the region it was made in and is refused in
+another. `baseUrl` chooses the region:
+
+| `baseUrl` | Region |
+|---|---|
+| empty, or `https://dashscope-intl.aliyuncs.com` | Singapore (international) |
+| `https://dashscope-us.aliyuncs.com` | United States |
+| `https://dashscope.aliyuncs.com` | mainland China |
+| `https://cn-hongkong.dashscope.aliyuncs.com` | Hong Kong |
+| `https://<workspace>.<region>.maas.aliyuncs.com` | a workspace's own address |
+
+An address copied from the service's documentation works as it stands: a
+trailing `/compatible-mode/v1` or `/api/v1` is taken off.
+
+**Models.** Any model id of the service can be named; these are the defaults:
+
+| Capability | Default model | Others `GetCapabilities()` lists |
+|---|---|---|
+| `ITextLLM` | `qwen3.8-flash` | `qwen3.8-max`, `qwen4-max`, `qwen3.7-plus`, `qwen3.7-flash` |
+| `IEmbeddings` | `text-embedding-v4` | |
+| `IImageGen` | `qwen-image-3.0` | `qwen-image-3.0-pro`, `qwen-image-2.0`, `qwen-image-2.0-pro` |
+| `ITextToSpeech` | `qwen-audio-3.1-tts-flash` | `qwen-audio-3.1-tts-plus`, `qwen-audio-3.0-tts-flash`, `qwen-audio-3.0-tts-plus`, `qwen3-tts-flash` |
+| `ISpeechToText` | `qwen-audio-3.1-asr-flash` | `qwen-audio-3.0-asr-flash` |
+
+**Option keys** (provider options or per request) go into the request as they
+are, so whatever the service adds later is reachable too:
+
+| Capability | Keys |
+|---|---|
+| `ITextLLM` | `enable_thinking` (bool), `thinking_budget` (int), `enable_search` (bool) |
+| `IImageGen` | `prompt_extend` (bool: the service rewrites a short prompt), `watermark` (bool) |
+| `ITextToSpeech` | any field of the request's `input` object |
+| `ISpeechToText` | `speaker_diarization_enabled` (bool), `keep_dialect` (bool), `vocabulary` (a JSON object of words and weights) |
+
+**Chat and embeddings** go over the service's OpenAI-compatible surface, so
+streaming, tools, structured output and pictures in a message work as with
+`openai`. The service takes ten texts per embedding request; `Embed()` splits
+a longer batch.
+
+**Images** (`TextToImage`, `ImageToImage`, `Variation`). The last two edit
+`sourceImage` as the prompt says; `ControlImage` entries of type `Reference`
+go along as further pictures. A mask, the other modes and the other control
+types return `ErrorCode::UnsupportedFormat`. `steps`, `guidanceScale`,
+`strength` and `outputFormat` have no equivalent and are ignored. The service
+answers with addresses that expire after a day, so the adapter downloads the
+pictures unless `returnAsUrl` is set. The request is answered when the
+pictures are finished: an untouched `timeoutMs` counts as five minutes here.
+
+```cpp
+ImageGenConfig cfg;
+cfg.providerId = "qwen-cloud";
+auto gen = CreateImageGen(cfg);
+
+ImageGenRequest req;
+req.prompt = "a lighthouse at dusk, watercolour";
+req.width  = 1792;
+req.height = 1024;
+ImageGenResponse resp = gen->Generate(req);   // resp.images[0].image.bytes
+```
+
+**Speech synthesis.** The `qwen-audio` (and `cosyvoice`) models answer in MP3,
+WAV, Opus and 16-bit PCM, one-shot or streamed. `speed` and `pitch` are held
+within the service's half to double, `style` is an instruction such as "speak
+calmly" and `language` is a hint. `qwen3-tts` models answer in WAV and stream
+24 kHz PCM; `speed`, `pitch`, `volume` and `style` do not reach them. A format
+the model cannot answer in, and SSML, return `ErrorCode::UnsupportedFormat`.
+The service has no call that lists its voices: `ListVoices()` returns the
+known ones of the configured model, its default first, and any other voice id
+can be passed as `voiceId`. `CloneVoice()` is not supported.
+
+**Speech recognition** takes a recording: MP3, WAV, FLAC, Opus, Ogg, M4A, WebM,
+AAC or AMR, as bytes or by address. The answer is the text alone, without
+segments or word timings. Raw PCM and `translateToEnglish` return
+`ErrorCode::UnsupportedFormat`; `StartLiveTranscribe()` reports an error, as
+live recognition is a separate WebSocket API.
+
+**Errors.** The service's own code is in `Error::providerCode`
+(`DataInspectionFailed`, `Arrearage`, `Throttling.RateQuota`), and
+`Error::code` is chosen by it: a refused text or picture is `ContentFiltered`,
+an unpaid account `QuotaExceeded`. That holds for errors the service sends
+inside an HTTP 200 as well.
+
+**Routing.** The provider is a cloud one: an empty `providerId` reaches it
+only where cloud fallback is allowed.
 
 ---
 
@@ -118372,7 +118512,7 @@ recommends and ask.
 
 | Part | What it is | Where |
 |---|---|---|
-| **Engine gallery** | An index of prebuilt engine bundles: one per (engine, platform, accelerator), with URL, SHA-256 and size. The copy shipped with the framework is llama.cpp's release b11669 for Linux, macOS and Windows on x64 and arm64, CPU and Vulkan (Metal on macOS), hashed on 2026-10-20, and whisper.cpp's server v1.9.0 for Linux, macOS and Windows on x64 and arm64 - upstream's CPU builds for Linux and Windows x64, and the rest (Metal on Apple silicon, CPU on Intel Macs, Windows on ARM, Vulkan) built here (*Engines built here*), hashed on 2026-11-13. There is no default gallery address: `RefreshGallery()` fetches a model server's when the settings name one (`galleryUrl`), and does nothing otherwise. | `LocalRuntimeBuiltinData.cpp`, `<root>/gallery/index.json` |
+| **Engine gallery** | An index of prebuilt engine bundles: one per (engine, platform, accelerator), with URL, SHA-256 and size. The copy shipped with the framework is llama.cpp's release b13171 for Linux, macOS and Windows on x64 and arm64, CPU and Vulkan (Metal on macOS), hashed on 2026-12-31, and whisper.cpp's server v1.9.0 for Linux, macOS and Windows on x64 and arm64 - upstream's CPU builds for Linux and Windows x64, and the rest (Metal on Apple silicon, CPU on Intel Macs, Windows on ARM, Vulkan) built here (*Engines built here*), hashed on 2026-11-13. There is no default gallery address: `RefreshGallery()` fetches a model server's when the settings name one (`galleryUrl`), and does nothing otherwise. | `LocalRuntimeBuiltinData.cpp`, `<root>/gallery/index.json` |
 | **Model catalogue** | The short curated list: models with capability, engine, licence, files, memory needs and features. Shipped with the framework; a model server's replaces it. It is what `Recommend()` and the topics choose from. A model whose engine has no build for this platform (and is not installed or overridden) is left out of `ListModels`. | `LocalRuntimeBuiltinData.cpp`, `<root>/gallery/catalogue.json` |
 | **Catalogue sources** | The wider list, downloaded as LocalAI downloads its galleries: each source is an index at an address - a LocalAI model gallery, or a `catalogue.json` of ours - whose models the two engines can run are offered beside the curated ones. LocalAI's own gallery is the source a new installation starts with. See *Catalogue sources*. | `RefreshCatalogueSources`, `ListCatalogueSources`, `<root>/catalogues/<source id>.json` |
 | **Hugging Face** | A live search of huggingface.co's repositories and the list of one repository's runnable files (GGUFs, whisper.cpp models) with size, hash, quantisation and fit. See *Hugging Face*. | `SearchHuggingFace`, `ListHuggingFaceFiles` |
@@ -118420,7 +118560,7 @@ on Windows, `~/Library/Application Support` on macOS, `$XDG_DATA_HOME` or
 | `catalogueSources` | LocalAI's model gallery | where the wider list of models is downloaded from: `{id, name, url, enabled}` each (see *Catalogue sources*). A settings file written before the sources existed keeps the default; one that lists them, even none, is taken at its word |
 | `trustedKeys` | `[]` | Ed25519 public keys (hex) the gallery's documents must be signed with; pinned from `keys.json` on the first refresh (see *Signed galleries*) |
 | `idleMinutes` | 15 | stop an engine nobody used for this long (0 stops at the next sweep) |
-| `diskCapBytes` | 20 GB | an install that would exceed it fails with `QuotaExceeded` |
+| `diskCapBytes` | 20 GB | an install that would exceed it fails with `QuotaExceeded`; 0 is no limit. *Disk limit* on UltraAI's Local models page sets it |
 | `startTimeoutSeconds` | 0 | how long a start may take; 0 scales it with the model's size (about 100 MB/s plus 20 s, at least 30 s) |
 
 ### The engine's command line
@@ -118501,15 +118641,15 @@ The engine's `version` stays the whisper.cpp tag.
   "published": "2026-10-20",
   "engines": [{
     "id": "llama-server",
-    "version": "b11669",
+    "version": "b13171",
     "license": "MIT",
     "executable": "llama-server",
     "serves": ["textllm", "embeddings"],
     "defaultArgs": ["--jinja"],
     "bundles": [
-      {"platform": "linux-x64",   "accel": "cpu",    "url": "https://...", "sha256": "...", "size": 17851611},
-      {"platform": "linux-x64",   "accel": "vulkan", "url": "https://...", "sha256": "...", "size": 30497889},
-      {"platform": "macos-arm64", "accel": "metal",  "url": "https://...", "sha256": "...", "size": 12191582, "minOs": "13.3"},
+      {"platform": "linux-x64",   "accel": "cpu",    "url": "https://...", "sha256": "...", "size": 23947989},
+      {"platform": "linux-x64",   "accel": "vulkan", "url": "https://...", "sha256": "...", "size": 36947787},
+      {"platform": "macos-arm64", "accel": "metal",  "url": "https://...", "sha256": "...", "size": 17281988, "minOs": "13.3"},
       {"platform": "win-x64",     "accel": "cuda12", "url": "https://...", "sha256": "...", "size": 254000000, "optional": true}
     ]
   }]
@@ -118560,12 +118700,14 @@ model's vision projector (`--mmproj`); one named `mmproj*.gguf` is that
 without saying so. A file's `name` is a plain file name: an install refuses
 one with a separator in it, whatever catalogue it came from.
 
-The built-in catalogue (2026-12-02): Qwen3 4B, 1.7B and 8B for chat,
-Gemma 3 4B with vision, Gemma 4 E2B, E4B and 12B for translation, Qwen3
-Embedding 0.6B and Nomic Embed Text v1.5 for embeddings. The file names and
-sizes of the 2026-10-21 entries were checked against the Hugging Face
-repositories on that date; their hashes are still read from the tree API at
-install time.
+The built-in catalogue (2027-01-01): Qwen3 4B, 1.7B, 8B and 14B, Qwen3.6 35B
+A3B, Qwen4 35B A3B and Qwen3.8 27B for chat, Qwen3 Coder 30B A3B and Muse
+Glimmer 1.5 30B for source code, Qwen3-VL 2B, 4B and 8B and Gemma 3 4B for
+pictures, Gemma 4 E2B, E4B and 12B for translation, Qwen3 Embedding 0.6B and
+Nomic Embed Text v1.5 for embeddings, Whisper Base, Small and Large v3 Turbo
+for speech to text. The file names and sizes of the 2026-10-21 entries were
+checked against the Hugging Face repositories on that date; their hashes are
+still read from the tree API at install time.
 
 The Gemma 4 entries (Apache-2.0, `ggml-org/gemma-4-*-it-GGUF`, Q4_0) carry
 their SHA-256, taken from the downloaded files on 2026-12-02. They start
@@ -118583,11 +118725,63 @@ length. Measured with llama.cpp b11669 on 4 CPU threads (no GPU), context
 They are offered in the `translation` topic after its default; the default
 has not changed.
 
+The Qwen3-VL and larger Qwen entries (Apache-2.0) carry their SHA-256 too.
+On 2026-12-31 each was loaded with llama.cpp b13171 without a GPU, context
+8192, and asked for a translation, a tool call and, where it looks at
+pictures, the text in one. "Holds" is the memory the engine keeps for itself:
+
+| Model | Files | Holds | Looks at pictures |
+|---|---|---|---|
+| Qwen3-VL 2B | 1.6 GB | 2.8 GB | yes |
+| Qwen3-VL 4B | 3.0 GB | 4.6 GB | yes |
+| Qwen3-VL 8B | 5.8 GB | 7.1 GB | yes |
+| Qwen3 14B | 9.0 GB | 10.2 GB | no |
+| Qwen3.8 27B | 17.7 GB | about 20 GB | yes |
+| Qwen3 Coder 30B A3B | 18.0 GB | about 19 GB | no |
+| Qwen3.6 35B A3B | 21.2 GB | about 22 GB | yes |
+| Qwen4 35B A3B | 33.5 GB | about 35 GB | yes |
+
+The last four are larger than the memory of the computer they were tried on
+(15 GB), which read them from the disk; their figure is the files plus what
+the engine held beside them.
+
+Qwen3, Qwen3.6, Qwen3.8 and Qwen4 think before they answer, which takes time
+without a GPU; Qwen3-VL Instruct and Qwen3 Coder answer at once. The entries
+are offered in the `chat`, `code` and `vision` topics after each topic's
+default, and no default has changed.
+
+Qwen4 35B A3B is `ggml-org`'s conversion, in three parts: the engine is
+started on the first and finds the others beside it. It is for a computer with
+64 GB of memory, and it is larger than the default disk limit of 20 GB, so
+raise that first (*Disk limit* on the Local models page, or `diskCapBytes`).
+
+A GGUF newer than the engine may not load on it: llama.cpp b11669, which the
+gallery had until 2026-12-31, does not know Qwen4's vocabulary, so the gallery
+moved to b13171. A computer that has the older engine downloads the new one
+with the next model it starts. b13171 is also the last build upstream made for
+Intel Macs.
+
+Muse Glimmer 1.5 30B (Meta, Apache-2.0) is Meta's own 4-bit file, 15.7 GB,
+with a pinned hash; it is offered in the `chat` and `code` topics. Loaded with
+b13171 on 2027-01-01 without a GPU, context 8192, it translated a sentence and
+called a tool, and held about 16.3 GB in all. Three things to know about it:
+
+- **Text only.** Meta's file for pictures needs llama.cpp b13489 or later,
+  which has no build for Intel Macs; b13171 refuses to start with it. The
+  entry therefore leaves it out and has no `vision`.
+- **It always thinks first**, and there is no "off". The entry starts it with
+  `--reasoning-effort low`; left alone it uses the longest setting, `xhigh`.
+  The levels are `low`, `medium`, `high` and `xhigh`. Even on `low` a
+  one-sentence translation took about 110 tokens of thinking, so it is a
+  model for a GPU with 24 GB; without one, a smaller model answers sooner.
+- **Meta's usage policy** (`USAGE_POLICY.md` beside the model) comes on top of
+  the licence, and says that the model is not meant for people under 18.
+
 ---
 
 ## Catalogue sources
 
-The curated catalogue is twelve models. Everything else comes from where
+The curated catalogue is twenty-one models. Everything else comes from where
 LocalAI gets it: a **gallery index** downloaded from an address, and the
 files themselves from Hugging Face. `LocalRuntimeSettings::catalogueSources`
 lists the indexes; a new installation has one, LocalAI's own
@@ -118637,8 +118831,9 @@ rt.SetSettings(settings);                      // persisted; Refresh downloads i
   the model's own folder; the SHA-256 it gives is verified as any other;
   and the engine arguments of a third party's `catalogue.json` are cut down
   to `--ctx-size`, `--pooling`, `--embeddings`, `--jinja`, `--parallel`,
-  `--batch-size`, `--ubatch-size`, `--reasoning-format` and `--reasoning` - an engine also
-  takes arguments that name files to read and write.
+  `--batch-size`, `--ubatch-size`, `--reasoning-format`, `--reasoning` and
+  `--reasoning-effort` - an engine also takes arguments that name files to read
+  and write.
 - **Its models are never picked on their own.** `Recommend()`, the topics
   and `NewModels()` look at the curated catalogue; a source's model is
   used once the user has installed it. An installed one is `Remove`d like a
@@ -119820,6 +120015,7 @@ default, nothing leaves the network.
 | `openai` | `ITextLLM`, `IEmbeddings`, `ITextBatch` (hosted API), `ISpeechToText` (audio API) | cloud, or any OpenAI-compatible server via `baseUrl` | `ULTRAAI_ADAPTER_OPENAI` (ON) |
 | `minimax` | `IVideoGen`, `IImageGen`, `ITextToSpeech` | cloud (MiniMax / Hailuo) | `ULTRAAI_ADAPTER_MINIMAX` (ON) |
 | `qwen` | `ITextLLM`, `IEmbeddings` | local — Ollama, vLLM, llama.cpp server, LM Studio | `ULTRAAI_ADAPTER_QWEN` (ON) |
+| `qwen-cloud` | `ITextLLM`, `IEmbeddings`, `IImageGen`, `ITextToSpeech`, `ISpeechToText` | cloud (hosted Qwen: Alibaba Cloud Model Studio, DashScope) | `ULTRAAI_ADAPTER_QWENCLOUD` (ON) |
 | `colibri` | `ITextLLM` | local — a [colibri](https://github.com/JustVugg/colibri) server: very large MoE models (GLM, Kimi, DeepSeek, Qwen 3.6, …) streamed from the disk | `ULTRAAI_ADAPTER_COLIBRI` (ON) |
 | `comfyui` | `IImageGen`, `IVideoGen` | local — a ComfyUI server the user runs | `ULTRAAI_ADAPTER_COMFYUI` (ON) |
 | `local` | `ITextLLM`, `IEmbeddings` | local — an engine the runtime downloads, starts and supervises; nothing to install | `ULTRAAI_LOCAL_RUNTIME` (ON; in-tree only) |
@@ -119899,6 +120095,7 @@ UltraAI/
 │   ├── elevenlabs/                # ElevenLabs speech (direct or via a hosted relay)
 │   ├── local/                     # The `local` provider on the runtime (ITextLLM + IEmbeddings)
 │   ├── qwen/                      # Qwen on a local OpenAI-compatible server
+│   ├── qwencloud/                 # Hosted Qwen (Alibaba Cloud): chat, embeddings, images, speech
 │   ├── colibri/                   # A local colibri server: its setup, its state, start / stop, install (ITextLLM)
 │   ├── comfyui/                   # Local ComfyUI image + video generation
 │   ├── marian/                    # Offline translation with small models (ITranslator; prototype, opt-in)
@@ -119978,6 +120175,7 @@ cmake -S UltraAI -B build \
 | MiniMax adapter (`IVideoGen`: submit / poll / retrieve with job events; `IImageGen`: image-01 in base64 or url form; `ITextToSpeech`: one-shot and SSE-streamed synthesis, voice listing) | Complete (v0.1 — no text or music capabilities; no voice cloning) |
 | ElevenLabs adapter (`ITextToSpeech`: one-shot and streamed synthesis over newline-delimited JSON, voice listing with language filter, instant voice cloning; `xi-api-key` or bearer auth so a hosted relay can front it) | Complete (v0.1 — no speech-to-text, no WebSocket input streaming) |
 | Qwen local adapter (`ITextLLM` + `IEmbeddings`: endpoint discovery across Ollama / vLLM / llama.cpp server / LM Studio, model selection, keyless) | Complete |
+| Hosted Qwen adapter (`ITextLLM` + `IEmbeddings` over the OpenAI-compatible surface; `IImageGen`: qwen-image generation and editing; `ITextToSpeech`: one-shot and SSE-streamed; `ISpeechToText`: recordings) | Complete (v0.1 — tested against scripted answers, not yet against the live service; no live transcription, no voice cloning) |
 | colibri adapter (`ITextLLM` on a local colibri server: its address from colibri's setup, the served model, loading / restarting / not colibri, start and stop through colibri's launcher, autostart; keyless; installing colibri — a portable Python where none is found, colibri's release, its setup for a picked model) | Complete (v0.2 — chat only; colibri serves one model at a time) |
 | Local runtime and `local` provider (`ITextLLM` + `IEmbeddings` on a `llama-server`, `ISpeechToText` on a `whisper-server`, which the runtime downloads from a hash-verified gallery, starts on loopback, shares across applications and stops when idle; curated model catalogue, user GGUFs and whisper models, Hugging Face files; hardware fit) | Complete (v0.1 — chat, embeddings and speech to text) |
 | ComfyUI adapter (`IImageGen`: txt2img / img2img / inpaint / upscale templates, uploads, WebSocket progress and previews, `/history` fallback, `/object_info` capabilities; `IVideoGen`: Stable Video Diffusion image-to-video) | Complete (v0.2 — text-to-video needs a caller-supplied workflow) |
@@ -139243,29 +139441,6 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
-
-==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/radio-station-names.md
-==============================================================================
-
-- **Radio stations' names have their umlauts again.** A few stood in the list as
-  "WDR 4 S�dwestfalen": the directory the stations come from had lost the letter
-  itself. The desktop now puts it back where another station's name or the
-  station's own address tells which it was ("Südwestfalen", "Münsterland", "Köln").
-
-==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/widget-room-and-radio-languages.md
-==============================================================================
-
-- **A new widget goes where there is room for it on the screen**, before it goes
-  under the others. On a board in rows - after *Arrange*, or from an earlier
-  version - it always went to the end, below the edge, whatever room was in sight;
-  it now takes the first gap it fits in, and the other cards stay where they are.
-  A card with a list (news, radio, prices) is made a little lower when the gap is
-  not as tall as it usually is.
-- **The radio's stations of a country can be filtered by language.** With a country
-  chosen, the globe's menu lists the languages its stations use: *Switzerland*,
-  then *Deutsch*.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
