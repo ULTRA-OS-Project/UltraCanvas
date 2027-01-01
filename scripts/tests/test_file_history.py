@@ -49,8 +49,8 @@ class Heads(unittest.TestCase):
                 ("a.rs", f"// a.rs\n// {V}: 0.1.0\nuse std;\n", "// a.rs\nuse std;\n"),
                 ("a.nsi", f"; a.nsi\n;\n; {V}: 0.2 - x\n;   more\nUnicode true\n", "; a.nsi\n;\nUnicode true\n"),
                 ("a.mjs", f"#!/usr/bin/env node\n// {V}: 1.0.1 - x\nrun();\n", "#!/usr/bin/env node\nrun();\n"),
-                ("a.py", f'#!/usr/bin/env python3\n"""a\n{V}: 9\n"""\n# {V}: 1.0.1 - x\nrun()\n',
-                 f'#!/usr/bin/env python3\n"""a\n{V}: 9\n"""\nrun()\n'),
+                ("a.py", f'#!/usr/bin/env python3\n"""a\nb\n"""\n# {V}: 1.0.1 - x\nrun()\n',
+                 '#!/usr/bin/env python3\n"""a\nb\n"""\nrun()\n'),
                 ("b.py", f'"""b"""\n\n# {V}: 1.0.1 - x\n#    more\nrun()\n', '"""b"""\n\nrun()\n'),
                 ("a.h", f"#pragma once\n// {V}: 1.0.1 - x\nint a;\n", "#pragma once\nint a;\n"),
                 ("a.c", f"/* a.c\n * {V}: 0.1.0\n * Author: U\n */\nint a;\n", "/* a.c\n * Author: U\n */\nint a;\n"),
@@ -59,10 +59,25 @@ class Heads(unittest.TestCase):
             self.assertEqual(rest, want, path)
             self.assertEqual(len(entries), 1, path)
 
+    def test_in_a_text_without_marks(self):
+        for path, text, want in (
+                ("a.py", f'"""What\n\n{V}: 0.2.0 - one\n                 two\n{V}: 0.1.0\n"""\n\nrun()\n',
+                 '"""What\n"""\n\nrun()\n'),
+                ("b.py", f'"""What\n\n{V}: 0.2.0 - one two\n{V}: 0.1.0\n\nMore"""\n', '"""What\n\nMore"""\n'),
+                ("c.py", f'"""What\n\n{V}: 0.2.0 - one two\n{V}: 0.1.0"""\nrun()\n', '"""What"""\nrun()\n'),
+                ("a.css", f"/* What\n   it is\n\n   {V}: 0.2.0 - one\n         two\n   {V}: 0.1.0 */\na {{}}\n",
+                 "/* What\n   it is */\na {}\n"),
+                ("a.js", f"/* What\n\n   {V}: 0.2.0 - one two\n   {V}: 0.1.0\n*/\nrun();\n", "/* What\n*/\nrun();\n")):
+            rest, entries, _date = fh.split_head(path, text)
+            self.assertEqual(rest, want, path)
+            self.assertEqual(entries, [("0.2.0", "one two"), ("0.1.0", "")], path)
+            self.assertEqual(fh.split_head(path, rest), (rest, [], None), path)
+
     def test_what_is_no_head_is_left_alone(self):
         for path, text in (("a.md", f"# {V}: 1.0\n"), ("notes.txt", f"# {V}: 1.0\n"),
                            ("a.cpp", f"int a;\n// {V}: 1.0.0 - x\n"),
-                           ("a.py", f'"""a\n{V}: 1.0.0\n"""\n'),
+                           ("a.py", f'"""a\nLook for `{V}: 1.0.0`\n"""\n'),
+                           ("d.py", f'run("""\n{V}: 1.0.0\n""")\n'),
                            ("b.py", f'"""a\n# {V}: 1.0.0\n'),
                            ("c.py", f'run()\n"""a"""\n# {V}: 1.0.0\n')):
             self.assertEqual(fh.split_head(path, text), (text, [], None), path)
@@ -183,6 +198,22 @@ class Repository(unittest.TestCase):
                          "## core/Thing.cpp\nthe old way\n\n## core/New.cpp\nmore\n")
         self.assertEqual(self.git("status", "--porcelain"), "")
         self.assertEqual(self.run_script("check", "--base", "main").returncode, 0)
+
+    def test_such_a_branch_and_the_string_of_a_python_file(self):
+        text = f'"""What\n\n{V}: 0.2.0 - a plan\n{V}: 0.1.0\n"""\nplan = 1\n'
+        self.put("core/plan.py", text)
+        self.commit("a plan")
+        self.git("checkout", "-q", "-b", "claude/old-way-8")
+        self.put("core/plan.py", text.replace(f"{V}: 0.2.0", f"{V}: 0.3.0 - asked\n{V}: 0.2.0").replace("= 1", "= 2"))
+        self.commit("asked")
+        self.git("checkout", "-q", "main")
+        self.move()
+        self.git("checkout", "-q", "claude/old-way-8")
+        r = self.run_script("--no-fetch", "--base", "main", "-m", "Merge main", script="merge_main.py")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(fh.read("core/plan.py"), '"""What\n"""\nplan = 2\n')
+        self.assertEqual(fh.read("FileHistory/pending/old-way-8.md"), "## core/plan.py\nasked\n")
+        self.assertIn("**0.2.0** a plan", fh.read("FileHistory/core/plan.py.md"))
 
     def test_two_such_branches_do_not_conflict(self):
         self.branch_from_before()

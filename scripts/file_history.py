@@ -50,7 +50,7 @@ FOLDER = "FileHistory"
 PENDING = f"{FOLDER}/pending"
 README = f"{FOLDER}/README.md"
 
-SLASHES = (".cpp", ".h", ".hpp", ".c", ".cc", ".mm", ".m", ".mjs", ".js", ".java", ".kt", ".swift", ".rs")
+SLASHES = (".cpp", ".h", ".hpp", ".c", ".cc", ".mm", ".m", ".mjs", ".js", ".java", ".kt", ".swift", ".rs", ".css")
 HASHES = (".cmake", ".sh", ".py", ".txt")
 SEMICOLONS = (".nsi", ".nsh")       # the Windows installer
 
@@ -72,10 +72,51 @@ def prefix_of(path):
     return None
 
 
+def split_prose(lines, start, close, skip):
+    """The history out of a text with no mark before each line - the string a
+    Python file starts with, or a /* ... */ - that opens in lines[start], where
+    `skip` characters are its opening. Returns (the text's lines without it,
+    entries newest first, date, the line after the text)."""
+    end = start
+    while close not in lines[end][skip if end == start else 0:] and end + 1 < len(lines):
+        end += 1
+    kept, entries, date, tail, i = [lines[start]], [], None, None, start + 1
+    while i <= end:
+        m = re.match(r"^(\s*)(?:Version:\s*v?(\d+(?:\.\d+)*)\s*(.*)|Last Modified:\s*(\d{4}-\d{2}-\d{2}).*)$",
+                     lines[i].rstrip("\r\n"))
+        if not m:
+            kept.append(lines[i])
+            i += 1
+            continue
+        words = [m.group(3) or ""]
+        while i < end and re.match(rf"^{m.group(1)}\s{{2,}}\S", lines[i + 1]):
+            i += 1
+            words.append(lines[i].strip())
+        if i == end:                            # the text closes behind its history
+            words[-1], tail = words[-1].split(close)[0], close + lines[i].split(close, 1)[1]
+        if m.group(2):
+            words[0] = re.sub(r"^[-\u2013\u2014:]+\s*", "", words[0])
+            entries.append((m.group(2), " ".join(w.strip() for w in words if w.strip())))
+        else:
+            date = date or m.group(4)
+        i += 1
+        if i <= end and not kept[-1].strip() and not lines[i].strip():
+            kept.pop()                          # the blank lines before and after it are one now
+    if entries or date:
+        last = [] if tail is not None or len(kept) < 2 or kept[-1].strip()[:len(close)] != close else [kept.pop()]
+        while len(kept) > 1 and not kept[-1].strip():
+            kept.pop()
+        if tail is not None:
+            kept[-1] = kept[-1].rstrip() + (" " if close == "*/" else "") + tail
+        kept += last
+    return kept, entries, date, end + 1
+
+
 def split_head(path, text):
     """(text without its history, entries newest first, date) of a source file.
-    An entry is (number, note). Only the comment the file starts with counts:
-    a `Version:` further down is something else."""
+    An entry is (number, note). Only the comment the file starts with counts,
+    and the string a Python file starts with: a `Version:` further down is
+    something else."""
     prefix = prefix_of(path)
     if prefix is None or "Version:" not in text and "Last Modified:" not in text:
         return text, [], None
@@ -87,19 +128,21 @@ def split_head(path, text):
     more = re.compile(rf"^{mark}(?:\s{{2,}}|\t)(\S.*)$")
     field = re.compile(rf"^{mark}\s*(?:Version|Last Modified|Author|Copyright|License)\s*:")
     lines = text.splitlines(keepends=True)
+    plain = block and "*/" not in lines[0] and len(lines) > 1 and not re.match(r"\s*\*", lines[1])
     kept, entries, explained, date, i = [], [], [], None, 0
     said = False                    # a Python file says what it is in a string before its comment
     while i < len(lines):
         line = lines[i].rstrip("\r\n")
         opened = None if said or not path.endswith(".py") else re.match(r'[rR]?("""|\'\'\')', line)
-        if opened:
-            said, quote, rest = True, opened.group(1), line[opened.end():]
-            while quote not in rest and i + 1 < len(lines):
-                kept.append(lines[i])
-                i += 1
-                rest = lines[i]
-            kept.append(lines[i])
-            i += 1
+        if opened or plain and i == 0:
+            said = True
+            rest, more_entries, day, i = split_prose(lines, i, opened.group(1) if opened else "*/",
+                                                     opened.end() if opened else 2)
+            kept += rest
+            entries += more_entries
+            date = date or day
+            if not opened:
+                break
             continue
         if block:
             if i and not re.match(mark, line) and line.strip():

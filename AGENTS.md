@@ -1076,8 +1076,8 @@ moved in it without the changelog. A change adds a note with
 `python3 scripts/file_history.py note <file>... -m "what changed"`, which writes
 `FileHistory/pending/<branch>.md` - no number, no date: `changelog-fold.yml`
 adds both on `main`, as for the changelogs. **Never write a `// Version:` or
-`// Last Modified:` line into a file's head** (CI refuses it,
-`file_history.py check`; `file_history.py take` moves one that is there): until
+`// Last Modified:` line into a file's head**, its comment or the string a
+Python file starts with (CI refuses it, `file_history.py check`; `file_history.py take` moves one that is there): until
 the end of 2026 the histories were such lines, and every two branches that
 touched one file conflicted there.
 

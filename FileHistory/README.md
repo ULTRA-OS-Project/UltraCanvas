@@ -34,8 +34,9 @@ recovering the ID in a window of its own beside the chats
 
 `python3 scripts/file_history.py note <file>... -m "what changed"` writes it.
 
-**Never** put a `// Version:` or `// Last Modified:` line in a file's head, and
-never edit a page here other than your own pending file.
+**Never** put a `// Version:` or `// Last Modified:` line in a file's head - its
+comment, or the string a Python file starts with -, and never edit a page here
+other than your own pending file.
 `python3 scripts/file_history.py check` refuses both, in CI too.
 
 ## Why not in the files
