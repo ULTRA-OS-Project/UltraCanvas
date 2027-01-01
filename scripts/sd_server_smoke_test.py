@@ -30,6 +30,12 @@ import urllib.error
 import urllib.request
 import zlib
 
+# The catalogue's for FLUX.2 klein: nine weights of its file are BF16, which
+# not every graphics unit computes with (the one of GitHub's Mac runners does
+# not, and the server aborts). They become F16 as they are read.
+F16_RULE = (r"(modulation[a-z_.]*\.(lin|1)|final_layer\.linear|(img|txt)_in|in_layer|out_layer)"
+            r"\.weight$=f16")
+
 
 def request(url, key=None, body=None, timeout=60):
     """(status, body bytes) of one request to the server, straight to loopback."""
@@ -101,6 +107,7 @@ def main():
     ap.add_argument("--threads", type=int, default=max(1, (os.cpu_count() or 2)))
     ap.add_argument("--size", type=int, default=256, help="edge of the square picture, a multiple of 16")
     ap.add_argument("--steps", type=int, default=2)
+    ap.add_argument("--cpu", action="store_true", help="a build without a GPU part: with the option the runtime gives it")
     ap.add_argument("--timeout", type=int, default=1800, help="seconds for the whole picture")
     ap.add_argument("--expect", default="", help="text the server's log must hold (the GPU backend's name)")
     ap.add_argument("--out", type=pathlib.Path, help="write the picture here")
@@ -116,7 +123,10 @@ def main():
                "--diffusion-model", str(args.diffusion.resolve()),
                "--llm", str(args.text_encoder.resolve()),
                "--vae", str(args.vae.resolve()),
-               "--threads", str(args.threads), "--cfg-scale", "1.0", "--steps", "4"]
+               "--threads", str(args.threads), "--cfg-scale", "1.0", "--steps", "4",
+               "--tensor-type-rules", F16_RULE]
+    if args.cpu:
+        command += ["--conv-direct", "auto,vae=on"]
     print(" ".join(command), flush=True)
     base = f"http://127.0.0.1:{args.port}"
     started = time.monotonic()
@@ -154,12 +164,21 @@ def main():
         if status != 202:
             return fail(f"the job was answered with {status}: {body[:400]!r}")
         poll, shown, began = json.loads(body)["poll_url"], None, time.monotonic()
+        lost = 0
         while True:
-            status, body = request(base + poll, key)
+            status, body = request(base + poll, key, timeout=30)
             if process.poll() is not None:
                 return fail(f"sd-server ended while making the picture (exit code {process.returncode})")
+            if status == 0 and lost < 4:
+                # As the adapter (kMostLostAnswers): a software graphics
+                # device can keep the whole computer busy for a minute.
+                lost += 1
+                print(f"{time.monotonic() - began:7.1f} s  no answer ({lost})", flush=True)
+                time.sleep(1)
+                continue
             if status != 200:
                 return fail(f"the job's state was answered with {status}")
+            lost = 0
             job = json.loads(body)
             progress = job.get("progress") or {}
             at = (job["status"], progress.get("stage"), progress.get("completed"), progress.get("total"))

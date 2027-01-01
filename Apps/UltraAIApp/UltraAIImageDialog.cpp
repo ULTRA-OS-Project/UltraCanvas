@@ -856,9 +856,11 @@ bool UltraAIImageDialog::OnWindowClosing() {
     UltraCanvasAlert::Confirm(run_ ? Tr("A picture is still being made. Stop and close the window?")
                                    : Tr("There are pictures that are not saved. Close the window without them?"),
                               CapabilityTitle(AICapability::ImageGen),
-                              [this, alive = uiAlive_](bool confirmed) {
+                              [this, alive = uiAlive_, running = run_ != nullptr](bool confirmed) {
                                   if (!confirmed || !alive->load()) return;
-                                  closeConfirmed_ = true;
+                                  // Finished while the question stood: that
+                                  // picture is asked about, not thrown away.
+                                  closeConfirmed_ = !running || run_;
                                   CloseDialog(DialogResult::Close);
                               }, this);
     return false;
