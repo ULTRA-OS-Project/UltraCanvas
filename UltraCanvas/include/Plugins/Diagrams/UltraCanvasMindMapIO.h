@@ -1,8 +1,6 @@
 // include/Plugins/Diagrams/UltraCanvasMindMapIO.h
 // Mind map interchange: Mermaid, FreeMind/Freeplane .mm, OPML, indented text,
 // CSV, XMind and SVG export
-// Version: 1.0.0
-// Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 //
 // CHANGELOG 1.0.0 (initial - MindMap proposal Phase 2, X3-X8):

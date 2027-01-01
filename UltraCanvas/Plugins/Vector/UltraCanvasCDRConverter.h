@@ -17,8 +17,6 @@
 // outline styles as referenced fild/outl definitions. Gradients fall back
 // to the blend of their end stops, text and bitmaps are skipped — each
 // reported through the warning callback.
-// Version: 1.1.0
-// Last Modified: 2026-09-26
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -36,14 +36,6 @@
 // ultracanvas-widget-profile-picture runtime module when ULTRACANVAS_WIDGETS
 // leaves ProfilePicture out.
 //
-// Version: 1.3.0 - a drawing, a layered image or a 3D model can be chosen too: PlacePicture makes a
-//                  picture of it for the crop dialog
-// Version: 1.2.0 - the picture turned a quarter clockwise in the crop dialog: ProfilePictureFrame::quarterTurns
-//                  (TurnedSize, SourceSquareIn, TurnedClockwise), the cropper's TurnClockwise
-// Version: 1.1.0 - CropProfilePictureWithin, SetMaxOutputBytes: a picture kept under a size in bytes;
-//                  the editor row's GetChooseButton / GetRemoveButton
-// Version: 1.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 

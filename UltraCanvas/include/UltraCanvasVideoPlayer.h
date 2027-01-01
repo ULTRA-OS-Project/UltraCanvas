@@ -1,9 +1,5 @@
 // include/UltraCanvasVideoPlayer.h
 // Non-visual cross-platform video playback engine
-// Version: 0.1.1 - LoadFromFile refuses no path, a missing file, a folder, an empty
-//                  or unreadable file (false, the reason in GetLastError / onError)
-// Version: 0.1.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASVIDEOPLAYER_H

@@ -16,8 +16,6 @@
 // libgomp) it passes for want of anything to check.
 //
 // Needs a display for the application to start; skips without one.
-// Version: 1.0.0
-// Last Modified: 2026-11-19
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

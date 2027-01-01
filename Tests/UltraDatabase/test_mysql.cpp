@@ -7,9 +7,6 @@
 // running query, the error codes a caller reacts to, a read-only connection,
 // and the schema introspection (columns and their defaults, keys, indexes,
 // foreign keys, triggers, views).
-// Version: 0.2.0 - MariaDB: the "mariadb" driver id, the server flavour, sequences, RETURNING, UUID / INET6, defaults
-// Version: 0.1.1 - the generated column over total: MySQL 8 refuses one over AUTO_INCREMENT
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "test_mysql.h"

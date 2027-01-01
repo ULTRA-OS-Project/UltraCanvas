@@ -8,8 +8,6 @@
 // broadcast messages, and WM_DEVICECHANGE is one, are NOT delivered to
 // message-only (HWND_MESSAGE) windows. It gets its own thread with its own
 // message loop so it neither depends on nor competes with the application's.
-// Version: 1.0.0
-// Last Modified: 2026-09-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVolumeMonitor.h"

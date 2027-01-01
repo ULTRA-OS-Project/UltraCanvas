@@ -10,8 +10,6 @@
 // context), so it runs as a deterministic smoke test (FuzzSmokeMain.cpp)
 // from the main build rather than as a sanitizer-instrumented libFuzzer
 // target. See Tests/Fuzz/README.md.
-// Version: 1.0.0
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
 
 #include "HTMLReader/HTMLElementBuilder.h"

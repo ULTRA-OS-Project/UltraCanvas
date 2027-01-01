@@ -5,8 +5,6 @@
 // (UltraCanvasSpellChecker, in UltraCanvasRichTextEdit and
 // UltraCanvasSpreadsheet).
 //
-// Version: 0.1.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

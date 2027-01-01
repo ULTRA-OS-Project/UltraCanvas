@@ -1,7 +1,5 @@
 // Plugins/Diagrams/UltraCanvasPacketParser.cpp
 // Mermaid-compatible packet spec parser and emitters.
-// Version: 1.0.0
-// Last Modified: 2026-07-31
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasPacketParser.h"

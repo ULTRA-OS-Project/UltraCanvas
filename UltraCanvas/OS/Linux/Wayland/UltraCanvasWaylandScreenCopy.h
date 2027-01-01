@@ -3,8 +3,6 @@
 // (wlr-screencopy-unstable-v1), with or without the mouse pointer. What the
 // Wayland desktop shell records with; where the compositor has no such
 // protocol, the caller asks the screenshot portal.
-// Version: 1.0.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 #pragma once
 

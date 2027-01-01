@@ -5,8 +5,6 @@
 // prebuilt release, checked against the release's SHA256SUMS.txt, then
 // colibri's own setup for the model the user picks, watched through the
 // install-state.json it keeps.
-// Version: 0.1.0
-// Last Modified: 2026-12-14
 // Author: UltraAI Module
 
 #include "UltraAIColibri.h"

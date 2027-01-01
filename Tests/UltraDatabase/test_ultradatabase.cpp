@@ -3,7 +3,6 @@
 // coercion, prepared statements, transactions, migrations and error mapping.
 // Each test uses its own in-memory database (a distinct connection name), so
 // tests are independent.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

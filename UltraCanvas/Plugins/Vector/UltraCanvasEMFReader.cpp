@@ -13,13 +13,6 @@
 // merge back into one text element with spans. Unknown record types are
 // counted and reported through the warning callback, never dropped
 // silently.
-// Version: 1.2.1 - a field is read only inside its record and a point count is no more
-//          than the record holds; the header's frame is subtracted as doubles
-// Version: 1.2.0 - EMF+ records played (UltraCanvasEMFPlus.h): GDI+'s own drawing, alpha
-//                  included, in place of the GDI copy a dual file carries for older players
-// Version: 1.1.0 - SETPOLYFILLMODE read into ShapeFillRule (ALTERNATE, GDI's default, is even-odd)
-// Version: 1.0.0
-// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMetafileConverters.h"

@@ -9,7 +9,6 @@
 // into them in place - a slider being dragged is left alone - and answers
 // false when they no longer fit (another kind, or the device went offline),
 // so the owner builds them again.
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

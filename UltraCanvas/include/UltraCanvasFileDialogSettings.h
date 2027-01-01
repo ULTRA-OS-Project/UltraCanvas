@@ -13,8 +13,6 @@
 // which re-reads the file, applies the change and writes it back: one
 // application's write never throws away what another wrote meanwhile.
 //
-// Version: 1.0.0
-// Last Modified: 2026-10-01
 // Author: UltraCanvas Framework
 #pragma once
 

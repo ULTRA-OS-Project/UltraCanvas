@@ -14,8 +14,6 @@
 // can be unit-tested and run on any thread; only the renderer touches
 // IRenderContext.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-09
 // Author: UltraCanvas Framework
 #pragma once
 

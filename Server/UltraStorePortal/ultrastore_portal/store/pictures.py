@@ -24,9 +24,6 @@ An icon, a screenshot or a shop's picture is converted when it is saved
 AVIF is written when this Pillow has it (Pillow 11.2 and later wheels);
 WebP always. A picture that does not decode keeps its file and gets no
 variants: the pages then show the file as it is.
-
-Version: 0.1.1 - the catalog says a variant's height
-Version: 0.1.0
 """
 
 from __future__ import annotations

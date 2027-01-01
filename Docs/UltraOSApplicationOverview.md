@@ -553,7 +553,7 @@ each opening a dialog that tries out one AI capability.
 - A settings window to choose providers, allow a cloud fallback and edit
   endpoints.
 - Uses the module's providers: Anthropic, OpenAI-compatible servers, local
-  Qwen / Ollama / llama.cpp, ComfyUI, MiniMax, and mocks.
+  Qwen / Ollama / llama.cpp, hosted Qwen, ComfyUI, MiniMax, and mocks.
 - Ultra AI Pool: shares this computer's models, or an AI service, with
   universities and schools that cannot pay for AI, while nobody uses it; shows
   the pool's capacity and a map of offers and users

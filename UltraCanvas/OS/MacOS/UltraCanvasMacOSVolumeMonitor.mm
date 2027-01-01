@@ -19,8 +19,6 @@
 // stored in a member is a dangling pointer as soon as the pool drains. That
 // mismatch compiles cleanly either way, so nothing catches it but a crash;
 // the ownership below is therefore explicit rather than assumed.
-// Version: 1.0.0
-// Last Modified: 2026-09-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVolumeMonitor.h"

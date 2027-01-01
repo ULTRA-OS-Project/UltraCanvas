@@ -3,8 +3,6 @@
 // parsing. Adapters call MapHttpStatus for any completed exchange with
 // statusCode >= 400 and may refine the result with provider-specific error
 // bodies afterwards.
-// Version: 0.1.0
-// Last Modified: 2026-08-21
 // Author: UltraAI Module
 #pragma once
 

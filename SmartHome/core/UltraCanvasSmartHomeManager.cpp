@@ -1,7 +1,5 @@
 // core/UltraCanvasSmartHomeManager.cpp
 // Smart Home Manager - Central Singleton Implementation
-// Version: 1.0.0
-// Last Modified: 2025-12-08
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSmartHomeManager.h"

@@ -56,57 +56,6 @@
 //     (UltraCanvasWindowsTrayHost.cpp).
 //   - The end of the session: ExitWindowsEx; the lock: LockWorkStation.
 //   - The loudspeaker: the default render endpoint's IAudioEndpointVolume.
-// Version: 1.20.0 - CaptureScreenArea with the mouse pointer (DrawIconEx); ReadAudioInput and
-//                  SetAudioInputsMuted: every microphone off and on; ReadCameras and SetCamerasOff:
-//                  the person's privacy setting for cameras
-// Version: 1.19.0 - ReadAudioOutput says whether it is a headset (the endpoint's form factor) and whether
-//                  it is connected by Bluetooth (the sound card behind it)
-// Version: 1.18.0 - ListScreens says how large a monitor is: its EDID, which Windows keeps in the registry
-// Version: 1.17.0 - ListScreens says what a monitor is called ("DELL U2720Q") and whether it is the
-//                  computer's own panel: the display configuration (QueryDisplayConfig)
-// Version: 1.16.0 - ReserveScreenEdges reserves on the monitor the window is on, not always on the
-//                  primary; ListScreens gives each monitor its device's name ("DISPLAY2")
-// Version: 1.15.2 - every reason a call fails with goes through Tr / TrF
-// Version: 1.15.1 - the reason an MSIX copy cannot switch desktops goes through Tr
-// Version: 1.15.0 - DesktopReplacement::Instead only where Windows has a host
-//                  for its Store applications without Explorer
-//                  (ShellAppRuntime.exe, Windows 11): refused with the reason
-//                  elsewhere, which SystemDesktopSwitchUnavailableReason(how)
-//                  gives; an account that already runs instead keeps doing so
-// Version: 1.14.0 - LaunchPackagedApplication fails with the reason for a
-//                  Store application whose frame nobody would draw (no one
-//                  at the shell window, and its manifest makes it no desktop
-//                  program), instead of reporting a start that shows nothing
-// Version: 1.13.0 - LaunchPackageProgram: from an MSIX package a program of the
-//                  package starts as the application the manifest declares for it
-// Version: 1.13.0 - CanOpenDisplaySettings is false, and OpenDisplaySettings
-//                  fails with the reason, while no one holds the session's
-//                  shell window: Settings is a Store application, which
-//                  then never shows (Win32::StoreApplicationsCanShow)
-// Version: 1.12.0 - the battery's time to empty (SYSTEM_POWER_STATUS::BatteryLifeTime)
-// Version: 1.11.1 - the loudspeaker's messages go through Tr
-// Version: 1.11.0 - GetPointerPosition (GetCursorPos)
-// Version: 1.10.0 - ShowWindowThumbnail / HideWindowThumbnail: DWM live thumbnails (DwmRegisterThumbnail)
-// Version: 1.9.0 - the exclusive global shortcut: a low-level hook that swallows the key (StartExclusive)
-// Version: 1.8.0 - OpenDisplaySettings: Settings > Display (ms-settings:display)
-// Version: 1.7.0 - CaptureWindowImage (PrintWindow with the full content);
-//                  DesktopWindowInfo::appUserModelId from the window or its
-//                  process, and the icon and name of a Store application or a
-//                  frame (Calculator, Settings, WhatsApp) from the shell's
-//                  Applications folder
-// Version: 1.6.0 - CaptureScreenArea: one rectangle of the virtual screen (a BitBlt of
-//                  that much); DesktopScreenImage::x / y carry the virtual screen's origin
-// Version: 1.5.0 - LockSession; the loudspeaker's volume (ReadAudioOutput,
-//                  SetAudioOutputVolume, SetAudioOutputMuted)
-// Version: 1.4.0 - no desktop switch from an MSIX package: its registry
-//                  writes are the package's own (UltraCanvasWindowsPackage.h)
-// Version: 1.3.0 - Microsoft Store applications (ListPackagedApplications,
-//                  LaunchPackagedApplication); "Super" alone, a tap of the
-//                  Win key
-// Version: 1.2.0 - DesktopReplacement::Instead, EndSession, LaunchShortcut;
-//                  our own Shell_TrayWnd is not Explorer's taskbar
-// Version: 1.1.0 - ReplaceSystemDesktop / RestoreSystemDesktop
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 // IVirtualDesktopManager, DWMWA_CLOAKED and the cloaking events are declared

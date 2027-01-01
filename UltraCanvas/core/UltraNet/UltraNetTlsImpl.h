@@ -10,8 +10,6 @@
 // raw int for Read/Write (so they can plug straight into the socket layer's
 // TlsReadFn / TlsWriteFn / TlsCloseFn vtable). `outCtx` from Wrap is opaque
 // — it is owned by the platform impl and freed by Close.
-// Version: 0.4.0 - Read tells a timeout (-2) from a broken connection (-1); Write raises no SIGPIPE
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

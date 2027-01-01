@@ -13,9 +13,6 @@
 // With ULTRACANVAS_SCREENSHOT_DIR set, each form is also written there as a
 // PNG for a person to look at.
 //
-// Version: 1.0.1 - every factor's name fits its box (the legend left its face behind)
-// Version: 1.0.0
-// Last Modified: 2026-10-24
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasImportancePerformanceChart.h"

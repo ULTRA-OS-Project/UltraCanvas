@@ -7,8 +7,6 @@
 // of inside anchors (top-left, centre-top, ...) or border angles (clock-face
 // positions straddling the shape's edge) with automatic fallback to the next
 // position when the preferred one collides.
-// Version: 2.0.0
-// Last Modified: 2026-08-01
 // Author: UltraCanvas Framework
 #pragma once
 

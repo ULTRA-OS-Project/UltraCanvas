@@ -15,8 +15,6 @@
 // therefore offered twice: as the link stores it, and mapped onto the host
 // filesystem (ResolveWindowsPathOnHost) - empty when this machine has no
 // such file.
-// Version: 1.0.0
-// Last Modified: 2026-09-05
 // Author: UltraCanvas Framework
 #pragma once
 #include <cstdint>

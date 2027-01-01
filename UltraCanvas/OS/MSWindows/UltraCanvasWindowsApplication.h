@@ -1,9 +1,5 @@
 // OS/MSWindows/UltraCanvasWindowsApplication.h
 // Windows platform implementation for UltraCanvas Framework
-// Version: 1.5.0 - DetectHostAppearanceNative (UltraCanvasWindowsHostAppearance.cpp)
-// Version: 1.4.0 - RunAfterMainLoop arms the exit watchdog
-// Version: 1.3.0
-// Last Modified: 2026-10-25
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -11,8 +11,6 @@
 //   Capture  : NDK Camera2 + MediaCodec encoders + AMediaMuxer - in
 //              VideoBackendAndroidCapture.cpp.
 //
-// Version: 1.0.0
-// Last Modified: 2026-10-14
 // Author: UltraCanvas Framework
 
 #include "IVideoBackend.h"

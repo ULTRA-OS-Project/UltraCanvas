@@ -3,10 +3,6 @@
 // Implements XDND version 5: receives file drops from external applications
 // (target side) and drags files out to other applications (source side);
 // XDS (XdndDirectSave0) both ways for the Save dialog's file icon.
-// Version: 1.3.1 - a drop that brings no file (a picture dragged out of a web page is offered as its
-//                  address) ends the drag for the window too: DragLeave, so its drop highlight goes
-// Version: 1.3.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLinuxDragDrop.h"

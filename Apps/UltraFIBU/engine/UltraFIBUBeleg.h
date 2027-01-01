@@ -25,7 +25,6 @@
 //   - **A discount is distributed, not re-applied.** UltraCanvas::Money's
 //     SplitProportionally hands out the remainder by largest remainder, so the
 //     positions always add back up to the discounted total.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

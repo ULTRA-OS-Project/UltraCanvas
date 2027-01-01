@@ -118,6 +118,29 @@ void TestDiscoveryAndChat() {
     EXPECT_EQ(FindHeader(requests[1], "authorization"), std::string());
 }
 
+// Qwen4 found on Ollama is asked without drafting (OllamaChat.h of the
+// OpenAI adapter, which this one hands its requests to).
+void TestQwen4OnOllama() {
+    auto transport = std::make_shared<ScriptedTransport>();
+    transport->ScriptResponse(JsonResponse(200, ModelList({"qwen4:35b-a3b"})));
+    transport->ScriptResponse(JsonResponse(200, json{{"version", "0.40.26"}}));
+    transport->ScriptResponse(JsonResponse(200, json{
+        {"message", {{"role", "assistant"}, {"content", "hello"}}}, {"done", true}}));
+
+    auto llm = CreateQwenTextLLM(TextLLMConfig{}, nullptr, transport);
+    ChatRequest req;
+    Message message;
+    message.role = Role::User;
+    message.text = "hi";
+    req.messages.push_back(message);
+    EXPECT_EQ(llm->Chat(req).text, std::string("hello"));
+    EXPECT_EQ(transport->Requests()[2].url,
+              std::string("http://localhost:11434/api/chat"));
+    const json body = json::parse(transport->Requests()[2].body);
+    EXPECT_EQ(body["model"], "qwen4:35b-a3b");
+    EXPECT_EQ(body["options"]["draft_num_predict"], 0);
+}
+
 void TestCapabilitiesAndSecondCandidate() {
     auto transport = std::make_shared<ScriptedTransport>();
     // Ollama is not running; vLLM on 8000 answers.
@@ -256,6 +279,7 @@ void TestFactoryRegistration() {
 
 int main() {
     TestDiscoveryAndChat();
+    TestQwen4OnOllama();
     TestCapabilitiesAndSecondCandidate();
     TestNoServerRunning();
     TestExplicitBaseUrlWithoutModelListing();

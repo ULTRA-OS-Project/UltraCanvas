@@ -1,7 +1,6 @@
 // core/IODeviceManager/UltraCanvasIODeviceBackends.h
 // Internal: the single place where compiled-in device backends are attached
 // to the manager. Not part of the public IODeviceManager surface.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

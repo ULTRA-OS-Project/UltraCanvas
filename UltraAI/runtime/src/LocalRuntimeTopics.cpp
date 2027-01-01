@@ -2,8 +2,6 @@
 // Topics: the server's topics.json in, the user's topic preferences in and
 // out, and the one decision of which model a topic uses on this computer.
 // Formats: Docs/Modules/UltraAI/LocalRuntime.md ("Topics").
-// Version: 0.1.0
-// Last Modified: 2026-11-06
 // Author: UltraAI Module
 
 #include "LocalRuntimeInternal.h"

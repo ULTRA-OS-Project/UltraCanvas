@@ -18,8 +18,6 @@
 // by TypeGroup1 gives a connect a connection id that no later event of
 // the connection carries.
 //
-// Version: 0.9.0
-// Last Modified: 2026-11-11
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

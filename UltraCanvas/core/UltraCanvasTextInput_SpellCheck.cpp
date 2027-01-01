@@ -2,8 +2,6 @@
 // Spelling in UltraCanvasTextInput: the marks, the menu of a misspelled word
 // and the word corrected as it is typed. The checking itself is the shared
 // service's (UltraCanvasSpellChecker), on its own thread.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 //
 // The text is handed to the checker when the field is painted, not where it is

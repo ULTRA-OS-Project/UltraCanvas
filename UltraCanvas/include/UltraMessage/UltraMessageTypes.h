@@ -2,8 +2,6 @@
 // Value types of the UltraMessage channel: results, handles, the envelope,
 // the message, connect / send / subscribe options, journal queries.
 // Design: Docs/Research/UltraMessageDesignProposal.md (§5, §6.1).
-// Version: 0.2.0 - UltraMsgConnectOptions::autoReconnect
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

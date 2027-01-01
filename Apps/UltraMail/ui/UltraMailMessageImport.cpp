@@ -1,8 +1,6 @@
 // Apps/UltraMail/ui/UltraMailMessageImport.cpp
 // A message file as the RFC 5322 message Import uploads - see
 // UltraMailMessageImport.h.
-// Version: 0.2.0 - every text goes through Tr
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraMailMessageImport.h"

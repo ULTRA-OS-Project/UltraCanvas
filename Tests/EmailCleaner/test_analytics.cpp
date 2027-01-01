@@ -1,8 +1,6 @@
 // Tests/EmailCleaner/test_analytics.cpp
 // The shaping between the store and the views: the sender map hierarchy, the
 // "Other" pooling, bucket choice, the palette and the summary strings.
-// Version: 0.1.1 - a block's size reads "12 MB": a whole number of units shows no decimal
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

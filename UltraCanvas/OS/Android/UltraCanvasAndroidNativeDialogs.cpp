@@ -9,8 +9,6 @@
 // "cancelled" stub below. SaveFile and SelectFolder stay stubs for a different
 // reason - their path-returning contracts have no SAF implementation at all;
 // see the backend README.
-// Version: 1.2.0
-// Last Modified: 2026-09-07
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasNativeDialogs.h"

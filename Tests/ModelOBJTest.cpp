@@ -13,8 +13,6 @@
 // argv[1] is the .obj, argv[2] the optional .3ds. Without them only the
 // synthetic and malformed cases run.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 
 #include "Models/OBJ/UltraCanvasOBJConverter.h"

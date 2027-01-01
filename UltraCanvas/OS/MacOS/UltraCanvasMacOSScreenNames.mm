@@ -8,8 +8,6 @@
 // AppKit's screens are the main thread's to read, while a list of the screens
 // may be asked for on any: another thread gets the name the main thread last
 // read, "" for a display it has not seen.
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"

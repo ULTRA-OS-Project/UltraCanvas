@@ -10,8 +10,6 @@
 // Check-digit variants supported: Mod 10 (IBM/Luhn-like), Mod 11 (IBM
 // weights), Mod 10+Mod 10, Mod 11+Mod 10.
 //
-// Version: 1.0.0
-// Last Modified: 2026-05-19
 // Author: UltraCanvas Framework
 
 #include "../EncoderUtils.h"

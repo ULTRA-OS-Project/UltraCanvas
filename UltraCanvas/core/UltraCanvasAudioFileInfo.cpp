@@ -1,7 +1,5 @@
 // UltraCanvas/core/UltraCanvasAudioFileInfo.cpp
 // See UltraCanvasAudioFileInfo.h.
-// Version: 1.0.0
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAudioFileInfo.h"

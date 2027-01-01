@@ -8,8 +8,6 @@
 // the private bus, the host drawing what an application posts and answering
 // with system.notification.action / .dismissed, and a dismissal from the
 // application taking the toast away.
-// Version: 0.2.0 - the stock styles and the stripe's colour; Keep
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "test_helpers.h"

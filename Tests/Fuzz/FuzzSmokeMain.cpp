@@ -13,8 +13,6 @@
 // The same flags as libFuzzer's, so a corpus directory, a dictionary and a
 // crash file given to one work with the other. -save_last writes each input
 // to FILE before running it: after a crash it holds the input that crashed.
-// Version: 1.0.0
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPathUtf8.h"

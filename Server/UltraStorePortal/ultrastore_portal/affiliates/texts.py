@@ -7,9 +7,6 @@ the number and the text. The answer's text says how it went - "OK <id>" or
 on a developer's machine and in the tests the text is kept in `outbox`, and
 in production the affiliate's number is confirmed by the operator at the
 review instead.
-
-Version: 0.29.0 - BudgetSMS, in place of a gateway of the operator's own (TEXT_GATEWAY_URL)
-Version: 0.10.0
 """
 
 from __future__ import annotations

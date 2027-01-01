@@ -15,11 +15,6 @@
 // Each call runs its own mainloop to completion: connect, one or two
 // requests, disconnect - a few milliseconds, with a deadline so a hung
 // server never holds the desktop.
-// Version: 1.2.0 - ReadAudioInput, SetAudioInputsMuted: every microphone off and on
-// Version: 1.1.0 - ReadAudioOutput says whether it is a headset and whether it is connected by Bluetooth
-// Version: 1.0.1 - the messages go through Tr
-// Version: 1.0.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"

@@ -29,8 +29,6 @@
 // and Linux (fcntl locks + /proc). Where none exists - macOS, Android,
 // WebAssembly - every probe answers Unknown and FileLockProbeAvailable() is
 // false, so a caller can leave the display out entirely.
-// Version: 1.0.0
-// Last Modified: 2026-09-06
 // Author: UltraCanvas Framework
 #pragma once
 

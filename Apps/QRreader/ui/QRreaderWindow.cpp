@@ -1,8 +1,5 @@
 // Apps/QRreader/ui/QRreaderWindow.cpp
 // See QRreaderWindow.h.
-// Version: 0.3.0 - the camera's light and zoom
-// Version: 0.2.0 - the phone's form
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "QRreaderWindow.h"
 

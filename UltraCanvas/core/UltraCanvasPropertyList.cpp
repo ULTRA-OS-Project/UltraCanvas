@@ -7,8 +7,6 @@
 // header for why. Every offset in a binary plist comes out of the file
 // itself, so all of them are bounds-checked: a malformed file produces no
 // values, never a read past the end.
-// Version: 1.0.0
-// Last Modified: 2026-09-05
 // Author: UltraCanvas Framework
 #include "UltraCanvasPropertyList.h"
 

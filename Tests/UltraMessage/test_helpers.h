@@ -2,7 +2,6 @@
 // Helpers shared by the UltraMessage test files: the private bus path of
 // this test process, a Connect that throws on failure, a callback pump, and
 // a UI dispatcher that holds deliveries until the test runs them.
-// Version: 0.3.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

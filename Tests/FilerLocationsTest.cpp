@@ -5,8 +5,6 @@
 // location: %VAR% on Windows, $VAR / ${VAR} elsewhere, a leading ~, quotes,
 // a relative path, the recent list. A menu entry that opens the wrong folder,
 // or a typed %LOCALAPPDATA% that is not expanded, is the feature not working.
-// Version: 1.1.0 - every entry's name goes through the translation
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #include "UltraFilerLocations.h"
 

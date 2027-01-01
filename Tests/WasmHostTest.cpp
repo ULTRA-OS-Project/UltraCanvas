@@ -7,8 +7,6 @@
 // crash or a hang of the host.
 // Without an engine (ULTRACANVAS_ENABLE_WASM_HOST=OFF) it checks that
 // every call says so, and passes.
-// Version: 1.0.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "WasmHost/UltraCanvasWasmHost.h"

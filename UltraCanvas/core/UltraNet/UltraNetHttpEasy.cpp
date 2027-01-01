@@ -1,26 +1,6 @@
 // core/UltraNet/UltraNetHttpEasy.cpp
 // Shared libcurl easy-handle plumbing: callbacks, option-setting,
 // finalisation. Used by both the sync and the async HTTP code paths.
-// Version: 0.5.6 - a PUT, POST or PATCH without a body says "Content-Length: 0"
-// Version: 0.5.5 - a proxy's answer to CONNECT is not taken for the server's (onHeaders fired for it)
-// Version: 0.5.4 - Android: libcurl trusts the platform's roots (CAINFO_BLOB);
-//                  ApplyCaTrust shared with the WebSocket; a failed transfer
-//                  says curl's specific reason, not only its error class
-// Version: 0.5.3 - iOS: no CA file, so libcurl verifies against the system's
-//                  trust store (SecTrust)
-// Version: 0.5.2 - the proxy through UltraNet_ResolveProxy (the system's by
-//                  default; never libcurl's own reading of the environment)
-// Version: 0.5.1 - the per-thread share is off unless UltraNetConfig::
-//                  reuseHttpConnections asks for it, and shares no TLS
-//                  sessions: a device whose key changed was reached on the
-//                  old session, and a server restarted between two calls on
-//                  the old connection
-// Version: 0.5.0 - ThreadHttpShare / CloseKeptHttpPools: a per-thread
-//                  connection pool so the synchronous verbs reuse connections
-// Version: 0.4.0 - OpenBodyFile / ApplyBodyFile: a request body read from a file as it is sent
-// Version: 0.3.2 - a synchronous transfer ends when its thread's abort check
-//                  says so (UltraNet_SetThreadAbortCheck)
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNetHttpEasy.h"

@@ -21,9 +21,6 @@
 //     verb and cursor across the wire, a batch's refused documents with
 //     their index, the relay's one database in the schemas, a read-only
 //     grant that refuses every write, a SQL connection refusing the verbs.
-// Version: 0.3.0 - a document store behind the relay (a store of the test's own; MongoDB)
-// Version: 0.2.0 - the time-out, the program's own sign-in
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "test_pg.h"

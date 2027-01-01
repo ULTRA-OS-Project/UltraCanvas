@@ -2,7 +2,6 @@
 // Structural checks on the rule table. A rule with a typo in it is the one
 // way UltraCleaner could look somewhere it should not, so the table is
 // validated as data rather than trusted as source.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

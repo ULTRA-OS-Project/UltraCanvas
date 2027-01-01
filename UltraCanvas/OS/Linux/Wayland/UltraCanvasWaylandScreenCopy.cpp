@@ -9,8 +9,6 @@
 // for the monitor's next refresh, and neither the application's event loop nor
 // the shell's window list (UltraCanvasWaylandDesktopShell.cpp) should wait
 // with it.
-// Version: 1.0.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWaylandScreenCopy.h"

@@ -1,17 +1,4 @@
 // core/UltraCanvasTheme.cpp
-// Version: 1.9.0 - ThemeShape::FromHost, FromHost with the shape
-// Version: 1.8.0 - AdaptDocumentColorToPage
-// Version: 1.7.0 - IsStockBlue / Accented
-// Version: 1.6.0 - DeriveAccent: the dark accentSoft stands out from panel (1.4:1)
-// Version: 1.5.0 - DeriveAccent: white text on any mid-tone accent (never black on Windows blue)
-// Version: 1.4.0 - ForDarkLook
-// Version: 1.3.0 - TakeHostFonts, FromHost through it
-// Version: 1.3.0 - ThemeFonts and the text roles' sizes; LightHighContrast / DarkHighContrast;
-//                  FromHost with DeriveAccent and the contrast measure (T3 of the host theme proposal)
-// Version: 1.2.0 - Light's lineStrong meets 3:1 on panel and raised (a mid grey, not ButtonShadow)
-// Version: 1.1.0 - change handlers
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #include "UltraCanvasTheme.h"
 

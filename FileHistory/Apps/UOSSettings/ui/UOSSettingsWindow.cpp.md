@@ -1,0 +1,57 @@
+# Apps/UOSSettings/ui/UOSSettingsWindow.cpp
+
+- **0.43.0** (2026-12-30) Appearance > Wallpaper: any file FileLoader makes a picture of - every bitmap type, layered images, drawings, 3D models - in the dialog and the preview
+- **0.42.0** Look > Shape: the scrollbars' width, when they show, the corners; a list in the preview; lines of Appearance.conf this version does not know are kept
+- **0.41.0** Desktop > Keyboard shortcuts: the desktop's key combinations, each taken by pressing it
+- **0.40.1** the logo over the page tree with its lettering, the version for the look in force; no frame around the tree
+- **0.40.0** eight sections by subject, each with its icon, in place of ten: Appearance, Desktop, Apps, Files, Power, Language, Notifications, Network; one subject to a page - the long Desktop page is seven now - and the old page ids still open theirs (PageFor). What can be shown is chosen by its picture (UOSSettingsPictureChoice); the settings stand in cards. A choice writes itself alone (ChangeDesktop)
+- **0.39.0** Desktop: with a single screen its picture, name and size, too; the pictures and the names are the framework's (UltraCanvasScreenPicture)
+- **0.38.0** Desktop: the picture of the screens shows what each is: a monitor on its stand, a laptop with its keyboard, a tablet
+- **0.37.0** Desktop: a screen's size in inches and its DPI beside its resolution, which is the monitor's own also where the system enlarges everything
+- **0.36.0** Desktop: a screen is called by the monitor's name ("DELL U2720Q"), a laptop's own by the laptop's, in the picture of the screens and over the chosen one's settings
+- **0.35.1** Desktop: no wallpaper size to choose while a round Earth is shown, always whole
+- **0.35.0** Desktop: how the wallpaper fits the screen, and the live Earth in its place - which picture, how often a new one, in high resolution or not
+- **0.34.0** Desktop: "Traffic graph" and "Traffic icons" removed, as the desktop's upload and download icons are
+- **0.33.0** Handling > Taskbar: Apps shown - all on every taskbar, or on each its screen's (appsShown_); the texts call the bar with the clock the toolbar, as the pages do
+- **0.32.0** Desktop: with more than one screen a picture of them on top, and under it the chosen screen's own layout, taskbar and toolbar, each at an edge or not shown; Handling > Taskbar: the running applications' order - last used first or manual
+- **0.31.3** Desktop: the note for a copy that cannot switch desktops (the MSIX one) is translated, its "At sign-in" heading with it
+- **0.31.2** Desktop > At sign-in: "UltraDesktop instead of Explorer" only where Windows can make that switch (not Windows 10), with the reason where it cannot; an account that already runs instead keeps its choice in the list
+- **0.31.1** Desktop: the note under "At sign-in" says that Windows' Settings and the other Store apps open instead of Explorer on Windows 11 only
+- **0.31.0** Desktop: "Tool order" - the right bar's tools most used first, or in a fixed order (toolOrder_)
+- **0.30.0** Launcher > Display: Removed apps, and a button that shows them again
+- **0.29.0** Launcher > Display: Card style (classic, or the sub-categories in boxes) and Card headings (the category names' size)
+- **0.28.1** Launcher > Display: Cards first in the Apps window's choices (the default)
+- **0.28.0** Desktop: "Dim the screen after", "Suspend on battery after", "Suspend on mains power after", each a time or never (idleDim_, idleSuspendBattery_, idleSuspendMains_)
+- **0.27.0** Desktop: the two battery warnings, each at a level or off (batteryLow_, batteryCritical_)
+- **0.26.0** Launcher > Display: the Apps window's rows moved here from Desktop, and App icons - each icon alone or on a background plate (appsIconPlate_)
+- **0.25.0** Desktop: the Apps window as group boxes, cards or a tree (appsDisplay_)
+- **0.24.1** Desktop > Info bar: the note names the switch in an icon's menu, not "Hide this icon"
+- **0.24.0** Desktop > Widgets: the weather's place, units and refresh, the stocks source and the Finnhub key
+- **0.23.0** Desktop: the span of the traffic panel's graph
+- **0.22.0** Desktop: the desktop's layout, chosen from three pictures
+- **0.21.0** Language > Formats: numbers, dates and times from the system's regional settings or the language (Language.conf's formats=), with an example of each
+- **0.20.0** Language > Translations is gone: the localisation editor is UOS-Localisation, a program of its own, which the Language page's "Translate applications..." button starts
+- **0.18.1** the scrolled pages and tables take the theme's scrollbars (ContainerStyle::FromTheme), not the light default
+- **0.18.0** Desktop > Theme is the system look (Appearance.conf), the same as Appearance > Look: one look for every application
+- **0.19.0** the Desktop page's captions and the Global / Individual, folder and emoji switches go through Tr; the caption column is as wide as its widest caption
+- **0.18.0** Appearance > Look: Light text, Firm or Plain (Appearance.conf's lighttext)
+- **0.17.0** Desktop > Info bar: a switch for each icon of the desktop's info panel; --page opens the window on a page (ShowSettingsPage)
+- **0.16.0** Desktop: the battery's percentage badge, on or off
+- **0.15.0** every text through Tr / TrF / TrN; the window's colours and sizes are the theme's (the kit's functions)
+- **0.14.0** Appearance > Look: Appearance.conf (the look, accent, font, size, scale, contrast) with a preview strip styled from the theme the choices give
+- **0.13.0** Network > Proxy: the proxy every ULTRA OS application connects through (Proxy.conf, the shared proxy settings dialog)
+- **0.12.0** Desktop: where files dropped on the wallpaper go
+- **0.11.0** Desktop: the bars' theme (dark or light)
+- **0.10.0** on UltraCanvasSettingsPageKit (the window, the tree, the bottom bar, the page switching, MakeLabel); the logo as the kit's sidebar header
+- **0.9.0** Desktop: the Sticker board's card display and hover preview size
+- **0.8.1** the Language and Translations pages, the page tree and the window's buttons go through Tr
+- **0.8.0** Language > Translations: the localisation editor (UltraCanvasLocalisationEditor)
+- **0.7.0** the Language page: the language every application shows, Language.conf
+- **0.6.1** the ULTRA OS logo over the page tree
+- **0.6.0** Desktop: "Start with the desktop" (ChatCube, UltraMail)
+- **0.5.1** Desktop: from an MSIX package, why "At sign-in" is missing
+- **0.5.0** Notifications > Registrations: listed, and removed with one button
+- **0.4.0** Appearance > Emoji: colour, black and white, or the system's
+- **0.3.0** Desktop: the Windows desktop, beside Explorer, or instead of it
+- **0.2.0** Desktop: UltraDesktop in place of the Windows desktop
+- **0.1.0**

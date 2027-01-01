@@ -64,13 +64,6 @@
 // and translator (UltraAIRouting.h). The default route (no provider named)
 // takes it only where colibri is set up (ColibriTakesDefaultRoute), so
 // on a computer without it the route goes on to "qwen" as before.
-// Version: 0.2.0 - installing colibri: InstallColibriRuntime (a portable Python and
-//                  colibri's release), ListColibriModels, RunColibriSetup;
-//                  ColibriManagedPythonPath, which the launcher tries first
-// Version: 0.1.2 - ColibriChatPageAnswers, ColibriChatPageCommand
-// Version: 0.1.1 - ProbeColibriServerFor
-// Version: 0.1.0
-// Last Modified: 2026-12-14
 // Author: UltraAI Module
 #pragma once
 

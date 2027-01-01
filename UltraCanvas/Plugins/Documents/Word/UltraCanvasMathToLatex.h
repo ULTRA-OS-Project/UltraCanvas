@@ -1,8 +1,6 @@
 // Plugins/Documents/Word/UltraCanvasMathToLatex.h
 // Converts embedded formula markup (ODF MathML, OOXML OMML) to LaTeX.
 // Internal to the Word document module — not installed, not public API.
-// Version: 1.0.0
-// Last Modified: 2026-07-03
 // Author: UltraCanvas Framework
 #pragma once
 #include <string>

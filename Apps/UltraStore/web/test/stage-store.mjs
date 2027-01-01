@@ -21,7 +21,6 @@
 // store, never a release; the folder to publish a store with is site/.
 // The folder to make must not exist yet, or be empty.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 import crypto from 'node:crypto';
 import fs from 'node:fs';

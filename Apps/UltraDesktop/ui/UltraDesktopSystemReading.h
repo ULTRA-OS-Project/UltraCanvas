@@ -11,8 +11,6 @@
 // time counters has nothing to compare with), every later one re-reads only
 // the live values. Read blocks briefly (it reads /proc, GetSystemTimes,
 // host_statistics and the volume's size): for a worker thread.
-// Version: 0.2.0 - what the memory is used for (memoryUsage, SharesOfMemory)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

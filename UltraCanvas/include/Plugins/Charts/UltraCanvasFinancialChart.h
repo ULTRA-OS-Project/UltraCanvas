@@ -1,7 +1,5 @@
 // include/Plugins/Charts/UltraCanvasFinancialChart.h
 // Financial chart element with OHLC candlestick and volume rendering
-// Version: 1.3.0
-// Last Modified: 2025-09-15
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,9 +1,5 @@
 // GLContextManagerEGL_Linux.cpp
 // EGL-based OpenGL context manager for Linux
-// Version: 1.1.0 - the display from the Wayland connection in a Wayland build,
-//                  else Mesa's surfaceless platform, before EGL's default
-// Version: 1.0.0
-// Last Modified: 2026-11-04
 // Author: UltraCanvas Framework
 #include "GL/GLContextManager.h"
 #include "UltraCanvasGLSurface.h"

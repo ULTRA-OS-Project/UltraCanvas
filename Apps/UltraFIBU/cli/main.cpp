@@ -2,7 +2,6 @@
 // `UltraFIBU` without a window, for where the UI library cannot be built - a
 // server, a headless CI runner. Where it can, `UltraFIBU` is ui/main.cpp,
 // which runs these same commands and opens the window when given none.
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUCli.h"
 

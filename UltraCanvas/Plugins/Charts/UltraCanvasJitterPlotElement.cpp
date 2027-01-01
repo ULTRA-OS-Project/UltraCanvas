@@ -1,7 +1,5 @@
 // Plugins/Charts/UltraCanvasJitterPlotElement.cpp
 // Jitter plot (strip plot) element implementation
-// Version: 1.2.4
-// Last Modified: 2026-05-09
 // Author: UltraCanvas Framework
 //
 // Changelog:

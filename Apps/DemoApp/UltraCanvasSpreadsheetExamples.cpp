@@ -9,13 +9,6 @@
 // A password-protected .xlsx asks for its password on Open, keeps it when it
 // is saved again as .xlsx, and an unprotected workbook saved as .xlsx is
 // offered a password.
-// Version: 1.4.0 - the shared page look (UltraCanvasDemoPageKit): the toolbar,
-//                  the hint and the grid in a card that fills the page area, the
-//                  buttons and the status sized to their text
-// Version: 1.3.0 - password-protected workbooks: opened, kept and offered on Save
-// Version: 1.2.0 - Open and Save offer FileLoader's spreadsheet types
-// Version: 1.1.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

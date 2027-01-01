@@ -5,10 +5,6 @@
 // address, the title, the status line, whether back / forward can go. The
 // window (UltraWebWindow) puts the area under its tab strip and points its
 // toolbar at the active tab.
-// Version: 0.3.0 - the device permission bar above the area (Page); apps' calls
-// Version: 0.2.0 - onOpenInNewTab: target="_blank" links
-// Version: 0.1.0
-// Last Modified: 2026-11-12
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

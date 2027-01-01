@@ -1,7 +1,6 @@
 // Tests/UltraStore/test_registry.cpp
 // The registry on UltraDatabase: rows in and out, the current version,
 // removal, persistence across a reopen, a newer schema refused.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "helpers.h"

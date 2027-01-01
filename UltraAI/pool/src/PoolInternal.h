@@ -2,9 +2,6 @@
 // Shared by the pool's client and its worker: the JSON exchange with the
 // server and reading what it answers without trusting its shape; and the
 // look at an Ollama that others than UltraAI use.
-// Version: 0.2.0 - OllamaWatch
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraAI Module
 #pragma once
 

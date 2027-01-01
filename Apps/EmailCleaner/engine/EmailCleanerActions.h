@@ -19,7 +19,6 @@
 // than setting \Deleted: the point of a cleaner is to get mail out of the way,
 // not to make it unrecoverable, and a user who empties their own Trash has
 // made that second decision themselves.
-// Version: 0.2.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -17,9 +17,6 @@
 // is taller than the viewport, and the scrollbar appears by itself. When the
 // text does fit, nothing is drawn that was not drawn before.
 //
-// Version: 1.0.1 - the room beside the bar is ScrollbarStyle::Gutter()
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #pragma once

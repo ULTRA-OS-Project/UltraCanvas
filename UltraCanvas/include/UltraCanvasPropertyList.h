@@ -11,8 +11,6 @@
 //
 // No Apple API: the files are parsed directly, so a Mac disk mounted on
 // ULTRA OS, Linux or Windows reads the same as it does on macOS.
-// Version: 1.0.0
-// Last Modified: 2026-09-05
 // Author: UltraCanvas Framework
 #pragma once
 

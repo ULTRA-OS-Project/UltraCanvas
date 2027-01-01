@@ -1,10 +1,5 @@
 // include/UltraCanvasAudioDevices.h
 // Audio device enumeration and microphone permission helpers
-// Version: 0.3.0 - CanCaptureSystemOutput
-// Version: 0.2.0 - AudioDeviceInfo::id is the system's own name for the device, the same after a restart,
-//                  and a stream opens the device its deviceId names (it opened the default whatever it said)
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASAUDIODEVICES_H

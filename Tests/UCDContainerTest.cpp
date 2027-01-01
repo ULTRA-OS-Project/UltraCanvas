@@ -10,9 +10,6 @@
 // a wrong password told from a damaged file, tampering caught, a private
 // document without its preview, failing closed without libsodium.
 // Headless.
-// Version: 1.1.0 - password protection
-// Version: 1.0.0
-// Last Modified: 2026-10-16
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasUCDContainer.h"

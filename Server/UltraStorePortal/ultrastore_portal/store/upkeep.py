@@ -9,8 +9,6 @@ that fails is written to the log and named at the end; the others run all the
 same: a storage that does not answer must not keep an affiliate's payout from
 being made up. When a run was and what failed in it is kept, so that the
 operator's first page can say that nothing has run for days.
-
-Version: 0.30.0
 """
 
 from __future__ import annotations

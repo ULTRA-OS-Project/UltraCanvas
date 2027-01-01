@@ -4,8 +4,6 @@
 // whether it has them) and OpenPGP on GPGME (UltraMailOpenPgp.cpp, stubs
 // without ULTRAMAIL_HAVE_OPENPGP). Only the byte work is here; the MIME
 // around it is UltraMailSecureMime.cpp's. Not a public header.
-// Version: 0.2.0 - S/MIME on UltraCrypt
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

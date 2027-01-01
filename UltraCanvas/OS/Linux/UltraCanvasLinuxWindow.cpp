@@ -1,49 +1,5 @@
 // OS/Linux/UltraCanvasLinuxWindow.cpp
 // Complete Linux window implementation with all methods
-// Version: 1.16.0 - the window's picture is a pixmap of its own: frames are put together in it and copied to
-//                   the window (InvalidateWindowNative), and what comes to light is copied from it (Expose).
-//                   No backing store is asked for any more: the X server's own copy did not reach the
-//                   screen while a screen saver window was up, any program's, and the window froze
-// Version: 1.15.2 - a window placed on a monitor of another scale before it is shown has its size in that
-//                   monitor's pixels, WindowType::Desktop (config.desktopArea) too; both were sized with
-//                   the scale of the monitor the window was made on
-// Version: 1.15.1 - Hide withdraws the window (XWithdrawWindow): one hidden on another virtual desktop,
-//                   where the window manager had unmapped it already, came back with that desktop
-// Version: 1.15.0 - SetBadgeCount: the number on the application's icon in the panel or dock
-//                   (com.canonical.Unity.LauncherEntry, UltraCanvasLinuxLauncherEntry.cpp)
-// Version: 1.14.0 - RequestAttention: the ICCCM urgency hint, and _NET_WM_STATE_DEMANDS_ATTENTION
-//                   asked of the window manager while the window is mapped
-// Version: 1.13.0 - GetWindowPosition is the corner of the window manager's frame (_NET_FRAME_EXTENTS
-//                   taken off the content's corner), as on Windows and macOS and as SetWindowPosition
-//                   takes it - a position read and set again no longer moves the window down by its
-//                   title bar; GetContentScreenOrigin answers the content's corner; a move brings
-//                   config_.x / config_.y along (they stayed where the window was made)
-// Version: 1.12.1 - a move is told to onWindowMove (TellMoveWithResize): X11 reports it with
-//                   ConfigureNotify, which was taken as a resize alone, so the callback never ran
-// Version: 1.12.0 - SetAlwaysOnTop: _NET_WM_STATE_ABOVE added or removed while the window lives - asked
-//                   of the window manager when the window is mapped, written to the property it reads
-//                   at the next map when it is not
-// Version: 1.11.0 - RaiseAndFocus brings a window on another virtual desktop to the one in view
-//                   first (MoveToCurrentDesktop, IsOnCurrentDesktop): asked only to activate it,
-//                   a window manager marked it "wants attention" where it lay, or changed the desktop
-// Version: 1.10.0 - the destructor releases the native half, so a window never closed
-//                   does not leave its X window and surfaces behind
-// Version: 1.9.2 - Hide() with no application left does not reach for the display
-// Version: 1.9.1 - a popup's own window takes the keys pressed over it too (no window manager: the focus
-//                  follows the pointer), which the application hands to the window the popup belongs to
-// Version: 1.9.0 - WindowType::Popup: override-redirect, _NET_WM_WINDOW_TYPE_POPUP_MENU, takes
-//                  the pointer, mapped raised; SetNativeWindowShape (the shape extension)
-// Version: 1.8.0 - WindowType::Tooltip: override-redirect, _NET_WM_WINDOW_TYPE_TOOLTIP, an
-//                  empty input shape (the pointer passes through), raised as it is mapped
-// Version: 1.7.0 - RaiseAndFocus raises the window itself as well (XRaiseWindow): with
-//                  no window manager the _NET_ACTIVE_WINDOW request alone raised nothing
-// Version: 1.6.0 - WindowType::SessionLock: fullscreen, above, undecorated (not enforced)
-// Version: 1.5.0 - WindowConfig::alwaysOnTop: _NET_WM_STATE_ABOVE on any window type
-// Version: 1.4.0 - WindowType::Desktop covers config.desktopArea when given
-// Version: 1.3.0 - WindowType::Notification: EWMH notification type, above,
-//                  sticky, out of taskbars, input hint off
-// Version: 1.2.0 - per-monitor HiDPI: physical surface/window, hybrid DPI detect
-// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

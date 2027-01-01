@@ -14,8 +14,6 @@
 //     which must end it, with the companion handing back its exit code.
 //
 // Windows Release builds only: the companion exists nowhere else.
-// Version: 1.0.0
-// Last Modified: 2026-10-15
 // Author: UltraCanvas Framework
 
 #include <windows.h>

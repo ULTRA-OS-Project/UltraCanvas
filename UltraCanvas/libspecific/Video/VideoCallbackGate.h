@@ -8,8 +8,6 @@
 // that is inside and lets no more in, so the object may be destroyed after it.
 // A callback that closes its own object does not wait for itself; it must not
 // touch the object afterwards.
-// Version: 0.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASVIDEOCALLBACKGATE_H

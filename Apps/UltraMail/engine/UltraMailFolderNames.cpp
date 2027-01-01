@@ -1,9 +1,4 @@
 // Apps/UltraMail/engine/UltraMailFolderNames.cpp
-// Version: 0.5.0 - every text goes through Tr
-// Version: 0.4.0 - FoldersToDownload
-// Version: 0.3.0 - NewFolderName: a JMAP account's names are plain UTF-8
-// Version: 0.2.0 - NewFolderName / CanDeleteFolder
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailFolderNames.h"
 #include "UltraLocalisation/UltraLocalisation.h"

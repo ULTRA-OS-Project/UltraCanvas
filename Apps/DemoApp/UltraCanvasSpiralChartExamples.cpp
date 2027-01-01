@@ -5,8 +5,6 @@
 // visits, a week per turn - with the display (ribbon, band, line), the colour
 // map and the direction to change, and a period slider: wind the spiral to
 // another period and watch the rhythm line up or drift.
-// Version: 1.0.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

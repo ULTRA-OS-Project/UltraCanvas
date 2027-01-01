@@ -12,12 +12,6 @@
 //
 // Share links are not FTP's to give - there is no request that mints one -
 // so CreateShareLink answers Unsupported.
-// Version: 0.2.1 - what a request was doing is a LocalisedText
-// Version: 0.2.0 - the server as a form asks for it (FtpServer, FtpServerOf,
-//                  FtpServerUrl, FtpDefaultPort); a scheme the provider does
-//                  not speak is refused at Verify (FtpSchemeKnown)
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

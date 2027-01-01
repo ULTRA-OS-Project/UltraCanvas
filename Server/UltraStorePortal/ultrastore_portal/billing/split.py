@@ -21,10 +21,6 @@ The store's own cloud storage (storage/) has no publisher behind it: the
 whole net is the store's.
 
 What is not here: the payment provider's fee.
-
-Version: 0.12.0 - the whole net of a storage order is the store's
-Version: 0.9.0 - the tax first, the fee on the net
-Version: 0.7.0
 """
 
 from __future__ import annotations

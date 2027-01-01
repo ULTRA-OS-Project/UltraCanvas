@@ -1,8 +1,6 @@
 // Apps/MobilePC/MobilePCControlPad.cpp
 // The phone's control pad: built from UltraCanvas elements, its touchpad a
 // container that passes the fingers on to the desktop's touchpad.
-// Version: 0.1.1
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "MobilePCControlPad.h"

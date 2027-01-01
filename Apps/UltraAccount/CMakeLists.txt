@@ -9,7 +9,6 @@
 #                     UltraAccount app and by the applications that rest on
 #                     the account - UltraAuthenticator's recovery today.
 #   UltraAccount      the window.
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT ULTRACANVAS_LIBRARY)

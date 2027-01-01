@@ -25,7 +25,6 @@
 //  3. **The file is CP1252**, not UTF-8, and semicolon-separated with CRLF
 //     line endings. An umlaut written as UTF-8 arrives as two wrong characters
 //     in a Kanzlei's system.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

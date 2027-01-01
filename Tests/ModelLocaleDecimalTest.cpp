@@ -24,10 +24,6 @@
 // all. Each text writer's output is compared byte for byte between the two
 // locales; none of them embeds a date, so the two runs agree exactly unless
 // the locale leaked in.
-// Version: 1.2.0 - ASCII STL, both halves; the locale switches move to LocaleTestSupport.h
-// Version: 1.1.0 - the writers too, byte for byte between the two locales
-// Version: 1.0.0
-// Last Modified: 2026-11-12
 // Author: UltraCanvas Framework
 
 #include "LocaleTestSupport.h"   // InLocale, CommaDecimalLocale - both switches

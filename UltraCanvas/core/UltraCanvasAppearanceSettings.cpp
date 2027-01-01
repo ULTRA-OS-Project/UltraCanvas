@@ -1,13 +1,5 @@
 // core/UltraCanvasAppearanceSettings.cpp
 // Appearance.conf: the text and back, the choices over the host, the file.
-// Version: 1.4.0 - scrollbar, scrollbarshow, corners; lines not known are written back
-// Version: 1.3.0 - one application's own file: FileNameFor, FilePathFor, LoadFor, SaveFor
-// Version: 1.2.0 - Save(error): the system's reason when the file cannot be written
-// Version: 1.1.1 - Save: the replace is tried again while another program holds the file
-//                  (Windows), then written in place - a quick second choice no longer fails
-// Version: 1.1.0 - lighttext=firm|plain
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #include "UltraCanvasAppearanceSettings.h"
 #include "UltraCanvasSettingsFolder.h"

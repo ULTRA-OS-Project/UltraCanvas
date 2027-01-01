@@ -13,7 +13,6 @@
 //     JP), then one by the same designer; then text faces that can carry a
 //     document - italics, several weights, a variable weight axis.
 // The order is stable: equal scores go by name.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

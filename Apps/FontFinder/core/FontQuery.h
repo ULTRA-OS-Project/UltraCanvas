@@ -4,7 +4,6 @@
 // designers, variable fonts only, the installed ones hidden; by name or the
 // newest first. And the names a person reads for the catalogue's
 // categories, scripts and licences.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

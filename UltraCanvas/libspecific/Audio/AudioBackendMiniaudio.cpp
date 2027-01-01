@@ -12,18 +12,6 @@
 // through OS/iOS/UltraCanvasiOSAudioSession, which sets the category the open
 // streams need and deactivates it after the last one, so an app does not stop
 // the user's music by merely starting. The microphone permission is iOS's.
-// Version: 0.6.0 - an input stream of what the computer plays (AudioStreamConfig::systemOutput): WASAPI's
-//                  loopback, the default output's monitor source on PulseAudio and PipeWire
-// Last Modified: 2027-01-01
-// Version: 0.5.0 - a stream opens the device its deviceId names (it was read by nobody: every stream opened
-//                  the system's default); a device's id is what the system's sound API calls it, the same
-//                  after a restart or another device plugged in (it was the place in the list)
-// Last Modified: 2026-12-27
-// Version: 0.4.0 - MP3 decoded as it comes in (OpenStreamDecoder)
-// Last Modified: 2026-12-26
-// Version: 0.3.0 - iOS: the audio session per stream, iOS's microphone permission
-// Last Modified: 2026-12-01
-// Version: 0.2.0
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_ENABLE_AUDIO

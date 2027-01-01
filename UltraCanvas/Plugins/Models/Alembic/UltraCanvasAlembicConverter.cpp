@@ -2,8 +2,6 @@
 // AbcGeom meaning on top of the Ogawa structure layer. Declared in
 // UltraCanvasAlembicConverter.h.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 
 #include "Models/Alembic/UltraCanvasAlembicConverter.h"

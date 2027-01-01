@@ -1,6 +1,5 @@
 // Apps/FontFinder/core/FontVerify.cpp
 // See FontVerify.h.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "FontVerify.h"
 

@@ -11,8 +11,6 @@
 // pass and data-dependent (Argon2d) after that, as the RFC defines it; the
 // memory addresses it touches there depend on the password, which is the
 // algorithm's documented trade-off, not a flaw of this code.
-// Version: 1.0.0
-// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCryptArgon2.h"
 #include "UltraCrypt/UltraCryptCore.h"   // UltraCrypt_SecureZero

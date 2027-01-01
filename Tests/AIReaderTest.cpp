@@ -18,8 +18,6 @@
 // Extra .ai files are imported and reported; with AI_TEST_SVG_DIR set, each
 // imported document is also written there as SVG for a look.
 // Exit code is the number of failed checks.
-// Version: 1.0.0
-// Last Modified: 2026-09-17
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/Plugins/Vector/UltraCanvasMetafileConverters.h"

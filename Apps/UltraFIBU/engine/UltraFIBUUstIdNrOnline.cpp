@@ -1,7 +1,6 @@
 // Apps/UltraFIBU/engine/UltraFIBUUstIdNrOnline.cpp
 // Request building and response reading for VIES and BZSt eVatR. No sockets
 // here - the transport is injected (see the header).
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUUstIdNrOnline.h"
 

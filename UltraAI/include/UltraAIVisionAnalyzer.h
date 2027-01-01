@@ -1,8 +1,6 @@
 // UltraAI/include/UltraAIVisionAnalyzer.h
 // Provider-agnostic image analysis interface (caption, OCR, detection,
 // classification, visual Q&A).
-// Version: 0.1.0
-// Last Modified: 2026-05-08
 // Author: UltraAI Module
 #pragma once
 

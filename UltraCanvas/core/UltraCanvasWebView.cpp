@@ -1,19 +1,6 @@
 // core/UltraCanvasWebView.cpp
 // A web page as an element: PageLoader + ElementBuilder + history.
 // See include/UltraCanvasWebView.h.
-// Version: 1.7.0 - the error page in the user's language (Tr)
-// Version: 1.6.0 - SetOpensWebLinks: http(s) links to onExternalLink when off;
-//                  ScrollBy; Clear
-// Version: 1.5.0 - <video> and <audio> in the framework's video player, kept
-//                  across rebuilds of one page (MakeMedia)
-// Version: 1.4.0 - onOpenInNewWindow: target="_blank" links go to the host
-// Version: 1.3.0 - a download keeps the page on show, its address and history
-// Version: 1.2.0 - file inputs choose through onChooseFiles
-// Version: 1.1.0 - forms the reader fills in and sends: SetInteractiveForms,
-//                  SubmitForm (GET as a navigation, POST through LoadPost); what
-//                  was typed survives a rebuild
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWebView.h"

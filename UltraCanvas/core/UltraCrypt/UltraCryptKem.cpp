@@ -1,8 +1,6 @@
 // core/UltraCrypt/UltraCryptKem.cpp
 // Key encapsulation (UltraCryptCore.h, "Key encapsulation"): ML-KEM-768 of
 // FIPS 203 through the vendored mlkem-native, with UltraCrypt's random numbers
-// Version: 0.1.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCrypt/UltraCryptCore.h"

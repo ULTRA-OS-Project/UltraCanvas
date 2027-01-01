@@ -1,12 +1,5 @@
 // Plugins/UltraIM/signal/SignalDaemon.cpp
 // signal-cli found, started as the provider's child process and stopped again
-// Version: 0.2.1 - Windows: a process that ended by itself is let go of (ProcessId() 0, as on POSIX);
-//                  cmd.exe by its full path
-// Version: 0.2.0 - the proxy setting as Java options (DaemonProxyFor, ChooseDaemonProxy,
-//                  JavaToolOptionsWith, JvmTookOptions, SignalCliTakesProxy); Start sets variables in
-//                  the child's environment
-// Version: 0.1.0
-// Last Modified: 2026-11-19
 // Author: UltraCanvas Framework
 
 #include "SignalDaemon.h"

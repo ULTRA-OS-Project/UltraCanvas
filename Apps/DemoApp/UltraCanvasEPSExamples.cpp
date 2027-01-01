@@ -1,10 +1,5 @@
 // Apps/DemoApp/UltraCanvasEPSExamples.cpp
 // EPS (Encapsulated PostScript) vector graphics demo examples
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): each drawing
-//                  in a card, the features panel as a notes card beside them,
-//                  the status line at the bottom sized to its text
-// Version: 1.0.1
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

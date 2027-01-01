@@ -4,9 +4,6 @@
 // a minute per scheme and host - the exceptions, and the machine itself, which
 // is always reached directly. Portable; the operating system is asked through
 // UltraNet_DetectSystemProxyFor in OS/<Platform>/UltraNetSupport.
-// Version: 0.1.1 - UltraNet_ResolveTunnelProxy
-// Version: 0.1.0
-// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNet/UltraNetCore.h"

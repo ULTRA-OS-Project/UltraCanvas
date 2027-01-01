@@ -6,8 +6,6 @@
 // the objects are indexed by id, the connections are turned into a
 // parent-to-children map, and only then does anything walk from the scene root.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-11
 // Author: UltraCanvas Framework
 
 #include "Models/FBX/UltraCanvasFbxConverter.h"

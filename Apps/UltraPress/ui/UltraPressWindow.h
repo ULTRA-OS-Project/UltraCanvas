@@ -5,20 +5,6 @@
 // model and re-renders the preview; Save writes the site folder; Publish
 // writes the site in its output (UltraPressSite.h) and uploads it onto the site's host (an UltraCloud
 // account, hosting/UltraPressHosting.h) on a worker thread.
-// Version: 0.9.1 - Publish writes the site's output (HTML + JavaScript or WebAssembly), chosen in the site's settings
-// Version: 0.10.0 - the look is chosen in the framework's Theme dialog (System, Light, Dark); onLookChosen is gone
-// Version: 0.9.0 - the look is the policy's theme; the toggle asks the program through onLookChosen
-// Version: 0.8.6 - SetDark writes no file: the look is saved with the window's size on close
-// Version: 0.8.3 - the address checked as typed (IsSiteAddress), said under the field
-// Version: 0.8.2 - the site's settings in the property pane: ShowSiteSettings, SetSiteProperty
-// Version: 0.8.0 - the look: SetDark, the theme's colours on the columns and dialogs
-// Version: 0.7.4 - the rich editor's toolbar
-// Version: 0.7.3 - a richtext block edited in place with the RichTextEdit
-// Version: 0.7.0 - text edited in place on the page
-// Version: 0.6.0 - the media library: Pick... on a picture property, Media library... in the side column
-// Version: 0.5.0 - Publish and Host...
-// Version: 0.3.0
-// Last Modified: 2026-11-11
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -4,10 +4,6 @@
 // cards' streams, the camera and its switch, the battery - shared by the X11 and the Wayland
 // backends (UltraCanvasLinuxDesktopShell.cpp, Wayland/UltraCanvasWaylandDesktopShell.cpp).
 // Not a public header; applications include UltraCanvasDesktopShell.h.
-// Version: 1.2.0 - ReadCameras, SwitchCameras: the USB cameras' `authorized` switch
-// Version: 1.1.0 - ProbeBattery: the time to empty and to full; not a peripheral's battery
-// Version: 1.0.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 #pragma once
 

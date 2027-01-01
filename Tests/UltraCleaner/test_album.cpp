@@ -6,7 +6,6 @@
 // files, so the suite stays free of image fixtures and of libvips. Decoding
 // itself is exercised end to end against the reference album with
 // `UltraCleaner --album` (see Docs/UltraCleaner/README.md).
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

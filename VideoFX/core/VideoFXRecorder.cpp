@@ -4,9 +4,6 @@
 // as an export's is (the same quality, preset and hardware rules); the frame
 // clock is the caller's, mapped onto the file's rate. The sound track, where
 // one is asked for, is the caller's samples laid on the same clock.
-// Version: 0.20.0 - PushAudio: a sound track on the same clock, gaps silent, as long as the picture
-// Version: 0.17.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "VideoFX/VideoFX.h"

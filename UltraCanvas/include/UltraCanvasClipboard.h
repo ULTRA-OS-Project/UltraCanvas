@@ -1,7 +1,5 @@
 // include/UltraCanvasClipboard.h
 // Platform-independent clipboard core functionality
-// Version: 1.1.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework
 #pragma once
 

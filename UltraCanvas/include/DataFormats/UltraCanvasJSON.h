@@ -23,7 +23,6 @@
 // - Integers are preserved exactly through int64; numbers outside int64 range
 //   are held as double.
 //
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #pragma once

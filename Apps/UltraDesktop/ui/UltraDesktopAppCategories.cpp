@@ -1,12 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopAppCategories.cpp
 // Where an application goes in the Apps window. See the header.
-// Version: 0.3.1 - the filter ignores capitals in every script; an accent may be left out
-// Version: 0.3.0 - the suite has 21 applications (UltraMail, ChatCube, UltraViewer,
-//                  UltraAuthenticator, UltraNotifications, UltraPassword, SmartHome Center,
-//                  UltraTexter, UltraAccount, UltraFeedback, UltraCanvasDemo); Recent leaves
-//                  the suite's applications out while the suite's group is shown
-// Version: 0.2.0 - the Pinned and ULTRA OS app suite groups
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopAppCategories.h"

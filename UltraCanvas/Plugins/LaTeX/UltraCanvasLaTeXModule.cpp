@@ -6,8 +6,6 @@
 // the core depends on; everything else (MicroTeX, the backend, the concrete
 // view) stays private to the module. See UltraCanvasLaTeXModuleABI.h.
 //
-// Version: 1.0.0
-// Last Modified: 2026-06-29
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_PLUGIN_LATEX

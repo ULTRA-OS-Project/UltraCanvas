@@ -14,11 +14,6 @@
 #   ultrastoreadmin      the window when started plainly, the commands when
 #                        given one.
 #
-# Version: 0.4.0 - core/CatalogSite.cpp
-# Version: 0.3.0 - core/PortalQueue.cpp; a desktop notification with UltraMessage
-# Version: 0.2.1 - core/Finance.cpp
-# Version: 0.2.0 - the window
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT TARGET UltraStoreCore)

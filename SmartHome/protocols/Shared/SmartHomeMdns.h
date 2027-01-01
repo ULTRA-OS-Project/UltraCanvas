@@ -2,8 +2,6 @@
 // Multicast DNS and DNS-SD (RFC 6762, RFC 6763), as a querier only: finding
 // Thread border routers (_meshcop._udp) and Matter nodes (_matterc._udp,
 // _matter._tcp) on the local network, over IPv4 and IPv6.
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 //
 // The framework's own mDNS plug-in sits on Avahi, Bonjour or Win32 and

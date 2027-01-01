@@ -2,19 +2,6 @@
 // Types for the VideoFX module: results, media information, frames, effects,
 // timeline segments and export settings. No FFmpeg type appears here - the
 // engine behind them is private to the module and can be swapped.
-// Version: 0.20.0 - VideoFXRecorderSettings' audioSampleRate, audioChannels, audioCodec, audioBitRate
-// Version: 0.18.0 - VideoFXOverlay's formatted text (richText, fontFamily, textAlign, lineSpacing,
-//                  letterSpacing), drawn by the host's text renderer
-// Version: 0.17.0 - VideoFXRecorderSettings / VideoFXPixelLayout: frames a program pushes
-//                  one by one (a screen recording) encoded to a file as they come
-// Version: 0.16.1 - keepFacesInView on a video segment reads three frames of the clip
-// Version: 0.16.0 - VideoFXOverlay::effects: an image or video overlay's own look
-// Version: 0.15.0 - keepInView / keepFacesInView on a video segment: the Fill crop
-//                  stays around the regions (faces found in a sampled frame)
-// Version: 0.14.0 - VideoFXFileFormat / VideoFXFileKind (VideoFX_GetFileFormats),
-//                  VideoFXPictureReader (VideoFX_SetPictureReader)
-// Version: 0.13.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 #pragma once
 

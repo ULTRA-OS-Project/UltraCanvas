@@ -1,7 +1,5 @@
 // MatterProtocol.cpp
 // The Matter backend on the in-tree stack (protocols/Matter/stack).
-// Version: 2.1.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "MatterProtocol.h"

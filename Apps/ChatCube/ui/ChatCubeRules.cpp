@@ -1,8 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeRules.cpp
 // The house rules, the reasons of a report and the legal texts - see the
 // header.
-// Version: 0.1.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeRules.h"

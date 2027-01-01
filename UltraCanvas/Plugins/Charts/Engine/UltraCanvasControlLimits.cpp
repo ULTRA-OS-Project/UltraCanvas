@@ -1,9 +1,5 @@
 // Plugins/Charts/Engine/UltraCanvasControlLimits.cpp
 // Statistical process control, UI-free: limits and run rules.
-// Version: 1.1.0 - X-bar-S, p, np, c, u; Nelson rules; stages, exclusions,
-//   baselines; capability
-// Version: 1.0.0
-// Last Modified: 2026-11-06
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/UltraCanvasControlLimits.h"

@@ -20,9 +20,6 @@
 //
 // The same three formats copy rows to the clipboard (RowsText): the rows
 // selected in Browse or in the console's result.
-// Version: 0.3.0 - ExportOptions::postamble
-// Version: 0.2.0 - RowsText, QuotedName: rows as text for the clipboard
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

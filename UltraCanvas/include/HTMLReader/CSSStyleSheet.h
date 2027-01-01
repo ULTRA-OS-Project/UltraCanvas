@@ -4,16 +4,6 @@
 // descendant chains, the box-model / typography / color properties, and a
 // specificity-ordered cascade. Framework-independent: value types here are
 // plain structs; HTMLElementBuilder maps them onto CSSLayout/widget types.
-// Version: 1.4.0 - StyleSheet::ParseImports: a sheet's @import rules (href,
-//                  media), for whoever loads the sheets to fetch and inline them
-// Version: 1.3.0 - selector matching lives here, for any tree: SelectorMatches /
-//                  CompoundMatches / MatchingRules over a Traits type (the HTML
-//                  DOM's is NodeSelectorTraits; the SVG reader supplies its own)
-// Version: 1.2.0 - structural pseudo-classes (:first-child, :last-child,
-//                  :nth-child() and the -of-type forms, :only-child, :root, :empty)
-// Version: 1.1.0 - attribute selectors ([a], [a=v], ~= ^= $= *= |=)
-// Version: 1.0.0
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 #pragma once
 

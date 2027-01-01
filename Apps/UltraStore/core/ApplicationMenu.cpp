@@ -1,6 +1,5 @@
 // Apps/UltraStore/core/ApplicationMenu.cpp
 // The installed apps in the application menu (ApplicationMenu.h).
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ApplicationMenu.h"
 #include "StoreQuery.h"   // PlanLaunch, LibraryPathVariable

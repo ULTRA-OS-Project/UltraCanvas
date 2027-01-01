@@ -1,9 +1,6 @@
 // UltraAI/ui/src/SpeechTranscription.cpp
 // UltraAI as UltraCanvas's speech transcriber. See
 // include/UltraAISpeechTranscription.h.
-// Version: 1.1.0 - the local runtime's whisper engine; one with no model yet steps aside
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraAI Module
 
 #include "UltraAISpeechTranscription.h"

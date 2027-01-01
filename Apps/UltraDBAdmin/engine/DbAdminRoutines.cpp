@@ -1,9 +1,4 @@
 // Apps/UltraDBAdmin/engine/DbAdminRoutines.cpp
-// Version: 0.5.0 - DuckDB: macros, and triggers from 2.0 on
-// Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN)
-// Version: 0.3.0 - SQL Server: triggers, functions and procedures from sys.objects; CREATE OR ALTER to edit
-// Version: 0.2.0 - MySQL / MariaDB: triggers, functions and procedures; DELIMITER scripts to edit
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminRoutines.h"
 

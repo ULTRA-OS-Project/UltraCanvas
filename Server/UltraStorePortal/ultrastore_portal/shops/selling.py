@@ -11,8 +11,6 @@ The reminder comes with the daily maintenance (`ultrastore-portal shops
 remind`), `SHIP_REMINDER_DAYS` after the payment - later where the product
 promises a longer delivery - and every week after that. It is one mail for
 all the parcels that wait.
-
-Version: 0.30.0
 """
 
 from __future__ import annotations

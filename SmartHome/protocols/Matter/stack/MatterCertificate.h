@@ -10,8 +10,6 @@
 // and product, validity), and the key a device's certificate signing request
 // asks to have certified.
 //
-// Version: 1.1.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #pragma once

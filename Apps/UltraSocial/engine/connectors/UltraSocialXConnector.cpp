@@ -1,5 +1,4 @@
 // Apps/UltraSocial/engine/connectors/UltraSocialXConnector.cpp
-// Version: 0.1.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialXConnector.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8

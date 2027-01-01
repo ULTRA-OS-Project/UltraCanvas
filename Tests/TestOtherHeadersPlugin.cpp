@@ -8,8 +8,6 @@
 // framework was not built from, so the loader refuses both before it calls
 // UltraCanvas_PluginInit; each would register an element if it were called.
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-01
 // Author: UltraCanvas Framework
 
 #if defined(ULTRACANVAS_TEST_OTHER_HEADERS)

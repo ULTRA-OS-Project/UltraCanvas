@@ -1,8 +1,5 @@
 // Tests/UltraMail/test_messagefilter.cpp
 // "Show emails ▸" filters of the message list.
-// Version: 0.3.0 - the filter panel's conditions (MessageCriteria)
-// Version: 0.2.0 - the account bar's first counter: New today
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "test_framework.h"

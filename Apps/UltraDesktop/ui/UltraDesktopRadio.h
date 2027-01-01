@@ -13,8 +13,6 @@
 // on one thread and decodes it on another; the sound goes to the desktop's
 // output (UltraCanvasAudioPlayer's sink). Between the sound a station can send
 // the title of what is on (RadioSound takes the two apart).
-// Version: 0.2.0 - RadioStation::languages, LanguagesOf
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

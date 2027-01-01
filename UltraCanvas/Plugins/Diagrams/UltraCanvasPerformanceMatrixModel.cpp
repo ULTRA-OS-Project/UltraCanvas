@@ -1,9 +1,5 @@
 // Plugins/Diagrams/UltraCanvasPerformanceMatrixModel.cpp
 // The UI-free model of the performance matrix and its sample models.
-// Version: 1.2.0 - JSON interchange of the whole model, CSV of the population
-// Version: 1.1.0 - the population: placement, counts, groups, targets, SampleTeam
-// Version: 1.0.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasPerformanceMatrixModel.h"

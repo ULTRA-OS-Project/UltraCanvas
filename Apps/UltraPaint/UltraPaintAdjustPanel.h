@@ -26,10 +26,6 @@
 // adjustment added there appears here (under More) without a line in this
 // file. Every control is a framework element: sliders, switches, the curve
 // editor, the histogram chart, collapsible panels.
-// Version: 1.2.0 - the Tint section: a colour picker and a strength; OfferForeground, Host's
-//                  pickerLook and pickerDesign
-// Version: 1.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 

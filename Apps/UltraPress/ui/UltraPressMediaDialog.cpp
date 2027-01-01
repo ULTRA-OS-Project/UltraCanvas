@@ -1,11 +1,5 @@
 // Apps/UltraPress/ui/UltraPressMediaDialog.cpp
 // See UltraPressMediaDialog.h.
-// Version: 0.10.0 - every picture, drawing and 3D model can be added; what browsers do not show becomes a PNG or JPEG
-// Version: 0.9.0 - every text of the dialog goes through Tr (UltraLocalisation)
-// Version: 0.8.0 - the theme's colours, light or dark
-// Version: 0.7.1 - a picture's pixels in the row; Remove unused
-// Version: 0.6.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressMediaDialog.h"
 #include "UltraPressTheme.h"

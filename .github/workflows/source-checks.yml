@@ -99,6 +99,19 @@ jobs:
             python3 scripts/check_changelog.py
           fi
 
+      # What a change did to a single source file is a note in
+      # FileHistory/pending, not a `// Version:` line in the file's head, where
+      # every two branches that touch the file conflict.
+      - name: File histories - notes in FileHistory/pending, none in a file's head (file_history.py)
+        if: *ran
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch --no-tags origin "${{ github.base_ref }}"
+            python3 scripts/file_history.py check --base FETCH_HEAD --head "${{ github.event.pull_request.head.sha }}"
+          else
+            python3 scripts/file_history.py check
+          fi
+
       # A merge commit the pull request carries that leaves out a build-file
       # line one side added - the resolution that takes the side which moved a
       # block of CMakeLists.txt into a file of its own loses what main added

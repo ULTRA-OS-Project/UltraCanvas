@@ -2,7 +2,6 @@
 // Page layout for the drawing-session print path: fitting, wrapping and
 // pagination. Nothing here knows about any platform - the device is reached
 // only through IPrintPageTarget - so all of it is testable against a fake.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "IODeviceManager/UltraCanvasIODevicePrinterPage.h"

@@ -1,11 +1,5 @@
 // OS/iOS/UltraCanvasiOSWindow.mm
 // iOS window implementation for UltraCanvas Framework.
-// Version: 1.2.0 - one of the application's stack of windows: presents only while it has the screen;
-//                  Show and RaiseAndFocus put it on top; the margins' colour is the view's, not a window's
-// Version: 1.1.0 - the frame shown inside the safe area (the view's content layer), the margins in its edge colour
-// Version: 1.0.1 - the bitmap info's two enums combined without a mixed-enum warning
-// Version: 1.0.0
-// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 // The public headers first: they define the base classes and then pull in the

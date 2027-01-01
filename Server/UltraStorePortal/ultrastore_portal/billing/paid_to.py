@@ -18,8 +18,6 @@ down (`payout_waits`), and the daily maintenance makes that payout up once
 the days are over: a week does not become a month.
 
 A payee is a row of a model that is a store.models.PaidTo.
-
-Version: 0.30.0
 """
 
 from __future__ import annotations

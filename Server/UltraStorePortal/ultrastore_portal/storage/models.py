@@ -4,14 +4,6 @@ objects in the storage behind the files (StoredContent), and the files that
 somebody without an account may fetch (SharedFile). And for what it all
 costs: who keeps the bucket and at which prices (StorageHoster,
 HosterPrice), and how much was in it day by day (StorageDay).
-
-Version: 0.7.0 - an offer has a first and a last day; a purchase knows its offer
-Version: 0.6.0 - StorageHoster, HosterPrice, StorageDay
-Version: 0.5.0 - an offer has a name
-Version: 0.4.0 - AccountStorage
-Version: 0.3.0 - SharedFile
-Version: 0.2.0 - StoredItem, StoredContent
-Version: 0.1.0
 """
 
 from __future__ import annotations

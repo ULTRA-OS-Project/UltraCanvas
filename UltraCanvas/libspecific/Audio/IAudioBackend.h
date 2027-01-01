@@ -1,8 +1,5 @@
 // libspecific/Audio/IAudioBackend.h
 // Abstract audio backend interface (one impl per platform / audio library)
-// Version: 0.2.0 - AudioStreamConfig::systemOutput, CanCaptureSystemOutput
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 #pragma once
 

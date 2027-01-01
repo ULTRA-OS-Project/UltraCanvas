@@ -18,8 +18,6 @@
 //
 // No UI stack: the layout engine is pure geometry.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-29
 // Author: UltraCanvas Framework
 
 #include "CSSLayout/CSSLayout.h"

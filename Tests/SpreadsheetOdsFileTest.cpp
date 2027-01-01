@@ -10,8 +10,6 @@
 // must let go of the file when it is done (on Windows a held file cannot be
 // deleted), and a missing file or a file that is no spreadsheet must say
 // which it is.
-// Version: 1.0.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPathUtf8.h"

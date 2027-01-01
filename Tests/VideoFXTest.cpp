@@ -10,24 +10,6 @@
 // joining segments of different sizes, GIF / WAV / WebM-free outputs, the
 // lossless cut, cancellation, the background job, a UTF-8 file name, and the
 // error codes. No media file from the repository is needed.
-// Version: 0.20.0 - VideoFXFrameRecorder's sound track: samples land at their time, a gap is
-//                  silent, an overlap is left out, the track is as long as the picture
-// Version: 0.19.0 - VideoFX_Rewrap: a file rewrapped, one cut short after its index repaired, one without refused
-// Version: 0.18.0 - a text overlay's formatting in project files, a host's text renderer
-//                  (VideoFX_SetTextRenderer / VideoFX_DrawTextOverlays), a program's file around the project
-// Version: 0.17.0 - VideoFXFrameRecorder: frames pushed with their time land on the
-//                  file's ticks, BGRA as RGBA, an odd size made even, duplicates dropped
-// Version: 0.16.2 - a clip re-exported over an old file of the same name has its faces looked for afresh
-// Version: 0.16.1 - a face only in a clip's last third still places the Fill crop
-// Version: 0.16.0 - overlay effects (filter text, the export, the preview, project files);
-//                  blur radii scaled on proxies
-// Version: 0.15.0 - the Fill crop around a video segment's keepInView
-// Version: 0.14.1 - a frame that failed to extract reads as black, not a crash;
-//                  the project tests run on Windows (drive-rooted paths, compared as paths)
-// Version: 0.14.0 - VideoFX_GetFileFormats: every type it writes written and read back;
-//                  VideoFX_SetPictureReader: picture types the application reads
-// Version: 0.13.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 
 #include "VideoFX/VideoFX.h"

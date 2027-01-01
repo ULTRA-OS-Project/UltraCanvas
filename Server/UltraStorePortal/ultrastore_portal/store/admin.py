@@ -3,8 +3,6 @@ staff. The decisions - a publisher approved, a release published - are made
 on the operator's pages (/operator/), which write the audit log and mail
 the publisher; here a state is a read-only field, so nothing is decided
 around them.
-
-Version: 0.1.0
 """
 
 from django.contrib import admin

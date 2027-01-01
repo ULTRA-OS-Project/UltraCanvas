@@ -1,23 +1,5 @@
 # UltraCanvas/CMakeLists.txt
 # UltraCanvas Core Library - Builds as separate static library with optional plugins
-# Version: 1.5.10 - Wayland: wlr-screencopy and xdg-output; XFixes for the pointer in a recording
-# Version: 1.5.9 - uc-localisation: UltraLocalisationOrder.cpp
-# Version: 1.5.8 - the system's audio decoder on Windows, macOS, iOS and Android; libopusenc without a pkg-config file
-# Version: 1.5.7 - uc-audiofx: the time stretch
-# Version: 1.5.6 - uc-audiofx: loudness, noise reduction; KissFFT is compiled there, once
-# Version: 1.5.5 - uc-audiofx: the AudioFX module, effects on decoded sound, in every build
-# Version: 1.5.4 - WebAssembly builds keep the XAR plugin (zlib only): the Vector plugin reads .xar there too
-# Version: 1.5.3 - uc-localisation links CoreFoundation on Apple (the system's number and date formats)
-# Version: 1.5.2 - core/UltraCanvasSlideShowPlayer.cpp: the slide show player and the presenter view
-# Version: 1.5.1 - an iOS, tvOS, visionOS or watchOS configure stops with a message naming the
-#                  missing backend
-# Version: 1.5.0 - ultracanvas-module-link-probes: every module archive linked on its
-#                  own, whole, with no core, so an undeclared dependency fails here
-# Version: 1.4.9 - uc-net links UltraCanvasTextUtils, so a program that links UltraNet
-#                  without the core (ultradbadmin-relay) resolves Trim and Base64Encode
-# Version: 1.4.8 - the static link cycle between the core and UltraRTC is declared, so a static build links
-# Version: 1.4.7
-# Last Modified: 2026-12-28
 # Author: UltraCanvas Framework
 
 cmake_minimum_required(VERSION 3.16)

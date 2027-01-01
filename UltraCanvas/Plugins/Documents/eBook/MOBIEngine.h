@@ -21,8 +21,6 @@
 // ReadCoverImageFromFile finds it without loading the book - and so also for
 // a DRM-protected or HUFF/CDIC-compressed one, whose images are stored
 // plainly - for a file manager's thumbnails.
-// Version: 1.3.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework
 #pragma once
 

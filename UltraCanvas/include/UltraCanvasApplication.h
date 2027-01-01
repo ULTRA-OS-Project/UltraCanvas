@@ -1,45 +1,5 @@
 // include/UltraCanvasBaseApplication.h
 // Main UltraCanvas Framework Entry Point - Unified System
-// Version: 1.26.0 - WindowDecoratedBy: whose title bar a window is, so a modal window's is not blocked
-// Version: 1.25.0 - the views the pointer enters and leaves are drawn again (RedrawPointedViews); another
-//                  shape of the theme lays the windows out again
-// Version: 1.24.0 - SetOpenFilesHandler / DeliverOpenFiles: the files another app opens with this one or
-//                  shares with it (Android, iOS)
-// Version: 1.23.0 - DispatchMeasuredWheel: a wheel event that measured its travel goes to the
-//                  elements that take travel as it is, to the others as whole steps
-// Version: 1.22.1 - EndTouchPressForGesture: a second finger ends the first one's press, no click;
-//                  IsTouchHeld: a finger's hold that an element took is still down
-// Version: 1.22.0 - ShowEditMenuNative: the platform's own Cut / Copy / Paste menu for a text element
-//                  (iOS); TouchDragSlop: how far a finger moves before its press is a drag
-// Version: 1.21.0 - press and hold: a finger resting on one spot gets what a right click gets there
-//                  (a context menu), and the press it ended clicks nothing (TouchHoldFired)
-// Version: 1.20.0 - finger-drag scrolling: a press a finger made that drags over a scroll view
-//                  scrolls it, and flings on when let go (HandleTouchScroll)
-// Version: 1.19.2 - GetInstalledFontFamilies on the installed fonts' catalogue's enumeration
-//                  (UltraCanvasInstalledFonts.h)
-// Version: 1.19.1 - iOS: the UIKit backend in OS/iOS; fontconfig paths compiled for iOS too
-// Version: 1.20.0 - the application's own look (GetAppLook / SetAppLook): light or dark for this
-//                  application alone, kept in Appearance.<App>.conf and applied over the host
-// Version: 1.19.0 - Appearance.conf over the host, the settings watcher (a change reaches a running application)
-// Version: 1.18.0 - under FollowHost, Light and Dark the elements follow the theme by default
-// Version: 1.17.0 - the theme policy (SetThemePolicy / SetThemeProvider): the theme built
-//                  from the host at start and on every host change, a window's ground from it
-// Version: 1.16.0 - GetHostAppearance: the desktop's look (dark, contrast, accent, fonts,
-//                  text scale) from the platform, refreshed on its change event, the
-//                  ULTRACANVAS_HOST_APPEARANCE override; the system fonts served from it
-// Version: 1.15.0 - SetSystemFontStyle / SetDefaultMonospacedFontStyle pin the system fonts
-// Version: 1.14.0 - UltraCanvasApplication is the Wayland backend under ULTRACANVAS_DISPLAY_WAYLAND
-// Version: 1.13.0 - RunAfterMainLoop(): the platform's step once the main loop has ended
-// Version: 1.12.0 - GenerateBitmapScalingConfig: fontconfig's bitmap-font scaling rules
-// Version: 1.12.0 - DestroyWindows(), so a window is destroyed while its application lives
-// Version: 1.11.0 - CloseAllWindows(), and ULTRACANVAS_CLOSE_AFTER_MS for a test that must end
-// Version: 1.10.0 - GenerateFontAliasConfig: the generic family aliases as a fontconfig document
-// Version: 1.9.0 - ClosingEndsApplication: whether a window's close ends Run()
-// Version: 1.8.1 - IsKeyPressed checks the key code against the table (KeyStateCount)
-// Version: 1.8.0 - keys aimed at a blocked window go to the modal
-// Version: 1.7.0 - a theme change reaches every window
-// Version: 1.6.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 

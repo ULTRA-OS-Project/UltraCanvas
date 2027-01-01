@@ -3,7 +3,6 @@
 // and the endpoints exchange, the codec between the public types and JSON,
 // identifiers, topic matching and the per-platform default paths. Nothing in
 // this header is public API.
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

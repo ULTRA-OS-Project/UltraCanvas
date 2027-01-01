@@ -14,10 +14,6 @@
 //
 // Self-contained: no test framework, no UI stack, links only NetworkMonitor.
 //
-// Version: 0.6.1 - the loopback filter check counts only loopback sockets on the test's
-//                 ports: another process's connection elsewhere can share a port number
-// Version: 0.6.0
-// Last Modified: 2026-12-09
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NetworkMonitor/NetworkMonitor.h"
 #include "NetworkMonitor/NetworkMonitorAddress.h"

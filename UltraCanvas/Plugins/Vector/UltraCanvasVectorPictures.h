@@ -17,9 +17,6 @@
 // headless server) builds instead. With the stand-in nothing decodes and no
 // file is read: a writer keeps the JPEGs it can pass through as they are
 // and reports the other pictures as skipped.
-// Version: 1.0.0 - PictureBytes, DecodePicture, LoadPictureFile, JpegSize, PictureDib, Ascii85,
-//                  OutlineSegs, TurnPicture
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 #pragma once
 

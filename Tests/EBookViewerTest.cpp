@@ -4,8 +4,6 @@
 // font-size changes, TOC toggling, and close — without a window (nothing is
 // rendered; this verifies widget wiring and content building only).
 // Links the full UltraCanvas library.
-// Version: 1.0.0
-// Last Modified: 2026-07-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasEBookViewer.h"

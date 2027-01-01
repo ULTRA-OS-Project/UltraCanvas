@@ -12,8 +12,6 @@
 // Shapes that were selected when the recording began are `selected` in the
 // script: run again, it works on what is selected then. Every other shape it
 // did not draw itself is spoken of by its name (Docs/ArtCreator/Scripting.md).
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 

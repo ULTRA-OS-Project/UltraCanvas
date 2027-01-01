@@ -1,0 +1,10 @@
+# UltraCanvas/include/UltraCanvasSpreadsheetFormula.h
+
+- **1.8.0** (2026-12-22) references as results: FormulaReference (OFFSET, INDIRECT, INDEX, and the range an IF or a CHOOSE picks), ROW and COLUMN, the ':' between two of them (A1:OFFSET(A9,-1,0)); a formula evaluated by itself knows its cell; a LET name keeps the cells it was given; FillsWholeSheet: =A:A below row 1 is #SPILL!
+- **1.7.0** TRUE() and FALSE() are read as calls; a number as text by FormulaNumberText; FunctionCallArgument::isReference, FunctionDefinition::singleValue and forcesArrays; the functions of 1.0 are registered with the others; SUMIF and AVERAGEIF depend on all the cells they add; references read in one place (ReadReference): whole columns and rows (A:C, 1:3), Sheet1!A1 beside Sheet1.A1; a character no formula has is an error, not passed over (=1\2 was 12); FunctionCallArgument::named; MarkFunctionDirty
+- **1.6.0** help while a formula is typed: FormulaNameAtCaret, FormulaCompletionHint, CompleteFormulaText, FormulaArgumentHelp, FormulaAggregatesRange
+- **1.5.0** arrays: FormulaValue::Array, array constants {1,2;3,4}, ranges and element-wise arithmetic as arrays, A1# spill references, the @ operator, LET and LAMBDA, omitted arguments; the engine spills a dynamic array result (#SPILL! when blocked) and fills a fixed (Ctrl+Shift+Enter) array formula's range; FunctionDefinition::elementWise, EvaluateArrayFormula, ResolveSpillRange
+- **1.4.0** NamedRangeError: a name whose sheet was deleted is #REF!, not #NAME?
+- **1.3.0** AdjustReferences / GetAdjustedText removed (unused; shifted every reference by a fixed offset whatever was inserted, and rebuilt the text in parentheses)
+- **1.2.0** Recalculate follows a change to every formula that reads it (directly or through others): MarkRangeDirty, MarkAllDirty, HasPendingChanges; GetFunctionNames, ReadsNamedRanges
+- **1.1.0** error literals (#N/A, #DIV/0!, ...) tokenize instead of stalling the tokenizer on their '#'; a number becomes text as a spreadsheet writes it (12.5, not 12.500000); FormulaEvaluator::GetCallArguments gives a function the order and the shape of its arguments.

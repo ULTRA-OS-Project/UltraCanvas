@@ -1,12 +1,6 @@
 // OS/Linux/UltraCanvasLinuxDeviceProbes.cpp
 // The procfs and sysfs device probes of UltraCanvasDesktopShell on Linux,
 // shared by the X11 and the Wayland backends. See the header.
-// Version: 1.2.0 - ReadCameras, SwitchCameras: every USB camera off and on by the kernel's
-//                  `authorized` switch
-// Version: 1.1.0 - the battery's time to empty and to full (energy or charge over the rate);
-//                  a peripheral's battery (scope "Device") is not the computer's
-// Version: 1.0.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLinuxDeviceProbes.h"

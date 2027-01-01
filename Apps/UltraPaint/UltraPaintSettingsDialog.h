@@ -6,12 +6,6 @@
 // through onChanged and is saved right away; the window has only a Close
 // button. Built out of framework elements like the other dialogs and
 // shown through UltraPaintWindow::ShowDialog.
-// Version: 1.4.0 - Display > Tab style: the designs of the image tabs, each shown by an example
-// Version: 1.3.0 - the magnification glass: 5x and 6x beside 2x, 3x and 4x
-// Version: 1.2.0 - Display > Theme: System, Light or Dark for UltraPaint alone
-// Version: 1.1.0 - Display > Tool palette: an adaptive or a static toolbar
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 

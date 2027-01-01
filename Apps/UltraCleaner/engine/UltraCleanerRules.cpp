@@ -1,6 +1,4 @@
 // Apps/UltraCleaner/engine/UltraCleanerRules.cpp
-// Version: 0.69 - crash.windows.system / .kernel / .memorydump: machine-wide crash dumps
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCleanerRules.h"
 

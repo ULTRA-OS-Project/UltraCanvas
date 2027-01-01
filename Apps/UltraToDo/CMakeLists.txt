@@ -3,7 +3,6 @@
 # estimated time, a description and attached files (with thumbnails), the
 # most urgent first, a reminder before a task has to be started and an alarm
 # at its planned end.
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT ULTRACANVAS_LIBRARY)

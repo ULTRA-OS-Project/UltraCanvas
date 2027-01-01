@@ -8,8 +8,6 @@
 // Load() answers on the UI thread, later, through the callback. A newer
 // Load() or Cancel() makes the answer to an older one never arrive, so a
 // slow server cannot replace the app the user has moved on to.
-// Version: 0.1.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

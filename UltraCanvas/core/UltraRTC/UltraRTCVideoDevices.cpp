@@ -3,9 +3,6 @@
 // UltraCanvasVideoRecorder's live preview (GStreamer, Media Foundation,
 // AVFoundation, Android), with nothing recorded. Compiled into the core
 // library, where that class lives.
-// Version: 0.2.0 - FindCamera: the id a camera has now, by its name; Alive: whether it still delivers
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraRTCVideoDevices.h"

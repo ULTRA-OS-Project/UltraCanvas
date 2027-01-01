@@ -2,8 +2,6 @@
 // The desktop-language detector without a desktop: the POSIX locale and
 // LANGUAGE rules, the canonical spelling of a tag, tag equality, and that
 // the live detector answers without a display.
-// Version: 1.0.0
-// Last Modified: 2026-11-02
 // Author: UltraCanvas Framework
 #include "UltraCanvasSystemLanguage.h"
 

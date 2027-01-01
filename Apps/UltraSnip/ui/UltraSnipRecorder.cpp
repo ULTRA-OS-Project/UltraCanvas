@@ -1,8 +1,5 @@
 // Apps/UltraSnip/ui/UltraSnipRecorder.cpp
 // See the header.
-// Version: 0.3.0 - the computer's sound and the microphone in the file, the mouse pointer in the picture
-// Version: 0.2.0 - the texts go through Tr (UltraLocalisation)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraSnipRecorder.h"

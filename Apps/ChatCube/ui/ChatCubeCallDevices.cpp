@@ -1,11 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeCallDevices.cpp
 // The microphone, speaker and camera ChatCube uses, and trying them
 // (ChatCubeCallDevices.h).
-// Version: 0.3.0 - SilentCallDevices
-// Version: 0.2.0 - a device whose id changed since it was chosen is found by its name in a call and in the
-//                  tests too, not only in the Settings lists; DeviceMoveNote
-// Version: 0.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeCallDevices.h"

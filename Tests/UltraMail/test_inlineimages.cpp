@@ -1,6 +1,5 @@
 // Tests/UltraMail/test_inlineimages.cpp
 // Embedded (cid: / Content-Location / data:) vs remote images in HTML mail.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "test_framework.h"

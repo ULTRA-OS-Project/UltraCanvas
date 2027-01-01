@@ -13,9 +13,6 @@
 // - the engine reads through the framework's image reader
 // (VideoFX_SetPictureReader). An import offers FileLoader's films, pictures
 // and sound that the engine reads.
-// Version: 0.2.0 - the framework's image reader for the pictures FFmpeg does not read
-// Version: 0.1.0
-// Last Modified: 2026-10-14
 // Author: UltraCanvas Framework
 #pragma once
 

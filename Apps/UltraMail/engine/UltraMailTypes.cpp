@@ -1,9 +1,6 @@
 // Apps/UltraMail/engine/UltraMailTypes.cpp
 // FolderRole / MailSecurity / MailProtocol / authentication method /
 // signature kind <-> string mapping.
-// Version: 0.4.0 - MailProtocol, DefaultPort
-// Version: 0.3.0 - signature kind, Signature::IsActive
-// Version: 0.2.0 - authentication method
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailTypes.h"
 

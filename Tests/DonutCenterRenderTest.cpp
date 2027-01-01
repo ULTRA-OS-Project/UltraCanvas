@@ -5,8 +5,6 @@
 // out; it used to take the number with it, and the ring was empty. A number a
 // little too wide - "77%" in DejaVu Sans, where a system has no Arial - is
 // drawn smaller.
-// Version: 1.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasPieChart.h"

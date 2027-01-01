@@ -4,23 +4,6 @@
 // flag <-> IMAP-token conversion and SPECIAL-USE role detection. Kept
 // header-only and free of libcurl / UltraNet-link dependencies so the logic is
 // unit-testable without a live server.
-// Version: 0.8.0 - CreateMailboxCommand, DeleteMailboxCommand
-// Version: 0.7.0 - a quoted LIST name or delimiter is unescaped (\" and \\);
-//                  ImapResponse::AsLine (a response with its literals as quoted strings, for
-//                  the LIST / STATUS parsers); RFC822.SIZE in ParseFetchResponse
-// Version: 0.6.0 - ImapResponseReader (responses with their literals, read as they
-//                  arrive), ParseFetchResponse, UidSetString: what the batched
-//                  header and body fetches read
-// Version: 0.5.0 - DetectFolderRole: by the last level after the server's own
-//                  separator, German names, a migrated "INBOX^" prefix; only
-//                  INBOX itself is the inbox
-// Version: 0.4.0 - numbers are read as unsigned 32-bit values on every platform
-//                  (ParseImapNumber): strtol's `long` is 32 bits on Windows, so
-//                  a UIDVALIDITY, UIDNEXT or UID above 2147483647 read there as
-//                  2147483647
-// Version: 0.3.0 - UidExpungeCommand
-// Version: 0.2.0 - RawHeaderValue, SearchByMessageIdCommand (APPEND's flags)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

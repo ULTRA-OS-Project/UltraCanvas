@@ -17,7 +17,6 @@
 // which runs these commands when it is given one and opens the window when it
 // is not - and, where no UI can be built, into a command-line-only
 // `UltraFIBU` (cli/main.cpp). See UltraFIBUCli.h.
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUCli.h"
 

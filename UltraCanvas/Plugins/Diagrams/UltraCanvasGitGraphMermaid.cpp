@@ -1,8 +1,6 @@
 // Plugins/Diagrams/UltraCanvasGitGraphMermaid.cpp
 // Mermaid `gitGraph` import/export.
 //
-// Version: 1.0.0
-// Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasGitGraphMermaid.h"

@@ -10,8 +10,6 @@
 // On a platform with no backend every probe answers Unknown by design; the
 // detection checks are then skipped rather than failed, because the caller's
 // documented answer there is to leave the display out.
-// Version: 1.0.0
-// Last Modified: 2026-09-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLock.h"

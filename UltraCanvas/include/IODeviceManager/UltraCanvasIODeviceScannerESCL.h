@@ -3,7 +3,6 @@
 //
 // The backend itself is internal; this is only what
 // UltraCanvasIODeviceBackends.cpp needs to attach it.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

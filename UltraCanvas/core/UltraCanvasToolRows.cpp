@@ -1,9 +1,6 @@
 // core/UltraCanvasToolRows.cpp
 // The rows of a tool panel: icon buttons and toggles, labelled values, lists
 // (UltraCanvasToolRows.h).
-// Version: 1.1.0 - a caption longer than kCaptionBreakLength letters on two lines (TwoLineCaption)
-// Version: 1.0.0
-// Last Modified: 2026-11-27
 // Author: UltraCanvas Framework
 #include "UltraCanvasToolRows.h"
 #include "UltraCanvasFormLayout.h"

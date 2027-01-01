@@ -1,9 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeLinks.h
 // The web addresses in a message's words: where each lies, and what opens it;
 // and the word a double-click selects.
-// Version: 1.1.0 - WordAt (WordSpan): the word a double-click on a message's words selects
-// Version: 1.0.0
-// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 #pragma once
 

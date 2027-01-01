@@ -4,7 +4,6 @@
 // it is the store's own (GET /v1/affiliates/programme): a rate the store
 // does not pay is not shown.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "AffiliateWindow.h"
 

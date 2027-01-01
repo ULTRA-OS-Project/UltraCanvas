@@ -19,8 +19,6 @@
 //                 only by another user's process reads as Free, which is why
 //                 nothing here is ever presented as a guarantee.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLock.h"

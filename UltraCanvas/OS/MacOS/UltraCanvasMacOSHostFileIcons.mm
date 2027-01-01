@@ -15,12 +15,6 @@
 // is safe off the main thread, which is where a file display calls this from
 // - the same reason the "Open with" backend extracts its handler icons that
 // way (OS/MacOS/UltraCanvasMacOSFileAssociations.mm).
-// Version: 1.1.0 - asked by type only (HostFileIconProbeName), never with the
-//                  file's path; the content-type branch is compiled in (its
-//                  macro was never defined here, so every lookup read the
-//                  file itself and a folder drew the startup disk's icon)
-// Version: 1.0.0
-// Last Modified: 2026-11-01
 // Author: UltraCanvas Framework
 #include "UltraCanvasHostFileIcons.h"
 

@@ -17,8 +17,6 @@
 // them, so the rule can be read - and tested - in one place:
 //   MediaUseOf          looked at, or worked on?
 //   UltraViewerTakes    does UltraViewer come first for it?
-// Version: 1.0.0
-// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,7 +1,5 @@
 // Plugins/Diagrams/UltraCanvasCircleDiagram.cpp
 // Hub-and-spoke circle diagram infographic implementation.
-// Version: 1.0.0
-// Last Modified: 2026-08-08
 // Author: UltraCanvas Framework
 #include "Plugins/Diagrams/UltraCanvasCircleDiagram.h"
 #include "UltraCanvasTooltipManager.h"

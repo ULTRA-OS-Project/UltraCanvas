@@ -6,8 +6,6 @@
 // and the microphone (UltraSnipSound) where they are asked for. Pause stops
 // the clock as well as the capture, so the recording holds no still stretch;
 // Stop finishes the file.
-// Version: 0.2.0 - sound (the computer's, the microphone's) and the mouse pointer: Options
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

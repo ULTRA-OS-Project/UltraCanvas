@@ -12,8 +12,6 @@
 // which is how runtime-test.mjs follows it. The positions are fixed, so the
 // test knows where to click.
 //
-// Version: 0.1.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasApplication.h"

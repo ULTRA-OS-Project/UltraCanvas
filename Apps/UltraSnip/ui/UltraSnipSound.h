@@ -5,7 +5,6 @@
 // clock and handed over as one stereo track, a stretch at a time. The
 // devices deliver on threads of their own; the recording's thread takes the
 // mixed stretches (Take) and pushes them into the video file.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

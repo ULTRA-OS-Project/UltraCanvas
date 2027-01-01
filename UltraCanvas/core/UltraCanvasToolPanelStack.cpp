@@ -1,8 +1,6 @@
 // core/UltraCanvasToolPanelStack.cpp
 // The column of tool panels, its order, context panels, the rail and its
 // flyouts (UltraCanvasToolPanelStack.h).
-// Version: 1.0.0
-// Last Modified: 2026-11-27
 // Author: UltraCanvas Framework
 #include "UltraCanvasToolPanelStack.h"
 #include "UltraCanvasApplication.h"

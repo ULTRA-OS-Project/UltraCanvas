@@ -25,18 +25,6 @@
 // UltraNet, HTTPS, redirects to https:// only. (The browser sign-in itself
 // listens on a real port and exchanges its code through UltraNet.)
 //
-// Version: 0.4.0 - the sign-in asks for the scope of UltraAffiliates as well
-//                  (`affiliate`), and for the one of UltraStore's parcels
-//                  (`purchases`).
-// Version: 0.3.0 - the browser sign-in says how it starts (SignInStart): the
-//                  account's chooser - one of the accounts signed in in the
-//                  browser, another, or a new one - or its sign-up page.
-// Version: 0.2.0 - the UltraStore portal's account: sign-in through the
-//                  browser (OpenID Connect), a session with a refresh token,
-//                  the recovery keys at <account>/v1. The earlier service's
-//                  password sign-in, phone number and subscription are gone
-//                  with that service.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ULTRAACCOUNTCLIENT_H

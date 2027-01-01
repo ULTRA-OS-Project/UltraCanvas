@@ -1,8 +1,6 @@
 // core/HTMLReader/HTMLSourceText.cpp
 // See HTMLSourceText.h: a line's text as an editor holds it, mapped onto the
 // source it was parsed from, and the source edits a change of it comes to.
-// Version: 1.0.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "HTMLReader/HTMLSourceText.h"

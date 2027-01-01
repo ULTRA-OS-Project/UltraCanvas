@@ -14,9 +14,6 @@
 // Without Enable() nothing here runs and the backend is the one-window phone
 // backend it always was.
 //
-// Version: 1.1.0 - LogTitleBar, ClientOfFrame
-// Version: 1.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -4,17 +4,6 @@
 // import question a dropped file asks and the password a *.ucd is saved with. Each is an UltraCanvasWindow built
 // out of framework elements (spinners, dropdowns, text input, colour picker,
 // buttons) and reports through callbacks.
-// Version: 1.11.0 - UltraPaintDialogParts::AnswerKeys: Enter accepts a parameter window, Escape cancels it
-// Version: 1.10.0 - the Colour to Alpha window is gone: the Adjust panel has its controls (UltraPaintAdjustPanel)
-// Version: 1.9.0 - UltraPaintDialogParts::LookColor: a colour of the light design, or the theme's role under a dark look
-// Version: 1.8.0 - UltraPaintImagePickerDialog: a grid of thumbnails to pick an image from
-// Version: 1.7.0 - every text in the person's language; BlendModeDisplayName for the blend-mode lists
-// Version: 1.6.0 - Scale Image: the resampling method and Sharpen after scaling
-// Version: 1.5.0 - the import question offers "Open in new tab" (Action::NewTab) in place of a new window
-// Version: 1.4.0 - Password Protection: the password a *.ucd is saved with
-// Version: 1.3.0 - the Text tool's entry is gone: text is typed on the canvas
-// Version: 1.2.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 

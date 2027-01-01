@@ -7,7 +7,6 @@
 // trusted key, never an older one than before. A folder that already shows
 // that catalog, built with the same settings, is left as it is, so a job
 // that runs every few minutes writes only when something is new.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

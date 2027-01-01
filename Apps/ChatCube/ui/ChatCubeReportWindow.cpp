@@ -1,7 +1,5 @@
 // Apps/ChatCube/ui/ChatCubeReportWindow.cpp
 // A report to the people who run the relay - see the header.
-// Version: 0.1.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeReportWindow.h"

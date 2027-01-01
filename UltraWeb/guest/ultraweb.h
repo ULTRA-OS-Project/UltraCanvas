@@ -38,10 +38,6 @@
  * and video tracks, the devices (behind the user's permission) and the
  * VideoTile element; an app that uses them returns 4.
  *
- * Version: 4.0.0 - audio and video tracks, the camera and the microphone, VideoTile
- * Version: 3.0.0 - WebSockets and peer-to-peer data channels
- * Version: 2.0.0
- * Last Modified: 2026-11-11
  * Author: UltraCanvas Framework / ULTRA OS
  */
 #ifndef ULTRAWEB_GUEST_ULTRAWEB_H

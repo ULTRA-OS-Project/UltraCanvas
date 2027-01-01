@@ -37,15 +37,6 @@
 //
 // Pictures are drawn into an offscreen surface and read back pixel by pixel;
 // plot areas and ranges are read through a probe subclass.
-// Version: 1.8.0 - numbers in the person's regional format
-// Version: 1.7.0 - a minimum value span
-// Version: 1.6.0 - the empty-state icon
-// Version: 1.5.0 - the empty-state message
-// Version: 1.4.0 - whole-step ticks; bars from zero with a zero value; value range; horizontal bars
-// Version: 1.3.0 - a framework invalidation of any of eleven charts reaches the parent
-// Version: 1.2.0 - a press is taken only when it starts a pan; bad CSV rows are skipped
-// Version: 1.1.0 - the hover ring in DataLabel mode
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasChartLegend.h"

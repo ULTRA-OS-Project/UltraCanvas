@@ -6,12 +6,6 @@
 // colouring reads, validation, and the shipped samples - their sizes, their
 // codes counted from the best corner, and their badges.
 //
-// Version: 1.2.0 - interchange: the JSON round trip of every sample, the
-//   reader's refusals, the CSV of the population both ways
-// Version: 1.1.0 - the population: score mapping, explicit cells winning, counts,
-//   hidden groups, validation of items and targets, the sample team
-// Version: 1.0.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasPerformanceMatrixModel.h"

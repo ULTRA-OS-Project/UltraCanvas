@@ -17,11 +17,6 @@
 // words for it; such a list has no entries (its number is 0) and is begun
 // from the first entry once the whole of it can be read.
 //
-// Version: 0.2.1 - a device known by its certificate is no new one when the list is read; what waited for a device
-//                  that is out goes to those that came (KeepDevices)
-// Version: 0.2.0 - a line in the chat when a contact's devices change; a list that was rewritten is said
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"

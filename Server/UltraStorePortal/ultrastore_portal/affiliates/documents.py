@@ -25,8 +25,6 @@ document is right for every affiliate, and the small-business and DAC7
 reporting rules) may change the notes or add a line; the mechanics stay.
 Nothing is issued while the seller's tax details are not configured
 (`billing/tax.py`), and nothing twice.
-
-Version: 0.13.0
 """
 
 from __future__ import annotations

@@ -1,8 +1,5 @@
 // Plugins/Charts/Engine/UltraCanvasChartSeries.cpp
 // Shared series geometry for the bar and line chart families.
-// Version: 1.3.0 - closed line loops
-// Version: 1.2.0 - line and area series, stacking, marker polygons
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/UltraCanvasChartSeries.h"

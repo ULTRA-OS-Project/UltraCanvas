@@ -14,13 +14,6 @@
 // Design: Docs/UltraCanvas/UltraCanvasRidgelineChartProposal.md
 // Guide:  Docs/UltraCanvas/UltraCanvasRidgelineChart.md
 //
-// Version: 1.1.0 - Phase 2: several series per row, a wrapping x axis
-//                  (period), tail cut, binned curves, the JSON and CSV
-//                  interchange, the Sleep sample
-// Version: 1.0.0 - Phase 1: rows from values or curves, density, scaling,
-//                  sorting, statistics, the WordRatings and DailyActivities
-//                  samples
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 #pragma once
 

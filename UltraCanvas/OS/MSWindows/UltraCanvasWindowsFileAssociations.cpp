@@ -39,9 +39,6 @@
 // core calls this backend from both the UI thread and its prewarm worker.
 // All entry points are serialized by the core's backend mutex (see
 // UltraCanvasFileAssociationsBackend.h) — no locking here.
-// Version: 1.4.0 - ShowInFolder: Explorer with the file selected
-// Version: 1.3.2
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 // SHAssocEnumHandlers / IAssocHandler are Vista+ and SetThreadErrorMode is

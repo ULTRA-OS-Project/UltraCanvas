@@ -3,8 +3,6 @@
 // name, by processes and by memory, either way round, with a fixed order for
 // what is equal, so rows do not change places from reading to reading.
 // Headless.
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDesktopApplicationMemory.h"
 

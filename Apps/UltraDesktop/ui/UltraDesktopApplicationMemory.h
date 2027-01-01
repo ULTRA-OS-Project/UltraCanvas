@@ -8,8 +8,6 @@
 // installed applications - between readings. Read blocks (it opens every
 // process, and extracts icons the first time): for a worker thread, one Read
 // at a time.
-// Version: 0.2.0 - SortApplicationMemory: the rows by name, by processes or by memory
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

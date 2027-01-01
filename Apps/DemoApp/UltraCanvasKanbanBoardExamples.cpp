@@ -2,11 +2,6 @@
 // Kanban board demo. One tab per design preset plus an interactive editor tab
 // (drag & drop, add/edit/delete cards, column rename) and a tab whose board is
 // built from a Mermaid `kanban` text definition.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): title and
-//                  description of the kit, the tabs in a card as wide as the
-//                  page, tab descriptions as tall as their text
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasKanbanBoard.h"

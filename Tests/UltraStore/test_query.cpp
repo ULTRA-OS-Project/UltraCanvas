@@ -1,6 +1,5 @@
 // Tests/UltraStore/test_query.cpp
 // StoreQuery: what the pages list, filtered, with what is installed.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "fixtures.h"

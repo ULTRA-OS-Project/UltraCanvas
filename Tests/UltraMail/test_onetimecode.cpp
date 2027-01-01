@@ -1,9 +1,6 @@
 // Tests/UltraMail/test_onetimecode.cpp
 // FindOneTimeCodes: the sign-in and confirmation codes the reading pane puts a
 // copy button on - in any language - and the numbers it must leave alone.
-// Version: 0.2.0 - X's verification mail (the code alone under its sentence,
-//                  again in a link and in the subject)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

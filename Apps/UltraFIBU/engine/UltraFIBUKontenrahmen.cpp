@@ -2,7 +2,6 @@
 // The data-file readers. Columns are looked up by header name; unknown values
 // become warnings rather than silent zeros, because a tax key that quietly
 // loses its rate is a wrong invoice.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUKontenrahmen.h"
 

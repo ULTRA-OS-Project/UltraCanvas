@@ -3,9 +3,6 @@
 // output folder over UltraNet's sockets, on the loopback interface only.
 // A build without UltraNet (WebAssembly, -DULTRACANVAS_ENABLE_NET=OFF) keeps
 // Respond; its Serve only says it cannot listen.
-// Version: 0.1.1 - builds without UltraNet: Serve reports it has no network
-// Version: 0.1.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSite/UltraSiteServer.h"
 #include "UltraSiteInternal.h"

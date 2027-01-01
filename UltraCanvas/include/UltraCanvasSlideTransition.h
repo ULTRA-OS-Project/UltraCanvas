@@ -16,8 +16,6 @@
 //       // layer.clip, at layer.alpha, moved by layer.offsetX / offsetY
 //   }
 //
-// Version: 1.0.0 - the slideshow's transitions, out of UltraCanvasSlideshow, plus Wipe, Split, Cover and Zoom
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #pragma once
 

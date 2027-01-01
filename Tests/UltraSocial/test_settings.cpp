@@ -2,7 +2,6 @@
 // The sign-in settings: standard values, the vault round trip, falling back
 // to the standard value for a field saved empty, and filling the fields the
 // add-account form left empty.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

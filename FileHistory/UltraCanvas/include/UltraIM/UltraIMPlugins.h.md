@@ -1,0 +1,40 @@
+# UltraCanvas/include/UltraIM/UltraIMPlugins.h
+
+- **0.1.37** (2026-12-30) ABI 32: AnswerHistoryAsk - the history given later than at linking is the owner's to allow
+- **0.1.36** ABI 31: UltraIMAccountProfile::waitsForEmail
+- **0.1.35** ABI 30: CancelRecovery: a recovery given up by the computer that asked for it
+- **0.1.34** ABI 29: ShowPlanPass, StopRecovery, GetPendingRecovery; the profile's paid plan and waiting recovery, a recovery by the phone number (UltraIMRecoveryChallenge::byPhone)
+- **0.1.31** ABI 28: the service's terms accepted (AcceptTerms), the account deleted (CanDeleteAccount, DeleteAccount)
+- **0.1.30** ABI 27: GetEditSupport (UltraIMEditSupport), the MessageEditFailed event: changing a message while it is still being sent
+- **0.1.29** UltraIMDeviceSafety::isNotListedHere, UltraIMRecoveryChallenge::linkSent (plug-in interface 26)
+- **0.1.28** ABI 25: UltraIMAccountProfile::emailLinkFailed and phoneCodeFailed, the ProfileChange event
+- **0.1.27** ABI 23: a storage of the application's for large files (IUltraIMFileStore)
+- **0.1.13** the history from another device of the account: RequestHistory, GetHistoryState (plug-in interface 23)
+- **0.1.12** a logout confirmed by an authenticator's code: LogOutDevice and AskBackIn take the code; StartLogOutCodeSetup, FinishLogOutCodeSetup, RemoveLogOutCode (plug-in interface 22)
+- **0.1.26** ABI 21: a device removed, signed out or logged out, and the spare key (RemoveDevice, LeaveDevice, LogOutDevice, LetDeviceBackIn, AskBackIn, GetDeviceSafety, MakeSpareKey, GiveSpareKey, BecomeMainDevice, DeleteSpareKey)
+- **0.1.25** ABI 20: an account on several devices (HasDeviceLinking, FetchDevices, RenameDevice, StartDeviceLink, JoinDeviceLink, ConfirmDeviceLink, CancelDeviceLink, GetDeviceLink)
+- **0.1.24** ABI 19: FetchSecurityCode, SetContactVerified (the security code two people compare)
+- **0.1.23** ABI 18 also: sharing the screen in a call (CanShareScreen, SetCallScreenShare, SendCallScreenFrame; UltraIMEvent::isScreenShare)
+- **0.1.22** ABI 18: reporting to the network's moderators (CanReport, Report, UltraIMProviderInfo::reporting)
+- **0.1.21** ABI 17: contact requests (HasContactRequests, AcceptRequest) and blocking people (BlockContact, UnblockContact, FetchBlockedContacts); UltraIMNotice
+- **0.1.20** ABI 16: lastSeenMs (when someone was last online), SetLastSeenShared
+- **0.1.19** ABI 15: reacting to a message (SetReaction, FetchReactionChoices)
+- **0.1.18** ABI 14: UltraIMSendOptions::picture (UltraIMPictureHandling)
+- **0.1.17** ABI 13: the owner's profile picture on UltraIMAccountProfile
+- **0.1.16** ABI 12: a group's description; blocking members
+- **0.1.15** ABI 11: public groups (FetchPublicGroups, JoinGroup, SetGroupPublic)
+- **0.1.14** ABI 10: UltraIMAuthStep::Browser
+- **0.1.13** ABI 9: UltraIMEventType::TransferProgress and its fields on UltraIMEvent; UltraIMSearchKind::Audio
+- **0.1.12** ABI 8: UltraIMSendOptions::durationSeconds
+- **0.1.11** ABI 7: UltraIMConversation::memberCount
+- **0.1.10** ABI 6: a group managed after it is made (RenameGroup, AddGroupMembers, RemoveGroupMember) and a conversation left (LeaveConversation); UltraIMConversation::ownerId and memberNames
+- **0.1.9** ABI 5: DeleteMessage takes a scope (for everyone, for me); GetDeleteChoices
+- **0.1.8** ABI 4: SearchMessages (words, pictures, files and links in the history)
+- **0.1.7** ABI 3: confirming the e-mail (by a link) and the phone (by a code), and account recovery by a link e-mailed to the owner (FinishRecovery asks whether it was approved)
+- **0.1.6** ABI 2: the version covers the provider interface and its types, a module says which it was built for (UltraIM_PluginAbiVersion) and the host loads only an equal one
+- **0.1.5** the account's profile (name, e-mail, phone) and its sign-in protection
+- **0.1.4** SendVideo; DownloadAttachment (a video, a file, a voice note fetched when asked for)
+- **0.1.3** a sign-in by a QR code (credentials.loginType QRCode, UltraIMAuthStep::OtherDevice)
+- **0.1.2** GetAuthResendHint / ResendAuthCode: a sign-in code sent another way
+- **0.1.1** FetchSharedCredentials: what a provider's service keeps for another provider
+- **0.1.0**

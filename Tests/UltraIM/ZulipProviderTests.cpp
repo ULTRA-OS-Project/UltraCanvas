@@ -13,11 +13,6 @@
 // new start sent), stopped by their expiry, by their message (just before
 // it), by their stop, and by signing out.
 // Skips without python3, unless ULTRAIM_TEST_ZULIP_REQUIRED is set.
-// Version: 0.2.2 - a caption changed while the picture goes up, and after it was sent; taken away
-// Version: 0.2.1 - reactions: left and taken back, counted per emoji, the organization's own by :name:
-// Version: 0.2.0 - typing indicators both ways; the typist's start told again until stop, message or expiry
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "ZulipProvider.h"

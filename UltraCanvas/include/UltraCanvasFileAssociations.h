@@ -10,12 +10,6 @@
 // handlers Explorer's own "Open with" lists) and macOS (NSWorkspace /
 // Launch Services, macOS 12+). WebAssembly has no application registry and
 // reports no candidates.
-// Version: 1.6.0 - ShowInFileManager: a file's folder in the file manager, the file selected
-// Version: 1.5.0 - CanOpenFolders; OpenWithDefaultApplication opens a folder in the file manager
-// Version: 1.4.1 - RunsCodeWhenOpened is header-only (UltraCanvasRunsCodeWhenOpened.h)
-// Version: 1.4.0 - RunsCodeWhenOpened: files an attachment or a preview must not open
-// Version: 1.3.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 

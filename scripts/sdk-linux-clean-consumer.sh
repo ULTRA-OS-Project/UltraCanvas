@@ -34,10 +34,6 @@
 #   5. The SDK packed again into <out-dir>, under its own name: that archive,
 #      with the libraries added, is what the release publishes.
 #
-# Version: 0.3.0 - no GPL build of FFmpeg, nor a GPL encoder, in the SDK
-# Version: 0.2.0 - GStreamer's plug-ins, and a sound file of every format; a
-#                  library this machine has, too old for the core, is replaced
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 set -euo pipefail
 

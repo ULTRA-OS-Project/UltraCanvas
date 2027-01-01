@@ -35,8 +35,6 @@
 //   if (bar_.Release()) { ReleaseMouse(); return true; }
 //   if (bar_.PointerLeft()) RequestRedraw();
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 

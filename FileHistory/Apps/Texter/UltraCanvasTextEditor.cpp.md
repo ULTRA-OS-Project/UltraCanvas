@@ -1,0 +1,30 @@
+# Apps/Texter/UltraCanvasTextEditor.cpp
+
+- **2.20.0** (2026-12-31) Image in a word processor document takes drawings and 3D models too
+- **2.19.0** bold, italic, super- and subscript of a Markdown tab format the selection or the word at the caret and take the format away again; the sample text goes on an empty line only, and is selected exactly in every language; a code block encloses whole lines, a table goes below the line, a link takes the word at the caret as its title
+- **2.18.0** the list, quote and heading buttons of a Markdown tab switch the selected lines on, off or from one to another instead of adding a marker at every click; the sample text goes on an empty line only
+- **2.17.0** View > Tab List Order: the tab bar's drop-down list with the tab used last first (the default), in the bar's order or alphabetical; kept in config.ini. It and Dark Mode: Document Background reach every open window at once (onSharedSettingsChanged, ApplySharedSettings)
+- **2.16.1** a window after the first (New Window) opens over the editor it came from, on its monitor
+- **2.16.0** LineCountOf (a host asks whether a file it handed over was read)
+- **2.15.1** a tab dragged out and let go over its own window stays in that window instead of opening a new one; ScreenPointFromEvent, ContentContainsScreenPoint
+- **2.15.0** the theme is this program's own choice: View > Theme (System, Light, Dark) and Toggle Theme set the application's look (SetAppLook) instead of writing Appearance.conf, which changed every application
+- **2.14.1** Go to Line brings the status bar's Line / Col up to date
+- **2.14.0** View > Navigator (F5): the document navigator at the left of a word-processing tab
+- **2.13.0** a document saved as .odp / .otp / .fodp is laid out as a deck too
+- **2.12.0** a document saved as .pptx is laid out as a deck (a slide per first-level heading); the deck a tab was opened from is not written over with its outline
+- **2.11.0** a password-protected document or deck (.docx, .odt, .pptx, .odp) asks for its password - the framework's prompt, asked again after a wrong one - and opens; saved again as .docx it keeps the password, and an .odt with one is not saved unprotected
+- **2.10.1** a password-protected .odt says so instead of opening as a hex dump
+- **2.10.0** a PowerPoint deck (.pptx and kin) or an OpenDocument presentation (.odp, .otp, .fodp) opens as the outline of its slides, as the Open dialog's "Documents" promised, not as a hex dump; saving one back to a deck type is refused rather than writing plain text over the deck
+- **2.10.0** the setting for correcting misspelled words while typing ("spellAutoCorrect")
+- **2.9.0** closing with unsaved files lists them (name, folder) in the question, as the file display lists the files of a delete; saving them shows each file's tab before its Save dialog (painted before the dialog opens), and a save that fails shows its tab before saying so; closing one tab with unsaved changes shows that tab before asking (the close stays in progress until the question is answered)
+- **2.8.0** a window started dark has dark chrome (the theme was only laid over it on a change); View > Dark Mode: Document Background (dark / light grey / white text tabs under a dark look)
+- **2.7.0** the status bar shows which dictionary the active document is spell checked against; a click opens the Spelling menu
+- **2.6.0** the look is the framework theme's: taken at construction and on every theme change; ToggleTheme writes Appearance.conf's look (or flips the Light / Dark policy of a --dark run); darkTheme no longer saved
+- **2.5.1** a failed save says why in a whole translated sentence (SaveFailureReason no longer puts an English phrase into "The file {0}.")
+- **2.5.0** every text a person reads goes through Tr / TrF / TrN (the menus, the toolbars' tooltips, the dialogs, the status line, the About box); Help > Translate UltraTexter... opens the localisation editor
+- **2.4.1** HasOpenFile / FindDocumentIndexByPath: the already-open check of OpenFile, also asked across windows for a file a second start hands over
+- **2.4.0** Word documents are read and written through FileLoader (LoadTextDocument, SaveTextDocument), and the dialogs offer its text document and picture types
+- **2.3.6** the autosave folder comes from the framework's data folder rule (UltraCanvasDataFolder), every variable read as UTF-8
+- **2.3.5** the Recent files menu opens anchored to its toolbar button
+- **2.3.4** Dark-theme menus take the dark menu style's separators, outline and shortcut colours
+- **2.3.3** The profile folder and comment author read as UTF-8

@@ -35,17 +35,6 @@
 //   - ForceRemove: each volume written out, locked if it can be, dismounted
 //     anyway - the handles programs hold on it go dead - then ejected as
 //     SafelyRemove ejects.
-// Version: 1.2.2 - a program's description from UltraCanvasWindowsFileDescription.h, where it moved
-// Version: 1.2.1 - a program's account also from the session manager (WTSEnumerateProcessesW) when its
-//                  token is not readable; CanCloseHolder refuses a system account not this process's
-//                  own, and both CanClose* refuse a program whose account is not known
-// Version: 1.2.0 - ListHolders (with the debug privilege when elevated; a session-0 holder, or one
-//                  under a system account not this process's own, is a service),
-//                  AdministratorWouldSeeMore, CanCloseHolder, CanCloseHolderAsAdministrator,
-//                  CloseHolder (never a critical process), ForceRemove
-// Version: 1.1.0 - the reasons a drive is not removed, and the labels beside it, go through Tr
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #if !defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0A00

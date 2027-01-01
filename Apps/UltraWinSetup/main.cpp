@@ -6,7 +6,6 @@
 // output is plain text so a failing run can be pasted into an issue
 // together with the machine directory's ultrawin-*.log files.
 // Console tool: no UI elements are involved.
-// Version: 0.1.0 (Stage 2c)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWin/UltraWin.h"

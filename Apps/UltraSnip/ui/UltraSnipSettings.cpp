@@ -1,8 +1,5 @@
 // Apps/UltraSnip/ui/UltraSnipSettings.cpp
 // See the header.
-// Version: 0.5.0 - video.computerSound, video.microphone, video.pointer
-// Version: 0.4.0 - the magnification glass (display.magnifier.*)
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraSnipSettings.h"

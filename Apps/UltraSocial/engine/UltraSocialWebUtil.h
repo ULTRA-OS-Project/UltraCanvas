@@ -3,7 +3,6 @@
 // the per-network error shapes surfaced, multipart/form-data body building
 // for media uploads, and media-file loading with MIME-type guessing.
 // Internal to the engine — connectors include it, apps don't.
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

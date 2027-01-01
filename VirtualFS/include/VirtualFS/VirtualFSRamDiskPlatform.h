@@ -3,8 +3,6 @@
 //
 // Not part of the public API - applications include VirtualFSRamDisk.h.
 // Exactly one OS/<Platform>/VirtualFSRamDiskPlatform.cpp implements these.
-// Version: 1.2.0 - PlatformPreferredBacking, asked once by the core
-// Last Modified: 2026-10-13
 // Author: ULTRA OS Framework
 #pragma once
 

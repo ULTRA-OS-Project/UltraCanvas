@@ -1,6 +1,5 @@
 // Apps/UltraSnip/ui/UltraSnipSound.cpp
 // See the header.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraSnipSound.h"

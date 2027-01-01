@@ -1,10 +1,5 @@
 // core/UltraCanvasScrollbar.cpp
 // Platform-independent scrollbar component implementation
-// Version: 1.5.0 - laid out, drawn and hit by ScrollbarPainter (UltraCanvasScrollbarPainter.h)
-// Version: 1.4.0 - ScrollByTravel, OnWheelTravel: a wheel event's measured travel
-// Version: 1.3.0 - FromTheme: a quieter thumb under a dark theme
-// Version: 1.2.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasScrollbar.h"

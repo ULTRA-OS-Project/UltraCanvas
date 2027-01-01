@@ -1,11 +1,5 @@
 // Tests/UltraIM/FakeProvider.h
 // A provider that answers from memory, for the UltraIM tests
-// Version: 0.1.3 - `editable`: takes edits (`support`, `edits`, `editAnswer`) and pictures; ChangeOnTheWay, for
-//                  the tests of the real providers
-// Version: 0.1.2 - `peerToPeer`, `outOfReach`: a network without a server for its chats, one that cannot connect
-// Version: 0.1.1 - `searchable`: SearchMessages by reading its history
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 

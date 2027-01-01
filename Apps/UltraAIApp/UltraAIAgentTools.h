@@ -4,8 +4,6 @@
 // random numbers), so the dialog shows the agent loop without giving a
 // model access to files or programs. Kept apart from the dialog so they
 // can be tested without a window.
-// Version: 0.1.0 - first version
-// Last Modified: 2026-11-09
 // Author: UltraAI Module
 #pragma once
 

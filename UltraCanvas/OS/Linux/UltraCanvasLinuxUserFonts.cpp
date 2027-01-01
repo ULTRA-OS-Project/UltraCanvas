@@ -7,9 +7,6 @@
 // program started next finds the font from the cache rather than rescanning
 // the folder itself, and one already running finds it at its next
 // up-to-date check.
-// Version: 1.0.1 - the fontconfig configuration passed explicitly (fontconfig 2.13 crashed on null)
-// Version: 1.0.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 #include "UltraCanvasUserFonts.h"
 #include "UltraCanvasDebug.h"

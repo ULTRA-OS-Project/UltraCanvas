@@ -21,10 +21,6 @@
 // function - CURRENT_TIMESTAMP, gen_random_uuid() - is the one value written
 // into the statement rather than bound: only one of the functions
 // ValueFunctions lists (DbAdminValueTypes.h), checked when it is staged.
-// Version: 0.4.0 - the staged new rows by index: InsertAt, UpdateInsert, RemoveInsert
-// Version: 0.3.0 - a value function (CURRENT_TIMESTAMP, gen_random_uuid()) for a cell
-// Version: 0.2.0 - a blob value: a file's bytes for a cell
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -17,12 +17,6 @@
 // Base32; the one crypto-relevant variant — decoding straight into a zeroizing
 // buffer — remains there as UltraCrypt_Base32Decode and calls the decoder below.
 //
-// Version: 1.5.0 - FormatFloatRoundTrip: a number a file stores, read back exactly
-// Version: 1.4.0 - FormatFixedClassic, for the drawing formats' fixed-point numbers
-// Version: 1.3.0 - ScopedPrecision, the digit half, shared by the five writers that had a copy
-// Version: 1.2.0 - ClassicNumbers, for a stream a format is written THROUGH
-// Version: 1.1.0 - DecodeWindowsCodePage (moved from the .xls reader, for the .msg reader too)
-// Version: 1.0.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

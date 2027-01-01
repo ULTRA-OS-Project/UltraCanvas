@@ -1,8 +1,5 @@
 // core/UltraCanvasAudioDevices.cpp
 // Thin wrappers that delegate to the active IAudioBackend.
-// Version: 0.2.0 - CanCaptureSystemOutput
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAudioDevices.h"

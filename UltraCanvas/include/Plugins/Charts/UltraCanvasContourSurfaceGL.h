@@ -14,9 +14,6 @@
 // unchanged in every build - it just renders through the painter's-algorithm
 // path instead.
 //
-// Version: 1.1.0
-// Last Modified: 2026-08-20
-// V1.1.0: legend: migrated to the shared ChartLegend ColorBar mode.
 // Author: UltraCanvas Framework
 #pragma once
 

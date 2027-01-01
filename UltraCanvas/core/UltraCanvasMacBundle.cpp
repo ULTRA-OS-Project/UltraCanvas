@@ -5,8 +5,6 @@
 // that way is a Finder alias, whose bookmark data only macOS can resolve;
 // the stub here reports "not resolvable" and the macOS backend
 // (OS/MacOS/UltraCanvasMacAlias.mm) does the real thing.
-// Version: 1.0.0
-// Last Modified: 2026-09-05
 // Author: UltraCanvas Framework
 #include "UltraCanvasMacBundle.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8

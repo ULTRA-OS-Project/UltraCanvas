@@ -4,7 +4,6 @@
 // UltraNet/UltraNetOAuth2.h where the network uses OAuth). Connectors are
 // stateless — account identity and the credential blob travel through every
 // call, so one connector instance serves any number of accounts.
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

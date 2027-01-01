@@ -10,9 +10,6 @@
 // The real layout engine over real containers, with an offscreen render
 // context standing in for a window. Headless.
 //
-// Version: 1.1.0 - a child in the padding of a container that does not clip
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"

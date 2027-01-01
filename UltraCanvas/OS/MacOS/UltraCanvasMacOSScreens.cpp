@@ -27,11 +27,6 @@
 //
 // An embedded host (a window manager inside the program) answers before
 // macOS does, as in the fallback backend this replaces.
-// Version: 1.3.0 - the display's size in millimetres
-// Version: 1.2.0 - DesktopScreenInfo::model and builtIn
-// Version: 1.1.0 - DesktopScreenInfo::scale: the display's backing scale
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"

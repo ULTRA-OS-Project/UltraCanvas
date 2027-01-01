@@ -7,8 +7,6 @@
 // anyway, which pins the pictures down: the DualRing's outer arc starts at 12
 // o'clock and the inner one at 6, and the DotRing's head sits on dot 0 (12
 // o'clock), with dot 1 (the next one clockwise) the one about to fade in.
-// Version: 1.0.0
-// Last Modified: 2026-10-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasBusyIndicator.h"

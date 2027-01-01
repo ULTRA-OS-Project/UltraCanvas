@@ -2,9 +2,6 @@
 // Stage 1 subset of the UltraDatabase module: handles, result type,
 // connection configuration, and the version/driver-registry entrypoints.
 // Full surface specified in Docs/Modules/UltraDatabase/README.md.
-// Version: 0.3.0 - UltraDbConnectionConfig::encryptionKey (UltraDatabaseEncryption.h)
-// Version: 0.2.0 - HostKeyUnknown, HostKeyChanged, UltraDbResult::hostKeyFingerprint (SSH tunnels)
-// Version: 0.1.0 (Stage 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

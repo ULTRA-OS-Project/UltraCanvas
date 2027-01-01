@@ -2,10 +2,6 @@
 // QR code demonstration: an Encode tab (content presets, error correction,
 // point / finder styles and colours, gradients, a logo, saving as an image)
 // and a Decode tab that scans an opened image.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the tabs in a card
-//                  that fills the area, each tab a flex layout that scrolls when
-//                  taller, every label and button sized to its text
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

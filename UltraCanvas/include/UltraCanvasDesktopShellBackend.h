@@ -3,32 +3,6 @@
 // backend. Applications include UltraCanvasDesktopShell.h instead; this
 // header exists so OS/<Platform>/UltraCanvas*DesktopShell.cpp and the shared
 // core agree on one set of entry points.
-// Version: 1.19.0 - CaptureScreenArea's withPointer, CanCapturePointer, DrawPointerImage; the
-//                  microphones' and the cameras' switches
-// Version: 1.18.0 - AudioOutputHints, DescribeAudioOutput: a headset or a loudspeaker, by Bluetooth or not
-// Version: 1.17.0 - MonitorSizeFromEdid, SetMonitorSize
-// Version: 1.16.0 - MonitorModelFromEdid, MonitorModelFromMakeAndModel, IsBuiltInConnection
-// Version: 1.15.0 - ULTRACANVAS_LAUNCHER_COUNTS_NATIVE (UltraCanvasLauncherCounts on Linux/BSD)
-// Version: 1.14.0 - macOS: GetScreenSize, ListScreens and GetPointerPosition native
-//                  (ULTRACANVAS_DESKTOPSHELL_NATIVE_SCREENS)
-// Version: 1.14.0 - SystemDesktopSwitchUnavailableReason(how)
-// Version: 1.13.0 - GetPointerPosition
-// Version: 1.12.0 - EmbeddedHost: an in-program window manager answers where
-//                  no native backend does (Android's desktop mode)
-// Version: 1.11.0 - macOS: the screen's capture native
-//                  (ULTRACANVAS_DESKTOPSHELL_NATIVE_CAPTURE)
-// Version: 1.10.0 - CanOpenDisplaySettings, OpenDisplaySettings
-// Version: 1.9.0 - CaptureWindowImage
-// Version: 1.8.0 - macOS: ListNativeApplications and LaunchShortcut native
-//                  (ULTRACANVAS_DESKTOPSHELL_NATIVE_APPLICATIONS)
-// Version: 1.7.0 - GetWindowBounds, MoveWindowTo, KillProcess
-// Version: 1.6.0 - LockSession; the loudspeaker's volume; TrayHostMenuActivate
-// Version: 1.5.0 - LaunchPackagedApplication (Microsoft Store applications),
-//                  ListScreens
-// Version: 1.4.0 - DesktopReplacement::Instead, the tray host, EndSession
-// Version: 1.3.0 - the Windows backend; ListNativeApplications;
-//                  in place of the system's desktop
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASDESKTOPSHELLBACKEND_H

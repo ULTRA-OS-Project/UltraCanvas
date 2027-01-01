@@ -1,10 +1,5 @@
 // Apps/UltraWeb/ui/UltraWebDownloadsPanel.cpp
 // The downloads panel (UltraWebDownloadsPanel.h).
-// Version: 0.3.1 - states, note and frame in the theme's colours: readable in the dark look
-// Version: 0.3.0 - texts in the user's language (Tr), buttons as wide as theirs
-// Version: 0.2.0 - long names cut with "…" (the whole name as the tooltip)
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebDownloadsPanel.h"

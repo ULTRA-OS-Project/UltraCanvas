@@ -1,8 +1,4 @@
 // UltraAI/adapters/marian/src/MarianMessageText.cpp
-// Version: 0.3.0 - Japanese and Chinese: no spaces, and marks of their own
-// Version: 0.2.0 - the abbreviations and sentence ends of 21 more languages
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "MarianMessageText.h"

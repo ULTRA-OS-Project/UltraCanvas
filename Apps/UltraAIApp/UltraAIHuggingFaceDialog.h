@@ -11,8 +11,6 @@
 // The searches run off the UI thread (LocalRuntime::SearchHuggingFace,
 // ListHuggingFaceFiles); an answer that arrives after a newer question, or
 // after the dialog closed, is dropped.
-// Version: 0.1.0
-// Last Modified: 2026-11-15
 // Author: UltraAI Module
 #pragma once
 

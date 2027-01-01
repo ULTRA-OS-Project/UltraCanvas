@@ -4,9 +4,6 @@
 // seen being corrected, and a text area and a formatted text to try it in. All
 // three are the framework's own elements with SetSpellCheckEnabled(true); the
 // checking and the correcting is UltraCanvasSpellChecker's.
-// Version: 1.1.0 - examples of how it chooses between two similar words: "fliter", "wierd"
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasDemo.h"

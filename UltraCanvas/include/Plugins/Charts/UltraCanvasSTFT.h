@@ -3,8 +3,6 @@
 // 2D time x frequency magnitude matrix. UI-free and reusable on its own; the
 // spectrogram element (UltraCanvasSpectrogram.h) renders the result as a heatmap.
 //
-// Version: 1.0.0
-// Last Modified: 2026-06-18
 // Author: UltraCanvas Framework
 #pragma once
 

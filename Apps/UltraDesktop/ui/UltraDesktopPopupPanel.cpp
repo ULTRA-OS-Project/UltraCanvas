@@ -1,10 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopPopupPanel.cpp
 // The bars' popup panels' shared window. See the header.
-// Version: 0.4.0 - Warn
-// Version: 0.3.0 - HoldOpen: the panel stays under a dialog of its own
-// Version: 0.2.0 - SetParentWindow (the desktop window places the panel on Wayland)
-// Version: 0.1.1 - SetScreenArea
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopPopupPanel.h"

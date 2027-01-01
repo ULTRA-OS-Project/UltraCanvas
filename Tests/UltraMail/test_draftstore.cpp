@@ -3,7 +3,6 @@
 // saved - recipients, body, attachments, pictures, the reply it is -, saving
 // it again replaces it, an account's drafts are its own, and a kept draft's
 // UID in the message list is never one a mail server gives.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

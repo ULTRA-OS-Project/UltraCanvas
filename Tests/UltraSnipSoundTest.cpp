@@ -4,7 +4,6 @@
 // recording's clock - joined where the system delivers late, a pause where a
 // source paused, set right where a sound card runs off the clock - and what
 // is handed on for the file.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "../Apps/UltraSnip/ui/UltraSnipSound.h"

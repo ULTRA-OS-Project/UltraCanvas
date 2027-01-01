@@ -1,7 +1,5 @@
 // Plugins/Charts/UltraCanvasContourChart.cpp
 // 2D contour chart element.
-// Version: 1.0.0
-// Last Modified: 2026-07-29
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasContourChart.h"
 #include "Plugins/Charts/UltraCanvasChartNumber.h"

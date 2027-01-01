@@ -16,7 +16,6 @@
 // Validation happens in the dialog — an empty or mismatched password keeps it
 // open with a red line saying why, so nothing typed is lost. onSubmit runs
 // only with a valid draft.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

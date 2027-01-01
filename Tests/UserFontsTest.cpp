@@ -7,7 +7,6 @@
 // fontconfig finding the font and then not finding it once it is
 // uninstalled, a path outside the folder (and a link out of it) that is
 // never uninstalled, and the sandboxed case that has no user fonts.
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasUserFonts.h"

@@ -4,8 +4,6 @@
 // dictionaries for, and the words the user taught it, without shipping a
 // dictionary file (the macOS backend's arrangement, NSSpellChecker there:
 // OS/MacOS/UltraCanvasSpellCheckSupport.mm).
-// Version: 2.0.0 - UITextChecker (1.0.0 was a stub)
-// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework
 //
 // Link: -framework UIKit -framework Foundation (the core's iOS link line)

@@ -1,7 +1,5 @@
 // Plugins/Diagrams/UltraCanvasVennDiagram.cpp
 // Interactive Venn diagram element implementation
-// Version: 2.2.0 (Labels placed by the shared label placement solver)
-// Last Modified: 2026-07-24
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasVennDiagram.h"

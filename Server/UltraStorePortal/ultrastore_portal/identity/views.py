@@ -23,10 +23,6 @@ one account is signed in here - goes by the chooser first (web/account.py,
 `choose`): go on as one of them, add another, or create one. prompt=create
 (OpenID Connect's *Initiating User Registration*) starts at the sign-up page
 instead, and the person comes back here once the new address is confirmed.
-
-Version: 0.5.0 - the account chooser (prompt=select_account, several
-                 accounts), prompt=create
-Version: 0.4.0
 """
 
 from __future__ import annotations

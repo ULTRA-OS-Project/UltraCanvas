@@ -1,7 +1,5 @@
 # CMakeLists.txt (Root)
 # UltraCanvas Demo Application - Links against core library and plugins
-# Version: 1.0.0
-# Last Modified: 2025-12-14
 # Author: UltraCanvas Framework
 
 cmake_minimum_required(VERSION 3.16)
@@ -3108,6 +3106,21 @@ if(BUILD_ULTRAAI_APP AND TARGET UltraAI_Core)
             ULTRAAI_APP_VERSION="${ULTRAAI_VERSION}")
         add_test(NAME ultraai.pool_background COMMAND ultraai_test_pool_background)
         set_tests_properties(ultraai.pool_background PROPERTIES TIMEOUT 300)
+
+        # The endpoints: their file, and what an adapter is given.
+        add_executable(ultraai_test_endpoints
+            UltraAI/tests/test_endpoints.cpp
+            Apps/UltraAIApp/UltraAIEndpoints.cpp
+            Apps/UltraAIApp/UltraAIAppSettings.cpp
+        )
+        target_include_directories(ultraai_test_endpoints PRIVATE
+            ${ULTRACANVAS_INCLUDE_DIRS}
+            ${CMAKE_CURRENT_SOURCE_DIR}/Apps/UltraAIApp
+        )
+        target_link_libraries(ultraai_test_endpoints PRIVATE
+            ${ULTRACANVAS_LIBRARY} UltraAI_Core)
+        target_compile_features(ultraai_test_endpoints PRIVATE cxx_std_20)
+        add_test(NAME ultraai.endpoints COMMAND ultraai_test_endpoints)
     endif()
 endif()
 

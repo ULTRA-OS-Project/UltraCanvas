@@ -3,7 +3,6 @@
 // than a source, and why a posting with no destination country stops the
 // return.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUOss.h"
 

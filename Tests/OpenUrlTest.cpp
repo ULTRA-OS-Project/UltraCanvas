@@ -13,8 +13,6 @@
 //
 // Linux and the BSDs only (the platforms whose opener is xdg-open); elsewhere
 // it passes with nothing to check. Opens no window.
-// Version: 1.0.0
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasUtils.h"

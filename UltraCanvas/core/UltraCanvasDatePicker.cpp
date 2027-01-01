@@ -1,15 +1,6 @@
 // core/UltraCanvasDatePicker.cpp
 // Implementation of UCDate, UltraCanvasCalendarView and UltraCanvasDatePicker.
 // The history is in the header (include/UltraCanvasDatePicker.h).
-// Version: 1.7.1 - Super+Space, Ctrl+Space and Alt+Space choose no day
-// Version: 1.7.0 - the bar beside the scrolling strip of months is UltraCanvasScrollbarPainter's
-// Version: 1.6.1 - a right-to-left hint keeps the field's margin from the button
-// Version: 1.6.0 - the picker's own hint is translated and follows the language, the range picker's two as well
-// Version: 1.5.0 - ForgetDestroyedWindow reaches its calendar, which SetWindow reaches too
-// Version: 1.4.0 - SetPlaceholder reaches the field after it was built
-// Version: 1.3.2 - the range field's separator is an en dash
-// Version: 1.3.1 - the calendar is kept inside the window vertically
-// Version: 1.3.0 - the typed field is an UltraCanvasTextInput child
 // Author: UltraCanvas Framework
 #include "UltraCanvasDatePicker.h"
 #include "UltraCanvasApplication.h"

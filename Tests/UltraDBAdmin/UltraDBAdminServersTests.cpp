@@ -21,11 +21,6 @@
 // The servers of Tests/UltraDatabase/test_mssql.h, from ULTRADB_TEST_MSSQL_*
 // and ULTRADB_TEST_MONGO_*; without them the live parts SKIP, unless _REQUIRED
 // is set.
-// Version: 0.5.0 - a sequence's state, sequences renamed and dropped
-// Version: 0.4.0 - the Documents tab's pages and count through the async calls, on their read session
-// Version: 0.3.0 - the import in batches; a validation rule's refusal is not a duplicate
-// Version: 0.2.0 - the Documents tab's export and import
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminConnections.h"
 #include "DbAdminDocuments.h"

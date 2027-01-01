@@ -8,7 +8,6 @@
 #                        (the UltraStore portal, Server/UltraStorePortal,
 #                        under /v1/affiliates).
 #   UltraAffiliates      the window.
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT ULTRACANVAS_LIBRARY)

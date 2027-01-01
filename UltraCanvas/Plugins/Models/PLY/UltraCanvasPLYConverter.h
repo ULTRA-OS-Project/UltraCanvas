@@ -42,8 +42,6 @@
 // A PLY with vertices and no faces is a point cloud, and arrives as one
 // (PrimitiveMode::Points) rather than as an empty mesh.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 #pragma once
 

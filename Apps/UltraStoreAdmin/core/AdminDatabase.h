@@ -11,12 +11,6 @@
 // setting the catalog grows is kept without a schema change. The tables that
 // are queried on their own - package files by hash, keys, settings - are
 // tables.
-// Version: 0.5.1 - ComponentUpdates
-// Version: 0.5.0 - the reversals (refunds and chargebacks) and the payouts to the partners, schema 5
-// Version: 0.4.0 - the pages ever published (published_pages), schema 4
-// Version: 0.3.0 - a sale's reference (the payment service's order), schema 3
-// Version: 0.2.0 - affiliates, codes, sales (schema 2)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

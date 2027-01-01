@@ -6,11 +6,6 @@
 // the active tab is showing.
 // On iOS an app cannot start another program: there is no prompt to
 // find, and Launch says so.
-// Version: 1.1.1 - the messages go through Tr (UltraLocalisation)
-// Version: 1.1.0 - iOS: no prompt; Launch reports that an iOS app starts no
-//                  other program (the macOS branches are macOS only)
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraFilerPrompt.h"

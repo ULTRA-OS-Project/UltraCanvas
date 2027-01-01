@@ -7,7 +7,6 @@
 // platform-neutral printer sources and nothing else - but parsing a listing
 // and matching a model name are ordinary string work that needs none of it,
 // and they are where the fiddly decisions are.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "IODeviceManager/UltraCanvasIODevicePrinterGutenPrint.h"

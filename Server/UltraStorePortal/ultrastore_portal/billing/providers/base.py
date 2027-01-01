@@ -12,8 +12,6 @@ And a provider tells the store what happened with a `Report`, made from its
 own signed message once the signature is right: nothing outside a
 provider's module knows whose fields, signatures or status words they were.
 What a report does to an order is services.py's.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

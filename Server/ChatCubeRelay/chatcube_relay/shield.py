@@ -1,7 +1,5 @@
 # Server/ChatCubeRelay/chatcube_relay/shield.py
 # UltraShield: the puzzle a computer solves before the relay makes it an ID
-# Version: 1.19.0
-# Last Modified: 2026-12-30
 # Author: UltraCanvas Framework
 """UltraShield: work before an ID.
 

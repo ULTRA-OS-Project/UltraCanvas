@@ -1,8 +1,5 @@
 // Apps/UltraAIApp/UltraAICatalogueSourcesDialog.cpp
 // "Sources" (UltraAICatalogueSourcesDialog.h).
-// Version: 0.1.1 - the dark look: the theme's colours, followed on a theme change
-// Version: 0.1.0
-// Last Modified: 2026-12-13
 // Author: UltraAI Module
 
 #include "UltraAICatalogueSourcesDialog.h"
