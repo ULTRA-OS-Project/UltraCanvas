@@ -209,6 +209,7 @@ struct ProviderTimings {
     int64_t historyAskMs = 20000;       // a page of the history asked of another device and not answered is asked again
     int     historyPage = 100;          // how many messages are asked for at once (DirectHistory.h: kHistoryPageLimit)
     int64_t historyPauseMs = 0;         // a breath between an answer and the next question (tests: to stop in between)
+    int64_t historyTakeMs = 0;          // tests: how long an answer takes to be written down (a slow disk)
     int64_t historyRecentMs = 30LL * 24 * 60 * 60 * 1000;   // "the last 30 days"
     int64_t catchUpAfterMs = 0;         // away for longer than this, a device asks the others for what it missed
                                         // (0: for as long as the relay keeps a message, less a day)
@@ -1151,6 +1152,8 @@ private:
         std::string address;    // the device it was sent to
         std::string what;       // "chats" or "messages"
         std::string chat;       // of "messages"
+        int64_t     before = 0; // ... and before which place (0: from its newest message)
+        std::string word;       // the round's word when it was asked: asked for anew, a round has another
         int64_t     sentMs = 0;
     };
     // A file of a message whose file is not here, asked of the owner's
@@ -1228,6 +1231,8 @@ private:
     std::string KeepHistoryPreview(const std::string& sender, const std::string& fileId, const std::string& bytes) const;
     mutable std::mutex historyMutex_;
     HistoryAsk       historyAsk_;                   // (historyMutex_)
+    bool             historyTaking_ = false;        // (historyMutex_) an answer is being written down: nothing is asked
+    std::mutex       historyPlaceMutex_;            // where a round stands, checked and written as one step; only the store is used under it
     std::atomic<bool> historyWaiting_{false};       // wanted, and no device to ask can be reached now
     std::atomic<int>  historyWanted_{-1};           // 0: nothing is wanted (so the record is not asked each tick)
     std::atomic<int64_t> historyAnsweredMs_{0};     // when the last answer came
