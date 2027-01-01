@@ -125,8 +125,8 @@ void AnswerBox::Build(UltraCanvasContainer& pane, const Item& item, const std::s
     text_->layoutItem.SetFlexShrink(0);
     pane.AddChild(text_);
     auto foot = Ui::MakeRow("cvFoot");
-    note_ = UltraCanvasCheckbox::CreateCheckbox("cvInternal", 0, 0, 0, Ui::kControlHeight, Tr("A note for the team - the sender does not see it"),
-                                                false);
+    foot->size.height = CSSLayout::Dimension::Auto();
+    note_ = Ui::MakeCheck("cvInternal", Tr("A note for the team - the sender does not see it"), false);
     note_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
     foot->AddChild(note_);
     send_ = Ui::MakePill("cvSend", Tr("Send"), 100, ButtonVariant::Primary);

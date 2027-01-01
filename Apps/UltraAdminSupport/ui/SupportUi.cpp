@@ -242,6 +242,10 @@ void AddActs(const Container& box, const std::string& id, const std::vector<Act>
     DisableScrollbars(row);
     for (const Act& act : acts) {
         auto button = Ui::MakePill(act.id, act.text, 72, act.variant);
+        CSSLayout::BoxConstraints limits = button->boxConstraints.value_or(CSSLayout::BoxConstraints{});
+        limits.maxWidth = CSSLayout::Dimension::Pct(100);   // in a narrow window a long translation ends in "...", and the tooltip has it all
+        button->boxConstraints = limits;
+        button->SetTooltip(act.text);
         button->onClick = [run = act.act]() {
             if (auto* app = UltraCanvasApplication::GetInstance()) app->PostToUIThread(run);
         };

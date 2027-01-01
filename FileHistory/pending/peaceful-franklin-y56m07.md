@@ -267,3 +267,16 @@ An answer that was not sent stays with its item, and is not sent twice
 
 ## Tests/UltraAdminPortalClientTests.cpp
 Where a sign-in may go, whose an item is, what becomes of a licence
+
+## Apps/UltraFeedback/ui/FeedbackUi.h
+MakeCheck: a tick whose text wraps; cut off, a translation said the opposite
+
+## Apps/UltraFeedback/ui/NewItemDialog.cpp
+## Apps/UltraAdminShared/ui/ActionDialog.cpp
+## Apps/UltraAdminShared/ui/Conversation.cpp
+## Apps/UltraAdminShared/ui/Triage.cpp
+## Apps/UltraFeedbackAdmin/ui/AdminDialogs.cpp
+Ticks with a sentence wrap it (MakeCheck)
+
+## Apps/UltraAdminSupport/ui/SupportUi.cpp
+A button's long translation ends in "..." in a narrow window, with the whole in its tooltip

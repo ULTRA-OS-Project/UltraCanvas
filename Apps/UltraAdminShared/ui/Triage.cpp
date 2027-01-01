@@ -130,8 +130,7 @@ void TriageBox::Build(UltraCanvasContainer& pane, const Item& item, const std::v
         FillComponents();
         product_->onSelectionChanged = [this](int, const DropdownItem&) { FillComponents(); };
 
-        private_ = UltraCanvasCheckbox::CreateCheckbox("trPrivatePick", 0, 0, 0, Ui::kControlHeight,
-                                                       Tr("Private: only the sender and the team read it"), item.isPrivate);
+        private_ = Ui::MakeCheck("trPrivatePick", Tr("Private: only the sender and the team read it"), item.isPrivate);
         AddFormWideRow(grid, private_);
     }
     triage->AddChild(grid);

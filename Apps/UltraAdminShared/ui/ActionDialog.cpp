@@ -88,7 +88,7 @@ void Ask(UltraCanvasWindowBase* parent, Async& async, const Action& action, std:
             read = [in = area.get()]() { return Trimmed(in->GetText()); };
             element = area;
         } else if (field.kind == FieldKind::Check) {
-            auto check = UltraCanvasCheckbox::CreateCheckbox(name, 0, 0, 0, Ui::kControlHeight, field.hint, field.text == "1");
+            auto check = Ui::MakeCheck(name, field.hint, field.text == "1");
             read = [in = check.get()]() { return in->IsChecked() ? std::string("1") : std::string(); };
             element = check;
         } else if (field.kind == FieldKind::Choice) {

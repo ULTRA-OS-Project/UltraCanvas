@@ -15,6 +15,7 @@
 #include "UltraCanvasBadge.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCard.h"
+#include "UltraCanvasCheckbox.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasTheme.h"
@@ -98,6 +99,19 @@ MakeWrapped(const std::string& id, const std::string& text, float size,
     label->size.height = UltraCanvas::CSSLayout::Dimension::Auto();
     label->layoutItem.SetFlexShrink(0);
     return label;
+}
+
+// A tick with its text over as many lines as it needs. One line cut off at its
+// end says less than it should, or the opposite: "the sender does not see it".
+inline std::shared_ptr<UltraCanvas::UltraCanvasCheckbox>
+MakeCheck(const std::string& id, const std::string& text, bool checked) {
+    auto check = UltraCanvas::UltraCanvasCheckbox::CreateCheckbox(id, 0, 0, 0, kControlHeight, text, checked);
+    check->SetLabelWrap(true);
+    check->size.height = UltraCanvas::CSSLayout::Dimension::Auto();
+    UltraCanvas::CSSLayout::BoxConstraints limits = check->boxConstraints.value_or(UltraCanvas::CSSLayout::BoxConstraints{});
+    limits.minHeight = UltraCanvas::CSSLayout::Dimension::Px(kControlHeight);
+    check->boxConstraints = limits;
+    return check;
 }
 
 // A card of a list: its title at the body size in bold and the line under

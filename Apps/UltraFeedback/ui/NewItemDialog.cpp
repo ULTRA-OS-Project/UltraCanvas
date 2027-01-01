@@ -365,13 +365,7 @@ void NewItemDialog::Show(UltraCanvasWindowBase* parent, Async& async, const Clie
         form->fields.push_back(std::move(row));
     }
 
-    form->hidden = UltraCanvasCheckbox::CreateCheckbox("nfHidden", 0, 0, 0, Ui::kControlHeight,
-                                                       Tr("Keep this report between me and the team (a security problem)"), false);
-    form->hidden->SetLabelWrap(true);   // longer than the line in Greek and Russian
-    form->hidden->size.height = CSSLayout::Dimension::Auto();
-    CSSLayout::BoxConstraints hiddenLimits = form->hidden->boxConstraints.value_or(CSSLayout::BoxConstraints{});
-    hiddenLimits.minHeight = CSSLayout::Dimension::Px(Ui::kControlHeight);
-    form->hidden->boxConstraints = hiddenLimits;
+    form->hidden = Ui::MakeCheck("nfHidden", Tr("Keep this report between me and the team (a security problem)"), false);
     AddFormWideRow(grid, form->hidden);
     form->visibility = Ui::MakeWrapped("nfVisibility", "", Ui::SizeSmall(), LabelVariant::Muted);
     AddFormWideRow(grid, form->visibility);

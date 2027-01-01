@@ -271,12 +271,9 @@ void EditProduct(UltraCanvasWindowBase* parent, const AdminClient& service, cons
     components->SetText(lines, false);
     components->SetPlaceholder(Tr("One part a line - the form then asks which part"));
     AddFormRow(grid, "pdComponentsRow", Tr("Parts"), components);
-    auto internal = UltraCanvasCheckbox::CreateCheckbox("pdInternal", 0, 0, 0, Ui::kControlHeight,
-                                                        Tr("An internal tool: the form does not offer it"), product.internal);
+    auto internal = Ui::MakeCheck("pdInternal", Tr("An internal tool: the form does not offer it"), product.internal);
     AddFormWideRow(grid, internal);
-    auto retired = UltraCanvasCheckbox::CreateCheckbox("pdRetired", 0, 0, 0, Ui::kControlHeight,
-                                                       Tr("No longer shipped: kept for its old items, not offered for new ones"),
-                                                       product.retired);
+    auto retired = Ui::MakeCheck("pdRetired", Tr("No longer shipped: kept for its old items, not offered for new ones"), product.retired);
     AddFormWideRow(grid, retired);
     dialog->AddChild(grid);
 
