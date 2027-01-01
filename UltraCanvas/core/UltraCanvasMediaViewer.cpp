@@ -6,6 +6,7 @@
 #include "UltraCanvasMediaViewer.h"
 #include "UltraCanvasElementPlugins.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
+#include "UltraCanvasFolderAccess.h"   // files iCloud has not put on the device
 #include "UltraCanvasMediaPrint.h"  // Print: a picture on its page, a PDF's pages
 #include "UltraCanvasPresentationPrint.h"   // a deck's slides for the printer
 #include "UltraCanvasRasterLayer.h"     // the picture as shown, as RGBA, for Print
@@ -3060,7 +3061,24 @@ std::vector<std::string> UltraCanvasMediaViewer::EnumerateFolder(const std::stri
         std::error_code fec;
         if (it->is_regular_file(fec)) {
             std::string p = PathToUtf8(it->path());
-            if (IsSupportedMedia(p)) out.push_back(p);
+            if (IsSupportedMedia(p)) {
+                out.push_back(p);
+                continue;
+            }
+#ifdef ULTRACANVAS_IOS
+            // iCloud keeps a file it has not put on the device as a hidden
+            // stand-in, ".Name.ext.icloud": listed as the file it stands for,
+            // which is downloaded when it is reached (DownloadCurrent). Only
+            // here, where it can be: as a file display lists it.
+            std::string name;
+            uint64_t size = 0;
+            if (FolderAccess::ReadCloudPlaceholder(p, name, size)) {
+                const fs::path real = it->path().parent_path() / UltraCanvas::PathFromUtf8(name);
+                const std::string realPath = PathToUtf8(real);
+                std::error_code rec;
+                if (!fs::exists(real, rec) && IsSupportedMedia(realPath)) out.push_back(realPath);
+            }
+#endif
         }
     }
     std::sort(out.begin(), out.end());
@@ -3163,6 +3181,7 @@ void UltraCanvasMediaViewer::ForgetFileList() {
     fileRequest = nullptr;
     requestedFiles.clear();
     missingFiles.clear();
+    downloadedFiles.clear();
     ++listGeneration;
 }
 
@@ -3229,6 +3248,55 @@ void UltraCanvasMediaViewer::FetchCurrent() {
     RequestListFile(currentIndex);
 }
 
+bool UltraCanvasMediaViewer::NeedsDownloading(const std::string& path) const {
+    return !path.empty() && !downloadedFiles.count(path) && FolderAccess::NeedsDownload(path);
+}
+
+void UltraCanvasMediaViewer::DownloadCurrent() {
+    const std::string path = playlist[currentIndex];
+    // Nothing of the previous file stays on show under the ring - and the
+    // name above it, the position and "loading" below it, are this one's.
+    ReleaseViewBackends();
+    ShowView(MediaKind::Image);
+    ucdDetails.clear();
+    shownDocumentPdf.clear();
+    locked = MediaLock::NotLocked;
+    unlocked = false;
+    fetchingCurrent = true;
+    downloadingPath = path;
+    if (surface) surface->SetEmptyText("");
+    ShowLoadingRing(true);
+    UpdateToolAvailability();
+    UpdateTransparencyPalette();
+    UpdateInfoBar();
+    if (IsDetailsVisible()) UpdateDetailedInfo();
+    UpdateAbsenceWatch();
+    ReportCurrentFile(path);
+    InvalidateLayout();
+    RequestRedraw();
+    std::weak_ptr<UltraCanvasUIElement> self = weak_from_this();
+    FolderAccess::Download(path, [self, this, path, generation = listGeneration](
+                                         bool ok, const std::string& why) {
+        // On the UI thread, as every answer is.
+        if (self.expired()) return;
+        if (ok && onFileDownloaded) onFileDownloaded(path);
+        // Another list took over, or the browsing moved on: the file is on
+        // the device for when it is reached again.
+        if (generation != listGeneration || downloadingPath != path) return;
+        if (ok) {
+            downloadedFiles.insert(path);
+            LoadCurrent(false);
+            return;
+        }
+        EndLoading();
+        if (surface) surface->SetEmptyText(TrF("\"{0}\" could not be downloaded: {1}", BaseName(path), why));
+        UpdateInfoBar();
+        if (IsDetailsVisible()) UpdateDetailedInfo();
+        RequestRedraw();
+        PrepareNeighbours();
+    });
+}
+
 // ===== THE SWIPE =====
 
 namespace {
@@ -3278,6 +3346,8 @@ void UltraCanvasMediaViewer::PrepareNeighbours() {
         }
         if (neighbourWorking || bounds.width <= 0 || bounds.height <= 0) continue;
         if (ClassifyFile(playlist[index]) != MediaKind::Image) continue;
+        // Not on the device: downloaded when it is reached, not ahead of it.
+        if (NeedsDownloading(playlist[index])) continue;
         const Neighbour* have = FindNeighbour(index);
         if (have && have->bounds.width == bounds.width && have->bounds.height == bounds.height) continue;
 
@@ -3484,6 +3554,7 @@ void UltraCanvasMediaViewer::EndLoading() {
     if (!IsLoading()) return;
     loadingPath.clear();
     fetchingCurrent = false;
+    downloadingPath.clear();
     if (surface) surface->SetEmptyText(Tr("No media"));
     ShowLoadingRing(false);
     UpdateInfoBar();
@@ -4582,6 +4653,12 @@ void UltraCanvasMediaViewer::LoadCurrent(bool animated) {
     if (currentIndex >= playlist.size()) currentIndex = playlist.size() - 1;
     if (playlist[currentIndex].empty()) {
         FetchCurrent();
+        return;
+    }
+    // A file iCloud has not put on the device: downloaded first, and opened
+    // when it is here (DownloadCurrent comes back here).
+    if (NeedsDownloading(playlist[currentIndex])) {
+        DownloadCurrent();
         return;
     }
     const std::string& path = playlist[currentIndex];
@@ -5995,6 +6072,11 @@ void UltraCanvasMediaViewer::UpdateInfoBar() {
         infoLabel->SetText(text);
         return;
     }
+    if (path == downloadingPath) {   // not on the device yet: nothing to read about it
+        infoLabel->SetText(std::to_string(currentIndex + 1) + " / " + std::to_string(playlist.size()) +
+                           "   \xC2\xB7   " + BaseName(path) + "   \xC2\xB7   " + Tr("loading"));
+        return;
+    }
 
     if (!ucdDetails.empty()) {
         // A *.ucd container is showing (as its preview thumbnail or its header
@@ -6366,6 +6448,11 @@ void UltraCanvasMediaViewer::UpdateDetailedInfo() {
     const std::string& path = playlist[currentIndex];
     if (path.empty()) {
         ShowDetailsText((fetchingCurrent ? Tr("Loading") : Tr("No media")) + "\n");
+        return;
+    }
+    if (path == downloadingPath) {
+        ShowDetailsText(Tr("Loading") + "\n\n" + Tr("File") + ": " + BaseName(path) + "\n" +
+                        Tr("Path") + ": " + path + "\n");
         return;
     }
 
@@ -7021,6 +7108,8 @@ bool UltraCanvasMediaViewer::AdvanceAfterEntryFinished(bool mediaEnded) {
         // left to finish - with Auto-replay its end moves the list on.
         if (!slideshowPlaying) return false;
         if (autoReplay && IsPlayingMedia()) return false;
+        // A file being downloaded is waited for, not passed by unseen.
+        if (!downloadingPath.empty()) return false;
     }
     const bool atLast = currentIndex + 1 >= playlist.size();
     if (atLast && !autoReplay) {

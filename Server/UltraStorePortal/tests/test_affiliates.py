@@ -1299,18 +1299,19 @@ class RestOfPhaseThreeTests(AffiliateCase):
             self.anna.save()
             self.follow()
             self.buy()
-            self.assertEqual(Invoice.objects.get().number, "UO-2026-000001")          # the sale's invoice opens the series
+            series = f"UO-{timezone.localdate().year}"                                # one a year
+            self.assertEqual(Invoice.objects.get().number, f"{series}-000001")        # the sale's invoice opens the series
             self.approve()
             payout = services.build(timezone.localdate(), self.operator, self.anna)[0]
             # 19.90 gross with 19 % in it: net 16.72, 5 % of it 0.84; the document adds 19 % on top.
             self.assertEqual((payout.amount, payout.document_no, payout.document_issued, payout.document_vat_percent, payout.document_vat, payout.gross),
-                             (D("0.84"), "UO-2026-000002", timezone.localdate(), D("19"), D("0.16"), D("1.00")))
+                             (D("0.84"), f"{series}-000002", timezone.localdate(), D("19"), D("0.16"), D("1.00")))
             self.assertEqual(payout.document_recipient, "Anna Example e.K.\nVAT id DE 999 888 777")
             self.assertEqual(payout.document_note, "")
             self.sign_in("anna@example.org")
             page = self.client.get(f"/affiliate/payouts/{payout.pk}/document/")
             self.assertContains(page, "Self-billed credit note")
-            self.assertContains(page, "UO-2026-000002")
+            self.assertContains(page, f"{series}-000002")
             self.assertContains(page, "ULTRA OS Project GmbH")
             self.assertContains(page, "<b>1.00 EUR</b>", html=True)
             self.assertContains(self.client.get(f"/affiliate/payouts/{payout.pk}/"), "<b>1.00 EUR</b> transferred")
@@ -1328,7 +1329,7 @@ class RestOfPhaseThreeTests(AffiliateCase):
                 made = services.build(timezone.localdate(), self.operator, profile)[0]
                 self.assertEqual((made.document_vat, made.gross), (D("0.00"), D("0.84")))
                 self.assertIn("Reverse charge" if profile is bert else "no VAT id", made.document_note)
-            self.assertEqual([p.document_no for p in AffiliatePayout.objects.order_by("id")], ["UO-2026-000002", "UO-2026-000005", "UO-2026-000006"])
+            self.assertEqual([p.document_no for p in AffiliatePayout.objects.order_by("id")], [f"{series}-000002", f"{series}-000005", f"{series}-000006"])
         # Without the seller's details there is no document, and the pages say so.
         self.follow()
         self.buy()

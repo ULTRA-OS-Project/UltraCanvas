@@ -2,7 +2,8 @@
 // The toolbar's clock of UltraDesktop: its settings across a save and taken
 // over from a file that still names one of the five types, the date without
 // its year and the name of the day as each region writes them, and which
-// parts the clock puts on an upright bar, a lying one and in the panel.
+// parts the clock puts on an upright bar, a lying one and in the panel, and
+// that enlarged, as the settings show it, it cuts no name of a day.
 // Author: UltraCanvas Framework
 
 #include "UltraDesktopSettings.h"
@@ -10,10 +11,12 @@
 
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasLabel.h"
+#include "UltraCanvasRenderContext.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <iostream>
 #include <string>
+#include <utility>
 
 using namespace UltraCanvas;
 using namespace UltraDesktop;
@@ -131,12 +134,53 @@ void TestParts() {
     }
 }
 
+// Whether the day of the clock is drawn whole, drawn offscreen: as wide as its
+// box at most, at the size the label has chosen.
+bool IsDayWhole(IRenderContext& ctx, UltraDesktopToolbarClock& clock, const std::string& day) {
+    auto* label = dynamic_cast<UltraCanvasLabel*>(clock.Element()->FindChildById("Clock.Weekday"));
+    if (!label) return false;
+    label->SetText(day);
+    const Rect2Df all(0, 0, 400, 400);
+    clock.Element()->Arrange(all, CSSLayout::LayoutContext());
+    label->Render(&ctx, all);
+    auto words = ctx.CreateTextLayout(day, false);
+    FontStyle font = label->GetStyle().fontStyle;
+    font.fontSize = label->GetShownFontSize();
+    words->SetFontStyle(font);
+    words->SetExplicitWidth(-1);
+    const bool whole = words->GetLayoutWidth() <= label->GetLocalContentRect().width;
+    if (!whole) {
+        std::cout << "         \"" << day << "\" at " << font.fontSize << " needs " << words->GetLayoutWidth() << " of "
+                  << label->GetLocalContentRect().width << "\n";
+    }
+    return whole;
+}
+
+void TestEnlarged() {
+    std::cout << "The clock enlarged, as its settings show it\n";
+    const ClockColors colors{Colors::Black, Colors::White, Colors::Gray, Colors::Blue};
+    const ClockSettings settings = {"station", true, "24", "numbers", "long"};
+    auto ctx = CreateRenderContext(Size2Di(400, 400), nullptr);
+    for (const auto& [place, scale] : {std::pair(ClockPlace::Upright, 3.0f), std::pair(ClockPlace::Panel, 1.6f)}) {
+        UltraDesktopToolbarClock clock("Clock", place, colors, scale);
+        clock.Show(settings);
+        bool whole = true;
+        // The longest names a week has: German, English, Hungarian, Greek,
+        // Polish, Portuguese, Russian.
+        for (const char* day : {"Donnerstag", "Wednesday", "csütörtök", "Παρασκευή", "poniedziałek", "segunda-feira", "понедельник"}) {
+            whole = IsDayWhole(*ctx, clock, day) && whole;
+        }
+        Check(whole, std::string(place == ClockPlace::Upright ? "upright" : "panel") + ": the longest names of a day are whole");
+    }
+}
+
 } // namespace
 
 int main() {
     TestSettings();
     TestWords();
     TestParts();
+    TestEnlarged();
     std::cout << (g_failures ? "FAILED: " + std::to_string(g_failures) : std::string("All tests passed")) << "\n";
     return g_failures ? 1 : 0;
 }

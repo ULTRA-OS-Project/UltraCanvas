@@ -1,6 +1,7 @@
 # Apps/UltraFiler/UltraFilerWindow.cpp
 
-- **1.74.1** (2026-12-30) the folder tree's scrollbar is the theme's, as the file view's beside it
+- **1.75.0** (2026-12-31) the preview pane shows a file iCloud has not put on the device once the viewer has downloaded it, rather than the folder's first picture in its place; a film, a book or a larger file is left to be opened (iOS)
+- **1.74.1** the folder tree's scrollbar is the theme's, as the file view's beside it
 - **1.74.0** extensions are told of the built window and take part in Extras (UltraFilerExtension.h)
 - **1.73.0** a file's context menu takes the registered extensions' entries (UltraFilerExtension.h), of which UltraFiler has none
 - **1.72.0** the search field's text stays in sight: its "Scan sub folder" button becomes an icon as soon as its words and what was typed do not both fit (FitScanButton); in a language with longer words it covered the whole field

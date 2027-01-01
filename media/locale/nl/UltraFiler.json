@@ -426,6 +426,7 @@
   "No match for \"{0}\".": "Geen overeenkomsten voor '{0}'.",
   "no name given": "geen naam opgegeven",
   "No preview of {0}": "Geen voorbeeld van {0}",
+  "No preview of {0} - it is not on this device; open it to download it": "Geen voorbeeld van {0} - het staat niet op dit apparaat; open het om het te downloaden",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Geen voorbeeld van {0} - het is te groot om alleen voor het bekijken op te halen; kopieer het naar deze computer om het te openen",
   "No preview of {0}: {1}": "Geen voorbeeld van {0}: {1}",
   "No program could be found that locks a file on {0}. To find the programs that do, look as administrator - Windows asks for your permission first.": "Er is geen programma gevonden dat een bestand op {0} vergrendelt. Zoek als beheerder om de programma's te vinden die dat wel doen - Windows vraagt eerst om uw toestemming.",

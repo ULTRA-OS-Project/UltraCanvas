@@ -1669,6 +1669,21 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
     // The filer provides the navigation; the preview shows only the media
     // (no breadcrumb / toolbar rows above the image).
     preview->SetTopBarsVisible(false);
+    // A file iCloud had not put on the device came while the pane showed
+    // it, or was browsed to in it: the display that lists its folder lists
+    // it again, as the file it now is (its cloud mark gone), and the pane
+    // does not take its arrival for a change to reopen it for.
+    preview->onFileDownloaded = [this](const std::string& path) {
+        if (path == previewOpenedPath) previewOpenedStamp = StampFile(path);
+        const std::string folder = PathToUtf8(PathFromUtf8(path).parent_path());
+        for (UltraCanvasFilerWidget* display : {PreviewSourceFiler(), filer.get()}) {
+            if (display && IsPathInside(folder, display->GetPath()) &&
+                IsPathInside(display->GetPath(), folder)) {
+                display->Refresh();
+                break;
+            }
+        }
+    };
     // Picking a backdrop colour from the strip under a transparent image is a
     // setting like any other: it is kept, so the next preview opens with it.
     preview->onTransparentBackgroundChanged =
@@ -11947,6 +11962,21 @@ void UltraFilerWindow::UpdatePreviewPane() {
                 // time, stays there.
                 ShowRemoteFileError(remoteFile, why, failure);
                 break;
+        }
+    }
+    if (!mediaPath.empty() && !mediaIsRemoteCopy && FolderAccess::NeedsDownload(mediaPath)) {
+        // A file iCloud (or another provider) keeps elsewhere and has not put
+        // on the device: the viewer downloads it under its loading ring and
+        // shows it when it is here (onFileDownloaded lists it again). Only
+        // what a drive's file is fetched for, though - a picture, a drawing,
+        // a PDF or a model, up to the size a drive's preview fetches. A film,
+        // a book or a larger file is not downloaded just because it is
+        // selected; opening it does that (FetchBeforeOpening).
+        const FilerEntry* e = SingleSelectedEntry();
+        if (!e || !IsRemotePreviewKind(mediaPath) || e->size > kRemotePreviewMaxBytes) {
+            previewNote = TrF("No preview of {0} - it is not on this device; open it to download it",
+                              PathToUtf8(PathFromUtf8(mediaPath).filename()));
+            mediaPath.clear();
         }
     }
     if (remotePreviewNote != previewNote) {

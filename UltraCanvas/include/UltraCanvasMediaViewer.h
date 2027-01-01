@@ -542,9 +542,18 @@ public:
                                     const std::string& startPath);
 
     // True from one of the WhenShown calls until its file is opened, and
-    // while the current file is being fetched; the path it shows, if known.
+    // while the current file is being fetched or downloaded; the path it
+    // shows, if known.
     bool IsLoading() const { return !loadingPath.empty() || fetchingCurrent; }
-    const std::string& GetLoadingPath() const { return loadingPath; }
+    const std::string& GetLoadingPath() const {
+        return loadingPath.empty() ? downloadingPath : loadingPath;
+    }
+
+    // A file iCloud (or another provider) had not put on the device came
+    // while the viewer downloaded it to show it: its path, once it is here -
+    // whether or not it is still the one on show. For a host whose list of
+    // the folder marks such files (a file display to list it again).
+    std::function<void(const std::string& path)> onFileDownloaded;
 
     // The file on show changed: the path now shown, the one being loaded
     // (see OpenFileWhenShown), or "" when nothing is. For a window title.
@@ -1342,6 +1351,18 @@ private:
     bool fetchingCurrent = false;       // the current one is on its way
     void RequestListFile(size_t index);
     void FetchCurrent();
+
+    // ----- Files a cloud provider has not put on the device (iOS) -----
+    // The folder lists them (EnumerateFolder), and the one reached is
+    // downloaded under the loading ring before it is opened. Its neighbours
+    // are not fetched ahead: only what is looked at is downloaded.
+    std::string downloadingPath;            // the current one, on its way
+    // Came while asked for: shown, even where the provider goes on calling
+    // one out of date (an older copy is here and the newest could not be
+    // had), which would otherwise download it again at every LoadCurrent.
+    std::set<std::string> downloadedFiles;
+    bool NeedsDownloading(const std::string& path) const;
+    void DownloadCurrent();
     // Another list takes over: nothing of this one's is waited for.
     void ForgetFileList();
 

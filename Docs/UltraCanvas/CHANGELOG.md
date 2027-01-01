@@ -1,3 +1,14 @@
+#### 2027-01-01 *0.9.830*
+- **UltraIM: the history from another device is the owner's to give**
+  (plug-in interface 32). `UltraIMHistoryState::asks` lists the account's
+  devices that ask this one for the messages from before they were linked
+  and wait (`UltraIMHistoryAsk`), `UltraIM_AnswerHistoryAsk` is the owner's
+  answer, and on the device that asked `awaitsApproval`, `approvalDeviceId`
+  and `refused` say where that stands. ChatCube Direct gives what was
+  written since a device was linked whenever it asks, and what was written
+  before unasked only on the main device, to a device it linked a moment
+  ago - see `Docs/Modules/UltraIM/README.md`.
+
 #### 2027-01-01 *0.9.829*
 - **FileLoader: any file as a picture for a place** - `UltraCanvasFileLoader::LoadPicture(path, request, error)` makes a bitmap, a layered image, a drawing, a PDF's first page or a 3D model into pixels of exactly the size a place needs (a desktop's background, a card, a slide's backdrop), a HiDPI screen's included: a photo is scaled as it is decoded, a drawing drawn and a model rendered at that size, cropped, whole or stretched, over a background of the caller's. It runs on a worker thread and keeps what it drew in the thumbnail cache on disk.
 - `AddPictureLoadTypes(opts)` gives the Open dialog's types for such a place - all pictures, drawings and 3D models this build reads, then each kind by itself; `GetPictureCategory`, `CanLoadPicture` and `GetPictureLoadExtensions` say what a file is as a picture. The FileLoader documentation has a chapter on it: *Any File as a Picture for a Place*.

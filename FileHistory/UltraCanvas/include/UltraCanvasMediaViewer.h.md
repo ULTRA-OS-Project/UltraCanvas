@@ -1,6 +1,7 @@
 # UltraCanvas/include/UltraCanvasMediaViewer.h
 
-- **1.46.2** (2026-12-31) Space scrolls an HTML page (SpaceTogglesSlideshow says whose key it is)
+- **1.47.0** (2026-12-31) a folder's files iCloud has not put on the device are browsed too, each downloaded when it is reached (iOS); onFileDownloaded
+- **1.46.2** Space scrolls an HTML page (SpaceTogglesSlideshow says whose key it is)
 - **1.46.0** GetSoundDuration: whether the sound on show was opened, and its length
 - **1.45.0** the Details panel's text and the note view stay dark under a light theme; the picture surface takes a wheel event's measured travel (OnWheelTravel)
 - **1.44.0** right-click on the path bar: Open folder (in the file manager), Copy path
