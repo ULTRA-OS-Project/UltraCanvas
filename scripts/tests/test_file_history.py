@@ -175,6 +175,22 @@ class Repository(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertEqual(r.stdout.count("::error::"), 3, r.stdout)
 
+    def test_check_reads_past_pictures_and_other_encodings(self):
+        self.move()
+        self.git("checkout", "-q", "-b", "pictures")
+        os.makedirs("media", exist_ok=True)
+        with open("media/a.png", "wb") as handle:
+            handle.write(b"\x89PNG\r\n\x1a\n\x00\xff")
+        with open("core/Latin.cpp", "wb") as handle:
+            handle.write("// core/Latin.cpp\n// gr\u00f6\u00dfer\nint l;\n".encode("latin-1"))
+        self.put("core/Late.cpp", f"// core/Late.cpp\n// {V}: 1.1.0 - as before\nint t;\n")
+        self.commit("a picture, a file in Latin-1, and a line that is refused")
+        r = self.run_script("check", "--base", "main")
+        self.assertEqual(r.stderr, "")
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(r.stdout.count("::error::"), 1, r.stdout)
+        self.assertIn("core/Late.cpp", r.stdout)
+
     def branch_from_before(self):
         """A branch that wrote into the head of a file, and added one with a head."""
         self.git("checkout", "-q", "-b", "claude/old-way-7")
