@@ -1,7 +1,5 @@
 // OS/Android/UltraCanvasAndroidLog.cpp
 // stdout/stderr -> logcat pump. See UltraCanvasAndroidLog.h for why.
-// Version: 1.0.0
-// Last Modified: 2026-09-07
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAndroidLog.h"

@@ -9,7 +9,6 @@
 // What needs no DuckDB runs always. The rest needs its library, found as the
 // app finds it (UltraDatabaseDuckdb.h; ULTRADATABASE_DUCKDB_LIBRARY names
 // one); ULTRADB_TEST_DUCKDB_REQUIRED makes a missing one a failure.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminCompare.h"
 #include "DbAdminCompletion.h"

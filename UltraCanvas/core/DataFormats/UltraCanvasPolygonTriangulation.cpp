@@ -2,8 +2,6 @@
 // Ear clipping, hole bridging and Newell projection. Declared in
 // include/DataFormats/UltraCanvasPolygonTriangulation.h.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 
 #include "DataFormats/UltraCanvasPolygonTriangulation.h"

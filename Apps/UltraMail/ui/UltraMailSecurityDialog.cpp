@@ -1,8 +1,4 @@
 // Apps/UltraMail/ui/UltraMailSecurityDialog.cpp
-// Version: 0.4.0 - every text goes through Tr; captions as wide as their widest word
-// Version: 0.3.0 - the colours follow a change of the look
-// Version: 0.2.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailSecurityDialog.h"
 

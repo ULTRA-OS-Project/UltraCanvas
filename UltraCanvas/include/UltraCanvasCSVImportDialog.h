@@ -6,7 +6,6 @@
 // The preview pane is itself an UltraCanvasSpreadsheet driven through
 // LoadCSVWithOptions, so what the user sees in the preview is exactly what the
 // import produces.
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #pragma once
 

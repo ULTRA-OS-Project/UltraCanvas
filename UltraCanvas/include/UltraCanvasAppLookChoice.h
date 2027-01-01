@@ -34,8 +34,6 @@
 //   UltraCanvas::ShowAppLookDialog(window);                                   // the dialog, over the window
 //   const std::string look = UltraCanvas::UltraCanvasApplication::GetInstance()->GetAppLook();   // "system", "light" or "dark"
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-11
 // Author: UltraCanvas Framework
 #pragma once
 

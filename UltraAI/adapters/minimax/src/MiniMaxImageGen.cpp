@@ -2,9 +2,6 @@
 // MiniMax IImageGen adapter (POST {baseUrl}/v1/image_generation). Unlike
 // video generation this endpoint answers synchronously, so GenerateJob is
 // the blocking call wrapped in the Queued/Completed event pair.
-// Version: 0.1.1 - a text that is not valid UTF-8 no longer throws
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "UltraAIMiniMax.h"

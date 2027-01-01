@@ -5,10 +5,6 @@
 // everybody else gets to see of it. The storage is a folder here
 // (FakeFileStore.h); the real one is in Tests/UltraCloud/test_ultraos.cpp.
 // Parts, by name on the command line: units, relay, broken, deleted, group.
-// Version: 0.2.1 - its caption changed while it is being stored, and across a restart
-// Version: 0.2.0 - the key stays with the message, and goes with it
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"

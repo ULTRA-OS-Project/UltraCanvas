@@ -3,8 +3,6 @@
 // spans lines - a /* block comment */, a string or comment cut where the text
 // area splits an over-long line into segments, CSS's place inside its rules -
 // is coloured on every line it covers, not only on the one that opens it.
-// Version: 1.1.0
-// Last Modified: 2026-11-11
 // Author: UltraCanvas Framework
 #pragma once
 

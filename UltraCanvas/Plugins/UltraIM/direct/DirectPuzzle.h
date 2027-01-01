@@ -22,8 +22,6 @@
 // and a half there). One that asks for more than kPuzzleMostBits is not
 // answered: no relay gets hours of this computer for an ID.
 //
-// Version: 0.1.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 

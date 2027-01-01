@@ -5,10 +5,6 @@
 // come from whatever fallback font the system has, and where it has none
 // (a stock Windows install, the bundled fonts alone) they show as hex boxes.
 // A drawn mark looks the same everywhere and takes the colour it is given.
-// Version: 1.2.0 - DrawCheckboxMark: the box of a task list item
-// Version: 1.1.0 - DrawBulletMark: `scale`, for a document's own (larger) bullets
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 

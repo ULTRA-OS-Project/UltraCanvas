@@ -10,11 +10,6 @@
 //                     -> UltraNet_HttpGet (when ULTRACANVAS_HAS_NET is defined)
 //                     -> UCImageRaster::LoadFromMemory
 //                     -> UltraCanvasImageElement::LoadFromImage
-// Version: 0.3.0 - the shared page look (UltraCanvasDemoPageKit): a page title
-//                  and description, the tabs in a card that fills the area,
-//                  the loader's texts sized to fit and its preview filling the tab
-// Version: 0.2.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasApplication.h"

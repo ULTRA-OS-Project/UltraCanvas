@@ -1,6 +1,4 @@
 // Apps/UltraSocial/engine/UltraSocialSettings.cpp
-// Version: 0.1.0 - sign-in settings set as standard, editable in Settings
-// Last Modified: 2026-11-14
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialSettings.h"
 

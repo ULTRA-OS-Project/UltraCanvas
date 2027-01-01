@@ -33,9 +33,6 @@
 //                 the file says.
 //
 // Read back by the SQL tab's Import SQL, or by sqlite3 / psql / mysql / duckdb.
-// Version: 0.3.0 - DuckDB
-// Version: 0.2.0 - MySQL / MariaDB
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

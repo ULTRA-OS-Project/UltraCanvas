@@ -2,7 +2,6 @@
 // Demonstration of UltraCanvasCollapsiblePanel: a panel that folds to its
 // header strip, header buttons that stay buttons, and a bottom-docked panel
 // whose top edge resizes it.
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

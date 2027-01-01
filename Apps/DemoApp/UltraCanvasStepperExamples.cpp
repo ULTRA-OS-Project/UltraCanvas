@@ -2,11 +2,6 @@
 // Demonstration of UltraCanvasStepper: horizontal numbered wizard driven by
 // Next/Prev buttons, a version with descriptions and an error step, a vertical
 // stepper, a compact dot style, and a non-linear (click-any-step) stepper.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                  example, horizontal steppers as wide as their card, readouts
-//                  and buttons sized to their text
-// Version: 1.0.1
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

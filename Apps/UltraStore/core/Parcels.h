@@ -6,7 +6,6 @@
 // is the same in the app. The sentences are made here, in the person's
 // language. The HTTP call is a function the caller hands in (AccountRequest.h's
 // AccountCall), so the tests answer from a map.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

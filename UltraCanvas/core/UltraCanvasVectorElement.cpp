@@ -8,9 +8,6 @@
 // Everything here works in element-LOCAL coordinates: the parent container
 // translates the render context to the element's origin before calling
 // Render(), and delivers pointer events with the same origin subtracted.
-// Version: 2.3.0 - ZoomToFit / ZoomToActualSize report through onZoomChange; IsAtFit
-// Version: 2.2.0
-// Last Modified: 2026-10-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorElement.h"

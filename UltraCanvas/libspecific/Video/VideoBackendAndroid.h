@@ -3,8 +3,6 @@
 // (VideoBackendAndroid.cpp) and capture half (VideoBackendAndroidCapture.cpp)
 // share.
 //
-// Version: 1.0.0
-// Last Modified: 2026-10-14
 // Author: UltraCanvas Framework
 #pragma once
 

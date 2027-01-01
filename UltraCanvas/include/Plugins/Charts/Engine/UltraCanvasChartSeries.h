@@ -24,9 +24,6 @@
 // marker shapes scatter and line charts put on their points. Lines are sampled
 // through the projection, so a line chart under Polar is a polar line chart.
 //
-// Version: 1.3.0 - closed line loops (ChartLineOptions::closed)
-// Version: 1.2.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 #pragma once
 

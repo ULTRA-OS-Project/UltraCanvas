@@ -1,0 +1,32 @@
+# Apps/UOSSettings/ui/UOSSettingsWindow.h
+
+- **0.32.0** (2026-12-30) a drawing or a 3D model as the wallpaper (wallpaperPictures_)
+- **0.31.0** the Shape group of the Look page
+- **0.30.0** Desktop > Keyboard shortcuts (BuildShortcutsPage, shortcutRows_)
+- **0.29.0** the pages by subject; the choices as pictures (PictureChoice); ReadDesktop and ChangeDesktop, MakeList, AddStatus / ShowStatus in place of a Save and a status label per page
+- **0.28.1** ShowLiveEarthUse
+- **0.28.0** Desktop: the wallpaper's size, a live picture of the Earth, how often and how large
+- **0.27.0** traffic_, trafficIcons_ removed
+- **0.26.0** Handling > Taskbar: which applications each taskbar shows (appsShown_)
+- **0.25.0** Desktop: the screens' picture and each screen's own layout, taskbar and toolbar (screenTiles_, screen_, barEdge_, toolbarEdge_); Handling > Taskbar (BuildHandlingPage, appOrder_)
+- **0.24.0** Launcher > Display: Removed apps - how many, and Show them again (removedApps_, showRemovedApps_)
+- **0.23.0** Launcher > Display: the cards' style and heading size (appsCardStyle_, appsCardHeading_)
+- **0.22.0** Desktop: when the screen is dimmed and the computer suspended while nobody is at it (idleDim_, idleSuspendBattery_, idleSuspendMains_)
+- **0.21.0** Desktop: the battery warnings' levels (batteryLow_, batteryCritical_)
+- **0.20.0** Launcher > Display (BuildLauncherPage): the Apps window's rows, moved from Desktop, and App icons (appsIconPlate_)
+- **0.19.0** Desktop > Widgets (BuildWidgetsPage): the weather's place, units and refresh, the stocks source and the Finnhub key
+- **0.18.0** Desktop > Traffic graph (traffic_)
+- **0.17.0** Desktop > Layout (layoutTiles_, layout_, ShowChosenLayout)
+- **0.16.0** Language > Formats (formats_, formatsExample_, ShowFormatsExample)
+- **0.15.0** Language > Translations moved out: the localisation editor is UOS-Localisation, started from the Language page
+- **0.14.0** Appearance > Look: the look, accent, font, size, scale and contrast every application takes (Appearance.conf), with a preview strip that is the theme
+- **0.10.0** built on the framework's UltraCanvasSettingsPageKit: the window, the tree, the bottom bar and the page switching are the kit's; nothing changes on screen
+- **0.9.0** Language > Translations: the localisation editor (UltraCanvasLocalisationEditor)
+- **0.8.0** the Language page
+- **0.7.0** Desktop: the Apps window (view, sub-categories, Recent)
+- **0.6.0** Desktop: the programs that start with the desktop
+- **0.5.0** Notifications > Registrations: the applications' Windows notification registrations, listed and removed
+- **0.4.0** Appearance > Emoji: colour, black and white, or the system's
+- **0.3.0** Desktop: at sign-in the Windows desktop, UltraDesktop beside Explorer, or UltraDesktop instead of Explorer
+- **0.2.0** Desktop: UltraDesktop in place of the Windows desktop
+- **0.1.0**

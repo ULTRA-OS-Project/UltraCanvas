@@ -1,6 +1,5 @@
 // Apps/UltraToDo/ui/SignalRows.cpp
 // See SignalRows.h.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SignalRows.h"
 

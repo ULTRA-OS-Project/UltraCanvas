@@ -18,12 +18,6 @@
 // folders costs one listing per folder, as it would on a disk. A call that
 // fails on an id the cache handed it - the file was deleted on the phone -
 // forgets the device's ids and resolves the path afresh, once.
-// Version: 1.2.1 - the messages go through Tr (UltraLocalisation)
-// Version: 1.2.0 - mass-storage drives (a USB disk, a stick) are left out: they
-//                  are drives with a letter, and were listed twice
-// Version: 1.1.0 - Space: the storages' capacity and free space
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPortableDevices.h"

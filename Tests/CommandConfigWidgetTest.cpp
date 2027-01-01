@@ -21,8 +21,6 @@
 //   they were given and the toolbars back to the program's defaults.
 //
 // Headless: no window; the commands have no icons.
-// Version: 1.0.0
-// Last Modified: 2026-11-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCommandConfigWidget.h"

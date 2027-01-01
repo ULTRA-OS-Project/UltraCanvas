@@ -18,12 +18,6 @@
 // SSH session, a CI runner under Xvfb - the schema answers its compiled
 // default, Cantarell 11, which nobody chose; GTK itself reads GSettings
 // only through the desktop's settings daemon and falls back to its files.
-// Version: 1.3.0 - the session helpers and the GSettings readers are LinuxDesktop's
-//                  (UltraCanvasLinuxDesktop.h), shared with the host appearance detector
-// Version: 1.2.0 - GSettings only inside a desktop session; the layout audit under Xvfb got Cantarell 11
-// Version: 1.1.0 - the detectors are LinuxFonts::DetectSystemFontStyle / DetectMonospacedFontStyle, shared with the Wayland backend
-// Version: 1.0.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 #include "UltraCanvasLinuxFonts.h"
 #include "UltraCanvasLinuxDesktop.h"

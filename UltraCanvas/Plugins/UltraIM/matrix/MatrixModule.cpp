@@ -1,8 +1,5 @@
 // Plugins/UltraIM/matrix/MatrixModule.cpp
 // Matrix - the provider module's entry point (ultraim_matrix.so / .dll / .dylib)
-// Version: 0.1.1 - UltraIM_PluginAbiVersion; only a host of the version it was built for
-// Version: 0.1.0
-// Last Modified: 2026-10-21
 // Author: UltraCanvas Framework
 
 #include "MatrixProvider.h"

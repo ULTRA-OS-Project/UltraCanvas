@@ -1,7 +1,5 @@
 // Plugins/Models/STL/UltraCanvas3DTypes.h
 // Shared, dependency-free 3D data structures and math helpers for model plugins
-// Version: 1.0.0
-// Last Modified: 2026-06-21
 // Author: UltraCanvas Framework
 #pragma once
 

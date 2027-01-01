@@ -16,9 +16,6 @@
 //     and only for one (DeviceMoveNote);
 //   - playing and stopping with no sound card neither blocks nor crashes.
 // Opens no window.
-// Version: 1.1.0 - the names handed to the calls, ResolveDevice, DeviceMoveNote
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "ChatCubeCallDevices.h"

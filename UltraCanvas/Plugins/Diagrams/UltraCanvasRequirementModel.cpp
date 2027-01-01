@@ -1,7 +1,5 @@
 // Plugins/Diagrams/UltraCanvasRequirementModel.cpp
 // SysML requirement model implementation
-// Version: 1.2.0
-// Last Modified: 2026-07-31
 // Author: UltraCanvas Framework
 //
 // No UI, no rendering, no platform code - see the header for the rationale.

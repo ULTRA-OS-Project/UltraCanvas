@@ -42,7 +42,6 @@
 # warning, the final failure an error. CI_PULL_IMAGE_DOCKER names another
 # program to run instead of `docker` (the script's own test).
 #
-# Version: 1.0.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 set -uo pipefail

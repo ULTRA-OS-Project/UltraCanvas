@@ -1,5 +1,4 @@
 // UltraAI/adapters/mock/src/MockEmbeddings.cpp
-// Version: 0.1.0
 
 #include "UltraAIMockEmbeddings.h"
 

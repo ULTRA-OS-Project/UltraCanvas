@@ -7,11 +7,6 @@
 // happens after a snip; the mouse pointer magnification glass of the
 // selection; and the folder Save as used last. The settings
 // window (UltraSnipSettingsDialog) edits them, the main window reads them.
-// Version: 0.4.0 - the mouse pointer magnification glass: shown or not, its factor and size
-// Version: 0.3.0 - takePrintKey: the Print Screen key starts a snip
-// Version: 0.2.0 - the picture and video file types and folders, the window
-//                  after a snip; the paths of a new snip; the defaults per page
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

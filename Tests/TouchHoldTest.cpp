@@ -21,9 +21,6 @@
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
-// Version: 1.1.0 - a tap brings up no tooltip
-// Version: 1.0.0
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

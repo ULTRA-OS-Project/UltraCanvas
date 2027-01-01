@@ -6,8 +6,6 @@
 // The tools are the safe demo set of UltraAIAgentTools.h. "Ask before a
 // tool runs" puts each call to the user first. The conversation carries
 // over between tasks until "New conversation".
-// Version: 0.1.0 - first version
-// Last Modified: 2026-11-09
 // Author: UltraAI Module
 #pragma once
 

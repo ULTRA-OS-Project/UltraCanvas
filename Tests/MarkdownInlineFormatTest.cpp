@@ -4,8 +4,6 @@
 // one on and off does to a line, as the buttons of UltraTexter's Markdown
 // toolbar do it. The strings mark the caret with "|", or a selection with
 // "{" and "}". No window and no display needed.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMarkdownInlineFormat.h"

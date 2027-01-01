@@ -1,9 +1,5 @@
 // include/UltraCanvasCaret.h
 // Application-wide text caret: blinking and painting for the focused widget
-// Version: 1.2.0 - GetOwner: the Android backend asks for the soft keyboard again on a tap on it
-// Version: 1.1.0 - Composite with an offset: the caret of a popup shown in its own window
-// Version: 1.0.0
-// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 #pragma once
 

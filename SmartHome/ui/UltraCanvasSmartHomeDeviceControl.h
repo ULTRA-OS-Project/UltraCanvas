@@ -1,7 +1,5 @@
 // UltraCanvasSmartHomeDeviceControl.h
 // Smart Home Device Control Widgets
-// Version: 2.0.0 - the controls are containers of framework elements (proposal §4.8)
-// Last Modified: 2026-10-21
 // Author: UltraCanvas Framework
 
 #pragma once

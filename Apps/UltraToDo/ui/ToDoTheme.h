@@ -11,12 +11,6 @@
 // readable on it; under a dark theme the border is mixed into the panel
 // colour too; the inks, the lines and the sizes are the theme's roles
 // (UltraCanvasTheme.h) throughout.
-// Version: 0.6.0 - StylePrimary: the main buttons' text white and bold; the compact sizes
-// Version: 0.5.0 - UrgencyColor: the marker from green to orange to red
-// Version: 0.4.0 - MakeIconButton: a round button with an icon alone, following the theme
-// Version: 0.3.0 - the pastel is the panel's border; the fill a faint tint of it
-// Version: 0.2.0 - buttons and dialog texts by their role in the theme, following it
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

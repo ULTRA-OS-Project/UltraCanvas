@@ -5,8 +5,6 @@
 // mutation must merge with what is on disk instead of overwriting it with the
 // writing window's start-up snapshot.
 // Framework-independent: builds against the header only, no display needed.
-// Version: 1.0.0
-// Last Modified: 2026-07-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTextEditorConfig.h"

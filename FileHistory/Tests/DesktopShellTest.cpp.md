@@ -1,0 +1,28 @@
+# Tests/DesktopShellTest.cpp
+
+- **1.20.0** (2026-12-29) a headset or a loudspeaker, by Bluetooth or not (DescribeAudioOutput)
+- **1.19.0** X11: the Super key's tap told from Super+Space and Super+click, also where a window manager holds the Super key; shortcuts by the keys' names
+- **1.18.0** Wayland: a window hidden and shown again keeps its application id and title
+- **1.17.0** how large a monitor is: from its EDID, turned with the picture, no made-up size taken
+- **1.16.0** what a monitor is called: from its EDID, from a compositor's make and model, on a RandR output; a panel inside the computer by its connection
+- **1.15.1** Windows: the bytes the network received and sent are read
+- **1.15.0** a notice says whether its count is the publisher's own or a total of other programs' counts (DesktopNoticeKind), and it comes back as published
+- **1.14.3** Windows: a desktop instead of Explorer only where Windows has ShellAppRuntime.exe; elsewhere refused with the reason, nothing written, and an account that already runs instead still goes beside and back
+- **1.14.2** Windows: the kind of a package's application by its manifest (Settings is drawn by the shell's host, a packaged desktop program by itself), and no Settings started where nobody would draw it
+- **1.14.1** Windows: the display settings are offered exactly while someone holds the shell window (Settings is a Store application)
+- **1.14.0** Wayland: UltraCanvasSystemPower's idle time from the compositor counts and goes back to 0 with a key press
+- **1.13.2** every screen of ListScreens has a scale
+- **1.13.1** the Wayland GL check waits 45 s for the child's first frame and reports its exit code, so a slow runner and a child that died read apart
+- **1.13.0** KeepMinimizedWindowsHidden: beside Explorer nothing, on a desktop without it a minimized window off the screen
+- **1.12.0** ShowWindowThumbnail: a minimized window's live thumbnail (Windows), none elsewhere
+- **1.11.1** Windows: SetVirtualDesktopCount adds desktops now (Win+Ctrl+D); the test checks the current count is accepted and a smaller one refused, and adds none
+- **1.11.0** the session lock, a popup and a panel placed by their parent, a file drag and a GL surface on Wayland
+- **1.10.0** the portals (--portals, a fake portal of this test's own), the virtual desktops and RaiseAndFocus on Wayland
+- **1.9.0** the Wayland backend under a compositor: the window list, the monitor, activation and closing, the layer shell's reserved edges
+- **1.8.1** the X11 checks are left out of a Wayland build of the framework
+- **1.8.0** two RandR monitors under Xvfb: ListScreens and the per-monitor struts; the lock, session and loudspeaker calls
+- **1.7.0** the Linux notification area (--tray)
+- **1.6.0** the X11 backend on a real display; Stop() within seconds
+- **1.5.0** ListScreens, Microsoft Store applications, the Win key's tap
+- **1.4.0** instead of Explorer, the shell guard, the tray host
+- **1.3.0** ReplaceSystemDesktop / RestoreSystemDesktop

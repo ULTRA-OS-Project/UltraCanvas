@@ -3,13 +3,6 @@
 // being typed are checked by the shared service (UltraCanvasSpellChecker) on
 // its own thread; the results are kept by the cell's text, so scrolling,
 // sorting and pasting check nothing twice.
-// Version: 1.2.1 - the menus offer the word together with its neighbour (BuildCorrectionMenuItems)
-// Version: 1.2.0 - the Spelling menu is the checker's (BuildSpellingMenuItems), with the replacement list
-// Version: 1.1.0 - words corrected as they are entered; the corrections opened from the keyboard; the
-//                  Spelling menu's "Correct Spelling as You Type"; a correction in the text being
-//                  typed leaves the caret where it was
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheet.h"

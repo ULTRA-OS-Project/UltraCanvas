@@ -3,10 +3,6 @@
 // records, each field's values made items (grouped where the field says),
 // the records summed up for every row and column of the table, the table
 // laid out as cells and written onto a sheet.
-// Version: 1.1.0 - exact sums and variances; an error in the source is the result; items differing in case only
-//                  are one; 0.3 falls into the group from 0.3 on
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetPivot.h"

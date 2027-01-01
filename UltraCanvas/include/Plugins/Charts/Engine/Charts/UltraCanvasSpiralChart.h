@@ -14,8 +14,6 @@
 // Design: Docs/UltraCanvas/UltraCanvasSpiralChartProposal.md
 // Guide:  Docs/UltraCanvas/UltraCanvasSpiralChart.md
 //
-// Version: 1.0.0 - Phase 1
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 #pragma once
 

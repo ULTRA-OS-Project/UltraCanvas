@@ -3,9 +3,6 @@
 // the reader's own time, with the date and time formats of the system's region
 // settings and the month names of the interface language
 // (UltraLocalisation::CurrentFormats). Plain C++, no UI.
-// Version: 0.1.0 - moved out of ui/UltraMailMailView.cpp and ui/UltraMailMessagePreview.cpp, where
-//                  the formats were fixed ("%b %d, %Y") and the months English
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

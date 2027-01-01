@@ -1,14 +1,6 @@
 // Apps/UltraWeb/ui/UltraWebTab.cpp
 // One browser tab (UltraWebTab.h): what used to be the whole window's page
 // or app, now one per tab.
-// Version: 0.5.1 - the error title and the permission bar follow the dark look
-// Version: 0.5.0 - titles, statuses and errors in the user's language (Tr)
-// Version: 0.4.0 - apps' calls: WebSockets and UltraRTC services, the device
-//                  permission bar (kept per origin, PermissionStore)
-// Version: 0.3.0 - pages carry the browser's cookies (SharedCookieJar)
-// Version: 0.2.0 - target="_blank" links go to the window (a new tab)
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebTab.h"

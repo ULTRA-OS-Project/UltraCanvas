@@ -18,8 +18,6 @@
 //   * ExtractAll answers ReadError, having written the entry before the
 //     damage;
 //   * Validate says no and Test says ArchiveCorrupt.
-// Version: 1.0.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "VirtualFS/VirtualFS.h"

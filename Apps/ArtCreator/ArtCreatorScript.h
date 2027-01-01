@@ -10,13 +10,6 @@
 // nothing, and other applications that have allowed it (application()); not
 // files, not the network (Docs/ArtCreator/Scripting.md). A script of another
 // application finds the same names here (ServeOthers).
-// Version: 1.2.0 - other applications: application() in scripts, and scripts of others on the
-//                  drawing of the window used last
-// Version: 1.1.0 - gradients, shadow, feather, dashes, arrowheads and line shapes, a path's data,
-//                  underline, alignment and spacing of a text; document.plainStyle; what the
-//                  recorder (ArtCreatorScriptRecorder.h) shares: ArtScriptWords
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 

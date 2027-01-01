@@ -18,8 +18,6 @@
 // Headless: the copies have no application, so a copy gives way from the bus
 // thread. POSIX only (the copies are started with fork/exec and ended with
 // signals); elsewhere only CompareVersions runs.
-// Version: 1.0.0
-// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSingleInstance.h"

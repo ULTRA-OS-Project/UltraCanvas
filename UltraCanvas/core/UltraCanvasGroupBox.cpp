@@ -5,17 +5,6 @@
 // border line, padding and caption strip are kept in sync through
 // RecalculatePadding() so the inherited container lays the children out
 // inside the visible frame, below the caption.
-// Version: 1.6.0 - a title too long for the box ends in "…", with the whole of it as the tooltip
-// Version: 1.5.0 - the tool panel's header: the "…" button, the chip, the header as a focus stop
-//                 (Enter / Space, Shift+F10 / Menu, the focus ring), dragging by the header, a
-//                 right-click on it; the Header strip clipped to the rounded frame
-// Version: 1.3.0 - the close button (SetCloseButton / onCloseClicked)
-// Version: 1.4.0 - SectionCard(theme) / SectionPageColor(theme): dark under a dark theme
-// Version: 1.2.0 - the SectionCard preset (Colors::SectionCard*)
-// Version: 1.1.1 - the help tooltip is anchored at the info icon's top edge (tooltips
-//                 now sit above the spot passed)
-// Version: 1.1.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #include "UltraCanvasGroupBox.h"
 #include "UltraCanvasApplication.h"

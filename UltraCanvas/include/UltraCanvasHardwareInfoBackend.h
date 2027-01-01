@@ -3,13 +3,6 @@
 // Applications include UltraCanvasHardwareInfo.h instead; this header exists so
 // OS/<Platform>/UltraCanvas*HardwareInfo.cpp and the shared core agree on one
 // set of entry points.
-// Version: 0.5.0 - the notes are HardwareWarning; ReadUdevMemory (Linux)
-// Version: 0.4.0 - QueryProcessMemory; ParseSmbiosTable (from the Windows backend, where a record
-//                  without strings ended the reading); SettleInstalledMemory
-// Version: 0.3.0 - ReadNetworkTraffic: every adapter's totals, and which of them are hardware
-// Version: 0.2.0 - ReadCPUTimes: the counters CPUInfo::utilizationPercent is worked out from
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASHARDWAREINFOBACKEND_H

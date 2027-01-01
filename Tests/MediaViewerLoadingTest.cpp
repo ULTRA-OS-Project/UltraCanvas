@@ -7,8 +7,6 @@
 // loading state goes. A list with nothing to show ends it too, and a viewer
 // asked for nothing still says "No media".
 // Runs headless under Xvfb; skips when there is no display.
-// Version: 1.0.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

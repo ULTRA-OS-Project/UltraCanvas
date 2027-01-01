@@ -4,8 +4,6 @@
 // devices) and UltraCanvasLinuxTrayHost.cpp (the notification area over
 // D-Bus, which has no X connection of its own). Not a public header;
 // applications include UltraCanvasDesktopShell.h.
-// Version: 1.0.0
-// Last Modified: 2026-10-30
 // Author: UltraCanvas Framework
 #pragma once
 

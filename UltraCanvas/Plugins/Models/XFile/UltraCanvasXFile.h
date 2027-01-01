@@ -28,8 +28,6 @@
 // into one array in file order, and the converter reads it with a cursor that
 // cannot run off the end.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-11
 // Author: UltraCanvas Framework
 #pragma once
 

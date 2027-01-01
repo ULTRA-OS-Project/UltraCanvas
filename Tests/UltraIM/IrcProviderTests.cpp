@@ -16,10 +16,6 @@
 // a web proxy set in the system, a server on another machine reached through
 // it (a CONNECT tunnel).
 // Skips without python3 and openssl, unless ULTRAIM_TEST_IRC_REQUIRED is set.
-// Version: 0.1.2 - reactions (+draft/react, +draft/unreact) from another client, counted on the message
-// Version: 0.1.1 - IRC through the system's web proxy
-// Version: 0.1.0
-// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 
 #include "IrcProvider.h"

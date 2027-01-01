@@ -9,9 +9,6 @@
 // methods at the end with the request's id. They are implemented in
 // UltraCanvasAndroidPhotoLibrary.cpp.
 //
-// Version: 1.2.0 - perform: share, trash, favourite
-// Version: 1.1.0 - large thumbnails from the photo itself (decodeScaled)
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 package org.ultraos.ultracanvas;

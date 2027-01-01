@@ -7,9 +7,6 @@
 // builds and is tested without a display, and an application maps it to and
 // from its own media engine (VideoFX segments, say) without the element ever
 // knowing that engine's types.
-// Version: 1.1.0 - TimelineGaps and TimelineCloseGap: the empty stretches of a free track, and closing one
-// Version: 1.0.0
-// Last Modified: 2026-11-01
 // Author: UltraCanvas Framework
 #pragma once
 

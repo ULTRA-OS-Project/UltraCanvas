@@ -4,8 +4,6 @@
 // the browser, the mail program. A program from the Mac App Store starts no
 // program of its own, so the /usr/bin/open OpenURL starts everywhere else on
 // macOS is not for it.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasDebug.h"

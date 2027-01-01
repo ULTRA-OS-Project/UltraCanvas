@@ -1,17 +1,5 @@
 // SpellCheckerTest.cpp
 // Test suite for the UltraCanvasSpellChecker service, tokenizer and backends
-// Version: 1.7.0 - the same letters in another order, a common word before a rare one
-// Version: 1.6.0 - a space in the wrong place: moved, too many, missing
-// Version: 1.5.0 - hyphenated words, with a dictionary that answers for one half
-// Version: 1.4.0 - the order of the suggestions; the replacement list: what it answers,
-//                  its file, the words it ends, the menus
-// Version: 1.3.0 - automatic correction: the distance, the completed word, what is
-//                  and is not corrected, the queue; the suggestion shortcut;
-//                  words in curly quotes and next to dashes
-// Version: 1.2.0 - error rebasing across edits, language detection; the newest-job
-//                  check runs against a gated backend, so it no longer depends on timing
-// Version: 1.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 //
 // Framework-independent: builds straight from the spell sources, with the WASM

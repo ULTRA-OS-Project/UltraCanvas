@@ -7,7 +7,6 @@
 // (DesktopSettings::trayOnBar) or takes it back. What the icons are and
 // what a click does is the caller's (UltraDesktopWindow::OpenTrayPanel);
 // this class only shows them.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

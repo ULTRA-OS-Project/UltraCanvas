@@ -5,8 +5,6 @@
 // answered from the node as the backend last heard it - and every action goes
 // through ZWaveProtocol::SendCommand.
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #pragma once

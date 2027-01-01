@@ -3,12 +3,6 @@
 // machine has, what the programmer chose, what the checks found and the plan
 // the two together produce. Plain data, no UI, shared by the GUI, the CLI
 // modes and the test suite.
-// Version: 0.1.5 - SystemProfile::ubuntuCodename
-// Version: 0.1.4 - PlanStep::setsUpPackageManager / mayFail (MSYS2 set up by winget)
-// Version: 0.1.3 - Choices::skipped: the Tools step's switches leave a package out
-// Version: 0.1.2 - Assistant::NoAssistant ("None"): a local IDE or compiler, no AI
-// Version: 0.1.1 - Assistant: which AI the programmer works with
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -3,10 +3,6 @@
 // every capability except TextLLM (kept in TextLLMFactory.cpp for clarity).
 // Each capability owns a small registry; mock adapters self-register when
 // the corresponding ULTRAAI_HAS_*_ADAPTER macro is defined.
-// Version: 0.2.0 - the qwen-cloud provider (hosted Qwen): embeddings, speech,
-//                  images
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "UltraAIEmbeddings.h"

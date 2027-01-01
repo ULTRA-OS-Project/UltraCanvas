@@ -1,7 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopVolumePanel.cpp
 // The volume panel. See the header.
-// Version: 0.2.0 - headed "Headphones" while the sound goes to a headset
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopVolumePanel.h"

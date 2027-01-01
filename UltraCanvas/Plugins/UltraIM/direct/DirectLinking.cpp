@@ -1,7 +1,5 @@
 // Plugins/UltraIM/direct/DirectLinking.cpp
 // ChatCube Direct - linking a device: the two sides of a pairing (DirectLinking.h)
-// Version: 0.1.0
-// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "DirectLinking.h"

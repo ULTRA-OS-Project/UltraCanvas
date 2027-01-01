@@ -6,7 +6,6 @@
 // this file is the only translation unit that touches it, so the engine can
 // be swapped without affecting any caller.
 //
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "DataFormats/UltraCanvasJSON.h"

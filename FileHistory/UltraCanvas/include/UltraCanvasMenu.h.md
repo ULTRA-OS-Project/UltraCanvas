@@ -1,0 +1,21 @@
+# UltraCanvas/include/UltraCanvasMenu.h
+
+- **1.25.0** (2026-12-30) the scrollbar in the theme's shape
+- **1.24.2** a click on a row with a submenu and an action of its own runs the action
+- **1.24.1** the scroll bar of a menu too long for the screen answers with a submenu open beside it
+- **1.24.0** a context menu opened by a key: IsContextMenuKey, ContextMenuEventAt, HighlightFirstItem / HighlightFirstItemOf
+- **1.23.0** MenuItemData::HeaderSwitch: a header row with an on/off switch at its right end, green when on, red when off; toggling it leaves the menu open (MenuStyle::switch*)
+- **1.22.0** MenuItemData::closesMenu: a Checkbox or Radio entry that closes the menu once toggled, like an Action - for a tick that is the only choice the menu offers
+- **1.21.0** HasScrollbar: whether the open menu scrolls
+- **1.20.0** MenuStyle::headerBackgroundColor: a header row on a darker band; the header text dark grey
+- **1.19.0** FromTheme sets the entries' font at the body size; the SetStyle rule and the constructor tail
+- **1.18.1** the kept layout and width are one slot per entry, moved with the entries
+- **1.18.0** an entry's width is measured once and kept with what it was measured from
+- **1.17.0** the labels are shaped once and kept (UltraCanvasTextLayoutCache)
+- **1.16.0** MenuStyle::FromTheme, ApplyTheme
+- **1.15.0** OpenMenuAnchored: a menu opens below a widget, or above it when it does not fit below, without the caller sizing it; menubar drop-downs flip above their item; MenuStyle::iconTint paints symbolic (grey) icons in the entry's text colour, so they follow the theme; tintIcons is iconTint's AllIcons, and Dark() leaves it off
+- **1.14.0** MenuStyle::tintIcons: icons drawn in the label's colour (on in Dark())
+- **1.13.0** a current-desktop look for popups and submenus (Windows 11, macOS, GNOME): rounded panel with a soft drop shadow, inner padding, rounded highlights inset from the edges, neutral hover, muted shortcuts; MenuStyle::itemInset / itemCornerRadius
+- **1.12.0** a menu to screen readers
+- **1.10.0** enableAnimations fades the entries in when a popup opens; the MenuItemData::Input() declarations, never defined, are gone
+- **1.9.0** round Checkbox indicators, aligned check and icon columns

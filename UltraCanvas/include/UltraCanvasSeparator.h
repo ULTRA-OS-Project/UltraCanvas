@@ -2,8 +2,6 @@
 // Thin colored divider widget for toolbars and containers. A real child
 // element (replaces the old UltraCanvasToolbarSeparator wrapper) so it
 // participates in CSS flex layout like any other widget.
-// Version: 1.0.0
-// Last Modified: 2026-06-01
 // Author: UltraCanvas Framework
 #pragma once
 

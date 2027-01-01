@@ -1,0 +1,7 @@
+# UltraCloud/providers/UltraCloudGoogleDrive.cpp
+
+- **0.7.1** (2026-12-27) a failure's reason in the person's language too (Result::localMessage)
+- **0.7.0** GetUsage
+- **0.6.0** a transfer keeps the file's dates: modifiedTime / createdTime sent with an upload, read back after a download
+- **0.5.0** a download is written to disk as it arrives (DownloadToFile), an upload sent from the file as it goes (bodyFilePath)
+- **0.4.0** each further page of a listing is logged

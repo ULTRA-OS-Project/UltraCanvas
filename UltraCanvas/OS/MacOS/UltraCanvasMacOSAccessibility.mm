@@ -22,12 +22,6 @@
 // UltraCanvas; the helpers below convert. Element objects only hold an id,
 // part objects their element's id and their path: one whose element (or
 // part) is gone answers as an empty, ignored element.
-// Version: 1.3.0 - parts (IAccessibleParts) as objects of their own: rows and cells of a grid, a slide
-//                  editor's slides and shapes; the focused part follows the active cell
-// Version: 1.2.0 - the attributed string marks misspelled words
-// Version: 1.1.0 - the roles TableRow, TableCell and Canvas
-// Version: 1.0.0
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMacOSAccessibility.h"

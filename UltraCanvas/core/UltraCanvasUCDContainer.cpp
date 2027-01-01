@@ -2,9 +2,6 @@
 // The UCD v2 container: signature and header, raw thumbnail, length-prefixed
 // sections, INDX, the zlib / gzip section compression, and password
 // protection (SECU, XChaCha20-Poly1305 sections under an Argon2id key).
-// Version: 1.1.0 - password protection (spec 4.3.1, 4.3.2)
-// Version: 1.0.0
-// Last Modified: 2026-10-16
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasUCDContainer.h"

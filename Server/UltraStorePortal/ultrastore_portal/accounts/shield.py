@@ -50,9 +50,6 @@ Signing in is counted here too (`sign_in`, `sign_in_failed`, `tries`):
 - **a network that gets many passwords wrong**, whichever accounts
   (SIGNIN_NETWORK_FREE_FAILURES in an hour), costs the same, and at
   SIGNIN_NETWORK_MOST_FAILURES is refused for the hour.
-
-Version: 0.2.0 - signing in: sign_in, sign_in_failed, tries
-Version: 0.1.0
 """
 
 from __future__ import annotations

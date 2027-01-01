@@ -14,8 +14,6 @@
 // channel, "chrome" on the GitHub runners), E2E_PLAYWRIGHT (the playwright
 // package's path when it is not resolvable from here).
 //
-// Version: 0.1.1 - the relay dialog's Sign in is found from the dialog's own place, wherever it opens
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 import fs from 'node:fs';
 

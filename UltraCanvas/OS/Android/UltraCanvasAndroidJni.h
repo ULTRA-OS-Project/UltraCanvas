@@ -4,8 +4,6 @@
 // dedicated native thread, which is NOT attached to the JVM by default: every
 // bridge goes through GetEnv(), which attaches lazily and stays attached for
 // the thread's lifetime (detached once in DetachCurrentThread() at shutdown).
-// Version: 1.0.0
-// Last Modified: 2026-08-16
 // Author: UltraCanvas Framework
 
 #pragma once

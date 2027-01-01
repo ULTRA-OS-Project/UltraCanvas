@@ -1,9 +1,6 @@
 // UltraAI/ui/src/TextRecognition.cpp
 // UltraAI in front of UltraCanvas's text recognizer. See
 // include/UltraAITextRecognition.h.
-// Version: 1.1.0 - a picture over 3.75 MB of PNG is halved until it fits (the providers' image limits)
-// Version: 1.0.0
-// Last Modified: 2026-11-06
 // Author: UltraAI Module
 
 #include "UltraAITextRecognition.h"

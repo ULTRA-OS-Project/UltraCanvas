@@ -2,10 +2,6 @@
 // ChatCube - the screen shared in a call: an area of the screen (a monitor,
 // a window's rectangle, an area dragged) captured about ten times a second on
 // a thread of its own and handed to the call (UltraIM_SendCallScreenFrame)
-// Version: 1.1.0 - Follow: a window's rectangle looked up each second, the capture going where it moved and
-//                  the call told its new size
-// Version: 1.0.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 

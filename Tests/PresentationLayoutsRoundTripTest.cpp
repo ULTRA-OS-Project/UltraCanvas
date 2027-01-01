@@ -16,8 +16,6 @@
 //   - interoperability with LibreOffice, when soffice is installed: our .pptx
 //     converted to .odp and our .odp converted to .pptx keep the layouts'
 //     kinds and the transitions
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPathUtf8.h"

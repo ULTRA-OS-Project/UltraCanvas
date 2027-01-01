@@ -4,8 +4,6 @@
 // and the GSettings readers, shared by the font detector
 // (UltraCanvasLinuxSystemFont.cpp) and the host appearance detector
 // (UltraCanvasLinuxHostAppearance.cpp). Not a public header.
-// Version: 1.0.0
-// Last Modified: 2026-11-06
 // Author: UltraCanvas Framework
 #pragma once
 

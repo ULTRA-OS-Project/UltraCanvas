@@ -1,15 +1,5 @@
 // core/UltraCanvasTextFormatBar.cpp
 // The text formatting bar: see include/UltraCanvasTextFormatBar.h.
-// Version: 1.2.1 - the line-spacing and letter-spacing icons show under a dark theme: a mask in the
-//                  muted ink there (a tint cannot lighten dark line art)
-// Version: 1.2.0 - the Font list is an UltraCanvasFontPicker: the document's fonts, the recent
-//                  ones, every family with its format icon, the styles list; a style chosen
-//                  is the family (its face's own name) with Bold and Italic; AddTextFormatFonts
-// Version: 1.1.0 - letter spacing to and from the selected words (TextFormatCharDelta,
-//                  TextFormatAtCaret); HasKeyboardFocus; the Font list made again when the
-//                  fonts change (GetFontSetGeneration)
-// Version: 1.0.0
-// Last Modified: 2026-11-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTextFormatBar.h"

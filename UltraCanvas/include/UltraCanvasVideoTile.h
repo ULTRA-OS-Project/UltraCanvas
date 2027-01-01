@@ -2,10 +2,6 @@
 // A live picture fed frame by frame from any thread: a call's video, a
 // self view, a decoded stream. The newest frame is shown, fitted (contain or
 // cover), optionally mirrored; without a frame, a caption.
-// Version: 0.2.0 - VideoTileStyle::FromTheme, ApplyTheme: the tile follows the theme; a SetStyle by hand stops
-//                  the following
-// Version: 0.1.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #pragma once
 

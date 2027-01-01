@@ -2,7 +2,6 @@
 // The picture of a post (UltraSocialPictures.h): what the networks take is
 // attached as it is, anything else as a file made of it in the data folder,
 // which stays as long as a scheduled post names it.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

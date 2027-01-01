@@ -9,8 +9,6 @@
 //
 // Usage: CADWriterTest [basename]
 // Exit code is the number of failed checks.
-// Version: 1.0.0
-// Last Modified: 2026-08-26
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/Plugins/Vector/UltraCanvasCADConverters.h"

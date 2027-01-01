@@ -17,9 +17,6 @@
 // text/uri-list, the window gets DragEnter / DragOver / DragLeave events,
 // and a drop reads the list through a pipe and delivers a Drop event with
 // the file paths, as the X11 backend's XDnD does.
-// Version: 0.2.0 - drag and drop: file drags out, drops in
-// Version: 0.1.0
-// Last Modified: 2026-11-04
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVAS_WAYLAND_CLIPBOARD_H

@@ -1,0 +1,41 @@
+# Apps/DemoApp/UltraCanvasDemo.cpp
+
+- **1.0.42** (2026-12-30) the scrollbars are the theme's, without a style of the demo's own
+- **1.0.41** Tools > Translation (UltraCanvasTranslationExamples.cpp)
+- **1.0.40** Gauges: the Clocks tab among its variants
+- **1.0.39** Tools > Spell checker and auto-correction (UltraCanvasSpellCheckerExamples.cpp); the page shown comes back after a theme switch
+- **1.0.38** Modules: Audio FX, File Loader and Pixel FX say what their pages show, not their names again
+- **1.0.37** the source and documentation windows open over the demo's window, on its monitor
+- **1.0.36** Text Document Support: "Word Documents (.docx, .doc, .odt)" (was "ODT Documents"), and "Presentations (.pptx, .ppt, .odp)" (UltraCanvasPresentationExamples.cpp)
+- **1.0.35** Ridgeline Chart, Spiral Chart and WYSIWYG Editor: status Fully Implemented
+- **1.0.34** Widgets > Colour Picker: the description names the transparency slider
+- **1.0.33** Charts > Ternary Chart: status Fully Implemented (Phases 1-3 done)
+- **1.0.32** Charts > Spiral Chart (UltraCanvasSpiralChart)
+- **1.0.31** Charts > Ridgeline Chart: the Sleep variant (Phase 2)
+- **1.0.30** the category tree's item icons drawn in the row's text colour (white when selected)
+- **1.0.29** Widgets > Profile Picture (UltraCanvasProfilePicture)
+- **1.0.28** the shell follows the theme: header, legend, page area and scrollbars take a dark (or high-contrast) theme's roles and change with it; the light look is kept
+- **1.0.27** Info Graphics: the "Waves info graphic" placeholder removed (Timeline Diagram > Wave)
+- **1.0.26** Charts > Ridgeline Chart (UltraCanvasRidgelineChart)
+- **1.0.25** Modules > Theme (UltraCanvasThemeExamples.cpp)
+- **1.0.24** Android: the tree filter's place and text are logged for the emulator test
+- **1.0.23** Charts > Histogram Chart (UltraCanvasHistogramChart)
+- **1.0.22** Charts > Line Chart: the Control Chart variant
+- **1.0.21** Charts > Ternary Chart: the Density variant (density bins, contours, zoom)
+- **1.0.20** Charts > Ternary Chart: Vote Swings, USDA Soil Texture and De Finetti variants
+- **1.0.19** Charts > Ternary Chart (UltraCanvasTernaryChart)
+- **1.0.18** Info Graphics > Performance Matrix and Charts > Importance-Performance Chart: fully implemented
+- **1.0.17** Info Graphics > Performance Matrix: the Calibration variant
+- **1.0.16** Bitmap Elements > JPEG XL Images (sample: media/images/jxl_art2.jxl)
+- **1.0.15** Info Graphics > Performance Matrix: the element replaces the placeholder
+- **1.0.14** Charts > Importance-Performance Chart (UltraCanvasImportancePerformanceChart)
+- **1.0.13** gray, 8 px scrollbars; the status legend as rows sized to their text
+- **1.0.12** no status bar; a fixed-width page keeps its width (min-width), so the page area scrolls sideways when the window is narrower
+- **1.0.11** Widgets > Colour Palettes (UltraCanvasColorPaletteManager)
+- **1.0.10** A filter field over the component tree ("Reset" inside it); the List View page holds the domain dashboard, which is no page of its own
+- **1.0.9** The image performance page is registered only with libvips, as it is built
+- **1.0.8** Browser build: the window fills the viewport; the audio, video and STL pages stay out, and a category left without pages gets no tree node
+- **1.0.7** Run(showInfoWindow): no About window when the command line opens a page
+- **1.0.6** the header title wraps a long page description instead of cutting it off
+- **1.0.5** event.targetWindow read via weak_ptr lock()
+- **1.0.4** mainContainer scrollbars disabled (it is a pure layout wrapper and must never scroll the header away); displayContainer is now the explicit single scroll region (flex-grow:1, flex-shrink:1) and inserted examples are clamped with flex-shrink:1 so they can't overflow the right-side area.

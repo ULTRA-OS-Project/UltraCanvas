@@ -1,7 +1,5 @@
 // include/UltraCanvasDirtyRectManager.h
 // Dirty rectangle collection and optimization system for partial rendering
-// Version: 3.0.0
-// Last Modified: 2026-04-27
 // Author: UltraCanvas Framework
 
 #pragma once

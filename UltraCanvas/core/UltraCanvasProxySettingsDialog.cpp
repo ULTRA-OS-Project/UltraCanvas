@@ -5,8 +5,6 @@
 // its sign-in share one column and their fields start at one x, in any
 // language; a row that does not apply to the chosen mode is greyed out
 // rather than hidden, so the dialog does not jump while choosing.
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasProxySettingsDialog.h"

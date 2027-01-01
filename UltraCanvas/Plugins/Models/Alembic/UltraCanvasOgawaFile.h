@@ -21,8 +21,6 @@
 // all of that is UltraCanvasAlembicConverter.cpp's problem. This layer would
 // serve a reader for any other Alembic schema unchanged.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -15,8 +15,6 @@
 // renderer shows in red, and every problem is recorded as a diagnostic with
 // its source span, so a formula with one typo still renders the rest.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-09
 // Author: UltraCanvas Framework
 #pragma once
 

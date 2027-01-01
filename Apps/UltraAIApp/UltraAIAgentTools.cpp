@@ -1,5 +1,4 @@
 // Apps/UltraAIApp/UltraAIAgentTools.cpp
-// Version: 0.1.0
 
 #include "UltraAIAgentTools.h"
 

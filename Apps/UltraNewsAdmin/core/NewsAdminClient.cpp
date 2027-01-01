@@ -1,5 +1,4 @@
 // Apps/UltraNewsAdmin/core/NewsAdminClient.cpp
-// Version: 0.2.1
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NewsAdminClient.h"
 

@@ -1,8 +1,6 @@
 // core/AudioFX/AudioFXWindows.h
 // A sound as frequencies: one short window of it at a time, for the effects that
 // work on those. Private to the AudioFX module.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

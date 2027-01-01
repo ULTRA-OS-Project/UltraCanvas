@@ -1,9 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeSheet.cpp
 // A menu as a phone shows one: the sheet over the window's bottom edge
 // (ChatCubeSheet.h).
-// Version: 0.1.1 - an icon with a colour of its own (what deletes: red) keeps it
-// Version: 0.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ChatCubeSheet.h"
 #include "ChatCubeControls.h"

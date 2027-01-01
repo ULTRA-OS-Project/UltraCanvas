@@ -23,9 +23,6 @@
 // lines it will have there; counted as one line, the form came out short and
 // its last field was cut off or lay under the buttons.
 //
-// Version: 1.4.0 - a wrapping note's lines in the height of a form measured by its column
-// Version: 1.3.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "CSSLayout/CSSLayout.h"

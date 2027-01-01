@@ -1,7 +1,5 @@
 // OS/MSWindows/UltraCanvasSpellCheckSupport.cpp
 // Windows native spell check backend built on the ISpellChecker COM API
-// Version: 1.1.0
-// Last Modified: 2026-09-15
 // Author: UltraCanvas Framework
 //
 // Uses the Windows 8+ Spell Checking API (spellcheck.h), which exposes the

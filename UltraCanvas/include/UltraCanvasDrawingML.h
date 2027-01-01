@@ -13,15 +13,6 @@
 // Elements are matched by their local name, whatever prefix a part binds the
 // namespace to (c:, a:, cdr:, ns0:...).
 //
-// Version: 1.4.0 - an SVG picture's blip: DrawingMLSvgBlipExtension, DrawingMLSvgBlipRelId,
-//                  kDrawingMLSvgBlipUri
-// Version: 1.3.0 - surface charts (c:surfaceChart, RichChart::Kind::Surface); a bubble series' size
-//                  formula (DrawingMLSeriesSource::sizes)
-// Version: 1.2.0 - a workbook's chart: its series' cell references (c:f) written with their cached values
-//                  and read back (DrawingMLSeriesSource, ReadDrawingMLChartSources)
-// Version: 1.1.0 - WriteDrawingMLChart: a RichChart as a chart part (moved from the .docx writer)
-// Version: 1.0.0 - ReadDrawingMLChart and DrawingMLColor, moved out of the .docx reader
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,7 +1,5 @@
 // Tests/UltraCanvasStart/test_packages.cpp
 // The dependency table and the install command.
-// Version: 0.1.1 - with the SDK on Linux, the CDR plug-in's link libraries
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

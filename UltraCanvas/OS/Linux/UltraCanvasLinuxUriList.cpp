@@ -1,8 +1,6 @@
 // OS/Linux/UltraCanvasLinuxUriList.cpp
 // file:// URIs and text/uri-list, shared by the X11 and Wayland clipboards
 // and the drag and drop. See the header.
-// Version: 1.0.0
-// Last Modified: 2026-10-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLinuxUriList.h"

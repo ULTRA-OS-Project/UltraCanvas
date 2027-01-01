@@ -39,9 +39,6 @@
 //   UltraAI::PoolShare share(options);
 //   share.Start();
 //
-// Version: 0.2.0 - gives way to the owner's own use of AI (PoolShareStatus::ownUse), onRest
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraAI Module
 #pragma once
 

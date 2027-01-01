@@ -2,8 +2,6 @@
 // One per-capability service dialog class for each of UltraAI's ten
 // interfaces. Each subclass owns its input form and the logic that runs
 // the provider picked in the dialog (or the default route) on "Run".
-// Version: 0.2.0
-// Last Modified: 2026-08-21
 // Author: UltraAI Module
 #pragma once
 

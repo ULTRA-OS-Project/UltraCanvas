@@ -3,8 +3,6 @@
 // probe the candidate endpoints, read GET {base}/v1/models, and pick a
 // default model. Cached per adapter instance behind a mutex, because both
 // GetCapabilities() (const) and the request paths need it.
-// Version: 0.1.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 #pragma once
 

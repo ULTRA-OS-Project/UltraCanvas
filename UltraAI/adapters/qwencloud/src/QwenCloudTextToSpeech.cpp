@@ -4,8 +4,6 @@
 // qwen-audio and cosyvoice models, and the multimodal one for qwen3-tts.
 // Speak() gets an address and downloads it; SpeakStream() gets base64 pieces
 // over SSE.
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "UltraAIQwenCloud.h"

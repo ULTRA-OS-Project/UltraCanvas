@@ -3,7 +3,6 @@
 // is saved again), and put into new messages, replies and forwards - plain
 // text below a "-- " line, HTML as formatting that makes the draft a
 // formatted one. Headless.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

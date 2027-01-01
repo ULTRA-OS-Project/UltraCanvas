@@ -40,7 +40,6 @@
 // bespoke shape would need its own validator and could drift from the one that
 // guards the live vault.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ACCOUNTEXPORT_H

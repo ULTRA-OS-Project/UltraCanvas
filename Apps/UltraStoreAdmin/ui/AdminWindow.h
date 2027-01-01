@@ -8,16 +8,6 @@
 // use - so the window and the command line never disagree. The slow ones
 // (a new key's Argon2id seal, a publish, a translation) run on a worker
 // thread and report through UltraCanvasApplication::PostToUIThread.
-// Version: 0.8.0 - what waits for the operator at the portal: the page, the banner, the number in the sidebar
-// Version: 0.7.0 - the Apps and components page: the table with its filters and search
-// Version: 0.6.0 - the Overview as the design's dashboard: the tiles, revenue by week, top apps, latest sales, the publish, the translations, the keys
-// Version: 0.5.0 - the Finance page: the statement, net by month, the apps, the partners and their payouts, the reversals
-// Version: 0.5.0 - the Marketplace page and the notices banner removed with the marketplace service (2026-12-04)
-// Version: 0.4.0 - the Marketplace page and the notices banner
-// Version: 0.3.1 - categories from the store's fixed list only (UltraStore::StoreCategories)
-// Version: 0.3.0 - the Affiliates and codes page
-// Version: 0.2.0 - the upload to the host on the Publish page
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

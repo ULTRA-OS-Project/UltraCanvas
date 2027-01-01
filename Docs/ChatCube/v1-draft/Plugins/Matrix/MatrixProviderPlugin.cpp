@@ -2,8 +2,6 @@
 // Matrix Client-Server API v3 plugin implementation.
 // HTTP transport layer is abstracted via HttpGet/HttpPost/HttpPut helpers
 // so the networking backend (libcurl, platform HTTP) can be swapped.
-// Version: 1.0.0
-// Last Modified: 2026-04-13
 // Author: UltraCanvas Framework
 
 #include "MatrixProviderPlugin.h"

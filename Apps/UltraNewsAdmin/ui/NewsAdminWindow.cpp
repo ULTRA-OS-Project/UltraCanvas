@@ -1,7 +1,4 @@
 // Apps/UltraNewsAdmin/ui/NewsAdminWindow.cpp
-// Version: 0.4.0 - a post's picture is any picture, drawing or 3D model (FileLoader's list); what the
-//                  service does not take is sent as PNG or JPEG
-// Version: 0.3.1
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NewsAdminWindow.h"
 

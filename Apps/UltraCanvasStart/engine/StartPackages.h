@@ -3,9 +3,6 @@
 // the package that provides it on each package manager, and the command that
 // installs a list of packages. Mirrors step 1 of Docs/GettingStarted.md and
 // the CI install steps; change those and this together.
-// Version: 0.1.2 - Msys2UpdateSteps
-// Version: 0.1.1 - Msys2SetupSteps: winget installs MSYS2, a login shell updates it
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

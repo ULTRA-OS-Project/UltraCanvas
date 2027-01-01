@@ -7,7 +7,6 @@
 // drags a platform dialog implementation into the link line of anything that
 // links this file. The matching and job-building next door stay free of it,
 // which is what lets the printer tests cover them.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "../../include/IODeviceManager/UltraCanvasIODevicePrintDialog.h"

@@ -1,11 +1,5 @@
 // Apps/DemoApp/UltraCanvasBlockDiagramExamples.cpp
 // Interactive block diagram demo - HVAC System (Flat 2D, Zoned Layout)
-// Version: 2.3.0 - the shared page look (UltraCanvasDemoPageKit): the diagram and
-//                  its controls in a card, every text sized to fit, buttons
-//                  and the checkbox as wide as their text
-// Version: 2.2.3 - BlockConnectionStyle (was ConnectionStyle)
-// Version: 2.2.2
-// Last Modified: 2026-10-23
 //
 // Changelog 2.2.2:
 //  - Reset button now also restores every node to its initial layout

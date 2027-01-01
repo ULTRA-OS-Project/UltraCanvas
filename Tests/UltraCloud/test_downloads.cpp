@@ -6,8 +6,6 @@
 // transport here delivers an answer the way UltraNet's does when the request
 // streams - onHeaders once the status is known, then the body in chunks
 // through onDataChunk, `response.body` left empty.
-// Version: 1.0.0
-// Last Modified: 2026-10-19
 // Author: UltraCanvas Framework
 
 #include "test_framework.h"

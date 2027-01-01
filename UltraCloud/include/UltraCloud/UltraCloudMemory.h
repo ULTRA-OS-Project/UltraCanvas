@@ -2,9 +2,6 @@
 // The in-memory provider (id "memory"): a fake cloud that lives in the
 // process. For tests, demos and UI work without a server — nothing is
 // contacted. Links look like https://demo.ultra-os.local/s/<n>.
-// Version: 0.2.0 - GetUsage, SetLimit: an upload past the limit is StorageFull
-// Version: 0.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

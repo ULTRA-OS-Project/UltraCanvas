@@ -16,7 +16,6 @@
 //   - A cursor whose query fails says why. DuckDB 1.5 sometimes answers only
 //     "Interrupted!", which is what a cancelled one says (DuckdbCursor).
 //   - What is open at exit is closed before the library goes.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDatabaseDuckdbApi.h"
 #include "UltraDatabaseInternal.h"

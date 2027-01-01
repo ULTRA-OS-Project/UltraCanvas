@@ -12,8 +12,6 @@
 // The stream delivers on a private serial dispatch queue, which is the
 // backend's thread. Stop() stops and invalidates the stream and then drains the
 // queue, so no callback is running or still to come once it returns.
-// Version: 1.0.0
-// Last Modified: 2026-10-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFolderWatcher.h"

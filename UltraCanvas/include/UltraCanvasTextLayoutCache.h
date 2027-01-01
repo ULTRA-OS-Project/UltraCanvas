@@ -24,14 +24,6 @@
 //   UltraCanvas::UltraCanvasTextLayoutCache cache;
 //   if (UltraCanvas::ITextLayout* layout = cache.Get(nullptr, key)) ctx->DrawTextLayout(*layout, UltraCanvas::Point2Dd(0, 0));
 //
-// Version: 1.3.0 - TextLayoutKey::insertHyphens: false, and a word broken across lines gets no hyphen
-//                  the text does not have (a file name)
-// Version: 1.2.0 - IsSingleCharacterText / DrawTextCentredOnInk: a one-character text centred on what
-//                  it draws (the button, the label, the badge, the segmented control)
-// Version: 1.1.1 - a key that names no ellipsize leaves the wrap mode's: a WrapNone label
-//                  stays one line cut at the end, not wrapped at a narrow width
-// Version: 1.1.0 - an explicit height in the key; the text input, the dropdown and the menu on the cache
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #pragma once
 

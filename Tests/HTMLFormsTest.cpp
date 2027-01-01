@@ -5,9 +5,6 @@
 // and by Enter, reset, radio groups, disabled controls, and what was typed
 // carried across a rebuild (Save / Restore), and what a control says by itself
 // in German. Headless.
-// Version: 1.1.0 - widths by letters, a control's own texts in German
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "HTMLReader/HTMLElementBuilder.h"

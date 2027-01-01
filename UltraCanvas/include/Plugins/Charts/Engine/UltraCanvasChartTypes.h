@@ -6,8 +6,6 @@
 // Deliberately free of UI dependencies so the engine's model layer can be unit
 // tested without a window, following the UltraCanvasContourGrid precedent.
 //
-// Version: 1.0.0
-// Last Modified: 2026-08-01
 // Author: UltraCanvas Framework
 #pragma once
 

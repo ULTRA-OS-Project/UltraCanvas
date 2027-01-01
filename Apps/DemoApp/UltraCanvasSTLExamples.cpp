@@ -6,11 +6,6 @@
 // mouse-orbited 3D view on GL builds, a mesh info placeholder otherwise. The stats
 // panel reports what the parser found - triangles, vertices, bounds, encoding and
 // parse time - and the sample can be opened in the media viewer window.
-// Version: 1.3.0 - the shared page look (UltraCanvasDemoPageKit): viewer and
-//                  report cards that wrap, the reports as tall as their text,
-//                  buttons as wide as their text
-// Version: 1.2.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

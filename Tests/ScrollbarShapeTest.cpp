@@ -12,8 +12,6 @@
 //
 // Each element drew a bar of its own: seven widths, square and round, some in
 // fixed greys, and three different answers to a click on the track.
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAppearanceSettings.h"

@@ -16,8 +16,6 @@
 // The whole 60-byte header is the AEAD associated data. The plaintext is the
 // payload PasswordVault::Serialize writes.
 //
-// Version: 0.2.0 - what went wrong is said in the interface's language
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "VaultFile.h"
 

@@ -68,14 +68,6 @@
 //
 // Specification: OASIS OpenDocument 1.3, Part 3 (Schema), §10 (drawing and
 // presentation content) and §5-6 (paragraph and list content).
-// Version: 1.4.0 - masters (master pages), layouts (presentation page layouts) and transitions,
-//                  read and written
-// Version: 1.3.0 - the look as drawn: fills, outlines, fonts, spacing, bullets, tables' cells,
-//                  backgrounds and turns; `withPictures` on ReadOdpPresentation / ...FromMemory
-// Version: 1.2.0 - WriteOdpPresentation / WriteOdpPresentationToMemory (.odp, .otp, .fodp); charts read
-// Version: 1.1.0 - ReadOdpPresentation / ReadOdpPresentationFromMemory take a password
-// Version: 1.0.0 - ReadOdpPresentation / ReadOdpPresentationFromMemory, IsOdpPresentationFile, IsOdpExtension
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #pragma once
 

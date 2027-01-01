@@ -10,9 +10,6 @@
 // Built from the catalogue's UltraCanvasPasswordRuleLegend, in two columns so
 // five rules take three rows - in one where a language's rules are longer.
 //
-// Version: 0.3.0 - a piece of a form (FormDialog.h); in the person's language, one column when two are too narrow
-// Version: 0.2.0 - the colours follow the look
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef AUTHENTICATOR_PASSWORDADVICE_H

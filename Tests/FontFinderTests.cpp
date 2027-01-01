@@ -17,7 +17,6 @@
 //   - on Linux, in a font folder of its own (XDG_DATA_HOME), a family
 //     installed, installed again, refused over a font of the user's, and
 //     taken away again with the user's font left alone; the manifest.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "FontCatalog.h"

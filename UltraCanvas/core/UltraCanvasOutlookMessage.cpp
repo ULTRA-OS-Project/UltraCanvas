@@ -1,9 +1,6 @@
 // core/UltraCanvasOutlookMessage.cpp
 // Outlook .msg reader, compressed-RTF decompressor and RTF-encapsulated HTML
 // extractor - see UltraCanvasOutlookMessage.h.
-// Version: 1.1.0 - messageId, inReplyTo
-// Version: 1.0.0
-// Last Modified: 2026-10-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasOutlookMessage.h"

@@ -7,8 +7,6 @@
 // <dataDir>/pictures until no post needs it.
 //
 // All strings are UTF-8 (UltraCanvasPathUtf8.h).
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

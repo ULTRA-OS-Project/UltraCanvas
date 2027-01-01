@@ -1,7 +1,4 @@
 // UltraAI/adapters/marian/src/MarianClockPhrases.cpp
-// Version: 0.2.0 - Japanese and Chinese
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "MarianClockPhrases.h"

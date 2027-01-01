@@ -15,9 +15,6 @@
 // (UltraCanvasAndroidApplication::DrainImeQueue), in the order the IME made
 // them.
 //
-// Version: 1.2.0 - nativeOnKeyboardHeight: how much of the screen the soft keyboard covers
-// Version: 1.1.0
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 // The public headers first: they define the base classes and then pull in the

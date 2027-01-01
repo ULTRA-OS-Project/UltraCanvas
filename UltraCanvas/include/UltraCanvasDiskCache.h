@@ -36,9 +36,6 @@
 // Everything here is plain std::filesystem and getenv — no platform API — so
 // it compiles on every platform whether or not that platform has a backend
 // that uses it.
-// Version: 1.1.0 - SweepFolders: caches that keep a folder per entry
-// Version: 1.0.0
-// Last Modified: 2026-10-30
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -7,8 +7,6 @@
 // look like a bug in the editor. Runs headless: the text engine is asked
 // without a window. A character from the last private-use plane (U+10FFFD) stands for a
 // script no font covers - no font assigns it a glyph.
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFontCoverage.h"

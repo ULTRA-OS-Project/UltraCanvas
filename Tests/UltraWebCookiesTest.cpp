@@ -7,9 +7,6 @@
 // Tests/UltraNet/test_cookie_jar.cpp.
 //
 // The http part needs POSIX sockets and is skipped on Windows.
-// Version: 0.2.0 - the jar's rules moved to UltraNet's suite
-// Version: 0.1.0
-// Last Modified: 2026-10-22
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "host/UltraWebCookies.h"

@@ -4,10 +4,6 @@
 // per-peer state - S0's single-use nonces, S2's sequence numbers and
 // synchronised nonce generators (SPAN) - and the encapsulation of a command
 // in either; the bootstrap that hands a node its keys is in ZWaveProtocol.
-// Version: 1.1.0 - S2LastSequence / S2ContinueSequence: S2 sequence numbers carry
-//                  on across a restart instead of starting at a random one
-// Version: 1.0.0
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 //
 // Byte layouts follow SDS10865 (S0) and SDS13783 (S2) as zwave-js implements

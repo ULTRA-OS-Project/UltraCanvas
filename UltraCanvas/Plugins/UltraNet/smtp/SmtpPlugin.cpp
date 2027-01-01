@@ -10,10 +10,6 @@
 //
 // This is the canonical reference implementation for the
 // I<Category>ProtocolPlugin plug-in contract.
-// Version: 0.2.1 - every entry point is guarded (UltraNetPluginGuard.h): an
-//                  exception becomes a PluginError result, never ends the process
-// Version: 0.2.0
-// Last Modified: 2026-09-29
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include <UltraNet/UltraNetCore.h>

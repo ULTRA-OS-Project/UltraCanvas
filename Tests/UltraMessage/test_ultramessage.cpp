@@ -3,10 +3,6 @@
 // private bus driven over the real transport by several endpoints —
 // subscriptions, recorded delivery with bounce, request/reply, the journal
 // and its queries, replay, lifecycle notices, the typed topic helpers.
-// Version: 0.1.3 - the bus folder must be this user's alone
-// Version: 0.1.2 - a bus on a path longer than a socket's address
-// Version: 0.1.1 - the notification it posts is Silent: tests show nothing on screen
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "test_helpers.h"

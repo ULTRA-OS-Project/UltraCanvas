@@ -10,8 +10,6 @@
 //   |  Copied                [Copy] [Save as Markdown...] [Close]  |
 //   +--------------------------------------------------------------+
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 

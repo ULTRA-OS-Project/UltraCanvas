@@ -1,8 +1,6 @@
 // core/UltraCanvasScriptWindow.cpp
 // The Script Editor and the list of script permissions: see
 // UltraCanvasScriptWindow.h.
-// Version: 1.3.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasScriptWindow.h"

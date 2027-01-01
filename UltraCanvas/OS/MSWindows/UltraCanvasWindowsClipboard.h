@@ -7,8 +7,6 @@
 // CanIncludeInClipboardHistory = 0 and CanUploadToCloudClipboard = 0, which
 // keep it out of Windows' own clipboard history (Win+V), its cloud clipboard
 // and every clipboard manager that honours them.
-// Version: 1.1.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,7 +1,5 @@
 // Apps/UltraPress/ui/UltraPressTheme.cpp
 // See UltraPressTheme.h.
-// Version: 0.8.4 - the look's file is UltraPressSettings' now
-// Version: 0.8.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressTheme.h"
 

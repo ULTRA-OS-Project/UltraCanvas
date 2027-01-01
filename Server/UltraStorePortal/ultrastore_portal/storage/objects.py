@@ -21,8 +21,6 @@ objects were copied there.
 
 The transport is a function the tests can replace; they run against a
 stand-in on this machine (tests/s3_stand_in.py).
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

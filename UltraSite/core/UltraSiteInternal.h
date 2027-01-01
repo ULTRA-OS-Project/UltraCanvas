@@ -1,8 +1,6 @@
 // UltraSite/core/UltraSiteInternal.h
 // Helpers the two UltraSite sources share and the public header does not
 // offer.
-// Version: 0.1.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -1,8 +1,6 @@
 // core/UltraCanvasTextSelection.cpp
 // A text selection shared by several labels, in their reading order: see
 // UltraCanvasTextSelection.h.
-// Version: 1.0.0
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTextSelection.h"

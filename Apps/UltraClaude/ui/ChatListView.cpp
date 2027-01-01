@@ -1,9 +1,5 @@
 // Apps/UltraClaude/ui/ChatListView.cpp
 // See ChatListView.h.
-// Version: 0.2.0 - a dark look: the title and the quiet badge take the theme's roles under a dark
-//                  look, read as the row is drawn
-// Version: 0.1.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatListView.h"

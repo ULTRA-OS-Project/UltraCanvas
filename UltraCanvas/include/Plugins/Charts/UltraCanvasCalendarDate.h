@@ -3,8 +3,6 @@
 // by the calendar heatmap. Based on Howard Hinnant's public-domain civil/serial
 // algorithms. "Serial" is the day count since 1970-01-01 (can be negative).
 //
-// Version: 1.0.0
-// Last Modified: 2026-06-18
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -12,9 +12,6 @@
 // is shown by its size and is not edited here. Values are typed as text and
 // converted by the database (see DbAdminEditBuffer.h). The form stays open on
 // a mistake: Save asks the caller, and closes only when it reports no error.
-// Version: 0.3.0 - a staged new row opened again
-// Version: 0.2.0 - a field per type; NULL / Default / a value function per column
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

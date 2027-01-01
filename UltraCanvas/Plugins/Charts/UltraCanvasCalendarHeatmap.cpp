@@ -1,7 +1,5 @@
 // Plugins/Charts/UltraCanvasCalendarHeatmap.cpp
 // Calendar (contribution-graph style) heatmap.
-// Version: 1.0.0
-// Last Modified: 2026-06-18
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasCalendarHeatmap.h"
 

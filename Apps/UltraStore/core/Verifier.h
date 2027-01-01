@@ -3,7 +3,6 @@
 // against one of the public keys built into the store (an active key and a
 // spare, so a key can be rotated without stranding old clients), and a
 // package whose SHA-256 is the catalog's. All of it through UltraCrypt.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

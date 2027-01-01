@@ -2,13 +2,6 @@
 // Internal shared declarations for the UltraDatabase core: the connection
 // manager (registry + handle tables) and the built-in SQLite driver
 // accessor. Not a public header.
-// Version: 0.8.0 - the DuckDB driver's internals
-// Version: 0.7.0 - IsDocumentStore (the relay's server)
-// Version: 0.6.0 - NextHandle (UltraDatabaseAsync.cpp)
-// Version: 0.5.0 - the SQL Server driver's internals; the MongoDB driver
-// Version: 0.4.0 - the encrypting SQLite VFS's internals (UltraDatabaseSqliteCipher.cpp)
-// Version: 0.3.0 - the MySQL / MariaDB driver's internals
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

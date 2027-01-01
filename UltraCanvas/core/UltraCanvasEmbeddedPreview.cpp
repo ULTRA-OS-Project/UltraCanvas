@@ -1,10 +1,6 @@
 // core/UltraCanvasEmbeddedPreview.cpp
 // Extracts the preview bitmap a vector document stores inside itself - see
 // UltraCanvasEmbeddedPreview.h for what this is for.
-// Version: 1.3.0 - OpenDocument drawings (.odg / .otg): Thumbnails/thumbnail.png
-// Version: 1.2.0 - UltraCanvas Documents (*.ucd): the thumbnail after the header
-// Version: 1.1.0
-// Last Modified: 2026-10-16
 // Author: UltraCanvas Framework
 #include "UltraCanvasEmbeddedPreview.h"
 #include "UltraCanvasUtils.h"     // PathFromUtf8: paths are UTF-8 everywhere

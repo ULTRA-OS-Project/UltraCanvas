@@ -18,9 +18,6 @@
 //
 // Usage: OneCharacterCentringTest
 // Exit code is the number of failed checks.
-// Version: 2.0.0 - the label, the badge and the segmented control too (was ButtonTextCentringTest)
-// Version: 1.0.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasBadge.h"

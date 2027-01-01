@@ -7,8 +7,6 @@
 // dedicated 47th pattern. Two check chars (C and K) are mandatory.
 // A single narrow bar terminator follows the stop pattern.
 //
-// Version: 1.0.0
-// Last Modified: 2026-05-19
 // Author: UltraCanvas Framework
 
 #include "../EncoderUtils.h"

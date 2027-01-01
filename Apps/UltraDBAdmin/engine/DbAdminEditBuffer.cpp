@@ -1,9 +1,4 @@
 // Apps/UltraDBAdmin/engine/DbAdminEditBuffer.cpp
-// Version: 0.5.0 - the texts in the person's language (Tr / TrF / TrN)
-// Version: 0.4.0 - InsertAt, UpdateInsert, RemoveInsert: staged new rows, shown and changed in the grid
-// Version: 0.3.0 - CellValue::Kind::Function: a listed value function, written in
-// Version: 0.2.0 - CellValue::Kind::Blob
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminEditBuffer.h"
 

@@ -2,7 +2,6 @@
 // The secret stores: MemorySecretStore round trip, VaultSecretStore on an
 // open UltraVault (and its refusal on a closed one), and the one-way
 // migration of the obfuscated per-account files earlier builds wrote.
-// Version: 0.3.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

@@ -8,9 +8,6 @@
 // in the order it was sent, as the relay does, and loses what a test tells it
 // to. The connections are real ones, over this machine's own addresses.
 // Parts, by name on the command line: lost, both, building, replaced, closed.
-// Version: 0.1.1 - all links closed while a message is being handled
-// Version: 0.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"

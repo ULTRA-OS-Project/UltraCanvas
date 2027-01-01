@@ -11,12 +11,6 @@
 // Other modules' tasks (RegisterHelperTask / RunElevatedTask): which flags
 // are taken, the helper entry running one with its report file and
 // arguments, and that an unregistered flag is never started.
-// Version: 1.2.0 - other modules' tasks: registering, running one as the
-//                  helper, an unregistered flag refused
-// Version: 1.1.0 - registered (FilerTests.cmake); paths through PathToUtf8;
-//                  Windows: read-only folders, and a file in use named
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #include "UltraCanvasElevatedFileOperations.h"
 #include "UltraCanvasPathUtf8.h"

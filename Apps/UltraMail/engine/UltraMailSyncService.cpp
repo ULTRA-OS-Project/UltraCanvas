@@ -1,11 +1,4 @@
 // Apps/UltraMail/engine/UltraMailSyncService.cpp
-// Version: 0.4.1 - its threads are counted (StartWorker), for the program's end
-// Version: 0.4.0 - onFolders
-// Version: 0.3.1 - each step of a background sync in the timing trace (sign-in,
-//                  folder list, the folder's refresh), with what it brought
-// Version: 0.3.0 - the inbox and an opened folder go through RefreshFolder: the
-//                  reconcile and the repair of missed mail on every sync
-// Version: 0.2.0 - background sync with a worker-thread prepare step
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailSyncService.h"
 #include "UltraMailTrace.h"

@@ -2,8 +2,6 @@
 // The listener list of UltraCanvasSessionLock.h, and the backend of a platform
 // that has none (ULTRACANVAS_HAS_NATIVE_SESSION_LOCK unset): it never starts,
 // so nothing is reported there.
-// Version: 1.0.0
-// Last Modified: 2026-10-19
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSessionLock.h"

@@ -1,7 +1,5 @@
 # Tests/CMakeLists.txt
 # UltraCanvas Test Applications
-# Version: 1.0.0
-# Last Modified: 2026-01-30
 # Author: UltraCanvas Framework
 
 cmake_minimum_required(VERSION 3.16)

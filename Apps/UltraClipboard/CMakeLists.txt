@@ -3,7 +3,6 @@
 # a thumbnail and Copy / Edit / Delete on every entry, search, pins and the
 # history's settings. The history itself is the UltraClipboardHistory library
 # (UltraCanvas/CMakeLists.txt), which UltraDesktop records into.
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT ULTRACANVAS_LIBRARY OR NOT TARGET UltraClipboardHistory)

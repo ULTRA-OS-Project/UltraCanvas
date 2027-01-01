@@ -1,11 +1,5 @@
 // Apps/DemoApp/UltraCanvasSliderExamples.cpp
 // Comprehensive demonstration of dual-handle range slider functionality
-// Version: 1.2.0 - "Slider designs": ticks, labels, stops, the bubble, a centre origin, the
-//                  bar / pointer / block / fader handles, field, seek, ruler, knob, segments
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                  slider, each beside its live readout, every text sized to fit
-// Version: 1.0.0
-// Last Modified: 2026-11-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

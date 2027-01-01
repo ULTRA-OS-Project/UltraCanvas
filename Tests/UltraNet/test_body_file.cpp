@@ -7,10 +7,6 @@
 // one range of it (an upload session's chunk). And a PUT, POST or PATCH with
 // no body at all, which says so with a "Content-Length: 0". POSIX only: it is
 // a socket loop on a thread.
-// Version: 1.2.0 - the length of a request without a body
-// Version: 1.1.0 - the async path streams the file too
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #include "test_framework.h"
 

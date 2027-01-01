@@ -2,7 +2,6 @@
 // Implementation of the UCD password-encryption envelope. See the header for
 // the byte layout and the reasoning behind it.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "Plugins/Documents/UCDCryptoEnvelope.h"
 

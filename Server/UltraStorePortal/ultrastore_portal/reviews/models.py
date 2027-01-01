@@ -5,8 +5,6 @@ One review per account and app; its writer changes it or takes it back. The
 shops' products have reviews of their own, one per order (shops/models.py
 Review): there an order says who may write, here an account does, because
 nobody orders a free app.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

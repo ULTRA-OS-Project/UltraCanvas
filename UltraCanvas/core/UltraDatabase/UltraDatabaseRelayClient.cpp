@@ -5,10 +5,6 @@
 // cursors and statements go through the same transport. A connection the
 // relay opens on a document store (MongoDB) is one here too: Documents()
 // sends each verb across, already bound.
-// Version: 0.3.1 - no row locks through a relay on DuckDB, which has none
-// Version: 0.3.0 - a document store behind the relay: the document verbs and cursors
-// Version: 0.2.0 - what sign-in the relay offers (UltraDb_RelaySignInOffer)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDatabase/UltraDatabaseRelay.h"
 

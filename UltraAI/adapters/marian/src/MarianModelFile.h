@@ -10,8 +10,6 @@
 //
 // Every offset is checked against the file's size: a damaged download is an
 // error, not a crash.
-// Version: 0.1.0
-// Last Modified: 2026-12-25
 // Author: UltraAI Module
 #pragma once
 

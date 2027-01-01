@@ -40,13 +40,6 @@
 //     cancelled, for opening and for saving.
 //
 // The samples are copied into the bundle's share/ (CMakeLists.txt).
-// Version: 0.6.0 - the sound files: AAC, ALAC, AIFF, Ogg Vorbis, Opus; the last two saved
-// Version: 0.5.0 - a video closed while it plays
-// Version: 0.4.0 - the UI: touch, keyboard, trackpad scroll, document picker
-// Version: 0.3.0 - spelling through UITextChecker
-// Version: 0.2.0 - GL: a context through ANGLE, a cleared framebuffer read back
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAudio.h"

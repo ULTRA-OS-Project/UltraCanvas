@@ -8,17 +8,6 @@
 // its user and its host key (the fingerprint the user trusted) are kept in
 // the list; the SSH password or private key, and the key's passphrase, in
 // the vault beside the database password (UltraDatabaseTunnel.h).
-// Version: 0.9.0 - DuckDB files: IsDuckdb, IsFileEngine; their library and whether SQL reaches other files
-// Version: 0.8.0 - MongoDB through a relay (relayEngine "mongodb"): IsMongo; its one database
-// Version: 0.7.1 - BrowseName's comment: the tree's reads are on it too
-// Version: 0.7.0 - SearchName and RegisterSearch: Search on a session of its own while it runs;
-//                  RegisterDatabaseReads: the Documents tab's pages beside its writes
-// Version: 0.6.0 - BrowseName: Browse's pages on a session of their own
-// Version: 0.5.0 - Microsoft SQL Server and MongoDB connections; IsSqlServer, IsMongo
-// Version: 0.4.0 - SSH tunnels
-// Version: 0.3.0 - MySQL / MariaDB connections; EngineOf
-// Version: 0.2.0 - auto-commit per connection
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

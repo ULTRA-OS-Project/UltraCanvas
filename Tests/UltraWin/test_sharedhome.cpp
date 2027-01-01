@@ -3,7 +3,6 @@
 // real QEMU + virtiofsd, a boot with the vhost-user-fs home share
 // attached — QEMU validates the device configuration at startup, so a
 // successful boot proves the wiring. Skips without QEMU/virtiofsd.
-// Version: 0.1.0 (Stage 2b)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "test_framework.h"

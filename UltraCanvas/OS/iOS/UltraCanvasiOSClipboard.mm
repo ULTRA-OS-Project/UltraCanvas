@@ -1,7 +1,5 @@
 // OS/iOS/UltraCanvasiOSClipboard.mm
 // iOS clipboard backend over the general UIPasteboard.
-// Version: 1.0.0
-// Last Modified: 2026-11-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasiOSClipboard.h"

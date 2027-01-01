@@ -5,8 +5,6 @@
 // list holds its members in Items. Encode writes the shortest form of each
 // integer and length; Decode reads every form the format allows.
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #pragma once

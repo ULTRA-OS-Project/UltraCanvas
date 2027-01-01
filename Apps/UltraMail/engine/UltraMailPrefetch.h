@@ -12,8 +12,6 @@
 //
 // Headless: the reading pane keeps the prepared messages, the application
 // does the downloading.
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

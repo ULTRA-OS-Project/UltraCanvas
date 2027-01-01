@@ -1,9 +1,5 @@
 // Plugins/Diagrams/UltraCanvasTimelineDiagram.cpp
 // Narrative timeline infographic with ten design presets
-// Version: 1.1.0 - the Wave design (half-rings bending alternately along an axis at any angle)
-// Version: 1.0.1 - InvalidateLayout() overrides the layout engine's and calls it; the cache alone is DropLayoutCache()
-// Version: 1.0.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasTimelineDiagram.h"

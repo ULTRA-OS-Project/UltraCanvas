@@ -1,7 +1,5 @@
 // UCStringTest.cpp
 // Test file for UCString UTF-8 aware string class
-// Version: 1.0.0
-// Last Modified: 2026-01-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasString.h"

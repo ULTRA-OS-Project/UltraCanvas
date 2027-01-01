@@ -5,15 +5,6 @@
 // and raw-text elements (<style>, <script>). A CDATA section is read past
 // and its text dropped, as a browser does in HTML; it is kept as text only
 // with ParseOptions::cdataAsText. Framework-independent.
-// Version: 1.5.0 - every node read from the text knows where (Node::sourceStart / sourceEnd)
-// Version: 1.4.1 - the head says CDATA's text is dropped unless cdataAsText
-// Version: 1.4.0 - ParseOptions::cdataAsText: CDATA sections kept as text (feeds, XML)
-// Version: 1.3.0 - kMaxTreeDepth: elements nest at most 128 deep
-// Version: 1.2.0 - foreign content: inside <svg> and <math>, tag and attribute
-//                  names take the case their vocabulary defines (linearGradient,
-//                  viewBox), as the HTML standard adjusts them
-// Version: 1.1.0 - records the doctype (Document::doctype / quirksMode)
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 

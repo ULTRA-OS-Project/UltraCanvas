@@ -15,8 +15,6 @@
 // the files a page shows (style sheets, pictures). HtmlPage is one file:
 // read, parsed, edited, undone, saved. Both are headless; the window on
 // them is ui/UltraPressHtmlSiteWindow.h.
-// Version: 1.0.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

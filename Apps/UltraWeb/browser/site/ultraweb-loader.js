@@ -18,7 +18,6 @@
 // data-ultraweb-runtime-source ("extension" or "site") and
 // data-ultraweb-state ("running" or "failed").
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 (function () {
     "use strict";

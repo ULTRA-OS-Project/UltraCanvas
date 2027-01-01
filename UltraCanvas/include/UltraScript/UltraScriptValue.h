@@ -2,8 +2,6 @@
 // The values an UltraScript works with - text, numbers, true / false, a
 // colour, a point, a rectangle, a list, an application's object - and the
 // rules for turning one into another. No UI, no exceptions.
-// Version: 1.0.0 - values, their conversions and the result of a run
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 

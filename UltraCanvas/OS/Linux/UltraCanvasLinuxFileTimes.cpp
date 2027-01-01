@@ -4,9 +4,6 @@
 // date is read where the system reports it (statx on Linux, st_birthtim on
 // the BSDs) but cannot be set by a program here, so a copy's is the moment it
 // was made, as with cp -p.
-// Version: 1.1.0 - NativeGetFileTimes / NativeSetFileTimes
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileTimes.h"

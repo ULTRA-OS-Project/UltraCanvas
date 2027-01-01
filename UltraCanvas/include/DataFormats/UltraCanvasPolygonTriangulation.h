@@ -20,8 +20,6 @@
 // input degrades rather than fails: a polygon that cannot be fully clipped
 // emits the triangles it managed and reports the shortfall.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 #pragma once
 

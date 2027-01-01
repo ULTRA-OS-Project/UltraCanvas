@@ -4,7 +4,6 @@
 // title, and the questions that kind asks. While the title is typed, the
 // items already on the board that resemble it are named under it.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ULTRAFEEDBACK_NEWITEMDIALOG_H

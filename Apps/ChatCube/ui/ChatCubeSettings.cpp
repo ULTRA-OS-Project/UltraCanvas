@@ -1,23 +1,5 @@
 // Apps/ChatCube/ui/ChatCubeSettings.cpp
 // ChatCube's preferences in <settings folder>/ChatCube/settings.json.
-// Version: 0.15.0 - calls.<device>.id / .name, calls.to-front, calls.notify, sounds.<event>; alerts.sound is
-//                   still written (no sound for a message that came) for an older ChatCube
-// Version: 0.14.0 - cloud.large-files, cloud.delete-after-days, cloud.told
-// Version: 0.13.0 - handling.translate.offered, handling.translate.into
-// Version: 0.12.0 - handling.copy-messages.bar, handling.copy-messages.menu
-// Version: 0.11.0 - messages.markdown (words written in Markdown shown formatted)
-// Version: 0.10.0 - display.video-share (25 to 90 percent)
-// Version: 0.9.0 - handling.video-previews (never, 10mb, 50mb, always)
-// Version: 0.8.0 - handling.transfer-images (optimize, ask, original)
-// Version: 0.7.0 - ChatMarks under "chats.muted" too
-// Version: 0.6.0 - alerts.sound, alerts.desktop, alerts.taskbar
-// Version: 0.5.0 - the magnification glass (display.magnifier.*)
-// Version: 0.4.0 - features.<key> (field, menu, off) and features.emoji-set
-// Version: 0.3.1 - ChatMarks under "chats.pinned" and "chats.unread"
-// Version: 0.3.0 - the relay server (networks.relay)
-// Version: 0.2.0 - the look is system, light or dark
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeSettings.h"

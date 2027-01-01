@@ -1,8 +1,6 @@
 // core/AudioFX/AudioFXLoudness.cpp
 // AudioFX: loudness as the ear hears it - measured (ITU-R BS.1770, EBU R 128,
 // EBU Tech 3342 for the range) and brought to a target.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "AudioFXInternal.h"

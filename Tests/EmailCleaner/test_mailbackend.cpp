@@ -1,7 +1,6 @@
 // Tests/EmailCleaner/test_mailbackend.cpp
 // The outward half of an action, driven against a fake IMAP plug-in: Trash
 // resolution and the move itself. No server, no network.
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

@@ -1,7 +1,5 @@
 // ChatCube/include/ChatCubeTypes.h
 // Core data types for the ChatCube messenger framework
-// Version: 1.0.0
-// Last Modified: 2026-04-13
 // Author: UltraCanvas Framework
 #pragma once
 

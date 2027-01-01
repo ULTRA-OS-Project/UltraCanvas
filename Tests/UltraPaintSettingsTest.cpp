@@ -25,11 +25,6 @@
 // The design of the image tabs (display.tabs.design) comes back, a file without
 // it or with a word of a later release keeps the default, and Restore defaults
 // brings that back.
-// Version: 1.3.0 - the design of the image tabs
-// Version: 1.2.0 - the Adjust panel's open sections
-// Version: 1.1.0 - the recent fonts
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraPaintSettings.h"

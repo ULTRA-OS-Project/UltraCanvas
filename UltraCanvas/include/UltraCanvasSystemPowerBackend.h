@@ -2,9 +2,6 @@
 // Internal contract between UltraCanvasSystemPower and its per-platform
 // backend. Applications include UltraCanvasSystemPower.h instead. The core
 // checks the arguments and fills a missing reason.
-// Version: 1.1.0 - Windows and macOS have a backend of their own
-// Version: 1.0.0
-// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASSYSTEMPOWERBACKEND_H

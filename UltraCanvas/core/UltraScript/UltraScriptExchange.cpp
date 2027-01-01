@@ -1,7 +1,5 @@
 // core/UltraScript/UltraScriptExchange.cpp
 // Objects of one program in the hands of a script that runs in another.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraScript/UltraScriptExchange.h"

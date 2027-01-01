@@ -1,8 +1,6 @@
 // Apps/UltraCanvasStart/engine/StartSystem.h
 // Finds out what machine UltraCanvasStart is running on: platform, OS name,
 // architecture, distribution and the package manager that goes with it.
-// Version: 0.1.1 - InstallingPackageManager, kMsys2DefaultRoot
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

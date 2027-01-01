@@ -5,61 +5,6 @@
 // the ID adds a device - not the relay, not another ID, not a device - a
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
-// Version: 0.18.0 - the history from before a device was linked is the owner's to give (part 'approval'; unit:
-//                   who is given the history); a linked device that gives it asks first, in 'history'
-// Version: 0.17.2 - part "links": a device is left alone as long as it is, not eight seconds
-// Version: 0.17.1 - a device that was shut down, came back and is shut down again is signed out (part "out")
-// Version: 0.17.0 - the terms accepted, a report to the relay's operator, an ID deleted - in the app, on the
-//                   relay's web page - and one its operator blocked (part "end", a go of its own)
-// Version: 0.16.1 - whether a spare copy says a word is asked of its values: "device", "salt" and "user" are words
-//                   of the list too, and one run in 430 that drew one failed
-// Version: 0.16.0 - a computer that holds the ID and is none of its devices is linked, or the ID recovered on it
-//                   (part "twin", a go of its own): its chats, its password and what was written on it stay,
-//                   and the ID comes back there with recovery off
-// Version: 0.15.3 - a logout, and the way back, whose link the relay cannot e-mail: an error, and nothing changes
-//                   (part "logout")
-// Version: 0.15.2 - a large file of an earlier message is fetched from its storage (part "largefiles")
-// Version: 0.15.1 - part "links": he who comes back may begin the link himself
-// Version: 0.15.0 - a message written by a list of devices that has moved on (part "late", and the notes about it
-//                  in the store); one for a main device that was replaced (part "spare")
-// Version: 0.14.0 - a message written before it was known that a logged-out device is back (part "back"); part
-//                  "links" waits for the word that somebody is back before it writes to them
-// Version: 0.13.0 - a file too large for the relay, on all the owner's devices, and of an earlier message (part
-//                   "largefiles")
-// Version: 0.12.3 - two steps that depended on who was quicker: a file to somebody whose acceptance had not been
-//                   heard of yet, and a link with somebody who is back - which either of the two may begin
-// Version: 0.12.2 - the e-mailed logout's steps wait for the other person's ChatCube to have heard of the change
-//                   (SkipsDevice), not for a moment to pass
-// Version: 0.12.1 - the parts in four goes ("go:devices", "go:links", "go:history", "go:files"): one run of all of
-//                   them takes longer than a test may on a build machine; a name that is no part is refused; steps
-//                   that asked too soon for a slow machine wait for what they need
-// Version: 0.12.0 - a file of an earlier message fetched from another device (parts "files", "nofiles"), a device
-//                   that answers wrongly ("oddhistory"), catching up after a long absence ("catchup")
-// Version: 0.11.0 - two own devices linked through the relay (part "ownlink"); the history from another device
-//                   (parts "history", "nohistory")
-// Version: 0.10.0 - a message's place in its conversation, the history from another device in pages, and a
-//                   message written for the way (units)
-// Version: 0.9.1 - the steps of a logout wait for the other person's ChatCube to have heard of the change
-//                  (SkipsDevice), not for a moment to pass; and a link with somebody who is back may be
-//                  begun by either of the two (MayLinkTo)
-// Version: 0.9.0 - a logout confirmed by an authenticator's code, and the main device back with it (part "code")
-// Version: 0.8.0 - a group's entry signed by a device (units), and a linked device that makes a group and
-//                  changes who is in it (part "groups")
-// Version: 0.7.0 - a call rings on every device (part "calls"): the first to answer has it, a linked device
-//                  calls, declined and missed on every device, no other device heard in a call
-// Version: 0.6.0 - the local network between devices (part "home"): the owner's own devices linked at home, two
-//                  linked devices of two people, handshakes made by hand, a device the list took out
-// Version: 0.5.0 - a direct link is between two devices, set up by signalling of the devices' own (part
-//                  "links"): a linked device's links, signals forged five ways, the retry back-off
-// Version: 0.4.0 - what the owner does to a chat holds on their other devices: read, deleted for oneself, the
-//                  chat deleted, somebody blocked (part "state"); the read mark in the store
-// Version: 0.3.0 - linking a device: the pairing with somebody in between, a grant that does not hold; two
-//                  and three devices of one ID end to end, what the owner writes on all of them, a request
-//                  passed on, and what a linked device in the wrong hands can make the others believe
-// Version: 0.2.0 - everything is a device's: the ID's key alone signs nobody in; a device the relay made up -
-//                  in a list, or shown to a stranger as the main device - gets no copy
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"

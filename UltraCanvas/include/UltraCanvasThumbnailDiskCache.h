@@ -50,11 +50,6 @@
 // a thumbnail already on disk - the vector previews drawn "at the fit
 // squared" before 2026-09-26 stayed specks in a corner for as long as the
 // tile kept being shown, at exactly the sizes cached back then.
-// Version: 1.5.0 - CarryOver: a copy, a move or a rename takes the file's thumbnails along
-// Version: 1.4.0 - renderer generation 5: a vector document's own preview before the plugin's drawing
-// Version: 1.3.0 - renderer generation 4: a PDF's first page on white paper
-// Version: 1.2.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework
 #pragma once
 

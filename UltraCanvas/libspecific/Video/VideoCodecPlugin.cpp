@@ -2,8 +2,6 @@
 // Side table of decoding callbacks for video codecs registered in the media
 // codec registry (see VideoCodecPlugin.h). Always compiled: a plugin may bring
 // a decoder to a build that has no platform video backend at all.
-// Version: 0.1.0
-// Last Modified: 2026-09-07
 // Author: UltraCanvas Framework
 
 #include "VideoCodecPlugin.h"

@@ -1,14 +1,6 @@
 // include/Plugins/Documents/UltraCanvasPDF.h
 // PDF document interface — read, write, page operations, content editing.
 // Backed by MuPDF when ULTRACANVAS_PLUGIN_PDF is enabled.
-// Version: 1.5.0 - ImportPDFAsVectorPages: every page as a drawing of its own
-// Version: 1.4.0 - ImportPDFAsVectorDocument: a page as an editable drawing,
-//                  on the PDF's own page format
-// Version: 1.3.0 - PDFOpenError / GetLastOpenError: why an open failed - a
-//                  password-protected document opened without its password,
-//                  or with one that is not right, told apart from a damaged file
-// Version: 1.2.0
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVAS_PDF_H

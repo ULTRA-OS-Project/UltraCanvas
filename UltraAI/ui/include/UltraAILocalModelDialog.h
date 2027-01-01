@@ -25,9 +25,6 @@
 //       UltraAI::UltraAILocalModelDialog::Show(window, "Translation", "textllm", "",
 //           [](const std::string& modelId) { /* run the translation again */ });
 //   }
-// Version: 0.2.0 - in the module's UI library, for every application
-// Version: 0.1.0 - in the dashboard
-// Last Modified: 2026-10-21
 // Author: UltraAI Module
 #pragma once
 

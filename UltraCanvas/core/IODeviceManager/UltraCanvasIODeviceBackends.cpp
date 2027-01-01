@@ -1,6 +1,5 @@
 // core/IODeviceManager/UltraCanvasIODeviceBackends.cpp
 // Attaches the compiled-in device backends to the manager.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasIODeviceBackends.h"

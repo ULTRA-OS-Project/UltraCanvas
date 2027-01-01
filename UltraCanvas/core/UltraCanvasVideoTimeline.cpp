@@ -4,14 +4,6 @@
 // drag feedback, readouts), hit testing and the interactions that turn into
 // reported changes. The model operations it previews with live in
 // UltraCanvasVideoTimelineModel.cpp.
-// Version: 1.6.0 - the scrollbar is UltraCanvasScrollbarPainter's: a click on its track turns a page
-// Version: 1.5.0 - MakeVideoTimelineDescriptor / RegisterVideoTimelineElement ("video-timeline")
-// Version: 1.4.0 - filmstrips cover the whole clip at any zoom: time-aligned slots, asked for in chunks, only those in view
-// Version: 1.3.0 - the close-gap button in each gap of a free track
-// Version: 1.2.0 - the application's drop feedback, ring and marker in one (SetDropFeedback); DragLeave clears both
-// Version: 1.1.0 - the drop-target clip's ring
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #include "UltraCanvasVideoTimeline.h"
 #include "UltraCanvasEvent.h"

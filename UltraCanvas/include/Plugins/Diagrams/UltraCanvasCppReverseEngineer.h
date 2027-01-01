@@ -1,7 +1,5 @@
 // include/Plugins/Diagrams/UltraCanvasCppReverseEngineer.h
 // Builds a UML model from C++ headers (heuristic scanner)
-// Version: 1.0.0
-// Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 //
 // SCOPE — read this before filing a bug.

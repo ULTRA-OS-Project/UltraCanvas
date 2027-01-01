@@ -27,11 +27,6 @@
 // so a desktop busy drawing never stalls a program's Shell_NotifyIcon. The
 // icons' HICON copies are only ever touched on that thread; the list the
 // desktop reads is guarded by a mutex.
-// Version: 1.0.2 - TrayHostMenuActivate (none: the programs draw their own menus)
-// Version: 1.0.1 - Shell_NotifyIconGetRect's second question is the size,
-//                  not the bottom-right corner
-// Version: 1.0.0
-// Last Modified: 2026-10-15
 // Author: UltraCanvas Framework
 
 #if !defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0A00

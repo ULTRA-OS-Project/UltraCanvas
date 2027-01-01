@@ -1,12 +1,6 @@
 // Apps/DemoApp/UltraCanvasSplitPaneExamples.cpp
 // Demonstrates UltraCanvasSplitPane: horizontal, vertical, nested splits,
 // splitter handles and action icons on the split line
-// Version: 1.2.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                  example, the split panes as wide as the card, every pane a
-//                  column whose labels size to their text (and scrolls when a
-//                  dragged-narrow pane wraps them taller than it is)
-// Version: 1.1.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"

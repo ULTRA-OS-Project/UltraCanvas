@@ -26,14 +26,6 @@
 //     against the .pptx reader and drawn as the .pptx is.
 // UC_PPTX_TEST_DUMP=<dir> writes the drawn slides there as .ppm, and the
 // written decks as .pptx, to look at (or open in PowerPoint / LibreOffice).
-// Version: 1.4.0 - an SVG picture: written with a PNG copy the blip names and the SVG in its
-//                  extension; read back as the SVG, or as the PNG where the SVG's part is missing
-// Version: 1.3.0 - the .odp reader's look: LibreOffice's pptx-features.odp against the .pptx; the
-//                  writer's .odp read back with its look and drawn as the original
-// Version: 1.2.0 - the OpenDocument writer: .odp, .fodp and .otp read back, a document saved as .odp
-// Version: 1.1.0 - the writer: round trips, a password, the package kinds, a document as a deck
-// Version: 1.0.0
-// Last Modified: 2026-11-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPptxSlideRender.h"

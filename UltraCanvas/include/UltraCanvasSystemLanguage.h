@@ -30,8 +30,6 @@
 //   const std::string base = UltraCanvas::LanguageTagBase(language);             // "de"
 //   const bool same = UltraCanvas::LanguageTagsEqual("de_AT", "de-at");          // true
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-02
 // Author: UltraCanvas Framework
 #pragma once
 

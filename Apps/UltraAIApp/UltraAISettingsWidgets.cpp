@@ -1,9 +1,5 @@
 // Apps/UltraAIApp/UltraAISettingsWidgets.cpp
 // The settings pages' shared parts (UltraAISettingsWidgets.h).
-// Version: 0.2.1 - FrameWithRule
-// Version: 0.2.0 - the theme's roles, followed on a theme change (FollowKitLook)
-// Version: 0.1.0
-// Last Modified: 2026-12-13
 // Author: UltraAI Module
 
 #include "UltraAISettingsWidgets.h"

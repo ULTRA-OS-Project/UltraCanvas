@@ -26,10 +26,6 @@
 // The relay checks the same rules before it takes an entry
 // (chatcube_relay/devices.py); a device checks them again.
 //
-// Version: 0.2.1 - ListedDevice::sinceSeq: by which entry a device came on the list
-// Version: 0.2.0 - a device's address (DeviceAddress, UserOfAddress, DeviceOfAddress)
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -21,7 +21,6 @@
 //
 // The list is ordered by messages sent, then received, then name. Everything
 // here is pure but RemoveContacts, which deletes from the address book.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

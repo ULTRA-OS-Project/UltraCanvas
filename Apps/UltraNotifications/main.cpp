@@ -13,8 +13,6 @@
 // newer build takes over instead: the older copy - started with the desktop,
 // closed only to the background - quits, or is ended when it was built before
 // copies could be asked, and the new one runs.
-// Version: 0.2.0 - a newer build takes over from an older copy that runs
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ui/UltraNotificationsWindow.h"
 

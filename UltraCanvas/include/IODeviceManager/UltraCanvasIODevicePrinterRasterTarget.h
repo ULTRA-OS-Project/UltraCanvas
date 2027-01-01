@@ -10,7 +10,6 @@
 //
 // That is the point of IPrintPageTarget being abstract: one page source, one
 // layout, and a target per kind of destination.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

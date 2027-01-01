@@ -12,7 +12,6 @@
 // manager calls in from the UI thread, the command worker and the backends.
 //
 // Internal to the engine. Applications use SmartHomeAPI::OpenStore.
-// Version: 0.2.0 - rooms (migration 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

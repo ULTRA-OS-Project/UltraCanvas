@@ -28,10 +28,6 @@ itself with a link for one of them. A file is stored in two steps:
   stores it; the portal never looks into one.
 - **Names** are the person's: they stand in the database and in no log, no
   address and no page of the staff.
-
-Version: 0.3.0 - what is kept is written down once a day, and the requests are counted (hosters.py)
-Version: 0.2.0 - an account the operator stopped stores nothing new
-Version: 0.1.0
 """
 
 from __future__ import annotations

@@ -1,7 +1,5 @@
 // Apps/UltraClaude/engine/ClaudeChatSession.cpp
 // See ClaudeChatSession.h.
-// Version: 0.1.0
-// Last Modified: 2026-10-02
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ClaudeChatSession.h"

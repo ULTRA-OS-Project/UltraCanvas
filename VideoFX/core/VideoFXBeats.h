@@ -8,8 +8,6 @@
 // The tempo is the autocorrelation peak of the onset envelope, weighted
 // towards 120 BPM so a song is not read at half or double speed; the beats
 // are the best-scoring chain of onsets about one period apart (Ellis 2007).
-// Version: 0.5.0
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,7 +1,5 @@
 // OS/Android/UltraCanvasAndroidJni.cpp
 // Minimal JNI plumbing shared by the Android backend's Java bridges.
-// Version: 1.0.0
-// Last Modified: 2026-10-14
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

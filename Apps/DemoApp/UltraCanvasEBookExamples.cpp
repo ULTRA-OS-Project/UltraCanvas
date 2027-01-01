@@ -4,11 +4,6 @@
 // Open... dialog for real EPUB/TXT/MOBI files and zoom controls (zoom
 // in/out, fit width, fit height). Falls back to an in-memory text sample
 // when the bundled book is not present at runtime.
-// Version: 1.3.0 - the shared page look (UltraCanvasDemoPageKit): title and
-//                  description above the reader, which fills the rest of the
-//                  area in a card; the controls wrap and the status sizes to its text
-// Version: 1.2.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

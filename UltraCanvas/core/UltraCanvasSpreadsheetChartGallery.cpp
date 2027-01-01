@@ -3,8 +3,6 @@
 // every chart type by category, each a picture of the selection's data drawn
 // by the chart itself - or of a small sample where the data does not fit the
 // type, faded, with the reason under it - its name and description.
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetChart.h"

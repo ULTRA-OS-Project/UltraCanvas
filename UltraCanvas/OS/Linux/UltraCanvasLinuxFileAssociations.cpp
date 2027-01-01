@@ -12,12 +12,6 @@
 // xdg-open when the database names no handler.
 // All entry points are serialized by the core's backend mutex (see
 // UltraCanvasFileAssociationsBackend.h) — no locking here.
-// Version: 1.2.0 - ShowInFolder: UltraFiler with the file, another file manager over D-Bus
-// Version: 1.1.0 - a folder opens in the file manager, whatever its name ends in ("Holiday.jpg")
-//                  and whichever other program registers for folders: with none registered, in
-//                  UltraFiler where it is installed; with no program and no xdg-open it says so
-// Version: 1.0.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileAssociationsBackend.h"

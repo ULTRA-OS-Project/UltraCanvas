@@ -14,8 +14,6 @@
 //
 // Blocking: run it off the UI thread.
 //
-// Version: 0.1.0
-// Last Modified: 2026-10-09
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

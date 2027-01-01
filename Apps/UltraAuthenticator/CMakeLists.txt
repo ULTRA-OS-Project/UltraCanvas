@@ -14,8 +14,6 @@
 #                           main.cpp so that Tests/UltraAuthenticatorWindowTest
 #                           can open them. Only with the framework.
 #   UltraAuthenticator      the program.
-# Version: 0.2.0 - the core links UltraLocalisation: its messages are translated; UltraAuthenticatorUi for the test
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT TARGET UltraCrypt)

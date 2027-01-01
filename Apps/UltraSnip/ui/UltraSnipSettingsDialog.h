@@ -5,9 +5,6 @@
 // pointer magnification glass) and the chosen page on the right,
 // with the page's "Restore defaults" and Close at the foot. Every change
 // applies at once (onChanged) and is saved; there is nothing to confirm.
-// Version: 0.3.0 - printKeyProblem: the Print Screen key held by another program, said on its page
-// Version: 0.2.0 - Display > Mouse pointer magnification glass
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

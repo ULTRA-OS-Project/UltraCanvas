@@ -4,8 +4,6 @@
 // exports are NetworkMonitor_Export*Csv in NetworkMonitor.h and
 // NetworkMonitorStore.h.
 //
-// Version: 0.6.0
-// Last Modified: 2026-09-23
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

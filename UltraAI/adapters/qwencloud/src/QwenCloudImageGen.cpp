@@ -3,8 +3,6 @@
 // one, both a synchronous POST {host}/api/v1/services/aigc/
 // multimodal-generation/generation. The answer holds addresses, which the
 // adapter downloads unless the caller wants them.
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "UltraAIQwenCloud.h"

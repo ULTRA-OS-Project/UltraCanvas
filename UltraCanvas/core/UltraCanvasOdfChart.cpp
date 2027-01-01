@@ -1,8 +1,5 @@
 // core/UltraCanvasOdfChart.cpp
 // OpenDocument chart objects - see UltraCanvasOdfChart.h.
-// Version: 1.1.0 - series ranges into a spreadsheet's cells, written and read back
-// Version: 1.0.0 - WriteOdfChartObject and ReadOdfChartObject, moved out of the .odt plugin
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasOdfChart.h"

@@ -5,9 +5,6 @@
 // selection. The first time nothing is installed, the module's "Get a local
 // model" dialog offers the download and the translation runs once it is
 // done. A build without UltraAI says so instead.
-// Version: 1.1.0 - the status texts go through Tr / TrF
-// Version: 1.0.0
-// Last Modified: 2026-10-21
 // Author: UltraCanvas Framework
 
 #ifdef TEXTER_HAS_ULTRAAI

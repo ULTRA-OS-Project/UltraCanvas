@@ -20,9 +20,6 @@
 // rewrapVideo, VideoFX_Rewrap): FileLoader's RepairVideoFile copies a damaged
 // file's readable packets into a new one with it - the media viewer's Repair.
 //
-// Version: 0.2.0 - rewrapVideo: VideoFX_RewrapVideoFile, FileLoader's RepairVideoFile
-// Version: 0.1.0
-// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 #pragma once
 

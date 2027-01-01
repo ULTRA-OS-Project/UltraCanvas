@@ -4,8 +4,6 @@
 // framed JSON on both. Blocking calls that a Close() from another thread
 // unblocks; one Connection may be written from several threads and read from
 // one.
-// Version: 0.1.1 - ProcessIsTerminating
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

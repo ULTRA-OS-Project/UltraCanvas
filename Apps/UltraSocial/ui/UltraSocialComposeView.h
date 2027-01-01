@@ -6,11 +6,6 @@
 // account, per that network's limit - the caption limit when media is
 // attached), the scheduled queue and the recent posts. Pure view - the app
 // supplies accounts and handles posting.
-// Version: 0.3.0 - a gear in the toolbar opens Settings, as on the start page
-// Version: 0.2.0 - UltraMail's look: toolbar, cards, network avatars, a
-//                  flex layout that follows the window
-// Version: 0.1.0 (Phase 1)
-// Last Modified: 2026-11-14
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

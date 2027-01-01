@@ -17,25 +17,6 @@
 // UltraCanvasChartElementBase, so the existing charts stay untouched (Tier 0
 // of the migration plan); native (Tier 2) charts derive from here.
 //
-// Version: 1.8.1 - a left/right axis reserves the overhang of its end labels above and below
-//                  the plot: with no title the top label ("60.0") was cut off
-// Version: 1.8.0 - axis distributions (AddAxisDistribution, slot 550): histogram, density,
-//                  box, strip and violin along an axis, in a band outside the plot or inside it
-// Version: 1.7.0 - SetExtraGridAxes: further value axes ruled like the grid axis (stacked panes);
-//                  GetLimiters, GetHighlights, HitRegionAt; ChartLimiter::captionPlacement
-// Version: 1.6.1 - under the ternary projection the plot area drawn is the triangle
-// Version: 1.6.0 - draws ChartHighlightShape::Polygon (densified along the rings under Polar)
-// Version: 1.5.0 - OnThemeChanged() renamed OnChartThemeChanged(): it hid the element's
-//   OnThemeChanged(const UltraCanvasTheme&); value-axis tick labels inside the
-//   plot are label-plan obstacles
-// Version: 1.4.1 - same-side edge axes with overlapping bands stack outward
-// Version: 1.4.0 - polar furniture (rim labels, radial value rule, ring and
-//   polygon grids), polar angles / inner radius, domain gridlines, axis
-//   sub-bands on the edge rule, DrawChartMarker, domain-axis limiters with
-//   a partial extent, span annotations
-// Version: 1.3.1 - default bodies mark unused parameters (void): no -Wunused-parameter
-// Version: 1.3.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #pragma once
 

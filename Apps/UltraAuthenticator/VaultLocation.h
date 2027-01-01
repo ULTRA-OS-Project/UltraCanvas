@@ -19,8 +19,6 @@
 // and the settings beside it come along.
 //
 // All strings are UTF-8 (UltraCanvasPathUtf8.h).
-// Version: 0.1.0 - the per-platform application data folder
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -10,8 +10,6 @@
 // down at it.
 //
 // Draws into an offscreen surface and reads the pixels back; needs no display.
-// Version: 1.0.1
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRenderContext.h"

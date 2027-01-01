@@ -8,7 +8,6 @@
 // What a user should see is the instance part alone, "Office Printer".
 //
 // Pure functions over strings: no sockets, no plugin.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

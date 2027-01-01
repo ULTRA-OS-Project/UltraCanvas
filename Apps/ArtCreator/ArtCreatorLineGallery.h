@@ -14,9 +14,6 @@
 //
 // Header-only, so the test reaches it without the window; the names the
 // lists show are the window's (ArtCreatorTools).
-// Version: 1.1.0 - a width of 0 (no line) and back: the dashes wait in the size of a 1 pt line's
-// Version: 1.0.0 - LineStyle, Apply, Read, Profile, Brush, Dashes, SetWidth (from ArtCreatorTools.cpp)
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 

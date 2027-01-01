@@ -8,8 +8,6 @@
 // The calls come from the window's worker threads; the browser's WebSocket
 // lives on the page's main thread, which Emscripten proxies them to, and its
 // answers come back there and wake the worker waiting for each.
-// Version: 0.2.0 - the relay's sign-in: sent there, the ticket taken back
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

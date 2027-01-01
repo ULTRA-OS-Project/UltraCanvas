@@ -23,8 +23,6 @@
 //   settings.style = UltraCanvas::EmojiStyle::Monochrome;
 //   settings.Save();   // the next application started draws black-and-white emoji
 //
-// Version: 1.0.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 #pragma once
 

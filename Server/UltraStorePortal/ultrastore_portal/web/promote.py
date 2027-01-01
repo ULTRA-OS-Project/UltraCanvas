@@ -22,14 +22,6 @@
     The operator's
       /operator/promote/            the placements and their prices, the settings, every
                                     campaign with its stop, clicks to credit, vouchers
-
-Version: 0.9.0 - the operator's policy page
-Version: 0.8.0 - an advertiser without a shop; a direct ad's campaign; the
-                 operator opens a shop's places
-Version: 0.7.0 - a top-up through any payment provider
-Version: 0.6.0 - search words, offers by place, the policy, roles,
-                 suggestions, the library, the report as CSV
-Version: 0.5.0
 """
 
 from __future__ import annotations

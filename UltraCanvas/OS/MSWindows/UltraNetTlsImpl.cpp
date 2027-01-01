@@ -3,9 +3,6 @@
 // Windows. Implements ultranet_tls_platform:: declared in
 // core/UltraNet/UltraNetTlsImpl.h. No extra DLL dependencies beyond
 // secur32 / crypt32 (linked from CMake).
-// Version: 0.4.0 - Read answers -2 for a read that timed out, 0 only when the peer closed
-// Last Modified: 2026-11-17
-// Version: 0.3.1 (Stage 3 hardening)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "../../core/UltraNet/UltraNetTlsImpl.h"

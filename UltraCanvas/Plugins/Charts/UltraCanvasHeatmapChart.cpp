@@ -1,7 +1,5 @@
 // Plugins/Charts/UltraCanvasHeatmapChart.cpp
 // 2D heatmap / matrix chart element for UltraCanvas.
-// Version: 1.0.0
-// Last Modified: 2026-06-18
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasHeatmapChart.h"
 #include "Plugins/Charts/UltraCanvasChartNumber.h"

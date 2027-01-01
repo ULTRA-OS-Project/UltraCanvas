@@ -9,11 +9,6 @@
 // and histogram look to change, the row under the pointer read out, a click
 // pinning a row, and the model opened, saved, imported and exported through
 // UltraCanvasFileLoader.
-// Version: 1.1.0 - Phase 2: the Sleep sample, marks, quantile bands, highlight,
-//                  trimmed tails, histogram, row click, Open / Save JSON,
-//                  Import / Export CSV
-// Version: 1.0.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

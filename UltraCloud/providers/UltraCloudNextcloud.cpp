@@ -1,9 +1,4 @@
 // UltraCloud/providers/UltraCloudNextcloud.cpp
-// Version: 0.2.0 - a link ends when the server says (the administrator's default)
-// Version: 0.1.2 - a failure's reason in the person's language too (Result::localMessage)
-// Version: 0.1.1 - modify: Delete and Rename come with the WebDAV base
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudNextcloud.h>
 #include "core/UltraCloudInternal.h"   // Tr, TrBoth, Failed

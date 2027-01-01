@@ -4,21 +4,6 @@
 // one shape - releases with packages per target - and a release names the
 // component versions it was built against (depends), so an install is the
 // app plus whatever of those the machine does not have yet.
-// Version: 0.10.1 - Release::published: the moment, beside the day
-// Version: 0.10.0 - rating: what the app's reviews say, as the marketplace counted them
-// Version: 0.9.1 - account_url is gone: Sign in is the UltraAccount's
-// Version: 0.9.0 - promote_url: the service that says which advertisements the pages show
-// Version: 0.8.1 - MediaVariant::height (a variant's "height", optional)
-// Version: 0.8.0 - icon_variants / screenshot_variants: a picture at fixed sizes and browser formats, for the web store
-// Version: 0.7.2 - account_url: the account service the store signs in to
-// Version: 0.7.1 - market_url: the marketplace service the app page reports a problem to
-// Version: 0.7.0 - categories from one fixed list (StoreCategories), read case-insensitively
-// Version: 0.6.0 - featured: the admin's pick for the store's hero and Editor's picks
-// Version: 0.5.0 - payment_url and licence_key: the payment service the store buys through
-// Version: 0.4.0 - codes: the discount and affiliate codes the store applies
-// Version: 0.3.0 - schema 2: trusted_keys, the keys that may sign the next catalogs
-// Version: 0.2.0 - ParseComponent / SerializeComponent for the admin backend
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

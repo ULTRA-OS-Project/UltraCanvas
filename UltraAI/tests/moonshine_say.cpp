@@ -6,8 +6,6 @@
 //   ultraai_moonshine_say --assets <folder> --out <file.wav>
 //                         [--language de-de] [--voice <id>] [--speed 1.0]
 //                         [--allow-unreviewed]
-// Version: 0.1.0
-// Last Modified: 2026-12-05
 // Author: UltraAI Module
 
 #include "UltraAIMoonshine.h"

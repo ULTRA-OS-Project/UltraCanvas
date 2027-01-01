@@ -3,7 +3,6 @@
 // cannot redirect back to a loopback listener, so its consent page shows an
 // authorization code the user copies here. Shown after the browser is opened;
 // onSubmit receives the entered code when the user confirms.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

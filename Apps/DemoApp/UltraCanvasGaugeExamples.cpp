@@ -1,12 +1,5 @@
 // Apps/DemoApp/UltraCanvasGaugeExamples.cpp
 // Comprehensive examples of gauge element modes using UltraCanvas layout managers
-// Version: 2.9.0 - the Clocks tab: every clock design (SetClockDesign), the seconds and the hours
-// Version: 2.8.1 - the generated-code window opens over the demo's window, on its monitor
-// Version: 2.8.0 - the shared page look (UltraCanvasDemoPageKit): title and
-//                  description above the tabs, which sit in a card as wide as the
-//                  page; every label wraps and is as tall as its text
-// Version: 2.7.1
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 // V2.7.1 changelog: the cards and their gauges have no size of their own -
 //   they were built at 272 x 374 (kCardW / kCardH) and placed in 1fr grid

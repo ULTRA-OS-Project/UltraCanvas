@@ -13,8 +13,6 @@
 //     There is no child count. Reading it as "any remaining bytes" makes the
 //     trailing null record look like a record with a zero-length name.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-11
 // Author: UltraCanvas Framework
 
 #include "Models/FBX/UltraCanvasFbxFile.h"

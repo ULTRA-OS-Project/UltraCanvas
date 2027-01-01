@@ -1,7 +1,5 @@
 // Plugins/UltraIM/xmpp/XmppXml.cpp
 // XMPP - stanzas as small XML trees: tinyxml2 reads them, Serialize writes them escaped
-// Version: 0.1.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework
 
 #include "XmppXml.h"

@@ -13,9 +13,6 @@
 // Every entry degrades gracefully: a codec that was not compiled in simply
 // reports false / null, and the supported-format inventory never lists it.
 // The AAC libraries and the GStreamer route live in AudioCodecsAAC.cpp.
-// Version: 0.3.0 - PlatformDecodes / PlatformDecoderName / AacLibraryName
-//                  (replacing HasPlatformAudioDecoder)
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 

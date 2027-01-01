@@ -1,13 +1,6 @@
 // core/HTMLReader/HTMLPageLoader.cpp
 // URL -> decoded, parsed page with its style sheets; subresources on demand.
 // See include/HTMLReader/HTMLPageLoader.h.
-// Version: 1.4.0 - fetchResource: sheets and pictures fetched with their page;
-//                  AllowsResource
-// Version: 1.3.0 - downloads (LoadedPage body / fileName, DownloadFileName)
-// Version: 1.2.0 - LoadPost: a form's POST
-// Version: 1.1.0 - @import sheets fetched before the page is ready
-// Version: 1.0.0
-// Last Modified: 2026-10-22
 // Author: UltraCanvas Framework
 
 #include "HTMLReader/HTMLPageLoader.h"

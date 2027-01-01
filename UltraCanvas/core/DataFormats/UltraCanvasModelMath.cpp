@@ -4,8 +4,6 @@
 //
 // These were part of UltraCanvasModelStorage.cpp until the B-rep bodies needed
 // them too; they moved rather than being duplicated.
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 
 #include "DataFormats/UltraCanvasModelMath.h"

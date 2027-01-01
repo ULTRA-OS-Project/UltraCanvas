@@ -10,7 +10,6 @@
 //   #include <UltraMessage/UltraMessageUltraCanvas.h>
 //   UltraMsg_UseUltraCanvasApplication();   // once, after the application exists
 //
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

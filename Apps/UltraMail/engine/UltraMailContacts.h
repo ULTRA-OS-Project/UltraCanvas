@@ -3,9 +3,6 @@
 // into sections — Friends, Work, Leisure, Services (plus Other for the
 // uncategorised) — and each carries any number of email addresses and phone
 // numbers.
-// Version: 0.2.0 - EditableEmailIndex, ReplaceContactEmail: the contact editor
-//                  edits one address of several
-// Version: 0.1.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

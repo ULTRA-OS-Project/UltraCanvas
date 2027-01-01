@@ -4,9 +4,6 @@
 // CHATCUBE_LINKED_<NAME> for each provider archive it found
 // (Apps/ChatCube/CMakeLists.txt). Telegram and Signal are never among them
 // - TDLib and signal-cli run on neither system.
-// Version: 0.2.0 - shared by Android and iOS (was android/ChatCubeAndroidProviders.cpp)
-// Version: 0.1.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeLinkedProviders.h"

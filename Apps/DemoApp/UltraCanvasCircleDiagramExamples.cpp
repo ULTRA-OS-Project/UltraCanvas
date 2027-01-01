@@ -1,10 +1,6 @@
 // Apps/DemoApp/UltraCanvasCircleDiagramExamples.cpp
 // Circle diagram demonstration: hub-and-spoke nodes on a backbone ring with
 // satellite fans, the two P1 designs, and the palette set at varying node counts
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                  diagram, two rows that wrap, every text sized to fit
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

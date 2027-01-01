@@ -17,9 +17,6 @@
 // Windows only: the reporter exists nowhere else. Under Wine, which neither
 // ends a program for a corrupted heap nor hands it a stack overflow, and writes
 // dumps in a way of its own, "heap", "stack" and "busy" are named as left out.
-// Version: 1.1.0 - "busy": a crash while other threads allocate
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWindowsDiagnostics.h"

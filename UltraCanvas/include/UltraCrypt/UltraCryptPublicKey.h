@@ -12,7 +12,6 @@
 // UltraCrypt_IsRsaEcdsaAvailable() is false and every call returns
 // BackendUnavailable. No OpenSSL type appears here. Nothing throws.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ULTRACRYPTPUBLICKEY_H

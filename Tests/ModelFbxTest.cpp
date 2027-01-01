@@ -20,8 +20,6 @@
 // ASCII export, which is unchanged and still read from media/3D/FBX.
 // Without them only the synthetic cases run.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-11
 // Author: UltraCanvas Framework
 
 #include "Models/FBX/UltraCanvasFbxConverter.h"

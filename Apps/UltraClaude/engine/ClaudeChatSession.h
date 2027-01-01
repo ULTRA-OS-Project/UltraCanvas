@@ -14,8 +14,6 @@
 // subscription after `claude login` - so UltraClaude needs no API key and
 // never sees a credential: it only starts Anthropic's own client.
 //
-// Version: 0.1.0
-// Last Modified: 2026-10-02
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

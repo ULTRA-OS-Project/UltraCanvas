@@ -1,8 +1,6 @@
 // Apps/UltraOffice/UltraOfficeSpelling.cpp
 // See UltraOfficeSpelling.h.
 //
-// Version: 0.1.0 - out of the spreadsheet tab, for the documents too
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeSpelling.h"
 

@@ -2,8 +2,6 @@
 // Tone curve model: monotone cubic interpolation, lookup table generation and
 // the four-curve set an image adjustment is made of.
 // See include/UltraCanvasToneCurve.h.
-// Version: 1.0.0
-// Last Modified: 2026-08-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasToneCurve.h"

@@ -1,7 +1,6 @@
 // Tests/EmailCleaner/test_contacts.cpp
 // The contacts review: outgoing mail recorded by whom it went to, the sent and
 // received counts per address, and the verdict each address-book contact gets.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

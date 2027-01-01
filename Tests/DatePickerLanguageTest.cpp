@@ -6,10 +6,6 @@
 // picker and the time picker do the same.
 // A right-to-left hint keeps its margin from the date picker's button.
 // No display: the view and the fields are built, not shown.
-// Version: 1.2.0 - the margin of a right-to-left hint
-// Version: 1.1.0 - the hints of the date, range and time pickers
-// Version: 1.0.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #include "UltraCanvasDatePicker.h"
 #include "UltraCanvasTextInput.h"

@@ -3,12 +3,6 @@
 // password (app password), public URL (WebDAV), upload folder, default flag.
 // Verifies the sign-in through the provider before storing. One dialog for
 // every app that links UltraCloudUI.
-// Version: 0.5.1 - the edit form's "Save without signing in"
-// Version: 0.5.0 - ShowEditAccountDialog: a stored account's settings in the
-//                  same form, its password kept unless a new one is typed
-// Version: 0.4.0 - a shared_ptr form, whose sign-in thread holds the service
-//                  until it ends
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

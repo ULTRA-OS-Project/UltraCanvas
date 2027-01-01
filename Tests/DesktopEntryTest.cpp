@@ -9,9 +9,6 @@
 // The test builds a throwaway icon theme and points XDG_DATA_HOME at it, so
 // it asserts against icons it put there rather than against whatever the
 // machine running it happens to have installed.
-// Version: 1.1.1 - UltraPaint claims UltraCanvas layered images (image/x-ultracanvas-bitmap)
-// Version: 1.1.0
-// Last Modified: 2026-10-16
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopEntry.h"

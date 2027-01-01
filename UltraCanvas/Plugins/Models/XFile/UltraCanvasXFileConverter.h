@@ -61,8 +61,6 @@
 // sample that carries none - and a silently wrong animation is worse than one
 // that says it is missing. The capability report says so too.
 //
-// Version: 1.1.0
-// Last Modified: 2026-10-05
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -4,8 +4,6 @@
 // given. Its settings folder is one of the test's own.
 //
 // Linux only: elsewhere the settings folder is the account's own.
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "UltraAIEndpoints.h"

@@ -10,14 +10,6 @@
 //
 // UltraCanvasScriptPermissionsWindow lists which application may control
 // which with its scripts, and takes that back.
-// Version: 1.3.0 - for any application (UltraCanvasScriptWindowOptions; it was ArtCreator's):
-//                  OpenFile, ReadScript, a folder scripts are opened from and saved in, and Stop
-//                  for a script that goes on after onRun has returned
-// Version: 1.2.0 - a list to choose the syntax in - Modern, Natural, Classic - which writes the
-//                  script in the editor in it
-// Version: 1.1.0 - TakeRecorded: a script recorded in the application
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -6,7 +6,6 @@
 // It skips itself where the server cannot run (no shadow/Xvfb installed,
 // or IPv6-less containers — FreeRDP's listener refuses to start there).
 // RAIL specifics need a Windows RemoteApp host and stay for Stage 2b-ii.
-// Version: 0.1.0 (Stage 2b)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "test_framework.h"

@@ -1,0 +1,43 @@
+# Apps/UltraFiler/UltraFilerWindow.h
+
+- **1.60.0** (2026-12-29) VisibleFiler is public: what an extension works with
+- **1.59.0** GetHostWindow: what an extension opens its dialogs over (UltraFilerExtension.h)
+- **1.58.0** FitScanButton: the search field's button gives way to the text typed beside it
+- **1.57.0** the History keeps what is on a drive that is not connected and leaves it out until the drive is back (ReadHistory; HistoryReason::ViewOpened went)
+- **1.56.0** ReadPins: which pins are there is read behind the window; one whose drive is away stays, greyed out (PinIsAway, ShowPinIsAway)
+- **1.55.0** WirePagePreview, MakePageSplit: the preview pane beside the Favorites view's pages, as beside the History's; RefreshFavoritesTabs(fromTop)
+- **1.54.0** ShowFileSelected: a file handed over is selected in its folder
+- **1.53.0** PathBarFolderMenu: the right-click menu of the path bars
+- **1.52.0** ReadHistory, ShowHistoryPage: the History view's lists are read behind the window and shown from memory; PreviewSourceFiler, PreviewHostSplit: the preview pane beside the History view's pages; FitCommandBar: what a narrow window takes off the command bar
+- **1.51.0** RefreshSystemRecents: the system's own recent files join the History view; OpenInUltraViewer leaves a drawing program's own document to its program
+- **1.50.0** ShowComputerCardMenu: a drive card's context menu (Safely remove, Eject, Open in new tab, Copy path, Pin, ...); RemovableDriveFor, SafelyRemoveDrive with its steps (CloseDriveViews, RunDriveRemovalStep, ShowDriveInUseDialog)
+- **1.49.0** PreviewZooms, PreviewHasKeyboard: Ctrl++ / Ctrl+- / Ctrl+0 zoom the previewed file
+- **1.48.0** iOS: "+ Drive > Folder from the Files app..." and the tree's "Files app" section, kept across launches (FolderAccess)
+- **1.47.0** a folder uploads as a tree (QueueRemoteFolderUpload; merged into a folder on the drive, a subfolder is made only when the drive does not list it); a failed transfer asks Retry / Skip / Skip all / Stop (AskAboutFailedTransfer); the drives' files take their thumbnails from the files they were uploaded from (remoteThumbnails, AttachRemoteThumbnails); a display showing the folder follows the uploads into it as they land (uploadsFollowed)
+- **1.46.0** PrintProtectedFiles: Print asks for a protected PDF's password
+- **1.45.0** EntryCountOf: what a tab lists for a folder (MobilePC's emulator test)
+- **1.44.0** RecordHistoryStep, GoToHistoryStep: the Computer page is a step of Back / Forward
+- **1.43.0** ClipboardNote: the status line after Copy / Cut
+- **1.42.0** BuildOpenMenuItems: "Edit in ArtCreator" on a drawing's context menu too
+- **1.41.0** BuildOpenMenuItems: "Edit in UltraPaint" on a picture's context menu
+- **1.40.0** IsOpen: whether the window is still open (a host that carries UltraFiler hands a later start's folders to it)
+- **1.39.0** ShowBackgroundProgress, statusShowButton: an operation run in the background
+- **1.38.1** ComputerDriveCard::noOwnSize: a RAM disc with no size of its own
+- **1.38.0** ApplyDisplayMode: Settings > Display > Display mode through the theme policy
+- **1.37.0** ApplyLook: the filer's own surfaces from the theme, again on every theme change
+- **1.36.0** OpenRemoteFile, OpenRemoteCopy
+- **1.35.0** VolumeDisplayName, RefreshPathBars, pathBarVolumeNamesApplied: the path bar names a drive by its volume (Display > Path bar)
+- **1.34.0** ConfirmRemoveRemoteDrive, ConfigureRemoteDrive, RefreshFolderEverywhere, ShowRemoteFileError
+- **1.33.0** PreviewPanePath: the file shown or on its way
+- **1.32.0** RefreshWslNodes, the Network section (OpenNetworkServer and the network jobs)
+- **1.31.0** a double-click on a picture, audio file or video starts UltraViewer with it (OpenInUltraViewer, Settings > Handling > Opening files)
+- **1.30.0** the navigation row starts with flat Home and Computer buttons
+- **1.30.0** Extras > Open location: the UltraCanvas and system folders (crash dumps, settings, application data, logs, ...), and Enter location… (Ctrl+L) for a typed %VAR% / $VAR / ~ path
+- **1.30.0** OpenRamDisc: `UltraFiler --ram-disc` (UltraDesktop's RAM disc button) shows the RAM disc, or offers to make one
+- **1.29.1** a remote drive's path bar is its own (FillRemoteBreadcrumb): it was resolved as a local path, which on Windows put an "ultracloud:" node under the user folder that opened an empty display; a tab on a drive's top folder is titled with the drive's name, not its ultracloud:// address (TabTitleFor)
+- **1.29.0** AllowCloseDuringTransfers: closing during an upload or a download asks first; an upload onto a name that is taken asks Keep both / Replace / Skip (PlanRemoteUploads)
+- **1.29.0** the split view's right-hand display is retired when the split view goes off, and made again when it comes back
+- **1.28.0** a closed tab's folder display is destroyed once its workers have stopped (RetireDisplay), not while the tab closes
+- **1.27.1** the connection log button on every remote drive
+- **1.27.0** OpenFolders: a second start's folders open in tabs here
+- **1.26.0**

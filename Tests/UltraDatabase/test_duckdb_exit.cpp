@@ -12,7 +12,6 @@
 // against the core's DLL on Windows, where a DLL's own exit handlers come too
 // late for any of it. 0: closed; 77: no DuckDB here
 // (a failure where ULTRADB_TEST_DUCKDB_REQUIRED is set).
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraDatabase/UltraDatabase.h>
 

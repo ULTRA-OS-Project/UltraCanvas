@@ -5,8 +5,6 @@
 // where no backend exists, and a public surface (NetworkMonitor.h) that
 // callers use instead of this. Applications include NetworkMonitor.h.
 //
-// Version: 0.5.0
-// Last Modified: 2026-09-23
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

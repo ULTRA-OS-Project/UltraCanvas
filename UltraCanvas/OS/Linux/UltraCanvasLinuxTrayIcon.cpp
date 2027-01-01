@@ -21,8 +21,6 @@
 // Everything on the bus is served on the icon's own thread and GMainContext,
 // so the UI thread never waits on the desktop. The UI thread hands changes
 // over under the mutex and wakes the thread to announce them.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTrayIconBackend.h"

@@ -1,7 +1,5 @@
 // OS/Android/UltraCanvasAndroidDialogBridge.cpp
 // Sync-over-async bridge to the Java dialogs in UltraCanvasActivity.
-// Version: 1.0.0
-// Last Modified: 2026-08-23
 // Author: UltraCanvas Framework
 
 // The public headers first: they define the base classes and then pull in the

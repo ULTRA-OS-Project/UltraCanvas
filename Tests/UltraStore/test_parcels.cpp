@@ -3,7 +3,6 @@
 // from a map: what is asked and with which token, the list as it is read,
 // the news handed back as shown, the refusals, the sentence for every step
 // and where a tracking link leads.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "helpers.h"

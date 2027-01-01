@@ -18,9 +18,6 @@
 // WM_DWMCOLORIZATIONCOLORCHANGED in UltraCanvasWindowsWindow's WndProc call
 // ScheduleHostAppearanceRefresh, which reads all of this again once per
 // burst and tells the handlers when something differs.
-// Version: 1.1.0 - DynamicScrollbars: whether Windows hides scrollbars that are not in use
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasWindowsApplication.h"

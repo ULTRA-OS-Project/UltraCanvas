@@ -7,8 +7,6 @@
 //
 // Headless: the element is given its bounds and its events, no video is
 // loaded and no window opened.
-// Version: 0.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVideoPlayerElement.h"

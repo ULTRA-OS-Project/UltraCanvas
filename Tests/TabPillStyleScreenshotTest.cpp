@@ -14,8 +14,6 @@
 // Runs headless under Xvfb and skips - rather than fails - without a display.
 // With GDK_SCALE set the pixel checks stand down, as they are written for
 // whole logical pixels; the screenshot is still written.
-// Version: 1.0.0
-// Last Modified: 2026-10-10
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

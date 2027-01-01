@@ -5,10 +5,6 @@
 // OS/Linux/UltraCanvasLinuxHostFileIcons.cpp (freedesktop icon themes),
 // OS/MSWindows/UltraCanvasWindowsHostFileIcons.cpp (the shell's system image
 // list) and OS/MacOS/UltraCanvasMacOSHostFileIcons.mm (NSWorkspace).
-// Version: 1.3.0 - HostFileIconProbeName: the name a backend asks the shell
-//                  with, so the answer cannot depend on which file asked
-// Version: 1.2.0
-// Last Modified: 2026-11-01
 // Author: UltraCanvas Framework
 #include "UltraCanvasHostFileIcons.h"
 #include "UltraCanvasUtils.h"   // PathFromUtf8 / PathToUtf8

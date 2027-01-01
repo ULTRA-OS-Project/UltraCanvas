@@ -10,7 +10,6 @@
 // definitions"): supports data, event, id, retry, and comment lines;
 // concatenates consecutive data: fields with newline separators; treats
 // a blank line as event terminator.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

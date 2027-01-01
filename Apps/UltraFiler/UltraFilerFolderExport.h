@@ -7,7 +7,6 @@
 // switched on and off in the window. UltraFilerFolderExportWindow reads the
 // folder on a worker thread and shows the text in a window whose Save
 // button writes it to a file of the user's choosing.
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #pragma once
 

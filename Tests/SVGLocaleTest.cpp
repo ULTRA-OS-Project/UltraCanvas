@@ -19,9 +19,6 @@
 //
 // Usage: SVGLocaleTest
 // Exit code is the number of failed checks.
-// Version: 1.2.0 - the comma-decimal run sets the C++ global locale too
-// Version: 1.1.0 - transforms (SerializeTransform)
-// Last Modified: 2026-11-12
 // Author: UltraCanvas Framework
 
 #include "LocaleTestSupport.h"   // InLocale - the C locale and the C++ global one

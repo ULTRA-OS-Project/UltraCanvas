@@ -18,8 +18,6 @@
 // clue, after the extension's default rather than whichever language the
 // highlighter's unordered map listed first. Their switch under Text names both
 // languages ("VBA / LaTeX").
-// Version: 1.3.0
-// Last Modified: 2026-09-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFilerWidget.h"

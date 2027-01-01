@@ -2,8 +2,6 @@
 // The terms of service and the privacy declaration, compiled into the
 // program from Docs/Legal by cmake/ChatCubeLegalTexts.cmake (which writes the
 // .cpp). Read them through ChatCubeRules.h.
-// Version: 0.1.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

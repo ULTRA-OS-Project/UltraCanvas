@@ -42,10 +42,6 @@
 //               Sandbox only the application itself can start.
 // Android, iOS and WebAssembly have none: LaunchAtLoginAvailable() is false
 // there and SetLaunchAtLogin fails, so a caller leaves the choice out.
-// Version: 1.1.0 - programs without a window (LaunchAtLoginEntry::background), what an entry
-//                  starts (LaunchAtLoginArguments); Linux: a package's launcher script
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 

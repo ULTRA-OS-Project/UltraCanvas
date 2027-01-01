@@ -1,7 +1,5 @@
 // Plugins/Diagrams/UltraCanvasRequirementDiagram.cpp
 // SysML requirement diagram component - palette, model forwarding, measurement
-// Version: 2.0.0
-// Last Modified: 2026-07-31
 // Author: UltraCanvas Framework
 //
 // The element is split across three translation units so no single file grows

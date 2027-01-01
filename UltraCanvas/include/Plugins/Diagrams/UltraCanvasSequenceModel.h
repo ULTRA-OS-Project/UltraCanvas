@@ -1,7 +1,5 @@
 // include/Plugins/Diagrams/UltraCanvasSequenceModel.h
 // UML sequence diagram model: lifelines, messages, fragments and notes
-// Version: 1.0.0
-// Last Modified: 2026-08-07
 // Author: UltraCanvas Framework
 //
 // This is the semantic model behind the sequence-diagram feature. Like

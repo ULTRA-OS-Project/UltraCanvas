@@ -27,8 +27,6 @@
 // UltraMessage in every application with a single instance
 // (UltraCanvasSingleInstance.h). Where there is none - a browser, a phone -
 // application() says that no other application can be reached.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
