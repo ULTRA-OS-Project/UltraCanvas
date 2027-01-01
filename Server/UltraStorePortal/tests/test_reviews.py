@@ -74,6 +74,10 @@ class MarkTests(ReviewCase):
         for page in (self.page, self.page + "reviews/"):
             self.assertEqual(self.text(page).count("Identity checked"), 1, page)
         self.assertIn(f"/verify/p/{mark.public_id}/", self.text(self.page))
+        type(self.jonas).objects.filter(pk=self.jonas.pk).update(is_active=False)
+        self.assertNotIn("Identity checked", self.text(self.page))      # closed: no mark, and no page behind it
+        type(self.jonas).objects.filter(pk=self.jonas.pk).update(is_active=True)
+        self.assertIn("Identity checked", self.text(self.page))
         self.write(self.jonas)   # signed "Jonas M." now
         self.assertNotIn("Identity checked", self.text(self.page))
 

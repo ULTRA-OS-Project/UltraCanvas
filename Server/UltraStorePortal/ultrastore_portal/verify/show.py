@@ -60,7 +60,10 @@ def _b64(data: bytes) -> str:
 
 
 def _unb64(text: str) -> bytes:
-    return base64.b64decode(text + "=" * (-len(text) % 4), altchars=b"-_", validate=True)
+    data = base64.b64decode(text + "=" * (-len(text) % 4), altchars=b"-_", validate=True)
+    if _b64(data) != text:      # the bits left over in the last character: one code has one spelling
+        raise ValueError("another spelling of the same bytes")
+    return data
 
 
 def _public() -> bytes:

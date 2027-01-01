@@ -612,6 +612,9 @@ class ShowTests(PeopleCase):
             for place in range(0, len(signature), 9):
                 other = signature[:place] + ("A" if signature[place] != "A" else "B") + signature[place + 1:]
                 self.refused("was changed", show.check, f"{kid}.{payload}.{other}")
+            letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+            spelling = letters[letters.index(signature[-1]) + 1]     # the same bytes, other bits left over
+            self.refused("was changed", show.check, f"{kid}.{payload}.{signature[:-1]}{spelling}")
             stranger = Ed25519PrivateKey.generate()
             forged = f"{kid}.{payload}.{base64.urlsafe_b64encode(stranger.sign(show.CONTEXT + f'{kid}.{payload}'.encode())).decode().rstrip('=')}"
             self.refused("was changed", show.check, forged)

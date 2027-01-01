@@ -45,6 +45,7 @@ ADDED_SETS = {
     "UOS-Settings": ["UltraDesktop"],
     "UltraAffiliates": ["UltraAccount"],
     "UltraFeedbackAdmin": ["UltraFeedback"],
+    "UltraVerify": ["UltraAccount", "UltraAffiliates"],
 }
 
 

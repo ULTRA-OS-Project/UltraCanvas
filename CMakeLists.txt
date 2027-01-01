@@ -1227,6 +1227,17 @@ if(BUILD_ULTRAAFFILIATES AND BUILD_ULTRAACCOUNT)
     add_subdirectory(Apps/UltraAffiliates)
 endif()
 
+# ===== ULTRAVERIFY =====
+# What is proven of a person or an organisation: one's proofs and who was told,
+# a code to show, the check of somebody else's (which needs neither an account
+# nor a network), the way through a check. With UltraAffiliates' elements; the
+# service is the UltraStore portal's (Server/UltraStorePortal, under
+# /v1/verify).
+option(BUILD_ULTRAVERIFY "Build the UltraVerify application" ON)
+if(BUILD_ULTRAVERIFY AND BUILD_ULTRAAFFILIATES AND BUILD_ULTRAACCOUNT)
+    add_subdirectory(Apps/UltraVerify)
+endif()
+
 # ===== ULTRAFEEDBACK ADMIN =====
 # The team's side of UltraFeedback: the inbox, an item's triage and its
 # conversation, duplicates merged, the numbers, the list of apps and
@@ -3544,6 +3555,22 @@ if (BUILD_TESTS)
                  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     endif()
 
+    # UltraVerify's core (Apps/UltraVerify/core): what it asks the service and
+    # makes of the answers, a shown code checked without a network - expired,
+    # changed, signed by a stranger - and the picture of a document, whose
+    # covered part is black in what is sent. Headless, no network.
+    if(TARGET UltraVerifyCore)
+        add_executable(UltraVerifyClientTests Tests/UltraVerifyClientTests.cpp)
+        target_include_directories(UltraVerifyClientTests PRIVATE ${ULTRACANVAS_INCLUDE_DIRS})
+        target_link_libraries(UltraVerifyClientTests PRIVATE UltraVerifyCore)
+        target_compile_features(UltraVerifyClientTests PRIVATE cxx_std_20)
+        set_target_properties(UltraVerifyClientTests PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME UltraVerifyClientTests COMMAND UltraVerifyClientTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+
     # Password vault core: model, encrypted vault file / export round trips,
     # wrong-password refusal, tamper detection, CSV exchange and the
     # generator. Links only UltraCrypt and UltraLocalisation, so it runs headless.
@@ -3890,7 +3917,7 @@ if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")
             UCFileManager UltraAIApp EmailCleaner UltraSocial UOSSettings
             UltraClipboard UltraNotifications UltraSnip UltraAuthenticator UltraPassword UltraVideo
             UltraDBAdmin FontFinder UltraCharMap QRreader UltraNewsAdmin UltraCloudAdmin UltraFeedback UltraFeedbackAdmin
-            UltraAccount UltraAffiliates UltraAlbum UltraOffice UltraToDo UltraWinManager UOSLocalisation ChatCube)
+            UltraAccount UltraAffiliates UltraVerify UltraAlbum UltraOffice UltraToDo UltraWinManager UOSLocalisation ChatCube)
         if(TARGET ${_uc_gui_app})
             ultracanvas_windows_gui_app(${_uc_gui_app})
         endif()

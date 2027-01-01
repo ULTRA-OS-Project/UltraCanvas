@@ -186,11 +186,14 @@ def _holds(mark: Mark, name: str) -> Proof | None:
 
 def marks_of(shown) -> dict[tuple[int, str], dict]:
     """The marks beside the names a page shows: for each (account, name) that
-    has one - few do - {"mark", "url"}."""
+    has one - few do - {"mark", "url"}. None while the account is closed."""
     shown = {(account, name) for account, name in shown if account is not None}
     if not shown or not services.enabled():
         return {}
     found = {mark.account: mark for mark in Mark.objects.filter(account__in={account for account, _ in shown})}
+    if found:       # the accounts may be in another database: asked for apart
+        there = set(get_user_model().objects.filter(pk__in=found, is_active=True).values_list("pk", flat=True))
+        found = {account: mark for account, mark in found.items() if account in there}
     return {(account, name): {"mark": "Identity checked", "url": hosts.verify_url("person", found[account].public_id)}
             for account, name in shown if account in found and _holds(found[account], name) is not None}
 
