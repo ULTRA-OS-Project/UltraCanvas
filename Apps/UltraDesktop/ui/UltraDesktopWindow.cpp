@@ -3375,6 +3375,7 @@ void UltraDesktopWindow::UpdateFilerButtonHere() {
     } else if (badge) {
         bar->ClearItemBadge("filer");
     }
+    if (DockLayout() && settings_.dock.names) return;   // the dock says the name itself (NameDockItems)
     // One window: its folder, as a running application's button says it.
     const std::string tooltip = count == 1 && !filerWindows_.front().title.empty()
                                         ? filerWindows_.front().title

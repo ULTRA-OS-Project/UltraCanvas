@@ -1,6 +1,9 @@
 // OS/Linux/Wayland/UltraCanvasWaylandWindow.cpp
 // A window on Wayland. See the header.
-// Version: 0.8.0 - a standing popup is a layer surface over the windows; the input region
+// Version: 0.8.0 - a standing popup is a layer surface over the windows; the input region; the panels, menus and
+//                  tooltips of a desktop with reserved edges are where they belong, not moved aside by those; a
+//                  hidden one has no role, so a compositor that configures it once more does not end the program;
+//                  one that grows says its size, and a menu is not cut to the pixel it was made with
 // Version: 0.7.1 - a window shown again after Hide() has its application id, title and limits again
 // Version: 0.7.0 - SetBadgeCount: the number on the application's icon (com.canonical.Unity.LauncherEntry)
 // Version: 0.6.0 - WindowType::Popup beside a layer-shell desktop: the overlay layer, no keys
@@ -283,7 +286,10 @@ namespace UltraCanvas {
         lastConfigureSerial = serial;
         const bool first = !configured;
         configured = true;
-        if (width > 0 && height > 0) {
+        // A panel says its size itself (SetWindowSize), and a configure only
+        // repeats the one the compositor had last: a menu that had grown
+        // since, its items measured, was one pixel high again.
+        if (width > 0 && height > 0 && !panelLayer) {
             pendingResize = true;
             pendingWidth = static_cast<int>(width);
             pendingHeight = static_cast<int>(height);
@@ -436,9 +442,11 @@ namespace UltraCanvas {
         zwlr_layer_surface_v1_set_anchor(layerSurface, ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP | ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT);
         zwlr_layer_surface_v1_set_size(layerSurface, static_cast<uint32_t>(std::max(1, config_.width)),
                                        static_cast<uint32_t>(std::max(1, config_.height)));
-        // A dock lies on the edge it may have had reserved for itself
-        // (SetReservedEdges): -1, it is not moved out of the way of that.
-        zwlr_layer_surface_v1_set_exclusive_zone(layerSurface, dock ? -1 : 0);
+        // -1: the margins (ApplyPanelPosition) count from the output's own
+        // edges, as the position they come from does. With 0 they count from
+        // what the reserved edges leave (SetReservedEdges), and every menu
+        // and panel was moved aside by the room of the desktop's own bars.
+        zwlr_layer_surface_v1_set_exclusive_zone(layerSurface, -1);
         // The keys when clicked, back to the desktop when that is clicked
         // (a blur, which closes a panel): on-demand focus from version 4;
         // before it a panel gets no keys, since exclusive would keep them.
@@ -809,7 +817,13 @@ namespace UltraCanvas {
         // A popup gets its role now, at the position set since creation;
         // one that could not be placed stays hidden.
         if (popupWanted && !popup && (!app || !CreatePopupRole(app))) return;
-        if (panelLayer) ApplyPanelPosition();
+        // So does a panel that was hidden (Hide).
+        if (panelLayer && !layerSurface) {
+            auto* parent = PlacingParent();
+            if (!app || !parent || !CreatePanelLayer(app, parent)) return;
+        } else if (panelLayer) {
+            ApplyPanelPosition();
+        }
         // Unmapping discarded what the compositor knew about the window
         // (xdg_toplevel): without its application id a taskbar has a window
         // of nobody's. The parent is not named again: it may be gone.
@@ -845,6 +859,15 @@ namespace UltraCanvas {
             // and the compositor configures it again.
             wl_surface_attach(surface, nullptr, 0, 0);
             wl_surface_commit(surface);
+            // A panel's role goes with it; the next Show gives it anew. A
+            // compositor may configure a layer surface once more as it is
+            // unmapped (labwc does, arranging the others), and to answer
+            // that is an error that ends the program: "wrong configure
+            // serial". What is destroyed gets no more events.
+            if (panelLayer && layerSurface) {
+                zwlr_layer_surface_v1_destroy(layerSurface);
+                layerSurface = nullptr;
+            }
             configured = false;
             toplevelForgotten = toplevel != nullptr;
         }
@@ -1006,6 +1029,11 @@ namespace UltraCanvas {
         config_.height = height;
         if (_created) {
             ApplySizeLimits();
+            // With the next commit: the frame of that size
+            if (panelLayer && layerSurface) {
+                zwlr_layer_surface_v1_set_size(layerSurface, static_cast<uint32_t>(std::max(1, width)),
+                                               static_cast<uint32_t>(std::max(1, height)));
+            }
             _needsResize = true;
         } else {
             UltraCanvasWindowBase::SetSize(width, height);
