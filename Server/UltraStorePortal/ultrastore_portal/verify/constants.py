@@ -1,6 +1,7 @@
 """What UltraVerify knows about each kind of organisation, and how long
 things last (Docs/Research/UltraVerifyDesignProposal.md, 5.3 and 5.7).
 
+Version: 0.2.0 - people: the ages a service may ask for, pictures, phone numbers, codes to show, what a scope says
 Version: 0.1.0
 """
 
@@ -73,11 +74,25 @@ EVIDENCE_DAYS = 14
 INVITATION_DAYS = 14
 OPEN_CASES = 5                  # of one account at a time
 ADULT = 18
+YOUNGEST = 16                   # who is checked at all: for a child a guardian speaks (phase 4), and nobody asks it for a document
+AGES = (13, 14, 15, 16, 18)     # what a service may want to know of somebody's age
+TOLD_MONTHS = 24                # how long it is written down who was told what
+SHOW_SECONDS = 300              # a code somebody shows is good so long
 
 EVIDENCE_MB = 10
 EVIDENCE_PER_CASE = 5
 # What a paper may be: its first bytes, and what it is then sent as.
 EVIDENCE_TYPES = {b"%PDF-": "application/pdf", b"\x89PNG\r\n\x1a\n": "image/png", b"\xff\xd8\xff": "image/jpeg"}
+
+# A picture of an identity document (methods/picture.py).
+PICTURE_SIDE = 2400             # the most, in pixels
+PICTURE_LEAST = 400
+COPY_FOR = "Copy for UltraVerify"
+
+# A code texted to a phone (methods/phone.py).
+PHONE_MINUTES = 10
+PHONE_TRIES = 5
+TEXT_DAYS = 30                  # the days AFFILIATE_TEXTS_PER_MONTH counts; a row goes a day later
 
 DOCUMENTS = [("passport", "Passport"), ("id_card", "Identity card"), ("residence_permit", "Residence permit")]
 

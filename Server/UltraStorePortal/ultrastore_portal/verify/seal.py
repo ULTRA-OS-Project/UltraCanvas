@@ -11,9 +11,13 @@ does not hold the other.
     seal, unseal
     person_hash  one person, one value: the same for the same name, birthday
                  and country, and worth nothing without the key
+    phone_hash, name_hash, code_hash
+                 the same for a phone number, a displayed name, a texted code
+    signer       the key the codes are signed with that people show (show.py)
 
 Without the key nothing here opens, and nothing else stops working.
 
+Version: 0.2.0 - phone_hash, name_hash, code_hash, signer
 Version: 0.1.0
 """
 
@@ -25,6 +29,7 @@ import hmac
 import secrets
 
 from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from django.conf import settings
 
@@ -69,3 +74,26 @@ def person_hash(name: str, birthday: dt.date, country: str) -> str:
     order of the names does not count: documents differ in it."""
     said = "|".join([" ".join(sorted(plain(name).split())), birthday.isoformat(), country.strip().upper()])
     return hmac.new(_key("person"), said.encode(), hashlib.sha256).hexdigest()
+
+
+def _hash(what: str, said: str) -> str:
+    return hmac.new(_key(what), said.encode(), hashlib.sha256).hexdigest()
+
+
+def phone_hash(number: str) -> str:
+    return _hash("phone", "".join(c for c in number if c.isdigit()))
+
+
+def name_hash(name: str) -> str:
+    return _hash("name", plain(name))
+
+
+def code_hash(belongs_to: str, code: str) -> str:
+    return _hash("code", f"{belongs_to}|{code}")
+
+
+def signer() -> Ed25519PrivateKey:
+    """Made from the one key there is, like the others: nothing more to keep
+    or to lose. Another VERIFY_KEY is another signer, and the codes of the
+    last five minutes are refused."""
+    return Ed25519PrivateKey.from_private_bytes(_key("show"))

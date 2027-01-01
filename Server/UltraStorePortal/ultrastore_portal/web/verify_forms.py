@@ -4,6 +4,7 @@ What they do not ask for is on purpose: an applicant is not asked for the
 address a letter goes to (it is the record's), and an operator has no field
 for the number of anybody's document.
 
+Version: 0.2.0 - the picture, the phone number; the name in two parts
 Version: 0.1.0
 """
 
@@ -17,7 +18,7 @@ from django.utils import timezone
 
 from ..billing.tax import EU
 from ..verify import services
-from ..verify.constants import DOCUMENTS, KIND_CHOICES, KINDS
+from ..verify.constants import DOCUMENTS, EVIDENCE_MB, KIND_CHOICES, KINDS
 from ..verify.methods import domain as domains
 from ..verify.methods import vies
 from ..verify.models import Representative
@@ -99,6 +100,20 @@ class PaperForm(forms.Form):
                            help_text="A PDF, PNG or JPEG, up to 10 MB. Never send a copy of an identity document: we look at that in the call.")
 
 
+class PictureForm(forms.Form):
+    file = forms.FileField(label="The picture", widget=forms.ClearableFileInput(attrs={"accept": ".png,.jpg,.jpeg", "data-picture": ""}),
+                           help_text=f"A JPEG or PNG, up to {EVIDENCE_MB} MB, of the side with your picture, name and birthday.")
+
+
+class PhoneForm(forms.Form):
+    number = forms.CharField(label="Your phone number", max_length=40, widget=forms.TextInput(attrs={"autocomplete": "tel", "inputmode": "tel", "placeholder": "+49 170 1234567"}),
+                             help_text="With the country's code. We text a code to it, and do not keep the number.")
+
+
+class PhoneCodeForm(forms.Form):
+    code = forms.CharField(label="The code from the text", max_length=16, widget=forms.TextInput(attrs={"autocomplete": "one-time-code", "inputmode": "numeric", "placeholder": "123456"}))
+
+
 class TextForm(forms.Form):
     text = forms.CharField(label="Your answer", max_length=4000, widget=forms.Textarea(attrs={"rows": 4}))
 
@@ -112,6 +127,14 @@ class DomainForm(forms.Form):
 
 class InviteForm(forms.Form):
     email = forms.EmailField(label="Email address", help_text="They sign in with an ULTRA OS account, and their identity is checked in a video call.")
+
+
+class EndForm(forms.Form):
+    account = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
+
+
+class UninviteForm(forms.Form):
+    invitation = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
 
 
 # -- the operator's ----------------------------------------------------------
@@ -135,7 +158,8 @@ class SetCallForm(forms.Form):
 class PersonForm(CountryMixin, forms.Form):
     """There is no field for the document's number, and none is to be written anywhere."""
 
-    name = forms.CharField(label="Name", max_length=200, help_text="First names and surname, as the document has them. Sealed.")
+    first = forms.CharField(label="First names", max_length=120, required=False, help_text="All of them, as the document has them. Sealed.")
+    surname = forms.CharField(label="Surname", max_length=120, help_text="A single name, without another one, goes here. Sealed.")
     birthday = forms.DateField(widget=DateInput(), help_text="Sealed.")
     document = forms.ChoiceField(choices=DOCUMENTS)
     country = forms.CharField(label="Its country", max_length=2, help_text="The two letters of the country that issued it.",
@@ -147,8 +171,10 @@ class PersonForm(CountryMixin, forms.Form):
         help_text="This account was checked before. Open that check's name above when you are not sure.")
     seen = forms.BooleanField(label="I saw the person and the document together, and they match.")
 
-    def __init__(self, *args, again: bool = False, **kwargs):
+    def __init__(self, *args, again: bool = False, picture: bool = False, **kwargs):
         super().__init__(*args, **kwargs)
+        if picture:
+            self.fields["seen"].label = "I can read all of this on the picture, and nothing on it looks altered."
         if not again:
             del self.fields["before"]
 

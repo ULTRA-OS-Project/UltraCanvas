@@ -18,6 +18,7 @@ import io
 import secrets
 import time
 from functools import partial
+from pathlib import Path
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -90,16 +91,13 @@ def remove(rows) -> int:
     return gone
 
 
-def strays() -> int:
-    """Files no row names, a day old: one was written and its transaction undone."""
+def unnamed() -> list[Path]:
+    """Files no row names, a day old: one was written and its transaction
+    undone, or its row went and it did not."""
     if not settings.VERIFY_DIR.is_dir():
-        return 0
-    known, gone, before = set(Evidence.objects.values_list("file_id", flat=True)), 0, time.time() - 86400
-    for path in settings.VERIFY_DIR.iterdir():
-        if path.name not in known and path.stat().st_mtime < before:
-            path.unlink(missing_ok=True)
-            gone += 1
-    return gone
+        return []
+    known, before = set(Evidence.objects.values_list("file_id", flat=True)), time.time() - 86400
+    return [path for path in settings.VERIFY_DIR.iterdir() if path.name not in known and path.stat().st_mtime < before]
 
 
 class DocumentMethod(Method):

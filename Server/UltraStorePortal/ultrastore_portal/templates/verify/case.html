@@ -1,8 +1,8 @@
-{% extends "verify/base_verify.html" %}
+{% extends "verify/base_verify.html" %}{% load static %}
 {% block title %}{% if organisation %}{{ organisation.name }}{% else %}Your identity{% endif %} - UltraVerify{% endblock %}
 {% block content %}
 <div class="narrow-lg">
-<p class="mb-1"><a href="{% url 'verify:home' %}">Your checks</a></p>
+<p class="mb-1"><a href="{% url 'verify:home' %}">My proofs</a></p>
 <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
   <h1 class="me-auto mb-0">{% if case.about_a_person %}Your identity{% else %}{{ organisation.name }}{% endif %}</h1>
   {% include "verify/_case_state.html" %}
@@ -10,7 +10,9 @@
 {% if case.about_a_person and organisation %}<p class="text-secondary">So that you can act for {{ organisation.name }}.</p>{% endif %}
 {% if case.purpose == "renewal" and case.is_open %}<div class="alert alert-primary">We look at the confirmation of {{ organisation.name }} again. It holds meanwhile{% if case.state == "applicant" %}, and ends when nobody answers for {{ lapse_days }} days{% endif %}.</div>{% endif %}
 {% if case.state == "confirmed" and not case.about_a_person %}<div class="alert alert-success">{{ organisation.name }} is confirmed. <a href="{% url 'verify:organisation' organisation.public_id %}">Its public page</a> - <a href="{% url 'verify:manage' organisation.public_id %}">manage it</a></div>{% endif %}
-{% if case.state == "lapsed" %}<div class="alert alert-secondary">This check is over: it was taken back, or it waited too long. <a href="{% url 'verify:new' %}">Start again</a> at any time.</div>{% endif %}
+{% if case.state == "confirmed" and case.about_a_person %}<div class="alert alert-success">Your identity is checked, and your age with it.{% if service %} {{ service.name }} wanted to know: go back {% if service.website %}<a href="{{ service.website }}">there</a>{% else %}there{% endif %} and try again. You are asked before it is told.{% endif %}</div>
+{% elif service and case.is_open %}<div class="alert alert-primary">When this is done, go back {% if service.website %}to <a href="{{ service.website }}">{{ service.name }}</a>{% else %}to {{ service.name }}{% endif %} and try again. It is not told that you are here.</div>{% endif %}
+{% if case.state == "lapsed" %}<div class="alert alert-secondary">This check is over: it was taken back, or it waited too long. <a href="{% if case.about_a_person %}{% url 'verify:home' %}{% else %}{% url 'verify:new' %}{% endif %}">Start again</a> at any time.</div>{% endif %}
 
 <section class="card mb-4"><div class="card-body">{% include "verify/_questions.html" %}</div></section>
 
@@ -61,6 +63,27 @@
 </div></section>
 {% endif %}{% endif %}
 
+{% if "picture" in todo.applicant or case.way == "picture" and case.is_open %}
+<section class="card mb-4" id="picture"><div class="card-body">
+  <h2 class="h5">{% if papers %}Your picture is here{% else %}The picture of your document{% endif %}</h2>
+  {% if papers %}<p>One of us looks at it, and it is deleted with the decision.{% for paper in papers %} Sent on {{ paper.created|date:"j F Y" }}; gone on its own after {{ evidence_days }} days.</p>
+  <form method="post" action="{% url 'verify:paper_remove' case.public_id paper.pk %}" class="mb-3">{% csrf_token %}<button class="btn btn-outline-danger btn-sm">Delete it</button></form>{% endfor %}
+  <details><summary>Send another one</summary>{% endif %}
+  <p>Your passport, identity card or residence permit: the side with your picture, your name and your birthday. Choose the picture, and cover the document's number on it before it is sent - we do not want it, and nothing else that is not your name, your birthday, the country and the day the document ends.</p>
+  <noscript><div class="alert alert-warning">This browser runs no scripts, so nothing can be covered here. Put a strip of paper over the number before you take the picture.</div></noscript>
+  <form method="post" enctype="multipart/form-data" data-prepare-picture data-stamp="{{ copy_for }}, {{ today|date:'Y-m-d' }}">{% csrf_token %}<input type="hidden" name="action" value="picture">{% include "_form.html" with form=forms.picture %}
+    <div class="verify-picture" data-prepare hidden>
+      <p class="small mb-2" id="picture-how">Draw over the number with your finger or the mouse: what you cover is black, and it is covered before the picture leaves your device. With the keyboard: Enter puts a black box in the middle, the arrow keys move it, with Shift they change its size, Delete takes it away.</p>
+      <canvas tabindex="0" role="application" aria-label="Your picture. Enter adds a black box." aria-describedby="picture-how"></canvas>
+      <div class="d-flex flex-wrap align-items-center gap-3 my-2"><button type="button" class="btn btn-outline-secondary btn-sm" data-undo>Take the last box away</button>
+        <div class="form-check mb-0"><input class="form-check-input" type="checkbox" id="picture-bare" data-bare><label class="form-check-label small" for="picture-bare">No number is to be seen on it</label></div></div>
+      <p class="small text-danger mb-2" data-problem role="alert"></p>
+    </div>
+    <button class="btn btn-primary">Send the picture</button></form>
+  {% if papers %}</details>{% endif %}
+</div></section>
+{% endif %}
+
 {% if "call" in todo.applicant %}
 <section class="card mb-4" id="call"><div class="card-body">
   <h2 class="h5">The video call</h2>
@@ -96,3 +119,4 @@
 {% endif %}
 </div>
 {% endblock %}
+{% block scripts %}{{ block.super }}<script src="{% static 'portal/picture.js' %}" defer></script>{% endblock %}

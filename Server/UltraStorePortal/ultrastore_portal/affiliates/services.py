@@ -101,19 +101,19 @@ import logging
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
-from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
+from .. import texts
 from ..billing import paid_to, parcels, split
 from ..billing.providers import skrill
 from ..billing.models import Payment
 from ..store import constants
-from ..store.models import App, AuditEntry, PublisherMember
+from ..store.models import App, PublisherMember
 from ..store.services import audit
-from . import documents, stats, texts
+from . import documents, stats
 from .models import (AffiliatePayout, AffiliateProfile, AffiliateReport, Attribution, Binding, Boost, Click, ClickDay, Commission, Holdback,
                      OrderVisit, Sanction, TextSent)
 
@@ -188,22 +188,6 @@ def _number_digest(number: str) -> str:
     return hmac.new(settings.SECRET_KEY.encode(), ("text to " + digits).encode(), hashlib.sha256).hexdigest()
 
 
-def _texts_paused(sent: int) -> None:
-    """The day's texts are used up: the operator is told, once a day."""
-    since = timezone.now() - dt.timedelta(days=1)
-    if AuditEntry.objects.filter(action="affiliate.texts_paused", created__gt=since).exists():
-        return
-    audit(None, "affiliate.texts_paused", "affiliate", "texts", sent=sent, limit=settings.TEXTS_PER_DAY)
-    log.error("No more texts for now: %d went out in the last 24 hours (ULTRASTORE_PORTAL_TEXTS_PER_DAY)", sent)
-    if settings.TEXTS_ALERT_EMAIL:
-        send_mail("UltraStore: no more text messages for now",
-                  f"The store has sent {sent} text messages in the last 24 hours, which is all it may "
-                  "(ULTRASTORE_PORTAL_TEXTS_PER_DAY). Until some of them are a day old it sends none: an affiliate's "
-                  "phone number is not proven by a code.\n\nIf that many people really asked, raise the number. If "
-                  "not, somebody is making the store send: the audit log has this entry, and the BudgetSMS account "
-                  "the countries the numbers are in.", None, [settings.TEXTS_ALERT_EMAIL], fail_silently=True)
-
-
 def _count_text(profile: AffiliateProfile) -> TextSent:
     """Writes down that a text goes to the profile's number - or refuses it
     (TooManyTexts): few to one number in a day whoever asks, few for one
@@ -227,7 +211,7 @@ def _count_text(profile: AffiliateProfile) -> TextSent:
         else:
             row = TextSent.objects.create(affiliate=profile, number_digest=digest, sent=now)
     if paused:
-        _texts_paused(paused)       # outside the transaction: what is written of it stays
+        texts.used_up(paused)       # outside the transaction: what is written of it stays
         raise TooManyTexts("No text can be sent at the moment. Try again tomorrow.")
     return row
 

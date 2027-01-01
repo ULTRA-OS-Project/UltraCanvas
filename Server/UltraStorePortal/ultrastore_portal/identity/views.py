@@ -24,6 +24,13 @@ one account is signed in here - goes by the chooser first (web/account.py,
 (OpenID Connect's *Initiating User Registration*) starts at the sign-up page
 instead, and the person comes back here once the new address is confirmed.
 
+What UltraVerify confirmed - that somebody is 18, their checked name - is
+told to no service, ours included, before the person ticked it on the consent
+page. A service hears nothing of a box that was left empty, and the answer
+is then the same as for somebody of whom there is nothing to tell
+(verify/told.py).
+
+Version: 0.36.0 - the scopes of UltraVerify, each with a box of its own
 Version: 0.5.0 - the account chooser (prompt=select_account, several
                  accounts), prompt=create
 Version: 0.4.0
@@ -46,9 +53,10 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
+from ..verify import told
 from ..web.utils import client_address
 from . import hosts, keys, provider, sessions
-from .models import SCOPES, Client, Consent, is_loopback
+from .models import SCOPES, VERIFIED, Client, Consent, is_loopback
 
 PENDING = "oidc_pending"
 FAILURES, FAILURE_WINDOW = 30, 300
@@ -147,8 +155,9 @@ def discovery(request):
         "code_challenge_methods_supported": ["S256"],
         "subject_types_supported": ["public", "pairwise"],
         "id_token_signing_alg_values_supported": [keys.ALGORITHM],
-        "scopes_supported": list(SCOPES),
+        "scopes_supported": [scope for scope in SCOPES if scope in told.available(SCOPES)],
         "claims_supported": ["sub", "iss", "aud", "exp", "iat", "auth_time", "nonce", "sid", "at_hash", "name", "email", "email_verified"],
+        **told.discovery(),
         "token_endpoint_auth_methods_supported": methods,
         "introspection_endpoint_auth_methods_supported": methods[:2],
         "revocation_endpoint_auth_methods_supported": methods,
@@ -286,21 +295,23 @@ def authorize(request):
     # before - and always, ours or not, when the answer goes to a port on
     # the person's own machine. Anything running there can claim to be that
     # application, so the person says yes each time (RFC 8252, 8.6).
-    scopes = set(auth_request.scope)
+    # What UltraVerify confirmed is asked for by every service, ours too.
     local = is_loopback(auth_request.redirect_uri)
-    if local or not client.trusted:
-        consent = Consent.objects.filter(user=request.user, client=client).first()
-        if local or "consent" in prompt or consent is None or not consent.covers(scopes):
-            if "none" in prompt:
-                return _back(auth_request.redirect_uri, error="consent_required", state=auth_request.state)
-            key = secrets.token_urlsafe(16)
-            pending = dict(list(request.session.get(PENDING, {}).items())[-4:])   # a few tabs, not a pile
-            pending[key] = params
-            request.session[PENDING] = pending
-            return render(request, "identity/consent.html", {
-                "client": client, "key": key, "scopes": [(scope, SCOPES[scope]) for scope in auth_request.scope if scope != "openid"],
-                "host": urlsplit(auth_request.redirect_uri).hostname,
-                "choose_url": reverse("account:choose") + "?" + urlencode({"next": _onward(params)})})
+    plain = [scope for scope in auth_request.scope if scope not in VERIFIED]
+    consent = Consent.objects.filter(user=request.user, client=client).first()
+    ask = (local or not client.trusted) and (local or "consent" in prompt or consent is None or not consent.covers(set(plain)))
+    if ask or not told.settled(request.user, client, consent, auth_request.scope):
+        if "none" in prompt:
+            return _back(auth_request.redirect_uri, error="consent_required", state=auth_request.state)
+        key = secrets.token_urlsafe(16)
+        pending = dict(list(request.session.get(PENDING, {}).items())[-4:])   # a few tabs, not a pile
+        pending[key] = params
+        request.session[PENDING] = pending
+        return render(request, "identity/consent.html", {
+            "client": client, "key": key, "scopes": [(scope, SCOPES[scope]) for scope in plain if scope != "openid"] if ask else [],
+            "confirmed": told.questions(request.user, client, consent, auth_request.scope), "get_url": told.get_url(client, auth_request.scope, hosts.account_root() + _onward(params, note=False)),
+            "host": urlsplit(auth_request.redirect_uri).hostname,
+            "choose_url": reverse("account:choose") + "?" + urlencode({"next": _onward(params)})})
     return _grant(request, auth_request)
 
 
@@ -323,10 +334,16 @@ def decide(request):
         return HttpResponseRedirect(reverse("oidc:authorize") + "?" + urlencode(params))
     if request.POST.get("decision") != "allow":
         return _back(auth_request.redirect_uri, error="access_denied", state=auth_request.state)
-    consent, _ = Consent.objects.get_or_create(user=request.user, client=auth_request.client, defaults={"scope": ""})
-    consent.scope = " ".join(sorted(set(consent.scope.split()) | set(auth_request.scope)))
+    client = auth_request.client
+    # A box left empty, and one for what cannot be said, leave the request the same way.
+    yes = set(told.sayable(request.user, client, set(request.POST.getlist("tell")) & set(auth_request.scope)))
+    no = set(told.asked(auth_request.scope)) - yes
+    auth_request.scope = [scope for scope in auth_request.scope if scope not in no]
+    consent, _ = Consent.objects.get_or_create(user=request.user, client=client, defaults={"scope": ""})
+    consent.scope = " ".join(sorted((set(consent.scope.split()) | set(auth_request.scope)) - no))
     consent.granted = timezone.now()
     consent.save()
+    told.declined(request.user, client, no)
     return _grant(request, auth_request)
 
 

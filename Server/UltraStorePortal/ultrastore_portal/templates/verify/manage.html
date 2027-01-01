@@ -26,9 +26,9 @@
   <ul class="list-group list-group-flush mb-3">
     {% for person in people %}<li class="list-group-item d-flex flex-wrap align-items-center gap-2 px-0">
       <div class="me-auto"><b>{{ person.name }}</b>{% if person.me %} (you){% endif %}<div class="small text-secondary">{{ person.row.get_basis_display }}, since {{ person.row.created|date:"j F Y" }}</div></div>
-      {% if person.me or may_manage %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="end"><input type="hidden" name="account" value="{{ person.row.account }}"><button class="btn btn-outline-danger btn-sm">{% if person.me %}Step down{% else %}Take off{% endif %}</button></form>{% endif %}</li>{% endfor %}
+      {% if person.me or may_manage %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="end"><input type="hidden" name="end-account" value="{{ person.row.account }}"><button class="btn btn-outline-danger btn-sm">{% if person.me %}Step down{% else %}Take off{% endif %}</button></form>{% endif %}</li>{% endfor %}
     {% for row in invited %}<li class="list-group-item d-flex flex-wrap align-items-center gap-2 px-0"><div class="me-auto"><b>{{ row.email }}</b><div class="small text-secondary">asked on {{ row.created|date:"j F Y" }}</div></div>
-      {% if may_manage %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="uninvite"><input type="hidden" name="invitation" value="{{ row.pk }}"><button class="btn btn-outline-danger btn-sm">Take back</button></form>{% endif %}</li>{% endfor %}
+      {% if may_manage %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="uninvite"><input type="hidden" name="uninvite-invitation" value="{{ row.pk }}"><button class="btn btn-outline-danger btn-sm">Take back</button></form>{% endif %}</li>{% endfor %}
   </ul>
   {% if may_manage %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="invite">{% include "_form.html" with form=forms.invite %}<button class="btn btn-outline-secondary">Ask somebody to act for it as well</button></form>{% endif %}
 </div></section>

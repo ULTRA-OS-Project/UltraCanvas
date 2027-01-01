@@ -59,6 +59,7 @@ from .. import qr
 from ..accounts import closure, shield, two_factor
 from ..identity import hosts, provider, recovery, sessions
 from ..identity.models import Client
+from ..verify import people
 from .forms import ClosedAccountResetForm, CodeForm, EmailForm, LeaveForm, PasswordForm, ProfileForm, SignInForm, SignUpForm
 from .utils import client_address
 
@@ -428,6 +429,7 @@ def profile(request):
     form = ProfileForm(request.POST or None, instance=request.user)
     if request.method == "POST" and form.is_valid():
         form.save()
+        people.renamed(request.user)
         messages.success(request, "Saved.")
         return redirect("account:profile")
     from ..affiliates import services as affiliates

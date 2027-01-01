@@ -44,7 +44,7 @@ from ultrastore_portal.store.models import AuditEntry, Publisher, Setting, Terms
 from ultrastore_portal.verify import names, seal, services
 from ultrastore_portal.verify.db import alias
 from ultrastore_portal.verify.methods import domain, vies
-from ultrastore_portal.verify.methods.call import comes_of_age
+from ultrastore_portal.verify.methods.person import turns
 from ultrastore_portal.verify.models import Call, Case, Evidence, Invitation, Letter, Message, Organisation, Proof, Representative
 
 User = get_user_model()
@@ -178,7 +178,8 @@ class Helpers:
         with self.committed():
             services.ask_for_call(case, applicant, "Tomorrow at ten")
             services.set_call(case, operator or self.vera, timezone.now() + dt.timedelta(days=1), "https://call.example/room")
-            return services.record_call(case, operator or self.vera, name=name, birthday=birthday, document="passport", country="DE", before=before,
+            first, _, surname = name.rpartition(" ")
+            return services.record_call(case, operator or self.vera, first=first, surname=surname, birthday=birthday, document="passport", country="DE", before=before,
                                         expires=expires or timezone.localdate() + dt.timedelta(days=2000))
 
     def letter(self, case: Case, operator=None) -> str:
@@ -372,7 +373,7 @@ class DecisionTests(VerifyCase):
         self.do(self.vera, ours, {"action": "set_call", "set_call-at": at, "set_call-link": "https://call.example/room-7"})
         self.assertIn("https://call.example/room-7", mail.outbox[-1].body)
         self.assertContains(self.as_(self.dana).get(theirs), "https://call.example/room-7")
-        held = {"action": "held", "held-name": "Dana Beispiel", "held-birthday": "1980-05-17", "held-document": "passport", "held-country": "DE", "held-expires": "2031-01-31"}
+        held = {"action": "held", "held-first": "Dana", "held-surname": "Beispiel", "held-birthday": "1980-05-17", "held-document": "passport", "held-country": "DE", "held-expires": "2031-01-31"}
         self.assertContains(self.do(self.vera, ours, held), "This field is required")   # nobody ticked that both were seen
         self.assertFalse(Proof.objects.filter(kind=Proof.IDENTITY).exists())
         self.do(self.vera, ours, {**held, "held-seen": "on"})
@@ -718,7 +719,7 @@ class SealedTests(VerifyCase):
             services.withdraw(organisation, self.vera, "Over.")
         with override_settings(VERIFY_KEY="6b" * 32):
             self.assertIsNone(services.open_person(again, self.vera, identity))
-        self.assertEqual(services.open_person(again, self.vera, identity), {"name": "Dana Beispiel", "birthday": "1980-05-17"})
+        self.assertEqual(services.open_person(again, self.vera, identity), {"first": "Dana", "surname": "Beispiel", "birthday": "1980-05-17", "name": "Dana Beispiel"})
 
     def test_a_sealed_value_opens_only_where_it_belongs(self):
         value = seal.seal("person one", b"Dana")
@@ -744,10 +745,10 @@ class SealedTests(VerifyCase):
         today = timezone.localdate()
         services.ask_for_call(case, self.dana, "Now")
         services.set_call(case, self.vera, timezone.now() + dt.timedelta(hours=1), "https://call.example/")
-        given = {"name": "Dana", "document": "passport", "country": "DE", "expires": today + dt.timedelta(days=100)}
+        given = {"first": "", "surname": "Dana", "document": "passport", "country": "DE", "expires": today + dt.timedelta(days=100)}
         self.refused("18 or older", services.record_call, case, self.vera, **given, birthday=today.replace(year=today.year - 17, day=1))
         self.refused("no longer valid", services.record_call, case, self.vera, **{**given, "expires": today - dt.timedelta(days=1)}, birthday=dt.date(1980, 1, 1))
-        self.assertEqual(comes_of_age(dt.date(2008, 2, 29)), dt.date(2026, 3, 1))
+        self.assertEqual(turns(dt.date(2008, 2, 29), 18), dt.date(2026, 3, 1))
         proof = services.record_call(case, self.vera, **{**given, "expires": dt.date(today.year + 30, 1, 1)}, birthday=dt.date(1980, 1, 1))
         self.assertEqual(proof.valid_until.year, today.year + 10)
 
@@ -867,12 +868,12 @@ class PeopleTests(VerifyCase):
         link = self.invite(organisation, self.dana, "x@example.org")
         row = Invitation.objects.get()
         for wrong in ("", "\u00b2", "abc"):
-            self.assertEqual(self.do(self.dana, url, {"action": "uninvite", "invitation": wrong}).status_code, 302)
-            self.assertEqual(self.do(self.dana, url, {"action": "end", "account": wrong}).status_code, 302)
-        self.do(eve, url, {"action": "uninvite", "invitation": row.pk})   # whoever was added takes none back
+            self.assertEqual(self.do(self.dana, url, {"action": "uninvite", "uninvite-invitation": wrong}).status_code, 302)
+            self.assertEqual(self.do(self.dana, url, {"action": "end", "end-account": wrong}).status_code, 302)
+        self.do(eve, url, {"action": "uninvite", "uninvite-invitation": row.pk})   # whoever was added takes none back
         self.assertTrue(Invitation.objects.exists())
         self.assertContains(self.as_(self.dana).get(url), "Take back")
-        self.do(self.dana, url, {"action": "uninvite", "invitation": row.pk})
+        self.do(self.dana, url, {"action": "uninvite", "uninvite-invitation": row.pk})
         self.assertFalse(Invitation.objects.exists())
         self.assertEqual(self.as_(self.person("x@example.org", "X")).get(link).status_code, 404)
 
@@ -892,7 +893,7 @@ class PeopleTests(VerifyCase):
         self.refused("Say whether this is the same person", self.meet, case, name="Eve Fremd", birthday=dt.date(1999, 1, 1))
         self.assertContains(self.as_(self.vera).get(f"/operator/verify/{case.public_id}/"), "This account was checked before")
         self.assertTrue(services.may_act(self.dana.pk, organisation.public_id))
-        self.assertEqual(json.loads(seal.unseal("person " + Proof.objects.get(kind=Proof.IDENTITY).seal_id, Proof.objects.get(kind=Proof.IDENTITY).sealed))["name"], "Dana Beispiel")
+        self.assertEqual(json.loads(seal.unseal("person " + Proof.objects.get(kind=Proof.IDENTITY).seal_id, Proof.objects.get(kind=Proof.IDENTITY).sealed))["surname"], "Beispiel")
         self.meet(case, name="Eve Fremd", birthday=dt.date(1999, 1, 1), before="other")
         self.assertFalse(services.may_act(self.dana.pk, organisation.public_id))
         self.assertIsNone(organisation.confirmed)
@@ -914,7 +915,7 @@ class PeopleTests(VerifyCase):
 
     def test_a_person_takes_their_check_back(self):
         organisation = self.confirmed()
-        self.do(self.dana, "/verify/identity/delete/")
+        self.do(self.dana, "/verify/proofs/identity/delete/")
         self.assertFalse(Proof.objects.filter(kind=Proof.IDENTITY).exists())
         self.assertIsNone(organisation.confirmed)
         self.assertEqual(services.acts_for(self.dana.pk), [])

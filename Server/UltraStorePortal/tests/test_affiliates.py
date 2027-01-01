@@ -27,7 +27,8 @@ from ultrastore_portal import qr
 from ultrastore_portal import settings as portal_settings
 from ultrastore_portal.accounts import closure
 from ultrastore_portal.accounts.models import User
-from ultrastore_portal.affiliates import documents, services, stats, texts
+from ultrastore_portal import texts
+from ultrastore_portal.affiliates import documents, services, stats
 from ultrastore_portal.affiliates.models import (AffiliatePayout, AffiliateProfile, AffiliateReport, Attribution, Binding, Boost, Click, ClickDay,
                                                 Commission, Holdback, OrderVisit, Sanction, TextSent)
 from ultrastore_portal.billing import payouts

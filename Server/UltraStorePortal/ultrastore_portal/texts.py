@@ -1,25 +1,31 @@
-"""A text message to a phone: the code that proves an affiliate's number.
+"""A text message to a phone: the code that proves a number (verify/methods/phone.py;
+with UltraVerify off an affiliate's, affiliates/services.py).
 
 It goes through BudgetSMS (its "HTTP API Specification"): one GET with the
 account (BUDGETSMS_USERNAME, _USERID, _HANDLE), the sender (BUDGETSMS_FROM),
 the number and the text. The answer's text says how it went - "OK <id>" or
 "ERR <code>" - not its HTTP status. Without the account nothing can be sent:
 on a developer's machine and in the tests the text is kept in `outbox`, and
-in production the affiliate's number is confirmed by the operator at the
-review instead.
+in production an affiliate's number is confirmed by the operator at the
+review instead. Every text is the operator's money: `used_up` tells the
+operator, once a day, that all of a day's went out (TEXTS_PER_DAY).
 
+Version: 0.36.0 - the portal's, not the affiliate programme's alone: moved here; used_up
 Version: 0.29.0 - BudgetSMS, in place of a gateway of the operator's own (TEXT_GATEWAY_URL)
 Version: 0.10.0
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import http.client
 import logging
 import urllib.parse
 import urllib.request
 
 from django.conf import settings
+from django.core.mail import send_mail
+from django.utils import timezone
 
 log = logging.getLogger(__name__)
 outbox: list[tuple[str, str]] = []   # (number, text): what a developer's machine and the tests "sent"
@@ -41,6 +47,25 @@ class TextError(Exception):
 
 def can_send() -> bool:
     return bool(settings.BUDGETSMS_HANDLE) or settings.DEBUG or settings.RUNNING_TESTS
+
+
+def used_up(sent: int) -> None:
+    """The day's texts are used up: the operator is told, once a day."""
+    from .store.models import AuditEntry
+    from .store.services import audit
+
+    since = timezone.now() - dt.timedelta(days=1)
+    if AuditEntry.objects.filter(action="affiliate.texts_paused", created__gt=since).exists():
+        return
+    audit(None, "affiliate.texts_paused", "affiliate", "texts", sent=sent, limit=settings.TEXTS_PER_DAY)
+    log.error("No more texts for now: %d went out in the last 24 hours (ULTRASTORE_PORTAL_TEXTS_PER_DAY)", sent)
+    if settings.TEXTS_ALERT_EMAIL:
+        send_mail("UltraStore: no more text messages for now",
+                  f"The store has sent {sent} text messages in the last 24 hours, which is all it may "
+                  "(ULTRASTORE_PORTAL_TEXTS_PER_DAY). Until some of them are a day old it sends none: no "
+                  "phone number is proven by a code.\n\nIf that many people really asked, raise the number. If "
+                  "not, somebody is making the store send: the audit log has this entry, and the BudgetSMS account "
+                  "the countries the numbers are in.", None, [settings.TEXTS_ALERT_EMAIL], fail_silently=True)
 
 
 def send_text(number: str, text: str) -> None:

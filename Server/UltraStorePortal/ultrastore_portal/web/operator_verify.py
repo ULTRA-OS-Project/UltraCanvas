@@ -6,6 +6,7 @@ Every operator reads the queue and a case; only a verifier with the second
 factor on changes one or opens what is sealed. That is checked in
 verify/services.py, whatever a page shows.
 
+Version: 0.2.0 - the picture of a document
 Version: 0.1.0
 """
 
@@ -82,6 +83,12 @@ def _held(request, case, given):
     return "The identity is checked. The name and the birthday are sealed."
 
 
+def _looked(request, case, given):
+    given.pop("seen")
+    services.record_picture(case, request.user, **given)
+    return "The identity is checked, and the picture is deleted. The name and the birthday are sealed."
+
+
 def _acts(request, case, given):
     services.decide_acting(case, request.user, given["basis"], given["note"])
     return "Written down. The papers of this case are deleted."
@@ -117,7 +124,7 @@ def _resume(request, case, given):
     return "The check goes on."
 
 
-ACTIONS = {"record": (forms.RecordForm, _record), "set_call": (forms.SetCallForm, _set_call), "call_off": (None, _call_off), "held": (forms.PersonForm, _held),
+ACTIONS = {"record": (forms.RecordForm, _record), "set_call": (forms.SetCallForm, _set_call), "call_off": (None, _call_off), "held": (forms.PersonForm, _held), "looked": (forms.PersonForm, _looked),
            "acts": (forms.ActingForm, _acts), "vat": (forms.NoteForm, _vat), "vat_again": (None, _vat_again), "ask": (forms.NoteForm, _ask),
            "confirm": (None, _confirm), "refuse": (forms.NoteForm, _refuse), "resume": (forms.NoteForm, _resume)}
 
@@ -125,7 +132,8 @@ ACTIONS = {"record": (forms.RecordForm, _record), "set_call": (forms.SetCallForm
 def _form(name: str, case: Case, data=None):
     kind = ACTIONS[name][0]
     extra = {"organisation": case.organisation, "initial": {"basis": case.said.get("how", "")}} if name == "acts" else {}
-    if name == "held":
+    if name in ("held", "looked"):
+        extra["picture"] = name == "looked"
         extra["again"] = case.account is not None and Proof.objects.filter(kind=Proof.IDENTITY, account=case.account).exists()
     if name == "record" and case.organisation is not None:
         # What was written down before, to be read against the entry again;
@@ -183,7 +191,7 @@ def _show_case(request, case: Case, why_not: str, bound_name: str = "", bound=No
         "sources": constants.SOURCES.get(organisation.kind, []) if organisation else [],
         "similar": services.similar(organisation) if organisation and case.is_open else [], "twin": services.twin(organisation) if organisation and case.is_open else None,
         "representative": organisation.representatives.filter(account=case.account, ended_at__isnull=True).first() if organisation and case.account else None,
-        "how": dict(Representative.BASES).get(case.said.get("how", ""), ""), "identity": identity, "identity_over": identity is not None and services.identity_of(case.account) is None, "document": dict(constants.DOCUMENTS).get(identity.facts.get("document")) if identity else "",
+        "how": dict(Representative.BASES).get(case.said.get("how", ""), ""), "identity": identity, "identity_over": identity is not None and not identity.holds, "document": dict(constants.DOCUMENTS).get(identity.facts.get("document")) if identity else "",
         "same_person": services.same_person(identity) if identity else [], "person": person, "notes": notes, "call": call, "call_set": call is not None and call.state == Call.SET,
         "letters": case.letters.all(), "papers": case.evidence.all(), "talk": case.messages.all(), "countries": forms.COUNTRY_LIST,
         "first": get_user_model().objects.filter(pk=case.first_by).first() if case.first_by else None})

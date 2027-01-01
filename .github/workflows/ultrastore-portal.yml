@@ -63,7 +63,7 @@ jobs:
       - name: Tests on SQLite
         run: python manage.py test
       - name: UltraVerify with a database of its own
-        run: python manage.py test tests.test_verify
+        run: python manage.py test tests.test_verify tests.test_verify_people
         env:
           ULTRASTORE_PORTAL_VERIFY_DB: sqlite:///verify.sqlite3
       - name: MySQL and PostgreSQL are ready

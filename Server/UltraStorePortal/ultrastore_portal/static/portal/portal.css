@@ -442,3 +442,6 @@ a.rated { color: var(--bs-secondary-color); min-height: 2.75rem; }
 .verify-tick.done { background: #146c43; border-color: #146c43; color: #fff; }
 .verify-mark { display: inline-block; padding: .2rem .65rem; border-radius: 999px; background: #d1e7dd; color: #0a3622; font-weight: 600; font-size: .875rem; text-decoration: none; }
 a.verify-mark:hover, a.verify-mark:focus-visible { background: #a3cfbb; color: #0a3622; }
+.verify-picture canvas { display: block; max-width: 100%; max-height: 70vh; border: 1px solid #ced4da; border-radius: .5rem; cursor: crosshair; touch-action: none; }
+.verify-picture canvas:focus-visible { outline: 3px solid #0a58ca; outline-offset: 2px; }
+.verify-code svg { display: block; width: min(320px, 100%); height: auto; }

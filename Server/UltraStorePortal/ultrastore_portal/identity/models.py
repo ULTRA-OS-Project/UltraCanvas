@@ -17,6 +17,8 @@ No secret is kept as it was handed out: a client's secret, a code and a
 token are stored as their SHA-256, which is enough for values that are
 256 random bits and lets a request find its row by one indexed lookup.
 
+Version: 0.36.0 - what UltraVerify confirmed (VERIFIED), which a person says
+                  yes to each time it is new, and the scope of its application (verify)
 Version: 0.30.0 - the scopes of an affiliate's profile (affiliate) and of
                   what a person bought (purchases)
 Version: 0.6.0 - the scope of an account's files (cloud_storage)
@@ -45,7 +47,15 @@ SCOPES = {
     "cloud_storage": "To read, store and delete your files in the cloud storage",
     "purchases": "To show what you bought, with its licences, and how far its parcels are",
     "affiliate": "To show what you earn as an affiliate and change your affiliate profile, with where you are paid",
+    "verify": "To show what UltraVerify confirmed about you, and to ask for and take back checks",
+    "age_16": "Whether you are 16 or older",
+    "age_18": "Whether you are 18 or older",
+    "verified_name": "Your name as your document has it",
+    "organisations": "The confirmed organisations you may act for",
 }
+# What UltraVerify answers (verify/told.py). The person is asked for each of
+# them, whoever the service is; a service that is not ours may not ask yet.
+VERIFIED = ("age_16", "age_18", "verified_name", "organisations")
 LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost"}
 
 
@@ -105,9 +115,11 @@ class Client(models.Model):
     secret_hash = models.CharField(max_length=64, blank=True, editable=False)
     redirect_uris = models.TextField(help_text="One address per line, matched exactly. http://127.0.0.1/... stands for any port on the person's machine.")
     post_logout_redirect_uris = models.TextField(blank=True, help_text="Where a person may be sent after signing out, one per line.")
-    scopes = models.CharField(max_length=200, default="openid profile email", help_text="What the service may ask for: openid profile email offline_access recovery_keys cloud_storage affiliate purchases.")
+    scopes = models.CharField(max_length=200, default="openid profile email", help_text="What the service may ask for: " + " ".join(SCOPES) + ".")
     trusted = models.BooleanField("ours", default=False, help_text="One of our own services: no consent page, and the same subject as our other services see.")
     require_pkce = models.BooleanField(default=True, help_text="Refuse a request without a code challenge. Always on for a public client.")
+    verify_least = models.CharField("the least UltraVerify check it accepts", max_length=8, default="met", choices=[("seen", "Seen: a picture of a document"), ("met", "Met: a video call"), ("proven", "Proven: a wallet")],
+                                    help_text="For age_16, age_18, verified_name and organisations. A weaker check is answered like none.")
     resource_server = models.BooleanField(default=False, help_text="A service that is handed other services' tokens and may ask whether one is good (introspection).")
     sector = models.CharField(max_length=200, blank=True, help_text="What the person's subject is made for. Empty: the host of the first redirect address.")
     website = models.URLField(blank=True)
@@ -131,7 +143,9 @@ class Client(models.Model):
             raise ValidationError({"redirect_uris": error.messages}) from error
         unknown = [scope for scope in self.scopes.split() if scope not in SCOPES]
         if unknown or "openid" not in self.scopes.split():
-            raise ValidationError({"scopes": "The scopes are openid and any of profile, email, offline_access, recovery_keys, cloud_storage, affiliate, purchases."})
+            raise ValidationError({"scopes": "The scopes are openid and any of " + ", ".join(list(SCOPES)[1:]) + "."})
+        if not self.trusted and self.allowed_scopes() & {*VERIFIED, "verify"}:
+            raise ValidationError({"scopes": "What UltraVerify confirmed is for our own services only: " + ", ".join([*VERIFIED, "verify"]) + "."})
         if self.kind == self.PUBLIC:
             self.require_pkce = True
             if self.resource_server:

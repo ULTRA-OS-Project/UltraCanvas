@@ -1,6 +1,7 @@
 """ultrastore-portal verify ...: UltraVerify from the command line.
 
-    verify maintain          papers past their days deleted, cases nobody answers lapsed,
+    verify maintain          papers and pictures past their days deleted, and looked for: one that
+                             is left is an error, and the command fails; cases nobody answers lapsed,
                              VAT ids and domains looked up again before their proof ends,
                              confirmations that end soon put before an operator, and the
                              publishers that are not verified yet reminded (the daily run)
@@ -45,6 +46,8 @@ class Command(BaseCommand):
         told = verification.remind()
         self.stdout.write(f"{done['papers']} paper(s) deleted, {done['lapsed']} case(s) lapsed, {done['looked_up']} looked up again, {done['ended']} proof(s) ended, "
                           f"{done['renewals']} confirmation(s) to look at again, {told} publisher(s) reminded")
+        if done["left"]:
+            raise CommandError(f"{done['left']} paper(s) or picture(s) should be deleted and are not: the log names them")
 
     def check(self):
         missing = services.missing()

@@ -43,8 +43,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from .. import qr
-from ..affiliates import documents, services, stats, texts
+from .. import qr, texts
+from ..affiliates import documents, services, stats
 from ..affiliates import links as links_of
 from ..affiliates.forms import ApplyForm, ProfileEditForm
 from ..affiliates.models import RISK_FLAG, AffiliatePayout, AffiliateProfile, AffiliateReport, Binding, Boost, Click, Commission, Sanction

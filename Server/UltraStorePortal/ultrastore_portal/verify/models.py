@@ -9,8 +9,11 @@ until when it holds.
     Proof            what came out of it
     Letter           a code on its way to the address in the record
     Call             a video call: asked for, set, held
-    Evidence         a paper sent in, encrypted, until it is decided on
+    Evidence         a paper or a picture sent in, encrypted, until it is decided on
     Message          what was asked, answered, refused and replied in a case
+    PhoneCode        a code texted to a number: the number is not in it
+    Mark             an adult who wants *Identity checked* beside their name
+    Disclosure       who was told what, and when
 
 - **An account is named by its number and by nothing else**: no foreign key,
   so the tables can be moved to a database of their own (db.py) or to
@@ -22,9 +25,10 @@ until when it holds.
 - An organisation's register entry - number, name, address - is public and
   kept as it was read. A sole trader's name is the organisation's.
 
-Only services.py writes here; other modules call it and never read these
-tables.
+Only services.py, people.py and told.py write here; other modules call them
+and never read these tables.
 
+Version: 0.2.0 - people: AGE and PHONE, Case.way, PhoneCode, Mark, Disclosure
 Version: 0.1.0
 """
 
@@ -114,6 +118,7 @@ class Case(models.Model):
     STATES = [(APPLICANT, "Waiting for the applicant"), (OPERATOR, "Waiting for an operator"), (CONFIRMED, "Confirmed"), (REFUSED, "Refused"),
               (LAPSED, "Lapsed")]
     OPEN = (APPLICANT, OPERATOR)
+    CALL, PICTURE = "call", "picture"   # how a person wants to be checked
 
     public_id = models.CharField(max_length=16, unique=True, default=new_id, editable=False)
     purpose = models.CharField(max_length=16, choices=PURPOSES)
@@ -152,6 +157,15 @@ class Case(models.Model):
         return self.purpose == self.IDENTITY
 
     @property
+    def way(self) -> str:
+        return self.PICTURE if self.about_a_person and self.said.get("way") == self.PICTURE else self.CALL
+
+    @property
+    def youngest(self) -> int:
+        """Whoever acts for an organisation is an adult."""
+        return constants.ADULT if self.organisation_id else constants.YOUNGEST
+
+    @property
     def replied(self) -> bool:
         """A refusal was answered and waits for a second operator."""
         return self.is_open and self.replied_at is not None and self.refused_by is not None
@@ -166,13 +180,15 @@ class Case(models.Model):
 
 
 class Proof(models.Model):
-    IDENTITY = "identity"
+    IDENTITY, AGE, PHONE = "identity", "age", "phone"
+    PERSONAL = (IDENTITY, AGE, PHONE)
     DOMAIN, REGISTERED, VAT, ADDRESS, CONFIRMED = "domain", "registered", "vat", "address", "confirmed"
-    KINDS = [(IDENTITY, "Identity"), (DOMAIN, "Internet domain"), (REGISTERED, "Register entry"), (VAT, "VAT id"), (ADDRESS, "Postal address"),
+    KINDS = [(IDENTITY, "Identity"), (AGE, "Age"), (PHONE, "Phone number"), (DOMAIN, "Internet domain"), (REGISTERED, "Register entry"), (VAT, "VAT id"), (ADDRESS, "Postal address"),
              (CONFIRMED, "Confirmed")]
     # What happened. Not "low", "substantial" and "high": those mean something in EU law.
     SEEN, MET, PROVEN = "seen", "met", "proven"
     STRENGTHS = [(SEEN, "Seen"), (MET, "Met"), (PROVEN, "Proven")]
+    RANK = {"": 0, SEEN: 1, MET: 2, PROVEN: 3}
 
     kind = models.CharField(max_length=16, choices=KINDS, db_index=True)
     account = models.BigIntegerField(null=True, blank=True, db_index=True)
@@ -183,7 +199,7 @@ class Proof(models.Model):
     facts = models.JSONField(default=dict, blank=True)            # never a person's name or birthday
     sealed = models.TextField(blank=True)                         # those, or what a register entry says about people (seal.py)
     seal_id = models.CharField(max_length=32, default=new_token, editable=False)   # what the sealed value belongs to
-    person_hash = models.CharField(max_length=64, blank=True, db_index=True)
+    person_hash = models.CharField(max_length=64, blank=True, db_index=True)   # of the person, or of a phone number
     by = models.BigIntegerField(null=True, blank=True)            # the operator; None: the portal
     at = models.DateTimeField(default=timezone.now)
     valid_until = models.DateField(null=True, blank=True, db_index=True)
@@ -200,6 +216,9 @@ class Proof(models.Model):
 
     def __str__(self) -> str:
         return f"{self.kind} {self.pk}"
+
+    def at_least(self, strength: str) -> bool:
+        return self.RANK[self.strength] >= self.RANK[strength]
 
     @property
     def holds(self) -> bool:
@@ -286,7 +305,7 @@ class Call(models.Model):
 
 
 class Evidence(models.Model):
-    """A paper sent in: the file is encrypted under a key of its own, and
+    """A paper or a picture sent in: the file is encrypted under a key of its own, and
     that key is sealed here. The row gone, the file is noise wherever a copy
     of it may be."""
 
@@ -328,3 +347,59 @@ class Message(models.Model):
     @property
     def from_operator(self) -> bool:
         return self.kind in (self.ASK, self.REFUSAL, self.RESUMED)
+
+
+class PhoneCode(models.Model):
+    """A code texted to a number, which is here as its keyed hash and its last
+    two digits. What the limits count by; a row goes after a month."""
+
+    account = models.BigIntegerField(db_index=True)
+    number_hash = models.CharField(max_length=64, db_index=True)
+    ends = models.CharField(max_length=2)
+    seal_id = models.CharField(max_length=32, default=new_token, editable=False)
+    code_hash = models.CharField(max_length=64)
+    sent = models.DateTimeField(default=timezone.now, db_index=True)
+    expires = models.DateTimeField()
+    tries = models.PositiveSmallIntegerField(default=0)
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+    def __str__(self) -> str:
+        return f"code {self.pk}"
+
+
+class Mark(models.Model):
+    """An adult who wants others to see that their identity is checked. It is
+    beside one name and no other: here is that name's keyed hash."""
+
+    account = models.BigIntegerField(unique=True)
+    public_id = models.CharField(max_length=16, unique=True, default=new_id, editable=False)
+    name_hash = models.CharField(max_length=64)
+    created = models.DateTimeField(default=timezone.now)
+
+    def __str__(self) -> str:
+        return f"mark {self.public_id}"
+
+
+class Disclosure(models.Model):
+    """A service was told something about a person: which statement, not what
+    it said of them. Kept for constants.TOLD_MONTHS after the last time."""
+
+    account = models.BigIntegerField(db_index=True)
+    client = models.CharField(max_length=64)                      # the service, by its id at the account's sign-in
+    client_name = models.CharField(max_length=120)                # as it was called then
+    scope = models.CharField(max_length=32)
+    strength = models.CharField(max_length=8, blank=True)
+    about = models.JSONField(default=list, blank=True)            # the organisations named, by their public ids
+    first_at = models.DateTimeField(default=timezone.now)
+    last_at = models.DateTimeField(default=timezone.now, db_index=True)
+    ended_at = models.DateTimeField(null=True, blank=True)        # from then on the service is told nothing
+    ended_by_person = models.BooleanField(default=False)          # they took it back; else the proof is over
+
+    class Meta:
+        ordering = ["-last_at", "-id"]
+
+    def __str__(self) -> str:
+        return f"{self.scope} to {self.client}"

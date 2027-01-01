@@ -63,8 +63,8 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from .. import qr
-from ..affiliates import documents, links, services, stats, texts
+from .. import qr, texts
+from ..affiliates import documents, links, services, stats
 from ..affiliates.forms import TERMS, ApplyForm, ProfileEditForm
 from ..affiliates.models import AffiliatePayout, AffiliateProfile, Binding, Click, Commission, Sanction
 from ..identity import provider

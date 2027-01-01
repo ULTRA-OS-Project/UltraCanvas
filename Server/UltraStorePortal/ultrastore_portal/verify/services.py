@@ -1,4 +1,6 @@
-"""UltraVerify, phase 1: organisations, and the people who act for them.
+"""UltraVerify's cases: organisations, the people who act for them, and
+everybody who wants to be checked. What a person has and shows is people.py,
+what a service is told told.py, the code to show show.py.
 
 An organisation is confirmed when three questions are answered
 (Docs/Research/UltraVerifyDesignProposal.md, 5.3):
@@ -18,6 +20,9 @@ What no call here gets around:
 - **Universities and public authorities need two of them**, two different ones.
 - **A refusal has its reason and can be answered once**; a second verifier
   decides then.
+- **A person is *met* in a video call or *seen* on a picture.** Only *met* is
+  enough to act for an organisation, and only from 18. Nobody under 16 is
+  checked, and no child is asked for a document.
 - **A letter goes to the record's address.** The application has no field for
   one; a record that changes ends the letter and the proof of the address.
 - **Names and birthdays are sealed** (seal.py), and so is what an operator
@@ -31,6 +36,7 @@ Everything another module may ask is here too - `acts_for`, `may_act`,
 `identified`, `mark`, `public` - and takes an account's number and a public
 id. No other module reads the tables.
 
+Version: 0.2.0 - identity and age for everybody from 16, by call or picture; left_over
 Version: 0.1.0
 """
 
@@ -39,6 +45,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+from contextlib import suppress
 from dataclasses import dataclass, field
 
 from django.conf import settings
@@ -56,11 +63,13 @@ from ..store.services import audit
 from . import constants, methods, names, seal
 from .constants import KINDS
 from .db import atomic
+from . import told
 from .methods import document as papers
 from .methods import domain as domains
 from .methods import letter as letters
+from .methods import person as people_of
 from .methods import months_from, vies
-from .models import Call, Case, Evidence, Invitation, Letter, Message, Organisation, Proof, Representative
+from .models import Call, Case, Disclosure, Evidence, Invitation, Letter, Mark, Message, Organisation, PhoneCode, Proof, Representative
 
 log = logging.getLogger(__name__)
 
@@ -144,19 +153,58 @@ class Question:
 
 
 def identity_of(account: int | None) -> Proof | None:
-    """The identity check of an account that holds and is good for acting:
-    a person who was met, or proved it. *Seen* is not enough."""
+    """The identity check of an account that holds and is good for acting: an
+    adult who was met, or proved it. *Seen* is not enough."""
+    proof = checked(account, Proof.MET)
+    return proof if proof is not None and age_over(account) >= constants.ADULT else None
+
+
+def checked(account: int | None, least: str = Proof.SEEN) -> Proof | None:
+    """The identity check of an account that holds, and is at least this strong."""
     if account is None:
         return None
-    return Proof.objects.valid().filter(kind=Proof.IDENTITY, account=account, strength__in=(Proof.MET, Proof.PROVEN)).order_by("-id").first()
+    proof = Proof.objects.valid().filter(kind=Proof.IDENTITY, account=account).order_by("-id").first()
+    return proof if proof is not None and proof.at_least(least) else None
+
+
+def age_proof(account: int | None) -> Proof | None:
+    """What is proven of somebody's age. People get older: while their
+    birthday is sealed here, a proof that says 16 says 18 from that day on."""
+    proof = Proof.objects.valid().filter(kind=Proof.AGE, account=account).order_by("-id").first() if account is not None else None
+    if proof is not None and proof.facts["over"] < constants.ADULT:
+        person = opened_person(Proof.objects.filter(kind=Proof.IDENTITY, account=account, withdrawn_at__isnull=True).order_by("-id").first())
+        now = people_of.old_enough(dt.date.fromisoformat(person["birthday"]), timezone.localdate()) if person else 0
+        if now > proof.facts["over"]:
+            proof.facts = {**proof.facts, "over": now}
+            proof.save(update_fields=["facts"])
+    return proof
+
+
+def age_over(account: int | None) -> int:
+    proof = age_proof(account)
+    return proof.facts["over"] if proof is not None else 0
+
+
+def opened_person(proof: Proof | None) -> dict | None:
+    """{"first", "surname", "birthday"}, for the portal's own sums: a program
+    compares a name or an age, and shows nobody what it read. An operator
+    opens one with `open_person`. None without the key, or the proof."""
+    if proof is None or not proof.sealed:
+        return None
+    try:
+        opened = seal.unseal("person " + proof.seal_id, proof.sealed)
+    except seal.SealError:
+        return None
+    return json.loads(opened) if opened is not None else None
 
 
 def _identity_in(case: Case) -> Proof | None:
     """The same, as a case needs it: somebody who asks for a new check before
     the last one ends is met again."""
-    identity = identity_of(case.account)
-    renewing = case.about_a_person and case.organisation_id is None
-    return identity if identity is None or not renewing or identity.at >= case.created else None
+    if case.organisation_id or not case.about_a_person:
+        return identity_of(case.account)
+    identity = checked(case.account, Proof.SEEN if case.way == Case.PICTURE else Proof.MET)
+    return identity if identity is None or identity.at >= case.created else None
 
 
 def ends_soon(proof: Proof | None) -> bool:
@@ -192,7 +240,9 @@ def _record_of(case: Case) -> Proof | None:
 def questions(case: Case) -> list[Question]:
     if case.about_a_person:
         identity = _identity_in(case)
-        return [Question("identity", "Who is this person?", identity is not None, "Met in a video call." if identity else "", "The video call.")]
+        picture = case.way == Case.PICTURE
+        return [Question("identity", "Who is this person?", identity is not None, (HOW_CHECKED[identity.method] + ".") if identity else "",
+                         "A look at the picture of the document." if picture else "The video call.")]
     organisation, kind = case.organisation, case.organisation.kind_of
     record = _record_of(case)
     address = _address_proof(organisation, record)
@@ -221,6 +271,9 @@ def questions(case: Case) -> list[Question]:
 
 def open_questions(case: Case) -> list[Question]:
     return [question for question in questions(case) if not question.answered]
+
+
+HOW_CHECKED = {"call": "Met in a video call", "picture": "An operator looked at a picture of the document", "affiliates": "An operator looked at the document"}
 
 
 @dataclass
@@ -267,7 +320,12 @@ def todo(case: Case) -> Todo:
                 out.operator["acts"] = "Decide whether the person may act"
         if case.purpose == Case.RENEWAL and not _vouching(organisation):
             out.applicant["identity"] = "Have your identity checked again"
-    if case.purpose != Case.RENEWAL and _identity_in(case) is None:
+    if case.way == Case.PICTURE and _identity_in(case) is None:
+        if case.evidence.exists():
+            out.operator["picture"] = "Look at the picture of the document"
+        else:
+            out.applicant["picture"] = "Send the picture of your document"
+    elif case.purpose != Case.RENEWAL and _identity_in(case) is None:
         call = current_call(case)
         if call is None:
             out.applicant["call"] = "Say when a video call suits you"
@@ -381,18 +439,25 @@ def ask_for_organisation(user, *, kind: str, name: str, country: str, domain: st
     return case
 
 
-def ask_for_identity(user) -> Case:
-    """A person who sells alone, without a business of their own."""
+def ask_for_identity(user, way: str = Case.CALL, service: str = "") -> Case:
+    """Anybody's own check: their name and how old they are. `service` is who
+    wants to know, by its id at the account's sign-in: the page of the check
+    leads back there."""
     _may_ask(user)
-    held = identity_of(user.pk)
-    if held is not None and not ends_soon(held):
+    way = Case.PICTURE if way == Case.PICTURE else Case.CALL
+    held = checked(user.pk)
+    if held is not None and not ends_soon(held) and held.at_least(Proof.SEEN if way == Case.PICTURE else Proof.MET):
         raise Refused("Your identity is checked already.")
+    if way == Case.PICTURE and held is not None and held.at_least(Proof.MET):
+        raise Refused("We have met you, and that is worth more than a picture. Ask for another video call.")
     waiting_one = Case.objects.filter(account=user.pk, purpose=Case.IDENTITY, state__in=Case.OPEN).first()
     if waiting_one is not None:
-        return waiting_one
+        if waiting_one.way == way or waiting_one.organisation_id:
+            return waiting_one
+        raise Refused("A check is open already, the other way. Take it back first, on its page.")
     with atomic():
-        case = Case.objects.create(purpose=Case.IDENTITY, account=user.pk)
-        audit(user, "verify.ask", "verify_case", case.public_id, kind="identity")
+        case = Case.objects.create(purpose=Case.IDENTITY, account=user.pk, said={"way": way, **({"service": service[:64]} if service else {})})
+        audit(user, "verify.ask", "verify_case", case.public_id, kind="identity", way=way)
         return _settle(case)
 
 
@@ -426,6 +491,8 @@ def ask_for_call(case: Case, user, wish: str) -> Call:
         case = _own(case, user)
         if case.purpose == Case.RENEWAL or _identity_in(case) is not None:
             raise Refused("Your identity is checked already: no call is needed.")
+        if case.way == Case.PICTURE:
+            raise Refused("This check goes by a picture. Take it back and ask for a call instead, if you like that better.")
         if not seal.configured():
             raise Refused("Nobody can be checked at the moment. Try again in a few days.")
         case.calls.filter(state__in=(Call.ASKED, Call.SET)).update(state=Call.OVER, link="")
@@ -489,6 +556,27 @@ def send_paper(case: Case, user, upload) -> Evidence:
         return Evidence.objects.get(pk=answer.facts["paper"])
 
 
+def send_picture(case: Case, user, upload) -> Evidence:
+    """The picture of the document, prepared on the person's device. It takes
+    the place of the one before, and answers a question about that one."""
+    with atomic():
+        case = _own(case, user)
+        if case.way != Case.PICTURE:
+            raise Refused("No picture is needed here: we meet you in a video call, and never ask for a picture of your document.")
+        if _identity_in(case) is not None:
+            raise Refused("Your identity is checked already.")
+        if not seal.configured():
+            raise Refused("No picture can be taken at the moment. Try again in a few days.")
+        answer = methods.get("picture").take(upload, case)
+        if answer.ok is False:
+            raise Refused(answer.text)
+        if todo(case).asked:
+            Message.objects.create(case=case, kind=Message.ANSWER, account=user.pk, text="I sent another picture.")
+        audit(user, "verify.picture", "verify_case", case.public_id, paper=answer.facts["paper"])
+        _settle(case)
+        return Evidence.objects.get(pk=answer.facts["paper"])
+
+
 def remove_paper(case: Case, user, pk: int) -> None:
     with atomic():
         case = _own(case, user)
@@ -534,11 +622,11 @@ def _prove(kind: str, method: str, answer: methods.Answer, *, organisation=None,
                   valid_until=answer.until, by=by.pk if by is not None else None)
     if answer.person is not None:
         proof.sealed = seal.seal("person " + proof.seal_id, json.dumps(answer.person).encode())
-        proof.person_hash = seal.person_hash(answer.person["name"], dt.date.fromisoformat(answer.person["birthday"]), answer.facts["country"])
+        proof.person_hash = seal.person_hash(people_of.full_name(answer.person), dt.date.fromisoformat(answer.person["birthday"]), answer.facts["country"])
     if text:
         proof.sealed = _seal_text("record " + proof.seal_id, text)
     before = Proof.objects.filter(kind=kind, organisation=organisation, account=account)
-    if kind == Proof.IDENTITY:   # what was sealed before is not kept beside the new one
+    if kind in Proof.PERSONAL:   # what was sealed of a person before is not kept beside the new one
         before.delete()
     else:
         before.filter(withdrawn_at__isnull=True).update(withdrawn_at=timezone.now(), withdrawn_why="replaced by a newer one", sealed="")
@@ -773,29 +861,61 @@ def record_call(case: Case, operator, *, before: str = "", **given) -> Proof:
         call = current_call(case)
         if call is None or call.state != Call.SET:
             raise Refused("Set the call first: an identity is written down after one.")
-        answer = methods.get("call").answer(given, organisation=case.organisation, case=case)
-        if not answer.ok:
-            raise Refused(answer.text)
-        held = Proof.objects.filter(kind=Proof.IDENTITY, account=case.account).order_by("-id").first()
-        try:
-            proof = _prove(Proof.IDENTITY, "call", answer, account=case.account, case=case, by=operator)
-        except seal.SealError as error:
-            raise Refused(str(error)) from error
-        if held is not None and held.person_hash != proof.person_hash and before not in (SAME, OTHER):
-            raise Refused("This account was checked before, and that document had another name, birthday or country. Say whether this is the same person.")
-        if before == OTHER:
-            for row in Representative.objects.filter(account=case.account, ended_at__isnull=True).select_related("organisation"):
-                if row.organisation_id == case.organisation_id:   # it goes on, and who may act is decided for this person
-                    Representative.objects.filter(pk=row.pk).update(ended_at=timezone.now(), sealed="")
-                else:
-                    _step_out(row, "another person uses the account that acted for it")
         call.state, call.link = Call.HELD, ""
         call.save()
-        audit(operator, "verify.identity", "verify_case", case.public_id, account=case.account, proof=proof.pk, strength=proof.strength,
-              **({"before": before} if before else {}))
-        _identity_changed(case)
-        _tell_case(case, "your identity is checked", "Your identity is checked. Your name and birthday are kept sealed, and no number of your document at all.")
-        return proof
+        return _write_down(case, operator, "call", before, given)
+
+
+def record_picture(case: Case, operator, *, before: str = "", **given) -> Proof:
+    """The picture was looked at: what the document on it says. The picture
+    goes with it (`_close`)."""
+    with atomic():
+        case = _undecided(case, operator)
+        if case.way != Case.PICTURE or not case.evidence.exists():
+            raise Refused("There is no picture to look at in this case.")
+        return _write_down(case, operator, "picture", before, given)
+
+
+def _write_down(case: Case, operator, method: str, before: str, given: dict) -> Proof:
+    """Who the person is, and how old: two proofs, because a service that
+    asks for the age learns nothing of the name, and the age stays true when
+    the document runs out."""
+    answer = methods.get(method).answer(given, organisation=case.organisation, case=case)
+    if not answer.ok:
+        raise Refused(answer.text)
+    held = Proof.objects.filter(kind=Proof.IDENTITY, account=case.account).order_by("-id").first()
+    try:
+        proof = _prove(Proof.IDENTITY, method, answer, account=case.account, case=case, by=operator)
+    except seal.SealError as error:
+        raise Refused(str(error)) from error
+    if held is not None and held.person_hash != proof.person_hash and before not in (SAME, OTHER):
+        raise Refused("This account was checked before, and that document had another name, birthday or country. Say whether this is the same person.")
+    _prove_age(proof, answer, case=case, by=operator, same=held is not None and before != OTHER)
+    if before == OTHER:
+        Mark.objects.filter(account=case.account).delete()
+        Proof.objects.filter(kind=Proof.PHONE, account=case.account).delete()
+        for row in Representative.objects.filter(account=case.account, ended_at__isnull=True).select_related("organisation"):
+            if row.organisation_id == case.organisation_id:   # it goes on, and who may act is decided for this person
+                Representative.objects.filter(pk=row.pk).update(ended_at=timezone.now(), sealed="")
+            else:
+                _step_out(row, "another person uses the account that acted for it")
+    audit(operator, "verify.identity", "verify_case", case.public_id, account=case.account, proof=proof.pk, strength=proof.strength,
+          **({"before": before} if before else {}))
+    _identity_changed(case)
+    told.look_again(case.account)
+    _tell_case(case, "your identity is checked", "Your identity is checked. Your name and birthday are kept sealed, and no number of your document at all."
+               + (" The picture is deleted." if method == "picture" else ""))
+    return proof
+
+
+def _prove_age(identity: Proof, answer: methods.Answer, *, case: Case | None, by, same: bool) -> None:
+    """How old they are, without the birthday. What was proven better before,
+    of the same person, stays."""
+    over = people_of.old_enough(dt.date.fromisoformat(answer.person["birthday"]), timezone.localdate())
+    held = age_proof(identity.account)
+    if same and held is not None and held.facts["over"] >= over and held.at_least(identity.strength):
+        return
+    _prove(Proof.AGE, identity.method, methods.Answer(True, facts={"over": over}, strength=identity.strength), account=identity.account, case=case, by=by)
 
 
 def _identity_changed(case: Case) -> None:
@@ -975,11 +1095,10 @@ def open_person(case: Case, operator, proof: Proof) -> dict | None:
         if proof.kind != Proof.IDENTITY or proof.account is None or proof.account != case.account:
             raise Refused("That person is not in this case.")
         audit(operator, "verify.open", "verify_case", case.public_id, proof=proof.pk, account=proof.account)
-    try:
-        opened = seal.unseal("person " + proof.seal_id, proof.sealed)
-    except seal.SealError as error:
-        raise Refused(str(error)) from error
-    return json.loads(opened) if opened is not None else None
+    if not seal.configured():
+        raise Refused("UltraVerify has no key (ULTRASTORE_PORTAL_VERIFY_KEY): nothing can be sealed or opened")
+    person = opened_person(proof)
+    return {**person, "name": people_of.full_name(person)} if person is not None else None
 
 
 def open_notes(case: Case, operator) -> dict:
@@ -1170,12 +1289,15 @@ def withdraw_identity(user) -> None:
     it goes what rested on it."""
     with atomic():
         _hold(user, _acted_for(user))
+        age_proof(user.pk)   # as old as they are today: the birthday goes, and their age stays said
         Proof.objects.filter(account=user.pk, kind=Proof.IDENTITY).delete()
+        Mark.objects.filter(account=user.pk).delete()
         for row in Representative.objects.filter(account=user.pk, ended_at__isnull=True).select_related("organisation"):
             _step_out(row, "nobody whose identity is checked acts for it any more")
         _forget_notes(user)
         for case in Case.objects.select_for_update().filter(account=user.pk, state__in=Case.OPEN):
             _settle(case)
+        told.look_again(user.pk)
         audit(user, "verify.identity_withdraw", "account", str(user.pk))
 
 
@@ -1248,7 +1370,7 @@ def mark(public_id: str) -> dict | None:
 
 def account_closed(user) -> None:
     """Nothing goes on for an account that is closed; what is proven stays,
-    and is there when it comes back."""
+    and is there when it comes back. Its mark is not shown meanwhile."""
     with atomic():
         for case in Case.objects.select_for_update().filter(account=user.pk, state__in=Case.OPEN):
             _close(case, Case.LAPSED)
@@ -1278,8 +1400,8 @@ def account_erased(user) -> None:
                 organisation.delete()
         papers.remove(Evidence.objects.filter(case__account=user.pk))
         Case.objects.filter(account=user.pk).delete()   # with its letters, calls and messages
-        Proof.objects.filter(account=user.pk).delete()
-        Representative.objects.filter(account=user.pk).delete()
+        for table in (Proof, Representative, PhoneCode, Mark, Disclosure):
+            table.objects.filter(account=user.pk).delete()
         Invitation.objects.filter(Q(by=user.pk) | Q(email__iexact=user.email)).delete()
         # What they wrote where a confirmation is looked at again: that case is the organisation's.
         Message.objects.filter(account=user.pk, kind__in=(Message.ANSWER, Message.REPLY)).update(account=None, text="Deleted with the account that wrote it.")
@@ -1301,16 +1423,19 @@ def _look_again(organisation: Organisation, why: str) -> bool:
 
 
 def maintain() -> dict:
-    """What time brings: papers deleted, cases lapsed, VAT ids and domains
-    looked up again, confirmations that end soon put before an operator."""
+    """What time brings: papers and pictures deleted - and looked for, whether
+    any is left that should not be - cases lapsed, VAT ids and domains looked
+    up again, confirmations that end soon put before an operator, and what was
+    said to whom forgotten after its months."""
     now, today = timezone.now(), timezone.localdate()
-    done = {"papers": 0, "lapsed": 0, "looked_up": 0, "ended": 0, "renewals": 0}
+    done = {"papers": 0, "left": 0, "lapsed": 0, "looked_up": 0, "ended": 0, "renewals": 0}
     with atomic():
         old = Evidence.objects.filter(created__lt=now - dt.timedelta(days=constants.EVIDENCE_DAYS))
         cases = set(old.values_list("case_id", flat=True))
         done["papers"] = papers.remove(old)
         for case in Case.objects.select_for_update().filter(pk__in=cases, state__in=Case.OPEN):
-            _tell_case(case, "your paper was deleted", f"We delete a paper after {constants.EVIDENCE_DAYS} days, decided on or not. "
+            what = "picture" if case.about_a_person else "paper"
+            _tell_case(case, f"your {what} was deleted", f"We delete a {what} after {constants.EVIDENCE_DAYS} days, decided on or not. "
                        "We had not decided yet. Please send it again; we are sorry for the trouble.")
         Invitation.objects.filter(created__lt=now - dt.timedelta(days=constants.INVITATION_DAYS)).delete()
         for case in Case.objects.select_for_update().filter(state__in=Case.OPEN):
@@ -1329,8 +1454,10 @@ def maintain() -> dict:
             if not proof.facts.get("told"):
                 Proof.objects.filter(pk=proof.pk).update(facts={**proof.facts, "told": today.isoformat()})
                 tell(proof.account, "your identity check ends soon", f"Your identity was checked until {proof.valid_until:%d %B %Y}, the day your document ends. "
-                     "Ask for a new check with your new document: another video call.", hosts.verify_url("home"))
-    papers.strays()
+                     "Your age stays proven. Ask for a new check with your new document when something needs your name.", hosts.verify_url("home"))
+        PhoneCode.objects.filter(sent__lt=now - dt.timedelta(days=constants.TEXT_DAYS + 1)).delete()
+        told.forget_old()
+    done["left"] = _prove_gone()
     soon = today + dt.timedelta(days=constants.LOOK_AGAIN_DAYS)
     ending = Proof.objects.filter(kind__in=(Proof.VAT, Proof.DOMAIN), withdrawn_at__isnull=True, valid_until__lte=soon)
     for organisation in Organisation.objects.confirmed().filter(pk__in=ending.values("organisation")):
@@ -1346,6 +1473,32 @@ def maintain() -> dict:
         for proof in ending.select_related("organisation"):
             done["renewals"] += _look_again(proof.organisation, f"The confirmation ends on {proof.valid_until:%Y-%m-%d}.")
     return done
+
+
+def left_over() -> list[str]:
+    """Papers and pictures that should be gone and are not, by their files'
+    names: of a case that is decided, past their days, or on the disk with no
+    row that names them. Nothing of this kind is anywhere else."""
+    old = timezone.now() - dt.timedelta(days=constants.EVIDENCE_DAYS)
+    rows = Evidence.objects.filter(Q(created__lt=old) | ~Q(case__state__in=Case.OPEN)).values_list("file_id", flat=True)
+    return sorted({*rows, *(path.name for path in papers.unnamed())})
+
+
+def _prove_gone() -> int:
+    """The daily proof that nothing is left of what was decided on, or is
+    older than its days: what should be gone is looked for, in the table and
+    on the disk, deleted once more, and looked for again. The audit log says
+    of how many cases, every day; what cannot be deleted is an error, on the
+    operators' page until it is (`missing`)."""
+    for path in papers.unnamed():
+        with suppress(OSError):
+            path.unlink(missing_ok=True)
+    left = left_over()
+    decided = Case.objects.exclude(state__in=Case.OPEN).count()
+    audit(None, "verify.papers_gone", "verify", "papers", decided=decided, waiting=Evidence.objects.count(), left=len(left))
+    if left:
+        log.error("%d paper(s) or picture(s) sent to UltraVerify should be deleted and are not: %s", len(left), ", ".join(left[:20]))
+    return len(left)
 
 
 def _again(organisation: Organisation, soon: dt.date) -> int:
@@ -1411,4 +1564,7 @@ def missing() -> list[str]:
         out.append("UltraVerify has one verifier: universities and public authorities need two, and so does the answer to a refusal.")
     if not (settings.SELLER_NAME and settings.SELLER_ADDRESS):
         out.append("UltraVerify's letters have no sender: set ULTRASTORE_PORTAL_SELLER_NAME and _SELLER_ADDRESS.")
+    left = left_over()
+    if left:
+        out.append(f"{len(left)} paper(s) or picture(s) should be deleted and are still in {settings.VERIFY_DIR}. Is the folder the service's own? The log names them.")
     return out

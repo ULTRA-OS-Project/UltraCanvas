@@ -573,7 +573,7 @@ LOGGING = {
 # the superaffiliate's share of an affiliate's commission; the days a link
 # counts; the days a commission waits before it is approved. A text message
 # (the code that proves an affiliate's phone number) goes through BudgetSMS
-# (affiliates/texts.py); without its account the operator confirms the
+# (texts.py); without its account the operator confirms the
 # number at the review.
 AFFILIATES = env("AFFILIATES", "0") == "1"
 try:

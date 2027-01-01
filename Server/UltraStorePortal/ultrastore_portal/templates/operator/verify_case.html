@@ -75,12 +75,17 @@
 <div class="card" id="person"><div class="card-body">
   <h2>{% if case.about_a_person %}The person{% else %}3. The person{% endif %}</h2>
   {% if identity %}<dl class="facts mb-3" data-identity>
-    <dt>Checked</dt><dd>{{ identity.at|date:"j F Y" }}, {{ identity.get_strength_display|lower }}: {{ document }}, {{ identity.facts.country }}, good until {{ identity.facts.expires }}{% if identity_over %} - <b>over</b>: a new call is needed{% endif %}</dd>
+    <dt>Checked</dt><dd>{{ identity.at|date:"j F Y" }}, {{ identity.get_strength_display|lower }}: {{ document }}, {{ identity.facts.country }}, good until {{ identity.facts.expires }}{% if identity_over %} - <b>over</b>: a new check is needed{% endif %}</dd>
     <dt>Name</dt><dd>{% if person %}<b data-opened>{{ person.name }}</b>, born {{ person.birthday }}{% else %}Sealed{% endif %}
       {% if case.is_open and not person and not why_not %}<form method="post" action="{% url 'operator:verify_person' case.public_id %}" class="d-inline ms-2">{% csrf_token %}<input type="hidden" name="proof" value="{{ identity.pk }}"><button class="btn btn-outline-secondary btn-sm">Open it</button></form><div class="small text-secondary">Opening it is written in the audit log.</div>{% endif %}</dd>
     {% if same_person %}<dt>Other accounts</dt><dd>The same name and birthday: account {% for account in same_person %}{{ account }}{% if not forloop.last %}, {% endif %}{% endfor %}. Twins and namesakes exist: ask before you decide.</dd>{% endif %}</dl>
   {% endif %}
-  {% if call %}<dl class="facts mb-3"><dt>Video call</dt><dd>{% if call_set %}{{ call.at|date:"l, j F Y, H:i" }} UTC - <a href="{{ call.link }}" rel="noopener noreferrer" target="_blank">{{ call.link }}</a>{% else %}Asked for: {{ call.wish }}{% endif %}</dd></dl>
+  {% if case.way == "picture" %}
+    {% for paper in papers %}<p>A picture, sent {{ paper.created|date:"j M Y" }}. {% if case.is_open and not why_not %}</p><form method="post" action="{% url 'operator:verify_paper' case.public_id paper.pk %}" target="_blank" class="mb-3">{% csrf_token %}<button class="btn btn-outline-secondary btn-sm">Open the picture</button><div class="small text-secondary">Opening it is written in the audit log. Do not save it.</div></form>{% else %}</p>{% endif %}{% empty %}{% if case.is_open %}<p class="text-secondary">No picture is here yet.</p>{% endif %}{% endfor %}
+    {% if case.is_open and papers and not why_not and not case.replied %}<details{% if "picture" in todo.operator or failed == "looked" %} open{% endif %}><summary>Write down what the document says</summary>
+      <form method="post" class="mt-3 form-narrow" autocomplete="off">{% csrf_token %}<input type="hidden" name="action" value="looked">{% include "_form.html" with form=forms.looked %}
+        <p class="small text-secondary">If you can read the document's number, it was not covered: do not write it down. If something cannot be read, ask for another picture below. Somebody under 16 is refused, kindly: we check no child.</p><button class="btn btn-primary">The picture shows this, and it is deleted</button></form></details>{% endif %}
+  {% elif call %}<dl class="facts mb-3"><dt>Video call</dt><dd>{% if call_set %}{{ call.at|date:"l, j F Y, H:i" }} UTC - <a href="{{ call.link }}" rel="noopener noreferrer" target="_blank">{{ call.link }}</a>{% else %}Asked for: {{ call.wish }}{% endif %}</dd></dl>
     {% if case.is_open and not why_not and not case.replied %}
     <details{% if "call" in todo.operator or failed == "set_call" %} open{% endif %}><summary>{% if call_set %}Set another time{% else %}Set the time{% endif %}</summary>
       <form method="post" class="mt-3 form-narrow">{% csrf_token %}<input type="hidden" name="action" value="set_call">{% include "_form.html" with form=forms.set_call %}<button class="btn btn-primary">Set it and write to them</button></form></details>
