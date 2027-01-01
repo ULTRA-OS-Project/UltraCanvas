@@ -23,6 +23,9 @@
 //       own screen's; the tools' windows among them or not; their order - the
 //       one used last first (on the left or the right of a lying bar, on top
 //       or at the bottom of an upright one), or as they are dragged.
+//   Desktop > Dock
+//       The dock of the layout "Top strip and dock": when it is seen, its
+//       icons' size, how far they grow under the pointer, and their names.
 //   Desktop > Toolbar
 //       The tools' order, the battery's percentage, the number of virtual
 //       desktops, and which info icons the bar has.
@@ -74,6 +77,7 @@
 // Everything about the desktop is in UltraDesktop's own settings file, which
 // the running desktop watches and follows within a second.
 //
+// Version: 0.33.0 - Desktop > Dock (BuildDockPage)
 // Version: 0.32.0 - a drawing or a 3D model as the wallpaper (wallpaperPictures_)
 // Version: 0.31.0 - the Shape group of the Look page
 // Version: 0.30.0 - Desktop > Keyboard shortcuts (BuildShortcutsPage, shortcutRows_)
@@ -209,6 +213,8 @@ private:
     void RefreshTaskbarPage();
     // Where the last used application goes has a use only in the automatic order.
     void ShowPlacingUse(const std::string& order);
+    void BuildDockPage();
+    void RefreshDockPage();
     void BuildToolbarPage();
     void RefreshToolbarPage();
     void BuildBoardPage();
@@ -316,6 +322,12 @@ private:
     std::shared_ptr<PictureChoice> appOrder_;             // automatic / manual
     std::shared_ptr<PictureChoice> appOrderHorizontal_;   // last on the left / the right
     std::shared_ptr<PictureChoice> appOrderVertical_;     // last on top / on the bottom
+
+    // ----- Desktop > Dock (DesktopSettings::dock) -----
+    std::shared_ptr<PictureChoice> dockShow_;             // always / dodge / hide
+    std::shared_ptr<PictureChoice> dockSize_;             // small / medium / large
+    std::shared_ptr<PictureChoice> dockMagnify_;          // percent
+    std::shared_ptr<PictureChoice> dockNames_;            // shown / none
 
     // ----- Desktop > Toolbar -----
     std::shared_ptr<PictureChoice> toolOrder_;            // by use / fixed

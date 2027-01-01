@@ -8,8 +8,9 @@
 //
 // No text in them: a picture is the same in every language.
 //
+// Version: 0.2.0 - the dock: when it is seen, its icons' size, under the pointer, the names
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -38,6 +39,17 @@ std::string PlacingHorizontal(bool left);
 std::string PlacingVertical(bool bottom);
 // The tools' windows on the toolbar's tool group alone, or on the taskbar too.
 std::string ToolApps(bool onTaskbarToo);
+
+// ----- Desktop > Dock -----
+// When it is seen (DockSettings::show): always, with the window above it;
+// going out of a window's way; coming up for the pointer at the edge.
+std::string DockShown(const std::string& show);
+// Its icons' size (DockSettings::size), beside the same window.
+std::string DockSize(const std::string& size);
+// Its icons under the pointer, grown to `percent`; 100: all of one size.
+std::string DockMagnified(int percent);
+// The name of the icon under the pointer over it, or none.
+std::string DockNames(bool shown);
 
 // ----- Desktop > Screens and layout -----
 // A bar at an edge of the screen, the other bar pale; `shown` false: none.

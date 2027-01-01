@@ -1,6 +1,8 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.44.0 - Desktop > Dock: when it is seen, its icons' size, how far they grow under the pointer,
+//                  the names over them
 // Version: 0.43.0 - Appearance > Wallpaper: any file FileLoader makes a picture of - every bitmap type,
 //                  layered images, drawings, 3D models - in the dialog and the preview
 // Version: 0.42.0 - Look > Shape: the scrollbars' width, when they show, the corners; a list in the preview;
@@ -238,6 +240,7 @@ namespace {
     constexpr const char* kSectionDesktop    = "desktop";
     constexpr const char* kPageScreens       = "desktop/screens";
     constexpr const char* kPageTaskbar       = "desktop/taskbar";
+    constexpr const char* kPageDock          = "desktop/dock";
     constexpr const char* kPageToolbar       = "desktop/toolbar";
     constexpr const char* kPageWidgets       = "desktop/widgets";
     constexpr const char* kPageBoard         = "desktop/sticker-board";
@@ -755,6 +758,7 @@ bool UOSSettingsWindow::Create() {
     AddSection(kSectionDesktop, Tr("Desktop"), "settings/desktop.svg");
     AddTreeNode(kSectionDesktop, kPageScreens, Tr("Screens and layout"));
     AddTreeNode(kSectionDesktop, kPageTaskbar, Tr("Taskbar"));
+    AddTreeNode(kSectionDesktop, kPageDock, Tr("Dock"));
     AddTreeNode(kSectionDesktop, kPageToolbar, Tr("Toolbar"));
     AddTreeNode(kSectionDesktop, kPageWidgets, Tr("Widgets"));
     AddTreeNode(kSectionDesktop, kPageBoard, Tr("Sticker board"));
@@ -777,6 +781,7 @@ bool UOSSettingsWindow::Create() {
     BuildEmojiPage();
     BuildScreensPage();
     BuildTaskbarPage();
+    BuildDockPage();
     BuildToolbarPage();
     BuildWidgetsPage();
     BuildBoardPage();
@@ -799,6 +804,7 @@ bool UOSSettingsWindow::Create() {
         if (pageId == kPageEmoji) RefreshEmojiPage();
         if (pageId == kPageScreens) RefreshScreensPage();
         if (pageId == kPageTaskbar) RefreshTaskbarPage();
+        if (pageId == kPageDock) RefreshDockPage();
         if (pageId == kPageToolbar) RefreshToolbarPage();
         if (pageId == kPageWidgets) RefreshWidgetsPage();
         if (pageId == kPageBoard) RefreshBoardPage();
@@ -1269,6 +1275,80 @@ void UOSSettingsWindow::RefreshTaskbarPage() {
     appOrderVertical_->SetValue(settings.appOrderVertical);
     appOrderHorizontal_->SetValue(settings.appOrderHorizontal);
     ShowPlacingUse(settings.appOrder);
+}
+
+// ===== DESKTOP > DOCK =====
+
+void UOSSettingsWindow::BuildDockPage() {
+    auto page = MakeScrollPage("uos-page-dock", Tr("Dock"),
+            Tr("The dock at the foot of a screen in the layout Top strip and dock: how much room it takes, and "
+               "what its icons do under the pointer."));
+    {
+        auto card = AddGroup(*page, "uos-dk-show-group", Tr("Visibility"));
+        dockShow_ = std::make_shared<PictureChoice>("uos-dk-show", kThirdTile);
+        std::vector<PictureOption> options;
+        for (const char* show : UltraDesktop::kDockShows) {
+            options.push_back({show, UltraDesktop::DockShowLabel(show), [show] { return Pictures::DockShown(show); }, ""});
+        }
+        dockShow_->SetOptions(std::move(options));
+        dockShow_->onChosen = [this](const std::string& value) {
+            ChangeDesktop(kPageDock, [&value](UltraDesktop::DesktopSettings& s) { s.dock.show = value; });
+        };
+        card->AddChild(dockShow_);
+    }
+    {
+        auto card = AddGroup(*page, "uos-dk-size-group", Tr("Icon size"));
+        dockSize_ = std::make_shared<PictureChoice>("uos-dk-size", kThirdTile);
+        std::vector<PictureOption> options;
+        for (const char* size : UltraDesktop::kDockSizes) {
+            options.push_back({size, UltraDesktop::DockSizeLabel(size), [size] { return Pictures::DockSize(size); }, ""});
+        }
+        dockSize_->SetOptions(std::move(options));
+        dockSize_->onChosen = [this](const std::string& value) {
+            ChangeDesktop(kPageDock, [&value](UltraDesktop::DesktopSettings& s) { s.dock.size = value; });
+        };
+        card->AddChild(dockSize_);
+    }
+    {
+        auto card = AddGroup(*page, "uos-dk-magnify-group", Tr("Icons under the pointer"));
+        dockMagnify_ = std::make_shared<PictureChoice>("uos-dk-magnify", kThirdTile);
+        std::vector<PictureOption> options;
+        for (const int percent : UltraDesktop::kDockMagnify) {
+            options.push_back({std::to_string(percent), UltraDesktop::DockMagnifyLabel(percent),
+                               [percent] { return Pictures::DockMagnified(percent); }, ""});
+        }
+        dockMagnify_->SetOptions(std::move(options));
+        dockMagnify_->onChosen = [this](const std::string& value) {
+            ChangeDesktop(kPageDock, [&value](UltraDesktop::DesktopSettings& s) { s.dock.magnify = std::atoi(value.c_str()); });
+        };
+        card->AddChild(dockMagnify_);
+    }
+    {
+        auto card = AddGroup(*page, "uos-dk-names-group", Tr("Names"));
+        dockNames_ = std::make_shared<PictureChoice>("uos-dk-names", kThirdTile);
+        dockNames_->SetOptions({{"shown", Tr("Name over the icon"), [] { return Pictures::DockNames(true); }, ""},
+                                {"none", Tr("No names"), [] { return Pictures::DockNames(false); }, ""}});
+        dockNames_->onChosen = [this](const std::string& value) {
+            ChangeDesktop(kPageDock, [&value](UltraDesktop::DesktopSettings& s) { s.dock.names = value == "shown"; });
+        };
+        card->AddChild(dockNames_);
+    }
+    AddStatus(page, kPageDock);
+    AddNotes(page, "uos-dk-note", {
+            Tr("Always visible: windows end above the dock, and the gap under it closes while a window touches it. "
+               "With the other two, windows have the whole height of the screen; the pointer at the foot of the "
+               "screen brings the dock back."),
+            SavedAtOnceNote(), SettingsFileNote()});
+    AddPage(kPageDock, page);
+}
+
+void UOSSettingsWindow::RefreshDockPage() {
+    const UltraDesktop::DockSettings dock = ReadDesktop(kPageDock).dock;
+    dockShow_->SetValue(dock.show);
+    dockSize_->SetValue(dock.size);
+    // A file may hold another percentage: no picture is the chosen one then.
+    dockMagnify_->SetValue(std::to_string(dock.magnify));
+    dockNames_->SetValue(dock.names ? "shown" : "none");
 }
 
 // ===== DESKTOP > TOOLBAR =====

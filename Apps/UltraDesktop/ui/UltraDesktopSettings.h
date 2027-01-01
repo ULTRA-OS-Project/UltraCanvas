@@ -408,7 +408,7 @@ struct ShortcutAction {
 std::string ShortcutActionLabel(const ShortcutAction& action);
 
 // How large the dock of the "dock" layout is, in logical px, by
-// DesktopSettings::dockSize.
+// DockSettings::size.
 struct DockMeasures {
     int icon = 24;
     int button = 36;            // an item: the icon and the ground around it
@@ -420,8 +420,8 @@ struct DockMeasures {
 };
 
 // The dock of the "dock" layout, the same on every screen that has one.
-// Chosen in UOS-Settings > Desktop > Taskbar, and under Dock in the menu of
-// the dock and of the desktop.
+// Chosen in UOS-Settings > Desktop > Dock, and under Dock in the menu of the
+// dock and of the desktop.
 struct DockSettings {
     std::string size = "small";          // DockMeasures::Of
     // How large an icon grows under the pointer, in percent, the ones beside
