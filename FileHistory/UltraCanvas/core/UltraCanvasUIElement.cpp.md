@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasUIElement.cpp
 
+- **4.6.1** (2027-01-01) a border's radius may be the theme's (ThemeRadius); a popup's rounded corners stay transparent
 - **4.6.0** (2026-12-30) IsPointerOver
 - **4.5.2** InvalidateRect asks for every pixel the element is drawn on, also at a fraction of a pixel
 - **4.5.1** FollowThemeDefault lives here: one for the process, on Windows too

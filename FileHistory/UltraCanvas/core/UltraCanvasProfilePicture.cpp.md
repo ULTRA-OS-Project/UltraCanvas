@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasProfilePicture.cpp
 
+- **1.3.1** (2027-01-01) the focus line is the theme's
 - **1.3.0** (2026-12-31) a drawing, a layered image or a 3D model as the picture (ChoosePicture, PlacePicture)
 - **1.2.2** Space and Return with Super, Ctrl or Alt held open no file dialog
 - **1.2.1** the zoom slider is reached by Tab; after a drag the arrow keys still move the picture

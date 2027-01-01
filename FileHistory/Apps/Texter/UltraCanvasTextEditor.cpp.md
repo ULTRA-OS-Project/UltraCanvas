@@ -1,5 +1,6 @@
 # Apps/Texter/UltraCanvasTextEditor.cpp
 
+- **2.20.1** (2027-01-01) the corners are the theme's
 - **2.20.0** (2026-12-31) Image in a word processor document takes drawings and 3D models too
 - **2.19.0** bold, italic, super- and subscript of a Markdown tab format the selection or the word at the caret and take the format away again; the sample text goes on an empty line only, and is selected exactly in every language; a code block encloses whole lines, a table goes below the line, a link takes the word at the caret as its title
 - **2.18.0** the list, quote and heading buttons of a Markdown tab switch the selected lines on, off or from one to another instead of adding a marker at every click; the sample text goes on an empty line only

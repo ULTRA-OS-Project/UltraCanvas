@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasSegmentedControl.cpp
 
+- **1.9.1** (2027-01-01) the corners are the theme's; the control with the keyboard shows the focus line
 - **1.9.0** (2026-12-22) style.minFontSize: captions too wide for the control are drawn smaller before they are shortened; a control laid out before it has a window no longer crashes in FitContent mode
 - **1.8.0** a one-character caption alone in its segment is centred on its ink (DrawTextCentredOnInk)
 - **1.8.0** SetSegmentBadge: a count chip after the caption; in Equal mode the control measures as wide as its widest segment times their number

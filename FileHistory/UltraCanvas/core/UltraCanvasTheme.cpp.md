@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasTheme.cpp
 
+- **1.9.1** (2027-01-01) ThemeShape::SetCorners, RowHeight, ThemeCorners
 - **1.9.0** (2026-12-30) ThemeShape::FromHost, FromHost with the shape
 - **1.8.0** AdaptDocumentColorToPage
 - **1.7.0** IsStockBlue / Accented

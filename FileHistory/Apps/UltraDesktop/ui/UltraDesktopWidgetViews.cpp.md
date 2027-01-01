@@ -1,5 +1,6 @@
 # Apps/UltraDesktop/ui/UltraDesktopWidgetViews.cpp
 
+- **0.10.1** (2027-01-01) the corners are the theme's
 - **0.10.0** PlaceSearchLanguage
 - **0.9.0** a price of less than one with four figures
 - **0.8.1** as many decimals beside a graph's lines as tell them apart

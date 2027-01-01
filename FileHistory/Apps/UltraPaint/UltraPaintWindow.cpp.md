@@ -1,5 +1,6 @@
 # Apps/UltraPaint/UltraPaintWindow.cpp
 
+- **2.19.1** (2027-01-01) the corners are the theme's
 - **2.19.0** (2026-12-29) a window built is shown to the registered extensions (UltraPaintExtension.h); UltraPaint has none
 - **2.18.0** the Adjust panel's Tint: its picker as the Colour card's, its colour the foreground's
 - **2.17.1** the layer opacity slider is reached by Tab; dragging it leaves the keys with the canvas

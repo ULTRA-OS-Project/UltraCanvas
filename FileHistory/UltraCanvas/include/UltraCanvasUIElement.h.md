@@ -1,5 +1,6 @@
 # UltraCanvas/include/UltraCanvasUIElement.h
 
+- **4.14.1** (2027-01-01) a border's radius may be ThemeRadius::Control, Surface or Mark: the theme's
 - **4.14.0** (2026-12-30) IsPointerOver: the pointer is over this element or one inside it
 - **4.13.0** OnWheelTravel: an element that scrolls or zooms takes a wheel event's measured travel; every other one keeps getting whole steps through OnEvent
 - **4.12.0** EndScrollByTouch: a scroll view that settles itself learns when the finger lets go
