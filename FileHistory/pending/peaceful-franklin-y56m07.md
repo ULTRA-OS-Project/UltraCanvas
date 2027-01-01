@@ -78,3 +78,28 @@ the picture, the phone number; the name in two parts
 
 ## Server/UltraStorePortal/ultrastore_portal/web/verify_mark.py
 checked_people
+
+## Server/UltraStorePortal/tests/test_help.py
+## Server/UltraStorePortal/ultrastore_portal/feedback/conversations.py
+## Server/UltraStorePortal/ultrastore_portal/feedback/management/__init__.py
+## Server/UltraStorePortal/ultrastore_portal/feedback/management/commands/__init__.py
+## Server/UltraStorePortal/ultrastore_portal/feedback/management/commands/feedback.py
+## Server/UltraStorePortal/ultrastore_portal/web/help.py
+## Server/UltraStorePortal/tests/test_feedback.py
+## Server/UltraStorePortal/tests/test_storage_accounts.py
+## Server/UltraStorePortal/tests/test_waiting.py
+## Server/UltraStorePortal/ultrastore_portal/accounts/shield.py
+## Server/UltraStorePortal/ultrastore_portal/api/feedback.py
+## Server/UltraStorePortal/ultrastore_portal/feedback/admin.py
+## Server/UltraStorePortal/ultrastore_portal/feedback/constants.py
+## Server/UltraStorePortal/ultrastore_portal/feedback/mail.py
+## Server/UltraStorePortal/ultrastore_portal/feedback/models.py
+## Server/UltraStorePortal/ultrastore_portal/feedback/services.py
+## Server/UltraStorePortal/ultrastore_portal/settings.py
+## Server/UltraStorePortal/ultrastore_portal/storage/accounts.py
+## Server/UltraStorePortal/ultrastore_portal/store/upkeep.py
+## Server/UltraStorePortal/ultrastore_portal/urls.py
+## Server/UltraStorePortal/ultrastore_portal/waiting.py
+## Server/UltraStorePortal/ultrastore_portal/web/context.py
+## Server/UltraStorePortal/ultrastore_portal/web/storefront.py
+Help: a question to the team as a conversation, from an application and from the help page, with its own statuses, trust and retention

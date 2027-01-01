@@ -29,7 +29,9 @@ STAFF = {"Authorization": "Bearer staff-token"}
 NOBODY: dict = {}
 
 
-class FeedbackCase(TestCase):
+class Service(TestCase):
+    """Two accounts and the calls of the service (test_help.py builds on it as well)."""
+
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.folder, ignore_errors=True)
@@ -86,6 +88,8 @@ class FeedbackCase(TestCase):
     def refused(self, response, status: int, code: str):
         self.assertEqual((response.status_code, response.json().get("error")), (status, code), response.content)
 
+
+class FeedbackCase(Service):
     # -- the products ------------------------------------------------------
     def test_seed_list_is_sound(self):
         products = seed_products()
@@ -130,7 +134,7 @@ class FeedbackCase(TestCase):
 
     def test_kinds_and_statuses(self):
         data = self.get("/v1/kinds").json()
-        self.assertEqual([k["kind"] for k in data["kinds"]], list(KINDS))
+        self.assertEqual([k["kind"] for k in data["kinds"]], list(KINDS[:4]), "an application from before Help does not hear of it (test_help.py)")
         self.assertEqual([k["always_private"] for k in data["kinds"]], [False, False, False, True])
         self.assertEqual(data["roadmap"], ["planned", "in_progress", "shipped"])
         self.assertEqual(set(STATUSES), set(KINDS))

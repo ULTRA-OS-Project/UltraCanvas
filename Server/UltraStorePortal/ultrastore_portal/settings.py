@@ -624,6 +624,12 @@ OPERATOR_TWO_FACTOR_DAYS = int(env("OPERATOR_TWO_FACTOR_DAYS", "14"))
 if OPERATOR_TWO_FACTOR_DAYS < 0:
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_OPERATOR_TWO_FACTOR_DAYS is 0 or more")
 
+# How long a conversation of Help is kept after it was solved
+# (feedback/conversations.py): then its words, its files and the address go.
+HELP_KEEP_DAYS = int(env("HELP_KEEP_DAYS", "730"))
+if HELP_KEEP_DAYS < 31:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_HELP_KEEP_DAYS is at least 31: a solved one can be opened again for 30")
+
 # The feedback board (feedback/, UltraFeedback), under <root>/feedback/. The
 # team is the portal's operators, signed in (accounts/operators.py); the
 # static token, when one is set, is an admin with no person behind it - for

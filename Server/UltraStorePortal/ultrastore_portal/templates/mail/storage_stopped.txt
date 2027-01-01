@@ -11,7 +11,11 @@ the same page that shows what you keep:
 {% endif %}
 {{ page }}
 {% if stopped %}
-If you think this is a mistake, or have a question, write to {{ support }}.
+If you think this is a mistake, or have a question, write to us here:
+
+{{ help }}
+
+or by mail to {{ support }}.
 {% endif %}
 {{ brand|default:"UltraStore" }}
 {% endautoescape %}

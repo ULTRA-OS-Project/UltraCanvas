@@ -222,7 +222,7 @@ class QueueTests(ShopCase):
     def test_it_names_everything_that_waits_and_where_it_is_decided(self):
         self.assertEqual(self.client.get("/v1/operators/waiting").status_code, 401)
         nothing = self.ask().json()
-        self.assertEqual((nothing["count"], [g["kind"] for g in nothing["groups"]]), (0, ["ads", "apps", "products", "publishers", "affiliates", "reports"]))
+        self.assertEqual((nothing["count"], [g["kind"] for g in nothing["groups"]]), (0, ["help", "ads", "apps", "products", "publishers", "affiliates", "reports"]))
         self.assertEqual([n["kind"] for n in nothing["notices"]], ["policy"])
         Placement.objects.filter(area="market").exclude(key="market-search").update(state=Placement.OPEN)
         lamp = self.make_product(self.acme, "goods", "org.acme.lamp", "Aura lamp", "40.00", genre="home", stock=9)
@@ -235,7 +235,7 @@ class QueueTests(ShopCase):
         Report.objects.create(target="org.acme.lamp", kind="fraud", text="Not what it says.")
         found = self.ask().json()
         groups = {g["kind"]: g for g in found["groups"]}
-        self.assertEqual({kind: g["count"] for kind, g in groups.items()}, {"ads": 1, "apps": 1, "products": 1, "publishers": 1, "affiliates": 0, "reports": 1})
+        self.assertEqual({kind: g["count"] for kind, g in groups.items()}, {"help": 0, "ads": 1, "apps": 1, "products": 1, "publishers": 1, "affiliates": 0, "reports": 1})
         self.assertEqual(found["count"], 5)
         self.assertEqual((groups["ads"]["items"][0]["title"], groups["ads"]["items"][0]["url"]), ("Aura lamp", f"{ROOT}/operator/promote/ads/{campaign.pk}/"))
         self.assertEqual((groups["products"]["items"][0]["title"], groups["products"]["items"][0]["by"]), ("The Salt Garden", "Acme, Books and audiobooks"))
@@ -254,7 +254,7 @@ class QueueTests(ShopCase):
 
     def test_a_role_reads_all_and_is_told_what_is_its_own(self):
         User.objects.create_user("rita@example.org", PASSWORD, name="Rita", email_verified=True, is_staff=True, operator_roles=["reviewer"])
-        self.assertEqual({g["kind"] for g in self.ask("rita@example.org").json()["groups"] if g["yours"]}, {"apps", "products", "publishers"})
+        self.assertEqual({g["kind"] for g in self.ask("rita@example.org").json()["groups"] if g["yours"]}, {"help", "apps", "products", "publishers"})
 
     def test_the_policy_prepared_and_put_in_force(self):
         self.sign_in("operator@example.org")

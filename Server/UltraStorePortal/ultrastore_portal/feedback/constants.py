@@ -10,20 +10,27 @@ from __future__ import annotations
 import json
 from importlib import resources
 
-KINDS = ("error", "feature", "proposal", "inquiry")
+SUPPORT = "support"   # Help: a question to the team, one conversation (conversations.py)
+KINDS = ("error", "feature", "proposal", "inquiry", SUPPORT)
+# Between the person and the team, always: never on the board, in a search,
+# in a vote, or merged into another.
+PRIVATE_KINDS = ("inquiry", SUPPORT)
+FEEDBACK_KINDS = tuple(kind for kind in KINDS if kind != SUPPORT)
 # What an item can be, per kind, in the order a person meets them.
 STATUSES: dict[str, tuple[str, ...]] = {
     "error": ("new", "accepted", "clarifying", "confirmed", "planned", "in_progress", "shipped", "declined", "forwarded", "duplicate"),
     "feature": ("new", "accepted", "clarifying", "under_review", "planned", "in_progress", "shipped", "declined", "forwarded", "duplicate"),
     "proposal": ("new", "accepted", "clarifying", "under_review", "planned", "in_progress", "shipped", "declined", "forwarded", "duplicate"),
     "inquiry": ("new", "clarifying", "quoted", "accepted", "in_work", "delivered", "declined", "forwarded"),
+    SUPPORT: ("new", "in_progress", "clarifying", "solved"),
 }
 # What the people read for them: accepted "Accepted", clarifying
 # "Questioned" (the team asked the sender something), confirmed "Verified",
 # declined "Rejected", forwarded "Forwarded to email" (the conversation goes
-# on by email with whoever is in charge).
+# on by email with whoever is in charge). For Help, clarifying is "Waiting for
+# you": the team asked, or wrote first.
 ROADMAP_STATUSES = ("planned", "in_progress", "shipped")
-CLOSED_STATUSES = ("shipped", "declined", "duplicate", "delivered")
+CLOSED_STATUSES = ("shipped", "declined", "duplicate", "delivered", "solved")
 PRIORITIES = ("", "low", "normal", "high", "urgent")
 PRODUCT_KINDS = ("app", "library")
 OTHER_PRODUCT = "other"
@@ -37,7 +44,7 @@ TEAM_NAME = "The ULTRA OS team"
 
 # The standard replies the service starts with: a text the team sends with
 # one click, and the status the item takes with it. `kinds` empty: every
-# kind. {name} is the sender's name, {title} the item's, {product} what it is
+# kind but Help, whose statuses are its own. {name} is the sender's name, {title} the item's, {product} what it is
 # about. `body` is the English text; `texts` the same in other languages, by
 # language tag - the team's app fills in the one in the sender's language.
 # The team changes, adds and removes them in UltraFeedback Admin.
@@ -67,6 +74,32 @@ SEED_REPLIES: tuple[dict, ...] = (
     {"id": "inquiry-received", "title": "Inquiry received", "status": "accepted", "kinds": ["inquiry"],
      "body": "Thanks for your inquiry. We are looking at the task and will come back to you with an offer."},
 )
+# Help's own. `shown`: offered to a person whose question has its words,
+# before they send it (conversations.fitting) - so it answers by itself, and
+# holds no {placeholder}.
+SEED_HELP_REPLIES: tuple[dict, ...] = (
+    {"id": "help-received", "title": "Help: we are looking into it", "status": "in_progress", "kinds": [SUPPORT],
+     "body": "Thank you for writing to us. We are looking into it and will answer you here."},
+    {"id": "help-question", "title": "Help: we need more from you", "status": "clarifying", "kinds": [SUPPORT],
+     "body": "To help you we need a little more from you: "},
+    {"id": "help-solved", "title": "Help: solved", "status": "solved", "kinds": [SUPPORT],
+     "body": "This should be solved now. If it is not, just answer here within 30 days."},
+    {"id": "help-password", "title": "Help: forgotten password", "status": "solved", "kinds": [SUPPORT], "shown": True,
+     "body": "You can choose a new password yourself: on the sign-in page follow the link for a forgotten password, and then the link we mail to you."},
+    {"id": "help-two-factor", "title": "Help: lost phone, two-factor code", "status": "clarifying", "kinds": [SUPPORT], "shown": True,
+     "body": "If you lost the phone with your authenticator app, sign in with one of your recovery codes instead of the code. If you have none left, write to us: "
+             "we can take two-factor sign-in off your account. That takes three days, to protect you from somebody who only says they are you."},
+    {"id": "help-purchase", "title": "Help: a purchase on a new computer", "status": "solved", "kinds": [SUPPORT], "shown": True,
+     "body": "What you bought is listed on your account's page, with the receipt and the licence. On a new computer sign in to UltraStore with the same account and "
+             "install the app again: your licence comes with it."},
+    {"id": "help-subscription", "title": "Help: end a subscription", "status": "solved", "kinds": [SUPPORT], "shown": True,
+     "body": "You can end a subscription yourself: open the purchase from your account's page and choose to end it. What you paid for stays yours until the last day "
+             "that is paid."},
+    {"id": "help-storage", "title": "Help: cloud storage is full", "status": "solved", "kinds": [SUPPORT], "shown": True,
+     "body": "When your cloud storage is full, nothing that is there is lost, and nothing new is stored. Delete files you no longer need, or choose more storage on your "
+             "account's page."},
+)
+
 
 def _data(name: str):
     return json.loads(resources.files(__package__).joinpath(name).read_text(encoding="utf-8"))

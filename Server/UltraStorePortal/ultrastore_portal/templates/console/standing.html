@@ -13,11 +13,11 @@
   {% elif publisher.state == "rejected" %}
     <h2>The application was not accepted</h2>
     <p>{{ publisher.decision_message|linebreaksbr }}</p>
-    <p class="text-secondary mb-0">Write to the store's operator if something here is wrong.</p>
+    <p class="text-secondary mb-0"><a href="{% url 'store:help' %}?about=decision:publisher:{{ publisher.slug }}">Write to us</a> if something here is wrong.</p>
   {% else %}
     <h2>This publisher account is suspended</h2>
     <p>{{ publisher.decision_message|linebreaksbr }}</p>
-    <p class="text-secondary mb-0">{% if publisher.advertiser_only %}Its ads are not shown{% else %}Its apps are out of the store, and its ads are not shown,{% endif %} until the operator reinstates it.</p>
+    <p class="text-secondary mb-0">{% if publisher.advertiser_only %}Its ads are not shown{% else %}Its apps are out of the store, and its ads are not shown,{% endif %} until the operator reinstates it. <a href="{% url 'store:help' %}?about=decision:publisher:{{ publisher.slug }}">Write to us</a> if you think this is a mistake.</p>
   {% endif %}
 </div></div>
 {% endblock %}

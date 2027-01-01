@@ -9,12 +9,14 @@ Anyone (the public board is read without signing in):
   GET  /v1/items[?kind=&product=&status=&q=&sort=top|new|active&offset=&limit=]   the public items -> {items, total}
   GET  /v1/items/similar?title=[&kind=] the public items a new title resembles: shown before a person writes the same again
   GET  /v1/items/{id}                   a public item with its thread and the names of its attachments
+  GET  /v1/help/answers?q=[&language=]  the standard replies that fit a question for the team: shown before it is sent -> {answers: [{id, text}]}
   GET  /v1/roadmap                      the public items planned, in progress and shipped -> {planned, in_progress, shipped}
   GET  /healthz
 A signed-in person (Authorization: Bearer <access token of the account's sign-in>, identity/provider.py):
   GET  /v1/me                           {id, name, mail}: mail - whether the team's answers are mailed too
   PUT  /v1/me/settings                  {mail}
-  POST /v1/items                        {kind, product, product_other?, component?, title, body, fields?, private?, language?} -> the item
+  POST /v1/items                        {kind, product, product_other?, component?, title, body, fields?, private?, language?} -> the item;
+                                        of the kind support also {about?, continues?}
   GET  /v1/me/items                     their own items, the private ones too, each with `unread`; GET /v1/me/following the ones they follow
   GET  /v1/items/{id}                   as above, and their own private ones, with the private fields and `voted`, `following`
   POST /v1/items/{id}/comments          {body}
@@ -22,21 +24,31 @@ A signed-in person (Authorization: Bearer <access token of the account's sign-in
   POST /v1/items/{id}/seen              the item read: its unread count is nought again
   POST /v1/items/{id}/attachments?name= the file's bytes as the body (their own item only) -> the attachment
   GET  /v1/items/{id}/attachments/{aid} the bytes (the author and the team only: a screenshot shows a person's screen)
+Help - the kind "support", a question to the team (feedback/conversations.py) - is always private, and no list, count or /v1/kinds
+names it to an application that did not ask (?help=1, or kind=support): one from before it was there knows nothing of it. Such an
+item carries `help`: {channel, about: {kind, id, title}, waiting_for_you, continues, solved_at}. `about` is what was picked -
+"order:<id>", "storage", "account", "app:<id>", "decision:<what>:<id>" - and the person's own. A comment opens a solved one again for
+30 days; then it is refused (409 solved_long_ago), and a new one names it (`continues`).
 The team (Authorization: Bearer <an operator's session from POST <root>/v1/operators/signin, api/operators.py, or the staff token>;
           an auditor reads, the other roles write):
-  GET  /v1/admin/me
+  GET  /v1/admin/me                     {id, name, role, permissions}
   GET  /v1/admin/items[?kind=&product=&status=&assignee=&q=&sort=&offset=&limit=]   every item, private ones included
   GET  /v1/admin/items/{id}             with the team's notes, the priority, the assignee, the author's account id
   PUT  /v1/admin/items/{id}             {status?, priority?, assignee?, release_target?, kind?, product?, product_other?, component?, private?, title?}
   POST /v1/admin/items/{id}/comments    {body, internal?, status?}: an answer the person reads, or a note for the team
-                                        (an answer is also mailed to the sender, in their language)
+                                        (an answer is also mailed to the sender, in their language); `after` - the last
+                                        entry that was read: 409 answered_meanwhile when somebody else wrote since
+  POST /v1/admin/items/{id}/open        a conversation of Help is looked at -> {opened}: who else has it open, or {}
+  POST /v1/admin/conversations          {account, title, body, about?}: the team writes first
   POST /v1/admin/items/{id}/forward     {to, note?}: the item mailed to a colleague, who answers the sender by
                                         email (Reply-To); it becomes "forwarded"
   POST /v1/admin/items/{id}/merge       {into}: a duplicate - its votes and followers go to the other item
-  GET  /v1/admin/replies                the standard replies; PUT /v1/admin/replies/{id} {title, body, status?, kinds?, position?, texts?}, DELETE ...
+  GET  /v1/admin/replies                the standard replies; PUT /v1/admin/replies/{id} {title, body, status?, kinds?, position?, texts?, shown?}, DELETE ...
   GET  /v1/admin/products               every product, the internal and the retired ones too
   PUT  /v1/admin/products/{id}          {name, kind, description?, icon?, internal?, retired?, components?, assignee?}
   GET  /v1/admin/stats
+For the team `help` also says who is talking (`trust`: account, address, nothing), the proved address (who opens people reads it), who
+has it open, since when it waits, and `closed` where the thing it is about is not theirs to open.
 
 Errors are {"error", "error_description"} with a 4xx status, as everywhere
 in the portal's JSON service.
@@ -51,6 +63,7 @@ import re
 from typing import Any
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.exceptions import RequestDataTooBig
 from django.db import transaction
 from django.http import FileResponse, HttpResponse, JsonResponse
@@ -58,9 +71,9 @@ from django.http.response import HttpResponseBase
 from django.views.decorators.csrf import csrf_exempt
 
 from ..accounts import operators
-from ..feedback import mail, services
-from ..feedback.constants import (CLOSED_STATUSES, KINDS, MAX_FIELD_CHARS, MAX_FIELDS, OTHER_PRODUCT, PRIORITIES, PRODUCT_KINDS, ROADMAP_STATUSES,
-                                  STATUSES, TEAM_NAME)
+from ..feedback import conversations, mail, services
+from ..feedback.constants import (CLOSED_STATUSES, FEEDBACK_KINDS, KINDS, MAX_FIELD_CHARS, MAX_FIELDS, OTHER_PRODUCT, PRIORITIES, PRIVATE_KINDS,
+                                  PRODUCT_KINDS, ROADMAP_STATUSES, STATUSES, SUPPORT, TEAM_NAME)
 from ..feedback.models import Attachment, Entry, Item
 from ..identity import provider
 
@@ -283,6 +296,19 @@ def check_kind(kind: str) -> None:
         raise Refused(400, "bad_kind", "The kind is one of " + ", ".join(KINDS))
 
 
+def help_too(request) -> bool:
+    """Whether the application knows the conversations of Help."""
+    return request.GET.get("help", "") == "1"
+
+
+def of_conversation(work):
+    """What a conversation refuses, as this service says it."""
+    try:
+        return work()
+    except conversations.Refused as refused:
+        raise Refused(refused.status, refused.code, str(refused)) from None
+
+
 def check_listing(kind: str, status: str) -> None:
     if kind:
         check_kind(kind)
@@ -303,8 +329,10 @@ def item_or_404(item_id: int, *, viewer=None, as_staff: bool = False) -> Item:
     return found
 
 
-def with_thread(found: Item, *, viewer=None, as_staff: bool = False) -> dict:
+def with_thread(found: Item, *, viewer=None, as_staff: bool = False, who: dict | None = None) -> dict:
     out = services.item_object(found, viewer=viewer, staff=as_staff)
+    if found.kind == SUPPORT:
+        out["help"] = conversations.describe(found, who=who if as_staff else None)
     out["entries"] = services.entries(found, viewer=viewer, staff=as_staff)
     out["attachments"] = services.attachments(found, readable_by_asker=bool(as_staff or out["own"]))
     return out
@@ -328,7 +356,7 @@ def products(request):
 
 
 def kinds(request):
-    return {"kinds": [{"kind": k, "statuses": list(STATUSES[k]), "always_private": k == "inquiry"} for k in KINDS],
+    return {"kinds": [{"kind": k, "statuses": list(STATUSES[k]), "always_private": k in PRIVATE_KINDS} for k in (KINDS if help_too(request) else FEEDBACK_KINDS)],
             "roadmap": list(ROADMAP_STATUSES), "closed": list(CLOSED_STATUSES)}
 
 
@@ -346,6 +374,10 @@ def similar(request):
     kind = request.GET.get("kind", "")
     check_listing(kind, "")
     return {"items": services.similar(request.GET.get("title", "")[:200], kind=kind)}
+
+
+def help_answers(request):
+    return {"answers": conversations.fitting(request.GET.get("q", "")[:400], language_tag(request.GET.get("language", "")))}
 
 
 def roadmap(request):
@@ -393,8 +425,13 @@ def add_item(request):
     fields = clean_fields(text_map(body, "fields") or {})
     if services.items_by(who, 3600) >= settings.FEEDBACK_ITEMS_PER_HOUR:
         raise too_many()
+    if kind == SUPPORT:
+        made = of_conversation(lambda: conversations.begin(
+            title=title, body=text(body, "body", TEXT_CHARS, 1).strip(), author=who, about=text(body, "about", 200), language=language_tag(text(body, "language", 16)),
+            fields=fields, product=product, product_other=product_other, component=component, continues=whole(body.get("continues") or 0, "continues")))
+        return with_thread(made, viewer=who)
     # An inquiry is between the person and the team, always.
-    private = True if kind == "inquiry" else bool(optional_flag(body, "private"))
+    private = kind in PRIVATE_KINDS or bool(optional_flag(body, "private"))
     return services.add_item(kind=kind, product=product, product_other=product_other, component=component, title=title,
                              body=text(body, "body", TEXT_CHARS).strip(), fields=fields, private=private, author=who,
                              language=language_tag(text(body, "language", 16)))
@@ -409,7 +446,7 @@ def _with_unread(who, items: list[dict]) -> list[dict]:
 
 def my_items(request):
     who = person(request)
-    items, total = services.list_items(viewer=who, mine=True, sort="active", limit=200)
+    items, total = services.list_items(viewer=who, mine=True, sort="active", limit=200, help_too=help_too(request))
     _with_unread(who, items)
     return {"items": items, "total": total, "unread": sum(i["unread"] for i in items)}
 
@@ -428,7 +465,10 @@ def add_comment(request, item_id: int):
     said = text(body_of(request), "body", TEXT_CHARS, 1)
     if services.comments_by(who, 3600) >= settings.FEEDBACK_COMMENTS_PER_HOUR:
         raise too_many()
-    entry = services.add_entry(found, kind=Entry.COMMENT, author=who, author_name=services.shown_name(who), staff=False, body=said.strip())
+    if found.kind == SUPPORT:
+        entry = of_conversation(lambda: conversations.answer(found, body=said.strip(), author=who))
+    else:
+        entry = services.add_entry(found, kind=Entry.COMMENT, author=who, author_name=services.shown_name(who), staff=False, body=said.strip())
     services.mark_seen(found, who)
     return entry
 
@@ -436,7 +476,10 @@ def add_comment(request, item_id: int):
 def _vote(on: bool):
     def vote(request, item_id: int):
         who = person(request)
-        return {"votes": services.set_vote(item_or_404(item_id, viewer=who), who, on), "voted": on}
+        found = item_or_404(item_id, viewer=who)
+        if found.kind == SUPPORT:
+            raise Refused(400, "no_votes", "Nobody votes for a question to the team")
+        return {"votes": services.set_vote(found, who, on), "voted": on}
     return vote
 
 
@@ -511,19 +554,45 @@ def admin_me(request):
 
 
 def admin_items(request):
-    staff(request)
+    who = staff(request)
     kind, status = request.GET.get("kind", ""), request.GET.get("status", "")
     check_listing(kind, status)
     offset, limit = page(request)
     items, total = services.list_items(staff=True, kind=kind, product=request.GET.get("product", ""), status=status,
                                        assignee=request.GET.get("assignee"), query=request.GET.get("q", ""), sort=request.GET.get("sort", "new"),
-                                       offset=offset, limit=limit)
+                                       offset=offset, limit=limit, help_too=help_too(request))
+    beside = {row.pk: row for row in Item.objects.filter(pk__in=[i["id"] for i in items], kind=SUPPORT).select_related("help", "author")}
+    for found in items:
+        if found["id"] in beside:
+            found["help"] = conversations.describe(beside[found["id"]], who=who)
     return {"items": items, "total": total, "offset": offset}
 
 
 def admin_item(request, item_id: int):
-    staff(request)
-    return with_thread(item_or_404(item_id, as_staff=True), as_staff=True)
+    who = staff(request)
+    return with_thread(item_or_404(item_id, as_staff=True), as_staff=True, who=who)
+
+
+def admin_open(request, item_id: int):
+    """Somebody who may answer looks at a conversation: the others are told."""
+    who = staff(request, writing=True)
+    found = item_or_404(item_id, as_staff=True)
+    return {"opened": conversations.open_for(found, who) if found.kind == SUPPORT else {}}
+
+
+def admin_begin(request):
+    """The team writes first, to an account it has open: who opens people."""
+    who = staff(request, writing=True)
+    if "people.read" not in who["permissions"]:
+        raise Refused(403, "forbidden", f"The role {who['role']} writes to nobody who did not write first")
+    body = body_of(request)
+    author = get_user_model().objects.filter(pk=whole(body.get("account"), "account"), is_active=True, email_verified=True).first()
+    if author is None:
+        raise Refused(404, "no_such_account", "No such account")
+    title = " ".join(text(body, "title", 200, 4).split())
+    made = of_conversation(lambda: conversations.begin_by_team(who=who, author=author, title=title, body=text(body, "body", TEXT_CHARS, 1).strip(),
+                                                               about=text(body, "about", 200)))
+    return with_thread(made, as_staff=True, who=who)
 
 
 def admin_update(request, item_id: int):
@@ -537,6 +606,8 @@ def admin_update(request, item_id: int):
     kind = found.kind
     if sent["kind"] is not None and sent["kind"] != kind:
         check_kind(sent["kind"])
+        if SUPPORT in (kind, sent["kind"]):   # what somebody told the team alone never becomes anything else, nor the other way round
+            raise Refused(400, "bad_kind", "A conversation of Help stays one, and nothing else becomes one")
         kind = changes["kind"] = sent["kind"]
     status = sent["status"] if sent["status"] is not None else found.status
     if status not in STATUSES[kind]:
@@ -561,14 +632,14 @@ def admin_update(request, item_id: int):
         changes.update(product=product, product_other=product_other, component=component)
     private = optional_flag(body, "private")
     private = found.private if private is None else private
-    if kind == "inquiry":
+    if kind in PRIVATE_KINDS:
         private = True
     if private != found.private:
         changes["private"] = private
     services.update_item(found, **changes)
     if status != found.status:
         services.set_status(found, who, status)
-    return with_thread(found, as_staff=True)
+    return with_thread(found, as_staff=True, who=who)
 
 
 def admin_comment(request, item_id: int):
@@ -579,10 +650,20 @@ def admin_comment(request, item_id: int):
     # The status the item takes with the answer (a standard reply sets one).
     if status is not None:
         check_status(found.kind, status)
+    # `after`: the last entry the writer has read. Somebody else's answer since then is read first.
+    if not internal and body.get("after") is not None:
+        newer = found.entries.filter(pk__gt=whole(body["after"], "after"), kind=Entry.COMMENT).exclude(staff=True, operator=who["id"]).first()
+        if newer is not None:
+            raise Refused(409, "answered_meanwhile", f"{newer.author_name} wrote here meanwhile: read it first")
     entry = services.add_entry(found, kind=Entry.NOTE if internal else Entry.COMMENT, author_name=who["name"], staff=True, body=said.strip(),
                                operator=who["id"])
     if status is not None and status != found.status:
         services.set_status(found, who, status)
+    if found.kind == SUPPORT:
+        if not internal:
+            conversations.answered(found)
+            conversations.tell(found, said)
+        return entry
     # The answer by mail too, in the sender's language - unless they turned that off.
     author = found.author
     if mail.configured() and not internal and author is not None and author.is_active and services.wants_mail(author):
@@ -600,6 +681,8 @@ def admin_forward(request, item_id: int):
     to, note = text(body, "to", 254, 3).strip(), text(body, "note", 4000)
     if not EMAIL.match(to):
         raise Refused(400, "bad_address", "That is not an email address")
+    if found.kind == SUPPORT:
+        raise Refused(400, "not_forwarded", "A conversation of Help is not mailed on: give it to a colleague here")
     if not mail.configured():
         raise Refused(503, "no_mail", "This service sends no mail: ULTRASTORE_PORTAL_SMTP_URL is not set")
     about = (services.product(found.product) or {}).get("name", "") or found.product_other
@@ -620,18 +703,18 @@ def admin_merge(request, item_id: int):
     target = item_or_404(whole(body_of(request).get("into"), "into"), as_staff=True)
     if target.pk == found.pk or target.status == "duplicate":
         raise Refused(400, "bad_merge", "An item is merged into another one that is not a duplicate itself")
-    if "duplicate" not in STATUSES[found.kind] or target.private != found.private:
+    if "duplicate" not in STATUSES[found.kind] or "duplicate" not in STATUSES[target.kind] or target.private != found.private:
         raise Refused(400, "bad_merge", "An inquiry is not merged, and a private item not into a public one")
     services.merge(found, target)
     services.update_item(found, duplicate_of=target)
     services.set_status(found, who, "duplicate")
-    return with_thread(target, as_staff=True)
+    return with_thread(target, as_staff=True, who=who)
 
 
 # ----- the standard replies -----
 def admin_replies(request):
     staff(request)
-    return {"replies": services.replies()}
+    return {"replies": services.replies(help_too=help_too(request))}
 
 
 def admin_put_reply(request, reply_id: str):
@@ -644,7 +727,7 @@ def admin_put_reply(request, reply_id: str):
     reply_kinds = [k for k in KINDS if k in sent_kinds]
     for kind in sent_kinds:
         check_kind(kind)
-    if status and not all(status in STATUSES[k] for k in (reply_kinds or KINDS)):
+    if status and not all(status in STATUSES[k] for k in (reply_kinds or FEEDBACK_KINDS)):
         raise Refused(400, "bad_status", "Not every kind this reply is for has that status")
     position = body.get("position")
     sent_texts, texts = text_map(body, "texts"), None   # the text in other languages, by language tag; None keeps them
@@ -655,8 +738,11 @@ def admin_put_reply(request, reply_id: str):
                 raise Refused(400, "bad_language", "A text's language is a tag such as de or pt-BR")
             if words.strip() and language_tag(tag) != "en":   # English is the body itself
                 texts[language_tag(tag)] = words.strip()
+    shown = optional_flag(body, "shown")
+    if shown and any(re.search(r"\{\w+\}", words) for words in (said, *(texts or {}).values())):
+        raise Refused(400, "bad_text", "A reply that is shown before anybody asks has no {name} to fill in")
     return services.put_reply(reply_id, title=" ".join(title.split()), body=said.strip(), status=status, kinds=reply_kinds,
-                              position=None if position is None else whole(position, "position"), texts=texts)
+                              position=None if position is None else whole(position, "position"), texts=texts, shown=shown)
 
 
 def admin_delete_reply(request, reply_id: str):
@@ -686,7 +772,7 @@ def admin_put_product(request, product_id: str):
 
 def admin_stats(request):
     staff(request)
-    return services.counts()
+    return services.counts(help_too=help_too(request))
 
 
 vote_on, vote_off = _vote(True), _vote(False)

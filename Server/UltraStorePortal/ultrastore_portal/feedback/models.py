@@ -17,6 +17,8 @@ words (`author_name`) is written down with the words.
 
 from __future__ import annotations
 
+import secrets
+
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
@@ -73,6 +75,44 @@ class Item(models.Model):
 
     def __str__(self) -> str:
         return f"{self.pk}: {self.title}"
+
+
+def _public_id() -> str:
+    return secrets.token_urlsafe(12)
+
+
+def _secret() -> str:
+    return secrets.token_urlsafe(32)
+
+
+class Help(models.Model):
+    """What a conversation has beside its item (kind "support",
+    conversations.py): what it is about, how it came, and where somebody
+    without an account reads it."""
+
+    APP, PAGE, TEAM = "app", "page", "team"
+
+    item = models.OneToOneField(Item, on_delete=models.CASCADE, related_name="help")
+    public_id = models.CharField(max_length=32, unique=True, default=_public_id, editable=False)
+    secret = models.CharField(max_length=64, default=_secret, editable=False)
+    about_kind = models.CharField(max_length=16, blank=True)
+    about_ref = models.CharField(max_length=130, blank=True)
+    channel = models.CharField(max_length=16, default=APP)     # the application, the help page, or the team wrote first
+    email = models.EmailField(blank=True, db_index=True)       # of somebody without an account; an account's is the account's
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    waiting_since = models.DateTimeField(null=True, blank=True, db_index=True)   # for the team
+    solved_at = models.DateTimeField(null=True, blank=True)
+    continues = models.ForeignKey(Item, null=True, blank=True, on_delete=models.SET_NULL, related_name="continued")
+    opened_id = models.CharField(max_length=40, blank=True)    # who of the team looked last, and when
+    opened_name = models.CharField(max_length=120, blank=True)
+    opened_at = models.DateTimeField(null=True, blank=True)
+    emptied_at = models.DateTimeField(null=True, blank=True)   # when the words were no longer kept
+
+    class Meta:
+        verbose_name_plural = "help"
+
+    def __str__(self) -> str:
+        return f"help {self.item_id}"
 
 
 class Entry(models.Model):
@@ -150,7 +190,8 @@ class Attachment(models.Model):
 class Reply(models.Model):
     """A standard reply: a text the team sends with one click and the
     status the item takes with it. `body` is the English text, `texts` the
-    same in other languages by language tag; `kinds` empty: every kind."""
+    same in other languages by language tag; `kinds` empty: every kind but
+    Help."""
 
     reply_id = models.CharField(max_length=40, unique=True)
     title = models.CharField(max_length=120)
@@ -159,6 +200,7 @@ class Reply(models.Model):
     kinds = models.JSONField(default=list, blank=True)
     position = models.IntegerField(default=0)
     texts = models.JSONField(default=dict, blank=True)
+    shown = models.BooleanField("may be shown", default=False, help_text="Offered to a person whose question has its words, before they send it.")
 
     class Meta:
         ordering = ["position", "title"]

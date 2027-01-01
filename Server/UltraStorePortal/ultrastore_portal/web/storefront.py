@@ -177,7 +177,7 @@ def terms(request):
 
 
 def robots(request):
-    lines = ["User-agent: *", "Disallow: /console/", "Disallow: /operator/", "Disallow: /admin/", "Disallow: /account/", "Disallow: /promote/",
+    lines = ["User-agent: *", "Disallow: /console/", "Disallow: /operator/", "Disallow: /admin/", "Disallow: /account/", "Disallow: /promote/", "Disallow: /help/write/",
              f"Sitemap: {settings.BASE_URL}/sitemap.xml", ""]
     return HttpResponse("\n".join(lines), content_type="text/plain")
 

@@ -28,6 +28,7 @@ from .identity import sso
 from .identity import views as oidc
 from .identity.hosts import account_page, on_account_host
 from .verify.urls import operator_verify_patterns, verify_api_patterns, verify_patterns
+from .web import help as help_page
 from .web import account, affiliates, console, direct_ads, news, operator, operator_staff, pay, promote, reviews, shops, shops_console, storage, storage_accounts, storefront, verification
 
 
@@ -63,6 +64,9 @@ store_patterns = ([
     path("apps/<appid:app_id>/review/", reviews.write, name="review_write"),
     path("reports/<str:public_id>/", storefront.report_outcome, name="report_outcome"),
     path("publisher/<slug:slug>/", storefront.publisher_page, name="publisher"),
+    path("help/", help_page.page, name="help"),
+    path("help/write/<str:token>/", help_page.write, name="help_write"),
+    path("help/<str:public_id>/", help_page.conversation, name="help_conversation"),
     path("terms/", storefront.terms, name="terms"),
     path("robots.txt", storefront.robots, name="robots"),
     path("sitemap.xml", storefront.sitemap, name="sitemap"),
@@ -312,6 +316,7 @@ feedback_patterns = ([
     path("v1/kinds", feedback.route(GET=feedback.kinds), name="kinds"),
     path("v1/roadmap", feedback.route(GET=feedback.roadmap), name="roadmap"),
     path("v1/items", feedback.route(GET=feedback.list_items, POST=feedback.add_item), name="items"),
+    path("v1/help/answers", feedback.route(GET=feedback.help_answers), name="help_answers"),
     path("v1/items/similar", feedback.route(GET=feedback.similar), name="similar"),
     path("v1/items/<int:item_id>", feedback.route(GET=feedback.get_item), name="item"),
     path("v1/items/<int:item_id>/comments", feedback.route(POST=feedback.add_comment), name="comments"),
@@ -328,6 +333,8 @@ feedback_patterns = ([
     path("v1/admin/items", feedback.route(GET=feedback.admin_items), name="admin_items"),
     path("v1/admin/items/<int:item_id>", feedback.route(GET=feedback.admin_item, PUT=feedback.admin_update), name="admin_item"),
     path("v1/admin/items/<int:item_id>/comments", feedback.route(POST=feedback.admin_comment), name="admin_comments"),
+    path("v1/admin/items/<int:item_id>/open", feedback.route(POST=feedback.admin_open), name="admin_open"),
+    path("v1/admin/conversations", feedback.route(POST=feedback.admin_begin), name="admin_begin"),
     path("v1/admin/items/<int:item_id>/forward", feedback.route(POST=feedback.admin_forward), name="admin_forward"),
     path("v1/admin/items/<int:item_id>/merge", feedback.route(POST=feedback.admin_merge), name="admin_merge"),
     path("v1/admin/replies", feedback.route(GET=feedback.admin_replies), name="admin_replies"),

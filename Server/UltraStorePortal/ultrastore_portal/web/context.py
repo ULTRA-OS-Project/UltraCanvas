@@ -44,7 +44,7 @@ def portal(request):
         "factor_address": operators.factor_address,
         # What the operator has still to look at (operator/base.html). Asked for once, and only by a page that shows it.
         "ads_waiting": lru_cache(waiting.ads_count), "products_waiting": lru_cache(waiting.products_count),
-        "checks_waiting": lru_cache(verify.waiting_count),
+        "checks_waiting": lru_cache(verify.waiting_count), "questions_waiting": lru_cache(waiting.questions_count),
         "shops": shops_constants.SHOPS,
         "basket_count": SimpleLazyObject(lambda: shops_services.basket_count(request)),
     }

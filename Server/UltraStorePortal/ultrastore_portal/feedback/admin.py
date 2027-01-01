@@ -8,7 +8,7 @@ edited as in the application.
 from django.contrib import admin
 
 from ..store.admin import ReadOnlyAdmin
-from .models import Attachment, Entry, Item, Product, Reply
+from .models import Attachment, Entry, Help, Item, Product, Reply
 
 
 @admin.register(Product)
@@ -20,7 +20,7 @@ class ProductAdmin(admin.ModelAdmin):
 
 @admin.register(Reply)
 class ReplyAdmin(admin.ModelAdmin):
-    list_display = ["reply_id", "title", "status", "position"]
+    list_display = ["reply_id", "title", "status", "shown", "position"]
     search_fields = ["reply_id", "title", "body"]
 
 
@@ -46,9 +46,24 @@ class AttachmentInline(admin.TabularInline):
         return False
 
 
+class HelpInline(admin.TabularInline):
+    """What a question to the team carries beside the item - and not the
+    secret, which is the person's key to it."""
+
+    model = Help
+    fk_name = "item"
+    extra = 0
+    can_delete = False
+    fields = ["channel", "about_kind", "about_ref", "confirmed_at", "waiting_since", "solved_at", "emptied_at"]
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(Item)
 class ItemAdmin(ReadOnlyAdmin):
     list_display = ["id", "kind", "title", "product", "status", "private", "votes", "assignee", "created_at"]
     list_filter = ["kind", "status", "private"]
     search_fields = ["title", "body", "product", "author_name"]
-    inlines = [EntryInline, AttachmentInline]
+    inlines = [HelpInline, EntryInline, AttachmentInline]

@@ -1,9 +1,9 @@
-"""What waits for the operator, in one place: the ads to confirm, the apps'
-releases, the shops' new products, the publishers and affiliates that
-applied, the open reports - and what is switched on without what belongs to
-it. The operator's pages show the numbers, and the team's applications ask
-for it (GET /v1/operators/waiting, api/operators.py) to warn whoever is
-not looking at a page. An operator is told of the areas their roles open
+"""What waits for the operator, in one place: the questions people asked
+(Help), the ads to confirm, the apps' releases, the shops' new products,
+the publishers and affiliates that applied, the open reports - and what is
+switched on without what belongs to it. The operator's pages show the
+numbers, and the team's applications ask for it (GET /v1/operators/waiting,
+api/operators.py) to warn whoever is not looking at a page. An operator is told of the areas their roles open
 (accounts/roles.py), and of nothing else.
 
 Nothing here decides anything: each entry names the page it is decided on,
@@ -20,6 +20,7 @@ from django.urls import reverse
 
 from .accounts.operators import opens
 from .affiliates.models import AffiliateProfile
+from .feedback import conversations
 from .promote import direct, listing_ads
 from .promote.models import PolicyVersion
 from .shops import services as shops
@@ -65,6 +66,10 @@ def ads_count() -> int:
     return direct.waiting().count() + listing_ads.waiting().count() if settings.PROMOTE else 0
 
 
+def questions_count() -> int:
+    return conversations.waiting().count()
+
+
 def products_count() -> int:
     return shops.waiting().count()
 
@@ -81,6 +86,10 @@ def _check(case) -> tuple[str, str]:
 def groups() -> list[Group]:
     """Every kind, empty ones too, in the order a person would take them."""
     out = []
+    questions = conversations.waiting()
+    out.append(Group("help", "Questions to answer", "feedback", "feedback.answer", questions.count(), reverse("operator:home"), [
+        Entry(f"help-{h.item_id}-{h.waiting_since:%Y%m%d%H%M%S}", h.item.title, h.item.author_name, h.waiting_since, reverse("operator:home"), ("conversation", str(h.item_id)))
+        for h in questions[:ITEMS]]))
     if settings.PROMOTE:
         ads = _ads()
         out.append(Group("ads", "Ads to confirm", "programmes", "programmes.manage", len(ads), reverse("operator:ads"), ads[:ITEMS]))

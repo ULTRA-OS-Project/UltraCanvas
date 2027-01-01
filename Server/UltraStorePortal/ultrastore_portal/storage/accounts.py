@@ -174,7 +174,8 @@ def _tell(user, subject: str, **context) -> None:
     still happened, and the storage page says so too."""
     def send() -> None:
         try:
-            body = render_to_string("mail/storage_stopped.txt", {"user": user, "brand": hosts.brand(), "page": hosts.store_url("storage:home"), "support": settings.SUPPORT_EMAIL, **context})
+            body = render_to_string("mail/storage_stopped.txt", {"user": user, "brand": hosts.brand(), "page": hosts.store_url("storage:home"), "support": settings.SUPPORT_EMAIL,
+                                                                       "help": hosts.store_url("store:help") + "?about=decision:storage", **context})
             EmailMessage(f"{hosts.brand()}: {subject}", body, None, [user.email], reply_to=[settings.SUPPORT_EMAIL]).send()
         except Exception:   # noqa: BLE001 - the mail server, whatever it says
             log.exception("The mail about the cloud storage could not be sent to account %s", user.pk)

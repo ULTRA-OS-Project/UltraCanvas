@@ -31,7 +31,7 @@ DAILY, MONTHLY = "daily", "monthly"
 PARTS = {
     # Money first, what is only tidied up last.
     DAILY: [("money", "maintain"), ("affiliates", "maintain"), ("shops", "remind"), ("accounts", "maintain"), ("storage", "maintain"),
-            ("reviews", "maintain"), ("oidc", "cleanup"), ("promote", "cleanup"), ("verify", "maintain")],
+            ("reviews", "maintain"), ("oidc", "cleanup"), ("promote", "cleanup"), ("verify", "maintain"), ("feedback", "maintain")],
     # Made out for the operator, who pays them: no money moves.
     MONTHLY: [("money", "payouts"), ("affiliates", "payouts")],
 }

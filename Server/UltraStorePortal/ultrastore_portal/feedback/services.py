@@ -23,8 +23,8 @@ from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
 from ..store.models import Setting
-from .constants import CLOSED_STATUSES, PRIVATE_FIELDS, PRODUCT_KINDS, SEED_REPLIES, seed_products, texts_of
-from .models import Attachment, Entry, Follow, Item, Preference, Product, Reply, Seen, Vote
+from .constants import CLOSED_STATUSES, PRIVATE_FIELDS, PRODUCT_KINDS, SEED_HELP_REPLIES, SEED_REPLIES, SUPPORT, seed_products, texts_of
+from .models import Attachment, Entry, Follow, Help, Item, Preference, Product, Reply, Seen, Vote
 
 FORMER_NAME = "Former user"
 
@@ -75,6 +75,11 @@ def seed() -> None:
         for position, r in enumerate(SEED_REPLIES):
             put_reply(r["id"], title=r["title"], body=r["body"], status=r["status"], kinds=list(r["kinds"]), position=position * 10,
                       texts=texts_of(r["id"]))
+    _flag, made = Setting.objects.get_or_create(key="feedback_help_replies_seeded", defaults={"value": "1"})
+    if made:
+        for position, r in enumerate(SEED_HELP_REPLIES):
+            put_reply(r["id"], title=r["title"], body=r["body"], status=r["status"], kinds=list(r["kinds"]), position=1000 + position * 10,
+                      texts=texts_of(r["id"]), shown=r.get("shown", False))
 
 
 # ----- the people -----
@@ -90,7 +95,12 @@ def set_mail(user, on: bool) -> None:
 def account_erased(user) -> None:
     """An erased account (accounts/closure.py): what the person wrote on the
     board stays, with nobody's name on it; how to reach them, which a form
-    may have asked for, goes; so does what they chose here."""
+    may have asked for, goes; so does what they chose here. Their
+    conversations with the team are nobody else's: those are emptied."""
+    from . import conversations
+
+    for row in Help.objects.filter(item__author=user, emptied_at=None).select_related("item"):
+        conversations.empty(row)
     Preference.objects.filter(user=user).delete()
     for item in Item.objects.filter(author=user):
         item.author_name = FORMER_NAME
@@ -102,25 +112,26 @@ def account_erased(user) -> None:
 # ----- the standard replies -----
 def reply_object(row: Reply) -> dict:
     return {"id": row.reply_id, "title": row.title, "body": row.body, "status": row.status, "kinds": list(row.kinds or []),
-            "position": row.position, "texts": dict(row.texts or {})}
+            "position": row.position, "texts": dict(row.texts or {}), "shown": row.shown}
 
 
-def replies() -> list[dict]:
-    rows = [reply_object(r) for r in Reply.objects.all()]
+def replies(*, help_too: bool = False) -> list[dict]:
+    rows = [reply_object(r) for r in Reply.objects.all() if help_too or r.kinds != [SUPPORT]]
     rows.sort(key=lambda r: (r["position"], r["title"].lower()))
     return rows
 
 
 def put_reply(reply_id: str, *, title: str, body: str, status: str = "", kinds: list[str] | None = None, position: int | None = None,
-              texts: dict[str, str] | None = None) -> dict:
+              texts: dict[str, str] | None = None, shown: bool | None = None) -> dict:
     """`texts` None keeps the other languages a reply has; `position` None
-    keeps its place, or puts a new one last."""
+    keeps its place, or puts a new one last; `shown` None leaves it as it is."""
     row = Reply.objects.filter(reply_id=reply_id).first()
     if texts is None:
         texts = dict(row.texts) if row else {}
     if position is None:
         position = row.position if row else (Reply.objects.aggregate(last=Max("position"))["last"] or 0) + 10
     row = row or Reply(reply_id=reply_id)
+    row.shown = row.shown if shown is None else shown
     row.title, row.body, row.status, row.kinds, row.position, row.texts = title, body, status, list(kinds or []), int(position), texts
     row.save()
     return reply_object(row)
@@ -150,6 +161,11 @@ def products(*, everything: bool = False) -> list[dict]:
 def product(product_id: str) -> dict | None:
     row = Product.objects.filter(product_id=product_id).first() if product_id else None
     return product_object(row) if row else None
+
+
+def owner_of(product_id: str) -> str:
+    """Who new items about a product go to."""
+    return Product.objects.filter(product_id=product_id).values_list("assignee", flat=True).first() or "" if product_id else ""
 
 
 def put_product(product_id: str, *, name: str, kind: str, description: str = "", icon: str = "", internal: bool = False, retired: bool = False,
@@ -203,10 +219,9 @@ def readable(item_id: int, *, viewer=None, staff: bool = False) -> Item | None:
 
 def add_item(*, kind: str, product: str, product_other: str, component: str, title: str, body: str, fields: dict[str, str], private: bool,
              author, language: str = "") -> dict:
-    owner = Product.objects.filter(product_id=product).first() if product else None
     now = timezone.now()
     row = Item.objects.create(kind=kind, product=product, product_other=product_other, component=component, title=title, body=body, fields=fields,
-                              private=private, status="new", assignee=owner.assignee if owner else "", author=author,
+                              private=private, status="new", assignee=owner_of(product), author=author,
                               author_name=shown_name(author), votes=1, created_at=now, updated_at=now, language=language)
     # Whoever writes an item votes for it and follows it.
     Vote.objects.create(item=row, user=author)
@@ -227,10 +242,15 @@ ORDERS = {"top": ("-votes", "-id"), "new": ("-id",), "active": ("-updated_at", "
 
 
 def list_items(*, viewer=None, staff: bool = False, mine: bool = False, kind: str = "", product: str = "", status: str = "",
-               assignee: str | None = None, query: str = "", sort: str = "top", offset: int = 0, limit: int = 50) -> tuple[list[dict], int]:
+               assignee: str | None = None, query: str = "", sort: str = "top", offset: int = 0, limit: int = 50,
+               help_too: bool = False) -> tuple[list[dict], int]:
     """A page of items and how many there are in all. Without `staff` or
-    `mine` only the public ones."""
+    `mine` only the public ones. The conversations of Help are in a list
+    only when they are asked for (`help_too`, or as the kind): an
+    application from before they were there knows nothing of them."""
     rows = Item.objects.all()
+    if not help_too and kind != SUPPORT:
+        rows = rows.exclude(kind=SUPPORT)
     if mine:
         rows = rows.filter(author=viewer)
     elif not staff:
@@ -304,9 +324,17 @@ def entries(row: Item, *, viewer=None, staff: bool = False) -> list[dict]:
 
 
 def set_status(row: Item, who: dict, status: str) -> None:
-    """The new status, and the change as an entry of the thread."""
+    """The team's new status, and the change as an entry of the thread."""
+    change_status(row, status, author_name=who["name"], staff=True, operator=who["id"])
+
+
+def change_status(row: Item, status: str, *, author_name: str, staff: bool = False, operator: str = "") -> None:
+    from . import conversations
+
     update_item(row, status=status)
-    add_entry(row, kind=Entry.STATUS, author_name=who["name"], staff=True, body=status, operator=who["id"])
+    add_entry(row, kind=Entry.STATUS, author_name=author_name, staff=staff, body=status, operator=operator)
+    if row.kind == SUPPORT:
+        conversations.status_changed(row, status)
 
 
 # ----- votes, follows, what was read -----
@@ -408,7 +436,7 @@ def attachments(row: Item, *, readable_by_asker: bool) -> list[dict]:
 
 
 # ----- the numbers -----
-def counts() -> dict[str, Any]:
+def counts(*, help_too: bool = False) -> dict[str, Any]:
     """What the team's dashboard shows: how many items there are by kind
     and by status, how many are open, how many of those nobody has taken,
     how many came in the last seven days, and the products with the most
@@ -416,7 +444,7 @@ def counts() -> dict[str, Any]:
     def by(rows, name: str) -> dict[str, int]:
         return {r[name]: r["n"] for r in rows.values(name).annotate(n=Count("id")).order_by()}
 
-    everything = Item.objects.all()
+    everything = Item.objects.all() if help_too else Item.objects.exclude(kind=SUPPORT)
     still_open = everything.exclude(status__in=CLOSED_STATUSES)
     by_kind, open_by_kind = by(everything, "kind"), by(still_open, "kind")
     by_product = [{"product": product_id, "open": n} for product_id, n in by(still_open, "product").items()]
