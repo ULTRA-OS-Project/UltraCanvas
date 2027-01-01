@@ -16,9 +16,9 @@
 #include <filesystem>
 #include "UltraCanvasDebug.h"
 
-// Minimal NSApplicationDelegate. Its only job is to opt the app into the
-// secure-coding code path of AppKit's window state restoration system.
-// Without this, macOS 14+ falls back to a legacy archiving path that has
+// Minimal NSApplicationDelegate. It answers a request to quit, and opts the
+// app into the secure-coding code path of AppKit's window state restoration
+// system. Without the latter, macOS 14+ falls back to a legacy archiving path that has
 // crashed on macOS 26.x inside __CFBinaryPlistWriteOrPresize (see report
 // from 2026-05-07: bus error during NSPersistentUIManager flushAllChanges).
 @interface UltraCanvasAppDelegate : NSObject <NSApplicationDelegate>
@@ -27,6 +27,15 @@
 @implementation UltraCanvasAppDelegate
 - (BOOL)applicationSupportsSecureRestorableState:(NSApplication *)app {
     return YES;
+}
+
+// A logout, restart or shutdown, Quit in the Dock or in the application menu:
+// AppKit ends the process right after this answer, without returning to our
+// main loop. An application that refuses calls the logout off.
+- (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {
+    auto* app = UltraCanvas::UltraCanvasMacOSApplication::GetInstance();
+    if (!app || !app->onApplicationExitRequest) return NSTerminateNow;
+    return app->RequestExit() ? NSTerminateNow : NSTerminateCancel;
 }
 @end
 

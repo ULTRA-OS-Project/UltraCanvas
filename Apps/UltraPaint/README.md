@@ -83,9 +83,10 @@ cancelled or fails, keeps everything open and as it was.
 
 **When UltraPaint cannot ask.** Every three minutes UltraPaint keeps a copy of
 each image changed since its last copy, in every window, so a crash or a power
-cut costs the last few minutes at most; the work goes on meanwhile. At a logout
-nobody is there to answer either: told to quit by the system (a signal on
-Linux), by a newer UltraPaint that takes over, or left without a display, it
+cut costs the last few minutes at most; the work goes on meanwhile. At a logout,
+restart or shutdown nobody is there to answer either: told to quit by the system,
+by a newer UltraPaint that takes over, by an installer (Windows), by *Quit* in
+the Dock or the application menu (macOS), or left without a display (Linux), it
 brings the copies up to date first. The next start offers them: **Open** opens
 each in a tab, unsaved and with the file it belongs to, **Delete** throws them
 away, **Not now** asks again at the next start. A copy has the layers and the text
@@ -96,8 +97,9 @@ saving. If the image's file has been written in the meantime, the unsaved
 version opens as a new image, so *Save* does not put it over the newer file.
 The copies are `.ucd` files in `~/.local/share/UltraPaint/Recovery` (on
 Windows under `%LOCALAPPDATA%`, on macOS under `~/Library/Application
-Support`). Windows and macOS do not tell UltraPaint of a logout: there the last
-of the timed copies is what the next start offers.
+Support`). When writing them takes Windows more than five seconds, its shutdown
+screen shows that UltraPaint is saving; *Shut down anyway* there leaves the last
+of the timed copies.
 
 The colour picker has a list of designs in its corner - colour circle,
 slider and square, colour rectangle, or colour and brightness sliders - and

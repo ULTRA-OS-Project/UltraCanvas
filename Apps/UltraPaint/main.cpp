@@ -187,7 +187,8 @@ int main(int argc, char* argv[]) {
 
         // Quit asks about unsaved images before it gets here, so what is still
         // unsaved then is so because nobody was asked: the system ends the
-        // session, a newer UltraPaint takes over, or the display is gone.
+        // session, a newer UltraPaint takes over, or the display is gone. On
+        // Windows and macOS the process ends with this call.
         app.onApplicationExitRequest = []() { UltraPaintWindow::KeepUnsavedImages(); return true; };
         app.onDisplayLost = []() { UltraPaintWindow::KeepUnsavedImages(); };
 

@@ -792,6 +792,19 @@ namespace UltraCanvas {
         // logical pixels: Android's touch slop is 8 dp, iOS's about 10 points.
         static constexpr int TouchDragSlop = 10;
         
+        // The application is asked to end, by RequestExit() or by the system,
+        // and nobody may be there to answer a question: the moment to write
+        // down what must not be lost. False refuses. Who asks:
+        //   - RequestExit() itself: the program, a signal
+        //     (RequestExitFromSignal), a newer copy that takes over
+        //     (UltraCanvasSingleInstance).
+        //   - Windows: the session ends (WM_ENDSESSION), too late to refuse,
+        //     and the process ends with this call, without onApplicationExit;
+        //     or an installer wants the program closed, a RequestExit().
+        //   - macOS: a logout, restart or shutdown, and Quit in the Dock or
+        //     the application menu (applicationShouldTerminate:). The process
+        //     ends with this call, without onApplicationExit, unless it
+        //     refuses, which calls the logout off.
         std::function<bool()> onApplicationExitRequest;
         std::function<void()> onApplicationExit;
         // The display server closed the connection, and the application ends

@@ -92,3 +92,21 @@ pixels are packed fast, anything else small
 ## Apps/UltraPaint/UltraPaintRecovery.cpp
 ## Apps/UltraPaint/UltraPaintRecovery.h
 Take and Write: a copy of an image as it is now, written by another thread
+
+## UltraCanvas/OS/MSWindows/UltraCanvasWindowsApplication.cpp
+## UltraCanvas/OS/MSWindows/UltraCanvasWindowsApplication.h
+WM_ENDSESSION: onApplicationExitRequest before Windows ends the process, and a RequestExit for an installer
+
+## UltraCanvas/OS/MacOS/UltraCanvasMacOSApplication.mm
+applicationShouldTerminate: a logout and Quit ask onApplicationExitRequest before AppKit ends the process
+
+## UltraCanvas/include/UltraCanvasApplication.h
+onApplicationExitRequest: who asks on each system, and what follows
+
+## Tests/SessionEndTest.cpp
+## Tests/SessionEndTest.mm
+new: an application is asked before the session ends, on Windows and on macOS
+
+## Tests/SessionEndTests.cmake
+## Tests/CMakeLists.txt
+SessionEndTest and UltraPaintRecoveryTest in a suite of their own, for the Windows and macOS rows

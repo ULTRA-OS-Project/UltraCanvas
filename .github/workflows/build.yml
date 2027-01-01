@@ -1818,6 +1818,7 @@ jobs:
             -DULTRACANVAS_BUILD_VAULT_TESTS=ON \
             -DULTRACANVAS_BUILD_CRYPT_TESTS=ON \
             -DULTRACANVAS_BUILD_DEVICE_TLS_TESTS=ON \
+            -DULTRACANVAS_BUILD_SESSION_END_TESTS=ON \
             -DULTRACANVAS_BUILD_DATABASE_TESTS=ON \
             ${{ needs.gate.outputs.app_cmake }} 2>&1 | tee configure.log
 
@@ -1858,6 +1859,7 @@ jobs:
             -DULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS=ON \
             -DULTRACANVAS_BUILD_STARTPAGE_TESTS=ON \
             -DULTRACANVAS_BUILD_DEVICE_TLS_TESTS=ON \
+            -DULTRACANVAS_BUILD_SESSION_END_TESTS=ON \
             -DBUILD_TESTS=${{ runner.os == 'Linux' && 'ON' || 'OFF' }} \
             ${{ needs.gate.outputs.app_cmake }} 2>&1 | tee configure.log
 
@@ -2627,6 +2629,19 @@ jobs:
         env:
           ULTRACANVAS_TEST_ESCL_REQUIRED: 1
         run: ctest --output-on-failure --no-tests=error -R "^IODeviceScannerESCLLiveTest$"
+
+      # The end of a session on the two systems that announce it in their own
+      # way (WM_ENDSESSION, the "quit" Apple event) and end the process right
+      # after the answer: an application is asked in time to write down what
+      # must not be lost, and the copies UltraPaint keeps then come back whole.
+      # SessionEndTest opens windows on the runner's desktop and tells them of
+      # a logout; nothing is logged out. ULTRACANVAS_BUILD_SESSION_END_TESTS
+      # builds both without BUILD_TESTS; Linux, where the end of a session is a
+      # signal, runs ExitFromSignalTest and the copies' test.
+      - name: Run the session end tests (macOS/Windows)
+        if: runner.os != 'Linux'
+        working-directory: build
+        run: ctest --output-on-failure --no-tests=error -R "^(SessionEndTest|UltraPaintRecoveryTest)$"
 
       # The file display against Thai, CJK and emoji names, on Windows: the
       # name-encoding test writes such files to a real folder and lists it

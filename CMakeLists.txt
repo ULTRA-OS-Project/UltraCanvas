@@ -1993,6 +1993,16 @@ if(ULTRACANVAS_BUILD_DESKTOPSHELL_TESTS AND NOT BUILD_TESTS)
     include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/DesktopShellTests.cmake)
 endif()
 
+# ===== SESSION END TESTS WITHOUT THE FULL SUITE =====
+# SessionEndTest and UltraPaintRecoveryTest alone, for builds that leave
+# BUILD_TESTS off (the macOS and Windows CI rows): each system announces the
+# end of a session in its own way, and ends the process right after.
+option(ULTRACANVAS_BUILD_SESSION_END_TESTS "Build SessionEndTest and UltraPaintRecoveryTest without BUILD_TESTS" OFF)
+if(ULTRACANVAS_BUILD_SESSION_END_TESTS AND NOT BUILD_TESTS)
+    enable_testing()
+    include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/SessionEndTests.cmake)
+endif()
+
 # ===== DEVICE TLS TESTS WITHOUT THE FULL SUITE =====
 # IODeviceScannerESCLLiveTest alone, for builds that leave BUILD_TESTS off
 # (the macOS and Windows CI rows): trusting a device's self-signed certificate
