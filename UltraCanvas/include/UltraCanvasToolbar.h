@@ -77,8 +77,12 @@
 #include "UltraCanvasSeparator.h"
 #include "UltraCanvasBadge.h"
 #include "UltraCanvasMenu.h"
+#include "UltraCanvasItemMagnification.h"
+#include "UltraCanvasTimer.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasEvent.h"
+#include <chrono>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -217,7 +221,13 @@ namespace UltraCanvas {
         bool showIconLabels = true;
         bool centerIcons = false;
 
-        // Dock-style effects (for ToolbarStyle::Docked)
+        // The items grow under the pointer as those of a dock do: the one
+        // it is on magnificationScale times its size, the ones beside it
+        // less, up to magnificationRadius px away. They grow away from the
+        // edge the bar lies on (SetToolbarPosition), past the bar's own box,
+        // which keeps its size - so leave room there, and nothing over it.
+        // The movement is the one enableAnimations and animationDuration
+        // describe. Not while a scrolling bar has items out of view.
         bool enableMagnification = false;
         float magnificationScale = 1.5f;
         float magnificationRadius = 100.0f;
@@ -342,9 +352,16 @@ namespace UltraCanvas {
         // The registry the items came from (SetCommandRegistry).
         const UltraCanvasCommandRegistry* commandRegistry = nullptr;
 
-        // Magnification (for dock-style toolbars)
-        int hoveredItemIndex = -1;
-        Point2Di mousePosition;
+        // Magnification (ToolbarAppearance::enableMagnification, Magnify):
+        // what it is now, and where every child was laid out at rest.
+        ItemMagnification magnification;
+        bool magnificationFollowed = false;   // the host moves the bar's own ends too
+        bool magnified = false;               // the children are not at rest
+        std::unordered_map<const UltraCanvasUIElement*, Rect2Df> restBounds;
+        // The bar's own easing in and out: a timer while it runs.
+        bool pointerNear = false;
+        TimerId magnificationTimer = 0;
+        std::chrono::steady_clock::time_point magnificationStep;
 
     public:
         // ===== ACCESSIBILITY =====
@@ -360,7 +377,7 @@ namespace UltraCanvas {
         explicit UltraCanvasToolbar(const std::string& identifier)
             : UltraCanvasToolbar(identifier, -1, -1, -1, -1) {}
 
-        virtual ~UltraCanvasToolbar() = default;
+        virtual ~UltraCanvasToolbar();
 
         // ===== CONFIGURATION =====
         void SetOrientation(ToolbarOrientation orient);
@@ -438,6 +455,21 @@ namespace UltraCanvas {
         // middle instead (UltraCanvasBadge::SetGrowInward). Off by default.
         void SetItemBadgeGrowInward(bool on);
         bool GetItemBadgeGrowInward() const { return badgeGrowInward; }
+
+        // ===== MAGNIFICATION =====
+        // ToolbarAppearance::enableMagnification makes the bar follow the
+        // pointer by itself. A host that puts several bars together - a
+        // dock's groups - drives them instead, all with one pointer: `by`
+        // along this bar, 0 at its leading edge at rest. `hostMovesBar`:
+        // the host puts the bar's own ends through the same magnification,
+        // as the ground the bars share grows with them; else the bar stays
+        // where it is and its items spread past its ends. An inactive one
+        // puts the items back. No layout runs; one that does puts the items
+        // where they belong afterwards.
+        void Magnify(const ItemMagnification& by, bool hostMovesBar = false);
+        bool IsMagnified() const { return magnified; }
+        // Where the layout put an item, whatever it has grown to since.
+        Rect2Df GetItemRestBounds(const UltraCanvasUIElement& item) const;
 
         // Convenience builders — each creates a real widget, adds it as a child,
         // and returns the typed shared_ptr for inline configuration.
@@ -660,8 +692,14 @@ namespace UltraCanvas {
         float badgeOffsetY = 7.0f;
         bool badgeGrowInward = false;
         std::shared_ptr<UltraCanvasBadge> EnsureItemBadge(const std::string& id);
-        void CalculateMagnification();
-        void RenderDockMagnification(IRenderContext* ctx);
+        // The pointer over or beside the bar, and away from it.
+        bool HandleMagnificationEvent(const UCEvent& event);
+        bool CanMagnify() const;
+        void SetPointerNear(bool isNear);
+        void StepMagnification();
+        void StopMagnificationTimer();
+        void KeepRestBounds();
+        void ApplyMagnification();
         void RenderShadow(IRenderContext* ctx);
     };
 

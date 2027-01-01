@@ -391,24 +391,53 @@ namespace UltraCanvas {
         return parent && parent->GetSurface() ? parent : nullptr;
     }
 
+    void UltraCanvasWaylandWindow::SetNativeInputRegion(const std::vector<Rect2Di>& physicalRects) {
+        auto* app = App();
+        if (!surface || !app || !app->GetCompositor()) return;
+        if (physicalRects.empty()) {
+            wl_surface_set_input_region(surface, nullptr);   // all of it
+        } else {
+            // In the surface's own units
+            const double scale = std::max(1.0f, GetDeviceScale());
+            wl_region* region = wl_compositor_create_region(app->GetCompositor());
+            for (const Rect2Di& r : physicalRects) {
+                const int left = static_cast<int>(std::floor(r.x / scale));
+                const int top = static_cast<int>(std::floor(r.y / scale));
+                wl_region_add(region, left, top, static_cast<int>(std::ceil((r.x + r.width) / scale)) - left,
+                              static_cast<int>(std::ceil((r.y + r.height) / scale)) - top);
+            }
+            wl_surface_set_input_region(surface, region);
+            wl_region_destroy(region);
+        }
+        // Part of the next commit: a frame, which a change of the region
+        // goes with.
+        RequestWindowComposition();
+    }
+
     bool UltraCanvasWaylandWindow::CreatePanelLayer(UltraCanvasWaylandApplication* app, UltraCanvasWaylandWindow* parent) {
         layerOutput = parent->GetLayerOutput();
         // A tooltip or a popup's own window (a menu) goes on the overlay
         // layer, above the panels of the top one
         const bool tooltip = config_.type == WindowType::Tooltip;
-        const bool overlay = tooltip || config_.type == WindowType::Popup;
+        // One that stays open, a dock, is a panel: under the menus and under
+        // a fullscreen window.
+        const bool dock = config_.type == WindowType::Popup && config_.standing;
+        const bool overlay = tooltip || (config_.type == WindowType::Popup && !dock);
         layerSurface = zwlr_layer_shell_v1_get_layer_surface(app->GetLayerShell(), surface, layerOutput,
                                                              overlay ? ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY
                                                                      : ZWLR_LAYER_SHELL_V1_LAYER_TOP,
                                                              tooltip ? "ultracanvas-tooltip"
-                                                             : overlay ? "ultracanvas-popup" : "ultracanvas-panel");
+                                                             : overlay ? "ultracanvas-popup"
+                                                             : dock ? "ultracanvas-dock" : "ultracanvas-panel");
         if (!layerSurface) return false;
         panelLayer = true;
         zwlr_layer_surface_v1_add_listener(layerSurface, &kLayerListener, this);
         zwlr_layer_surface_v1_set_anchor(layerSurface, ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP | ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT);
         zwlr_layer_surface_v1_set_size(layerSurface, static_cast<uint32_t>(std::max(1, config_.width)),
                                        static_cast<uint32_t>(std::max(1, config_.height)));
-        zwlr_layer_surface_v1_set_exclusive_zone(layerSurface, 0);
+        // A dock lies on the edge it may have had reserved for itself
+        // (SetReservedEdges): -1, it is not moved out of the way of that.
+        zwlr_layer_surface_v1_set_exclusive_zone(layerSurface, dock ? -1 : 0);
         // The keys when clicked, back to the desktop when that is clicked
         // (a blur, which closes a panel): on-demand focus from version 4;
         // before it a panel gets no keys, since exclusive would keep them.

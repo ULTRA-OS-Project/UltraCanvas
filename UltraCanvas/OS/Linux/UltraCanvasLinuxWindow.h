@@ -77,6 +77,15 @@ namespace UltraCanvas {
         int pictureWidth = 0, pictureHeight = 0;   // physical px
         bool pictureDrawn = false;   // a frame was put in it since it was made
         GC pictureGC = nullptr;
+        // A dock's window (IsDock) has a visual with an alpha channel where
+        // the screen has one, its pixels' transparency shown while a
+        // compositing manager runs; null: the application's visual.
+        Visual* alphaVisual = nullptr;
+        Colormap alphaColormap = 0;
+        mutable bool compositorRuns = false;
+        mutable std::chrono::steady_clock::time_point compositorAsked;
+        bool IsDock() const { return config_.type == WindowType::Popup && config_.standing; }
+        void FindAlphaVisual(Display* display, int screen);
         void FreePicture(Pixmap& pixmap);
         void CopyPictureToWindow(int x, int y, int width, int height);
 
@@ -125,6 +134,9 @@ namespace UltraCanvas {
         // manager has framed it (_NET_FRAME_EXTENTS): neither is a move
         void RefreshConfigPosition();
         void SetNativeWindowShape(const std::vector<Rect2Di>& physicalRects) override;
+        bool ShowsTransparency() const override;
+        void SetNativeInputRegion(const std::vector<Rect2Di>& physicalRects) override;
+        bool TakesInputRegion() const override { return true; }
         void GetScreenSize(int& width, int& height) const override;
         // Bounds of the XRandR monitor this window is on (physical px, root
         // coords); primary monitor when the window isn't on any, whole X screen

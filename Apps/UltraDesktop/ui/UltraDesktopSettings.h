@@ -5,6 +5,8 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.49.0 - dock (DockSettings): the dock's size, how far its icons grow under the pointer, their
+//                  names, and when it is seen
 // Version: 0.48.0 - WidgetSettings::FindPlace, LeastHeight, BoardBottom: where a new card goes among the others
 // Version: 0.47.0 - ChooseLayoutIn: a layout put into a settings file without opening the desktop
 // Version: 0.46.0 - shortcuts: the key combinations that work from any program (ShortcutActions), and
@@ -405,6 +407,60 @@ struct ShortcutAction {
 // ShortcutAction::label in the person's language, for showing.
 std::string ShortcutActionLabel(const ShortcutAction& action);
 
+// How large the dock of the "dock" layout is, in logical px, by
+// DesktopSettings::dockSize.
+struct DockMeasures {
+    int icon = 24;
+    int button = 36;            // an item: the icon and the ground around it
+    int pad = 4;                // the dock's ground above, below and beside its items
+    int gap = 6;                // from the dock to the screen's edge, while it floats
+    int radius = 12;
+    int Thickness() const { return button + 2 * pad; }
+    static DockMeasures Of(const std::string& size);   // "small" | "medium" | "large"
+};
+
+// The dock of the "dock" layout, the same on every screen that has one.
+// Chosen in UOS-Settings > Desktop > Taskbar, and under Dock in the menu of
+// the dock and of the desktop.
+struct DockSettings {
+    std::string size = "small";          // DockMeasures::Of
+    // How large an icon grows under the pointer, in percent, the ones beside
+    // it less; 100: they keep their size.
+    int magnify = 200;
+    // The name of the application over the icon the pointer is on; else its
+    // tooltip says it, after the usual wait.
+    bool names = true;
+    // When the dock is seen:
+    //   "always" - the windows end above it. A window that comes down to it
+    //              has it lie down as a bar along the edge, and it floats
+    //              again when none does.
+    //   "dodge"  - it goes out of the way of a window that would be under it
+    //   "hide"   - it shows while the pointer is at the edge
+    // The windows have the whole height with the last two.
+    std::string show = "always";
+
+    DockMeasures Measures() const { return DockMeasures::Of(size); }
+    // The height the windows leave free for it.
+    int Reserves() const { return show == "always" ? Measures().Thickness() : 0; }
+
+    static bool IsSize(const std::string& size);
+    static bool IsMagnify(int percent);
+    static bool IsShow(const std::string& show);
+    bool operator==(const DockSettings& o) const {
+        return size == o.size && magnify == o.magnify && names == o.names && show == o.show;
+    }
+    bool operator!=(const DockSettings& o) const { return !(*this == o); }
+};
+
+// The choices the menus and UOS-Settings offer for DockSettings, in their
+// order, and one in the person's language.
+inline constexpr const char* kDockSizes[] = {"small", "medium", "large"};
+inline constexpr int kDockMagnify[] = {100, 150, 200};
+inline constexpr const char* kDockShows[] = {"always", "dodge", "hide"};
+std::string DockSizeLabel(const std::string& size);
+std::string DockMagnifyLabel(int percent);
+std::string DockShowLabel(const std::string& show);
+
 struct DesktopSettings {
     // How the desktop is arranged:
     //   "bars"  - the taskbar on an edge (taskbarEdge) and the right bar with
@@ -452,6 +508,7 @@ struct DesktopSettings {
     // one: "all" (the default), or "screen" - those with a window on its own
     // screen. Chosen on the same page.
     std::string appsShown = "all";
+    DockSettings dock;
     static bool IsAppsShown(const std::string& which);
     static bool IsAppOrder(const std::string& order);
     static bool IsAppOrderVertical(const std::string& place);

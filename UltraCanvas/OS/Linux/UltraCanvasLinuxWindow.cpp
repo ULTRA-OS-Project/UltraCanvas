@@ -246,13 +246,26 @@ namespace UltraCanvas {
         // key pressed over the popup goes to this window. Unselected, X passed
         // it on to the root and nobody had it: Escape did not close a menu.
         // Selected, the application hands it on like the pointer.
+        // A popup that stays open, a dock, is the window manager's instead: it
+        // keeps a dock over the other windows but under a fullscreen one.
         if (config_.type == WindowType::Popup) {
-            attrs.override_redirect = True;
-            attrs.save_under = True;
+            attrs.override_redirect = IsDock() ? False : True;
+            attrs.save_under = IsDock() ? False : True;
             attrs.event_mask = ExposureMask | StructureNotifyMask | ButtonPressMask | ButtonReleaseMask |
                                PointerMotionMask | EnterWindowMask | LeaveWindowMask | KeyPressMask |
                                KeyReleaseMask;
             valueMask |= CWOverrideRedirect | CWSaveUnder;
+        }
+
+        if (IsDock()) FindAlphaVisual(display, screen);
+        if (alphaVisual) {
+            visual = alphaVisual;
+            attrs.colormap = alphaColormap;
+            // Of another depth than the root window: without a border pixel
+            // of its own the server refuses the window.
+            attrs.border_pixel = 0;
+            attrs.background_pixel = 0;
+            valueMask |= CWBorderPixel | CWBackPixel;
         }
 
         // Seed the device scale for the monitor this window opens on. X11 window
@@ -272,7 +285,7 @@ namespace UltraCanvas {
                 config_.x, config_.y,
                 physW, physH,
                 0, // border width
-                application->GetDepth(),
+                alphaVisual ? 32 : application->GetDepth(),
                 InputOutput,
                 visual,
                 valueMask,
@@ -404,12 +417,26 @@ namespace UltraCanvas {
         }
 
         // A popup's own window: typed for a compositing manager.
+        // A dock's: typed so the manager keeps it over the windows, on every
+        // desktop and out of the taskbars.
         if (config_.type == WindowType::Popup) {
             Atom windowTypeAtom = XInternAtom(display, "_NET_WM_WINDOW_TYPE", False);
-            Atom popupTypeAtom = XInternAtom(display, "_NET_WM_WINDOW_TYPE_POPUP_MENU", False);
+            Atom popupTypeAtom = XInternAtom(display, IsDock() ? "_NET_WM_WINDOW_TYPE_DOCK"
+                                                               : "_NET_WM_WINDOW_TYPE_POPUP_MENU", False);
             XChangeProperty(display, xWindow, windowTypeAtom, XA_ATOM, 32,
                             PropModeReplace,
                             reinterpret_cast<unsigned char*>(&popupTypeAtom), 1);
+            if (IsDock()) {
+                Atom stateAtom = XInternAtom(display, "_NET_WM_STATE", False);
+                Atom states[3] = {
+                    XInternAtom(display, "_NET_WM_STATE_STICKY", False),
+                    XInternAtom(display, "_NET_WM_STATE_SKIP_TASKBAR", False),
+                    XInternAtom(display, "_NET_WM_STATE_SKIP_PAGER", False),
+                };
+                XChangeProperty(display, xWindow, stateAtom, XA_ATOM, 32,
+                                PropModeReplace,
+                                reinterpret_cast<unsigned char*>(states), 3);
+            }
             XWMHints* wmHints = XAllocWMHints();
             if (wmHints) {
                 wmHints->flags = InputHint;
@@ -432,7 +459,7 @@ namespace UltraCanvas {
         }
 
         // Apply borderless style if requested (remove window decorations)
-        if (config_.type == WindowType::Borderless || config_.type == WindowType::Desktop ||
+        if (config_.type == WindowType::Borderless || config_.type == WindowType::Desktop || IsDock() ||
             config_.type == WindowType::Notification || config_.type == WindowType::SessionLock) {
             struct {
                 unsigned long flags;
@@ -538,7 +565,7 @@ namespace UltraCanvas {
         }
 
         Display* display = application->GetDisplay();
-        Visual* visual = application->GetVisual();
+        Visual* visual = alphaVisual ? alphaVisual : application->GetVisual();
 
         // The X window is sized in PHYSICAL px (logical × deviceScale); the
         // picture and its xlib surface must match it.
@@ -551,7 +578,7 @@ namespace UltraCanvas {
         // another window covers it (GetPixelColor). Black until something is
         // drawn: the server hands out a pixmap with whatever was in it.
         picture = XCreatePixmap(display, xWindow, static_cast<unsigned>(physW), static_cast<unsigned>(physH),
-                                static_cast<unsigned>(application->GetDepth()));
+                                static_cast<unsigned>(alphaVisual ? 32 : application->GetDepth()));
         pictureWidth = physW;
         pictureHeight = physH;
         pictureDrawn = false;
@@ -560,7 +587,7 @@ namespace UltraCanvas {
             XGCValues values;
             memset(&values, 0, sizeof(values));
             values.graphics_exposures = False;
-            values.foreground = BlackPixel(display, application->GetScreen());
+            values.foreground = alphaVisual ? 0 : BlackPixel(display, application->GetScreen());
             pictureGC = XCreateGC(display, picture, GCGraphicsExposures | GCForeground, &values);
         }
         XFillRectangle(display, picture, pictureGC, 0, 0, static_cast<unsigned>(physW), static_cast<unsigned>(physH));
@@ -961,8 +988,11 @@ namespace UltraCanvas {
             DestroyXIC();
             debugOutput << "UltraCanvas Linux: Destroying X11 window..." << std::endl;
             XDestroyWindow(application->GetDisplay(), xWindow);
+            if (alphaColormap) XFreeColormap(application->GetDisplay(), alphaColormap);
             XSync(application->GetDisplay(), False);
             xWindow = 0;
+            alphaColormap = 0;
+            alphaVisual = nullptr;
         }
         debugOutput << "UltraCanvas Linux: Window destroyed successfully" << std::endl;
     }
@@ -1779,6 +1809,55 @@ namespace UltraCanvas {
                 rects.push_back(xr);
             }
             XShapeCombineRectangles(display, xWindow, ShapeBounding, 0, 0, rects.data(),
+                                    static_cast<int>(rects.size()), ShapeSet, Unsorted);
+        }
+        XFlush(display);
+    }
+
+    void UltraCanvasLinuxWindow::FindAlphaVisual(Display* display, int screen) {
+        XVisualInfo wanted;
+        std::memset(&wanted, 0, sizeof(wanted));
+        if (alphaVisual || !XMatchVisualInfo(display, screen, 32, TrueColor, &wanted)) return;
+        alphaVisual = wanted.visual;
+        alphaColormap = XCreateColormap(display, RootWindow(display, screen), alphaVisual, AllocNone);
+    }
+
+    bool UltraCanvasLinuxWindow::ShowsTransparency() const {
+        if (!alphaVisual) return false;
+        // Asked again now and then: a compositing manager can start, and
+        // stop, while the window is there.
+        const auto now = std::chrono::steady_clock::now();
+        if (compositorAsked.time_since_epoch().count() != 0 && now - compositorAsked < std::chrono::seconds(2)) {
+            return compositorRuns;
+        }
+        auto* app = UltraCanvasApplication::GetInstance();
+        if (!app || !app->GetDisplay()) return compositorRuns;
+        compositorAsked = now;
+        const std::string selection = "_NET_WM_CM_S" + std::to_string(app->GetScreen());
+        compositorRuns = XGetSelectionOwner(app->GetDisplay(), XInternAtom(app->GetDisplay(), selection.c_str(), False)) != 0;
+        return compositorRuns;
+    }
+
+    void UltraCanvasLinuxWindow::SetNativeInputRegion(const std::vector<Rect2Di>& physicalRects) {
+        auto* app = UltraCanvasApplication::GetInstance();
+        if (xWindow == 0 || !app || !app->GetDisplay()) return;
+        Display* display = app->GetDisplay();
+        int shapeEvent = 0, shapeError = 0;
+        if (!XShapeQueryExtension(display, &shapeEvent, &shapeError)) return;
+        if (physicalRects.empty()) {
+            XShapeCombineMask(display, xWindow, ShapeInput, 0, 0, 0, ShapeSet);
+        } else {
+            std::vector<XRectangle> rects;
+            rects.reserve(physicalRects.size());
+            for (const auto& r : physicalRects) {
+                XRectangle xr;
+                xr.x = static_cast<short>(r.x);
+                xr.y = static_cast<short>(r.y);
+                xr.width = static_cast<unsigned short>(std::max(0, r.width));
+                xr.height = static_cast<unsigned short>(std::max(0, r.height));
+                rects.push_back(xr);
+            }
+            XShapeCombineRectangles(display, xWindow, ShapeInput, 0, 0, rects.data(),
                                     static_cast<int>(rects.size()), ShapeSet, Unsorted);
         }
         XFlush(display);

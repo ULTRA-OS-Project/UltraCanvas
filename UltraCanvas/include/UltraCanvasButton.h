@@ -194,6 +194,8 @@ namespace UltraCanvas {
 
         // Icon properties
         int iconWidth = 24;
+        float iconScale = 1.0f;          // SetIconScale
+        float iconScaleLargest = 1.0f;
         int iconHeight = 24;
 
         // State
@@ -334,6 +336,14 @@ namespace UltraCanvas {
         void SetIcon(std::shared_ptr<UCImage> image);
         void SetIconPosition(ButtonIconPosition position);
         void SetIconSize(int width, int height);
+        // Draws the icon `scale` times its size (SetIconSize), which stays
+        // what the layout goes by: for an icon that grows and shrinks in an
+        // animation - a dock's, under the pointer - many times a second. In
+        // between, the icon is one picture made for `largest` and drawn
+        // smaller, rather than one made for every size on the way; at 1 it
+        // is the icon made for its own size, as sharp as ever.
+        void SetIconScale(float scale, float largest = 1.0f);
+        float GetIconScale() const { return iconScale; }
         int GetIconWidth() const { return iconWidth; }
         int GetIconHeight() const { return iconHeight; }
         void SetUseIconAsMask(bool useAsMask);

@@ -104,6 +104,8 @@ namespace UltraCanvas {
         void GetScreenSize(int& width, int& height) const override;
         void GetScreenBounds(int& x, int& y, int& width, int& height) const override;
         void SetTransientParent(UltraCanvasWindowBase* parent) override;
+        void SetNativeInputRegion(const std::vector<Rect2Di>& physicalRects) override;
+        bool TakesInputRegion() const override { return true; }
         bool StartNativeFileDrag(const std::vector<std::string>& filePaths,
                                  std::function<void(bool accepted, bool moved)> onFinished = nullptr) override;
         bool StartNativeSaveDrag(const std::string& fileName,

@@ -34,6 +34,7 @@ set(ULTRADESKTOP_UI_SOURCES
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopClipboardPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopClockPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopDevicePanel.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopDock.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopEarthArchive.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopEarthMovie.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopEarthPlayer.cpp

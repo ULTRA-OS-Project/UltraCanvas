@@ -167,6 +167,7 @@
 #include "UltraDesktopWifiPanel.h"
 #include "UltraDesktopBluetoothPanel.h"
 #include "UltraDesktopDevicePanel.h"
+#include "UltraDesktopDock.h"
 #include "UltraDesktopLiveWallpaper.h"
 #include "UltraDesktopWallpaperPictures.h"
 #include "UltraDesktopWindowPreviews.h"
@@ -271,15 +272,9 @@ constexpr int   kPollsPerSpeakerRead = 1;   // the loudspeaker every 2 s: a head
 const char* const kDefaultWallpaper  = "media/images/desktop/ULTRA OS A.avif";
 const char* const kFallbackWallpaper = "media/images/landscape.jpg";
 // The "dock" layout (DesktopSettings::layout): a strip along the top, as
-// thick as a horizontal taskbar, and a dock floating over the wallpaper's foot.
+// thick as a horizontal taskbar, and the dock (UltraDesktopDock, in the size
+// DesktopSettings::dock says) at the screen's foot.
 constexpr int   kStripHeight    = kBarThickness;   // a lying toolbar's in the "bars" layout too
-constexpr int   kDockHeight     = 64;
-constexpr int   kDockButton     = 48;
-constexpr int   kDockIcon       = 32;
-constexpr int   kDockMargin     = 12;   // from the dock to the screen's bottom edge
-constexpr float kDockRadius     = 16;
-constexpr float kDockPadEnds    = 8;    // above and below the dock's items
-constexpr float kDockPadSides   = 6;
 // The "panel" layout: everything in one panel on the left, with words.
 constexpr int   kPanelWidth     = 264;
 constexpr int   kPanelPadding   = 10;
@@ -891,6 +886,13 @@ void UltraDesktopWindow::BuildScreen() {
         fresh.window = at_->window;
         fresh.area = at_->area;
         fresh.bars = settings_.BarsOn(at_->key);
+        // The dock stays open while it is filled anew, or closes: its window
+        // does not go and come back at every change of the bars.
+        fresh.dock = std::move(at_->dock);
+        if (fresh.dock && (fresh.bars.layout != "dock" || !fresh.bars.taskbar)) {
+            fresh.dock->CloseDock();
+            fresh.dock.reset();
+        }
         *at_ = std::move(fresh);
     }
 
@@ -908,11 +910,13 @@ void UltraDesktopWindow::BuildScreen() {
     int width = 0, height = 0;
     at_->window->GetWindowSize(width, height);
     LayoutForSize(static_cast<float>(width), static_cast<float>(height));
+    if (at_->dock) at_->dock->OpenOn(*at_->window, width, height);
     at_->window->onWindowResize = [this, screen = std::weak_ptr<DeskScreen>(at_)](int w, int h) {
         const std::shared_ptr<DeskScreen> resized = screen.lock();
         if (!resized) return;
         const ScreenScope here(*this, resized);
         LayoutForSize(static_cast<float>(w), static_cast<float>(h));
+        if (at_->dock) at_->dock->OpenOn(*at_->window, w, h);
     };
     ReserveBarEdges();
 }
@@ -964,8 +968,8 @@ void UltraDesktopWindow::BuildBarsLayout() {
 
 // "dock": a strip along the top (the toolbar) with the ULTRA OS settings, the
 // organiser, the info panel and the clock; the Applications button, the
-// running applications and the pins on a dock (the taskbar) floating over the
-// wallpaper's foot. Without the dock the strip has the Applications button.
+// running applications and the pins on a dock (the taskbar) at the screen's
+// foot (UltraDesktopDock). Without it the strip has the Applications button.
 void UltraDesktopWindow::BuildDockLayout() {
     at_->root->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     if (at_->bars.toolbar) at_->root->AddChild(BuildStrip(true, !at_->bars.taskbar));
@@ -974,79 +978,69 @@ void UltraDesktopWindow::BuildDockLayout() {
     at_->root->AddChild(at_->workArea);
     if (!at_->bars.taskbar) return;
 
-    // The dock: out of the work area's flow, over the wallpaper and the
-    // notes, kDockMargin above the foot; PlaceDock centres it. Its two ends
-    // are the dock's own rounded ground, the running applications the band
-    // carved in between the waves.
-    at_->dock = CreateContainer("Dock", 0, 0, 0, 0);
-    at_->dock->SetBackgroundColor(Bars().bar);
-    at_->dock->SetBorderRadius(kDockRadius);
-    at_->dock->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(kDockHeight));
-    at_->dock->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    if (!at_->dock->layoutItem.position) at_->dock->layoutItem.position = CSSLayout::Position();
-    at_->dock->layoutItem.position->left = CSSLayout::Dimension::Px(0);
-    at_->dock->layoutItem.position->bottom = CSSLayout::Dimension::Px(kDockMargin);
-    at_->dock->layoutItem.SetPositionType(CSSLayout::PositionType::AbsoluteUI);
-
-    const float reach = static_cast<float>(kDockButton - kDockIcon) / 2.0f - kWaveGap;
+    // The dock: the Applications button, the running applications, the pins.
+    const DockMeasures size = settings_.dock.Measures();
     auto apps = MakeGroup("Dock.Apps", false, false, true);
     AddBarButton(apps, "apps", Tr("Applications"), IconPath("apps.svg"), [this]() { OpenAppStarter(); });
-    SizeGroupItems(apps, kDockButton, kDockIcon);
-    at_->dock->AddChild(apps);
-    auto wave3 = CreateWaveSeparator("Dock.Wave1", false, Bars().bar, Bars().inset, kWaveLength);
-    wave3->SetFlipped(true);
-    TuckAgainstWave(apps, wave3, false, true, reach, kDockPadEnds, kDockPadSides);
-    at_->dock->AddChild(wave3);
-
+    SizeGroupItems(apps, size.button, size.icon);
+    NameDockItems(apps);
     at_->running = BuildRunningGroup(false);
-    at_->running->SetPadding(kDockPadEnds, kDockPadSides);
-    at_->running->layoutItem.SetFlexShrink(0.0f);
-    at_->dock->AddChild(at_->running);
-    auto wave4 = CreateWaveSeparator("Dock.Wave2", false, Bars().inset, Bars().bar, kWaveLength);
-    at_->dock->AddChild(wave4);
-
     auto pinned = BuildPinnedGroup(false, true);
-    SizeGroupItems(pinned, kDockButton, kDockIcon);
-    TuckAgainstWave(pinned, wave4, false, false, reach, kDockPadEnds, kDockPadSides);
-    at_->dock->AddChild(pinned);
-    at_->dockPinnedCount = pinned->GetItemCount();
-    at_->workArea->AddChild(at_->dock);
-    PlaceDock();
+    SizeGroupItems(pinned, size.button, size.icon);
+    NameDockItems(pinned);
+
+    if (!at_->dock) {
+        at_->dock = std::make_shared<UltraDesktopDock>("Dock");
+        at_->dock->staysOpen = [this, screen = std::weak_ptr<DeskScreen>(at_)]() {
+            return previews_ && previews_->IsOpen() && previewScreen_.lock() == screen.lock();
+        };
+        at_->dock->onMenu = [this](int x, int y) { ShowBarMenu(x, y); };
+    }
+    at_->dock->Fill(settings_.dock, {Bars().bar, Bars().inset, Bars().ink, Bars().hover, Bars().active, Bars().separator},
+                    kBarSpacing, apps, at_->running, pinned);
 }
 
-// The dock's length follows its running applications. Its place is worked
-// out from what it holds, not read back after a layout pass, so it is
-// centred in the same frame an application joins or leaves it. A dock that
-// would be wider than the screen gives its running band what is left, and
-// the band scrolls (FitRunningButtons moves the buttons together first).
-void UltraDesktopWindow::PlaceDock() {
-    if (!at_->dock || !at_->workArea || !at_->running) return;
-    const float room = at_->workArea->GetWidth();
-    if (room <= 0) return;   // not laid out yet
-    const float reach = static_cast<float>(kDockButton - kDockIcon) / 2.0f - kWaveGap;
-    const auto items = [](int count) {
-        return count > 0 ? count * static_cast<float>(kDockButton) + (count - 1) * kBarSpacing : 0.0f;
-    };
-    // [side|Applications] wave [side|running|side] wave [pins|side], each
-    // wave tucked `reach` over the button next to it.
-    const float ends = kDockPadSides + items(1) + items(at_->dockPinnedCount) + kDockPadSides;
-    const float waves = 2.0f * (kWaveLength - reach);
-    float running = 2.0f * kDockPadSides + items(at_->running->GetItemCount());
-    const float most = room - 2.0f * kDockMargin - ends - waves;
-    const bool capped = running > most;
-    if (capped) running = std::max(most, static_cast<float>(kDockButton));
-    const float wanted = capped ? running : -1.0f;
-    if (wanted != at_->dockRunningWidth) {
-        at_->dockRunningWidth = wanted;
-        if (capped) at_->running->SetElementSize(CSSLayout::Dimension::Px(running), CSSLayout::Dimension::Auto());
-        else at_->running->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Auto());
+// An item's name is over it while the pointer is on the dock
+// (DockSettings::names) - what its tooltip says elsewhere, and would say a
+// second time beside it.
+void UltraDesktopWindow::NameDockItems(const std::shared_ptr<UltraCanvasToolbar>& group) {
+    if (!settings_.dock.names) return;
+    for (const auto& item : group->GetItems()) {
+        item->SetAccessibleName(item->GetTooltip());
+        item->SetTooltip("");
     }
-    const float left = std::max(0.0f, std::floor((room - (ends + waves + running)) / 2.0f));
-    if (left == at_->dockLeft && wanted == at_->dockRunningWidth) return;
-    at_->dockLeft = left;
-    at_->dock->layoutItem.position->left = CSSLayout::Dimension::Px(left);
-    at_->workArea->InvalidateLayout();
-    at_->workArea->RequestRedraw();
+}
+
+// What a button of the running applications is called on the dock: the
+// application's name, not its class.
+std::string UltraDesktopWindow::ApplicationName(const DesktopWindowInfo& window) {
+    const UCDesktopEntry* entry = UltraCanvasDesktopShell::MatchApplication(window, Applications());
+    if (entry && !entry->name.empty()) return entry->name;
+    return !window.appClass.empty() ? window.appClass : window.title;
+}
+
+void UltraDesktopWindow::CheckDock() {
+    if (!at_->dock || !at_->dock->IsOpen() || !at_->window) return;
+    // The dock's place on the screen, in the pixels the windows are measured in
+    const Rect2Df place = at_->dock->FloatingPlace();
+    const int left = ScreenX(place.x), right = ScreenX(place.x + place.width);
+    const int top = ScreenY(place.y), bottom = at_->area.y + at_->area.height;
+    bool covered = false, fullscreen = false;
+    for (const FrontWindow& w : frontWindows_) {
+        int x = 0, y = 0, width = 0, height = 0;
+        if (!UltraCanvasDesktopShell::GetWindowBounds(w.id, x, y, width, height)) {
+            // Nobody tells a window's place on Wayland; a maximized one's is known.
+            covered = covered || w.maximized;
+            continue;
+        }
+        if (width <= 0 || height <= 0) continue;
+        covered = covered || (x < right && x + width > left && y < bottom && y + height > top);
+        // All of the screen, and not for being maximized: a film, a game. The
+        // window system keeps the dock below it where docks are known.
+        fullscreen = fullscreen || (w.active && !w.maximized && x <= at_->area.x && y <= at_->area.y &&
+                                    x + width >= at_->area.x + at_->area.width && y + height >= bottom);
+    }
+    at_->dock->SetSurroundings(covered, fullscreen);
 }
 
 // The toolbar lying along the top or the bottom edge: the organiser, the info
@@ -1317,12 +1311,14 @@ void UltraDesktopWindow::OpenBeside(UltraDesktopPopupPanel& panel, const Rect2Df
     panel.Open(corner.x, corner.y);
 }
 
-UltraDesktopWindow::EdgeRoom UltraDesktopWindow::RoomOfBars(const ScreenBars& bars) {
+UltraDesktopWindow::EdgeRoom UltraDesktopWindow::RoomOfBars(const ScreenBars& bars) const {
     EdgeRoom room;
     if (bars.layout == "dock") {
-        // The strip above, the dock and its margins below.
+        // The strip above, and below the dock alone: a window that comes
+        // down to it has it lie on the edge, without the gap it floats over -
+        // or nothing, for one that hides.
         if (bars.toolbar) room.top = kStripHeight;
-        if (bars.taskbar) room.bottom = kDockHeight + 2 * kDockMargin;
+        if (bars.taskbar) room.bottom = settings_.dock.Reserves();
         return room;
     }
     const auto lies = [&room](TaskbarEdge edge, int upright, int lying) {
@@ -2805,6 +2801,39 @@ std::vector<MenuItemData> UltraDesktopWindow::LayoutItems() {
     return items;
 }
 
+// The dock's size, its icons under the pointer, the names, and when it is
+// seen (DesktopSettings::dock), as UOS-Settings has them too.
+std::vector<MenuItemData> UltraDesktopWindow::DockItems() {
+    const auto set = [this](const std::function<void(DockSettings&)>& change) {
+        DockSettings dock = settings_.dock;
+        change(dock);
+        if (dock == settings_.dock) return;
+        settings_.dock = dock;
+        ApplySettings();
+    };
+    std::vector<MenuItemData> items;
+    for (const char* choice : kDockShows) {
+        const std::string show = choice;
+        items.push_back(MenuItemData::Radio(DockShowLabel(show), 6, settings_.dock.show == show,
+                                            [set, show]() { set([&show](DockSettings& d) { d.show = show; }); }));
+    }
+    items.push_back(MenuItemData::Separator());
+    for (const char* choice : kDockSizes) {
+        const std::string size = choice;
+        items.push_back(MenuItemData::Radio(DockSizeLabel(size), 7, settings_.dock.size == size,
+                                            [set, size]() { set([&size](DockSettings& d) { d.size = size; }); }));
+    }
+    items.push_back(MenuItemData::Separator());
+    for (const int percent : kDockMagnify) {
+        items.push_back(MenuItemData::Radio(DockMagnifyLabel(percent), 8, settings_.dock.magnify == percent,
+                                            [set, percent]() { set([percent](DockSettings& d) { d.magnify = percent; }); }));
+    }
+    items.push_back(MenuItemData::Separator());
+    items.push_back(MenuItemData::Checkbox(Tr("Names over the icons"), settings_.dock.names,
+                                           [set](bool on) { set([on](DockSettings& d) { d.names = on; }); }));
+    return items;
+}
+
 void UltraDesktopWindow::SetLayout(const std::string& screen, const std::string& layout) {
     if (!DesktopSettings::IsLayout(layout)) return;
     ChangeBars(screen, [&layout](ScreenBars& bars) { bars.ChooseLayout(layout); });
@@ -2835,6 +2864,7 @@ void UltraDesktopWindow::ShowDesktopMenu(int windowX, int windowY) {
     popupMenu_->AddItem(MenuItemData::Submenu(Tr("Wallpaper size"), WallpaperFitItems()));
     popupMenu_->AddItem(MenuItemData::Submenu(Tr("Theme"), ThemeItems()));
     popupMenu_->AddItem(MenuItemData::Submenu(Tr("Desktop layout"), LayoutItems()));
+    if (at_->dock) popupMenu_->AddItem(MenuItemData::Submenu(Tr("Dock"), DockItems()));
     // The taskbar has an edge to choose only in the layout that has one.
     if (!DockLayout() && !PanelLayout() && at_->bars.taskbar) {
         popupMenu_->AddItem(MenuItemData::Submenu(Tr("Taskbar position"), TaskbarEdgeItems()));
@@ -2882,6 +2912,7 @@ void UltraDesktopWindow::ShowBarMenu(int windowX, int windowY) {
         for (MenuItemData& item : TaskbarEdgeItems()) popupMenu_->AddItem(item);
         popupMenu_->AddItem(MenuItemData::Separator());
     }
+    if (at_->dock) popupMenu_->AddItem(MenuItemData::Submenu(Tr("Dock"), DockItems()));
     popupMenu_->AddItem(MenuItemData::Submenu(Tr("Desktop layout"), LayoutItems()));
     popupMenu_->AddItem(MenuItemData::Submenu(Tr("Theme"), ThemeItems()));
     popupMenu_->AddItem(MenuItemData::Action(Tr("Desktop settings..."), [this]() { OpenSystemSettings(); }));
@@ -3895,6 +3926,7 @@ void UltraDesktopWindow::CheckSettingsFile() {
     const bool changed = weatherOnBarChanged ||
                          written.MainBars() != settings_.MainBars() ||
                          written.screens != settings_.screens ||
+                         written.dock != settings_.dock ||
                          written.ramDiscPath != settings_.ramDiscPath ||
                          written.filerProgram != settings_.filerProgram ||
                          written.virtualDesktops != settings_.virtualDesktops ||
@@ -3975,6 +4007,7 @@ void UltraDesktopWindow::CheckSettingsFile() {
     if (!changed) return;
     settings_.SetBarsOn(written.MainBars());
     settings_.screens = written.screens;
+    settings_.dock = written.dock;
     settings_.ramDiscPath = written.ramDiscPath;
     settings_.filerProgram = written.filerProgram;
     settings_.virtualDesktops = written.virtualDesktops;
@@ -4074,7 +4107,8 @@ void UltraDesktopWindow::OnTimer() {
         FitRunningButtons();   // also after a resize, or the pins taking more room
         if (at_->showLastUsed) ShowLastUsed();
         FitInfoPanel();
-        PlaceDock();
+        if (at_->dock) at_->dock->Fit();
+        CheckDock();
         SyncInfoRows();
     });
     if (boardWindow_ && settings_.categoryBoard.visible) PlaceCategoryBoard();
@@ -4171,6 +4205,7 @@ void UltraDesktopWindow::RefreshWindows() {
     std::vector<RunningWindow> filer;
     const bool filerPinned = FilerIsUltraFiler();
     runningTitles_.clear();
+    frontWindows_.clear();
     for (const DesktopWindowInfo& w : windows) {
         // Where a paste from the clipboard panel goes when it is opened from
         // the bar: clicking the bar does not change it.
@@ -4182,6 +4217,11 @@ void UltraDesktopWindow::RefreshWindows() {
                                      recentWindows_.end());
                 recentWindows_.insert(recentWindows_.begin(), w.id);
             }
+        }
+        // What may reach into the dock's place (CheckDock)
+        if (!w.minimized && !w.skipTaskbar && w.appClass != "UltraDesktop" &&
+            (currentDesktop_ < 0 || w.virtualDesktop < 0 || w.virtualDesktop == currentDesktop_)) {
+            frontWindows_.push_back({w.id, w.active, w.maximized});
         }
         if (w.skipTaskbar) continue;
         if (w.appClass == "UltraDesktop") continue;   // ourselves, whatever the manager says
@@ -4364,8 +4404,10 @@ void UltraDesktopWindow::ShowRunning(const WindowsByApplication& wanted) {
             if (PanelLayout()) {
                 StyleRowButton(button, static_cast<float>(kPanelRowWidth));
             } else if (DockLayout()) {
-                button->SetElementSize(Size2Df(static_cast<float>(kDockButton), static_cast<float>(kDockButton)));
-                button->SetIconSize(kDockIcon, kDockIcon);
+                const DockMeasures size = settings_.dock.Measures();
+                button->SetElementSize(Size2Df(static_cast<float>(size.button), static_cast<float>(size.button)));
+                button->SetIconSize(size.icon, size.icon);
+                if (settings_.dock.names) button->SetAccessibleName(ApplicationName(first));
             }
         } else {
             button = std::dynamic_pointer_cast<UltraCanvasButton>(at_->running->GetWidget(group.itemId));
@@ -4406,7 +4448,10 @@ void UltraDesktopWindow::ShowRunning(const WindowsByApplication& wanted) {
         const int count = static_cast<int>(group.windows.size());
         // Several windows: the pictures say which; a tooltip would only sit
         // under them.
-        const std::string tooltip = count == 1 ? (first.title.empty() ? group.name : first.title) : std::string();
+        // And not on a dock that says the names itself.
+        const bool named = DockLayout() && settings_.dock.names;
+        const std::string tooltip = count == 1 && !named ? (first.title.empty() ? group.name : first.title)
+                                                         : std::string();
         if (added || button->GetTooltip() != tooltip) button->SetTooltip(tooltip);
         group.identity = first;
         UpdateRunningBadge(group);
@@ -4419,7 +4464,7 @@ void UltraDesktopWindow::ShowRunning(const WindowsByApplication& wanted) {
         }
         button->SetPressed(active);
     }
-    PlaceDock();
+    if (at_->dock) at_->dock->Fit();
     FitRunningButtons();
     at_->running->InvalidateLayout();
     at_->running->RequestRedraw();
@@ -4528,7 +4573,7 @@ void UltraDesktopWindow::TakeAppOrder(const DesktopSettings& written) {
 
 void UltraDesktopWindow::FitRunningButtons() {
     // The panel's rows keep their size and scroll; the dock's buttons keep
-    // theirs, PlaceDock giving the band what the screen has.
+    // theirs, UltraDesktopDock::Fit giving the band what the screen has.
     if (!at_->running || PanelLayout() || DockLayout()) return;
     const bool vertical = at_->running->GetOrientation() == ToolbarOrientation::Vertical;
     // The group's own length does not follow its items (it grows into what

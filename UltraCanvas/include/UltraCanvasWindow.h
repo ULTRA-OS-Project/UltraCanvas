@@ -206,6 +206,14 @@ namespace UltraCanvas {
         // Examples: "Dialog", "Tool", "Popup"
         std::string windowClassSuffix;
 
+        // WindowType::Popup only: the window of a popup that stays open
+        // (PopupElementSettings::standing), a dock. Above the applications'
+        // windows like any popup of a desktop, but as a panel is: a window
+        // shown fullscreen covers it, and it is on every virtual desktop. On
+        // X11 the window manager manages it (_NET_WM_WINDOW_TYPE_DOCK); on
+        // Wayland it is on the layer of the panels, below the menus.
+        bool standing = false;
+
         // WindowType::Desktop only: the part of the screen it covers, in
         // physical pixels of the whole virtual screen - one monitor of
         // UltraCanvasDesktopShell::ListScreens(), say. Empty (the default):
@@ -237,6 +245,10 @@ namespace UltraCanvas {
         std::shared_ptr<UltraCanvasWindowBase> host;
         bool hostFailed = false;
         Size2Di hostShapeFor;
+        bool hostCut = false;   // the window has an outline (SetNativeWindowShape)
+        // Where the popup takes the pointer (SetPopupInputRegion), in its
+        // own coordinates; empty, all of it.
+        std::vector<Rect2Di> inputRegion;
     };
 
     struct FilterFunction {
@@ -700,6 +712,33 @@ namespace UltraCanvas {
         // is beneath. The X11 shape extension; a window region on Windows; a
         // backend whose surface has an alpha channel (Wayland) needs none.
         virtual void SetNativeWindowShape(const std::vector<Rect2Di>& physicalRects) { (void)physicalRects; }
+        // Whether the window is shown with its pixels' own transparency: a
+        // Wayland surface and a macOS popup always, an X11 dock's window
+        // while a compositing manager runs. A popup's window without it is
+        // cut to an outline (SetNativeWindowShape) instead.
+        virtual bool ShowsTransparency() const {
+#if defined(ULTRACANVAS_DISPLAY_WAYLAND) || defined(__APPLE__)
+            return true;
+#else
+            return false;
+#endif
+        }
+        // The part of the window that takes the pointer (physical pixels,
+        // relative to its top-left corner); elsewhere the pointer goes to
+        // what is beneath. Empty: all of it. X11's input shape, Wayland's
+        // input region; on Windows and macOS the transparent part of a
+        // popup's window lets the pointer through by itself.
+        virtual void SetNativeInputRegion(const std::vector<Rect2Di>& physicalRects) { (void)physicalRects; }
+        // Whether it does: a transparent part of the window can have the
+        // pointer, as SetNativeInputRegion says.
+        virtual bool TakesInputRegion() const { return false; }
+        // Where an open popup takes the pointer, in the popup's own
+        // coordinates: a dock is made larger than it looks, for its items to
+        // grow into, and the rest of it must not stop a click. For a popup
+        // in a window of its own; the popup's Contains() decides for one
+        // composited onto this window. Empty: all of it, as at first. False
+        // when `popup` is not open here.
+        bool SetPopupInputRegion(UltraCanvasUIElement& popup, const std::vector<Rect2Di>& rects);
 
         // event filters
         void InstallEventFilter(const std::string& uniqueFilterId, const std::function<bool(const UCEvent&)>& filterFunc, const std::vector<UCEventType>& interestedEvents);
@@ -891,6 +930,8 @@ namespace UltraCanvas {
         bool SyncPopupHost(PopupElement& pe);
         // Cuts the popup's window to the popup's opaque pixels
         void UpdatePopupHostShape(PopupElement& pe);
+        // `pe`'s input region given to its window
+        void ApplyPopupInputRegion(PopupElement& pe);
         // Lets go of `pe`'s window: hidden now, closed now or on the next
         // turn of the loop (a popup closed from a click in its own window)
         void ReleasePopupHost(PopupElement& pe, bool closeNow);

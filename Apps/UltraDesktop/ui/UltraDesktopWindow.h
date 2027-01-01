@@ -163,6 +163,7 @@ class UltraDesktopStickerboard;
 class UltraDesktopDesktopIcons;
 class UltraDesktopCategoryBoard;
 class UltraDesktopTasksWindow;
+class UltraDesktopDock;
 class UltraDesktopPopupPanel;
 class UltraDesktopWindowPreviews;
 class UltraDesktopWindowSwitcher;
@@ -363,18 +364,21 @@ private:
     struct EdgeRoom {
         int left = 0, top = 0, right = 0, bottom = 0;
     };
-    static EdgeRoom RoomOfBars(const ScreenBars& bars);
+    EdgeRoom RoomOfBars(const ScreenBars& bars) const;
     int  DesiredDesktopCount() const;
     // The layouts (ScreenBars::layout): "bars" - the taskbar and the
     // toolbar, each on its edge; "dock" - a strip along the top and a dock
-    // floating over the wallpaper's foot; "panel" - one panel with words.
+    // at the screen's foot; "panel" - one panel with words.
     bool DockLayout() const;
     bool PanelLayout() const;
     void BuildBarsLayout();
     void BuildDockLayout();
     void BuildPanelLayout();
-    // Centres the dock in the work area for the applications it holds now.
-    void PlaceDock();
+    void NameDockItems(const std::shared_ptr<UltraCanvas::UltraCanvasToolbar>& group);
+    std::string ApplicationName(const UltraCanvas::DesktopWindowInfo& window);
+    // Tells the dock what the windows do on its screen: one in its place, a
+    // program that has the whole screen.
+    void CheckDock();
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildTaskbar(bool vertical);
     // The toolbar: upright, the clock at its head; or lying (BuildStrip),
     // the clock at its right end. `withSystem`: the ULTRA OS settings lead
@@ -413,6 +417,7 @@ private:
     // left of a toolbar on the right, `width` the menu's.
     int ToolbarMenuX(int windowX, int width) const;
     std::vector<UltraCanvas::MenuItemData> LayoutItems();
+    std::vector<UltraCanvas::MenuItemData> DockItems();
     void SetLayout(const std::string& screen, const std::string& layout);
     // The bars' colours in the settings' theme (dark or light).
     const BarPalette& Bars() const;
@@ -911,12 +916,8 @@ private:
         // The panel layout's services with words (Wi-Fi, Bluetooth, ...).
         std::shared_ptr<UltraCanvas::UltraCanvasToolbar> infoRows;
         std::string speakerSymbol;   // the icon the loudspeaker's item shows: "speaker.svg" or "headset.svg"
-        // The dock layout's dock, where PlaceDock last put it, the width it
-        // gave the running band (-1: its own) and the number of pins.
-        std::shared_ptr<UltraCanvas::UltraCanvasContainer> dock;
-        float dockLeft = -1.0f;
-        float dockRunningWidth = -1.0f;
-        int dockPinnedCount = 0;
+        // The dock layout's dock
+        std::shared_ptr<UltraDesktopDock> dock;
         // The clock with the day and the date, as DesktopSettings::clock says.
         std::unique_ptr<UltraDesktopToolbarClock> clock;
         std::shared_ptr<UltraCanvas::UltraCanvasContainer> weatherItem;
@@ -970,6 +971,12 @@ private:
     bool idleOnBattery_ = false;
     bool idleInhibited_ = false;
     std::map<uint64_t, std::string> runningTitles_;
+    // The windows on the screens now, of this desktop (CheckDock)
+    struct FrontWindow {
+        uint64_t id = 0;
+        bool active = false, maximized = false;
+    };
+    std::vector<FrontWindow> frontWindows_;
     uint64_t nextRunningItem_ = 0;
     std::shared_ptr<UltraDesktopWindowPreviews> previews_;
     std::unique_ptr<UltraDesktopWindowSwitcher> switcher_;
