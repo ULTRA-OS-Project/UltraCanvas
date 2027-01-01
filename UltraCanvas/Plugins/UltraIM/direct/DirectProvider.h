@@ -24,6 +24,14 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.27.0 - the history given later than at linking is the owner's to allow: AnswerHistoryAsk,
+//                   HandleHistoryWait, MayGiveHistory, the grant kept per device; historyAllowMs,
+//                   historyApprovalAskMs, historyRefusedMs
+// Version: 0.26.0 - CancelRecovery: the computer that asked for a recovery gives it up
+// Version: 0.25.0 - RegisterWithPuzzle: the puzzle a relay (1.19, UltraShield) asks before it makes an ID
+// Version: 0.24.0 - what an SMS costs (relay 1.19): ShowPlanPass, StopRecovery, GetPendingRecovery; a recovery by
+//                   the phone number is kept in the start file while it waits (KeepRecovery, ResumeRecovery)
+// Version: 0.23.0 - WaitsForEmail, NoteWaitsForEmail: no chat before the ID's e-mail address is confirmed (relay 1.20)
 // Version: 0.20.0 - AcceptTerms, Report, DeleteAccount (DirectAccount.cpp)
 // Version: 0.19.3 - NoteLetIn, LetInNews, LetInSince, TakeLetIn; NewDirectConversation, TellOfNewConversation
 // Version: 0.19.2 - identitySettled_: the worker leaves the identity alone while a sign-in is writing it;
@@ -126,7 +134,7 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-29
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -134,6 +142,7 @@
 #include "DirectCloudFiles.h"
 #include "DirectCrypto.h"
 #include "DirectDevices.h"
+#include "DirectHistory.h"
 #include "DirectLan.h"
 #include "DirectLinking.h"
 #include "DirectLinks.h"
@@ -204,6 +213,10 @@ struct ProviderTimings {
     int64_t catchUpAfterMs = 0;         // away for longer than this, a device asks the others for what it missed
                                         // (0: for as long as the relay keeps a message, less a day)
     int64_t catchUpMarginMs = 60 * 60 * 1000;   // ... from this much before it went away
+    int64_t historyAllowMs = 15 * 60 * 1000;    // the main device gives a device it linked the earlier chats
+                                                // unasked for this long after linking it (DirectHistory.h)
+    int64_t historyApprovalAskMs = 15000;       // a device that waits for the owner's word on another asks it again this often
+    int64_t historyRefusedMs = 60 * 60 * 1000;  // a refusal holds this long for a device that cannot be told of it
     int64_t fileWaitMs = 8000;          // a file asked of the owner's other devices: none reachable by then, said so
     int64_t fileLinkRetryMs = 2000;     // ... and while it waits, a link with one of them is tried this often
     int64_t fileFreshMs = 10 * 60 * 1000;   // a message this young may get its file from its sender still
@@ -271,6 +284,18 @@ public:
     void StartRecovery(const std::string& server, const std::string& address,
                        UltraIMRecoveryChallengeCallback onResult) override;
     void FinishRecovery(const UltraIMRecoveryAnswer& answer, UltraIMResultCallback onResult) override;
+    // What an SMS costs (relay 1.19). The relay texts the phone's code only
+    // for an ID whose owner pays for a plan, and knows that from a pass the
+    // owner's ULTRA OS account signed (PUT /v1/profile/plan). An ID comes back
+    // by a link texted to its confirmed number too: StartRecovery with the
+    // number. The relay hands it over a day after the link was confirmed, so
+    // what proves that this computer asked is kept in the start file
+    // (recovery_*: it is asked for again after a restart), and every device
+    // of the ID can stop it meanwhile (DELETE /v1/recovery/waiting).
+    void ShowPlanPass(const std::string& pass, UltraIMResultCallback onResult) override;
+    void StopRecovery(UltraIMResultCallback onResult) override;
+    bool GetPendingRecovery(UltraIMPendingRecovery& outRecovery) override;
+    void CancelRecovery() override;     // what this computer asked for, given up
 
     // ---- data ---------------------------------------------------------------
     void FetchConversations(UltraIMConversationsCallback onResult) override;
@@ -408,6 +433,7 @@ public:
     UltraIMDeviceSafety GetDeviceSafety() const override;
     void RequestHistory(UltraIMHistoryScope scope, UltraIMResultCallback onResult) override;
     UltraIMHistoryState GetHistoryState() const override;
+    void AnswerHistoryAsk(const std::string& deviceId, bool allow, UltraIMResultCallback onResult) override;
     void RemoveDevice(const std::string& deviceId, bool eraseHistory, UltraIMResultCallback onResult) override;
     void LeaveDevice(bool eraseHistory, UltraIMResultCallback onResult) override;
     void LogOutDevice(const std::string& deviceId, const std::string& code, UltraIMResultCallback onResult) override;
@@ -492,6 +518,12 @@ public:
     void SetHistoryAnswerFilter(std::function<void(UltraCanvas::JSONValue& answer)> filter) {
         std::lock_guard<std::mutex> lock(historyMutex_);
         historyAnswerFilter_ = std::move(filter);
+    }
+    // What this device asks another for, changed on its way out: a
+    // ChatCube from before a request said how far back it reaches (tests).
+    void SetHistoryRequestFilter(std::function<void(UltraCanvas::JSONValue& request)> filter) {
+        std::lock_guard<std::mutex> lock(historyMutex_);
+        historyRequestFilter_ = std::move(filter);
     }
     // As if the relay kept no authenticator for logging a device out (false);
     // and as if this device had not heard yet what confirms a logout.
@@ -585,7 +617,15 @@ private:
                    uint64_t& outStep, std::string& error);
     void SignInNow(const UltraIMCredentials& credentials, UltraIMResultCallback onResult);
     void ChangeProtection(const UltraIMProtectionChange& change, UltraIMResultCallback onResult);
+    // The e-mail address and the phone number are the ID's, not a device's:
+    // the relay's are what counts, and this device sends only what its owner
+    // changed here (profileUnsent_), or what a relay that is new to this ID
+    // does not have yet. A device that sent all it knows would take the
+    // address back that was changed on another one - and an address that
+    // changes is to be confirmed again before the ID chats.
+    enum ProfileField : unsigned { ProfileName = 1, ProfileEmail = 2, ProfilePhone = 4 };
     void SendProfileToRelay(std::function<void(const UltraIMResult&)> onDone);
+    void TakeRelayProfile(const UltraCanvas::JSONValue& body, const std::string& relayUrl);
     // Signed in to the relay (Connected, or the socket Reconnecting).
     bool HasRelaySession() const;
     // Whether this computer holds an ID already (in the vault, behind a password or not).
@@ -599,12 +639,24 @@ private:
     // key only with it.
     std::string recoveryId_;
     std::string recoveryPollToken_;
+    // A recovery by the phone number waits a day: kept in the start file, and
+    // taken up from there (ResumeRecovery) by a ChatCube that was closed
+    // meanwhile. Beside the vault and the key that opens it, so no easier to
+    // read than those.
+    void KeepRecovery(const std::string& relayUrl, const std::string& address, int64_t expiresAt);
+    void ForgetRecovery();
+    bool ResumeRecovery(const std::string& recoveryId);
     // Asks the relay for the link. `nonce`: the challenge the ID's key here
     // signs; "" on a computer without the ID.
     void AskForRecovery(RelayClient* relay, const std::string& address, const std::string& nonce,
                         UltraIMRecoveryChallengeCallback finish);
     // Runs `job` on the worker thread, between two pumps.
     void Enqueue(std::function<void()> job);
+    // The relay answered a new ID's registration with a puzzle (428,
+    // UltraShield): solves it on the worker thread and asks again with the
+    // solution, once. `registration` is the request as it was sent.
+    void RegisterWithPuzzle(RelayClient* relay, const UltraCanvas::JSONValue& registration,
+                            const UltraCanvas::JSONValue& puzzle, std::function<void(const UltraIMResult&)> finish);
     void AfterLogin();
     void FetchUser(const std::string& userId, std::function<void(bool known)> onDone);
     std::vector<uint8_t> KeyOf(const std::string& userId);
@@ -654,6 +706,16 @@ private:
     void HandleRequestBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
     // Not into a request; no file to someone who has not let us in.
     UltraIMResult MayWrite(const UltraIMConversation& conversation, bool file);
+    // The ID does not chat before its e-mail address is confirmed (relay
+    // 1.20, "waits_for_email" in what it answers and pushes): nothing is
+    // written, called, added or joined, on the local network either, and
+    // what is in the outbox for others stays there. Kept across restarts,
+    // for a start without the relay. NoteWaitsForEmail tells the host of a
+    // change (ProfileChange) and sends what waited.
+    bool WaitsForEmail() const { return waitsForEmail_; }
+    void NoteWaitsForEmail(bool waits);
+    // Ok, or why the ID cannot chat yet.
+    UltraIMResult MayChat() const;
     // The name to show for someone; with the beginning of their ID when it is
     // a contact's name, or the owner's, and they are not that contact.
     std::string NameFor(const std::string& userId, const std::string& otherwise = std::string());
@@ -734,7 +796,14 @@ private:
     // What a relay record says of someone's presence, and since when
     // ("last_seen", Unix seconds): one without a time takes away the time we
     // had, for they stopped sharing it. Answers whether anything changed.
+    // This is news, by the socket; an answer to a question is TakePresence:
+    // `asked` is how much news there was then (PresenceNews), and what came
+    // of them since is newer than the answer, and stays.
     bool NotePresence(const std::string& userId, const std::string& status, const UltraCanvas::JSONValue& record);
+    uint64_t PresenceNews();
+    bool TakePresence(const std::string& userId, const std::string& status, const UltraCanvas::JSONValue& record,
+                      uint64_t asked);
+    bool SetPresenceLocked(const std::string& userId, const std::string& status, const UltraCanvas::JSONValue& record);
     void EmitPresence(const std::string& userId);
     bool StartLan(std::string& error);
     // A device nearby proved its key and its ID's certificate for it
@@ -1117,6 +1186,37 @@ private:
     void NoteOnline(int64_t nowMs, bool signedIn);
     void HandleHistoryRequest(const Envelope& envelope, const UltraCanvas::JSONValue& body);
     void HandleHistoryAnswer(const Envelope& envelope, const UltraCanvas::JSONValue& body);
+    // The device that was asked does not give it now: its owner is asked
+    // first ("approval"), said no ("refused"), or has just allowed it
+    // ("allowed" - asked again at once).
+    void HandleHistoryWait(const Envelope& envelope, const UltraCanvas::JSONValue& body);
+    // On the device that has the chats: a device that asks for more than it
+    // is given unasked (DirectHistory.h: HistoryGivingFor) and waits for the
+    // owner's word; one the owner refused; and how far back one was allowed
+    // (kept in the record, "history-grant/<device>" - forgotten when the
+    // device is logged out or taken off the list).
+    struct HistoryPending {
+        std::string deviceId;
+        std::string ask;        // the asking device's word for what it began ("": a device that says none)
+        int64_t     since = 0;
+        int64_t     askedMs = 0;
+        int64_t     seenMs = 0;     // when it last asked: one that stopped asking is dropped (TendHistoryAsks)
+    };
+    struct HistoryRefusal {
+        std::string ask;
+        int64_t     untilMs = 0;    // 0: for as long as that device asks with this word
+    };
+    HistoryAsker HistoryAskerOf(const std::string& deviceId, int64_t since) const;
+    // False: it is not given now - noted, and told when it understands that.
+    bool MayGiveHistory(const Envelope& envelope, const UltraCanvas::JSONValue& body, int64_t since, bool& allowed);
+    void SendHistoryWait(const std::string& address, const std::string& id, const std::string& what,
+                         const std::string& why, const std::string& ask);
+    void ForgetHistoryGrant(const std::string& deviceId);
+    // A question for a device that asks no more - it was given the chats
+    // by another device, or is gone - is not the owner's to answer.
+    void TendHistoryAsks(int64_t nowMs);
+    // When this device came on the owner's list (0: not known).
+    int64_t OwnLinkedMs() const;
     // A body for another of the owner's devices that goes over the direct
     // link with it or not at all. False while there is no link, or nothing
     // to seal it with yet (the keys are asked for then).
@@ -1126,13 +1226,25 @@ private:
     // A message's small preview picture: read to go along, and kept when it came.
     std::string ReadHistoryPreview(const std::string& path) const;
     std::string KeepHistoryPreview(const std::string& sender, const std::string& fileId, const std::string& bytes) const;
-    std::mutex       historyMutex_;
+    mutable std::mutex historyMutex_;
     HistoryAsk       historyAsk_;                   // (historyMutex_)
     std::atomic<bool> historyWaiting_{false};       // wanted, and no device to ask can be reached now
     std::atomic<int>  historyWanted_{-1};           // 0: nothing is wanted (so the record is not asked each tick)
     std::atomic<int64_t> historyAnsweredMs_{0};     // when the last answer came
     std::vector<FileWant> fileWants_;               // (historyMutex_) the first is being fetched
     std::function<void(UltraCanvas::JSONValue&)> historyAnswerFilter_;    // (historyMutex_; tests)
+    std::function<void(UltraCanvas::JSONValue&)> historyRequestFilter_;   // (historyMutex_; tests)
+    std::string historyMainFirst_;      // the word of what was asked for, once the main device had its turn first (historyMutex_)
+    std::vector<HistoryPending> historyPending_;                    // (historyMutex_)
+    std::map<std::string, HistoryRefusal> historyRefused_;          // (historyMutex_) by device
+    // The devices this one waits on for their owner's word - each asks its
+    // owner, and is asked again now and then, the others meanwhile: when it
+    // was last asked, by its id; for which round; which said so last - and
+    // the device whose owner said no.
+    std::map<std::string, int64_t> historyWaitsOn_; // (historyMutex_)
+    std::string      historyApprovalRound_;         // (historyMutex_)
+    std::string      historyApprovalFrom_;          // (historyMutex_) "" none
+    std::string      historyRefusedBy_;             // (historyMutex_) "" none
     // The chat such a body names ("": none).
     std::string StateChat(const UltraCanvas::JSONValue& said) const;
     // Somebody blocked, as far as this device goes: no chat, no link, nothing
@@ -1167,6 +1279,7 @@ private:
     std::atomic<bool> relayKnowsDevices_{false};    // relay 1.10: it keeps the IDs' device lists
     std::atomic<bool> relayTakesDeviceEntries_{false};  // relay 1.14: a group's entry signed by a device
     std::atomic<bool> relayPassesOwnSignals_{false};    // relay 1.15: signalling between the owner's own devices
+    std::atomic<bool> waitsForEmail_{false};            // relay 1.20: no chat before the address is confirmed
     std::atomic<int64_t> relayKeepsMs_{0};              // relay 1.15: how long a message waits for a device (0: not said)
     std::atomic<int64_t> lastOnlineNotedMs_{0};         // when "connected" was last written down (NoteOnline)
     std::mutex      letInMutex_;                        // only the store is used under it
@@ -1264,6 +1377,8 @@ private:
     UltraCryptSecureBuffer totpSecret_;
     UltraCryptSecureBuffer pendingTotp_;
     bool            codeAccepted_ = false;      // this start's code was right
+    unsigned    profileUnsent_ = 0;     // ProfileField: changed here, and not taken by the relay yet
+    std::string profileRelay_;          // the relay whose profile this device follows
     std::string     email_;
     std::string     phone_;
     std::string     authHint_;
@@ -1283,6 +1398,8 @@ private:
     std::map<std::string, int64_t> linkFailedMs_;       // a device's address -> when its link last closed
     std::map<std::string, int> linkAttempts_;           // a device's address -> links begun with it (for tests)
     std::map<std::string, UltraIMPresence> presence_;   // user id -> presence
+    uint64_t presenceNews_ = 0;
+    std::map<std::string, uint64_t> presenceTold_;      // user id -> which news said their presence last
     std::map<std::string, int64_t> lastSeen_;           // user id -> last online, ms (in memory only)
     std::map<std::string, std::string> groupOwners_;    // group conversation -> its owner's user id
     std::set<std::string> publicGroups_;                // group conversations that are public
@@ -1295,6 +1412,7 @@ private:
         bool removed = false;
     };
     std::mutex groupOrderMutex_;                        // a group record's check and write, as one step
+    std::mutex assembleMutex_;                          // a file put together from its parts, as one step; only the store is used under it
     // A large file's message written and put in the outbox, and an edit's new
     // words kept: one after the other, so the words are in one or follow it.
     std::mutex storedFileMutex_;

@@ -1,6 +1,7 @@
 // core/UltraCanvasDatePicker.cpp
 // Implementation of UCDate, UltraCanvasCalendarView and UltraCanvasDatePicker.
 // The history is in the header (include/UltraCanvasDatePicker.h).
+// Version: 1.7.1 - Super+Space, Ctrl+Space and Alt+Space choose no day
 // Version: 1.7.0 - the bar beside the scrolling strip of months is UltraCanvasScrollbarPainter's
 // Version: 1.6.1 - a right-to-left hint keeps the field's margin from the button
 // Version: 1.6.0 - the picker's own hint is translated and follows the language, the range picker's two as well
@@ -842,6 +843,10 @@ namespace UltraCanvas {
     }
 
     bool UltraCanvasCalendarView::HandleKeyDown(const UCEvent& event) {
+        // Super+Space and the like are somebody's shortcut (the keyboard
+        // layout's), no choice of a day.
+        if (event.virtualKey == UCKeys::Space && (event.ctrl || event.alt || event.meta)) return false;
+
         if (level != CalendarViewLevel::Days) {
             switch (event.virtualKey) {
                 case UCKeys::Left:

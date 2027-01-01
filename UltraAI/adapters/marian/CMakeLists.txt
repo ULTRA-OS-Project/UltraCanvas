@@ -5,6 +5,7 @@
 # translation adds this folder for itself, as Apps/ChatCube does.
 
 add_library(UltraAI_AdapterMarian STATIC
+    src/MarianClockPhrases.cpp
     src/MarianClockTimes.cpp
     src/MarianInt8Kernel.cpp
     src/MarianLanguageGuess.cpp

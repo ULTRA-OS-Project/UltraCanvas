@@ -766,7 +766,6 @@
   "Work": "Työ",
   "xdg-email was not found - install xdg-utils (or a desktop environment) to share files by e-mail.": "xdg-email-ohjelmaa ei löytynyt – asenna xdg-utils (tai työpöytäympäristö), jotta voit jakaa tiedostoja sähköpostitse.",
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Zstandardin pitkä tila: vastaavuudet 128 Mt:n alueelta (zstd --long=27)",
-  "{0} (default)": "{0} (oletus)",
   "{0} (files only)": "{0} (vain tiedostot)",
   "{0} (UltraCloud code {1})": "{0} (UltraCloud-koodi {1})",
   "{0} - asked again once the transfer under way ends": "{0} – kysytään uudelleen, kun käynnissä oleva siirto päättyy",

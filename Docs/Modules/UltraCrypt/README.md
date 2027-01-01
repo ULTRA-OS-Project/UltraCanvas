@@ -4,7 +4,7 @@
 progress (§8).
 **Version:** 0.4.0
 **Author:** UltraCanvas Framework / ULTRA OS
-**Last Modified:** 2026-12-23
+**Last Modified:** 2026-12-31
 
 UltraCrypt is the cryptographic module of the ULTRA OS / UltraCanvas
 framework: the single place where hashing, message authentication,
@@ -1333,6 +1333,12 @@ it back. Every candidate is computed and compared in constant time, whichever
 matched; spaces in the typed code are ignored, anything else but its digits
 fails, and the message never says which part was wrong. Rate limiting is the
 caller's: ChatCube Direct pauses after five wrong codes.
+
+A failed `Otp::Result` carries an English message for a log and, where a person
+has to do something about it, `problem`: `NotOtpAuth`, `MigrationUri` (another
+app's export of several accounts), `SecretNotBase32` or `SecretTooShort`,
+`Other` for the rest. UltraCrypt does not translate; the application says the
+problem in the person's language, as UltraAuthenticator's `AccountStore` does.
 
 *Serves:* UltraAuthenticator (generation, the URI parser it scans with),
 ChatCube Direct's sign-in (`NewTotpSecret`, `BuildOtpAuthUri`, `VerifyTotp`).

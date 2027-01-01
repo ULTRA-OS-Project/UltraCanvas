@@ -46,10 +46,13 @@
 // seeds through it would scatter plaintext copies across the heap
 // (UltraAuthenticator-Investigation.md §3.2).
 //
+// Version: 0.3.0 - its messages are whole sentences in the person's language
 // Version: 0.2.0 - container version 2: the data key, the password slot, the recovery slot
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EncryptedFileStore.h"
+
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cstdio>
 #include <cstring>
@@ -120,8 +123,7 @@ uint32_t ReadUint32LE(const uint8_t* p) {
 StoreResult AuthFailure() {
     return StoreResult::Error(
         StoreResultCode::AuthenticationFailed,
-        "could not unlock the vault — the password may be incorrect, or the "
-        "file may have been altered");
+        Tr("The vault could not be unlocked. The password may be wrong, or the file may have been altered."));
 }
 
 bool ReadWholeFile(const std::string& path, std::vector<uint8_t>& out) {
@@ -237,17 +239,16 @@ StoreResult EncryptedFileStore::Create(const std::string& path,
     if (!UltraCrypt_IsAvailable()) {
         return StoreResult::Error(
             StoreResultCode::BackendUnavailable,
-            "this build has no cryptography backend, so an encrypted vault "
-            "cannot be created");
+            Tr("This build has no cryptography backend."));
     }
     if (password.IsEmpty()) {
         // Deliberate: there is no unprotected vault mode. See the header.
         return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                  "a master password is required");
+                                  Tr("A master password is required."));
     }
     if (Exists(path)) {
         return StoreResult::Error(StoreResultCode::AlreadyExists,
-                                  "a vault already exists at that location");
+                                  Tr("A vault already exists at that location."));
     }
 
     UltraCryptKdfParams kdf = UltraCrypt_RecommendedKdfParams();
@@ -255,13 +256,13 @@ StoreResult EncryptedFileStore::Create(const std::string& path,
     if (!derived) {
         Close();
         return StoreResult::Error(StoreResultCode::InternalError,
-                                  "could not derive the vault key: " + derived.message);
+                                  Tr("The key could not be derived from the password - the computer may not have enough free memory for it."));
     }
     auto drawn = UltraCrypt_RandomSecureBuffer(kKeyBytes, dataKey_);
     if (!drawn) {
         Close();
         return StoreResult::Error(StoreResultCode::InternalError,
-                                  "could not draw the data key: " + drawn.message);
+                                  TrF("Encryption failed: {0}", drawn.message));
     }
     containerVersion_ = kVersion;
 
@@ -284,25 +285,25 @@ StoreResult EncryptedFileStore::ParseFile(const std::string& path,
     // is trusted until a tag check passes.
     if (!ReadWholeFile(path, raw)) {
         return StoreResult::Error(StoreResultCode::IoError,
-                                  "could not read the vault file: " + path);
+                                  TrF("The vault file could not be read: {0}", path));
     }
     if (raw.size() <= kHeaderSize) {
         return StoreResult::Error(StoreResultCode::Corrupt,
-                                  "the vault file is truncated");
+                                  Tr("The vault file is damaged."));
     }
     if (std::memcmp(raw.data(), kMagic, kMagicSize) != 0) {
         return StoreResult::Error(StoreResultCode::Corrupt,
-                                  "this is not an authenticator vault file");
+                                  Tr("This is not an UltraAuthenticator vault file."));
     }
     const uint8_t version = raw[kOffVersion];
     if (version != kVersion && version != kVersion1) {
         return StoreResult::Error(
             StoreResultCode::Corrupt,
-            "this vault was written by a newer version of the application");
+            Tr("This vault was written by a newer UltraAuthenticator. Update the app to open it."));
     }
     if (raw[kOffKdfId] != kKdfArgon2id || raw[kOffAeadId] != kAeadXChaCha) {
         return StoreResult::Error(StoreResultCode::Corrupt,
-                                  "the vault uses an unsupported algorithm");
+                                  Tr("This vault was written by a newer UltraAuthenticator. Update the app to open it."));
     }
     kdfIterations_ = ReadUint32LE(raw.data() + kOffIterations);
     kdfMemoryKiB_  = ReadUint32LE(raw.data() + kOffMemoryKiB);
@@ -311,7 +312,7 @@ StoreResult EncryptedFileStore::ParseFile(const std::string& path,
         kdfMemoryKiB_ == 0 || kdfMemoryKiB_ > kMaxMemoryKiB) {
         return StoreResult::Error(
             StoreResultCode::Corrupt,
-            "the vault declares unreasonable key-derivation parameters");
+            Tr("The vault file is damaged."));
     }
     containerVersion_ = version;
     recovery_ = VaultRecoveryInfo{};
@@ -325,14 +326,14 @@ StoreResult EncryptedFileStore::ParseFile(const std::string& path,
     }
 
     const StoreResult truncated = StoreResult::Error(StoreResultCode::Corrupt,
-                                                     "the vault file is truncated");
+                                                     Tr("The vault file is damaged."));
     size_t offset = kFixedHeaderV2;
     if (raw.size() < offset) return truncated;
     const uint8_t flags = raw[kOffFlags];
     if ((flags & ~kFlagRecovery) != 0) {
         return StoreResult::Error(
             StoreResultCode::Corrupt,
-            "this vault was written by a newer version of the application");
+            Tr("This vault was written by a newer UltraAuthenticator. Update the app to open it."));
     }
     if (flags & kFlagRecovery) {
         if (raw.size() < offset + kRecoveryShareBytes + kNonceSize + kSlotBytes + 1) return truncated;
@@ -373,7 +374,7 @@ StoreResult EncryptedFileStore::DerivePasswordKey(const UltraCryptSecureBuffer& 
     auto derived = UltraCrypt_DeriveKeyFromPassword(password, kdf, outKey);
     if (!derived) {
         return StoreResult::Error(StoreResultCode::InternalError,
-                                  "could not derive the vault key: " + derived.message);
+                                  Tr("The key could not be derived from the password - the computer may not have enough free memory for it."));
     }
     return StoreResult::Ok();
 }
@@ -414,12 +415,11 @@ StoreResult EncryptedFileStore::Open(const std::string& path,
     if (!UltraCrypt_IsAvailable()) {
         return StoreResult::Error(
             StoreResultCode::BackendUnavailable,
-            "this build has no cryptography backend, so the vault cannot be "
-            "opened");
+            Tr("This build has no cryptography backend."));
     }
     if (password.IsEmpty()) {
         return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                  "a master password is required");
+                                  Tr("A master password is required."));
     }
 
     std::vector<uint8_t> raw;
@@ -442,7 +442,7 @@ StoreResult EncryptedFileStore::Open(const std::string& path,
         if (!drawn) {
             Close();
             return StoreResult::Error(StoreResultCode::InternalError,
-                                      "could not draw the data key: " + drawn.message);
+                                      TrF("Encryption failed: {0}", drawn.message));
         }
     } else {
         const std::vector<uint8_t> nonce(raw.begin() + kOffNonce, raw.begin() + kOffNonce + kNonceSize);
@@ -482,15 +482,15 @@ StoreResult EncryptedFileStore::OpenWithRecovery(const std::string& path,
     Close();
     if (!UltraCrypt_IsAvailable()) {
         return StoreResult::Error(StoreResultCode::BackendUnavailable,
-                                  "this build has no cryptography backend, so the vault cannot be opened");
+                                  Tr("This build has no cryptography backend."));
     }
     if (newPassword.IsEmpty()) {
         return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                  "a new master password is required");
+                                  Tr("Choose a new master password."));
     }
     if (serverShare.GetSize() != kRecoveryShareBytes) {
         return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                  "a recovery key is 32 bytes");
+                                  Tr("That recovery key cannot be used."));
     }
 
     std::vector<uint8_t> raw;
@@ -500,7 +500,7 @@ StoreResult EncryptedFileStore::OpenWithRecovery(const std::string& path,
     if (!recovery_.enabled) {
         Close();
         return StoreResult::Error(StoreResultCode::NotFound,
-                                  "recovery is not turned on for this vault");
+                                  Tr("Recovery is off."));
     }
 
     UltraCryptSecureBuffer recoveryKey;
@@ -508,7 +508,7 @@ StoreResult EncryptedFileStore::OpenWithRecovery(const std::string& path,
     if (!derived) {
         Close();
         return StoreResult::Error(StoreResultCode::InternalError,
-                                  "could not derive the recovery key: " + derived.message);
+                                  TrF("Encryption failed: {0}", derived.message));
     }
     UltraCryptSecureBuffer dataKey;
     UltraCryptSecureBuffer plain;
@@ -538,7 +538,7 @@ StoreResult EncryptedFileStore::OpenWithRecovery(const std::string& path,
     if (!stretched) {
         Close();
         return StoreResult::Error(StoreResultCode::InternalError,
-                                  "could not derive the new key: " + stretched.message);
+                                  Tr("The key could not be derived from the password - the computer may not have enough free memory for it."));
     }
     passwordKey_   = std::move(newKey);
     salt_          = kdf.salt;
@@ -558,28 +558,28 @@ StoreResult EncryptedFileStore::EnableRecovery(const UltraCryptSecureBuffer& ser
                                                const std::string& escrowId,
                                                const std::string& serviceUrl) {
     if (!isOpen_) {
-        return StoreResult::Error(StoreResultCode::NotOpen, "no vault is open");
+        return StoreResult::Error(StoreResultCode::NotOpen, Tr("No vault is open."));
     }
     if (serverShare.GetSize() != kRecoveryShareBytes) {
         return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                  "a recovery key is 32 bytes");
+                                  Tr("That recovery key cannot be used."));
     }
     if (escrowId.size() > kMaxRecoveryEscrowIdBytes || serviceUrl.size() > kMaxRecoveryServiceBytes) {
         return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                  "the recovery key's id or the service address is too long");
+                                  Tr("That recovery key cannot be used."));
     }
 
     std::vector<uint8_t> localShare(kRecoveryShareBytes, 0);
     auto drawn = UltraCrypt_RandomBytes(localShare.data(), localShare.size());
     if (!drawn) {
         return StoreResult::Error(StoreResultCode::InternalError,
-                                  "could not draw the local share: " + drawn.message);
+                                  TrF("Encryption failed: {0}", drawn.message));
     }
     UltraCryptSecureBuffer recoveryKey;
     auto derived = DeriveRecoveryKey(serverShare, localShare, recoveryKey);
     if (!derived) {
         return StoreResult::Error(StoreResultCode::InternalError,
-                                  "could not derive the recovery key: " + derived.message);
+                                  TrF("Encryption failed: {0}", derived.message));
     }
     UltraCryptAeadParams aead;
     aead.algorithm = UltraCryptAeadAlgorithm::XChaCha20Poly1305;
@@ -588,7 +588,7 @@ StoreResult EncryptedFileStore::EnableRecovery(const UltraCryptSecureBuffer& ser
     auto wrapped = UltraCrypt_AeadSeal(recoveryKey, aead, dataKey_.Data(), dataKey_.GetSize(), sealed);
     if (!wrapped || sealed.size() != kSlotBytes || aead.nonce.size() != kNonceSize) {
         return StoreResult::Error(StoreResultCode::InternalError,
-                                  "could not seal the recovery slot");
+                                  TrF("Encryption failed: {0}", "recovery slot"));
     }
 
     VaultRecoveryInfo previous = recovery_;
@@ -614,7 +614,7 @@ StoreResult EncryptedFileStore::EnableRecovery(const UltraCryptSecureBuffer& ser
 
 StoreResult EncryptedFileStore::DisableRecovery() {
     if (!isOpen_) {
-        return StoreResult::Error(StoreResultCode::NotOpen, "no vault is open");
+        return StoreResult::Error(StoreResultCode::NotOpen, Tr("No vault is open."));
     }
     if (!recovery_.enabled) return StoreResult::Ok();
     VaultRecoveryInfo previous = recovery_;
@@ -662,39 +662,39 @@ StoreResult EncryptedFileStore::DeserializeEntries(const UltraCryptSecureBuffer&
 
     if (size < 4) {
         return StoreResult::Error(StoreResultCode::Corrupt,
-                                  "the vault contents are truncated");
+                                  Tr("The vault decrypted, but its contents are damaged."));
     }
     const uint32_t count = ReadUint32LE(p);
     offset += 4;
     if (count > kMaxStoreEntries) {
         return StoreResult::Error(StoreResultCode::Corrupt,
-                                  "the vault declares implausibly many entries");
+                                  Tr("The vault decrypted, but its contents are damaged."));
     }
 
     for (uint32_t i = 0; i < count; ++i) {
         if (offset + 2 > size) {
             return StoreResult::Error(StoreResultCode::Corrupt,
-                                      "the vault contents are truncated");
+                                      Tr("The vault decrypted, but its contents are damaged."));
         }
         const uint16_t keyLength = ReadUint16LE(p + offset);
         offset += 2;
         if (keyLength == 0 || keyLength > kMaxStoreKeyLength ||
             offset + keyLength > size) {
             return StoreResult::Error(StoreResultCode::Corrupt,
-                                      "the vault contains a malformed key");
+                                      Tr("The vault decrypted, but its contents are damaged."));
         }
         std::string key(reinterpret_cast<const char*>(p + offset), keyLength);
         offset += keyLength;
 
         if (offset + 4 > size) {
             return StoreResult::Error(StoreResultCode::Corrupt,
-                                      "the vault contents are truncated");
+                                      Tr("The vault decrypted, but its contents are damaged."));
         }
         const uint32_t valueLength = ReadUint32LE(p + offset);
         offset += 4;
         if (valueLength > kMaxStoreValueBytes || offset + valueLength > size) {
             return StoreResult::Error(StoreResultCode::Corrupt,
-                                      "the vault contains a malformed value");
+                                      Tr("The vault decrypted, but its contents are damaged."));
         }
         entries_.emplace(std::move(key),
                          UltraCryptSecureBuffer(p + offset, valueLength));
@@ -705,14 +705,14 @@ StoreResult EncryptedFileStore::DeserializeEntries(const UltraCryptSecureBuffer&
         // Trailing bytes inside an authenticated payload mean our own writer
         // and reader disagree; refuse rather than guess.
         return StoreResult::Error(StoreResultCode::Corrupt,
-                                  "the vault contains unexpected trailing data");
+                                  Tr("The vault decrypted, but its contents are damaged."));
     }
     return StoreResult::Ok();
 }
 
 StoreResult EncryptedFileStore::SaveLocked() const {
     if (!isOpen_) {
-        return StoreResult::Error(StoreResultCode::NotOpen, "no vault is open");
+        return StoreResult::Error(StoreResultCode::NotOpen, Tr("No vault is open."));
     }
 
     UltraCryptSecureBuffer plain;
@@ -740,13 +740,13 @@ StoreResult EncryptedFileStore::SaveLocked() const {
     auto wrapped = UltraCrypt_AeadSeal(passwordKey_, slot, dataKey_.Data(), dataKey_.GetSize(), sealedKey);
     if (!wrapped || slot.nonce.size() != kNonceSize || sealedKey.size() != kSlotBytes) {
         return StoreResult::Error(StoreResultCode::InternalError,
-                                  "could not seal the vault's data key");
+                                  TrF("Encryption failed: {0}", "data key"));
     }
     header.insert(header.end(), slot.nonce.begin(), slot.nonce.end());
     header.insert(header.end(), sealedKey.begin(), sealedKey.end());
     if (header.size() != kFixedHeaderV2) {
         return StoreResult::Error(StoreResultCode::InternalError,
-                                  "internal error building the vault header");
+                                  TrF("Encryption failed: {0}", "vault header"));
     }
     if (recovery_.enabled) {
         header.insert(header.end(), recoveryLocalShare_.begin(), recoveryLocalShare_.end());
@@ -766,7 +766,7 @@ StoreResult EncryptedFileStore::SaveLocked() const {
     auto nonce = UltraCrypt_RandomBytes(aead.nonce.data(), aead.nonce.size());
     if (!nonce) {
         return StoreResult::Error(StoreResultCode::InternalError,
-                                  "could not generate a nonce: " + nonce.message);
+                                  TrF("Encryption failed: {0}", nonce.message));
     }
     header.insert(header.end(), aead.nonce.begin(), aead.nonce.end());
     aead.associatedData = header;
@@ -776,14 +776,14 @@ StoreResult EncryptedFileStore::SaveLocked() const {
                                       ciphertext);
     if (!sealed) {
         return StoreResult::Error(StoreResultCode::InternalError,
-                                  "could not encrypt the vault: " + sealed.message);
+                                  TrF("Encryption failed: {0}", sealed.message));
     }
 
     std::vector<uint8_t> file = std::move(header);
     file.insert(file.end(), ciphertext.begin(), ciphertext.end());
     if (!WriteFileAtomically(path_, file)) {
         return StoreResult::Error(StoreResultCode::IoError,
-                                  "could not write the vault file: " + path_);
+                                  TrF("The vault file could not be saved: {0}", path_));
     }
     containerVersion_ = kVersion;
     return StoreResult::Ok();
@@ -792,19 +792,19 @@ StoreResult EncryptedFileStore::SaveLocked() const {
 StoreResult EncryptedFileStore::Put(const std::string& key,
                                     const UltraCryptSecureBuffer& value) {
     if (!isOpen_) {
-        return StoreResult::Error(StoreResultCode::NotOpen, "no vault is open");
+        return StoreResult::Error(StoreResultCode::NotOpen, Tr("No vault is open."));
     }
     if (key.empty() || key.size() > kMaxStoreKeyLength) {
         return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                  "the key is empty or too long");
+                                  Tr("The account's details are too long."));
     }
     if (value.GetSize() > kMaxStoreValueBytes) {
         return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                  "the value is too large");
+                                  Tr("The account's details are too long."));
     }
     if (entries_.size() >= kMaxStoreEntries && entries_.find(key) == entries_.end()) {
         return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                  "the vault is full");
+                                  Tr("The vault is full."));
     }
 
     // Keep the previous value so a failed write leaves memory matching disk.
@@ -831,12 +831,12 @@ StoreResult EncryptedFileStore::Get(const std::string& key,
                                     UltraCryptSecureBuffer& outValue) const {
     outValue.Clear();
     if (!isOpen_) {
-        return StoreResult::Error(StoreResultCode::NotOpen, "no vault is open");
+        return StoreResult::Error(StoreResultCode::NotOpen, Tr("No vault is open."));
     }
     const auto it = entries_.find(key);
     if (it == entries_.end()) {
         return StoreResult::Error(StoreResultCode::NotFound,
-                                  "no entry under that key");
+                                  Tr("That account is no longer in the list."));
     }
     outValue = it->second.Clone();
     return StoreResult::Ok();
@@ -844,12 +844,12 @@ StoreResult EncryptedFileStore::Get(const std::string& key,
 
 StoreResult EncryptedFileStore::Delete(const std::string& key) {
     if (!isOpen_) {
-        return StoreResult::Error(StoreResultCode::NotOpen, "no vault is open");
+        return StoreResult::Error(StoreResultCode::NotOpen, Tr("No vault is open."));
     }
     const auto it = entries_.find(key);
     if (it == entries_.end()) {
         return StoreResult::Error(StoreResultCode::NotFound,
-                                  "no entry under that key");
+                                  Tr("That account is no longer in the list."));
     }
 
     UltraCryptSecureBuffer removed = std::move(it->second);
@@ -867,21 +867,21 @@ StoreResult EncryptedFileStore::Replace(const std::string& oldKey,
                                         const std::string& newKey,
                                         const UltraCryptSecureBuffer& newValue) {
     if (!isOpen_) {
-        return StoreResult::Error(StoreResultCode::NotOpen, "no vault is open");
+        return StoreResult::Error(StoreResultCode::NotOpen, Tr("No vault is open."));
     }
     if (newKey.empty() || newKey.size() > kMaxStoreKeyLength) {
         return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                  "the key is empty or too long");
+                                  Tr("The account's details are too long."));
     }
     if (newValue.GetSize() > kMaxStoreValueBytes) {
         return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                  "the value is too large");
+                                  Tr("The account's details are too long."));
     }
 
     const auto it = entries_.find(oldKey);
     if (it == entries_.end()) {
         return StoreResult::Error(StoreResultCode::NotFound,
-                                  "no entry under that key");
+                                  Tr("That account is no longer in the list."));
     }
     // Moving onto an unrelated existing entry would destroy that entry's
     // secret, so it is refused exactly as Put refuses to clobber. Renaming an
@@ -889,8 +889,7 @@ StoreResult EncryptedFileStore::Replace(const std::string& oldKey,
     // arrives here.
     if (newKey != oldKey && entries_.find(newKey) != entries_.end()) {
         return StoreResult::Error(StoreResultCode::AlreadyExists,
-                                  "an entry named '" + newKey +
-                                      "' already exists");
+                                  TrF("There is already an account named \"{0}\".", newKey));
     }
 
     UltraCryptSecureBuffer previous = std::move(it->second);
@@ -912,7 +911,7 @@ StoreResult EncryptedFileStore::Replace(const std::string& oldKey,
 StoreResult EncryptedFileStore::List(std::vector<std::string>& outKeys) const {
     outKeys.clear();
     if (!isOpen_) {
-        return StoreResult::Error(StoreResultCode::NotOpen, "no vault is open");
+        return StoreResult::Error(StoreResultCode::NotOpen, Tr("No vault is open."));
     }
     outKeys.reserve(entries_.size());
     for (const auto& entry : entries_) outKeys.push_back(entry.first);
@@ -921,11 +920,11 @@ StoreResult EncryptedFileStore::List(std::vector<std::string>& outKeys) const {
 
 StoreResult EncryptedFileStore::ChangePassword(const UltraCryptSecureBuffer& newPassword) {
     if (!isOpen_) {
-        return StoreResult::Error(StoreResultCode::NotOpen, "no vault is open");
+        return StoreResult::Error(StoreResultCode::NotOpen, Tr("No vault is open."));
     }
     if (newPassword.IsEmpty()) {
         return StoreResult::Error(StoreResultCode::InvalidArgument,
-                                  "a master password is required");
+                                  Tr("A master password is required."));
     }
 
     // A fresh salt, so the new key is unrelated to the old one.
@@ -934,7 +933,7 @@ StoreResult EncryptedFileStore::ChangePassword(const UltraCryptSecureBuffer& new
     auto derived = UltraCrypt_DeriveKeyFromPassword(newPassword, kdf, newKey);
     if (!derived) {
         return StoreResult::Error(StoreResultCode::InternalError,
-                                  "could not derive the new key: " + derived.message);
+                                  Tr("The key could not be derived from the password - the computer may not have enough free memory for it."));
     }
 
     // Only the password slot changes: the data key, and with it the

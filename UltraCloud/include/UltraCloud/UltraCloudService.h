@@ -1,6 +1,7 @@
 // UltraCloud/include/UltraCloud/UltraCloudService.h
 // The app-facing facade: accounts + secrets + providers behind one object.
 // "Share this file through my default cloud account" is one call.
+// Version: 0.10.0 - GetPlanPass: a pass that says the account pays for a plan
 // Version: 0.9.1 - two threads whose token ran out renew it once: a refresh token used
 //                  twice signs the account out
 // Version: 0.9.0 - HandOver, TakeBack, FetchHandedOver: a stored file for somebody without an account
@@ -111,6 +112,11 @@ public:
     // passes to another (IHandOverProvider). Unsupported when the provider has
     // none.
     Result HandOver(const std::string& accountId, const std::string& remotePath, std::string& word);
+    // A pass, signed by the account's service, saying that it pays for a plan
+    // and vouches for `subject` (IPlanPassProvider; ChatCube shows it to its
+    // relay). NotInPlan when the account pays for nothing now, Unsupported
+    // when the provider signs none.
+    Result GetPlanPass(const std::string& accountId, const std::string& subject, std::string& pass);
     Result TakeBack(const std::string& accountId, const std::string& remotePath);
     // The other side: no account is needed, so no service either.
     static Result FetchHandedOver(const std::string& providerId, const std::string& word,

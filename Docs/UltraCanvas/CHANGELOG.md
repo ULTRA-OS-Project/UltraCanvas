@@ -1,3 +1,277 @@
+#### 2027-01-01 *0.9.829*
+- **FileLoader: any file as a picture for a place** - `UltraCanvasFileLoader::LoadPicture(path, request, error)` makes a bitmap, a layered image, a drawing, a PDF's first page or a 3D model into pixels of exactly the size a place needs (a desktop's background, a card, a slide's backdrop), a HiDPI screen's included: a photo is scaled as it is decoded, a drawing drawn and a model rendered at that size, cropped, whole or stretched, over a background of the caller's. It runs on a worker thread and keeps what it drew in the thumbnail cache on disk.
+- `AddPictureLoadTypes(opts)` gives the Open dialog's types for such a place - all pictures, drawings and 3D models this build reads, then each kind by itself; `GetPictureCategory`, `CanLoadPicture` and `GetPictureLoadExtensions` say what a file is as a picture. The FileLoader documentation has a chapter on it: *Any File as a Picture for a Place*.
+- `RenderMeshFramed` (UltraCanvasModelRaster.h): a view of a 3D model enlarged and centred until the model as seen fills the picture, where the viewer's framing goes by the sphere around it and leaves a flat or long model small.
+- Drawings rendered on worker threads take one shared turn (`LockVectorDrawing`), whether the file manager's thumbnails or `LoadPicture` asks.
+- **Office pictures and the profile picture: any file that can be looked at** -
+  `LoadOfficePicture` reads drawings, layered images, a PDF's first page and 3D
+  models besides the bitmap types, stored as PNG, or as JPEG where the PNG would be
+  large (`UltraCanvasFileLoader::LoadPictureAs`). `IsOfficePictureFile` names them,
+  so a document and a slide take them dropped and pasted too; a PDF is still a
+  document to open. `UltraCanvasProfilePicture` offers them all and draws them for
+  its crop dialog.
+  - `LoadOfficePictureInBackground` and `UltraCanvasFileLoader::LoadInBackground`:
+    the file read on a worker thread, the picture handed over on the UI thread.
+- `LoadOfficePicture`: a camera's raw file is converted; it was kept as the TIFF it
+  starts like, which no office program shows.
+- **Clock design `Lcd`** (`GaugeClockDesign`, id `lcd`): a digital watch's dark
+  segments on a grey-green display - the twelfth design of `SetClockDesign`.
+- `SevenSegments` is readable at a taskbar's 44 pixels: a lighter red, the
+  segments on whole pixels, the unlit ones left out, PM as a dot.
+- **FileLoader: any file as a picture file its receiver shows** - `UltraCanvasFileLoader::LoadPictureAs(path, formats, picture, error)` gives a picture for a mail, a website, a post or an AI model in one of the few types it takes: a file of such a type byte for byte (an animated GIF stays one), anything else - HEIC, TIFF, a drawing, a PDF's first page, a 3D model - as PNG or JPEG, within the pixels and the bytes the receiver allows. What a file is, its bytes say, not its name.
+- **The box of a text in a vector drawing is as tall as the lines of its fonts,
+  the capitals in its middle.** `VectorText::GetBoundingBox` took a line as 1.2 of
+  the size, 1.0 of it above the baseline, in every font. The renderer now measures
+  the line with the width (`VectorStorage::TextRunMeasurer` fills a
+  `TextRunExtent`): the font's descent below the baseline, and as much above its
+  capitals. A letter that reaches past that, a capital with two accents, makes the
+  box taller, so it is not left out where only that part is in view. An empty line
+  has its height, and a program with the model and no renderer keeps the estimate.
+
+#### 2027-01-01 *0.9.828*
+- **The callbacks of `UltraCanvasVideoRecorderElement` come on the UI thread.**
+  `onError`, `onSaved` and the state changes came on the camera's own thread,
+  so an application that changed a label there, as the demo app and
+  UltraAuthenticator did, could crash when a camera failed.
+- **`UltraCanvasVideoRecorder` reports a camera that fails while it opens
+  once**, from `Open` on its caller's thread, not a second time from the
+  camera's.
+- **The camera list of `UltraCanvasVideoRecorderElement` in the person's
+  language.** "Default camera", "(default)" and "No camera found" were always
+  English. The selector is wider on a wide bar, so a longer camera name is
+  shown whole. `GetCameraLabel` returns the text by value.
+- **`Otp::Result::problem`** says what is wrong with a setup code or key
+  (`NotOtpAuth`, `MigrationUri`, `SecretNotBase32`, `SecretTooShort`), so that
+  an application can tell the person in their language; `message` stays the
+  English text for a log.
+- **A form with a note of several lines is as tall as it needs to be.** A
+  dialog asks a form for its height before it gives it its width, and the grid
+  under the form (`display: grid` with `fr` columns) counted a wrapping text as
+  one line then. The form came out too short, and its last field was cut off
+  or lay under what follows. It counts the lines at the width it will have. The
+  same holds for hints under a field, cards in equal columns and grids in HTML
+  pages.
+- **The password checklist and the strength meter were unreadable in a dark
+  look.** `UltraCanvasPasswordRuleLegend` and
+  `UltraCanvasPasswordStrengthMeter` never read the theme: dark grey text on a
+  dark panel, and a nearly white empty track. Both now follow it as every other
+  element does (`PasswordRuleLegendConfig::FromTheme`,
+  `StrengthMeterConfig::FromTheme`, `ApplyTheme`) - ink for the text, the
+  theme's red for an unmet rule, a quiet grey track; the colours of the
+  strength levels stay. A `SetConfig` that only sets the style or the sizes
+  keeps them following, one that chooses a colour stops it. The meter in
+  UltraPassword's vault and entry dialogs changes with it.
+- **DemoApp, *Text Input*: the page in a dark look.** The *Filter / Search* box
+  was white, with the typed text white on it; the text areas' frames were
+  brighter than the other fields'. They take the theme's field colours now, and
+  the *Search* button its accent.
+- **The password strength meter's text shows.** `UltraCanvasPasswordStrengthMeter`
+  drew "Weak (45%)" below its own edge in every meter lower than bar and text
+  together, so it was never seen. The text stands under the bar where there is
+  room, beside it in a low meter, and is left out where there is none
+  (`LayoutBar`); `GetContentHeight()` says how high the meter has to be for
+  the text under the bar. The round meter keeps its word inside the element
+  too. The words are translated ("Schwach", "Gut"); `GetStrengthLabel()` and
+  `onStrengthLevelChanged` keep the English ones. `SetStrength` brings the
+  word and the colour of its strength, not only the length of the bar.
+- **Super+Space, Ctrl+Space and Alt+Space no longer act on the viewer, the
+  slide show, a diagram or a drawing.** Switching the keyboard layout with
+  Super+Space started or stopped the media viewer's slideshow, turned the page
+  of a presentation, folded the selected branch of a mind map or a repository
+  tree, clicked the selected cell of a performance matrix or a matrix diagram
+  (which changes the cell where it can be edited), took the whole screen in
+  the screen area picker, and gave UltraPaint's and ArtCreator's canvas the
+  hand that moves the page. With one of the three held, Space now goes on to
+  whoever the shortcut belongs to, as it does on buttons, lists and text
+  fields; Space alone works as before.
+  - In a slide show, Shift, Ctrl, Alt or Super pressed by itself no longer
+    counts as "any key" either: it ended a running transition, brought a black
+    or white screen back to the slide, and forgot a slide number half typed.
+- **Space scrolls an HTML page in the media viewer.** It started the
+  slideshow instead, and the page (an e-mail message or a saved web page as
+  well) stayed where it was. Space goes one page on and Shift+Space one back,
+  as in a browser; while a slideshow plays, Space still pauses it. The
+  slideshow button and its menu entry no longer say "(Space)" where the key is
+  not theirs - on such a page, and on a spreadsheet, where it never was.
+- **The media viewer goes on to the next clip on the UI thread when a video
+  ends.** With Auto-replay or in a slideshow, the end of a clip was handled on
+  the decoder's own thread: the viewer changed its window from there and closed
+  the decoder that was still reporting, which can end the program or leave it
+  hanging. What `UltraCanvasVideoPlayerElement` reports (`onEnded`) comes on the
+  UI thread now, so a listener may load the next clip or destroy the player. An
+  end that is no longer about the clip that is loaded does not come.
+
+#### 2027-01-01 *0.9.827*
+- **UltraIM: `UltraIM_CancelRecovery` gives up a recovery on the computer that
+  asked for it.** A recovery by the phone number is kept on disk while it
+  waits, and only the account's own devices could stop it. Provider plug-ins
+  have to be rebuilt (ABI 30: `IUltraIMProviderPlugin::CancelRecovery`).
+- **UltraIM: a phone number confirmed only with a paid plan, and an account
+  back by a link texted to it** (plug-in interface 29, ChatCube Direct 0.21.0).
+  `UltraIM_ShowPlanPass` hands a service the pass that says the account's
+  owner pays for a plan - a provider only carries it; the profile says
+  `paidPlan` and `paidUntil`. `UltraIM_StartRecovery` takes the account's
+  confirmed phone number in place of the address
+  (`UltraIMRecoveryChallenge::byPhone`, `waitSeconds`): the service hands the
+  account over only so long after the texted link was confirmed, the provider
+  keeps such a recovery across restarts (`UltraIM_GetPendingRecovery`), and
+  every device signed in to the account is told (`ProfileChange`,
+  `UltraIMAccountProfile::recoveryWaitingUntil`) and can stop it
+  (`UltraIM_StopRecovery`). See ChatCube's changelog for why.
+- **UltraCloud: `CloudService::GetPlanPass`** (`IPlanPassProvider`). A pass,
+  signed by the storage's service, that says an account pays for a plan and
+  vouches for one subject; the ULTRA OS Cloud gives one (the portal's `POST
+  /v1/chatcube/plan-pass`). `NotInPlan` for an account that pays for nothing.
+- **ChatCube Direct 0.22.0 solves a relay's puzzle before it gets an ID**
+  (`DirectPuzzle.h`: `SolvePuzzle`, `PuzzleSolved`). A relay (1.19.0,
+  UltraShield) that was asked for many IDs from one network answers `POST
+  /v1/register` with `428 puzzle_required`; the provider finds the nonce whose
+  `SHA-256(SHA-256(challenge) || nonce)` starts with the bits asked for, on
+  its worker thread, and registers again with it - once, for at most 32 bits,
+  and not past a shutdown. No change to the plug-in interface.
+- **OAuth callback 1.0.1** (`Server/OAuthCallback`): its rate limiter counts
+  by the address the proxy appended to `X-Forwarded-For` (the last), not by
+  the first, which the caller writes and could change with every request.
+- **A window that follows its content stopped doing so on X11.** With
+  `WindowConfig::autoResizeToContent`, the window manager's late report of the
+  size before the window's own resize was taken for a person dragging it, so
+  the next, taller content was cut off - the QR code in ChatCube's sign-in
+  windows. Such reports are now told apart (`UltraCanvasWindowBase::
+  HandleResizeEvent`). A size the window manager refuses is asked for a few
+  times and then given up.
+
+#### 2026-12-31 *0.9.826*
+- **UltraCanvas Demo: the About window fits a small screen.** A phone gives
+  the window its whole screen, whatever size it asked for; on one turned on
+  its side (or simply short) the OK button lay below the bottom edge, with
+  nothing to scroll. The text now scrolls above the OK button, which stays
+  in view, and its lines wrap to the window's width instead of being cut
+  (the dividers are as wide as the window, not 600 px).
+  - `UltraCanvasDemo --audit-layout` audits the About window as well
+    (`--audit-page about-window`): at its desktop size and at two a phone
+    gives it, 640x320 and 320x640, nothing may be cut and the OK button must
+    lie wholly inside the window - with texts 40% longer too (`--pseudo-loc`).
+  - The emulator test (`scripts/android-emulator-smoke.sh`) starts the demo
+    with its About window twice: once the display is turned on its side
+    while the window is open - both windows on the surface are resized in
+    place - and once it stays upright. A button not wholly on the screen
+    fails it (it pressed the back button instead before).
+- **Android desktop mode says in logcat what a window became**:
+  `desktop window '<title>': minimized | maximized | restored`,
+  `desktop window '<title>' closed, N window(s)`, and where the buttons of the
+  focused window's title bar are (`desktop title bar of '<title>': minimize
+  at X,Y maximize at X,Y close at X,Y px`, written when they moved).
+  `scripts/android-mobilepc-smoke.sh` uses them: with the desktop on the
+  phone's own screen it taps maximize twice, minimize, and close on the
+  window that then has the focus, and requires each to happen. The title
+  bar's buttons, which did nothing on Android until 0.9.662, had only a
+  Linux test.
+- **A window on a small screen can be closed.** The emulator test above found
+  three more faults in windows on a phone's 320-point screen, all in the
+  framework:
+  - **A long title squeezed the title bar's buttons.** The title asked for
+    its text's width and the buttons gave way: each a few points wide, and
+    past the bar's right edge. `UltraCanvasEmbeddedWindowFrame` now gives the
+    title what the buttons leave; the buttons keep their size.
+  - **Windows kept their place from the bigger output.** Cascaded on a TV,
+    they lay half past the phone's right edge when the desktop moved there,
+    their close buttons out of reach, and a window opened on the phone was
+    centred with the size it had asked for, not the one it got.
+    `UltraCanvasEmbeddedWindowManager` now puts a window it places wholly in
+    the work area where it fits, and brings every window onto the output when
+    `SetOutputSize` changes it; one too big to fit (UltraPaint's and
+    ArtCreator's smallest size is 900 points wide) has its title bar at the
+    top and its right end - the buttons - on the screen. A window re-maximized
+    into a new work area keeps the rectangle it is restored to (it was
+    replaced by the old maximized one).
+  - **A modal dialog's title bar was dead.** While a modal window is open the
+    application swallows every press not aimed at it - and with an embedded
+    window manager its title bar is a window of its own: the dialog could
+    not be closed by its close button, nor moved (MobilePC's question about
+    the phone's files). `UltraCanvasApplicationBase::WindowDecoratedBy` says
+    whose title bar a window is (the Android backend answers from its desktop
+    mode), and a modal window's own title bar is no longer blocked.
+  - `Tests/EmbeddedWindowFrameTest` and `Tests/EmbeddedWindowManagerTest`
+    cover all three.
+  - The emulator test closes a dialog that has the focus by its title bar's
+    close button before it presses the buttons of the window behind.
+- **Text in a drawing measured in millimetres or metres can be read.** Every
+  letter was set on a whole unit of the drawing: with letters 2.5 units high
+  some touched and others stood apart, and with letters half a unit high they
+  all lay on one spot. `VectorRenderer` now puts each letter where its font puts
+  it, at any size; ordinary text is spaced more evenly too. Words of one line,
+  and a centred or right-aligned text, follow the same exact widths.
+- **The box of a text in a vector drawing is as wide as the text is drawn.**
+  `VectorText::GetBoundingBox` took every character as 0.6 of the size: more than
+  twice too wide for "iiii", too narrow for "WWWW", so a text aligned, centred,
+  selected or clicked by its box was off. The renderer now measures each span as
+  it sets it - its font, weight, size and letter spacing - through
+  `VectorStorage::SetTextRunMeasurer`; widths are kept per thread until the fonts
+  change (`GetFontSetGeneration`). A text is measured at one size and its width
+  scaled, so a drawing with thousands of sizes costs no more than one with a
+  few. A program with the model and no renderer keeps
+  the estimate.
+- `IRenderContext::GetOrCreateDocumentTextLayout`: `CreateDocumentTextLayout`'s
+  layout out of the context's cache.
+
+#### 2026-12-31 *0.9.825*
+- **ChatCube Direct: a relay connection closed in the moment it was made was
+  not noticed.** The connection is read as soon as it is there, and a close that
+  was read before `RelayClient` had noted which connection it is on was not
+  matched to it: ChatCube showed "Connected" and nothing came in until it was
+  started again. The connection is noted before it is read now.
+  - A connection the relay closed, or that broke, was never given back to
+    UltraNet: each one kept two files open for as long as ChatCube ran.
+- **UltraSite: `SiteConfig::navbarMenu`** moves the search box, the links and the switches into a panel that a button in the navbar opens on a screen under 62 rem -
+  the browser's own popover, no script. `NavItem::button` draws one entry of the navbar as its button ("Sign in").
+- **UltraSite: `SiteConfig::noindex`** keeps a whole site out of search engines - a preview, a second copy - while its own search still finds every page.
+- Fixed in UltraSite: the link check took `/https://host/picture.webp` for an address elsewhere and said nothing; it is a path of the site, and reported as broken.
+
+#### 2026-12-31 *0.9.824*
+- **Applications start in Chinese on a Chinese system.** Linux and Windows call
+  the language `zh_TW` and `zh-CN`; the translations are named `zh-Hant` and
+  `zh-Hans`, and were not found, so everything was in English.
+
+#### 2026-12-31 *0.9.823*
+- **`UltraLocalisation::LanguageName(tag)`** gives a language's name in the
+  interface's language ("Italienisch" for `it` in German), for 31 languages; for
+  any other it is the language's own name. The demo app's *Tools > Translation*
+  uses it, and has the 27 languages and four more samples.
+
+#### 2026-12-31 *0.9.822*
+- **The Windows installers refuse a computer whose processor cannot run the
+  programs.** The arm64 setup installed on Intel and AMD computers without a
+  word, and Windows then refused every program with *This app can't run on your
+  PC*. It now says so before anything is installed and names the download that
+  fits; on Windows 11 with an ARM processor, the x86_64 setup points to the
+  arm64 one and can still be installed. The suite's installer and those of one
+  application on its own both check (`UltraCanvasCheckMachine.nsh`); a refusal
+  is exit code 216.
+- The suite's installer has a *Desktop Layout* page for UltraDesktop, and takes
+  `/LAYOUT=bars`, `dock` or `panel` when it runs silently (`/S`).
+- **The full Windows installer is on the release page**, beside the SDK and
+  UltraCanvasStart: `UltraCanvas-Setup-Windows-<version>-x86_64.exe`, and
+  `-arm64.exe`. Until now it was kept for seven days with its build, for people
+  signed in to GitHub.
+- The licence's copyright line, which setup shows, says 2027.
+- The release page and UltraCanvasStart's read-me say which processor an
+  archive is for.
+- **Super+Space, Ctrl+Space and Alt+Space no longer act on the element that
+  has the focus.** Switching the keyboard layout opened a dropdown or a font
+  list, chose an entry of an open menu, a list, a sidebar or a calendar,
+  ticked a tree's row, picked a tool, flipped a filter chip and opened the
+  file dialog of an editable profile picture. Space alone does what it did,
+  and Ctrl+Space still adds a row to a tree's multi-selection. Buttons,
+  checkboxes, switches and radio buttons were already right.
+- **A key pressed with Super held types nothing** into a text field, a text
+  area and its hex view, the rich text editor, a tag input or a requirement
+  diagram's node being renamed: Super+Space typed a space, and Super with a
+  letter the letter. A text field, a tag input and that rename leave Ctrl and
+  Alt alone now too, as the others did - but not Option on a Mac, which makes
+  characters. `UCEvent::MayTypeText` is that rule, for an element of your own.
+- **UltraSite: a page's later change reaches the sitemap.** `Route::modified` (YYYY-MM-DD) is the `lastmod` when it is after `Route::date`, which stays the date
+  the post layout shows.
+
 #### 2026-12-31 *0.9.821*
 - **The macOS SDK is on start.ultraos.eu again.** Since 0.9.811 it was built
   in a run of its own, joined the GitHub release and never reached the

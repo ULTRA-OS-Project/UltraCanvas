@@ -1,6 +1,8 @@
 fastapi>=0.110
 uvicorn[standard]>=0.29
 cryptography>=42
+# A relay whose CHATCUBE_RELAY_DB is a postgresql:// address.
+psycopg[binary]>=3.2
 # FastAPI's telemetry (0.165) calls opentelemetry._logs.get_logger with the
 # arguments opentelemetry-api 1.46.0 no longer takes: every request answers
 # 500 (TypeError in fastapi/telemetry/_asgi.py). Lift this once a FastAPI

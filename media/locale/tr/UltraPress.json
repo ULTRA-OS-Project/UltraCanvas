@@ -41,6 +41,7 @@
   "block kept as rich text: {0}": "zengin metin olarak tutulan blok: {0}",
   "BLOCKS OF {0}": "BLOKLAR: {0}",
   "Blocks side by side; each child is one column.": "Yan yana bloklar; her alt öğe bir sütundur.",
+  "Browsers do not show {0} in a page. Make a picture of it for the pages? With No it is added as it is, for a download.": "Tarayıcılar {0} dosyasını sayfada göstermez. Sayfalar için ondan bir resim yapılsın mı? Hayır seçilirse indirilmek üzere olduğu gibi eklenir.",
   "Buttons": "Düğmeler",
   "Buttons: title, url or page, primary": "Düğmeler: title, url veya page, primary",
   "cannot copy media: {0}": "medya kopyalanamıyor: {0}",

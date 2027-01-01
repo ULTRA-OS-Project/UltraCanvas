@@ -38,6 +38,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `OpenTextDocument()` | `static void OpenTextDocument(const FileDialogOptions& opts, std::function<void(const FileLoadResult&, std::shared_ptr<UCRichDocument>)> onResult)` | Opens the native file dialog and parses the chosen word-processing document into a UCRichDocument (see Plugins/Documents/Word). Formats: .odt and .docx are fully parsed, and a legacy Word 97-2003 .doc is read by the DOC reader (read-only: it is saved as .docx or .odt); detection is signature-based, so renamed files … |
 | `RequestDocumentPassword()` | `static void RequestDocumentPassword(const std::string& filePath, UltraCanvasWindowBase* parent, std::function<void(bool proceed, const std::string& password)> onResult)` | Asks for the password of a password-protected Office file - an .xlsx, .docx or .pptx saved with "Encrypt with Password" (UltraCanvasOfficeEncryption.h) - and checks it before calling back, asking again with "The password is not correct" after a wrong one. onResult(true, password) once it is right, then load with it … |
 | `RequestNewDocumentPassword()` | `static void RequestNewDocumentPassword(UltraCanvasWindowBase* parent, std::function<void(bool proceed, const std::string& password)> onResult)` | Asks for a new password to save a file with: typed twice, and asked again when the two differ. onResult(true, password) once they match; onResult(false, "") on cancel. An empty password is asked again too - leave the file unprotected by not calling this. Pass the password to the writer: SaveTextDocument, … |
+| `LoadInBackground()` | `static void LoadInBackground(std::function<void()> load, std::function<void()> loaded)` | Runs `load` - a LoadPicture, a LoadPictureAs - on a worker thread, then `loaded` on the UI thread, so that the window goes on working meanwhile. The caller may be gone by then: capture a weak_ptr and look at it first. Without threads (a single-threaded web page) or without a running application both run here and now. |
 | `ShowSaveSettingsDialog()` | `static void ShowSaveSettingsDialog(const std::string& extensionOrPath, UltraCanvasWindowBase* parent = nullptr, std::function<void(DialogResult)> onClosed = nullptr)` | A dialog with the format's settings - a checkbox, a slider or a list per setting - which stores them on OK. `onClosed` gets OK or Cancel. Does nothing but call `onClosed` with Cancel for a type without settings. The framework Save dialog's Settings button opens this for the type being saved. |
 | `ShowSaveSettingsDialog()` | `static void ShowSaveSettingsDialog(const std::string& extensionOrPath, int pictureWidth, int pictureHeight, const FileSaveImageSize& size, UltraCanvasWindowBase* parent, std::function<void(DialogResult, const FileSaveImageSize&)> onClosed)` | The same for a picture of `pictureWidth` x `pictureHeight` pixels: a bitmap format's dialog starts with a Size row (width x height, Keep proportions), opened on `size` (IsOriginal: the picture's own), so it is offered even for a bitmap format without settings. The size is not stored with the settings: `onClosed` hands … |
 | `ShowSaveSettingsDialog()` | `static void ShowSaveSettingsDialog(const std::string& extensionOrPath, const FileSavePicture& picture, const FileSaveImageSize& size, UltraCanvasWindowBase* parent, std::function<void(DialogResult, const FileSaveImageSize&)> onClosed, float fontSize = 0.0f)` | The same for a picture that may be a drawing (FileSavePicture:: drawing): its Size row opens on the size it is drawn at and says that a drawing is drawn sharp at whatever size is set. A picture without a size (FileSavePicture()) gives the settings alone. `fontSize` draws the dialog - captions, controls, buttons - at … |
@@ -60,6 +61,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `AddImageSaveTypes` | `static void AddImageSaveTypes(FileDialogOptions& opts)` | A Save dialog's file types for a picture: every bitmap type this build writes, each with its name, PNG first. An application's Save / Export of a picture offers these - plus its own project type, if it has one - never a list of its own. |
 | `AddVectorDocumentSaveTypes` | `static void AddVectorDocumentSaveTypes(FileDialogOptions& opts, const VectorStorage::VectorDocument& document, bool withBitmaps = true)` | The Save dialog's file types for a drawing: every vector writer this build has, then - `withBitmaps` - every bitmap type it writes, each with its name, and the drawing's size (SetDrawingSize), so a bitmap type's Settings offer any size. Hand SaveFileDialog's path and size to the SaveVectorDocument above. |
 | `AddConversionSaveTypes` | `static void AddConversionSaveTypes(FileDialogOptions& opts, const std::string& sourcePath)` | GetConversionExtensions as a Save dialog's file types, each under its name, the file's own type first. |
+| `AddPictureLoadTypes` | `static void AddPictureLoadTypes(FileDialogOptions& opts)` | The Open dialog's types for it: all of them in one filter, then the pictures, the drawings and the 3D models by themselves. |
 | `SetImageTextRecognizer` | `static void SetImageTextRecognizer(ImageTextRecognizer recognizer)` | Installs (or, with nullptr, removes) the hook. |
 | `SetSpeechTranscriber` | `static void SetSpeechTranscriber(SpeechTranscriber transcriber)` |  |
 | `AddLoadTypes` | `static void AddLoadTypes(FileDialogOptions& opts, const std::string& label, std::initializer_list<MediaFormatCategory> categories)` | One Open filter, `label`, holding every extension this build reads in `categories` (aliases too), e.g. "Video, pictures and sound" for {Video, Bitmap, Audio}. Adds nothing when it reads none. |
@@ -91,6 +93,9 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetConversionExtensions` | `static std::vector<std::string> GetConversionExtensions(const std::string& sourcePath)` | Lowercase, undotted, the file's own type first. Goes by the name; only a .ucd (whose header says what it holds) and a file of a type this build does not know (is it text?) are looked into. |
 | `CanConvertFile` | `static bool CanConvertFile(const std::string& sourcePath, const std::string& targetExtensionOrPath)` | Whether ConvertFile writes `targetExtensionOrPath` from this file. |
 | `CanSaveWithPassword` | `static bool CanSaveWithPassword(const std::string& extensionOrPath)` | Whether a file of this type can be saved with a password by the calls here: .docx, .xlsx, .pptx and their kin, and .ucd. |
+| `GetPictureCategory` | `static std::optional<MediaFormatCategory> GetPictureCategory(const std::string& extensionOrPath)` | Drawings and 3D models come from the format plugins, as they do for the rest of FileLoader: an application that links none reads only SVG, STL and what libvips draws (UltraCanvasAllFormats links all). What `extensionOrPath` is as a picture: Bitmap, LayeredImage, Vector (a drawing; a PDF, by its first page) or Model3D. … |
+| `CanLoadPicture` | `static bool CanLoadPicture(const std::string& extensionOrPath)` |  |
+| `GetPictureLoadExtensions` | `static std::vector<std::string> GetPictureLoadExtensions()` | Every extension LoadPicture reads in this build, undotted. |
 | `GetImageTextRecognizer` | `static ImageTextRecognizer GetImageTextRecognizer()` | The recognizer installed now (empty when none): one installed after it can keep it as its fallback - UltraAI's (RegisterUltraAITextRecognition) hands a picture to Tesseract when no AI provider reads text. |
 | `GetSpeechTranscriber` | `static SpeechTranscriber GetSpeechTranscriber()` | ... and the speech transcriber installed now, for the same use: UltraAI's (RegisterUltraAISpeechTranscription) keeps it as its fallback when no UltraAI provider transcribes. |
 | `HasImageTextRecognizer` | `static bool HasImageTextRecognizer()` |  |
@@ -135,6 +140,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `PicturePixels` | `static FileSavePixelSource PicturePixels(std::shared_ptr<UCImage> picture)` | The same for a picture: its pixels at its own size. |
 | `ConvertFile` | `static bool ConvertFile(const std::string& sourcePath, const std::string& targetPath, std::string& outError, const std::string& password = std::string())` | On the UI thread, but for a sound or a video, which may also be converted on a thread of its own (a long film takes minutes: use ConvertVideoFile, which reports its progress). |
 | `SaveSpreadsheet` | `static bool SaveSpreadsheet(UltraCanvasSpreadsheet& workbook, const std::string& filePath, std::string& outError, const std::string& password = std::string())` | A workbook as it is in `workbook` - its unsaved edits included - written as any type AddConversionSaveTypes offers a spreadsheet: what SaveToFile writes, and .pdf (the active sheet, cut into pages by its print settings). `password` protects an .xlsx or .xltx; any other type with one is refused. |
+| `LoadPicture` | `static std::shared_ptr<UCPixmap> LoadPicture(const std::string& path, const FilePictureRequest& request, std::string& outError)` | The file as pixels for `request`; null with `outError` when it cannot be read. Thread-safe: call it on a worker thread, since a large model or a drawing of many thousand paths takes seconds. What took a drawing or a rendering is kept in the thumbnail cache on disk, so the same file is there at once the next time, … |
+| `LoadPictureAs` | `static bool LoadPictureAs(const std::string& path, const FilePictureFormats& formats, FilePictureFile& outPicture, std::string& outError)` | What a file is, its bytes say, not its name: a HEIC called photo.jpg is converted. False with `outError` when the file cannot be read as a picture. Thread-safe, and as slow as LoadPicture. |
 | `ExtractText` | `static TextExtractionResult ExtractText(const std::string& filePath, const std::string& password = std::string())` | Reads the text (see above). `password` opens a password-protected .docx, .pptx, .xlsx or PDF. A file with no words in it gives an empty text and no error. |
 | `WhyNoTextExtraction` | `static std::string WhyNoTextExtraction(const std::string& filePath)` | Why CanExtractText is false, in a sentence for the user ("Speech to text is not available ..."); "" when it is true. |
 | `RegisterSaveFormat` | `static void RegisterSaveFormat(const FileSaveFormat& format)` | The formats: the bitmap formats the image writer takes options for are built in; a plugin or an application adds its own (or replaces a built-in one: same first extension) with RegisterSaveFormat. |
@@ -206,6 +213,42 @@ One entry of the platform's own list of recently used files (ListSystemRecentFil
 | `path` | `std::string path` | absolute, UTF-8, in the platform's own form |
 | `lastUsed` | `std::time_t lastUsed = 0` | seconds since the epoch |
 | `isDirectory` | `bool isDirectory = false` | a folder (Windows lists those opened in Explorer) |
+
+### struct `FilePictureRequest`
+
+The place a picture is for (UltraCanvasFileLoader::LoadPicture).
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `width` | `int width = 0` | Its size in logical pixels, `scale` device pixels to each (a window's GetDeviceScale). A side left 0 follows the picture's shape; both 0 give the picture's own size. |
+| `height` | `int height = 0` |  |
+| `scale` | `float scale = 1.0f` |  |
+| `fit` | `ImageFitMode fit = ImageFitMode::Cover` | Cover and Fill: exactly that size, the picture cropped evenly or stretched to it. Contain: the whole picture, as large as fits, so smaller than the place on one side. A 3D model has no shape of its own: it is seen whole in a picture of the place's size. |
+| `background` | `Color background = Color(0, 0, 0, 0)` | Painted under what the file leaves open: white paper under a drawing, a backdrop behind a 3D model. Transparent: left open. |
+
+### struct `FilePictureFormats`
+
+What the receiver of a picture file takes (UltraCanvasFileLoader:: LoadPictureAs): a mail program, a browser, a social network, a model.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `types` | `std::vector<std::string> types` | The types it shows, undotted: {"png", "jpg", "gif"}. A file that is one of them goes through as it is; any other becomes the best of PNG, JPEG and WebP among them. |
+| `maxSide` | `int maxSide = 4096` | A converted picture is no larger: a bitmap's longer side in pixels, and the longer side a drawing or a 3D model, which has no pixels of its own, is drawn at. |
+| `drawnSide` | `int drawnSide = 1600` |  |
+| `maxBytes` | `size_t maxBytes = 0` | The most bytes a converted picture may have (0: any number). It is made smaller until it fits. |
+| `paper` | `Color paper = Color(255, 255, 255, 255)` | Under a drawing or a 3D model: a receiver with a dark window, or one that drops the transparency, would show black lines on black. Color(0, 0, 0, 0) leaves it open. A bitmap keeps its transparency. |
+
+### struct `FilePictureFile`
+
+The picture file LoadPictureAs made.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `bytes` | `std::vector<uint8_t> bytes` |  |
+| `type` | `std::string type` | "png", "jpg", "gif" ... |
+| `mimeType` | `std::string mimeType` | "image/png" ... |
+| `name` | `std::string name` | the file's name with the type's extension: "plan.dxf" is "plan.png" |
+| `converted` | `bool converted = false` | false: the bytes are the file's own |
 
 ### enum `OfficeDocumentKind`
 

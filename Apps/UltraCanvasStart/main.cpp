@@ -10,6 +10,7 @@
 // or --plan it runs headless, which is what CI uses to smoke-test it, and
 // --create writes the project skeleton headless, which CI builds against
 // the SDK it just installed, so the skeleton is known to compile.
+// Version: 0.3.2 - --update-check and --update-sdk warn where the SDK is not for this system
 // Version: 0.3.1 - --update-check and --update-sdk take the newest version that has this
 //                  machine's archive while the newest of all lacks it
 // Version: 0.3.0 - --update-check, --update-sdk <folder>, --update-project <folder>:
@@ -166,6 +167,11 @@ void PrintUpdate(const UltraCanvasStart::SdkUpdateCheck& check,
         std::printf("Newer SDK: %s\n", SdkDownloadUrl(profile.platform, offered, profile.architecture).c_str());
         std::printf("Matching UltraCanvasStart: %s\n",
                     StartAppDownloadUrl(profile.platform, offered, profile.architecture).c_str());
+        const std::string warning = SdkSystemWarning(profile);
+        if (!warning.empty()) {
+            std::fflush(stdout);   // in its place when both go to one file
+            std::fprintf(stderr, "Warning: %s\n", warning.c_str());
+        }
     }
 }
 

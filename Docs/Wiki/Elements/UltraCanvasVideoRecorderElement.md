@@ -38,7 +38,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 
 | Callback | Signature | When it fires |
 |---|---|---|
-| `onRecordStarted` | `std::function<void()> onRecordStarted` | _Record started_ |
+| `onRecordStarted` | `std::function<void()> onRecordStarted` | On the UI thread, all of them: what the camera reports on a thread of its own comes with the event loop's next turn. |
 | `onRecordStopped` | `std::function<void()> onRecordStopped` | _Record stopped_ |
 | `onSaved` | `std::function<void(const std::string& filePath)> onSaved` | _Saved_ |
 | `onPermissionChanged` | `std::function<void(CameraPermission)> onPermissionChanged` | _Permission changed_ |
@@ -68,7 +68,7 @@ Everything that configures the element: appearance, behaviour and content.
 |---|---|---|
 | `IsPreviewLive` | `bool IsPreviewLive() const` |  |
 | `GetConfig` | `const VideoCaptureConfig& GetConfig() const` |  |
-| `GetCameraLabel` | `const std::string& GetCameraLabel() const` |  |
+| `GetCameraLabel` | `std::string GetCameraLabel() const` | The camera's name as the selector shows it. |
 | `GetStyle` | `const VideoRecorderStyle& GetStyle() const` |  |
 | `GetRecorder` | `std::shared_ptr<UltraCanvasVideoRecorder> GetRecorder() const` |  |
 

@@ -92,7 +92,9 @@ same for an archive downloaded by hand (`Apps/UltraCanvasStart/engine/StartSdk.h
 `UltraCanvasStart-<OS>-<version>-<arch>` (a `.tar.xz` on Linux, a `.zip` on
 Windows, a signed and notarized `.dmg` on macOS): the application, the
 libraries it loads and nothing else, for a computer that has neither the
-toolchain nor a clone yet (`Apps/UltraCanvasStart/README.md`). The workflow
+toolchain nor a clone yet (`Apps/UltraCanvasStart/README.md`). The suite's
+Windows installer, `UltraCanvas-Setup-Windows-<version>-<arch>.exe`, is there
+as well, for people who want the applications (`Docs/GettingStarted.md`). The workflow
 artifacts (seven days, a signed-in browser) remain for pull-request builds,
 and for the minutes between a merge and the end of its release build.
 
@@ -270,8 +272,12 @@ glib, tinyxml2 and libvips through pkg-config:
 ## Compatibility
 
 An SDK is built on one platform leg and is for that platform and architecture
-only. The Linux SDK follows Ubuntu 22.04's library ABI; a newer distribution
-runs it, an older one may not. The Windows SDK's DLL expects the MSYS2 runtime
+only. The Linux SDK is for Ubuntu 22.04 and the distributions built on it
+(Linux Mint 21, Pop!_OS 22.04): it links that release's libraries by their
+versions - ICU 70, fmt 8, tinyxml2 9, dav1d 5, OpenLDAP 2.5. On another
+release, newer or older, an application most likely does not link or does not
+start; on Ubuntu 24.04 neither works. Build the framework from a clone there.
+UltraCanvasStart says so before it downloads the SDK. The Windows SDK's DLL expects the MSYS2 runtime
 DLLs it was built against (`libc++.dll`, cairo, pango, vips and the rest) on
 `PATH`, as any MSYS2-built program does. The macOS SDK's core is a shared
 `libUltraCanvas.dylib` too: the libraries it was built against are in `deps/lib`

@@ -1,6 +1,8 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.43.0 - Appearance > Wallpaper: any file FileLoader makes a picture of - every bitmap type,
+//                  layered images, drawings, 3D models - in the dialog and the preview
 // Version: 0.42.0 - Look > Shape: the scrollbars' width, when they show, the corners; a list in the preview;
 //                  lines of Appearance.conf this version does not know are kept
 // Version: 0.41.0 - Desktop > Keyboard shortcuts: the desktop's key combinations, each taken by pressing it
@@ -1659,12 +1661,28 @@ void UOSSettingsWindow::RefreshWallpaperPage() {
         pictures.push_back({pictures.empty() ? kDefaultWallpaper : picture.name, picture.name, nullptr,
                             GetResourcesDir() + picture.thumbnail});
     }
-    // An own picture may have been moved, or its path mistyped.
-    const bool readable = !own || wallpaperPreview_->LoadFromFile(settings.wallpaper);
+    const ImageFitMode shownAs = fit == "whole"     ? ImageFitMode::Contain
+                                 : fit == "stretch" ? ImageFitMode::Fill
+                                                    : ImageFitMode::Cover;
+    // An own picture may have been moved, or its path mistyped. A drawing or
+    // a 3D model is made into one, as the desktop does; the page is
+    // refreshed when it is there.
+    const bool made = own && UltraDesktop::UltraDesktopWallpaperPictures::Makes(settings.wallpaper);
+    UltraDesktop::UltraDesktopWallpaperPictures::Answer picture;
+    if (made) {
+        if (!wallpaperPictures_) {
+            wallpaperPictures_ = std::make_unique<UltraDesktop::UltraDesktopWallpaperPictures>(
+                    [this]() { RefreshWallpaperPage(); });
+        }
+        picture = wallpaperPictures_->Picture(settings.wallpaper, kPreviewWidth, kPreviewHeight,
+                                              window ? window->GetDeviceScale() : 1.0f, shownAs);
+    }
+    const bool readable = !own || (made ? picture.picture || picture.making
+                                        : wallpaperPreview_->LoadFromFile(settings.wallpaper));
     if (own) {
         pictures.push_back({settings.wallpaper, Tr("Own picture"),
                             readable ? std::function<std::string()>() : [] { return Pictures::NoPicture(); },
-                            readable ? settings.wallpaper : std::string()});
+                            readable && !made ? settings.wallpaper : std::string(), picture.picture});
     }
     wallpapers_->SetOptions(std::move(pictures));
     wallpapers_->SetValue(earth ? "" : settings.wallpaper.empty() || settings.wallpaper == shipped.front().name
@@ -1698,15 +1716,18 @@ void UOSSettingsWindow::RefreshWallpaperPage() {
 
     // What the screen shows: the picture in its size, or a drawing of the
     // Earth for the live one, which the desktop fetches.
-    wallpaperPreview_->SetFitMode(fit == "whole"     ? ImageFitMode::Contain
-                                  : fit == "stretch" ? ImageFitMode::Fill
-                                                     : ImageFitMode::Cover);
+    wallpaperPreview_->SetFitMode(shownAs);
     const std::string fileName = own ? PathToUtf8(PathFromUtf8(settings.wallpaper).filename()) : std::string();
     if (earth || !readable) {
         const std::string svg = earth ? Pictures::Earth() : Pictures::NoPicture();
         wallpaperPreview_->LoadFromImage(UCImage::LoadFromMemory(reinterpret_cast<const uint8_t*>(svg.data()), svg.size()));
         wallpaperName_->SetText(earth ? UltraDesktop::EarthViewName(earth->id)
                                       : fileName + "\n" + Tr("The picture could not be read."));
+        return;
+    }
+    if (made) {
+        wallpaperPreview_->LoadFromPixmap(picture.picture);   // empty while it is made
+        wallpaperName_->SetText(fileName);
         return;
     }
     // A shipped one from its JPEG, which every build can read.
@@ -1739,8 +1760,7 @@ void UOSSettingsWindow::BrowseWallpaper() {
     FileDialogOptions options;
     options.title = Tr("Choose a wallpaper");
     options.parentWindow = window.get();
-    options.AddFilter(Tr("Pictures"), std::vector<std::string>{"jpg", "jpeg", "png", "webp",
-                                                           "avif", "heic", "bmp"});
+    UltraCanvasFileLoader::AddPictureLoadTypes(options);
     UltraCanvasFileLoader::OpenFileDialog(options, [this](DialogResult result,
                                                           const std::string& path) {
         if (result == DialogResult::OK && !path.empty() && wallpaper_) ChooseWallpaper(path);

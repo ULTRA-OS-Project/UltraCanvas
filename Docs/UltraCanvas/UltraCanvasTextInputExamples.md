@@ -559,7 +559,11 @@ textInput->SetCaretPosition(textInput->GetText().size());
 
 The control handles various keyboard inputs:
 
-- **Character Input**: Regular text entry
+- **Character Input**: Regular text entry. A key with Super (Command on a Mac),
+  Ctrl or Alt held is a shortcut and types nothing - Super+Space is the next
+  keyboard layout, not a space. On a Mac and in the browser Alt may type: it is
+  Option there, which makes characters. AltGr types everywhere.
+  `UCEvent::MayTypeText()` is this rule, for an element of your own
 - **Backspace/Delete**: Text deletion
 - **Arrow Keys**: Cursor movement (Ctrl+Left/Right jump a word)
 - **Home/End**: Jump to beginning/end

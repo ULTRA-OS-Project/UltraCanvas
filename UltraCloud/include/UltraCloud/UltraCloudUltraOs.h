@@ -28,6 +28,7 @@
 // Another installation, a developer's machine: ULTRACLOUD_ULTRAOS_ACCOUNT_URL
 // and ULTRACLOUD_ULTRAOS_STORE_URL in the environment (both the same address
 // when the account has no host of its own).
+// Version: 0.3.0 - GetPlanPass: the pass a ChatCube relay takes for a paid plan (POST /v1/chatcube/plan-pass)
 // Version: 0.2.1 - what a request was doing is a LocalisedText
 // Version: 0.2.0 - HandOver, TakeBack, FetchHandedOver
 // Version: 0.1.0
@@ -40,7 +41,7 @@
 namespace UltraCloud {
 
 class UltraOsProvider : public OAuthProviderBase, public IStorageUsageProvider,
-                        public IHandOverProvider {
+                        public IHandOverProvider, public IPlanPassProvider {
 public:
     static constexpr const char* kAccountUrl = "https://account.ultraos.eu";
     static constexpr const char* kStoreUrl   = "https://store.ultraos.eu";
@@ -88,6 +89,10 @@ public:
     // (StorageUsage::moreUrl), and the largest file it may hand over.
     Result GetUsage(const Account& account, const Credentials& credentials,
                     StorageUsage& out) override;
+    // The pass that says this account pays for a plan and vouches for the
+    // ChatCube ID `subject` (the portal's /v1/chatcube/plan-pass).
+    Result GetPlanPass(const Account& account, const Credentials& credentials,
+                       const std::string& subject, std::string& pass) override;
 
 private:
     // POST {..} to <store>/v1/storage/<what>.

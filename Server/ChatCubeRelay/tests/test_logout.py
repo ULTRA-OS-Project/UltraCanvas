@@ -17,7 +17,7 @@ from chatcube_relay.config import Settings
 from chatcube_relay.identity import login_message
 
 from test_devices import Device, Holder, signed_in
-from test_relay import Person, confirmed, link_in, sent, token_of
+from test_relay import Person, chatting, confirmed, link_in, sent, token_of
 
 OWN_PAGE = {"Origin": "http://testserver", "Sec-Fetch-Site": "same-origin"}
 
@@ -81,7 +81,7 @@ def test_a_removed_device_is_told_so_and_nobody_else_is(mailing):
 
 def test_a_device_is_logged_out_by_the_link_e_mailed_to_the_owner(mailing):
     alice, phone, as_phone = owner_with_phone(mailing)
-    bob = Person(mailing, "Bob").join(requests=True)
+    bob = chatting(mailing, "Bob", requests=True)
     assert alice.add(bob).status_code == 200 and bob.add(alice).status_code == 200
     assert mailing.get("/v1/profile", headers=alice.auth).json()["emergency_logout_available"] is True
 

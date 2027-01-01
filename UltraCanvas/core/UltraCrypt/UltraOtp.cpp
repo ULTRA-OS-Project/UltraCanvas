@@ -1,6 +1,7 @@
 // core/UltraCrypt/UltraOtp.cpp
 // HOTP / TOTP implementation. See the header for design notes.
 //
+// Version: 0.3.0 - Result::problem
 // Version: 0.2.0 - VerifyTotp, NewTotpSecret; in UltraCrypt
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -61,10 +62,11 @@ Result Result::Ok() {
     return r;
 }
 
-Result Result::Error(const std::string& message) {
+Result Result::Error(const std::string& message, Problem problem) {
     Result r;
     r.success = false;
     r.message = message;
+    r.problem = problem;
     return r;
 }
 
@@ -93,7 +95,7 @@ Result ValidateSecret(const UltraCryptSecureBuffer& secret) {
     if (secret.GetSize() < kMinSecretBytes) {
         // RFC 4226 §4 R6. Short secrets are the classic sign of a malformed or
         // hand-made provisioning URI.
-        return Result::Error("shared secret is shorter than the 128-bit minimum");
+        return Result::Error("shared secret is shorter than the 128-bit minimum", Problem::SecretTooShort);
     }
     if (secret.GetSize() > kMaxSecretBytes) {
         return Result::Error("shared secret is implausibly long");

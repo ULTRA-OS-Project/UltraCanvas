@@ -766,7 +766,6 @@
   "Work": "Jobb",
   "xdg-email was not found - install xdg-utils (or a desktop environment) to share files by e-mail.": "xdg-email hittades inte - installera xdg-utils (eller en skrivbordsmiljö) för att dela filer via e-post.",
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Zstandard långt läge: matchningar över 128 MB (zstd --long=27)",
-  "{0} (default)": "{0} (standard)",
   "{0} (files only)": "{0} (endast filer)",
   "{0} (UltraCloud code {1})": "{0} (UltraCloud-kod {1})",
   "{0} - asked again once the transfer under way ends": "{0} - frågas på nytt när den pågående överföringen är klar",

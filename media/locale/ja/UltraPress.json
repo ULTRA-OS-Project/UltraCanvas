@@ -41,6 +41,7 @@
   "block kept as rich text: {0}": "リッチ テキストとして残したブロック: {0}",
   "BLOCKS OF {0}": "{0} のブロック",
   "Blocks side by side; each child is one column.": "横に並んだブロック。各子要素が 1 列になります。",
+  "Browsers do not show {0} in a page. Make a picture of it for the pages? With No it is added as it is, for a download.": "ブラウザーはページ内に {0} を表示できません。ページ用の画像に変換しますか？「いいえ」を選ぶと、ダウンロード用にそのまま追加されます。",
   "Buttons": "ボタン",
   "Buttons: title, url or page, primary": "ボタン: title、url または page、primary",
   "cannot copy media: {0}": "メディアをコピーできません: {0}",

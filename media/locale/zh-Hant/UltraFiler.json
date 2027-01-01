@@ -758,7 +758,6 @@
   "Work": "工作",
   "xdg-email was not found - install xdg-utils (or a desktop environment) to share files by e-mail.": "找不到 xdg-email - 請安裝 xdg-utils（或桌面環境）以透過電子郵件分享檔案。",
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Zstandard 長距離模式：跨 128 MB 比對 (zstd --long=27)",
-  "{0} (default)": "{0}（預設）",
   "{0} (files only)": "{0}（僅檔案）",
   "{0} (UltraCloud code {1})": "{0}（UltraCloud 代碼 {1}）",
   "{0} - asked again once the transfer under way ends": "{0} - 目前的傳輸結束後會再次要求",

@@ -41,6 +41,7 @@
   "block kept as rich text: {0}": "blok bewaard als opgemaakte tekst: {0}",
   "BLOCKS OF {0}": "BLOKKEN VAN {0}",
   "Blocks side by side; each child is one column.": "Blokken naast elkaar; elk onderliggend blok is één kolom.",
+  "Browsers do not show {0} in a page. Make a picture of it for the pages? With No it is added as it is, for a download.": "Browsers tonen {0} niet op een pagina. Er een afbeelding van maken voor de pagina's? Met Nee wordt het bestand ongewijzigd toegevoegd, om te downloaden.",
   "Buttons": "Knoppen",
   "Buttons: title, url or page, primary": "Knoppen: title, url of page, primary",
   "cannot copy media: {0}": "kan media niet kopiëren: {0}",
