@@ -24,6 +24,13 @@
                              vertices its formulas' results, its arcs as two
                              vertices); the oval's formulas whole, the others'
                              damaged (DrawingML's 100000 written as 32767)
+    ppt-adjusted-shapes.ppt  one 16:9 slide of ODF's own shapes with their
+                             adjust values moved - a right arrow (head from
+                             x 12000, shaft from y 7000 of 21600), a hexagon
+                             (corners in 2000), a rectangular callout (its tip
+                             at 2000, 30000) - which LibreOffice writes as
+                             MS-ODRAW shape types with adjustValue and
+                             adjust2Value, as PowerPoint writes its shapes
 
 Both are written by producers independent of UltraCanvas: the deck by
 python-pptx (pip install python-pptx pillow), the .ppt by LibreOffice
@@ -204,6 +211,33 @@ def build_libreoffice_shapes_deck(path):
     deck.save(path)
 
 
+def build_adjusted_shapes_deck(path):
+    shapes = [("right-arrow", "12000 7000", "Arrow", 0.8), ("hexagon", "2000", "Hexagon", 4.6),
+              ("rectangular-callout", "2000 30000", "Callout", 8.4)]
+    body = ""
+    for kind, modifiers, name, x in shapes:
+        body += ('<draw:custom-shape draw:style-name="gr1" draw:name="%s" svg:x="%.1fin" svg:y="2.5in" svg:width="3in" '
+                 'svg:height="1.5in"><text:p>%s</text:p><draw:enhanced-geometry svg:viewBox="0 0 21600 21600" '
+                 'draw:type="%s" draw:modifiers="%s"/></draw:custom-shape>' % (name, x, name, kind, modifiers))
+    with open(path, "w", encoding="utf-8") as f:
+        f.write('<?xml version="1.0" encoding="UTF-8"?>'
+                '<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+                'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" '
+                'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" '
+                'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
+                'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" '
+                'xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" '
+                'office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.presentation">'
+                '<office:automatic-styles><style:page-layout style:name="PM1"><style:page-layout-properties '
+                'fo:page-width="13.333in" fo:page-height="7.5in"/></style:page-layout>'
+                '<style:style style:name="gr1" style:family="graphic"><style:graphic-properties '
+                'draw:auto-grow-height="false" draw:auto-grow-width="false"/></style:style></office:automatic-styles>'
+                '<office:master-styles><style:master-page style:name="Default" style:page-layout-name="PM1"/>'
+                '</office:master-styles><office:body><office:presentation>'
+                '<draw:page draw:name="Shapes" draw:master-page-name="Default">' + body +
+                '</draw:page></office:presentation></office:body></office:document>')
+
+
 def strip_thumbnail(ppt_path, out_path):
     import olefile
     with olefile.OleFileIO(ppt_path) as ole:
@@ -219,13 +253,15 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as work:
         build_features_deck(os.path.join(work, "ppt-features.pptx"))
         build_libreoffice_shapes_deck(os.path.join(work, "ppt-libreoffice-shapes.pptx"))
+        build_adjusted_shapes_deck(os.path.join(work, "ppt-adjusted-shapes.fodp"))
         shutil.copyfile(os.path.join(HERE, "office-pptx-sample.pptx"), os.path.join(work, "office-pptx-sample.pptx"))
         profile = "file://" + os.path.join(work, "profile")
-        names = [n for n in ("ppt-features", "office-pptx-sample", "ppt-libreoffice-shapes")
-                 if not sys.argv[1:] or n in sys.argv[1:]]
+        sources = {"ppt-features": ".pptx", "office-pptx-sample": ".pptx", "ppt-libreoffice-shapes": ".pptx",
+                   "ppt-adjusted-shapes": ".fodp"}
+        names = [n for n in sources if not sys.argv[1:] or n in sys.argv[1:]]
         for name in names:
             subprocess.run([soffice, "-env:UserInstallation=" + profile, "--headless", "--convert-to", "ppt",
-                            "--outdir", work, os.path.join(work, name + ".pptx")],
+                            "--outdir", work, os.path.join(work, name + sources[name])],
                            check=True, stdout=subprocess.DEVNULL)
             made = os.path.join(work, name + ".ppt")
             if not os.path.exists(made):

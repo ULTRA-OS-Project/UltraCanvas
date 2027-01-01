@@ -1421,6 +1421,71 @@ private:
         }
     }
 
+    // The DrawingML adjust values of a preset shape type's stated ones. An
+    // MS-ODRAW value is a place in the 21600-unit box stretched over the
+    // shape (where an arrow's head starts, the x of a hexagon's corner, a
+    // callout's tip); DrawingML's is a share of a side, most of the shorter
+    // side. Only the types whose features match one to one; a value not
+    // stated (and every other type) keeps the preset's default.
+    static std::vector<DrawingMLAdjustValue> PresetAdjustOfShapeType(int type, const OfficeArt::ShapeProperties& p,
+                                                                     double w, double h) {
+        std::vector<DrawingMLAdjustValue> out;
+        if (p.adjustStated == 0 || w <= 0 || h <= 0) return out;
+        const bool first = (p.adjustStated & 1) != 0, second = (p.adjustStated & 2) != 0;
+        const double v1 = p.adjustValues[0], v2 = p.adjustValues[1];
+        const double ss = std::min(w, h), acrossW = w / ss, acrossH = h / ss;
+        auto share = [](double v) { return v / 21600.0 * 100000.0; };
+        auto add = [&](bool stated, const char* name, double value) {
+            if (stated) out.push_back({name, std::round(value)});
+        };
+        switch (type) {
+            case 2:                                           // roundRectangle: the corner
+            case 5:                                           // isocelesTriangle: the apex
+            case 10:                                          // octagon: the corners cut
+            case 11:                                          // plus: the arms' inset
+                add(first, "adj", share(v1));
+                break;
+            case 7:                                           // parallelogram: the slant
+            case 9:                                           // hexagon: the corners' inset
+                add(first, "adj", share(v1) * acrossW);
+                break;
+            case 15:                                          // homePlate: where the point starts
+            case 55:                                          // chevron
+                add(first, "adj", share(21600 - v1) * acrossW);
+                break;
+            case 13:                                          // rightArrow: head from x, shaft from y
+                add(second, "adj1", share(21600 - 2 * v2));
+                add(first, "adj2", share(21600 - v1) * acrossW);
+                break;
+            case 66:                                          // leftArrow: head to x
+                add(second, "adj1", share(21600 - 2 * v2));
+                add(first, "adj2", share(v1) * acrossW);
+                break;
+            case 67:                                          // downArrow: head from y, shaft from x
+                add(second, "adj1", share(21600 - 2 * v2));
+                add(first, "adj2", share(21600 - v1) * acrossH);
+                break;
+            case 68:                                          // upArrow: head to y
+                add(second, "adj1", share(21600 - 2 * v2));
+                add(first, "adj2", share(v1) * acrossH);
+                break;
+            case 69:                                          // leftRightArrow: heads to x, shaft from y
+                add(second, "adj1", share(21600 - 2 * v2));
+                add(first, "adj2", share(v1) * acrossW);
+                break;
+            case 70:                                          // upDownArrow: shaft from x, heads to y
+                add(first, "adj1", share(21600 - 2 * v1));
+                add(second, "adj2", share(v2) * acrossH);
+                break;
+            case 61: case 62: case 63:                        // wedge callouts: the tail's tip
+                add(first, "adj1", share(v1 - 10800));
+                add(second, "adj2", share(v2 - 10800));
+                break;
+            default: break;
+        }
+        return out;
+    }
+
     // A freeform's outline - unless its points are formulas (pGuides, which
     // LibreOffice writes for its own shapes) or lie outside its geometry's
     // space: such an outline is left out, and the shape drawn as its box.
@@ -1511,6 +1576,8 @@ private:
         } else if (const char* preset = OfficeArt::PresetOfShapeType(raw.type)) {
             const std::string name = preset;
             if (name != "rect") shape.geometry = name;
+            shape.adjustValues = PresetAdjustOfShapeType(raw.type, p, static_cast<double>(shape.width),
+                                                         static_cast<double>(shape.height));
         } else if (!p.vertices.empty()) {
             shape.customPath = Freeform(p);
         }
