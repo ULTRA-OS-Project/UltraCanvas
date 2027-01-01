@@ -4,9 +4,6 @@ decided, a release submitted and decided, an app suspended, a report
 handled. Every one of them is a row in the audit log, and every one that
 can change what is public asks for the catalog again (catalog.py, which
 publishes only when the content changed).
-
-Version: 0.3.0 - edit_package: a package corrected while its release is the publisher's
-Version: 0.1.0
 """
 
 from __future__ import annotations

@@ -33,9 +33,6 @@
 //
 // Needs a display; skips without one, and fails there under
 // ULTRACANVAS_TEST_DISPLAY_REQUIRED=1.
-// Version: 1.1.0 - icons that shrink; the taskbar that hides
-// Version: 1.0.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopDock.h"

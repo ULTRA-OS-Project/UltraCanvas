@@ -3,9 +3,6 @@ https://account.ultraos.eu): the account's pages at its root and the OpenID
 Connect endpoints, the account's own JSON service (the recovery keys, under
 /v1/), and nothing of the store. A request to that host is
 answered from here (identity/hosts.py, AccountHostMiddleware).
-
-Version: 0.5.0 - v1/: the recovery keys
-Version: 0.4.0
 """
 
 from django.urls import include, path

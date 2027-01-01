@@ -2,18 +2,6 @@
 // Reusable lightbox image viewer: a zoomable / pannable image above a dark
 // info panel, opened in its own window. Shared by the markdown renderer's
 // image-click action and the Album photo viewer.
-// Version: 1.5.0 - ZoomPanImage: GetShownImageRect, for marks a host draws over the picture
-// Version: 1.4.0 - ZoomPanImage: a finger's drag pans the image; it never scrolls the view around it
-// Version: 1.3.0 - ZoomPanImage: SetSharpPixelsFrom (each pixel a hard-edged square once
-//   enlarged that far, as a paint program shows it)
-// Version: 1.2.0 - ZoomPanImage: SetFitEnlarges (a small image starts at its own
-//   size) and SetPanKeptInView (moves only while zoomed past the view, never
-//   off it); GetZoom
-// Version: 1.1.0
-// Last Modified: 2026-12-27
-// V1.1.0: Animated images (GIF / animated WebP) now play in the lightbox — the
-//   zoom / pan surface steps them with a UCImageAnimationController, matching
-//   UltraCanvasImageElement.
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -5,8 +5,6 @@
 // is true exactly when the history stands where it was saved. Edits that
 // carry the same merge key one after another - the values a slider passes
 // through while it is dragged - fold into one entry, closed by EndMerge.
-// Version: 0.5.0
-// Last Modified: 2026-10-14
 // Author: UltraCanvas Framework
 #pragma once
 

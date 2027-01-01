@@ -65,40 +65,6 @@
 // from a fresh listing (Revalidate) that goes ahead of the queue, and is
 // fetched beside an upload or download in progress on a thread of its own
 // rather than after it.
-// Version: 1.17.0 - a change (rename, delete, new folder) goes ahead of the
-//                  transfers waiting, unless one of them touches what it changes
-// Version: 1.16.0 - onTransferFailed: an upload or download that failed, for the window's Retry /
-//                  Skip question; DropQueuedTransfers; Submit's mayExist (a folder made only
-//                  when the drive does not list it); an upload that went through is put into
-//                  its folder's listing at once, the folder listed again only after the last
-//                  upload into it (onUploadLanded)
-// Version: 1.15.0 - a listing fetched more than kRemoteListingFreshFor ago is
-//                   shown and fetched again when its folder is listed;
-//                   OpenCopyDirectory, onOperationFinished says what kind
-//                   of failure it was
-// Version: 1.14.0 - RemoveDrive forgets a configured drive (and what is kept of
-//                   it) even when its sign-in fails; InvalidateDrive after its
-//                   settings changed; RefreshFolder for a Refresh command; a
-//                   failed preview copy says what kind of failure it was
-//                   (RemoteFailure), so a file that is gone can be said in a
-//                   dialog; MakeSignInLog names its session
-// Version: 1.13.0 - a folder a change was made in keeps its listing on screen
-//                   (Stale) while it is fetched again, and a listing the user
-//                   is looking at goes ahead of queued transfers; ListingStatus
-//                   answers for a Stale folder being fetched again too
-// Version: 1.12.0 - Revalidate goes ahead of the queue, and beside a running
-//                   transfer; the preview copy's cancel is the worker
-//                   thread's abort check, on a cloud drive (HTTP) as on an
-//                   FTP drive, and it ends a rate-limit wait
-// Version: 1.11.0 - PendingTransfers; Stop() calls a running transfer off;
-//                   an upload under a name of its own; CachedListing,
-//                   Revalidate
-// Version: 1.10.0 - a preview copy being downloaded is called off when the
-//                  user asks the drive for anything else (and fetched again
-//                  after it), when the selection moves on, and when the
-//                  window closes
-// Version: 1.9.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 

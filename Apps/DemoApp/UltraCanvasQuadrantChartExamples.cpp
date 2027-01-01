@@ -1,9 +1,5 @@
 // Apps/DemoApp/UltraCanvasQuadrantChartExamples.cpp
 // Quadrant chart examples: SWOT, BCG, Eisenhower, risk, priority and custom matrices
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): controls, tabs and
-//                  statistics as cards in a wrapping row, every text sized to fit
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

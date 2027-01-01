@@ -35,9 +35,6 @@
 //
 // Usage: XARFidelityTest [samples-dir]
 // Exit code is the number of failed expectations.
-// Version: 1.2.0 - text_test_2.xar: numbered list items on their tab ruler, the diamond fill
-// Version: 1.1.0
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/Plugins/Vector/XAR/UltraCanvasXARPlugin.h"

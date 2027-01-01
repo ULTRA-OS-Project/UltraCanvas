@@ -9,12 +9,6 @@
 //   3. Repository        - the lane view every git client shows: newest commit
 //                          at the top, ref chips, subject column, dark theme.
 //
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the tabs in a card
-//                  that fills the area, each graph fills its tab, the toolbars wrap
-//                  and every label and button is as wide as its text
-// Version: 1.0.1 - the file-list provider no longer owns the graph it is stored on
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

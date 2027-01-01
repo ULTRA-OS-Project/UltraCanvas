@@ -5,7 +5,6 @@
 // the UI thread - unless the panel has gone by then, which a token the
 // threads share tells them. `work` must not touch the panel: it captures
 // what it needs by value.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

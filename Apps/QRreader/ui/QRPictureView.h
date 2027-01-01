@@ -2,7 +2,6 @@
 // The opened picture with the codes found in it outlined: the framework's
 // zoom and pan view (wheel, drag, double-click), and over it a frame around
 // each code - numbered, when there are several, as the cards beside it are.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

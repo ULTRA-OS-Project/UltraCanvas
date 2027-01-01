@@ -13,8 +13,6 @@
 //
 // Plain Win32, nothing of the framework: Tests/WindowsLayeredPixelsTest.cpp
 // builds from this header alone.
-// Version: 1.0.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVAS_WINDOWS_LAYERED_PIXELS_H

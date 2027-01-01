@@ -16,12 +16,6 @@
 // Axis indices: 0 = y (the value), 1 = x (the projection's domain) - the
 // engine's convention, shared with the highlight and span defaults.
 //
-// Version: 1.3.0 - EngineScatterGroup::smooth: a joined group's line as a curve through its points
-// Version: 1.2.0 - joined groups: EngineScatterGroup::joined / showMarkers / lineWidth, SetJoinLineWidth, GroupLineRuns
-// Version: 1.1.0 - AddChartHighlights() / RefreshHighlights(): a derived chart's own highlights
-//   survive the rebuild every data, theme and legend change does
-// Version: 1.0.0
-// Last Modified: 2026-10-24
 // Author: UltraCanvas Framework
 #pragma once
 

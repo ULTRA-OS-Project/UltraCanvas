@@ -39,35 +39,6 @@
 # (ChatCubeWindow.cpp: Build*): a change to the sign-in card or the sidebar
 # moves them, and the pictures then show where the clicks landed.
 #
-# Version: 0.1.21 - the terms and the house rules on the way to a new ID: terms.png, rules.png
-# Version: 0.1.20 - the sign-in card in its two steps (the name, then the rest); the group's menu on its row, the
-#                  first one; the messenger's sign-in window closed by a click on its first field and Escape
-# Version: 0.1.19 - the group made by ticking Bob in the form's Members (the ID field is under it now)
-# Version: 0.1.18 - group-menu.png: Members a row lower (Mute in the chat's menu)
-# Version: 0.1.17 - the chat list four rows higher (one row of buttons: Group and Add messenger);
-#                  add-messenger.png and account-window.png: that button's menu and the sign-in window
-# Version: 0.1.16 - the messages a row higher (the kinds moved into the search row)
-# Version: 0.1.15 - feature-menu.png: the + menu; Screenshot is behind the + by default
-# Version: 0.1.14 - screenshot-picker.png and screenshot-staged.png: the screenshot button (xinput drag)
-# Version: 0.1.13 - the composer clicked at its centre, y 623 (one row high now, y 601 to 646)
-# Version: 0.1.12 - the chat list a row lower again (a fifth row: IRC)
-# Version: 0.1.11 - the chat list a row lower again (a fourth row: Signal)
-# Version: 0.1.10 - the chat list a row lower again (a third row of network buttons: Mattermost, Zulip)
-# Version: 0.1.9 - Members a row lower in the group's menu (Group settings... above it)
-# Version: 0.1.8 - the chat list a row lower (a second row of network buttons: Telegram, Mastodon)
-# Version: 0.1.7 - the messages a row lower (the filter chips over the chat)
-# Version: 0.1.6 - message-menu.png, reply.png, edit.png, edited.png and search.png: a message's menu,
-#                  a reply, an edit and the search in a chat
-# Version: 0.1.5 - no extra click after the menus: Escape reaches a menu's own window now (UltraCanvas 1.23.0
-#                  application, 1.9.1 X11 window), so the menus close and the next click lands
-# Version: 0.1.4 - the relay in the settings file (Settings > Networks > Relay; the card has no field for it
-#                  now), the card's fields where they are now; menu.png and group-menu.png, the chat
-#                  list's right-click menu (xinput rclick and move)
-# Version: 0.1.3 - the relay offers recovery (an outbox file): profile.png shows the confirmation rows
-# Version: 0.1.2 - the card's fields 21 pixels higher ("Recover my ChatCube ID" under the button)
-# Version: 0.1.1 - the e-mail and phone on the sign-in card; profile.png, the Edit profile window
-# Version: 0.1.0
-# Last Modified: 2026-12-30
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"

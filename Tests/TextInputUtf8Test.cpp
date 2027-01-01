@@ -12,8 +12,6 @@
 //
 // Runs headless: the field is driven through its public API and key events
 // without a window, so nothing here needs a display.
-// Version: 1.0.0
-// Last Modified: 2026-09-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTextInput.h"

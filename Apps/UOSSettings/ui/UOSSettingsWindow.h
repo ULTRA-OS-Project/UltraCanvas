@@ -77,53 +77,6 @@
 // Everything about the desktop is in UltraDesktop's own settings file, which
 // the running desktop watches and follows within a second.
 //
-// Version: 0.33.0 - Desktop > Dock (BuildDockPage)
-// Version: 0.32.0 - a drawing or a 3D model as the wallpaper (wallpaperPictures_)
-// Version: 0.31.0 - the Shape group of the Look page
-// Version: 0.30.0 - Desktop > Keyboard shortcuts (BuildShortcutsPage, shortcutRows_)
-// Version: 0.29.0 - the pages by subject; the choices as pictures (PictureChoice); ReadDesktop and
-//                  ChangeDesktop, MakeList, AddStatus / ShowStatus in place of a Save and a status
-//                  label per page
-// Version: 0.28.1 - ShowLiveEarthUse
-// Version: 0.28.0 - Desktop: the wallpaper's size, a live picture of the Earth, how often and how large
-// Version: 0.27.0 - traffic_, trafficIcons_ removed
-// Version: 0.26.0 - Handling > Taskbar: which applications each taskbar shows (appsShown_)
-// Version: 0.25.0 - Desktop: the screens' picture and each screen's own layout, taskbar and toolbar
-//                  (screenTiles_, screen_, barEdge_, toolbarEdge_); Handling > Taskbar
-//                  (BuildHandlingPage, appOrder_)
-// Version: 0.24.0 - Launcher > Display: Removed apps - how many, and Show them again
-//                  (removedApps_, showRemovedApps_)
-// Version: 0.23.0 - Launcher > Display: the cards' style and heading size (appsCardStyle_,
-//                  appsCardHeading_)
-// Version: 0.22.0 - Desktop: when the screen is dimmed and the computer suspended while nobody
-//                  is at it (idleDim_, idleSuspendBattery_, idleSuspendMains_)
-// Version: 0.21.0 - Desktop: the battery warnings' levels (batteryLow_, batteryCritical_)
-// Version: 0.20.0 - Launcher > Display (BuildLauncherPage): the Apps window's rows, moved
-//                  from Desktop, and App icons (appsIconPlate_)
-// Version: 0.19.0 - Desktop > Widgets (BuildWidgetsPage): the weather's place, units and
-//                  refresh, the stocks source and the Finnhub key
-// Version: 0.18.0 - Desktop > Traffic graph (traffic_)
-// Version: 0.17.0 - Desktop > Layout (layoutTiles_, layout_, ShowChosenLayout)
-// Version: 0.16.0 - Language > Formats (formats_, formatsExample_, ShowFormatsExample)
-// Version: 0.15.0 - Language > Translations moved out: the localisation editor is
-//                  UOS-Localisation, started from the Language page
-// Version: 0.14.0 - Appearance > Look: the look, accent, font, size, scale and contrast every application
-//                  takes (Appearance.conf), with a preview strip that is the theme
-// Version: 0.10.0 - built on the framework's UltraCanvasSettingsPageKit: the window, the
-//                  tree, the bottom bar and the page switching are the kit's; nothing
-//                  changes on screen
-// Version: 0.9.0 - Language > Translations: the localisation editor (UltraCanvasLocalisationEditor)
-// Version: 0.8.0 - the Language page
-// Version: 0.7.0 - Desktop: the Apps window (view, sub-categories, Recent)
-// Version: 0.6.0 - Desktop: the programs that start with the desktop
-// Version: 0.5.0 - Notifications > Registrations: the applications' Windows
-//                  notification registrations, listed and removed
-// Version: 0.4.0 - Appearance > Emoji: colour, black and white, or the system's
-// Version: 0.3.0 - Desktop: at sign-in the Windows desktop, UltraDesktop
-//                  beside Explorer, or UltraDesktop instead of Explorer
-// Version: 0.2.0 - Desktop: UltraDesktop in place of the Windows desktop
-// Version: 0.1.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

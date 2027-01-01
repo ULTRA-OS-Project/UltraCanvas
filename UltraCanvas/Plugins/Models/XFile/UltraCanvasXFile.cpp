@@ -7,8 +7,6 @@
 // implementation, so a text file and the binary export of the same scene
 // cannot drift apart in what they read as.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-11
 // Author: UltraCanvas Framework
 
 #include "Models/XFile/UltraCanvasXFile.h"

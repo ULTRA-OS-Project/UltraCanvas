@@ -1,7 +1,5 @@
 // UltraAI/adapters/qwen/src/QwenDiscovery.cpp
 // Implementation of local-endpoint discovery for the Qwen adapter.
-// Version: 0.1.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 
 #include "QwenDiscovery.h"

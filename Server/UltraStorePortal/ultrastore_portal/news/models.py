@@ -14,8 +14,6 @@ of its page, in the feeds and beside a pinned post in the desktop's widget;
 any of them can stand in the text on a line of its own:
 
     ![A caption](picture:12)
-
-Version: 0.2.0
 """
 
 from __future__ import annotations

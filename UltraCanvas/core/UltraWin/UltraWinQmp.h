@@ -4,8 +4,6 @@
 // its return object. JSON handling is the vendored yyjson engine (the same
 // one UltraCanvasJSON wraps) — never exposed beyond this internal header.
 // Not installed; include only from core/UltraWin/*.cpp and tests.
-// Version: 0.1.1 - Disconnect; Connect leaves nothing open when it fails
-// Version: 0.1.0 (Stage 2a)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

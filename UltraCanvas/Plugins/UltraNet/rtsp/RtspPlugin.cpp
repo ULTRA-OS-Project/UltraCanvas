@@ -9,12 +9,6 @@
 // Apps can OpenStream to learn what tracks the server offers (the SDP
 // is left in the response body), pick a transport, and hand the actual
 // playback off to a media library.
-// Version: 0.1.3 - DESCRIBE through the proxy setting (UltraNetCurlProxy.h)
-// Version: 0.1.2 - every entry point is guarded (UltraNetPluginGuard.h): an
-//                  exception becomes a PluginError result or an invalid
-//                  handle, never ends the process
-// Version: 0.1.1
-// Last Modified: 2026-07-05
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include <UltraNet/UltraNetCore.h>

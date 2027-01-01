@@ -11,27 +11,6 @@
 // a wrongly shaped addProxy parses and adds nothing: a proxy told before the
 // parameters is the one in use after them, and can be listed, replaced,
 // turned off and removed.
-// Version: 0.1.13 - setMessageSenderBlockList (the main list, and none), getBlockedMessageSenders
-// Version: 0.1.12 - reportChat
-// Version: 0.1.11 - banChatMember, unbanning (setChatMemberStatus left), getSupergroupMembers with
-//                   supergroupMembersFilterBanned
-// Version: 0.1.10 - addMessageReaction, removeMessageReaction (the reaction where TDLib reads it),
-//                   getMessageAvailableReactions, getMessage
-// Version: 0.1.9 - every file of a media request is where TDLib reads it (a file of a kind TDLib does not
-//                 know there is refused): TDLib 1.8.65 reads it inside inputPhoto / inputVideo /
-//                 inputDocument / inputVoiceNote, and the provider's earlier layout parsed and failed later
-//                 ("400 InputFile is not specified"); the version rule of that layout (NestedMediaFor)
-// Version: 0.1.8 - a photo with its width and height
-// Version: 0.1.7 - addProxy before the parameters, getProxies, disableProxy, removeProxy, setNetworkType
-// Version: 0.1.6 - getSupergroupMembers
-// Version: 0.1.5 - the group requests: setChatTitle, addChatMembers, setChatMemberStatus, leaveChat,
-//                  deleteChatHistory, getBasicGroupFullInfo
-// Version: 0.1.4 - searchChatMessages, with each filter
-// Version: 0.1.3 - the media requests: a photo, a video, a document, downloadFile
-// Version: 0.1.2 - requestQrCodeAuthentication
-// Version: 0.1.1 - the fetched libtdjson by default
-// Version: 0.1.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "TdJson.h"

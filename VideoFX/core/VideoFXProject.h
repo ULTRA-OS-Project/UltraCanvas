@@ -2,8 +2,6 @@
 // Internal: VideoFX project files (.vfxproj) - a VideoFXProject to and from
 // JSON, media paths relative to the file. Pure C++ (nlohmann/json, vendored),
 // no FFmpeg, unit-tested; the public VideoFX_SaveProject & co. wrap it.
-// Version: 0.7.0
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
 #pragma once
 

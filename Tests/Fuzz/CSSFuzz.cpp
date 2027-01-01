@@ -7,9 +7,6 @@
 //
 // Built as a libFuzzer target (ULTRACANVAS_BUILD_FUZZERS, clang) and as a
 // deterministic smoke run in ctest (FuzzSmokeMain.cpp). See Tests/Fuzz/README.md.
-// Version: 1.1.0 - the page loader's style sheet rewriting and data: URLs
-// Version: 1.0.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 
 #include "HTMLReader/CSSStyleSheet.h"

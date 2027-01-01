@@ -2,10 +2,6 @@
 // GL-backed 3D contour surface (roadmap item T6). Compiles to nothing extra
 // without ULTRACANVAS_ENABLE_GL - the header then aliases the class onto the
 // software renderer.
-// Version: 1.2.0
-// Last Modified: 2026-10-15
-// V1.2.0: Android: OpenGL ES 3 headers and GLSL ES 3.00 shaders.
-// V1.1.0: legend: migrated to the shared ChartLegend ColorBar mode.
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasContourSurfaceGL.h"

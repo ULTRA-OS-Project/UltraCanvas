@@ -12,8 +12,6 @@ The campaign's row is CampaignReview: made when the campaign is saved
 (`sent`), decided here, sent again by the listing's own page when the card
 changed (`listing_changed`). decide.py shows no product whose card is not
 the one that was confirmed, whoever changed it and however.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

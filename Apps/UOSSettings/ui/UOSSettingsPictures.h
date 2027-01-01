@@ -8,9 +8,6 @@
 //
 // No text in them: a picture is the same in every language.
 //
-// Version: 0.2.0 - the dock: when it is seen, its icons' size, under the pointer, the names
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

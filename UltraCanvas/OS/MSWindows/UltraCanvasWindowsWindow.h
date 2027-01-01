@@ -1,14 +1,5 @@
 // OS/MSWindows/UltraCanvasWindowsWindow.h
 // Windows platform window implementation for UltraCanvas Framework
-// Version: 1.7.0 - a standing popup (a dock) is a layered window: soft edges (ShowsTransparency) and a
-//                  pointer region of its own (SetNativeInputRegion)
-// Version: 1.6.0 - RequestAttention (FlashWindowEx) and SetBadgeCount (the taskbar's overlay icon)
-// Version: 1.5.0 - SetAlwaysOnTop: topmost or not, while the window lives
-// Version: 1.4.0 - a destructor, which releases the native half
-// Version: 1.3.0 - SetTransientParent: the parent becomes the owner window
-// Version: 1.2.0 - SetNativeWindowShape
-// Version: 1.1.0 - Per-Monitor HiDPI (deviceScale) support
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 

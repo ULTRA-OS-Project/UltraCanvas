@@ -6,9 +6,6 @@
 //   UltraOffice                          the Start tab
 //   UltraOffice report.docx budget.ods   each file in a tab of its kind
 //
-// Version: 0.2.0 - the language of the settings (UltraOfficeSettings.h), unless ULTRACANVAS_LANG names one
-// Version: 0.1.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeSettings.h"
 #include "UltraOfficeExtension.h"

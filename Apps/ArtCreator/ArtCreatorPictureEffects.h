@@ -5,8 +5,6 @@
 // themselves, leaving the transparency as it is; blur and sharpen use
 // PixelFX's gaussian blur where the build has libvips, and a box blur
 // otherwise.
-// Version: 1.0.0
-// Last Modified: 2026-11-29
 // Author: UltraCanvas Framework
 #pragma once
 

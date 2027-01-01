@@ -1,8 +1,5 @@
 // Apps/UOSSettings/ui/UOSSettingsPictures.cpp
 // The pictures of UOS-Settings' choices. See UOSSettingsPictures.h.
-// Version: 0.2.0 - the dock: when it is seen, its icons' size, under the pointer, the names
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UOSSettingsPictures.h"

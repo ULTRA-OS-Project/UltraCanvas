@@ -7,8 +7,6 @@
 //
 // The rules are kept apart from the network so the bridge's tests can run
 // them against a fake service, with no network at all.
-// Version: 0.2.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

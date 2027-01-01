@@ -19,16 +19,6 @@
 //   - text / source / markdown
 //   - UltraCanvas Document containers (*.ucd): embedded preview thumbnail +
 //     container details until the UCD v2 engine lands
-// Version: 1.4.0 - ShownSoundLength: the same question for a sound
-// Version: 1.3.0 - ShownImageSize: the picture on show and its size (MobilePC's emulator test
-//                  asks it after handing UltraViewer a picture)
-// Version: 1.2.0 - ShowSettings: the gear in the info bar opens UltraViewer's settings
-//                  (how long before Unlock's passwords are forgotten), kept in
-//                  UltraViewerSettings
-// Version: 1.1.0 - ShowPaths / BringForward: a second start's files are shown
-//                  in this window, which comes to the front
-// Version: 1.0.0
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 #pragma once
 

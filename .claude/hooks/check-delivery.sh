@@ -22,13 +22,6 @@
 # N is measured here and compared with the reply's, so a remembered figure is
 # refused the same way a missing line is.
 #
-# Version: 1.5.0 - a commit the default branch already has is never unpushed:
-#                  after a squash merge, or a branch restarted from main, its
-#                  commits were listed against the branch's stale copy
-# Version: 1.4.0 - a single-branch clone's branch is fetched once, so a pushed
-#                  branch no longer reads as unpushed
-# Version: 1.3.0
-# Last Modified: 2026-12-09
 # Author: UltraCanvas Framework
 set -u
 

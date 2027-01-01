@@ -10,9 +10,6 @@
 // Also: a compositor graph saved with ToJson loads back with FromJson whole
 // (a child's parentId, a link's label and colours), and Ungroup leaves an
 // ordinary node alone.
-// Version: 1.1.0 - compositor save / load round trip; Ungroup of a non-group node
-// Version: 1.0.0
-// Last Modified: 2026-10-16
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasNodeDiagram.h"

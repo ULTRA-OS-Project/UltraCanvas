@@ -1,8 +1,6 @@
 // OS/Linux/UltraCanvasLinuxAccessibility.h
 // The AT-SPI bridge: publishes the application's windows and elements on the
 // accessibility bus, where Orca and other assistive technology find them.
-// Version: 1.0.0
-// Last Modified: 2026-10-01
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -2,14 +2,6 @@
 // UltraSocial application entry point. Creates the UltraCanvas application,
 // opens the store and the credential vault in the per-user application data
 // folder (UltraSocialPaths.h), shows the main window and runs the main loop.
-// Version: 0.2.1 - one UltraSocial per user: a second start brings the
-//                  running window forward instead of opening another copy
-// Version: 0.2.0 - the app icon on the window and the taskbar; the data in
-//                  the platform's application data folder (%APPDATA% on
-//                  Windows, Application Support on macOS), moved there once
-//                  from where 0.1.x left it
-// Version: 0.1.0 (Phase 1)
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ui/UltraSocialApp.h"
 

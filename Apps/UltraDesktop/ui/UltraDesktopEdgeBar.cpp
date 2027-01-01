@@ -1,7 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopEdgeBar.cpp
 // A bar at the screen's edge that hides and comes back. See the header.
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopEdgeBar.h"

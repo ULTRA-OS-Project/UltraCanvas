@@ -9,8 +9,6 @@
 //   - numbers count on per indent, and go on from the list above;
 //   - no sequence of clicks makes a line grow.
 //   - a task's checkbox is found, and one typed wrong is none.
-// Version: 1.1.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMarkdownLineFormat.h"

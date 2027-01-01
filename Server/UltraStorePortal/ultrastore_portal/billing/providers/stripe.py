@@ -27,8 +27,6 @@ The version of the interface is named in each, so an upgrade at Stripe
 changes nothing here; the field names are the ones of that version, read in
 Stripe's published types. The transport is a function the tests replace:
 nothing here touches the network in a test.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

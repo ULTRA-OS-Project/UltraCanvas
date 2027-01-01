@@ -28,7 +28,6 @@
 //   GET    /slow           200, dribbles bytes for ~10s (cancellation target)
 //   GET    /ws             WebSocket upgrade; echoes text/binary, pongs pings
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

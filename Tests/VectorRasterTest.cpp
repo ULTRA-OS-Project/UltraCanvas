@@ -21,11 +21,6 @@
 // A password-protected PDF (Tests/fixtures/pdf-aes256-locked.pdf, "tulip"):
 // without its password it reports passwordRequired - not just "damaged" -
 // a wrong one passwordWrong, and the right one measures and rasterizes it.
-// Version: 1.4.0 - gradients drawn with their Transform and spread method
-// Version: 1.3.0 - a password-protected PDF
-// Version: 1.2.0 - RasterizeVectorDocument
-// Version: 1.1.0 - RasterizeVectorElements
-// Last Modified: 2026-10-19
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorRaster.h"

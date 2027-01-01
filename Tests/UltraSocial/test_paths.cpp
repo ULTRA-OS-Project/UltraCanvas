@@ -2,7 +2,6 @@
 // The application data folder (UltraSocialPaths.h): each platform's rule,
 // where 0.1.x may have left its data, moving that data into place once (a
 // real UltraVault still opens there), and the folder being its owner's alone.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

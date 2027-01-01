@@ -52,28 +52,6 @@
 // (beyond the picture they show), video and audio (beyond the poster frame).
 //
 // Specification: ECMA-376 Part 1, PresentationML (§19) and DrawingML (§20-21).
-// Version: 1.7.0 - group shapes kept (PptxShape::groupPath, PptxSlide::groupNames): p:grpSp read and
-//                  written with its chOff / chExt, a turned group's children turned with it; ODP's
-//                  draw:g; PptxGroupIds, PptxNewGroupId; PptxPictureNaturalSize (an .odp's crop)
-// Version: 1.6.0 - masters, layouts and transitions read and written (.pptx here, .odp in
-//                  UltraCanvasPresentationOdp.h); PptxLayout::type is p:sldLayout/@type
-// Version: 1.6.0 - PptxParagraphsToRichDocument / PptxParagraphsFromRichDocument: a shape's text for the
-//                  rich in-place editor and back
-// Version: 1.5.0 - masters, layouts (PptxLayout, PptxSlide::layoutIndex, PptxSlideFromLayout), transitions;
-//                  UCPresentation / UCSlide / UCSlideShape
-// Version: 1.4.0 - WritePptxPresentation / WritePptxPresentationToPackage (the writer, .pptx and kin,
-//                  with a password too) and PptxPresentationFromRichDocument
-// Version: 1.3.0 - what a slide looks like: fonts, spacing, indents, bullet characters and numbering
-//                  schemes, insets, rotation and mirroring, preset and custom outlines, gradients,
-//                  dashes and arrowheads, connectors, merged and styled table cells, picture crops,
-//                  hyperlinks, charts (UltraCanvasDrawingML) and SmartArt drawings
-// Version: 1.2.0 - mc:AlternateContent (Choice, else Fallback) around shapes and runs; equations
-//                  (a14:m) read as their text
-// Version: 1.1.0 - what a slide is drawn with: places inherited from the layout and master,
-//                  text sizes, colours and alignment, anchors, fills, outlines, the background,
-//                  the theme's colours, and (withPictures) the pictures' bytes
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #pragma once
 

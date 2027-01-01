@@ -1,7 +1,5 @@
 // Tests/EBookArchiveTest.cpp
 // Unit tests for EBookArchive (ZIP access + DEFLATE helpers on miniz).
-// Version: 1.1.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework
 
 #include "EBookArchive.h"

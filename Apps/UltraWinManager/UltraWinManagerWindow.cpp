@@ -3,8 +3,6 @@
 // tab layout; the construction pattern follows the UltraAI dashboard
 // (fixed-geometry window, catalogue elements as children), and the
 // worker/PostToUIThread pattern follows UltraFiler's launch handler.
-// Version: 0.2.0 - a Theme button beside the title: System, Light or Dark for UltraWin Manager alone
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWinManagerWindow.h"

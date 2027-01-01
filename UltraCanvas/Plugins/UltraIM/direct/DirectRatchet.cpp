@@ -1,7 +1,5 @@
 // Plugins/UltraIM/direct/DirectRatchet.cpp
 // ChatCube Direct - a session in which every message has a key of its own
-// Version: 0.1.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "DirectRatchet.h"

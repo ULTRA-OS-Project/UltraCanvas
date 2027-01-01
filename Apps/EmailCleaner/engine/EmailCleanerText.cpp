@@ -1,8 +1,5 @@
 // Apps/EmailCleaner/engine/EmailCleanerText.cpp
 // Obfuscation folding and the shared normalisation pipeline.
-// Version: 0.2.0 - HTML is read through the HTMLReader module (HTML::ExtractPlainText):
-//                  every entity decoded; dashes and the ellipsis fold to ASCII
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerText.h"
 

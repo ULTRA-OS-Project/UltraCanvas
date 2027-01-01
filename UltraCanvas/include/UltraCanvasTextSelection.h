@@ -13,8 +13,6 @@
 // the labels sit in scrolls it. The selection holds the labels weakly - a
 // label leaves it as it is destroyed - while each label keeps the selection
 // alive, so a view that rebuilds its labels simply makes a new one.
-// Version: 1.0.0
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -5,7 +5,6 @@
 // place of a Windows app. This exercises environment creation, drive
 // mapping, fork/exec, state tracking, Close/Kill/Wait/Release, and the
 // EnvironmentBusy guard exactly as with the real binary.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "test_framework.h"

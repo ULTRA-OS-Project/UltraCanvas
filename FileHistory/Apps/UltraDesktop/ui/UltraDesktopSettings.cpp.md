@@ -1,0 +1,57 @@
+# Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
+
+- **0.51.0** WidgetSettings::FindPlace, LeastHeight, BoardBottom
+- **0.49.2** the first board leaves room for the widest scrollbar
+- **0.49.1** the Earth card's "asia-globe"
+- **0.50.0** ChooseLayoutIn
+- **0.49.0** shortcuts (ShortcutActions), HoldShortcuts
+- **0.48.0** an Earth card's period (DesktopWidget::period), and room for its slider on the first board
+- **0.47.0** ShippedWallpapers, WallpaperFile
+- **0.46.0** IsToDoBoard
+- **0.45.0** clock (ClockSettings) in place of clockStyle, taken over from an older file
+- **0.44.0** a widget kind "radio": the station, the stations listed and the volume
+- **0.43.0** a first board that fills the screen (DefaultBoard, LayOutFirstBoard, firstBoard); a weather card's own place; the clock card's designs; news with their text at first
+- **0.42.0** a widget kind "currencies": the currency the others are worth and an amount of it
+- **0.41.0** how a news card shows its headlines ("short", "full", "summary"); the Earth card's "europe-globe"
+- **0.40.0** wallpaperFit, liveEarth and its interval and resolution; the Earth card's "europe-closeup" and "india"
+- **0.39.0** the Earth card's "europe" and "asia"
+- **0.38.0** widget kinds "commodities", "earth" and "co2"; display checked against its kind
+- **0.37.0** a widget kind "indexes" (stock indexes) and how it shows them (display)
+- **0.36.0** the info bar has no upload and download icons; trafficMinutes, trafficIconColors gone
+- **0.35.0** appsShown; the "bars" layout is called "Taskbar and toolbar"
+- **0.34.0** appOrder and its two places; the bars of each screen (screens, toolbarEdge, taskbarShown, toolbarShown), DesktopScreenKey
+- **0.33.0** a widget kind "memory" (what the memory is used for)
+- **0.32.0** an info item "chat": ChatCube's unread messages
+- **0.31.0** a widget kind "ultranews" (ULTRA OS News), on the first board
+- **0.30.0** toolOrder, toolUses, NoteToolUsed, OrderTools
+- **0.29.0** a widget card's place and size (x, y, width, height)
+- **0.28.0** hiddenApps, addedApps, appStartOptions
+- **0.27.0** appsCardStyle ("classic" or "boxed"), appsCardHeadingSize
+- **0.26.0** idleDimMinutes, idleSuspendBatteryMinutes, idleSuspendMainsMinutes
+- **0.25.0** batteryLowPercent, batteryCriticalPercent
+- **0.23.0** appsIconPlate
+- **0.22.0** appsDisplay ("groups", "cards" or "tree"; an old appsView "tree" is the tree)
+- **0.21.0** two more widget kinds: "system" (the system monitor) and "air" (air quality)
+- **0.24.0** trayOnBar
+- **0.20.1** InfoItemTitle
+- **0.20.0** widgets.stocksSource and stocksKeyStamp; the Finnhub key in a vault
+- **0.19.0** widgets (the weather on the bars, the widget board)
+- **0.18.0** appsView neither written nor read
+- **0.16.0** trafficMinutes
+- **0.15.0** layout, Layouts
+- **0.14.0** toolAppsOnTaskbar, IsToolApplication
+- **0.13.0** lookMigrated
+- **0.12.0** hiddenInfoItems, InfoItems
+- **0.11.0** batteryPercent
+- **0.10.0** ramDiscPath: "/dev/shm", the earlier default, read as kRamDiscFromFiler
+- **0.9.0** UltraSnip among the StartupPrograms, on once by default (startupDefaults 2)
+- **0.8.0** startupDefaults: UltraNotifications added once to startWithDesktop
+- **0.7.0** dropFilesOn, desktopIcons
+- **0.6.0** theme ("dark" | "light")
+- **0.5.0** categoryBoard.display and hoverPreview (the Sticker board's cards)
+- **0.4.0** appsView, appsSplitAbove, recentAppsShown, recentApps (NoteAppStarted), appMoves
+- **0.4.0** UltraClipboard, UltraNotifications and the Sticker board among the StartupPrograms
+- **0.3.0** startWithDesktop, StartupPrograms
+- **0.2.0** the pinned applications
+- **0.1.1** the file lives in the framework's desktop settings folder (UltraCanvasDesktopSettingsFolder): Application Support on macOS, moved there from ~/.config once; every variable read as UTF-8
+- **0.1.0**

@@ -1,7 +1,5 @@
 // WebM.cpp
 // WebM video format support implementation with libvpx and libwebm
-// Version: 1.0.0
-// Last Modified: 2025-07-15
 // Author: UltraCanvas Framework
 
 #include "../include/UltraCanvasWebMVideo.h"

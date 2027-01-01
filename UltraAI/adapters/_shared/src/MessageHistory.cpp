@@ -1,7 +1,5 @@
 // UltraAI/adapters/_shared/src/MessageHistory.cpp
 // Implementation of the shared conversation-history helpers.
-// Version: 0.1.0
-// Last Modified: 2026-11-12
 // Author: UltraAI Module
 
 #include "UltraAIMessageHistory.h"

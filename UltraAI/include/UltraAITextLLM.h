@@ -1,7 +1,5 @@
 // UltraAI/include/UltraAITextLLM.h
 // Provider-agnostic Large Language Model chat interface for UltraOS / UltraAI module
-// Version: 0.2.0
-// Last Modified: 2026-05-08
 // Author: UltraAI Module
 #pragma once
 

@@ -1,18 +1,5 @@
 // Apps/DemoApp/UltraCanvasMatrixDiagramExamples.cpp
 // Matrix diagram examples: L, T, X, Y and House arrangements with live presentation controls
-// Version: 1.7.1 - Save JSON... writes through UltraCanvasFileLoader::SaveFile,
-//                  as every user file is, and names the reason a save failed
-// Version: 1.7.0 - the shared page look (UltraCanvasDemoPageKit): sidebar and
-//                  diagram cards, every caption sized to its text, file
-//                  buttons as wide as their text
-// Version: 1.6.0 - C-Shaped (Cube) tab; the read-out names a cube cell's slice and a clicked slice's total
-// Version: 1.5.0 - Attribute columns switch (the Improvement Tools departments carry two)
-// Version: 1.4.0 - Pan & zoom and Editable switches; Open JSON... and Save JSON...
-// Version: 1.3.0 - Import table... button: a spreadsheet into an Imported tab
-// Version: 1.2.0 - House of Quality tab; numbers-or-bars roll-up control
-// Version: 1.1.0 - X and Y tabs; hub, header band and cell tint controls
-// Version: 1.0.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

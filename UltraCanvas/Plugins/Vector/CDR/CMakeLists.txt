@@ -1,7 +1,5 @@
 # UltraCanvas/Plugins/Vector/CDR/CMakeLists.txt
 # CorelDRAW CDR Plugin - Builds as separate static library
-# Version: 1.1.0
-# Last Modified: 2026-09-26
 # Author: UltraCanvas Framework
 
 cmake_minimum_required(VERSION 3.16)

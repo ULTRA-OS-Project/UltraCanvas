@@ -10,9 +10,6 @@
 // test only (openssl, valid to 2126); the CA is trusted nowhere, so a good
 // signature reads "Untrusted". The OpenPGP keys are made for each run in a
 // GnuPG home of its own (GNUPGHOME), without passphrases.
-// Version: 0.2.0 - the account's security defaults stored; OpenPGP keys listed and
-//                  a chosen one signed with
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

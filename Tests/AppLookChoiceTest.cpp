@@ -12,8 +12,6 @@
 // The settings folder is the test's own (XDG_CONFIG_HOME in a temporary
 // folder), so nothing of the person running it is read or written.
 // Runs headless under Xvfb; skips when there is no display.
-// Version: 1.0.0
-// Last Modified: 2026-12-11
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAppLookChoice.h"

@@ -8,7 +8,6 @@
 //
 // Layout of the sealed bytes, all authenticated:
 //   "USASEED1" | iterations u32 LE | memoryKiB u32 LE | salt 16 | nonce 24 | ciphertext (32 + 16 tag)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -29,14 +29,6 @@
 // for it. An entry that is not there now is left out of the view but stays
 // recorded (SetMissing): the stick or the network drive it is on may come
 // back. Only one that was deleted for certain is forgotten (Forget).
-// Version: 1.4.0 - Forget: only what was deleted leaves the lists. An entry whose drive was not
-//                  connected was dropped for good (ForgetMissing, Paths)
-// Version: 1.3.0 - ShownPaths: the lists without touching the disk; SetMissing / ForgetMissing,
-//                  which entries are gone being found out on a worker thread
-// Version: 1.2.0 - the system's own recent files join the lists (SetSystemItems, a merged
-//                  Paths()); Clear / ClearAll remember when, so they hide those too
-// Version: 1.1.1 - a name outside the Windows code page is no longer forgotten
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 

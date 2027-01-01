@@ -16,8 +16,6 @@
 // has it), "appProps:openLocation", "appProps:admin", "appProps:compat" (the
 // checkbox) and "appProps:compatMode" (its list; both only where
 // CompatibilityModes() has any), "appProps:ok", "appProps:cancel".
-// Version: 1.0.0
-// Last Modified: 2026-12-13
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -13,7 +13,6 @@
 // "<b>vi</b>agra" all normalise to "viagra".
 //
 // Pure and headless: no database, no network, no UI.
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

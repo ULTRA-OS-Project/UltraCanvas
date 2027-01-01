@@ -4,8 +4,6 @@
 // surfaces they stand on, a field's text on the field's face included, and
 // an element styled through the helpers takes the new look's colours when
 // the look changes while it is open.
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #include "../Apps/UltraPassword/ui/Theme.h"
 #include "../Apps/UltraAuthenticator/Theme.h"

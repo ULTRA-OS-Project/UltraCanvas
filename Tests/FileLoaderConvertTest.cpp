@@ -7,8 +7,6 @@
 // is not similar, and a protected file without its password, refused.
 //
 // Headless: the pages of a PDF are laid out without a window.
-// Version: 1.0.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"

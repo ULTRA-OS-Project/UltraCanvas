@@ -27,9 +27,6 @@
 // (ULTRAMAIL_HAVE_OPENPGP). Without one, a message in that form is reported
 // as such ("cannot be checked in this build") and is never sent in it.
 //
-// Version: 0.2.0 - OpenPgpSecretKeys; SecureKeys::openPgpSigningKeyFor (the
-//                  account's chosen OpenPGP key)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

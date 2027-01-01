@@ -1,8 +1,6 @@
 // ChatCube/include/ChatMessageModel.h
 // ListView model for the chat message area
 // Provides ChatMessage data to the ListView via the IListModel interface
-// Version: 1.0.0
-// Last Modified: 2026-04-13
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -2,11 +2,6 @@
 // Audio Player & Recorder demo page: playback, recording, save-with-format
 // selection (driven by the runtime supported-format inventory) and a live
 // horizontal VU strip fed by the recorder input or the playback output.
-// Version: 1.2.0 - the shared page look (UltraCanvasDemoPageKit): playback and
-//                  recording as cards side by side, the VU strip in a card as wide
-//                  as the page, every text sized to fit
-// Version: 1.1.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

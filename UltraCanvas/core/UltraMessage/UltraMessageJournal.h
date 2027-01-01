@@ -2,7 +2,6 @@
 // The broker's journal (§8): persistent topics on an UltraDatabase (SQLite)
 // file, queried by the feed. Only the broker opens it; endpoints reach it
 // through the control RPC, so one process holds the database at a time.
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

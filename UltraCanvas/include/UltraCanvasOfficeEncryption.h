@@ -41,9 +41,6 @@
 // Office 2010's files. Without a crypto backend every decryption reports
 // NoCryptoBackend and every encryption fails.
 //
-// Version: 1.3.0 - CheckOfficePassword checks an OpenDocument file's password too (UltraCanvasOdfEncryption.h)
-// Version: 1.2.0
-// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 #pragma once
 

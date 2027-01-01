@@ -4,8 +4,6 @@
 // test expects - who the bearer is, the list, a post saved and published, a
 // refusal and a session that is over - and the times the editor shows and
 // sends (UTC on the wire, the person's own zone in the fields).
-// Version: 1.1.0 - pictures: added, captioned, removed, the cover, the text's picture lines
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "NewsAdminClient.h"

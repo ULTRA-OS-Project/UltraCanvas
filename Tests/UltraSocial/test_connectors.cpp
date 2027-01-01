@@ -2,7 +2,6 @@
 // The three Phase-1 connectors against scripted loopback HTTP fakes:
 // authentication, publishing (JSON + multipart), error surfacing, and the
 // Bluesky expired-token refresh. No external network.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "fake_http_server.h"
 #include "test_framework.h"

@@ -1,7 +1,5 @@
 // TexterMarkdownSpellRangesTest.cpp
 // Test suite for UltraTexter's markdown "do not spell check this" scanner
-// Version: 1.0.0
-// Last Modified: 2026-08-28
 // Author: UltraCanvas Framework
 //
 // The scanner is what keeps fenced code, link targets and math out of the

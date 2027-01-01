@@ -17,11 +17,6 @@
 // children are framework elements; this class adds the fold, the chevron,
 // the separator and the resize grip.
 //
-// Version: 1.1.1 - SetResizable takes effect (it assigned its parameter to itself, so the top edge of
-//                  every panel stayed a resize grip)
-// Version: 1.1.0 - CollapsiblePanelStyle::FromTheme, ApplyTheme: the panel follows the theme; a SetStyle by hand
-//                  stops the following
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #pragma once
 #include "UltraCanvasContainer.h"

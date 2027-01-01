@@ -1,10 +1,6 @@
 // Plugins/Charts/UltraCanvasCircularProgressChart.cpp
 // Circular progress chart element: concentric progress rings ("activity
 // rings"), single progress ring and progress pie, all angle-encoded.
-// Version: 1.1.1 - InvalidateLayout() overrides the layout engine's and calls it; the cache alone is DropLayoutCache()
-// Version: 1.1.0
-// Last Modified: 2026-10-08
-// V1.1.0: legend: migrated to the shared ChartLegend component
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasCircularProgressChart.h"
 #include "Plugins/Charts/UltraCanvasChartNumber.h"

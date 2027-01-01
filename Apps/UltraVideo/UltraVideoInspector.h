@@ -12,12 +12,6 @@
 // document again, so the inspector never writes the document itself. A
 // slider's edits while it is dragged carry its id as the merge key, so a
 // whole drag is one undo step; its release ends the step (onEditEnd).
-// Version: 0.8.0 - onTitleColour: the window's first say on a title's colour
-// Version: 0.7.0 - an overlay clip's effects; a slider's drag as one undo step
-// Version: 0.6.0 - a clip's Keep faces in shot switch
-// Version: 0.5.0 - no caption or heading vectors: the labels follow the theme
-// Version: 0.4.0
-// Last Modified: 2026-11-04
 // Author: UltraCanvas Framework
 #pragma once
 

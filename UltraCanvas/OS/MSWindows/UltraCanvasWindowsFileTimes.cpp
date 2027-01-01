@@ -5,9 +5,6 @@
 // last-write time; Explorer shows a copy as created when it was copied unless
 // this is done. BACKUP_SEMANTICS opens a folder as well as a file; every
 // sharing flag is ours, so neither handle is what another program trips over.
-// Version: 1.1.0 - NativeGetFileTimes / NativeSetFileTimes
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileTimes.h"

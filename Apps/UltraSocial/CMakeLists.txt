@@ -4,8 +4,6 @@
 # credential vault, compose-once/adapt-per-network composer, and the
 # Mastodon / Bluesky / Telegram connectors over UltraNet (+ UltraNetOAuth2).
 # The GUI application arrives in a later phase on top of this target.
-# Version: 0.2.0 - the format plugins (UltraCanvasAllFormats): a drawing or a 3D model as a post's picture
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 # The engine needs UltraDatabase (store), UltraNet (HTTP/OAuth2), and the

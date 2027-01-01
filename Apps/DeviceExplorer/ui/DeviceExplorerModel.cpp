@@ -1,7 +1,4 @@
 // Apps/DeviceExplorer/ui/DeviceExplorerModel.cpp
-// Version: 0.2.1 - devices in the order of the interface's language, accents with their letter; the filter
-//                  ignores capitals in every script
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DeviceExplorerModel.h"
 

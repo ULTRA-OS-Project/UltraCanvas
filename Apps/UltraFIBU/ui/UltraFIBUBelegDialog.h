@@ -23,7 +23,6 @@
 // and `Buchen` check independently, and a document this form would allow but
 // the store rejects is a bug in this form, not a way in.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

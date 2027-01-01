@@ -10,9 +10,6 @@
 // query waiting for another connection's lock on a SQLite file waits, and a
 // cancel ends the wait at once (Cancelled) instead of after the busy timeout.
 // SQLite in memory, and one file in the temporary folder: no server.
-// Version: 0.3.0 - a query cancelled while it waits for another connection's lock
-// Version: 0.2.0 - UltraDb_RunAsync
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

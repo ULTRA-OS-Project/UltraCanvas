@@ -2,7 +2,6 @@
 // Looks for the tools and libraries on this machine: programs by running them
 // with --version, libraries by asking pkg-config. Every check runs a program
 // through RunProcessCaptured with an argument list, never a shell.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

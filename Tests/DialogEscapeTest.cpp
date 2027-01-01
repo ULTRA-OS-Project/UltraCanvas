@@ -16,9 +16,6 @@
 // path decides what Space and Enter do on a focused one: Space activates it,
 // and Enter reaches the dialog, whose default button it presses.
 // Runs headless under Xvfb; skips when there is no display.
-// Version: 1.1.0 - Space and Enter on a focused checkbox in a dialog
-// Version: 1.0.0
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

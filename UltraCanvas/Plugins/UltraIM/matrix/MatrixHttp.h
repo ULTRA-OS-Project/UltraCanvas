@@ -1,9 +1,5 @@
 // Plugins/UltraIM/matrix/MatrixHttp.h
 // Matrix provider - the homeserver's client-server API over UltraNet HTTP
-// Version: 0.1.2 - Download and Upload take a progress callback (UltraNet's per-request progress)
-// Version: 0.1.1 - Download (a media file's bytes) and Upload (to the content repository)
-// Version: 0.1.0
-// Last Modified: 2026-10-29
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -3,7 +3,6 @@
 // rule - single (a category bar), single with nothing allowed (a filter that
 // can be switched off), multiple (tags to match) - with the selection read
 // out below each.
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

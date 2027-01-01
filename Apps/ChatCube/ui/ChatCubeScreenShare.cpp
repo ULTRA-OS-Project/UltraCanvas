@@ -1,8 +1,5 @@
 // Apps/ChatCube/ui/ChatCubeScreenShare.cpp
 // ChatCube - the screen shared in a call, captured on a thread of its own
-// Version: 1.1.0 - a window followed (Follow, Lookup)
-// Version: 1.0.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "ChatCubeScreenShare.h"

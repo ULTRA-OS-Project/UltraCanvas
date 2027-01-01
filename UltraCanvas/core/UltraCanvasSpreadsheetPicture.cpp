@@ -9,9 +9,6 @@
 // UltraCanvasSpreadsheetChartIO.cpp, beside the charts' they share a drawing
 // with.
 //
-// Version: 1.1.0 - the selection's frame and handles in the grid's own style (SpreadsheetStyle)
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetPicture.h"

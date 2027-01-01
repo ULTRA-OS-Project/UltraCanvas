@@ -1,16 +1,5 @@
 // core/UltraCanvasCommandConfigWidget.cpp
 // One editor for a program's menus and toolbars.
-// Version: 2.0.1 - the editor's texts go through Tr
-// Version: 2.0.0 - menus and toolbars in one tree, toolbar groups with check boxes, New
-//                  Group, Fold, the name field, icon size and labels, a catalog filter, a
-//                  live toolbar preview, ShowCommandConfigDialog (was
-//                  UltraCanvasMenuConfigWidget.cpp)
-// Version: 1.0.2 - the action buttons' pane scrolls when a longer translation
-//                 makes them wider than it
-// Version: 1.0.1 - Add / Remove show chevron icons, not "→" / "←"; a separator
-//                 row reads "————", not "────" (the bundled UI font has
-//                 neither the arrows nor the box-drawing line)
-// Last Modified: 2026-11-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCommandConfigWidget.h"

@@ -11,8 +11,6 @@
 // `depends` is the exact versions the row was installed with, written as
 // "id@version id@version", which the garbage collector follows.
 //
-// Version: 0.2.0 - licences (schema 2)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

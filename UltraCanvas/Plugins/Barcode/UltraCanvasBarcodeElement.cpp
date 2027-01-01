@@ -4,11 +4,7 @@
 // HRI text uses the standard text layout path. Rotation is performed by
 // transforming the context around the widget center.
 //
-// Version: 1.1.0
-// Last Modified: 2026-06-07
 // Author: UltraCanvas Framework
-// V1.1.0: CSS Measure/Arrange migration — GetPreferredWidth/Height replaced by
-//   MeasureOwnContent/ComputeIntrinsicSizes; Render/RenderError now take Rect2Df.
 
 #include "Plugins/Barcode/UltraCanvasBarcodeElement.h"
 #include <algorithm>

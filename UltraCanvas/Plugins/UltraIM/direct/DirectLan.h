@@ -12,10 +12,6 @@
 // is the device's. A linked device, which holds no ID key, takes part like
 // the main one; two devices of one owner connect to each other too. A peer
 // is named by its device's address ("<user>/<device>", DirectDevices.h).
-// Version: 0.2.0 - a connection is between two devices: the device's key and certificate in the handshake,
-//                  peers by address, the owner's own devices among them (hello v 2, "chatcube-lan-v2")
-// Version: 0.1.0
-// Last Modified: 2026-10-21
 // Author: UltraCanvas Framework
 #pragma once
 

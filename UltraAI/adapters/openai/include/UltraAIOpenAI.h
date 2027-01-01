@@ -7,12 +7,6 @@
 // keyless, which the adapter allows for any non-default baseUrl.
 // Network I/O goes through the UltraAI transport seam: production wiring
 // uses UltraNetTransport, unit tests inject a ScriptedTransport.
-// Version: 0.3.2 - draft_num_predict on an Ollama server; 0 for Qwen4
-// Version: 0.3.1 - a baseUrl that ends in "/v1" works as well
-// Version: 0.3.0 - CreateOpenAISpeechToText (the audio API)
-// Version: 0.2.0 - CreateOpenAITextBatch
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 #pragma once
 

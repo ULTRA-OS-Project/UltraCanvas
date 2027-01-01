@@ -15,8 +15,6 @@
 //     format is ElevenLabs' own, so the relay forwards requests unchanged.
 //   * Bring-your-own-key — `baseUrl` left empty and the user's own
 //     ElevenLabs key in UltraVault under "ai.elevenlabs.api_key".
-// Version: 0.1.0
-// Last Modified: 2026-09-24
 // Author: UltraAI Module
 #pragma once
 

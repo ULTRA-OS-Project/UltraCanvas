@@ -1,5 +1,4 @@
 // UltraAI/adapters/mock/src/MockVideoGen.cpp
-// Version: 0.1.0
 
 #include "UltraAIMockVideoGen.h"
 

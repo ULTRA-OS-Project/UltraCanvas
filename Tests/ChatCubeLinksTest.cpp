@@ -14,9 +14,6 @@
 // And the word a double-click selects (WordAt): letters and digits of any
 // script, '_' and an apostrophe inside a word; a mark alone; a space nothing.
 // Opens no window.
-// Version: 1.1.0 - WordAt
-// Version: 1.0.0
-// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 #include "ChatCubeLinks.h"

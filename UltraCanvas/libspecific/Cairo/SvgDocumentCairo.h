@@ -2,8 +2,6 @@
 // Parse-once SVG document: retains the parsed librsvg handle so repeated
 // rasterizations (zoom levels, HiDPI, layout changes) skip the file read and
 // the XML parse and only pay for the vector render itself.
-// Version: 1.1.0
-// Last Modified: 2026-07-21
 // Author: UltraCanvas Framework
 #pragma once
 #ifdef HAS_LIBRSVG

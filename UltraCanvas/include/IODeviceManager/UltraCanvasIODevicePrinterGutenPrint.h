@@ -21,7 +21,6 @@
 //
 // The licence effect of running a program is none: no GutenPrint code is
 // linked into, distributed with, or derived from anything here.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

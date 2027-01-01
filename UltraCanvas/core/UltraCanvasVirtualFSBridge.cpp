@@ -1,18 +1,5 @@
 // UltraCanvas/core/UltraCanvasVirtualFSBridge.cpp
 // Implementation of VirtualFS bridge for UltraCanvas
-// Version: 1.4.1 - ZstdDecompress goes through VirtualFS_DecompressBuffer, so a
-//                  frame's announced size is not allocated on its word and a
-//                  frame that records none unpacks too; LZ4Decompress refuses
-//                  an expected size over the in-memory limit or an int
-//                  (both found by DecompressFuzzer)
-// Version: 1.4.0 - ReadFromCHM and the libmspack code removed: nothing defined
-//                  VIRTUALFS_HAS_LIBMSPACK, so it was never compiled in
-// Version: 1.3.0 - ExtractArchive hands onExistingFile on to VirtualFS (VirtualFSExtractOptions)
-// Version: 1.2.0 - CreateArchive hands options.archive.method on as the archive's
-//                  compressionMethod (refusing a type no archive can be written in)
-// Version: 1.1.0 - CreateArchive hands options.archive on to VirtualFS
-// Version: 1.0.0
-// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVirtualFSBridge.h"

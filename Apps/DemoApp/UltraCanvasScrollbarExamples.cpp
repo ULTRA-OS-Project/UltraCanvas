@@ -3,12 +3,6 @@
 // Shows the variants achievable with the current UltraCanvasScrollbar element:
 // preset styles, colour options, corner-radius / end-shape control and the
 // custom image (SVG) handle feature.
-// Version: 1.2.0 - the theme's bar at its three widths in place of four presets that now look alike
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                  section, the bars in rows that wrap, every caption sized to
-//                  its text
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

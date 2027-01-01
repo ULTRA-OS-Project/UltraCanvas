@@ -12,13 +12,6 @@
 // calls - is written the same way, so only these spots are rewritten; string
 // literals are left as they are.
 //
-// Version: 1.2.0 - whole columns and rows of another sheet; ';' between arguments is ',' to Excel;
-//                  Sheet1!A1 and $Sheet1.A1 are read as Sheet1.A1 is
-// Version: 1.1.0 - the dynamic-array functions' prefixes (_xlfn._xlws.FILTER, _xlfn.SEQUENCE ...),
-//                  A1# <-> _xlfn.ANCHORARRAY(A1), @ <-> _xlfn.SINGLE(), LET / LAMBDA names
-//                  <-> _xlpm.; error literals (#REF!) are no longer read as a sheet name
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #pragma once

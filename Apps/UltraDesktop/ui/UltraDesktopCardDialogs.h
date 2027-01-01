@@ -10,7 +10,6 @@
 //
 // Neither knows the board: they are given what to show and call back with
 // what was chosen, and the board makes the cards.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -21,8 +21,6 @@
 // (onCancel) - a click outside it, Escape, the button clicked again. It can
 // also be placed in a layout like any element.
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 #pragma once
 

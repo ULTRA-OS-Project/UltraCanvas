@@ -1,8 +1,5 @@
 // Apps/UltraToDo/core/ToDoSettings.cpp
 // See ToDoSettings.h.
-// Version: 0.3.0 - "dailyCheck", "startupAsked"
-// Version: 0.2.0 - display: "full" or "compact"
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ToDoSettings.h"
 

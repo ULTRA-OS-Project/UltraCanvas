@@ -1,13 +1,5 @@
 // Plugins/Diagrams/UltraCanvasMatrixModel.cpp
 // Matrix diagram model: item sets, panels, cell marks and the weighted roll-ups
-// Version: 1.6.0 - the C shape: a panel with a depth set, cells keyed by row, column and depth
-// Version: 1.5.0 - attribute gutter: per-set attribute columns and per-item values
-// Version: 1.4.0 - competitive assessment: competitors and their per-need ratings
-// Version: 1.3.0 - JSON interchange of the whole model (MatrixModelToJson / MatrixModelFromJson)
-// Version: 1.2.0 - House of Quality: symmetric (roof) panels, improvement direction and target per item, Correlation scale, relative weights, table import with importances
-// Version: 1.1.0 - form header fields; X and Y panel checks in Validate(); X and Y samples
-// Version: 1.0.0
-// Last Modified: 2026-10-19
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasMatrixModel.h"

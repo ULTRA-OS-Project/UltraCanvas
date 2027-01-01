@@ -5,8 +5,6 @@
 // Every program has to end, with the warning named here or with none.
 //
 // Exit code is the number of failed checks.
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/Plugins/Vector/EPS/UltraCanvasEPSPlugin.h"

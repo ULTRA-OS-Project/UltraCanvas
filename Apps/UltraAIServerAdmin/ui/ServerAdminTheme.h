@@ -4,10 +4,6 @@
 // surface, a labelled field and a table. Nothing here paints; the elements
 // do. (The same look as UltraStoreAdmin's AdminTheme.h, so the two admin
 // tools read alike.)
-// Version: 0.2.0 - a dark look: each colour is a function (PageBackground(), TextSecondary() ...) - the
-//                  design's under a light look, the theme's role under a dark one - and every element
-//                  styled here is styled again when the look changes
-// Version: 0.1.0
 // Author: UltraAI Module
 #pragma once
 

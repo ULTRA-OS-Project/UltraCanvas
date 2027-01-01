@@ -1,6 +1,5 @@
 // include/UltraCanvasSplashScreen.h
 // Reusable splash screen component
-// Version: 1.2.0
 // Author: UltraCanvas Framework
 
 #pragma once

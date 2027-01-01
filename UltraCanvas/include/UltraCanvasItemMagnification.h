@@ -1,8 +1,6 @@
 // include/UltraCanvasItemMagnification.h
 // The sizes and places of a row of items that grow under the pointer, as the
 // icons of a dock do
-// Version: 1.0.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 #pragma once
 

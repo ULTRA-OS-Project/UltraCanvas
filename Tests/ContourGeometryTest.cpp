@@ -6,8 +6,6 @@
 // Exercises the real ContourGrid / MarchingSquares code with no UI stack and no
 // link dependencies beyond the two source files under test.
 //
-// Version: 1.0.0
-// Last Modified: 2026-07-29
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasContourGrid.h"

@@ -1,8 +1,5 @@
 // core/UltraCanvasEditMenu.cpp
 // Cut, Copy, Paste and Select All for a text element, as a menu
-// Version: 1.1.0 - entries of the element's own above the commands
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasEditMenu.h"

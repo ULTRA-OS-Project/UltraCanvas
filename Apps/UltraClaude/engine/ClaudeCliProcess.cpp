@@ -1,9 +1,5 @@
 // Apps/UltraClaude/engine/ClaudeCliProcess.cpp
 // See ClaudeCliProcess.h.
-// Version: 0.2.0 - the child's environment carries the proxy settings every ULTRA OS
-//                  application shares (ClaudeProxyEnvironment.h)
-// Version: 0.1.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ClaudeCliProcess.h"

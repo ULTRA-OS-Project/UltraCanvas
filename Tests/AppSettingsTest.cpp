@@ -3,9 +3,6 @@
 // keys as nested objects, a list and a recent list on it, the file written
 // pretty and read back, a missing or broken file as the defaults, and the
 // file named under the settings folder the environment names. Headless.
-// Version: 1.1.0 - on Windows the process ends without its DLL unload
-// Version: 1.0.1 - the application's file checked under the platform's own settings folder
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #include "UltraCanvasAppSettings.h"
 #include "UltraCanvasPathUtf8.h"

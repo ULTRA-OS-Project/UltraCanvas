@@ -1,7 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopHidingBar.cpp
 // The taskbar while it hides. See the header.
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopHidingBar.h"

@@ -20,7 +20,6 @@
 // Only the store's own folder has a menu (<data home>/UltraStore): a store
 // under another root (--root, a test's) writes nothing outside it. Windows and
 // macOS have none here: Available() is false and nothing is written.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

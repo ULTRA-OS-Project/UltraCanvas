@@ -8,7 +8,6 @@
 // file would not be a compile error but a wrong call, so
 // Tests/UltraDatabase/duckdb_abi_check.cpp compares every line of it with a
 // real duckdb.h wherever the tests find one (CI always does).
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

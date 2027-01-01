@@ -1,7 +1,5 @@
 // core/UltraCanvasBezierPath.cpp
 // The Bézier editing model: see the header.
-// Version: 1.0.0
-// Last Modified: 2026-09-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasBezierPath.h"

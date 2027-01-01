@@ -5,7 +5,6 @@
 // in them, the plans, the hosters and their prices, each change, a refusal and a session
 // that is over -, the ranges a dashboard offers, the numbers a person types
 // and the settings file.
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "CloudAdminClient.h"

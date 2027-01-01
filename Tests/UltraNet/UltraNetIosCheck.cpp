@@ -23,8 +23,6 @@
 //
 // Usage: UltraNetIosCheck [host]   (default example.com)
 // Exit status: 0 when every check passed, 1 otherwise.
-// Version: 0.1.0
-// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNet/UltraNetCore.h"

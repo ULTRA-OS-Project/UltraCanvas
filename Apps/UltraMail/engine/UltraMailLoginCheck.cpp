@@ -1,7 +1,4 @@
 // Apps/UltraMail/engine/UltraMailLoginCheck.cpp
-// Version: 0.3.0 - every text goes through Tr
-// Version: 0.2.0 - Incoming (was Imap)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailLoginCheck.h"
 #include "UltraLocalisation/UltraLocalisation.h"

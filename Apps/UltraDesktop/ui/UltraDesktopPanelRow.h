@@ -7,9 +7,6 @@
 //   Beside the buttons that line was cut off where they began;
 // - the status line at the panel's foot: as tall as its text, from two
 //   lines up to five, so a longer reason is not cut after the second.
-// Version: 0.3.0 - The signal's bar has five sections
-// Version: 0.2.0 - A signal's strength as a bar of four sections under a row's button
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

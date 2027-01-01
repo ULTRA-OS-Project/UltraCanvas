@@ -1,15 +1,4 @@
 // Apps/UltraDBAdmin/engine/DbAdminConnections.cpp
-// Version: 0.11.0 - DuckDB files
-// Version: 0.10.0 - a MongoDB connection through a relay keeps to its own sessions: the relay offers one database
-// Version: 0.9.0 - the texts in the person's language (Tr / TrF / TrN)
-// Version: 0.8.0 - SearchName / RegisterSearch; RegisterDatabaseReads
-// Version: 0.7.0 - BrowseName, registered and closed with the others
-// Version: 0.6.0 - SQL Server connections (EngineOf)
-// Version: 0.5.0 - relay connections (UltraDatabaseRelay.h); without a vault, secrets in memory
-// Version: 0.4.0 - SSH tunnels: the bastion in the list, its secrets in the vault
-// Version: 0.3.0 - EngineOf
-// Version: 0.2.0 - auto-commit per connection
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminConnections.h"
 

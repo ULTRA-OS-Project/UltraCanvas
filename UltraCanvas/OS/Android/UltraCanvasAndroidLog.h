@@ -22,8 +22,6 @@
 // diagnostics timestamped and controllable while still capturing everything
 // else.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-07
 // Author: UltraCanvas Framework
 
 #pragma once

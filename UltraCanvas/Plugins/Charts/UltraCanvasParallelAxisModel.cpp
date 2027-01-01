@@ -1,7 +1,5 @@
 // Plugins/Charts/UltraCanvasParallelAxisModel.cpp
 // Parallel coordinate data model
-// Version: 1.0.0
-// Last Modified: 2026-08-06
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasParallelAxisModel.h"

@@ -7,7 +7,6 @@
 // It shows what the desktop's UltraDesktopWidgetHub holds and is filled
 // again whenever the hub has a new answer; the choices go back through the
 // hooks, which save the settings.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

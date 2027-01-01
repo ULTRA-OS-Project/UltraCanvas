@@ -1,7 +1,4 @@
 // Apps/ChatCube/ui/ChatCubeTranslation.cpp
-// Version: 0.2.0 - Japanese, and Chinese in both its ways of writing
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeTranslation.h"

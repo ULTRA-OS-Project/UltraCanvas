@@ -15,13 +15,6 @@
 // The About window is audited too (`--audit-page about-window`), at its
 // desktop size and at two a phone gives it - on its side and small: nothing
 // in it may be cut, and its OK button must lie wholly inside the window.
-// Version: 1.3.0 - the About window, at its desktop size and at a phone's
-// Version: 1.2.0 - a toolbar that scrolls its items (ToolbarOverflowMode::Scroll, with its edge
-//                  chevron) counts as scrolling along its own axis
-// Version: 1.1.1 - the audit runs in the bundled Ubuntu 12, whatever the desktop's font
-// Version: 1.1.0 - --pseudo-loc leaves text without a letter as it is
-// Version: 1.0.0 (--pseudo-loc with --component: the page shown with the longer texts)
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

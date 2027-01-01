@@ -3,8 +3,6 @@
 // backend. Applications include UltraCanvasTrayIcon.h instead; this header
 // exists so OS/<Platform>/UltraCanvas*TrayIcon.* and the shared core in
 // core/UltraCanvasTrayIcon.cpp agree on one set of entry points.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASTRAYICONBACKEND_H

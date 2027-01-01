@@ -15,9 +15,6 @@
 // the family with Bold and Italic. ULTRACANVAS_SCREENSHOT_DIR=<dir> writes the
 // window as PPM files at each step. Skips without a display (fails with
 // ULTRACANVAS_TEST_DISPLAY_REQUIRED).
-// Version: 1.1.0 - Escape through the application: one level per press, the release closing nothing;
-//                  the text bar's Font list
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

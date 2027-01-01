@@ -1,8 +1,5 @@
 // PixelFXImageInfo.cpp
 // Comprehensive image information extraction using libvips
-// Version: 1.1.0 - the file's own bit depth, palette depth and whether it sets a resolution; alpha as libvips reads the bands
-// Version: 1.0.0
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "PixelFX/PixelFX.h"

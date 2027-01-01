@@ -21,12 +21,6 @@
 // draws the maps grey.
 //
 // Docs: Docs/UltraCanvas/UltraCanvasMapView.md
-// Version: 1.2.0 - markers: many places at once, each with a colour, a size, a
-//                  shape and a tooltip (SetMarkers, onMarkerClicked)
-// Version: 1.1.0 - a finger's drag on the map moves the map; it never scrolls the view around it
-// Version: 1.0.1 - no tiles without UltraNet (WebAssembly)
-// Version: 1.0.0 - from ChatCube's location window, made a framework element
-// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASMAPVIEW_H

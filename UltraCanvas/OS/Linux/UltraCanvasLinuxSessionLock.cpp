@@ -12,8 +12,6 @@
 // GDBus runs on a private GMainContext whose wake-up fd the application's
 // loop watches - the arrangement of the AT-SPI bridge - so no second loop or
 // thread is involved and every report arrives on the UI thread.
-// Version: 1.0.0
-// Last Modified: 2026-10-19
 // Author: UltraCanvas Framework
 #include "UltraCanvasSessionLock.h"
 #include "UltraCanvasApplication.h"

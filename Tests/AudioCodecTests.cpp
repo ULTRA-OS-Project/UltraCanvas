@@ -4,8 +4,6 @@
 // reports (WAV always; FLAC/OGG/Opus/MP3 when their codec libraries were
 // compiled in), re-decodes each file and sanity-checks channels, duration
 // and signal energy. Exits non-zero on any failure.
-// Version: 1.0.0
-// Last Modified: 2026-08-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAudio.h"

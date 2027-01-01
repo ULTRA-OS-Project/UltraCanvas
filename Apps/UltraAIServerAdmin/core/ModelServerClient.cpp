@@ -1,6 +1,5 @@
 // Apps/UltraAIServerAdmin/core/ModelServerClient.cpp
 // The model server's admin API over UltraNet (ModelServerClient.h).
-// Version: 0.1.0
 // Author: UltraAI Module
 
 #include "ModelServerClient.h"

@@ -23,9 +23,6 @@
 // VectorDocument and drawn by the vector renderer - the path the Filer's
 // preview pane, the media viewer and ArtCreator take. The two pictures differ
 // wherever the converter approximates (it reports what in "converter:" lines).
-// Version: 1.3.0 - probes text_test_2.xar with the other samples
-// Version: 1.2.0 - --render also draws the converted VectorDocument (<stem>-model.png)
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/Plugins/Vector/XAR/UltraCanvasXARPlugin.h"

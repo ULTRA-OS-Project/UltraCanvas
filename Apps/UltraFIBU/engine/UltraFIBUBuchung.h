@@ -31,7 +31,6 @@
 // existing id: a correction is a Storno row plus a new posting, which is what
 // the GoBD require (proposal §8.1) and what the store enforces rather than the
 // UI.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

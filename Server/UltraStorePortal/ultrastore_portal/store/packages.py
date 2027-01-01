@@ -2,9 +2,6 @@
 the web server never serves. A package becomes public only when the
 publish lays it out beside the catalog (catalog.py), so a build in review
 is reachable by the reviewer alone.
-
-Version: 0.3.0 - stored_names: the entries of an archive already in the store
-Version: 0.1.0
 """
 
 from __future__ import annotations

@@ -11,8 +11,6 @@
 //     drawn in - the default rose turned into the heart's red for a border
 //     and into a dark tint under a dark theme, a colour of one's own kept.
 // Headless.
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFilerWidget.h"

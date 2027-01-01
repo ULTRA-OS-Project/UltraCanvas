@@ -1,8 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopDock.cpp
 // The dock of the "dock" layout. See the header.
-// Version: 0.2.0 - icons that shrink (Fit); the window, the pointer and the hiding are in UltraDesktopEdgeBar
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopDock.h"

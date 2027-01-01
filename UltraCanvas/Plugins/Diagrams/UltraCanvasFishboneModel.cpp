@@ -1,7 +1,5 @@
 // Plugins/Diagrams/UltraCanvasFishboneModel.cpp
 // Fishbone (Ishikawa) model: category presets, queries, validation, samples
-// Version: 1.0.0
-// Last Modified: 2026-08-07
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasFishboneModel.h"

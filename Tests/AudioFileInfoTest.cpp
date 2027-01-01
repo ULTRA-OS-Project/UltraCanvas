@@ -10,8 +10,6 @@
 // RIFF INFO list; AIFF with its 80-bit sample rate and a NAME chunk; an M4A's
 // iTunes item list; AAC in ADTS frames. A truncated or foreign file is
 // refused, never a crash.
-// Version: 1.0.0
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAudioFileInfo.h"

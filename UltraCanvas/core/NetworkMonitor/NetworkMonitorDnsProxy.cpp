@@ -11,8 +11,6 @@
 // BSD sockets with the Winsock spellings behind three shims, the way the
 // test suite and UltraNet already do it; no platform code beyond that.
 //
-// Version: 0.4.0
-// Last Modified: 2026-09-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NetworkMonitor/NetworkMonitorDns.h"
 #include "NetworkMonitor/NetworkMonitorNames.h"

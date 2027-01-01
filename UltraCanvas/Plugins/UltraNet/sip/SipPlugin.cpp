@@ -19,11 +19,6 @@
 //   ExecuteCommand(handle, message)  → sends a SIP MESSAGE with the given
 //                                       text body; the response status line
 //                                       and reason land in outStdOut.
-// Version: 0.1.2 - every entry point is guarded (UltraNetPluginGuard.h): an
-//                  exception becomes a PluginError result or an invalid
-//                  handle, never ends the process
-// Version: 0.1.1
-// Last Modified: 2026-07-05
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include <UltraNet/UltraNetCore.h>

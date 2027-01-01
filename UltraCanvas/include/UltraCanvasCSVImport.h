@@ -3,10 +3,6 @@
 // Shared by the spreadsheet loader, the file-manager preview and the manual
 // "Text Import" options dialog. Header-only and dependency-free (std only) so
 // it can be reused by any module without pulling in the spreadsheet stack.
-// Version: 1.2.0 - CSVTryParseNumber: a number too large for a double (1e400) stays text, not 0
-// Version: 1.1.0 - CSVFormatRecord: one record of CSV/TSV text, quoted as the
-//                  export options say, for a writer that streams its rows
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #pragma once
 

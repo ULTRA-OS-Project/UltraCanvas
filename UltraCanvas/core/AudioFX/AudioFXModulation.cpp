@@ -1,7 +1,5 @@
 // core/AudioFX/AudioFXModulation.cpp
 // AudioFX: effects moved by a slow oscillator - tremolo, flanger, vibrato.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "AudioFXInternal.h"

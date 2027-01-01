@@ -7,16 +7,6 @@
 //
 // Builds without the UI stack (the parser, the style resolver, the model and
 // the editing core are all UI-free), so it needs no display.
-// Version: 1.7.0 - TestHeadingRegularWord: a font-weight:normal word in a heading stays regular
-// Version: 1.6.0 - TestFontSizeQuarterPoints: 9 px is 6.75 pt, not 7, and is written back as it came
-// Version: 1.5.0 - TestHeadingNotBoldTwice: a heading goes out without a <b> of its own
-// Version: 1.4.0 - TestLineHeight: a paragraph's CSS line-height is read and written back
-// Version: 1.3.1 - a right-to-left paragraph's left margin is its right indent (its indents are mirrored)
-// Version: 1.3.0 - ToHTML writes a run's font size dot-decimal under a
-//                  comma-decimal locale
-// Version: 1.2.0 - Word list paragraphs; the newlines of a <pre>
-// Version: 1.1.0 - dir="rtl", preAsCodeBlock, skipWordListLabels
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #include "HTMLReader/HTMLRichDocumentImporter.h"
 #include "UltraCanvasRichDocumentEditor.h"

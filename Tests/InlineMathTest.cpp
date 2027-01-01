@@ -8,9 +8,6 @@
 // depends on it), so this is a real cross-module test: if the module or its
 // math font cannot be found the first section fails and says why.
 //
-// Version: 1.1.0 - backslash escapes inside emphasis (italic, bold, strike-through), not in code
-// Version: 1.0.0
-// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasInlineMath.h"

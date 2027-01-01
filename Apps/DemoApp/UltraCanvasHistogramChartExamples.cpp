@@ -4,10 +4,6 @@
 // channel, linear or logarithmic, with each channel's statistics and the
 // level under the pointer read out. Sample pictures ship in media/images;
 // "Open a picture" loads any other through UltraCanvasFileLoader.
-// Version: 1.1.0 - the picture (artist.jpg to start with) on the left, the histogram on the
-//                  right, the options, statistics and read-out underneath
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

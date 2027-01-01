@@ -5,8 +5,6 @@
 // l:href="#id"/> arrives as tag "image" with attribute "l:href"). FB2 markup
 // is converted to simple HTML per section so chapters flow through the same
 // HTML::ElementBuilder path as EPUB.
-// Version: 1.0.0
-// Last Modified: 2026-07-02
 // Author: UltraCanvas Framework
 
 #include "FB2Engine.h"

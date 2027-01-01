@@ -14,8 +14,6 @@
 // where they had grown to.
 //
 // No window: the toolbar is laid out by the layout engine alone.
-// Version: 1.0.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasItemMagnification.h"

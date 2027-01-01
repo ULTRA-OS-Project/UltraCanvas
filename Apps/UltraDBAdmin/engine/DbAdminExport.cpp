@@ -1,11 +1,4 @@
 // Apps/UltraDBAdmin/engine/DbAdminExport.cpp
-// Version: 0.7.0 - DuckDB literals: from_hex, infinite and not-a-number doubles
-// Version: 0.6.0 - the texts in the person's language (Tr / TrF / TrN)
-// Version: 0.5.0 - SQL Server: [names], N'text', 0x blobs, bits as 1 / 0, BEGIN TRANSACTION
-// Version: 0.4.0 - MySQL: names in backticks, strings escaped as mysqldump escapes them; MysqlPreamble
-// Version: 0.3.0 - a postamble before COMMIT
-// Version: 0.2.0 - RowsText, QuotedName
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminExport.h"
 

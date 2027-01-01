@@ -1,8 +1,5 @@
 // Apps/UltraStoreAdmin/core/WebSite.cpp
 // The web store's site in the publish folder (WebSite.h).
-// Version: 0.2.1 - pictures: the WebP at the slot's size as the <img>, a screenshot links to its largest WebP
-// Version: 0.2.0 - output "html" writes the HTML + JavaScript store (WebStoreHtml.h)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "WebSite.h"
 #include "WebStoreHtml.h"

@@ -11,8 +11,6 @@
 //     because a message-only window hears no broadcast.
 //   - The picture is the file drawn at the small icon size the system uses
 //     (SM_CXSMICON), the program's own icon when the file cannot be read.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTrayIconBackend.h"

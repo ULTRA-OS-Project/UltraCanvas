@@ -4,7 +4,6 @@
 // size it promises, and no two choices of one setting look the same. And a
 // wallpaper that ships with ULTRA OS, kept by its name
 // (DesktopSettings::WallpaperFile). No display.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UOSSettingsPictures.h"
 #include "UltraCanvasImage.h"

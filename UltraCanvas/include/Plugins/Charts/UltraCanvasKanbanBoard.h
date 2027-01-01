@@ -3,21 +3,6 @@
 // with priorities/due dates/assignees/tags, drag & drop, a built-in card
 // editor, move history for flow metrics, text-definition (Mermaid kanban)
 // and JSON loading, and a preset-based design/palette system.
-// Version: 1.5.0 - KanbanCard::link (the file or page a card stands for); onAddCard and onEditCard:
-//                  the application's own dialog in place of the built-in editor; the clipboard's
-//                  text pasted into the editor and a category's name; GetColumnButtonStyle,
-//                  GetColumnCaption: a column as a button that looks like its header
-// Version: 1.4.0 - onCardPointerMoved: every pointer move over a card, so a
-//                  host can tell when the pointer comes to rest on one
-// Version: 1.3.0 - onDeleteKey: the application decides what the Delete key does to a card
-// Version: 1.2.0 - a card's picture beside its text (cardImagePlacement Left),
-//                  centred titles, onContextMenu, onCardHoverChanged and a
-//                  larger preview of a card over the board (ShowCardPreview)
-// Version: 1.1.0 - a picture on a card: cardImageProvider and the style's
-//                  cardImageHeight (a file's thumbnail, a photo of a note)
-// Version: 1.0.1 - default bodies mark unused parameters (void): no -Wunused-parameter
-// Version: 1.0.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 

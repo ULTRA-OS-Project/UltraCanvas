@@ -2,8 +2,6 @@
 // Encoder factory + symbology metadata. Per-symbology encoders live in
 // Encoders/<Symbology>Encoder.cpp.
 //
-// Version: 1.0.0
-// Last Modified: 2026-05-19
 // Author: UltraCanvas Framework
 
 #include "Plugins/Barcode/UltraCanvasBarcodeEncoders.h"

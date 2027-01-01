@@ -1,7 +1,5 @@
 // Apps/UltraVideo/UltraVideoPreview.cpp
 // The engine's worker thread (UltraVideoPreview.h).
-// Version: 0.1.0
-// Last Modified: 2026-10-11
 // Author: UltraCanvas Framework
 #include "UltraVideoPreview.h"
 

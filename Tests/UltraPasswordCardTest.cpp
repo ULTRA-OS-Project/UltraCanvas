@@ -4,8 +4,6 @@
 // Hide masks it again, as often as it is pressed. Until 0.4.0 the button
 // compared its own text with the English "Show", so it did nothing in any
 // other language.
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 #include "core/PasswordVault.h"
 #include "ui/EntryCard.h"

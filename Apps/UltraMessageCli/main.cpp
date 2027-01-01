@@ -16,7 +16,6 @@
 // Options everywhere: --bus <path>  --journal <path>  --app <id>  --no-broker
 // (fail when no broker runs instead of hosting one).
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include <UltraMessage/UltraMessage.h>

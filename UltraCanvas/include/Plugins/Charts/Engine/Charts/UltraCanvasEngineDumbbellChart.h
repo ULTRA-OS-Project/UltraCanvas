@@ -9,8 +9,6 @@
 // animation (dots slide out from the row's middle). Horizontal projection by
 // default (rows down the left edge); Vertical turns the rows into columns.
 //
-// Version: 1.0.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 #pragma once
 

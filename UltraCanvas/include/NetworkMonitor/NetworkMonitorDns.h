@@ -6,8 +6,6 @@
 // parsing is tested from fixture bytes on every platform. Internal to the
 // module; applications use NetworkMonitorNames.h.
 //
-// Version: 0.4.0
-// Last Modified: 2026-09-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

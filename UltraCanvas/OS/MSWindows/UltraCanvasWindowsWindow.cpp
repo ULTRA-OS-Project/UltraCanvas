@@ -1,48 +1,5 @@
 // OS/MSWindows/UltraCanvasWindowsWindow.cpp
 // Complete Windows window implementation with Cairo rendering
-// Version: 1.19.0 - a standing popup is shown with its pixels' own transparency (ShowLayeredSurface) instead
-//                   of being cut to an outline
-// Version: 1.18.0 - SetBadgeCount: the number up to 99, above it a plus; the digits as large as the
-//                   badge allows, two of them on a rounded square
-// Version: 1.17.0 - RequestAttention: the taskbar button flashes and stays lit until the window is
-//                   activated (FlashWindowEx); SetBadgeCount: a red disc with the number as the
-//                   taskbar button's overlay icon (ITaskbarList3::SetOverlayIcon)
-// Version: 1.16.0 - SetAlwaysOnTop (HWND_TOPMOST / HWND_NOTOPMOST while the window lives); RaiseAndFocus
-//                   keeps a topmost window at the top of the topmost ones, takes the foreground with
-//                   an empty input of its own when Windows still refuses it, and lifts a window that
-//                   was refused over the foreground window all the same
-// Version: 1.15.0 - RaiseAndFocus restores a minimised window and puts it on top of the others
-//                   even where Windows refuses this program the foreground, then asks for the
-//                   foreground through the foreground window's thread
-// Version: 1.14.0 - hiding or destroying a window takes down the system's tooltip of its caption
-//                   buttons ("Maximise", "Close"), which Windows otherwise leaves on the screen
-// Version: 1.13.0 - a popup's own window with a parent is owned by it and not topmost: a window put
-//                   over its window covers the menu too
-// Version: 1.12.0 - a press on the frame (title bar, border) or a move / size loop closes the menus and
-//                   other popups that close on a click outside; WM_MOVE: the popups' own windows follow
-//                   the window (they stayed where it had been), GetConfig / onWindowMove learn the move
-// Version: 1.11.0 - the destructor releases the native half, so a window never closed
-//                   does not leave its HWND, DC and icons behind
-// Version: 1.10.0 - SetTransientParent makes the parent the window's owner, so a dialog
-//                   stays above its own window without WS_EX_TOPMOST
-// Version: 1.9.0 - WindowType::Popup: a popup's own window - topmost, out of the taskbar, never
-//                  activated, shown without activation; SetNativeWindowShape (a window region)
-// Version: 1.8.0 - WindowType::Tooltip: topmost, out of the taskbar, never activated, and
-//                  layered and transparent to the mouse, which passes through it
-// Version: 1.7.0 - WindowType::SessionLock: a topmost borderless window (not enforced)
-// Version: 1.6.0 - WM_SETTINGCHANGE, WM_THEMECHANGED and the DWM colour change
-//                  schedule a read of the host appearance
-// Version: 1.5.0 - WindowType::Desktop on any monitor (config.desktopArea)
-// Version: 1.4.0 - WindowType::Desktop: undecorated, the primary monitor's
-//                  size, out of the taskbar and Alt+Tab, on every virtual
-//                  desktop, kept below every other window
-// Version: 1.3.0 - never shown black: the first frame is drawn before the
-//                  window appears, and a new surface starts in the window's
-//                  background colour instead of black
-// Version: 1.2.0 - WindowType::Notification: topmost, out of the taskbar, never activated
-// Version: 1.1.1 - window icon pixels converted to straight alpha
-// Version: 1.1.0 - Per-Monitor HiDPI: physical surface/window, WM_DPICHANGED
-// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 #include "../../include/UltraCanvasWindow.h"

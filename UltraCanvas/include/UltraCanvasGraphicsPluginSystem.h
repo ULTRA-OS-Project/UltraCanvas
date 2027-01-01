@@ -1,9 +1,5 @@
 // include/UltraCanvasGraphicsPluginSystem.h
 // Complete graphics plugin system with all required components
-// Version: 1.4.2 - .odg / .otg / .fodg are vector files
-// Version: 1.4.1 - .igs / .iges are 3D files
-// Version: 1.4.0
-// Last Modified: 2026-11-12
 // Author: UltraCanvas Framework
 #pragma once
 

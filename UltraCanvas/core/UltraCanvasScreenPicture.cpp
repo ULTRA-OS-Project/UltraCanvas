@@ -1,8 +1,6 @@
 // core/UltraCanvasScreenPicture.cpp
 // A screen drawn as a monitor, a laptop or a tablet, and its name. See the
 // header.
-// Version: 0.1.0 - moved from UOS-Settings, for every choice of a screen
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasScreenPicture.h"

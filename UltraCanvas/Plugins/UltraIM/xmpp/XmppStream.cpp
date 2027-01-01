@@ -3,10 +3,6 @@
 // process-wide WebSocket callbacks shared with whoever installed them before,
 // or over TCP (RFC 6120) with direct TLS or STARTTLS, read and written by a
 // thread of its own
-// Version: 0.3.0 - TCP: an XMPP ping (XEP-0199) after a silence; no answer in time ends the stream
-// Last Modified: 2026-11-17
-// Version: 0.2.0 - the TCP binding: ConnectTcp, StartTls, OpenStream, the whitespace keepalive
-// Version: 0.1.0
 // Author: UltraCanvas Framework
 
 #include "XmppStream.h"

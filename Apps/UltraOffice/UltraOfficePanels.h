@@ -23,8 +23,6 @@
 // table's onSynced calls it, so the panels follow the caret and the
 // selection whenever the host brings its toolbars into step.
 //
-// Version: 0.1.0
-// Last Modified: 2026-11-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -3,8 +3,6 @@
 // credential, option pass-through, the error envelope of the native surface
 // (which can arrive inside an HTTP 200), the JSON exchange and the download
 // of a finished picture or recording.
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 #pragma once
 

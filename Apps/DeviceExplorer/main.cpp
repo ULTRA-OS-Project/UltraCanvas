@@ -11,9 +11,6 @@
 // ssh and checkable in CI. One window per user: a second start brings the
 // running one forward and quits (UltraCanvasSingleInstance.h); --list is not
 // a window and runs alongside it.
-// Version: 0.3.0 - one DeviceExplorer per user: a second start brings the
-//                  first one's window forward instead of opening another copy
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasHardwareInfo.h"

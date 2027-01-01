@@ -20,10 +20,6 @@
 // Contains() where it is drawn on the desktop (a system without one).
 // Everything lies where Fit() worked it out, at rest; Place() moves it from
 // there for the pointer, the gap and the hiding, without a layout pass.
-// Version: 0.2.0 - the icons shrink where there are too many for the screen; its window and its hiding are
-//                  UltraDesktopEdgeBar's
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

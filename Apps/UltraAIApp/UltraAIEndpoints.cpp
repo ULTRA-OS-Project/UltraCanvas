@@ -1,10 +1,4 @@
 // Apps/UltraAIApp/UltraAIEndpoints.cpp
-// Version: 0.2.0 - draftTokens, stored as "draftNumPredict"
-// Version: 0.1.3 - CapabilityTitle
-// Version: 0.1.2 - a colibri endpoint starts colibri when Services > Colibri allows it
-// Version: 0.1.1 - the config folder comes from the framework's settings root
-//                  (UltraCanvasSettingsFolderRoot), every variable read as UTF-8
-// Version: 0.1.0
 
 #include "UltraAIEndpoints.h"
 

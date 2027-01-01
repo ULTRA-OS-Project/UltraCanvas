@@ -1,8 +1,6 @@
 // core/UltraCanvasAudio.cpp
 // UCAudio resource implementation. Decode/encode is delegated to the active
 // IAudioBackend (miniaudio when ULTRACANVAS_ENABLE_AUDIO=ON; null otherwise).
-// Version: 0.2.0
-// Last Modified: 2026-09-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAudio.h"

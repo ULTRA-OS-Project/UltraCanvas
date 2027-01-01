@@ -1,10 +1,6 @@
 // Apps/UltraCleaner/engine/UltraCleanerPaths.cpp
 // The platform rules below are other programs' conventions, not the
 // framework's own data folder rule - UltraCleanerPaths.h says why.
-// Version: 0.69 - ProgramDataDir and the {PROGRAMDATA} token
-// Version: 0.65 - '\' is a separator on Windows only (IsSeparator, ToForwardSlashes)
-// Version: 0.1.1 - says why these are not the framework's data folder helpers
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCleanerPaths.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8 / GetEnvUtf8

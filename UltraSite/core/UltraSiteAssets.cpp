@@ -2,8 +2,6 @@
 // What every asset goes through: its content hash, its compressed size, and
 // for the stylesheet and the scripts the light minifying that keeps them
 // small without a toolchain. The tokens' CSS is written here too.
-// Version: 0.1.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSite/UltraSite.h"
 #include "UltraSiteInternal.h"

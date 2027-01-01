@@ -16,9 +16,6 @@
 //   auto pages = std::make_unique<UltraCanvasPresentationPages>();
 //   if (pages->OpenInMemory(path)) pdfView->SetDocument(std::move(pages));
 //
-// Version: 1.1.0 - a PowerPoint 97-2003 deck (.ppt, .pps, .pot) opens too
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -11,8 +11,6 @@
 //
 // The two are painted in pure, opaque colours so a pixel says which it is.
 // Runs headless under Xvfb; skips when there is no display.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

@@ -1,20 +1,5 @@
 // OS/Linux/Wayland/UltraCanvasWaylandWindow.cpp
 // A window on Wayland. See the header.
-// Version: 0.8.0 - a standing popup is a layer surface over the windows; the input region; the panels, menus and
-//                  tooltips of a desktop with reserved edges are where they belong, not moved aside by those; a
-//                  hidden one has no role, so a compositor that configures it once more does not end the program;
-//                  one that grows says its size, and a menu is not cut to the pixel it was made with
-// Version: 0.7.1 - a window shown again after Hide() has its application id, title and limits again
-// Version: 0.7.0 - SetBadgeCount: the number on the application's icon (com.canonical.Unity.LauncherEntry)
-// Version: 0.6.0 - WindowType::Popup beside a layer-shell desktop: the overlay layer, no keys
-// Version: 0.5.0 - WindowType::Tooltip: placed by its parent like a popup or a panel, with
-//                  no input region and never the keys
-// Version: 0.4.0 - panels of a layer-shell desktop as layer surfaces, popups of
-//                  a toplevel as xdg_popup; the session lock surface; file drags
-// Version: 0.3.0 - RaiseAndFocus through xdg-activation
-// Version: 0.2.0 - Desktop windows on the layer shell; the reserved edges
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWaylandWindow.h"

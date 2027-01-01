@@ -28,9 +28,6 @@
 // Filer menu falls back to its manual entries plus the picker.
 // All entry points are serialized by the core's backend mutex (see
 // UltraCanvasFileAssociationsBackend.h) — no locking here.
-// Version: 1.4.0 - ShowInFolder: Finder with the file selected
-// Version: 1.3.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileAssociationsBackend.h"

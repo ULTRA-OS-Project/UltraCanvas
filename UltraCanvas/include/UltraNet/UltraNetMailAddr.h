@@ -10,7 +10,6 @@
 // server does not get "<Erika <erika@example.com>>" (which Gmail rejects with
 // 555 5.5.2 Syntax error).
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -17,11 +17,6 @@
 // None of this needs libvips; PixelFX is for whole-image filters, this is
 // for the pixels under the cursor. Everything is clipped to the layer and
 // scaled by the selection's coverage, so callers never test either.
-// Version: 1.1.0 - DrawCurve / FlattenCubicBezier, DrawArrow / ArrowShape; an
-//                  open or closed path's stroke costs its length, not its
-//                  segment count times its bounding box
-// Version: 1.0.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 #pragma once
 

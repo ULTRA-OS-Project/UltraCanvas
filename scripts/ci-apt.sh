@@ -45,11 +45,6 @@
 #        scripts/ci-apt.sh cache-out DIR   apt's cache, as installed, into DIR;
 #                                          prints a hash of the file names
 #
-# Version: 1.2.0 - the package lists kept with the packages; update falls back to
-#                  them when the mirror cannot be reached
-# Version: 1.1.0 - cache-in, cache-out: the downloaded packages kept between runs
-# Version: 1.0.0
-# Last Modified: 2026-11-11
 # Author: UltraCanvas Framework
 set -euo pipefail
 

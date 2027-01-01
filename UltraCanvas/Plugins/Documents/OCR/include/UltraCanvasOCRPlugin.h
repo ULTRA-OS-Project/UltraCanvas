@@ -1,9 +1,5 @@
 // UltraCanvasOCRPlugin.h
 // Optical Character Recognition plugin for UltraCanvas
-// Version: 0.2.0 - RecognizeRaw on the facade; RegisterOCRTextRecognition: Tesseract as
-//                  UltraCanvasFileLoader::ExtractText's text recognizer
-// Version: 0.1.0
-// Last Modified: 2026-11-05
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -9,9 +9,6 @@
 // Endpoints persist to a JSON file under the platform config directory
 // (UltraAIApp/endpoints.json). API keys are NOT stored here — they live in
 // UltraVault under the per-endpoint ref ai.endpoint.<id>.api_key.
-// Version: 0.2.0 - draftTokens: how far an Ollama server drafts ahead
-// Version: 0.1.1 - CapabilityTitle: a capability's label, translated
-// Version: 0.1.0
 // Author: UltraAI Module
 #pragma once
 

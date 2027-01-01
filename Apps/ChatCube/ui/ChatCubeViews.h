@@ -4,69 +4,6 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
-// Version: 0.2.39 - MessageListModel::NewestOfOthers: what a stranger wrote, for a report of their request
-// Version: 0.2.38 - MessageListModel::FitOf: what the newest page, fetched again, is to the messages shown
-// Version: 0.2.37 - MessageListModel::LastOwnMessage: the newest of our messages that can be changed
-// Version: 0.2.36 - MessageBubbleDelegate::translationOf: a message's translation under its words
-// Version: 0.2.35 - MessageListModel::OldestMessageId, OlderOf: the page before the messages shown
-// Version: 0.2.34 - MessageListView::DateAtTop: the date of the messages at the top floats there while its own
-//                   line is scrolled out; MessageListModel::DateRowOf
-// Version: 0.2.33 - CopiedText: the words of the messages chosen, as they go on the clipboard
-// Version: 0.2.32 - SetMarkdown, WholeMessageAt, IsCut: words written in Markdown formatted, too tall ones cut
-// Version: 0.2.31 - ConversationListModel::Before, Shows: the order and the filters, for one chat put in its place
-// Version: 0.2.30 - a line about a group's members (UltraIMNotice) centred, in the reader's language
-// Version: 0.2.29 - PresenceWord, PresenceColor, LastOnlineText; SetPresence takes when they were last online
-// Version: 0.2.28 - MessageListView::onHeightChanged: more or less room for the messages
-// Version: 0.2.27 - reactions given from here: the pill under a point (ReactionAt), our own ones in the
-//                   accent; MessageAction::React; ColourEmoji
-// Version: 0.2.26 - a reply's quote: the picture of the message replied to as a small tile (QuotePictureRect),
-//                   the quote itself (QuoteRect); MessageListModel::QuotedMessage, RowOfId, Prepend,
-//                   KeepQuoted;
-//                   MessageListView::ShowRow, FlashMessage: a message gone to, centred and lit for a moment;
-//                   MessageGist, OneLine, MessagePicture
-// Version: 0.2.25 - IsVideoClipFile: whether a file is a video clip by its first bytes
-// Version: 0.2.24 - the class comment names the reactions under a message
-// Version: 0.2.23 - MessageBubbleDelegate::SetChoosing: a box beside each message while messages are
-//                   chosen to be forwarded; MessageAction::Forward
-// Version: 0.2.22 - MessageBubbleDelegate::TextRangeRect: where part of a row's words was painted;
-//                   the hover bar stands on the bubble's edge, off its words (kActionOverlap)
-// Version: 0.2.21 - MessageBubbleDelegate::CharIndexAt (the character a double-click's word is around),
-//                   LinkRect (where a row's first link was painted)
-// Version: 0.2.20 - MessageBubbleDelegate: a message's links drawn as links, part of its words selected
-//                   (TextIndexAt, LinkAt, SetTextSelection)
-// Version: 0.2.19 - ConversationListModel::onRowsChanged: the rows came, went or were filtered (the Chats
-//                   page's empty-state hint)
-// Version: 0.2.18 - SetNetworkMarks, MixesNetworks: a row's network at its avatar's lower left while the
-//                   list holds chats of more than one; SetDraft: a chat's unsent words in its row
-// Version: 0.2.17 - SetTextFilter: the rows whose name (or last message) has the words typed
-// Version: 0.2.16 - MessageListModel::senderPicture, ConversationListModel::PictureOfContact: a sender's
-//                   picture beside a group message is the one they have now, not the file the message
-//                   was kept with (gone once they changed it)
-// Version: 0.2.15 - muted conversations (SetMarks, IsMuted): a bell crossed out in the row, the count in grey
-// Version: 0.2.14 - the hover action bar: Download on a message that carries a file (actionShown)
-// Version: 0.2.13 - MessageListModel::failureReason: a message that was not sent says why in its tooltip
-// Version: 0.2.12 - a message's date tooltip under its bubble, never over the action bar (ShowDateTip)
-// Version: 0.2.11 - a Lottie sticker plays in its bubble: TakeAnimating, the list's repaint timer
-// Version: 0.2.10 - MessageListView: the hover action bar over a bubble's top right corner (Reply,
-//                   Edit, Copy, Delete, as UltraFiler's icon menu over a file); BubbleRect
-// Version: 0.2.9 - the conversation list shows the chats of some providers only (SetProviderFilter):
-//                  Conversations() are its rows, All() every conversation
-// Version: 0.2.8 - MessageListView: the messages' list view, which says when it was scrolled and
-//                  whether its last row's foot is in sight (onScrolled, IsAtEnd, ScrollToEnd)
-// Version: 0.2.7 - the conversation list says who is typing (SetTyping), in place of the last message
-// Version: 0.2.6 - a file on its way shows its progress (SetTransfer); a sound file is played as audio
-//                  (IsAudioMessage), with a note; the file name measured as drawn (bold)
-// Version: 0.2.5 - a reply's quote in its bubble (filled from the rows shown when the provider gave
-//                  none), "edited" beside the time, a voice message's play / pause mark (SetPlaying),
-//                  FindMessage
-// Version: 0.2.4 - MemberCount: a big group's whole number, not only the members listed
-// Version: 0.2.3 - conversations pinned to the top and marked unread (SetMarks), each shown in its row
-// Version: 0.2.2 - times and dates written as the Settings window says (SetDateTimeStyle)
-// Version: 0.2.1 - pictures: avatars from the person's photo, photos and video previews in the bubbles,
-//                  a sender's avatar beside their bubble in a group, files as their name and size
-// Version: 0.2.0 - avatars, a rounded selection, the theme's colours
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

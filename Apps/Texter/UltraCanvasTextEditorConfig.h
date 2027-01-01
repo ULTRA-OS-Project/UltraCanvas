@@ -1,9 +1,5 @@
 // Apps/Texter/UltraCanvasTextEditorConfig.h
 // Persistent configuration file manager for UltraTexter
-// Version: 1.0.5 - the folder comes from the framework's settings root
-//                  (UltraCanvasSettingsFolderRoot), every variable read as UTF-8
-// Version: 1.0.4
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework
 #pragma once
 

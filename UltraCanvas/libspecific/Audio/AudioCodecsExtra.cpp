@@ -6,8 +6,6 @@
 // its CMake detection sets; anything missing degrades to false / null.
 // The AAC (M4A) and system decoder routes TryDecode falls through to live in
 // AudioCodecsAAC.cpp, AudioDecoderWindows.cpp and AudioDecoderApple.cpp.
-// Version: 0.2.1
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_ENABLE_AUDIO

@@ -1,5 +1,4 @@
 // Apps/UltraMail/engine/UltraMailMimeCodec.cpp
-// Version: 0.1.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailMimeCodec.h"
 

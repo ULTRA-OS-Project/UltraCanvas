@@ -9,8 +9,6 @@
 // uses UltraNetTransport, unit tests inject a ScriptedTransport. No
 // WebSocket is involved — MiniMax reports job progress by polling, which
 // the shared RunJobPoll loop drives.
-// Version: 0.2.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 #pragma once
 

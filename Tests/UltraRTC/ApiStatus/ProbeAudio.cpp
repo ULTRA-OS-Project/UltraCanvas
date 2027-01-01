@@ -1,8 +1,6 @@
 // Tests/UltraRTC/ApiStatus/ProbeAudio.cpp
 // UltraRtcApiStatus: audio - the Opus track, PCM in and decoded frames out,
 // muting, and the microphone and the speaker.
-// Version: 0.1.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraRtcApiStatus.h"

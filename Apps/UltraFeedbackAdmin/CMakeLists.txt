@@ -4,7 +4,6 @@
 # list of apps and libraries. On UltraFeedbackCore (Apps/UltraFeedback), whose
 # AdminClient speaks to the service's /v1/admin, and on the texts and element
 # helpers the UltraFeedback window has (Apps/UltraFeedback/ui/FeedbackUi).
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT TARGET UltraFeedbackCore)

@@ -1,7 +1,6 @@
 // Tests/UltraNet/ApiStatus/ApiStatusReport.cpp
 // Probe registry, execution, and the three report renderers (text table,
 // Markdown table, JSON).
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ApiStatus.h"

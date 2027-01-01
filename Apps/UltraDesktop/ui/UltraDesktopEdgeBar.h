@@ -10,8 +10,6 @@
 //
 // A bar without a window of its own (a system without popup windows) is drawn
 // on the desktop, below every window: it never hides.
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

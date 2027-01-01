@@ -4,9 +4,6 @@
 // QEMU (KVM when usable), and control over the machine's QMP socket.
 // The guest desktop is never displayed; application windows arrive via
 // FreeRDP RemoteApp (Stage 2b) through the forwarded RDP port.
-// Version: 0.1.1 - a machine folder longer than a socket's address holds: QEMU and
-//                  virtiofsd are started in that folder and given their sockets by name
-// Version: 0.1.0 (Stage 2a)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWinInternal.h"

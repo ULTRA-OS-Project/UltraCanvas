@@ -1,15 +1,6 @@
 // Plugins/UltraIM/direct/DirectShared.h
 // ChatCube Direct - the small helpers the provider's source files share
 // (DirectProvider.cpp, DirectPeople.cpp, DirectGroups.cpp, DirectKeys.cpp)
-// Version: 0.3.1 - kMaxFileInPartsBytes
-// Version: 0.3.0 - a file's parts and ids for more than one source file: kFilePartBytes, FilePartCount, IsFileId
-// Version: 0.1.5 - OlderRelayForGroups: what a linked device answers with a relay before 1.14 (in MainDeviceOnly's place)
-// Version: 0.1.4 - ReadMarkWithin: how far a read mark from another device may reach
-// Version: 0.1.3 - kOwnDevicesSetting
-// Version: 0.1.2 - MainDeviceOnly
-// Version: 0.1.1 - AttemptKey; RelayLacksIt knows a relay's plain 404
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 

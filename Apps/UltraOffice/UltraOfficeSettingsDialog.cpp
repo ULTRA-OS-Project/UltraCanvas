@@ -3,15 +3,6 @@
 // the framework's UltraCanvasSettingsPageKit; the controls are the
 // framework's elements (a text field, lists, checkboxes, buttons).
 //
-// Version: 0.4.0 - Tab style: how the tabs look, each design shown by an example; the window as tall as they need
-// Version: 0.3.2 - recent files kept: 50 offered, and the default General restores
-// Version: 0.3.1 - a font size with the language's decimal separator
-// Version: 0.3.0 - General: the tools (panels at the left, the default, or the toolbar at the top) and the icon rail
-// Version: 0.2.0 - a new document's font from every installed font (UltraCanvasFontPicker), the
-//                  recent fonts on top
-// Version: 0.1.1 - the format list on Saving wide enough for its names
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeSettingsDialog.h"
 

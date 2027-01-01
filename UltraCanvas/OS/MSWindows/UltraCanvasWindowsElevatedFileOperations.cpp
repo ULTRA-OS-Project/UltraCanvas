@@ -14,12 +14,6 @@
 // Other modules' tasks (NativeRunElevatedTask) go the same way: the flag,
 // the report file and their arguments on the command line, the answer in
 // the report.
-// Version: 1.3.0 - NativeRunElevatedTask; the start-and-wait shared with the delete;
-//                  elevated means at high integrity too (not a token restricted from an elevated one)
-// Version: 1.2.0 - NativeCanStartElevatedCopy: not from an MSIX package without
-//                  allowElevation
-// Version: 1.1.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #include "UltraCanvasElevatedFileOperations.h"
 #include "UltraCanvasWindowsPackage.h"

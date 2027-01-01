@@ -1,10 +1,5 @@
 // OS/MacOS/UltraCanvasMacOSApplication.h
 // Complete macOS platform implementation for UltraCanvas Framework using Cairo
-// Version: 2.5.0 - DetectHostAppearanceNative and the host appearance observers
-// Version: 2.4.0 - Dropped the unused hand-rolled double-click tracking state
-//   (AppKit's NSEvent.clickCount drives MouseDoubleClick instead)
-// Version: 2.3.0 - RunInEventLoop() override (CoreAnimation commit per frame)
-// Last Modified: 2026-08-11
 // Author: UltraCanvas Framework
 
 #pragma once

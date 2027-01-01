@@ -8,8 +8,6 @@
 //   - a read-only area shows the boxes and leaves them alone;
 //   - Enter goes on with an unticked box, whatever the list's marker.
 // Runs headless under Xvfb; skips when there is no display.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

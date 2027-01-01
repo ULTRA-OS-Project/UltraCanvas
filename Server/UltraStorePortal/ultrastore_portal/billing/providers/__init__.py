@@ -9,8 +9,6 @@
 
 One more provider is one more module with its class in PROVIDERS, its
 settings in settings.py and, for its reports, an address in api/billing.py.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

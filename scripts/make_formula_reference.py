@@ -22,8 +22,6 @@ Lines (tab-separated):
     {RxC}=FORMULA <value> ...      an array result, row by row
 A value is n:<number>, t:<text>, b:TRUE, e:#N/A or empty; \\t \\n \\\\ in texts.
 
-Version: 1.0.0
-Last Modified: 2026-12-22
 Author: UltraCanvas Framework
 """
 import argparse

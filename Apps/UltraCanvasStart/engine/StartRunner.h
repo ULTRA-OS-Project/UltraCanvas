@@ -3,8 +3,6 @@
 // step goes through pkexec or sudo on Linux; on macOS Homebrew needs no
 // elevation; on Windows pacman runs from the MSYS2 tree, which the user owns.
 // Everything runs through RunProcessCaptured with an argument list.
-// Version: 0.1.1 - RunStep's onLine as the output comes, not after the end
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

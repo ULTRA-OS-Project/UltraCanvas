@@ -5,12 +5,6 @@
 // (IRenderContext::TextLayoutsCreated); a changed text, font or width makes
 // one more, a changed colour none. Drawn into an offscreen surface; needs
 // no display.
-// Version: 1.5.0 - a label measures its text once per width, and draws it wrapped after a measure
-// Version: 1.4.0 - texts alike in their first 300 characters get layouts of their own
-// Version: 1.3.0 - a WrapNone key with no ellipsize stays one line at a narrow width
-// Version: 1.2.0 - the context's key respects the font; the dropdown's reordered rows
-// Version: 1.1.0 - the text input, the dropdown and the menu
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #include "CSSLayout/CSSLayout.h"
 #include "UltraCanvasButton.h"

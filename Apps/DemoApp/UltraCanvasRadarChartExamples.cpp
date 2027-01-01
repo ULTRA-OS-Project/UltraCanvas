@@ -1,9 +1,5 @@
 // Apps/DemoApp/UltraCanvasRadarChartExamples.cpp
 // Comprehensive radar (spider) chart demonstration with interactive controls
-// Version: 2.1.0 - the shared page look (UltraCanvasDemoPageKit): the controls in a
-//                  card above the charts, one card per chart, checkboxes sized to their text
-// Version: 2.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

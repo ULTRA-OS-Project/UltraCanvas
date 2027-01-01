@@ -3,8 +3,6 @@
 // arithmetic, compositing onto a premultiplied ARGB32 pixmap buffer and the
 // PixelFX (libvips) round trip. A text layer's text follows a crop or a
 // canvas resize and is taken off by geometry that resamples or mirrors.
-// Version: 1.1.0 - text layers
-// Last Modified: 2026-10-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRasterLayer.h"

@@ -4,8 +4,6 @@
 // Name validation, the secure wipe used by the Windows fallback, and the
 // VirtualFS integration point live here. Everything that actually talks to
 // a mount lives in OS/<Platform>/VirtualFSRamDiskPlatform.cpp.
-// Version: 1.2.0 - the preferred backing is probed once per process
-// Last Modified: 2026-10-13
 // Author: ULTRA OS Framework
 
 #include "VirtualFS/VirtualFSRamDisk.h"

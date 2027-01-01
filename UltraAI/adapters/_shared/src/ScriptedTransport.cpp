@@ -1,8 +1,6 @@
 // UltraAI/adapters/_shared/src/ScriptedTransport.cpp
 // Implementation of TransportResponse::GetHeader, the default
 // ITransport::ByteStream, and ScriptedTransport.
-// Version: 0.3.0
-// Last Modified: 2026-09-24
 // Author: UltraAI Module
 
 #include "UltraAITransport.h"

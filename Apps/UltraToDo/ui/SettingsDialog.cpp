@@ -1,8 +1,5 @@
 // Apps/UltraToDo/ui/SettingsDialog.cpp
 // See SettingsDialog.h.
-// Version: 0.3.0 - the daily check, and starting with the computer
-// Version: 0.2.0 - Theme: System, Light or Dark for UltraToDo alone, applied as it is chosen
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SettingsDialog.h"
 

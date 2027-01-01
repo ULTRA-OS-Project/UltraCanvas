@@ -4,8 +4,6 @@
 // secure session. Paths may leave out the endpoint, cluster or attribute,
 // which the device then reads as "every one".
 //
-// Version: 1.1.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #pragma once

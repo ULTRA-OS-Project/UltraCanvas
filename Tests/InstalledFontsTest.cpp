@@ -6,7 +6,6 @@
 // the helpers - the markup of a style, the coverage of a name, the sample.
 // On Linux it also wants one of the fonts every Ubuntu has (fontconfig's own
 // dependency: DejaVu, Liberation, ...), and names the formats it found.
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"     // RegisterBundledFontsWithoutApplication, GetInstalledFontFamilies

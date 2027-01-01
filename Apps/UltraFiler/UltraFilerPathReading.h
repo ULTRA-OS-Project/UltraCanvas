@@ -12,8 +12,6 @@
 // itself, leaves the entry out until then.
 // Asks the disk, and a share that is gone can take many seconds to say so:
 // worker threads only.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 

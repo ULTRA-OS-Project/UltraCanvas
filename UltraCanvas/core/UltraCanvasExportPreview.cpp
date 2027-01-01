@@ -9,9 +9,6 @@
 // it: an encoder cannot be stopped, but its result is dropped and nothing more
 // of that Job starts. Each stage is taken in turn, so a slider dragged through
 // ten values never has ten encoders running.
-// Version: 1.0.1 - a BMP with Keep transparency is shown see-through, as it is written
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasExportPreview.h"

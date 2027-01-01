@@ -6,7 +6,6 @@
 // "Country" is what ISO 3166-1 gives a code of its own and a news feed or a
 // station is for - Hong Kong, Greenland and Puerto Rico too - and Kosovo under
 // XK, the code everybody uses for it.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

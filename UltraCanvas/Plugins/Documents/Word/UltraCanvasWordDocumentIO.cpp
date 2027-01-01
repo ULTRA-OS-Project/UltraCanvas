@@ -2,12 +2,6 @@
 // Format detection and load/save dispatch for word-processing documents.
 // The per-format readers/writers live in UltraCanvasOdtFormat.cpp,
 // UltraCanvasDocxFormat.cpp and Plugins/Documents/LaTeX/.
-// Version: 1.4.0 - templates: .ott is an .odt, .dotx and .dotm a .docx; a .dotm is not written
-// Version: 1.3.2 - Load passes the password to an .odt (a password-protected one opens)
-// Version: 1.3.1 - A .docx is recognised by its main document part as the package's
-//                  relationships name it (word/document2.xml, say)
-// Version: 1.3.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 
 #include "Plugins/Documents/Word/UltraCanvasWordDocumentIO.h"

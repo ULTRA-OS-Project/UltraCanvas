@@ -1,7 +1,5 @@
 // Plugins/Diagrams/UltraCanvasPertChart.cpp
 // Interactive PERT chart component implementation
-// Version: 1.3.0 - selection, hover and viewport in the theme's accent where the style keeps the stock blue
-// Version: 1.2.0
 //
 // Changelog:
 //   1.2.0 - Flexible node definition system (PertNodeTemplate): nodes as

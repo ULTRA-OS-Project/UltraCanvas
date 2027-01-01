@@ -8,8 +8,6 @@
 // draft_num_predict is how many tokens the server guesses ahead with the
 // model's drafting layers. They take memory of their own: a model that fits
 // the graphics card without them can lose layers to the processor with them.
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 #pragma once
 

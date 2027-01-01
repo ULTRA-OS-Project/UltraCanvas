@@ -1,10 +1,5 @@
 // dialogs/UltraCanvasCSVExportDialog.cpp
 // Implementation of the CSV/TSV "Text Export" options dialog.
-// Version: 1.1.0 - its texts go through Tr (the separators Tab and Space as TrC("separator", ...):
-//                  the characters, not a document tab or a coordinate space); captions and
-//                  checkboxes as wide as their text, their rows wrapping where they do not fit
-// Version: 1.0.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCSVExportDialog.h"

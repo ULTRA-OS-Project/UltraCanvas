@@ -12,8 +12,6 @@
 // touches this interface and the free factory below; it never needs the
 // MicroTeX headers or the module's include paths.
 //
-// Version: 2.0.0
-// Last Modified: 2026-06-29
 // Author: UltraCanvas Framework
 #pragma once
 

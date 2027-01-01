@@ -19,10 +19,6 @@
 // for the web is not taken to carry mail (a proxy that allows CONNECT only to
 // port 443 would then cut off a mail server reached directly before).
 //
-// Version: 0.2.0 - per scheme, all_proxy and SOCKS, percent-decoded
-//                  credentials; GNOME and KDE settings; a PAC script through
-//                  GIO's resolver
-// Version: 0.1.0 (Stage 1)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNet/UltraNetCore.h"

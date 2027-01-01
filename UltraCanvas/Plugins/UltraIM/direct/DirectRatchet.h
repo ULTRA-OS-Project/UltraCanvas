@@ -1,8 +1,6 @@
 // Plugins/UltraIM/direct/DirectRatchet.h
 // ChatCube Direct - a session between two people in which every message has a
 // key of its own, thrown away when it is used
-// Version: 0.1.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 

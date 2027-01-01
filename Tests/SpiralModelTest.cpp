@@ -4,8 +4,6 @@
 // range, what each sample covers, the nearest sample, validation and the two
 // samples. UI-free.
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasSpiralModel.h"

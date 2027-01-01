@@ -1,7 +1,6 @@
 // Tests/UltraNet/ApiStatus/ProbeServer.cpp
 // Implementation of the in-process HTTP/1.1 + WebSocket origin used by the
 // UltraNet API status probes. See ProbeServer.h for the route table.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ProbeServer.h"

@@ -1,7 +1,5 @@
 // UltraAI/adapters/comfyui/src/ComfyUIInternal.cpp
 // Implementation of the ComfyUI adapter's shared pieces.
-// Version: 0.2.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 
 #include "ComfyUIInternal.h"

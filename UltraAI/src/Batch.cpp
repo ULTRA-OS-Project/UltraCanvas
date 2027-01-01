@@ -8,8 +8,6 @@
 // at all), and a batch needs per-poll progress and a grow-to-minutes
 // interval it does not have.
 //
-// Version: 0.1.0 - first version
-// Last Modified: 2026-11-09
 // Author: UltraAI Module
 
 #include "UltraAIBatch.h"

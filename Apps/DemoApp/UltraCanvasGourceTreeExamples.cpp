@@ -1,10 +1,5 @@
 // Apps/DemoApp/UltraCanvasGourceTreeExamples.cpp
 // Interactive Gource Tree diagram demonstration page
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the tabs in a card
-//                  that fills the area, each tree fills its tab, the toolbars wrap
-//                  and every label and button is as wide as its text
-// Version: 1.0.2
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 //
 // Changelog:

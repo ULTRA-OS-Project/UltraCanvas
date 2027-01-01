@@ -18,10 +18,6 @@
 // caret at the end, and a text area offered nothing.
 //
 // Runs headless: only the element's answers are checked, no window or bridge.
-// Version: 1.2.0 - a text area's new text is told when it is drawn
-// Version: 1.1.0 - the text field's and the text area's IAccessibleText, and their events
-// Version: 1.0.0
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAccessibility.h"

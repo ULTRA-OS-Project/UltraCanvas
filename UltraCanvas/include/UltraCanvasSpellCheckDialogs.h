@@ -20,8 +20,6 @@
 // doc-check: example
 //   UltraCanvas::ShowSpellReplacementsDialog(window);
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 

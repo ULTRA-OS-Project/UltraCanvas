@@ -13,7 +13,6 @@
 //
 // Pure arithmetic, like the CUPS raster writer beside it, so the byte layout
 // and the compression are both tested without a printer.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

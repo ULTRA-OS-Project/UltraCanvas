@@ -1,7 +1,5 @@
 // core/UltraScript/UltraScriptInterface.cpp
 // The windows, elements and menus of an application as objects of UltraScript.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraScript/UltraScriptInterface.h"

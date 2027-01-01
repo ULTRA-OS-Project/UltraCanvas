@@ -21,11 +21,6 @@
 // DownloadNow waits for that read on the calling (worker) thread, asking the
 // operation's Cancel a few times a second; Download runs DownloadNow on a
 // queue of its own and answers on the main queue.
-// Version: 1.2.0 - DownloadNow: the coordinated read waited for on a worker, with Cancel;
-//                  Download built on it; the reasons in the user's language
-// Version: 1.1.0 - NeedsDownload and Download: a coordinated read fetches a file not on the device
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFolderAccess.h"

@@ -23,8 +23,6 @@
 // that are wrong. The wss tests need the openssl program for two
 // certificates; all of them skip without python3 (and on Windows, where the
 // server is not started).
-// Version: 1.0.0
-// Last Modified: 2026-11-20
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

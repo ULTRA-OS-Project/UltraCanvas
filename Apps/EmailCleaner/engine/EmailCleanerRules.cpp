@@ -1,7 +1,5 @@
 // Apps/EmailCleaner/engine/EmailCleanerRules.cpp
 // The built-in keyword table and the plain-text rule file format.
-// Version: 0.1.1 - loan, credit and project-funding offers (FinancialScam)
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerRules.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8

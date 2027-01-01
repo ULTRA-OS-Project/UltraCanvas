@@ -1,7 +1,5 @@
 // core/CSSLayout/Dimension.cpp
 // Static factories and predicates for CSSLayout::Dimension.
-// Version: 1.3.0 - PctPlus (a percentage plus pixels)
-// Last Modified: 2026-10-02
 // Author: UltraCanvas Framework
 
 #include "CSSLayout/CSSLayout.h"

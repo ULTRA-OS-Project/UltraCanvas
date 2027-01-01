@@ -1,7 +1,5 @@
 // OS/Android/UltraCanvasAndroidClipboard.cpp
 // Android clipboard backend: android.content.ClipboardManager over JNI.
-// Version: 1.1.0
-// Last Modified: 2026-09-08
 // Author: UltraCanvas Framework
 
 // The public headers first: they define the base classes and then pull in the

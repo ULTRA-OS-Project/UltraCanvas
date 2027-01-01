@@ -22,12 +22,6 @@
 # that cannot verify or cannot remember: -DBUILD_ULTRASTORE=OFF builds the
 # rest of the tree without it.
 #
-# Version: 0.4.0 - core/Promote.cpp, ui/StoreAds.cpp
-# Version: 0.3.2 - the program is UltraStore (UltraStore.exe, UltraStore.com), as every app is named; was ultrastore
-# Version: 0.3.1 - the keys through cmake/UltraStoreKeys.cmake, shared with the web store
-# Version: 0.3.0 - the window; built-in keys and servers (UltraStoreBuiltin.h)
-# Version: 0.2.0 - UltraInstaller
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT ULTRACANVAS_LIBRARY)

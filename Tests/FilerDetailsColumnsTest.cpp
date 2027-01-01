@@ -5,8 +5,6 @@
 // included once it is given a width of its own. SplitWithNeighbour, the
 // split-pane behaviour, takes the width the Name column gains from the column
 // after it, so the table keeps spanning the view.
-// Version: 1.0.0
-// Last Modified: 2026-10-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFilerWidget.h"

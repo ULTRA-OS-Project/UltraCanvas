@@ -1,9 +1,5 @@
 // Apps/DemoApp/UltraCanvasDivergingChartExamples.cpp
 // Implementation of all component example creators
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the charts and
-//                  their controls in one card, the feature list in a card beside it
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

@@ -1,12 +1,5 @@
 // Apps/UltraStoreAdmin/core/Affiliates.cpp
 // The affiliate scheme (Affiliates.h).
-// Version: 0.4.0 - SyncSales removed with the payment service it read (2026-12-04)
-// Version: 0.3.3 - DecimalCents / DecimalFromCents
-// Version: 0.3.2 - SyncSales records a subscription's renewals under their own reference
-// Version: 0.3.1 - the join and retired pages in the shared frame too
-// Version: 0.3.0 - the landing page in the shared frame with the mark
-// Version: 0.2.0 - RecordSale with a reference; SyncSales
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "Affiliates.h"
 

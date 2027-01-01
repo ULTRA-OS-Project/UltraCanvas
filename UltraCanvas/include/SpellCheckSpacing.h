@@ -1,8 +1,5 @@
 // include/SpellCheckSpacing.h
 // The space in the wrong place: "mor eintelligent", "t he", "ofthe" - what the spell checker proposes
-// Version: 1.0.1 - the lists of common words have 5000 words, in two parts
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 

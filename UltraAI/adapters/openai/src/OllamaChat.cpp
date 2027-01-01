@@ -1,7 +1,5 @@
 // UltraAI/adapters/openai/src/OllamaChat.cpp
 // Request, reply and stream of Ollama's /api/chat (OllamaChat.h).
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "OllamaChat.h"

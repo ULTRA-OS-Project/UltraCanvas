@@ -1,7 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopSystemReading.cpp
 // The system monitor's and the memory widget's readings. See the header.
-// Version: 0.2.0 - what the memory is used for
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopSystemReading.h"

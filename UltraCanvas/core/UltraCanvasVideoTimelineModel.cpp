@@ -2,9 +2,6 @@
 // The pure operations on the timeline model: deriving a magnetic track's
 // starts, splitting, trimming, moving, deleting and duplicating clips, the
 // ruler's steps, timecode and snapping. No framework dependency.
-// Version: 1.1.0 - TimelineGaps, TimelineCloseGap
-// Version: 1.0.0
-// Last Modified: 2026-11-01
 // Author: UltraCanvas Framework
 #include "UltraCanvasVideoTimelineModel.h"
 

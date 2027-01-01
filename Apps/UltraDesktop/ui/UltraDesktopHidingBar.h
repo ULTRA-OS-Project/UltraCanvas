@@ -8,8 +8,6 @@
 // It never lies on the toolbar. Where the toolbar is on another edge, it ends
 // at the toolbar; on the same edge it comes out from behind it, called by the
 // pointer at the screen's edge all the same.
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

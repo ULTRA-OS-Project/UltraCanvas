@@ -14,8 +14,6 @@
 // Runs headless: a window stand-in whose screen is an offscreen surface, so
 // UpdateAndRender() lays out, paints and composites exactly as a real window
 // does.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"

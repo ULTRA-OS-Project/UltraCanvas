@@ -2,15 +2,6 @@
 // Core data types of the UltraCloud module: results, accounts, credentials,
 // remote entries and share links. Provider-independent; every provider and
 // every app-facing call speaks in these.
-// Version: 0.10.1 - ShareLink::expiresAt is what the service says
-// Version: 0.10.0 - Result::localMessage: the reason of a failure in the person's language
-// Version: 0.9.0 - StorageUsage::handOverBytes, ResultCode::NotInPlan
-// Version: 0.8.0 - StorageUsage::moreUrl
-// Version: 0.7.0 - StorageUsage, ResultCode::StorageFull
-// Version: 0.6.0 - ProviderCapabilities::partialUploadsRemain
-// Version: 0.5.1 - Credentials::privateKeyFile (SFTP with a key)
-// Version: 0.5.0 - ResultCode::Cancelled
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

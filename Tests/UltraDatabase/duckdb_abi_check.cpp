@@ -4,7 +4,6 @@
 // type and arguments, every structure's layout, every constant. The driver is
 // built without that header, so nothing else would notice a slip in it. All
 // at compile time; built where CMake finds a duckdb.h (see CMakeLists.txt).
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

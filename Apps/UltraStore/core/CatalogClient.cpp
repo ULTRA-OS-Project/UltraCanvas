@@ -1,8 +1,5 @@
 // Apps/UltraStore/core/CatalogClient.cpp
 // Fetching, verifying and caching the catalog (CatalogClient.h).
-// Version: 0.2.1 - the messages a person reads through Tr, as whole sentences
-// Version: 0.2.0 - the announced keys
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "CatalogClient.h"
 

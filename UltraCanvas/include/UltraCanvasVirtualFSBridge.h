@@ -1,18 +1,5 @@
 // UltraCanvas/include/UltraCanvasVirtualFSBridge.h
 // Bridge module connecting UltraCanvas to VirtualFS for compression and archive operations
-// Version: 1.4.0 - ReadFromCHM removed: it needed libmspack, which no build detects, so it
-//                  only ever reported an error; IsLZXSupported and LZXDecompress say what is
-//                  there (LZX inside a CAB, through libarchive)
-// Version: 1.3.0 - ExtractArchive's onExistingFile: what to do with an entry whose file exists
-//                  already (overwrite, skip, or write it under another name)
-// Version: 1.2.0 - UCVFSArchiveWriteOptions::method: what CreateArchive compresses
-//                  a ZIP / 7-Zip with; UCVFSCompressionOptions::type is said to
-//                  be the buffer compressors' choice only
-// Version: 1.1.0 - UCVFSArchiveWriteOptions (UCVFSCompressionOptions::archive): the
-//                  compressor level, threads and zstd long mode, the TAR header
-//                  format and what of a file CreateArchive stores
-// Version: 1.0.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 #pragma once
 

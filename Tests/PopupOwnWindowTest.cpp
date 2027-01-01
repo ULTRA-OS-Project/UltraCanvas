@@ -23,18 +23,6 @@
 // X11 only (it reads the X server's stacking order, shapes and the screen's
 // pixels); runs headless under Xvfb. Skips - rather than fails - without a
 // display.
-// Version: 1.7.0 - a standing popup (a dock): above the other windows and under the menus, closed by
-//                  nothing but its owner, the pointer taken only where its input region says
-// Version: 1.6.0 - a click on a row with a submenu open beside it runs the row's own action
-// Version: 1.5.0 - a long menu's scrollbar dragged, and the menu turned by the wheel, with a
-//                  submenu open beside it
-// Version: 1.4.0 - a menu of a window at a negative place on the screen has its own window under it
-// Version: 1.3.0 - its window's parent is the window it belongs to; none for an always-on-top window
-// Version: 1.2.0 - closes when another window of the application takes the focus (not a dialog of its
-//                  own), when its window is hidden, and when its window is moved
-// Version: 1.1.0 - Escape sent to the menu's own window closes it (the keyboard goes to the window it belongs to)
-// Version: 1.0.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

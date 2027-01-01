@@ -1,8 +1,5 @@
 // Plugins/Charts/UltraCanvasFunnelChart.cpp
 // Funnel chart implementation
-// Version: 1.1.0
-// Last Modified: 2026-08-20
-// V1.1.0: legend: migrated to the shared ChartLegend component
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasFunnelChart.h"
 #include "Plugins/Charts/UltraCanvasChartNumber.h"

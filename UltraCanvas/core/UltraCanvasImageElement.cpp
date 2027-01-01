@@ -1,24 +1,5 @@
 // core/UltraCanvasImageElement.cpp
 // Image display component with loading, caching, and transformation support
-// Version: 1.13.0 - a press it does not use goes on to the parent (see the header)
-// Version: 1.12.0 - SetMaskColor: the picture's coverage filled with one colour
-// Version: 1.11.0 - LoadFromPixmap
-// Version: 1.10.0 - a right-click goes to onContextMenu, never to onClick
-// Version: 1.9.1 - OnEvent's switch says the events it ignores (default; -Wswitch)
-// Version: 1.9.0 - SetBoxAspectRatio: a following height keeps the box's shape
-// Version: 1.8.0 - the error placeholder shows after a failed load (it read the message
-//                 from the image SetError had just replaced); SetTintColor tints the
-//                 picture; LoadFromImage fires onImageLoaded / onImageLoadFailed
-// Version: 1.7.0 - onHoverEnter / onHoverLeave
-// Version: 1.6.0 - merged with main's 1.2.0 (a %-sized picture has no min-content
-//                 width: it can shrink to nothing)
-// Version: 1.5.0 - SetHeightFollowsWidth: a wider set width grows the height too
-// Version: 1.4.0 - rounded corners (border-radius) clip the picture, inside the border
-// Version: 1.3.0 - a repeating image (SetImageRepeat) is one pattern fill over the
-//                 tiled area; drawn tile by tile where a backend has no patterns
-// Version: 1.2.0 - an image positioned off-centre (SetImagePosition) is drawn into
-//                 ImageDrawRect, clipped to the content box
-// Last Modified: 2026-10-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasImageElement.h"

@@ -16,9 +16,6 @@
 // reaches further: its files must come over https and land under plain
 // names inside the model's own folder, and the arguments it hands the
 // engine are cut down to a few that name no file.
-// Version: 0.1.1 - a catalogue may set --reasoning-effort
-// Version: 0.1.0
-// Last Modified: 2027-01-01
 // Author: UltraAI Module
 
 #include "LocalRuntimeInternal.h"

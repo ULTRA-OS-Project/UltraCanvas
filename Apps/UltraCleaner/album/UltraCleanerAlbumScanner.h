@@ -16,7 +16,6 @@
 // Remover, so an album clean-up inherits the same PathGuard, the same trash
 // support and the same simulate-by-default posture as the rest of the app.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

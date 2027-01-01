@@ -1,7 +1,5 @@
 // include/Plugins/Charts/UltraCanvasJitterPlotElement.h
 // Jitter plot (strip plot) element with statistical overlays and hybrid modes
-// Version: 1.3.1
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 //
 // CHANGELOG 1.3.0 (minor - per-point encodings):

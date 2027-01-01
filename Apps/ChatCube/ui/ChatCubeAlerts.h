@@ -24,13 +24,6 @@
 // UltraMessage, or a session without a bus, shows none, and the sound and
 // the taskbar still tell.
 //
-// Version: 0.3.0 - NotifyCall and onAction: someone calling, with Accept and Decline; the chime is
-//                  ChatCubeSounds' now (PlayChime is gone)
-// Version: 0.2.1 - PlayChime returns at once: the chime plays on a thread of its own
-// Version: 0.2.0 - the Windows toast activator (RegisterNotificationActivator): a click on a
-//                  notification after its broker's host has quit reaches onClicked too
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

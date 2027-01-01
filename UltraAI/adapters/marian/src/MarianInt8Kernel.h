@@ -3,8 +3,6 @@
 //
 // Both sides hold values from -127 to 127. The result is the exact 32-bit sum
 // on every processor: no step saturates.
-// Version: 0.1.0
-// Last Modified: 2026-12-25
 // Author: UltraAI Module
 #pragma once
 

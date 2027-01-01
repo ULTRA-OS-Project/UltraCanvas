@@ -4,8 +4,6 @@
 // from a file: per file; UltraWebStorage::PartitionFor) so that the bar asks
 // once. One line per answer in a text file, written through a temporary
 // file and a rename; Ctrl+Shift+Delete forgets them with the cookies.
-// Version: 0.1.0
-// Last Modified: 2026-11-12
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

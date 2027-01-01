@@ -1076,12 +1076,16 @@ the suite's packages, `UltraCanvas-<OS>-<ULTRACANVAS_VERSION>-<arch>`.
 | `Docs/UltraPress/CHANGELOG.md` | UltraPress — the website and shop builder that publishes WebAssembly |
 | `Docs/UltraOSDistro/CHANGELOG.md` | ULTRA OS, the Linux distribution (`Distro/`): packages, session, installer image |
 
-A framework header carries its own history in its head - `// Version: x.y.z -
-what changed` lines, newest first - so a reader sees what moved without the
-changelog; `scripts/check_version_history.py` lists the headers under
-`UltraCanvas/include` that have none. Two branches that each add a line there
-conflict when the second one merges - `scripts/merge_main.py` keeps both and
-renumbers the later one (rule 4 of *Branch and pull-request rules*).
+**The history of a single source file** is in [`FileHistory/`](FileHistory/README.md),
+one page per file: `python3 scripts/file_history.py show <file>` prints what
+moved in it without the changelog. A change adds a note with
+`python3 scripts/file_history.py note <file>... -m "what changed"`, which writes
+`FileHistory/pending/<branch>.md` - no number, no date: `changelog-fold.yml`
+adds both on `main`, as for the changelogs. **Never write a `// Version:` or
+`// Last Modified:` line into a file's head**, its comment or the string a
+Python file starts with (CI refuses it, `file_history.py check`; `file_history.py take` moves one that is there): until
+the end of 2026 the histories were such lines, and every two branches that
+touched one file conflicted there.
 
 Format: `#### YYYY-MM-DD *x.y.z*`. **You do not write that line at all, for
 the framework or for an application**: drop your bullets in a new file in the
@@ -1674,13 +1678,13 @@ For assistants:
 
    Most of what conflicts when a pull request is overtaken is two changes
    written into the same place, not two changes that disagree: both branches
-   put a `// Version:` line on top of one file's history, both added keys
-   that sort side by side in a translated catalogue. The script starts the
-   merge (or goes on with one in progress) and resolves those by rule -
-   both sides' Version entries are kept, this branch's on top and renumbered
-   where main's history went past them (each renumbering is printed: a doc
-   or a test naming the old number has to follow), the later `Last Modified`
-   date; the English catalogues rebuilt by `extract_ui_strings.py`, each
+   added keys that sort side by side in a translated catalogue. The script
+   starts the merge (or goes on with one in progress) and resolves those by
+   rule - a branch from before the file histories moved to `FileHistory/`: the
+   `// Version:` lines it wrote become a pending note there, main's head is
+   kept (its first run still uses the branch's own older copy of the script
+   and lists those files as conflicts: run it a second time); the English
+   catalogues rebuilt by `extract_ui_strings.py`, each
    translated one merged key by key in their order; main's copy of a
    generated file; the version in a `pyproject.toml` when the branch's is above
    main's. **Django migrations that both sides added to one application** (the

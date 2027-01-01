@@ -4,8 +4,6 @@
 // it (encrypted once a session is secure), the nonce a secure message is
 // sealed with, and the StatusReport the secure-channel protocol answers in.
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #pragma once

@@ -7,7 +7,6 @@
 // and the notes only the team reads; duplicates merged; the numbers; and the
 // list of apps and libraries the form offers.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ULTRAFEEDBACKADMIN_ADMINWINDOW_H

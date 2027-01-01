@@ -3,9 +3,6 @@
 // Greedy spiral placement over an occupancy grid (wordcloud2.js-style),
 // with geometric shape masks, image masks and a center image the words
 // flow around.
-// Version: 1.0.1 - InvalidateLayout() overrides the layout engine's and calls it; the cache alone is DropLayoutCache()
-// Version: 1.0.0
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasWordCloudDiagram.h"

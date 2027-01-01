@@ -14,16 +14,6 @@
 // Both are self-rendered (no child widgets) and follow the standard element
 // conventions.
 //
-// Version: 1.1.0 - ChipStyle::RowHeight, CornerRadiusFor: a chip is as tall as its text needs, so it grows with
-//                  the desktop's font size and text scale; `height` is the least
-// Version: 1.1.0 - ChipStyle::FromTheme, TagInputStyle::FromTheme, ApplyTheme: the chip and the tag input follow
-//                  the theme; a SetStyle by hand stops the following
-// Version: 1.0.3 - CreateTagInput: no height given, the field starts as tall as
-//                  one row of chips (OneRowHeight), so it does not grow on the
-//                  first frame
-// Version: 1.0.2 - TagInput: autoHeight grows the field inside a layout
-// Version: 1.0.1
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #pragma once
 

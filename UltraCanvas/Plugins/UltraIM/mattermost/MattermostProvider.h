@@ -46,10 +46,6 @@
 // access token (credentials.accessToken) signs in directly. The session's
 // token is kept in UltraVault; a SignIn with nothing in it resumes it.
 //
-// Version: 0.2.0 - typing indicators both ways: POST /api/v4/users/me/typing, and a WebSocket for the
-//                  others' typing (reconnected with backoff; stop after typingStopMs or their post)
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -3,7 +3,6 @@
 // calls UltraDb_Migrate on launch; steps whose version exceeds the recorded
 // schema version are applied, each inside a transaction, and the version is
 // advanced. This lets an app bring its schema up to date regardless of engine.
-// Version: 0.1.0 (Stage 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

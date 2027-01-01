@@ -14,11 +14,6 @@
 // std::filesystem, so it is safe on background threads and costs no
 // dependency; nothing here launches anything (see UltraCanvasFileAssociations
 // for that).
-// Version: 1.4.1 - the values without the format's own escapes (\s, \n, \t, \r, \\)
-// Version: 1.4.0 - entryFile: the .desktop file an entry was read from
-// Version: 1.3.0 - appUserModelId, for Microsoft Store applications on Windows
-// Version: 1.2.0 - shortcutPath, for the Start menu's applications on Windows
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 

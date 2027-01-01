@@ -1,14 +1,4 @@
 // Apps/UltraMail/engine/UltraMailDiscovery.cpp
-// Version: 0.9.0 - every text goes through Tr
-// Version: 0.8.0 - the JMAP discovery step (SRV _jmap._tcp, /.well-known/jmap)
-// Version: 0.7.0 - IncomingServerUrl (jmap:// for a JMAP server);
-//                  IncomingMailboxChanged on a protocol change
-// Version: 0.6.0 - the autoconfig requests carry the domain only, not the
-//                  reader's e-mail address
-// Version: 0.5.0 - ICloudSetupGuide, OffersICloudSetupGuide
-// Version: 0.4.0 - IncomingMailboxChanged
-// Version: 0.3.0 - ServerNameProblem
-// Version: 0.2.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailDiscovery.h"
 #include "UltraLocalisation/UltraLocalisation.h"

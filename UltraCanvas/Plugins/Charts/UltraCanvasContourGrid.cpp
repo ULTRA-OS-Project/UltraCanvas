@@ -1,7 +1,5 @@
 // Plugins/Charts/UltraCanvasContourGrid.cpp
 // Scalar-field container, level generation, smoothing and point gridding.
-// Version: 1.0.0
-// Last Modified: 2026-07-29
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasContourGrid.h"
 

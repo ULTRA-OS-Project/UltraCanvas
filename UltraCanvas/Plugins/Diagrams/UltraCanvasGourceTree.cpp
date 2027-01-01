@@ -1,12 +1,5 @@
 // Plugins/Diagrams/UltraCanvasGourceTree.cpp
 // Gource-style radial tree diagram for storage/filesystem visualization
-// Version: 1.0.5 - Space with Ctrl, Alt or Super is a shortcut (the next keyboard layout), not the fold
-// Version: 1.0.4 - the key switch says the keys it ignores (default; -Wswitch)
-// Version: 1.0.3 - the F / Ctrl+E / Ctrl+Shift+C shortcuts match UCKeys letters
-//                  (the lowercase cases beside them were dead and warned)
-// Version: 1.0.2 - a press on empty space (deselect) is the tree's
-// Version: 1.0.1
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasGourceTree.h"

@@ -1,11 +1,6 @@
 // core/UltraNet/UltraNetHttpEasy.h
 // Private helpers shared by UltraNetHttp.cpp (sync) and
 // UltraNetHttpAsync.cpp (async). Not part of the public include surface.
-// Version: 0.6.0 - ApplyCaTrust (the WebSocket's trust too); WriteSink::curlError
-// Version: 0.5.0 - ThreadHttpShare / CloseKeptHttpPools: a per-thread HTTP
-//                  connection pool for the synchronous verbs
-// Version: 0.4.0 - BodyFileSource: a request body read from a file
-// Version: 0.3.0 (Stage 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

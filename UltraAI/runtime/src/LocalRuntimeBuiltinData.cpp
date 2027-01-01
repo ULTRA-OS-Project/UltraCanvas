@@ -27,16 +27,6 @@
 //
 // Try a new entry on the pinned engine before it goes in: a GGUF newer than
 // the engine may not load on it, as Qwen4's did not on b11669.
-// Version: 0.8.0 - Muse Glimmer 1.5 30B
-// Version: 0.7.0 - llama-server b13171, which reads Qwen4; Qwen4 35B A3B
-// Version: 0.6.0 - Qwen3-VL 2B, 4B and 8B for pictures; Qwen3 14B, Qwen3.6 35B A3B,
-//                  Qwen3.8 27B and Qwen3 Coder 30B (hashes pinned)
-// Version: 0.5.0 - Gemma 4 E2B, E4B and 12B, for translation (hashes pinned, run on b11669)
-// Version: 0.4.0 - no default gallery address (the repository it named was never made)
-// Version: 0.3.0 - whisper-server: our builds for macOS, Windows on ARM and Vulkan
-// Version: 0.2.0 - the built-in topics
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "LocalRuntimeInternal.h"

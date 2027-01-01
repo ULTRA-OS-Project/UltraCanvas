@@ -15,7 +15,6 @@
 #
 # package-linux.sh puts this file at the top of the package, beside the
 # programs, and their entries (Apps/*/*.desktop) in share/applications/.
-# Version: 1.0.0
 # Author: UltraCanvas Framework / ULTRA OS
 set -eu
 

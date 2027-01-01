@@ -1,7 +1,5 @@
 // UltraAI/include/UltraAITextToSpeech.h
 // Provider-agnostic text-to-speech (synthesis) interface.
-// Version: 0.1.0
-// Last Modified: 2026-05-08
 // Author: UltraAI Module
 #pragma once
 

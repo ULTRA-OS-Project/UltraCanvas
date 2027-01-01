@@ -1,11 +1,5 @@
 // include/UltraRTC/UltraRTCTypes.h
 // UltraRTC - types of the real-time communication API (WebRTC peers, data channels)
-// Version: 0.4.0 - UltraRtcSilentDevices
-// Version: 0.3.0 - UltraRtcDevices: each device's name beside its id; UltraRtcDevicesMoved: what became of the
-//                  devices in use when the choice changed
-// Version: 0.2.0 - UltraRtcDevices: the microphone, speaker and camera an application chose for its calls
-// Version: 0.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 

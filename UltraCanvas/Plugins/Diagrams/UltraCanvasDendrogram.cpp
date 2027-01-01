@@ -1,8 +1,5 @@
 // UltraCanvasDendrogram.cpp
 // Interactive dendrogram / phylogenetic tree diagram element
-// Version: 1.5.2 - without the two scrollbars that were drawn over its top left corner and scrolled nothing
-// Version: 1.5.1
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 //
 // Changelog:

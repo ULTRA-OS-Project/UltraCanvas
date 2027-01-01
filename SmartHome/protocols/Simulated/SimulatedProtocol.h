@@ -31,8 +31,6 @@
 // Its protocol type is SmartHomeProtocolType::Simulated, never a real one, so
 // a fake device can never be mistaken for a paired Zigbee bulb.
 //
-// Version: 0.2.0 - bindings, devices shared with other apps, settings, a failed device's replacement
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

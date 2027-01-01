@@ -16,9 +16,6 @@
 //   UltraCanvasAlert::Confirm("Delete this item?", "Confirm",
 //                             [](bool yes){ if (yes) deleteItem(); });
 //
-// Version: 1.1.0 - AlertOptions::heading: a bold line above the message
-// Version: 1.0.0
-// Last Modified: 2026-11-23
 // Author: UltraCanvas Framework
 #pragma once
 

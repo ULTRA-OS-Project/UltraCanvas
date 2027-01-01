@@ -15,8 +15,6 @@
 // SMOKE_OUT as for smoke.mjs (screenshots and the console log go to
 // SMOKE_OUT/fullwindow*).
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';

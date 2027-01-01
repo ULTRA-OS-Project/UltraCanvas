@@ -19,8 +19,6 @@
 // source; parse it again and the document shows the change.
 //
 // Framework-independent, like the parser: std C++ and the DOM only.
-// Version: 1.0.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 

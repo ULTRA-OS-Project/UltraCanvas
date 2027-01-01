@@ -11,20 +11,6 @@
 // The raster counterpart is UCRasterDocument / UCRasterSelection; the
 // split is the same: the model edits without a window, the element shows
 // it, the application owns the tools.
-// Version: 1.6.0 - VectorHistory::BeforeLastStep / AfterLastStep: what the last step changed
-// Version: 1.5.0 - VectorHistory::LastEditJoined: whether the edit reported was joined to the step
-//                  before it (coalesced, or made in a group) rather than a step of its own
-// Version: 1.4.1 - ReserveId; GenerateId repeats no Id of a document EnsureIds has seen
-// Version: 1.4.0 - VectorHistory::BeginGroup / EndGroup / CancelGroup: many edits as one undo step
-// Version: 1.3.0 - VectorHistory::LastChange: what the change just reported was - an edit, an undo, a
-//                  redo, a cancelled edit (the document as it was) or a clear
-// Version: 1.2.1 - ConvertToPath keeps the element's effects
-// Version: 1.2.0 - PaintBounds / OwnPaintBounds: the box an element paints, its line
-//                  included; the selection's bounds, align, distribute and ElementsIn use it
-// Version: 1.1.0 - SnapToPixels / SnapToPixel: shapes onto the pixel grid of
-//                  the size an icon is shown at
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 

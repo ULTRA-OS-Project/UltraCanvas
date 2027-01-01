@@ -44,9 +44,6 @@
 //
 // UI-free, no libvips: compression is the vendored miniz, so it builds
 // wherever the framework does (wasm included).
-// Version: 1.1.0 - password protection: Writer::SetPassword, Reader::NeedsPassword / Unlock
-// Version: 1.0.0
-// Last Modified: 2026-10-16
 // Author: UltraCanvas Framework
 #pragma once
 

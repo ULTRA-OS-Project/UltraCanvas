@@ -2,8 +2,6 @@
 // UltraCanvasSpreadsheet::ShowNumberFormatDialog: a number format of the
 // person's own, as a format code (UltraCanvasSpreadsheetNumberFormat.h), with
 // examples to start from and a preview that follows the typing.
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheet.h"

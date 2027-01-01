@@ -1,7 +1,6 @@
 // core/IODeviceManager/UltraCanvasIODevicePrinter.cpp
 // PrinterDevice: renderer selection, option resolution and the render →
 // transport path. Platform-neutral; it names no printing API.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "../../include/IODeviceManager/UltraCanvasIODevicePrinter.h"

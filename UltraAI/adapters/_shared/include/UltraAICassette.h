@@ -11,8 +11,6 @@
 //
 // Only compiled when the vendored nlohmann/json is present
 // (ULTRAAI_HAS_CASSETTE=1, defined by the _shared CMakeLists).
-// Version: 0.2.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 #pragma once
 

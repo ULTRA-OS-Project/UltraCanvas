@@ -25,13 +25,6 @@
 // the UI thread; removals, stops and the gallery refresh, which can block
 // for seconds, run on a thread of their own and refresh the page when they
 // return.
-// Version: 0.3.0 - the disk limit can be set
-// Version: 0.2.0 - the engine of the selected model, an accelerator per
-//                  engine; catalogue sources, the search field and the
-//                  filters; Hugging Face search in place of the typed
-//                  "repository:file"
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 #pragma once
 

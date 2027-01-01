@@ -2,7 +2,6 @@
 // A catalog signed with a seed verifies with its public key and with the
 // spare beside it, and fails for a byte flipped anywhere, a wrong key, a
 // wrong size; hashes agree with the catalog's.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "fixtures.h"

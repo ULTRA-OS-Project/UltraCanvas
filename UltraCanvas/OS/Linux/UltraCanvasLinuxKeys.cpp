@@ -1,9 +1,5 @@
 // OS/Linux/UltraCanvasLinuxKeys.cpp
 // The X keysym to UCKeys table. See the header.
-// Version: 1.2.0 - Print Screen and Pause; KeysymNameFor
-// Version: 1.1.0 - the context-menu key (XK_Menu)
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLinuxKeys.h"

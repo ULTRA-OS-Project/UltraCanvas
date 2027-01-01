@@ -6,8 +6,6 @@
 //   - Route send calls to the correct plugin by provider ID
 //   - Aggregate push events from all plugins and dispatch to UI callbacks
 //   - Maintain the merged contact and conversation lists across providers
-// Version: 1.0.0
-// Last Modified: 2026-04-13
 // Author: UltraCanvas Framework
 #pragma once
 

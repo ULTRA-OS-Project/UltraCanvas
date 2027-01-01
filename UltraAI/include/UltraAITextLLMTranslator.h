@@ -27,8 +27,6 @@
 //   "textllm.temperature" double  sampling temperature (default 0)
 //   "textllm.maxOutputTokens" int cap on the reply (default: none)
 //
-// Version: 0.1.0
-// Last Modified: 2026-10-07
 // Author: UltraAI Module
 #pragma once
 

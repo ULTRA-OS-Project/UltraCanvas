@@ -2,8 +2,6 @@
 // DeviceExplorer's window: one DeviceExplorerPanel filling it. The panel is
 // the whole user interface (the UltraCanvas demo's IODeviceManager page shows
 // the same panel); the window gives it a title, a size and a place on screen.
-// Version: 0.3.0 - hosts DeviceExplorerPanel, which holds what this was
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

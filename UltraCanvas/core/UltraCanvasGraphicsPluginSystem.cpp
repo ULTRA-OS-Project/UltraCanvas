@@ -6,8 +6,6 @@
 // registry per process: on Windows an inline function's statics are
 // duplicated in every module, and the core DLL and the executables that
 // link the format plugins each had their own (see the header).
-// Version: 2.1.0
-// Last Modified: 2026-09-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasGraphicsPluginSystem.h"
