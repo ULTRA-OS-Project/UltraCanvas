@@ -166,6 +166,9 @@ Without KVM it emulates an Ivy Bridge processor, and slowly: 5 minutes to the
 desktop, 25 for an installation.
 
 `.github/workflows/distro.yml` runs the first two on every change of `Distro/`.
-The suite's packages, the session and the image take hours; it makes and tests
-them when asked to: *Run workflow*, or the label `distro:image` on a pull
-request.
+The suite's packages, the session and the image take hours, on Linux machines
+only; it makes and tests them on demand, once each time: *Run workflow* on any
+branch, or adding the label `distro:image` to a pull request that changes
+`Distro/`. A later push does not make them again; take the label off and add it
+again for that. The image is the artifact `ultraos-image` of that run for seven
+days.

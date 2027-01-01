@@ -720,7 +720,10 @@ all skipped jobs.
 ULTRA OS, the Linux distribution (`Distro/`, `distro.yml`): a change there has
 its names checked and its configuration packages built on Debian. The suite's
 packages, the session's test and the installer image take hours and are made
-only on *Run workflow* or on a pull request labelled `distro:image`. A new
+on demand only, on Linux: *Run workflow*, or adding the label `distro:image` to
+a pull request that changes `Distro/` - set it only when the user asks for an
+image. A later push does not make them again (take the label off and add it
+again for that). A new
 program goes into `Distro/packages/ultracanvas/programs.txt` as well as into
 `package-linux.sh`; `Distro/tests/check-distro.py` says so when it is missing.
 UltraAI builds standalone: `cmake -S UltraAI -B build -DULTRAAI_BUILD_TESTS=ON`

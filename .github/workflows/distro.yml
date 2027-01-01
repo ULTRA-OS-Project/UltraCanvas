@@ -7,10 +7,14 @@
 # apt then reads (minutes).
 #
 # The suite's packages, the session's test and the installer image take hours,
-# so they run only when asked for: "Run workflow", or the label distro:image
-# on a pull request. (Not "ci:...": the Build workflow starts for every label
-# that begins so.) The image starts in a virtual machine - UEFI with Secure
-# Boot, and BIOS - and is an artifact of the run for a week.
+# so they are made only on demand, once for each time they are asked for:
+# "Run workflow" on any branch, or adding the label distro:image to a pull
+# request that changes one of the paths below. A later push to that pull
+# request does not make them again, nor does it stop a run that is making
+# them; taking the label off and adding it again asks anew. All of it runs on
+# Linux. (Not "ci:...": the Build workflow, with its Windows rows, starts for
+# every label that begins so.) The image starts in a virtual machine - UEFI
+# with Secure Boot, and BIOS - and is an artifact of the run for a week.
 name: ULTRA OS distribution
 
 on:
@@ -36,8 +40,9 @@ permissions:
   contents: read
 
 concurrency:
-  # Another label being added must not cancel a run.
-  group: distro-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'distro:image' && '-other-label' || '' }}
+  # A run that makes the image is in a group of its own: a push must not stop
+  # it, a newer demand does. Another label being added cancels nothing.
+  group: distro-${{ github.ref }}${{ (github.event_name == 'workflow_dispatch' || github.event.label.name == 'distro:image') && '-image' || github.event.action == 'labeled' && '-other-label' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -76,7 +81,8 @@ jobs:
   suite-packages:
     name: UltraCanvas and the programs
     needs: check
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'distro:image'))
+    # On demand only: the label being added, not a push while it is there.
+    if: github.event_name == 'workflow_dispatch' || (github.event.action == 'labeled' && github.event.label.name == 'distro:image')
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     steps:
