@@ -64,10 +64,10 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from .. import qr, texts
-from ..affiliates import documents, links, services, stats
+from ..affiliates import documents, links, services, stats, verification
 from ..affiliates.forms import TERMS, ApplyForm, ProfileEditForm
 from ..affiliates.models import AffiliatePayout, AffiliateProfile, Binding, Click, Commission, Sanction
-from ..identity import provider
+from ..identity import hosts, provider
 from ..web.utils import too_many
 from .feedback import Refused, bearer, body_of, page, person, route, text
 from .views import answer, error
@@ -204,7 +204,9 @@ def profile_out(profile: AffiliateProfile) -> dict:
     return {
         "handle": profile.handle, "state": profile.state, "website": profile.website, "channels": profile.channels,
         "legal_name": profile.legal_name, "vat_id": profile.vat_id, "payout_details": profile.payout_details, "skrill_email": profile.skrill_email,
-        "phone": profile.phone, "phone_verified": profile.phone_verified_at is not None, "identity_checked": profile.id_checked_at is not None,
+        "phone": profile.phone, "phone_verified": verification.phone_proven(profile), "identity_checked": profile.id_checked_at is not None or verification.identified(profile),
+        # with UltraVerify: where they have it checked, and until when one who was there before is asked to be met
+        "identity_url": hosts.verify_url("home") if verification.enabled() and not verification.identified(profile) else "", "identity_by": day(verification.asked_by(profile)),
         "created": day(profile.created), "active_since": day(profile.activated_at), "leaving": services.leaving(profile),
         "payouts_from": day(profile.payouts_from),
         "superaffiliate": profile.superaffiliate.handle if profile.superaffiliate_id else "",
@@ -306,7 +308,7 @@ def edit(request):
 
 def send_code(request):
     profile = own_profile(request)
-    if profile.phone_verified_at:
+    if verification.phone_proven(profile):
         raise Refused(409, "proven", "The phone number is proven already")
     if too_many(request, "affiliate-text", 3, 3600, key=str(profile.pk)):
         raise Refused(429, "too_many_requests", "Three texts an hour are enough. Try again later.")
@@ -322,7 +324,7 @@ def send_code(request):
 def confirm_code(request):
     profile = own_profile(request)
     code = text(body_of(request), "code", 16, 1)
-    if not profile.phone_verified_at:
+    if not verification.phone_proven(profile):
         if too_many(request, "affiliate-code", 10, 900, key=str(profile.pk)):
             raise Refused(429, "too_many_requests", "Too many attempts. Wait fifteen minutes and try again.")
         if not services.confirm_phone(profile, code):

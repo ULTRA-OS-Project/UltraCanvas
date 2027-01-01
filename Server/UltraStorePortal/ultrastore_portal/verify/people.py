@@ -64,6 +64,10 @@ def phone_proof(account: int | None) -> Proof | None:
     return Proof.objects.valid().filter(kind=Proof.PHONE, account=account).first() if account is not None else None
 
 
+class NoMoreTexts(Refused):
+    """No text now: a limit is used up. Asking again changes nothing until it is not."""
+
+
 def reached_at(account: int | None, number: str) -> bool:
     """Whether this number is the one that is proven to reach them."""
     proof = phone_proof(account)
@@ -84,10 +88,10 @@ def send_phone_code(user, number: str) -> str:
         try:
             row, code, used_up = phones.make(user.pk, cleaned)
         except phones.TooMany as refused:
-            raise Refused(str(refused)) from refused
+            raise NoMoreTexts(str(refused)) from refused
     if row is None:
         texts.used_up(used_up)       # outside the transaction: what is written of it stays
-        raise Refused("No text can be sent at the moment. Try again tomorrow.")
+        raise NoMoreTexts("No text can be sent at the moment. Try again tomorrow.")
     try:
         phones.send(cleaned, code)
     except texts.TextError as error:
@@ -113,6 +117,13 @@ def confirm_phone(user, code: str) -> Proof | None:
 
 
 # ------------------------------------------------- the mark beside their name
+
+def is_called(account: int | None, name: str) -> bool | None:
+    """Whether a name is the one that was checked, and nothing else of it;
+    None when nobody can say."""
+    person = services.opened_person(services.checked(account))
+    return _is_their_name(name, person) if person is not None else None
+
 
 def _is_their_name(shown: str, person: dict) -> bool:
     """Whether a displayed name is the one in the document. First names may be
