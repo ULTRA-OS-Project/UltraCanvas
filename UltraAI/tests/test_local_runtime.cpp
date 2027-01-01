@@ -1187,7 +1187,7 @@ void TestLocalPictures() {
     EXPECT_EQ(fx.fetcher.calls.size(), size_t(2));
     LocalModelInfo model;
     EXPECT_TRUE(rt.FindModel("painter", model) && model.installed);
-    EXPECT_EQ(fs::path(PathFromUtf8(model.primaryFile)).filename().string(), std::string("painter.gguf"));
+    EXPECT_EQ(PathToUtf8(PathFromUtf8(model.primaryFile).filename()), std::string("painter.gguf"));
     const fs::path text = PathFromUtf8(model.installedPath) / "text.gguf";
     EXPECT_EQ(Sha(text), fx.modelSha);
     std::error_code ec;

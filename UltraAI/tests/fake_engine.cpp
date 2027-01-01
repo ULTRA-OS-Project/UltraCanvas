@@ -210,7 +210,7 @@ int main(int argc, char** argv) {
     }
     if (!model.empty()) parts.push_back(model);
     for (const std::string& part : parts) {
-        std::ifstream in(part, std::ios::binary);
+        std::ifstream in(part, std::ios::binary);   // path-string-ok: argv, in the code page main() gets it in
         if (!in) {
             std::fprintf(stderr, "fake engine: cannot open model %s\n", part.c_str());
             return 1;
