@@ -3,6 +3,7 @@
 // 127.0.0.1:<ephemeral>, serves a scripted list of responses in order, and
 // captures every request (start line, headers, body) for assertions.
 // Built on UltraNet sockets — no external network, CI-safe.
+// Version: 0.2.0 - status 0: the connection closed without an answer
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -37,7 +38,7 @@ struct CapturedRequest {
 };
 
 struct ScriptedResponse {
-    int status = 200;
+    int status = 200;        // 0: no answer, the connection is closed on the request
     std::string body;
     std::string contentType = "application/json";
     // Extra response headers, e.g. {{"x-restli-id", "urn:li:share:1"}}.
@@ -122,6 +123,11 @@ private:
             request.startLine = eol == std::string::npos
                                     ? request.head : request.head.substr(0, eol);
             requests_.push_back(std::move(request));
+
+            if (response.status == 0) {
+                UltraNet_SocketClose(conn);
+                continue;
+            }
 
             std::string statusText = response.status == 200 ? "OK" : "Status";
             std::string wire = "HTTP/1.1 " + std::to_string(response.status) +

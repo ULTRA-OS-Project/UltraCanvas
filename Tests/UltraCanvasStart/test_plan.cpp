@@ -1,5 +1,6 @@
 // Tests/UltraCanvasStart/test_plan.cpp
 // The plan, the SDK names and the report.
+// Version: 0.1.9 - a server that does not answer is asked again, and said so
 // Version: 0.1.8 - which systems the prebuilt SDK is for, and the warning on the others
 // Version: 0.1.7 - the update from a server: the newest version with this machine's archive
 // Version: 0.1.6 - pub/LATEST: ParseLatestVersion, CheckSdkUpdate's failures,
@@ -422,9 +423,9 @@ TEST(SdkVersionToOffer_is_the_available_version_when_newer) {
 namespace {
 struct Answer { int status; std::string body; };
 
-// A Mac's update check against a server that answers in this order, and
-// must be asked for exactly these addresses under pub/.
-SdkUpdateCheck CheckOnMac(const std::vector<Answer>& answers, const std::vector<std::string>& addresses) {
+// A Mac's update check against a server that answers in this order (status 0:
+// not at all), and must be asked for exactly these addresses under pub/.
+SdkUpdateCheck AskOnMac(const std::vector<Answer>& answers, const std::vector<std::string>& addresses) {
     UltraNet_Initialize();
     std::vector<ultrasocial_test::ScriptedResponse> scripted;
     for (const Answer& answer : answers) scripted.push_back({ answer.status, answer.body, "text/plain", {} });
@@ -434,6 +435,11 @@ SdkUpdateCheck CheckOnMac(const std::vector<Answer>& answers, const std::vector<
     std::vector<std::string> asked;
     for (const auto& request : server.Requests()) asked.push_back(request.Path().substr(5));
     REQUIRE(asked == addresses);
+    return check;
+}
+
+SdkUpdateCheck CheckOnMac(const std::vector<Answer>& answers, const std::vector<std::string>& addresses) {
+    const SdkUpdateCheck check = AskOnMac(answers, addresses);
     REQUIRE(check.ok);
     REQUIRE(check.newer);
     return check;
@@ -464,6 +470,66 @@ TEST(CheckSdkUpdate_finds_the_newest_version_that_has_the_archive) {
     REQUIRE_EQ(check.latest, std::string("0.9.816"));
     REQUIRE_EQ(check.archive, std::string("UltraCanvas-SDK-MacOS-0.9.816-arm64.tar.gz"));
     REQUIRE_EQ(check.available, std::string("0.9.813"));
+}
+
+TEST(CheckSdkUpdate_asks_again_while_the_server_does_not_answer) {
+    const SdkUpdateCheck check = CheckOnMac(
+        { { 0, "" }, { 200, "0.9.816\n" },
+          { 503, "Busy" }, { 200, Sums({ "Linux-0.9.816-x86_64.tar.xz" }) },
+          { 0, "" }, { 503, "Busy" }, { 200, "0.9.813\n" },
+          { 0, "" }, { 200, Sums({ "MacOS-0.9.813-arm64.tar.gz" }) } },
+        { "LATEST", "LATEST", "0.9.816/SHA256SUMS", "0.9.816/SHA256SUMS",
+          "LATEST-MacOS-arm64", "LATEST-MacOS-arm64", "LATEST-MacOS-arm64",
+          "0.9.813/SHA256SUMS", "0.9.813/SHA256SUMS" });
+    REQUIRE_EQ(check.available, std::string("0.9.813"));
+    REQUIRE(check.error.empty());
+}
+
+TEST(CheckSdkUpdate_says_that_the_server_did_not_answer) {
+    // Three times, then the check has failed - it is not "no archive".
+    const std::string linuxOnly = Sums({ "Linux-0.9.816-x86_64.tar.xz" });
+    const SdkUpdateCheck sums = AskOnMac(
+        { { 200, "0.9.816\n" }, { 0, "" }, { 0, "" }, { 0, "" } },
+        { "LATEST", "0.9.816/SHA256SUMS", "0.9.816/SHA256SUMS", "0.9.816/SHA256SUMS" });
+    REQUIRE(!sums.ok);
+    REQUIRE(sums.error.find("did not answer") != std::string::npos);
+    REQUIRE(sums.error.find("0.9.816/SHA256SUMS") != std::string::npos);
+    REQUIRE(SdkVersionToOffer(sums, "0.9.800").empty());
+
+    const SdkUpdateCheck named = AskOnMac(
+        { { 200, "0.9.816\n" }, { 200, linuxOnly }, { 0, "" }, { 0, "" }, { 0, "" } },
+        { "LATEST", "0.9.816/SHA256SUMS", "LATEST-MacOS-arm64", "LATEST-MacOS-arm64", "LATEST-MacOS-arm64" });
+    REQUIRE(!named.ok);
+    REQUIRE(named.error.find("LATEST-MacOS-arm64") != std::string::npos);
+
+    const SdkUpdateCheck busy = AskOnMac(
+        { { 200, "0.9.816\n" }, { 200, linuxOnly }, { 200, "0.9.813\n" },
+          { 503, "" }, { 503, "" }, { 503, "" } },
+        { "LATEST", "0.9.816/SHA256SUMS", "LATEST-MacOS-arm64",
+          "0.9.813/SHA256SUMS", "0.9.813/SHA256SUMS", "0.9.813/SHA256SUMS" });
+    REQUIRE(!busy.ok);
+    REQUIRE(busy.error.find("answered 503") != std::string::npos);
+}
+
+TEST(DownloadSdk_asks_again_while_the_server_does_not_answer) {
+    namespace fs = std::filesystem;
+    UltraNet_Initialize();
+    const fs::path dir = fs::temp_directory_path() / "ucs-download-again-test";
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    const std::string name = "UltraCanvas-SDK-Linux-0.9.816-x86_64.tar.xz";
+    // The SHA-256 of "abc".
+    const std::string sums = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  " + name + "\n";
+    ultrasocial_test::FakeHttpServer server({ { 0, "", "text/plain", {} }, { 200, sums, "text/plain", {} },
+                                              { 0, "", "text/plain", {} }, { 200, "abc", "text/plain", {} } });
+    const SdkDownloadResult result = DownloadSdk(Platform::Linux, "0.9.816", "x86_64",
+                                                 UltraCanvas::PathToUtf8(dir), {}, server.BaseUrl() + "/pub/");
+    server.Join();
+    REQUIRE_EQ(result.error, std::string());
+    REQUIRE(result.ok);
+    REQUIRE_EQ(server.Requests().size(), size_t(4));
+    REQUIRE_EQ(fs::file_size(dir / name), std::uintmax_t(3));
+    fs::remove_all(dir);
 }
 
 TEST(CheckSdkUpdate_offers_nothing_a_platforms_file_cannot_back) {

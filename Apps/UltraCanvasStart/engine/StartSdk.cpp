@@ -1,4 +1,6 @@
 // Apps/UltraCanvasStart/engine/StartSdk.cpp
+// Version: 0.7.0 - a request the server does not answer is asked again, and a check it
+//                  left unanswered fails instead of finding no archive
 // Version: 0.6.0 - SdkFitsSystem, SdkSystemWarning
 // Version: 0.5.0 - CheckSdkUpdate falls back to LATEST-<OS>-<arch>, the newest
 //                  version with this machine's archive; SdkVersionToOffer
@@ -18,10 +20,12 @@
 #endif
 
 #include <cctype>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <regex>
 #include <sstream>
+#include <thread>
 
 namespace fs = std::filesystem;
 
@@ -38,6 +42,72 @@ std::string SdkOsName(Platform platform) {
         default:                return "Unknown";
     }
 }
+
+#if defined(ULTRACANVAS_HAS_NET) && ULTRACANVAS_HAS_NET
+// Whether the same request can go better in a moment: nothing answered, or
+// the server answered that it is in trouble (5xx). Not a reply that stays what
+// it is (404), a certificate that does not hold, or a transfer that broke off
+// after the reply had begun - a large archive is not fetched anew unasked.
+bool WorthAskingAgain(const UltraNetResult& result) {
+    if (result.httpStatus != 0) return result.httpStatus >= 500;
+    switch (result.code) {
+        case UltraNetResultCode::InvalidUrl:
+        case UltraNetResultCode::UnsupportedScheme:
+        case UltraNetResultCode::TlsCertificateInvalid:
+        case UltraNetResultCode::TlsCertificateExpired:
+        case UltraNetResultCode::TlsPublicKeyMismatch:
+        case UltraNetResultCode::Cancelled:
+        case UltraNetResultCode::InsufficientMemory:
+        case UltraNetResultCode::NotInitialized:
+            return false;
+        default:
+            return true;
+    }
+}
+
+// The request, and twice more after a pause while it is WorthAskingAgain: one
+// connection in fifty to start.ultraos.eu was reset on 2027-01-01.
+template <typename Request>
+UltraNetResult AskUpToThreeTimes(const Request& request) {
+    UltraNetResult result = request();
+    for (const int pauseMs : { 300, 1000 }) {
+        if (result.success || !WorthAskingAgain(result)) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(pauseMs));
+        result = request();
+    }
+    return result;
+}
+
+// One of the server's small text files. Three tries of ten seconds take as
+// long as the one of thirty that is the library's default.
+UltraNetResult GetTextFile(const std::string& url, bool https, std::string& text) {
+    UltraNetHttpOptions options;
+    options.httpsOnlyRedirects = https;
+    options.maxReceiveSize = 64 * 1024;
+    options.timeoutMs = 10000;
+    return AskUpToThreeTimes([&]() {
+        UltraNetResponse response;
+        const UltraNetResult result = UltraNet_HttpGet(url, response, options);
+        text = result.success ? response.GetBodyAsString() : std::string();
+        return result;
+    });
+}
+
+// The server said that it has no such file - as opposed to saying nothing.
+bool IsMissing(const UltraNetResult& result) {
+    return !result.success && result.httpStatus >= 400 && result.httpStatus < 500;
+}
+
+// A failure that is not IsMissing, as a sentence for the person.
+std::string WhyUnanswered(const std::string& url, const UltraNetResult& result) {
+    if (result.httpStatus != 0 && WorthAskingAgain(result)) {
+        return "The server is in trouble, try again later: " + url + " answered " +
+               std::to_string(result.httpStatus) + ".";
+    }
+    return (WorthAskingAgain(result) ? "The server did not answer, try again: " : "Could not reach ") + url +
+           (result.message.empty() ? "." : ": " + result.message);
+}
+#endif
 } // namespace
 
 std::string SdkArtifactName(Platform platform, const std::string& version,
@@ -138,22 +208,19 @@ SdkDownloadResult DownloadSdk(Platform platform, const std::string& version,
     const bool https = base.rfind("https://", 0) == 0;
 
     // 1. SHA256SUMS: says the version is there, and what the archive must be.
-    UltraNetResponse sumsResponse;
-    UltraNetHttpOptions sumsOptions;
-    sumsOptions.httpsOnlyRedirects = https;
-    sumsOptions.maxReceiveSize = 64 * 1024;
-    const UltraNetResult sums = UltraNet_HttpGet(sumsUrl, sumsResponse, sumsOptions);
+    std::string sumsText;
+    const UltraNetResult sums = GetTextFile(sumsUrl, https, sumsText);
     if (!sums.success) {
         if (sums.httpStatus == 404) {
             out.error = "UltraCanvas " + version + " is not on " + base + " (yet): " + sumsUrl +
                         " answered 404.\n\nA release is uploaded a few minutes after its build; "
                         "the same archive is on " + SdkReleasePage(version) + ".";
         } else {
-            out.error = "Could not reach " + sumsUrl + ": " + sums.message;
+            out.error = WhyUnanswered(sumsUrl, sums);
         }
         return out;
     }
-    const std::string expected = ChecksumFor(sumsResponse.GetBodyAsString(), archiveName);
+    const std::string expected = ChecksumFor(sumsText, archiveName);
     if (expected.empty()) {
         out.error = sumsUrl + " does not list " + archiveName +
                     ": this platform's SDK is missing from version " + version + ".";
@@ -168,8 +235,10 @@ SdkDownloadResult DownloadSdk(Platform platform, const std::string& version,
     request.options.httpsOnlyRedirects = https;
     request.options.outputFilePath = UltraCanvas::PathToUtf8(part);
     request.onDownloadProgress = progress;
-    UltraNetResponse archiveResponse;
-    const UltraNetResult got = UltraNet_HttpRequest(request, archiveResponse);
+    const UltraNetResult got = AskUpToThreeTimes([&request]() {
+        UltraNetResponse response;
+        return UltraNet_HttpRequest(request, response);
+    });
     if (!got.success) {
         fs::remove(part, ec);
         out.error = got.httpStatus == 404
@@ -314,52 +383,53 @@ SdkUpdateCheck CheckSdkUpdate(Platform platform, const std::string& installed,
         }
     }
     const bool https = base.rfind("https://", 0) == 0;
-    UltraNetHttpOptions options;
-    options.httpsOnlyRedirects = https;
-    options.maxReceiveSize = 64 * 1024;
 
     // 1. LATEST: the newest version the server has.
-    UltraNetResponse latestResponse;
-    const UltraNetResult latest = UltraNet_HttpGet(latestUrl, latestResponse, options);
+    std::string latestText;
+    const UltraNetResult latest = GetTextFile(latestUrl, https, latestText);
     if (!latest.success) {
         out.error = latest.httpStatus == 404
             ? latestUrl + " answered 404: the server names no newest version yet."
-            : "Could not reach " + latestUrl + ": " + latest.message;
+            : WhyUnanswered(latestUrl, latest);
         return out;
     }
-    out.latest = ParseLatestVersion(latestResponse.GetBodyAsString());
+    out.latest = ParseLatestVersion(latestText);
     if (out.latest.empty()) {
         out.error = latestUrl + " does not name a version (x.y.z on its first line).";
         return out;
     }
-    out.ok = true;
     out.archive = SdkArchiveName(platform, out.latest, architecture);
     out.newer = installed.empty() || CompareVersions(out.latest, installed) > 0;
 
     // 2. Its SHA256SUMS: is there an archive for this machine? Asked even
     // when it is not newer, so a caller that later compares it with another
-    // installed version (the window, after a Find...) still knows.
+    // installed version (the window, after a Find...) still knows. From here
+    // on, a file the server does not have is an answer; no answer is none,
+    // and the check fails (out.error) rather than find no archive.
     const auto hasArchive = [&](const std::string& version) {
-        UltraNetResponse response;
-        const UltraNetResult sums = UltraNet_HttpGet(SdkChecksumsUrl(version, base), response, options);
-        return sums.success && !ChecksumFor(response.GetBodyAsString(),
-                                            SdkArchiveName(platform, version, architecture)).empty();
+        const std::string url = SdkChecksumsUrl(version, base);
+        std::string text;
+        const UltraNetResult sums = GetTextFile(url, https, text);
+        if (!sums.success && !IsMissing(sums)) out.error = WhyUnanswered(url, sums);
+        return !ChecksumFor(text, SdkArchiveName(platform, version, architecture)).empty();
     };
-    if (hasArchive(out.latest)) {
-        out.available = out.latest;
+    if (hasArchive(out.latest)) out.available = out.latest;
+    if (!out.available.empty() || !out.error.empty()) {
+        out.ok = out.error.empty();
         return out;
     }
 
     // 3. No: the newest version that has one. Never one above LATEST - that
     // was set back from it, so it is not to be offered.
-    UltraNetResponse platformResponse;
-    const UltraNetResult named =
-        UltraNet_HttpGet(SdkPlatformLatestUrl(platform, architecture, base), platformResponse, options);
-    const std::string version = named.success ? ParseLatestVersion(platformResponse.GetBodyAsString())
-                                              : std::string();
+    const std::string platformUrl = SdkPlatformLatestUrl(platform, architecture, base);
+    std::string platformText;
+    const UltraNetResult named = GetTextFile(platformUrl, https, platformText);
+    if (!named.success && !IsMissing(named)) out.error = WhyUnanswered(platformUrl, named);
+    const std::string version = ParseLatestVersion(platformText);
     if (!version.empty() && CompareVersions(version, out.latest) <= 0 && hasArchive(version)) {
         out.available = version;
     }
+    out.ok = out.error.empty();
     return out;
 #else
     (void)platform;

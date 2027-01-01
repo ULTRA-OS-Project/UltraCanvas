@@ -1,4 +1,5 @@
 // Apps/UltraCanvasStart/ui/UltraCanvasStartWindow.cpp
+// Version: 0.8.1 - "Newest SDK" says when the server did not answer
 // Version: 0.8.0 - the Framework step warns where the prebuilt SDK is not for this
 //                  system (a Linux other than Ubuntu 22.04), and Download asks first
 // Version: 0.7.2 - the checks' scrollbar is the theme's
@@ -1321,7 +1322,7 @@ void UltraCanvasStartWindow::RefreshUpdateRow() {
         text = SdkDownloadAvailable() ? "not asked yet"
                                       : "this build cannot ask; the newest is named in " + SdkLatestUrl();
     } else if (!update_.ok) {
-        text = "could not ask: " + update_.error;
+        text = update_.error;   // a sentence of its own
     } else {
         // Measured against the SDK in the prefix field now, which a
         // Download, Unpack... or Find... may have changed since the check.
