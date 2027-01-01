@@ -3,7 +3,6 @@
 // the pages read to the end, an order put on the account, which licences
 // come to this machine - checked, good today, the newest - and which stay,
 // and the sentence of each purchase.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "fixtures.h"

@@ -38,14 +38,6 @@
 #   ARCH=<label>   the architecture label in the name (default as the suite
 #                  packagers derive it: x86_64 or arm64)
 #
-# Version: 1.5.0 - the read-me names the processor the archive is for
-# Version: 1.4.0 - THIRD_PARTY_LICENSES.md in the archive
-# Version: 1.3.0 - the Windows DLL closure is read by scripts/pe_imports.py in
-#                  one process, not by a loop of objdump per DLL, and a
-#                  closure of zero DLLs is an error
-# Version: 1.2.0 - the Windows package takes the console companion
-#                  (UltraCanvasStart.com) along
-# Version: 1.1.0 - the Linux archive is xz
 # Author: UltraCanvas Framework / ULTRA OS
 set -euo pipefail
 

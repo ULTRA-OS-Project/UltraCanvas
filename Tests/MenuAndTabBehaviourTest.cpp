@@ -75,19 +75,6 @@
 // the menu is drawn into an offscreen surface read back pixel by pixel. The
 // fade is read off a second stand-in whose "screen" is an offscreen surface,
 // so UpdateAndRender() composites onto it exactly as onto a real window.
-// Version: 1.12.0 - a click on a row with a submenu open runs that row's own action
-// Version: 1.11.0 - a long menu's scrollbar and wheel with a submenu open beside it
-// Version: 1.10.0 - the suggestions under a text field (UltraCanvasAutoComplete): capitals and accents
-// Version: 1.9.0 - a header's on/off switch (HeaderSwitch)
-// Version: 1.8.0 - a context menu with no room on either side of its point moves up to fit whole
-// Version: 1.7.0 - one Escape (press and release) closes one popup: the submenu, then the menu
-// Version: 1.6.0 - menu bar items measured in their own font
-// Version: 1.5.0 - a tall menu bar dropdown stays under its bar
-// Version: 1.4.0 - anchored menus and menubar drop-downs; symbolic icon tint
-// Version: 1.3.0 - popups blend over the window; the menu's rounded, shadowed panel
-// Version: 1.2.0 - the whole popup fades, composited by the window at its opacity
-// Version: 1.1.0 - activating an item with no application
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAutoComplete.h"

@@ -13,8 +13,6 @@
 // Usage: CDRWriterTest [output.cdr]
 // The export is kept on disk (default: cdr_writer_roundtrip.cdr in the
 // working directory). Exit code is the number of failed checks.
-// Version: 1.2.0
-// Last Modified: 2026-08-26
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/Plugins/Vector/UltraCanvasCDRConverter.h"

@@ -1,11 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopStickerboard.cpp
 // Sticky notes over the wallpaper. See the header.
-// Version: 0.2.0 - a note's controls in the light theme's colours whatever the
-//                  desktop's look: the paper is always light, so its text, caret,
-//                  grip and buttons stay dark on it in a dark look too
-// Version: 0.1.1 - the notes and the "+" are added to the board (they were
-//                  placed, never added, so none showed)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopStickerboard.h"

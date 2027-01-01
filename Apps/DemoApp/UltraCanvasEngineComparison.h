@@ -2,8 +2,6 @@
 // Shared pieces of the demo's "Chart Engine Comparison" page: every chart that
 // has an engine port is shown next to the legacy chart it will replace, on the
 // same data, so the two can be compared before the switch.
-// Version: 1.0.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -10,18 +10,6 @@
 // are fetched as the message arrives, the rest when asked for, and a local
 // file is uploaded as a photo, a video or a file - encrypted (AES-256-CTR,
 // the m.file format) in an encrypted room.
-// Version: 0.2.9 - when someone was last online (lastSeen_, from m.presence)
-// Version: 0.2.8 - reactions: Room::reactions (the m.reaction events seen), ApplyReaction, ReactionsOn
-// Version: 0.2.7 - the pictures: a room's (m.room.avatar) and its members' (m.room.member avatar_url),
-//                  fetched as small thumbnails, on the conversations, contacts and messages
-// Version: 0.2.6 - TransferProgress while a file uploads to or downloads from the content repository
-// Version: 0.2.5 - SendVoiceNote (m.audio as a voice message); VoiceNotes
-// Version: 0.2.4 - DeleteMessage's scope (for everyone only), GetDeleteChoices
-// Version: 0.2.3 - SearchMessages: a room's history read page by page and matched on this device
-// Version: 0.2.2 - preview pictures sent along; SetCreateEncrypted (tests)
-// Version: 0.2.1 - attachments: downloaded (plain and encrypted), SendImage / SendVideo / SendFile
-// Version: 0.2.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 

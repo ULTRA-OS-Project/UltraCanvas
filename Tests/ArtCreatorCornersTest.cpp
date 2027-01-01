@@ -8,8 +8,6 @@
 // (PathOps::RoundedRectSegs) reads as its rectangle, and a curve that is no
 // rounded polygon (an ellipse quarter that is no circle, an open line) is
 // not taken for one. Headless.
-// Version: 1.0.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorCorners.h"

@@ -11,12 +11,6 @@
 // else - is shown as a free point: a ring in its direction across the grid,
 // kept inside the frame (SetFreePoint).
 //
-// Version: 1.3.0 - cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
-// Version: 1.2.0 - ReferencePointPickerStyle::FromTheme, ApplyTheme: the picker follows the theme; a SetStyle by
-//                  hand stops the following
-// Version: 1.1.0 - SetFreePoint: a point off the nine, drawn as a ring kept inside the frame
-// Version: 1.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 

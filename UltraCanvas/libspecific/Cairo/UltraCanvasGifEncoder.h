@@ -1,8 +1,5 @@
 // libspecific/Cairo/UltraCanvasGifEncoder.h
 // Self-contained single-frame GIF89a encoder (median-cut quantisation + LZW).
-// Version: 1.1.0 - EncodeGif: the file in memory, for the libvips saver
-//                  (VipsGifPlugin)
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 //
 // WHY THIS EXISTS

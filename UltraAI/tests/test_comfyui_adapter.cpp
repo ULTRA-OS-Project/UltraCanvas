@@ -149,6 +149,20 @@ void TestTextToImageThroughPolling() {
                           "&type=output"));
 }
 
+// "Gr\xFC dich" is Latin-1, not UTF-8: the byte reaches the wire as U+FFFD
+// instead of throwing.
+void TestInvalidUtf8() {
+    auto transport = std::make_shared<ScriptedTransport>();
+    transport->ScriptResponse(JsonResponse(400, json::object()));
+    ImageGenRequest req;
+    req.prompt = "Gr\xFC dich";
+    MakeFast(req.options);
+    CreateComfyUIImageGen(Config(), nullptr, transport)->Generate(req);
+    EXPECT_EQ(transport->Requests().size(), size_t(1));
+    EXPECT_TRUE(json::parse(transport->Requests()[0].body).dump()
+                    .find("Gr\xEF\xBF\xBD dich") != std::string::npos);
+}
+
 void TestImageToImageUploadsSource() {
     auto transport = std::make_shared<ScriptedTransport>();
     transport->ScriptResponse(JsonResponse(200, json{{"name", "src.png"},
@@ -620,6 +634,7 @@ void TestFactoryRegistration() {
 
 int main() {
     TestTextToImageThroughPolling();
+    TestInvalidUtf8();
     TestImageToImageUploadsSource();
     TestWebSocketProgressAndPreviews();
     TestNodeErrorsMapToModelNotFound();

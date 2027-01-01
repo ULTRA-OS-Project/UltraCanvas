@@ -1,0 +1,32 @@
+# UltraCanvas/include/UltraCanvasDesktopShell.h
+
+- **1.30.0** (2026-12-29) DesktopAudioOutput::headphones and bluetooth: what the sound is played through
+- **1.29.0** UltraCanvasGlobalShortcut::IsSessionManaged; the keys' names as KeyShortcut (UltraCanvasKeyShortcut.h) writes them, on every backend
+- **1.28.0** DesktopScreenInfo::widthMillimetres and heightMillimetres, DiagonalInches and Dpi: how large the monitor is; pixelWidth and pixelHeight, its resolution
+- **1.27.0** DesktopScreenInfo::model and builtIn: what the monitor is called on its case ("DELL U2720Q"), and whether it is the computer's own panel
+- **1.26.0** DesktopScreenInfo::name: the monitor's name where the system gives one, for what is kept per monitor
+- **1.25.0** DesktopNoticeKind: a notice says whether its count is the publisher's own or a total of other programs' (UltraNotifications'), which no taskbar button shows
+- **1.24.0** UltraCanvasLauncherCounts: the numbers other programs put on their icons (com.canonical.Unity.LauncherEntry on Linux), for a taskbar to show
+- **1.23.0** CanReplaceSystemDesktop(Instead) is false on a Windows without a host for its Store applications (Windows 10), and GetSystemDesktopSwitchUnavailableReason(how) says so
+- **1.22.1** CanOpenDisplaySettings is false on Windows while no Microsoft Store application can show its window (a desktop instead of Explorer on Windows 10)
+- **1.22.0** DesktopLaunchOptions: LaunchApplication as administrator and, on Windows, in a compatibility mode (CanLaunchAsAdministrator, CompatibilityModes); ApplicationEntryFromFile - a program, shortcut or desktop entry a person dropped on a launcher
+- **1.21.0** DesktopDeviceActivity::batterySecondsToEmpty and batterySecondsToFull: the time the battery lasts or takes to fill, where the system says (-1 else)
+- **1.20.0** DesktopScreenInfo::scale and DesktopScreenImage::scale: capture pixels per unit of ListScreens (1 except on macOS, a display's backing scale there); macOS captures the display the mouse pointer is on, not always the main one
+- **1.19.0** macOS answers GetScreenSize, ListScreens and GetPointerPosition: its displays and the pointer in points, the units its windows are placed in
+- **1.18.0** KillProcess: end a program by its process id (a newer copy of an application ending an older one, UltraCanvasSingleInstance); FindApplicationIcon: an application's icon from its id
+- **1.17.0** GetPointerPosition: where the mouse pointer is on the screen
+- **1.16.0** CanCaptureScreen; macOS captures the screen (ScreenCaptureKit, the main display, in its pixels with 0,0 at its top-left corner)
+- **1.15.0** UltraCanvasGlobalShortcut::StartExclusive: the key reaches nothing else (Windows: a low-level hook that swallows it - Print Screen past the Snipping Tool)
+- **1.14.0** CaptureWindowImage (a taskbar's window previews); DesktopWindowInfo::appUserModelId (Windows' application identity: Store applications' icons and names, grouping)
+- **1.13.0** CaptureScreenArea (one rectangle of the screen, for a screenshot tool and a screen recorder), DesktopScreenImage::x / y, DefaultRecordingPath
+- **1.12.0** DesktopScreenInfo::number (Windows' own display numbers)
+- **1.11.0** DesktopWindowInfo::maximized
+- **1.10.0** GetWindowBounds, MoveWindow, BringWindowOnScreen, KillWindowProcess; CloseWindow brings the window to the front
+- **1.9.0** CloseWindow shows a minimized window before asking it to close
+- **1.8.0** FindProgram / LaunchProgram find a sibling application's bundle on macOS
+- **1.8.0** OpenDisplaySettings, CanOpenDisplaySettings
+- **1.7.0** LockSession; the loudspeaker's volume (ReadAudioOutput, SetAudioOutputVolume, SetAudioOutputMuted); a tray icon's menu as data (DesktopTrayMenuItem, ActivateMenuItem); EndSession and the tray on Linux too
+- **1.6.0** GetSystemDesktopSwitchUnavailableReason (no switch from an MSIX package)
+- **1.5.0** ListScreens; Microsoft Store applications on Windows; "Super" alone, a tap of the Win key
+- **1.4.0** instead of the system's desktop (DesktopReplacement::Instead), the notification area (UltraCanvasTrayHost), EndSession
+- **1.3.0** in place of the system's desktop (ReplaceSystemDesktop)

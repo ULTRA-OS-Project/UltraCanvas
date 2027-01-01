@@ -2,7 +2,6 @@
 // Module lifecycle, configuration, host-capability probing, and the shared
 // pure helpers (name validation, mapping manifest, path resolution).
 // Linux / ULTRA OS only.
-// Version: 0.1.0 (Stage 1)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWinInternal.h"

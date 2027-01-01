@@ -1,12 +1,5 @@
 // Apps/UltraAIApp/UltraAIColibriPage.cpp
 // The settings window's "Colibri" page (UltraAIColibriPage.h).
-// Version: 0.3.1 - the model list: sizes in colibri's units, a wider picker, "recommended"
-//                  said under it; Install colibri hidden while the models are listed
-// Version: 0.3.0 - Install colibri: Python, colibri's release and a model, with
-//                  progress and Cancel; the notes say UltraAI installs it
-// Version: 0.2.0 - WatchColibriWait; "Open colibri's chat" only when the page answers
-// Version: 0.1.0
-// Last Modified: 2026-12-14
 // Author: UltraAI Module
 
 #include "UltraAIColibriPage.h"

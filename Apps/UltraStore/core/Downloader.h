@@ -4,7 +4,6 @@
 // request, the finished file is checked against the catalog's SHA-256 and
 // renamed into place, and a wrong hash deletes it. One transfer at a time
 // per Downloader; Pause / Resume / Cancel act on it from any thread.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

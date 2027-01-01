@@ -12,12 +12,6 @@
 // store there is only what came with the OpenSSL build. SSL_CERT_FILE or
 // SSL_CERT_DIR, when set, is taken as the whole answer instead.
 //
-// Version: 0.3.0 - iOS: a chain OpenSSL finds no root for is judged by the system (SecTrust)
-// Version: 0.2.1 - a signature that does not hold names its signer on every OpenSSL
-//                  build: looked up by the signer info when CMS_verify attached none
-// Version: 0.2.0 - the system's roots include Windows' ROOT store and macOS's
-//                  anchors and trust settings
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCrypt/UltraCryptX509.h"
 

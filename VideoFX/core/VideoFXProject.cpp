@@ -10,12 +10,6 @@
 //     "title": "...", "output": "out.mp4", "settings": {...},
 //     "segments": [ {...}, ... ] }                       a timeline, or
 //     "slideshow": { "images": [...], "options": {...} } a slideshow
-// Version: 0.18.0 - a program's project file that carries the engine's project under "project" (an
-//                  .ultravideo) is read for it; a text overlay's formatted text (fontFamily, richText, richTextHeight,
-//                  textAlign, lineSpacing, letterSpacing)
-// Version: 0.16.0 - overlays[].effects
-// Version: 0.13.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 
 #include "VideoFXProject.h"

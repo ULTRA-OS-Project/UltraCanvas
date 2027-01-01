@@ -15,9 +15,6 @@
 // decides when it opens and closes (UltraDesktopWindow: a short rest on the
 // button, a grace time after the pointer leaves both); onPointerInside and
 // onPointerOutside tell it where the pointer is.
-// Version: 0.2.0 - live compositor thumbnails (ShowWindowThumbnail), minimized windows
-//                  included; elsewhere a minimized window shows its last captured picture
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

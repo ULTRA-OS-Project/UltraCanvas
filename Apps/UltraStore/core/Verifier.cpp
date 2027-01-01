@@ -1,7 +1,5 @@
 // Apps/UltraStore/core/Verifier.cpp
 // Signatures and hashes (Verifier.h), on UltraCrypt.
-// Version: 0.1.1 - the messages a person reads through Tr, as whole sentences
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "Verifier.h"
 

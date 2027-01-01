@@ -9,7 +9,6 @@
 // Layout in the account folder: `ultramail.vault` (the encrypted store) and
 // `device.key` (the random passphrase that unlocks it without a prompt). Keys
 // are "mail.ultramail.<account>" plus ".oauth.access|refresh|expires".
-// Version: 0.7.0 - profile of UltraVault::DeviceKeyVault (was 0.6.0 in-app)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -12,9 +12,6 @@
 //
 // All of it runs inside an OwnUse::LentScope: what the worker asks its
 // models is the pool's use, not the owner's.
-// Version: 0.2.0 - the owner's own use of AI comes first
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraAI Module
 
 #include "PoolInternal.h"

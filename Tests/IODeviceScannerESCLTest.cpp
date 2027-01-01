@@ -7,7 +7,6 @@
 // a millimetre) and the XML, whose elements are namespace-prefixed with
 // prefixes the vendor chooses. Neither needs a scanner to test, which is why
 // they live in their own translation unit.
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "IODeviceManager/UltraCanvasIODeviceScannerESCLProtocol.h"

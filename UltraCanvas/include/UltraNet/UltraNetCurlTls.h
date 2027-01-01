@@ -14,7 +14,6 @@
 //                      CRYPT_E_REVOCATION_OFFLINE. Best effort still refuses
 //                      a certificate that IS revoked - the check browsers make.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -1,8 +1,5 @@
 // libspecific/Video/IVideoBackend.h
 // Abstract video backend interface (one impl per platform media framework)
-// Version: 0.2.0 - a capture session's light and zoom; SetCameraBackend
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 

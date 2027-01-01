@@ -1,8 +1,5 @@
 // core/UltraCanvasElementPlugins.cpp
 // Element plugin registry and DSO loader
-// Version: 1.0.1 - a plugin is called only when it was compiled against this build's framework headers
-// Version: 1.0.0
-// Last Modified: 2026-08-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasElementPlugins.h"

@@ -6,9 +6,6 @@
  * (Table, TableCell), moves the caret and checks the events the application
  * sends back - the last the grid's new active cell. Exits 0 when every check
  * passes.
- * Version: 1.3.0 - a spreadsheet's cells as objects, and its active descendant
- * Version: 1.2.0
- * Last Modified: 2026-10-08
  * Author: UltraCanvas Framework */
 
 #include <atspi/atspi.h>

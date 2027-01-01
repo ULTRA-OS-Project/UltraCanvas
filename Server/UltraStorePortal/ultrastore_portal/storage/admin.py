@@ -1,8 +1,5 @@
 """The storage offers in the admin site (/admin/), as they are. They are
 set on the operator's page (/operator/storage/), which keeps the audit log.
-
-Version: 0.2.0 - the first and the last day
-Version: 0.1.0
 """
 
 from django.contrib import admin

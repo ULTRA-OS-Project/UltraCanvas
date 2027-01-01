@@ -1,8 +1,5 @@
 // include/ISpellCheckBackend.h
 // Abstract spell-check backend interface bridging native OS spell services and Hunspell
-// Version: 1.1.1 - GetPreferredLanguageHint is a tie-breaker after the desktop's languages
-// Version: 1.1.0
-// Last Modified: 2026-09-15
 // Author: UltraCanvas Framework
 #pragma once
 

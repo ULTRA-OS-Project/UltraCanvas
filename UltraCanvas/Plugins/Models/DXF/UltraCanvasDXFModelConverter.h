@@ -15,8 +15,6 @@
 // — text, dimensions, hatches, splines, arcs — is not read, and the reader
 // says so rather than producing a suspiciously empty model.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 #pragma once
 

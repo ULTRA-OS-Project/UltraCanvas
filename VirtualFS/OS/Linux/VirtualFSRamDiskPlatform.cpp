@@ -10,8 +10,6 @@
 // limit, so a per-disc quota is not available without root. capacityBytes
 // therefore reports the space free on the tmpfs, and the requested size is
 // only checked for feasibility up front.
-// Version: 1.2.0 - PlatformPreferredBacking
-// Last Modified: 2026-10-13
 // Author: ULTRA OS Framework
 
 #include "VirtualFS/VirtualFSRamDiskPlatform.h"

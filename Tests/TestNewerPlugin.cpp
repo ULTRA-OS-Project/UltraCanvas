@@ -5,8 +5,6 @@
 // anything. (It asked only for version 1 until 2026-11, whatever it was
 // built for.)
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-01
 // Author: UltraCanvas Framework
 
 // What a plugin built by a framework one table version ahead requires.

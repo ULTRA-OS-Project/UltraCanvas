@@ -1,8 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopNewsSources.cpp
 // The news feeds the widget board offers. See the header.
-// Version: 0.3.0 - every country has a feed; the table is by country, the language beside each
-// Version: 0.2.0 - FirstNewsSource: the feed a new desktop starts with
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopNewsSources.h"

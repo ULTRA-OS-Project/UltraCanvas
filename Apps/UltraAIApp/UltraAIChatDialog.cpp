@@ -1,10 +1,4 @@
 // Apps/UltraAIApp/UltraAIChatDialog.cpp
-// Version: 0.4.0 - any picture, drawing or 3D model can be attached (FileLoader's list); what models
-//                  do not read is sent as PNG or JPEG
-// Version: 0.3.2 - its texts go through Tr; its frames follow the theme (FrameWithRule)
-// Version: 0.3.1 - says what a colibri request waits for (WatchColibriWait)
-// Version: 0.3.0 - the playground panel
-// Version: 0.1.0
 
 #include "UltraAIChatDialog.h"
 

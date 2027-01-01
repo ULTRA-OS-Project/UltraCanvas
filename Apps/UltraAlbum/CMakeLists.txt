@@ -3,7 +3,6 @@
 # the album widget and UltraCanvasPhotoLibrary. On Android it is
 # libUltraAlbum.so, the library its APK's activity loads (android/); on a
 # desktop an executable that reads folders.
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT ULTRACANVAS_LIBRARY)

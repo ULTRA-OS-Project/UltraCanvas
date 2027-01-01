@@ -27,8 +27,6 @@
 //   preview->ShowExport(UltraCanvasFileLoader::GetSaveSettings("webp"), FileSaveImageSize());
 //   row->AddChild(preview);
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 

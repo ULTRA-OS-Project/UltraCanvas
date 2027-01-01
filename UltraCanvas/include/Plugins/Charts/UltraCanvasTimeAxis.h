@@ -7,8 +7,6 @@
 // The type is double so sub-day scales (hours, minutes) work - the fractional
 // part is the fraction of the day.
 //
-// Version: 1.0.0
-// Last Modified: 2026-07-31
 // Author: UltraCanvas Framework
 #pragma once
 

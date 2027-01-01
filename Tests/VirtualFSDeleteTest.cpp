@@ -19,8 +19,6 @@
 // (ctest passes one in the build tree), else to the system temp directory -
 // never to the current directory, which run from the repository root put
 // them into the source tree, where they were once committed.
-// Version: 1.1.1
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework
 
 #include "VirtualFS/VirtualFS.h"

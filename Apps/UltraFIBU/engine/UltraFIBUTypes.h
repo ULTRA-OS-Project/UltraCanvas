@@ -13,7 +13,6 @@
 //    or a rate; the Steuerschluessel table below holds it, versioned by
 //    validity date, so a rate change or the yearly UStVA form change is a new
 //    row rather than a new code path.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

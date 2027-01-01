@@ -1,18 +1,5 @@
 // include/UltraCanvasBreadcrumb.h
 // Hierarchical breadcrumb navigation control with overflow handling and per-item dropdowns
-// Version: 1.11.0 - cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
-// Version: 1.10.0 - BreadcrumbItem::contextMenuProvider: a right-click menu;
-//                  FolderBreadcrumbOptions::folderMenu: that menu for a folder;
-//                  FolderPathMenu: Open folder - with a file selected - and Copy path, ready made
-// Version: 1.9.1 - FolderBreadcrumbOptions::computerLabel empty by default: "Computer" in the
-//                  language shown
-// Version: 1.9.0 - BreadcrumbStyle::FromTheme, ApplyTheme: the breadcrumb follows the theme; a SetStyle by hand
-//                  stops the following
-// Version: 1.8.0 - FolderBreadcrumbOptions::driveLabel: what a drive is called on the
-//                  strip ("My Passport Ultra (D:)" for "D:")
-// Version: 1.7.0 - drop-downs open anchored to their crumb (SlotRectInWindow)
-// Version: 1.6.1
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 

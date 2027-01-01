@@ -1,9 +1,4 @@
 // Apps/SmartHomeCenter/ui/SmartHomeCenterControls.cpp
-// Version: 0.4.2 - a door lock's Lock / Unlock buttons are texts of their own (lock action), not the standard set's screen-lock words
-// Version: 0.4.1 - the blind's Open and Close buttons are texts of their own (blind action), not the state "Open"
-// Version: 0.4.0 - type sizes from the theme (Type), its words through Tr
-// Version: 0.3.0 - a dark look: the sliders and the sensor's reading keep their colours through a change of look
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SmartHomeCenterControls.h"
 #include "SmartHomeCenterStyle.h"

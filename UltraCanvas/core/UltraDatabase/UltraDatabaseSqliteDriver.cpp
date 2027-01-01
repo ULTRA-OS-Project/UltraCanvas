@@ -2,11 +2,6 @@
 // The built-in SQLite driver: opens file / in-memory databases and executes
 // parameterized statements on top of libsqlite3. Registered automatically the
 // first time the manager resolves a driver.
-// Version: 0.5.0 - a Cancel ends a wait for another connection's lock too, answering Cancelled
-//                  (sqlite3_interrupt reaches only a statement that runs)
-// Version: 0.4.0 - a connection with an encryptionKey opens through the encrypting VFS
-// Version: 0.3.2 - a statement that changes no rows reports none, not the last INSERT's
-// Version: 0.3.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDatabaseInternal.h"
 

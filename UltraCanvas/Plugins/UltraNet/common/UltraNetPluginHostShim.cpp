@@ -4,9 +4,6 @@
 //
 // Built with hidden visibility (the plug-in CMakeLists set it on this file):
 // the definitions are the plug-in's own and never interpose on the host's.
-// Version: 0.3.0 - ABI 4: the proxy resolver
-// Version: 0.2.0 - ABI 3: the mail-message builder, SSE streaming, cancel
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraNetPluginHostShim.h"
 

@@ -1,10 +1,5 @@
 // Apps/UltraPaint/UltraPaintAdjustPanel.cpp
 // UltraPaint's Adjust panel. See UltraPaintAdjustPanel.h.
-// Version: 1.2.1 - the corners are the theme's
-// Version: 1.2.0 - the Tint section; one MakeSliderRow behind every slider of the panel
-// Version: 1.1.1 - the sliders are reached by Tab; dragging one leaves the keys with the canvas
-// Version: 1.1.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraPaintAdjustPanel.h"

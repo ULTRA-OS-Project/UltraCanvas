@@ -19,8 +19,6 @@
 //    codes that are rejected. They are grouped under a warning, and left at
 //    the values the account arrived with unless deliberately touched.
 //
-// Version: 0.2.0 - a FormDialog: as tall as its texts are in the person's language
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef EDITACCOUNTDIALOG_H

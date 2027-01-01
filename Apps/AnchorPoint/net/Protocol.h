@@ -1,7 +1,6 @@
 // Apps/AnchorPoint/net/Protocol.h
 // AnchorPoint - file-transfer wire protocol (framing, offer/accept, chunking,
 // integrity verification, resume).
-// Version: 0.1.0
 // Author: AnchorPoint
 #pragma once
 

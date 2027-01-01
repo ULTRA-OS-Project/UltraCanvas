@@ -2,10 +2,6 @@
 // Demonstration of the UltraCanvasSpinner control: integer / decimal / list
 // value modes, vertical up-down and horizontal stepper layouts, wrapping,
 // prefixes / suffixes and custom formatting.
-// Version: 1.2.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                  spinner, each beside its read-out, every text sized to fit
-// Version: 1.1.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

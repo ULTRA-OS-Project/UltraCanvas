@@ -21,9 +21,6 @@
 // windows, and a second connection reads the requests a manager would get
 // (the client messages sent to the root). With a window manager on the
 // display those properties are the manager's, so the test does not run there.
-// Version: 1.1.0 - a window hidden on another desktop is withdrawn
-// Version: 1.0.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

@@ -27,8 +27,6 @@
 // The compressed ASCII form (a 'C' in the start section) and the binary form
 // are not read: neither has been written by a CAD system this century.
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-12
 // Author: UltraCanvas Framework
 #pragma once
 

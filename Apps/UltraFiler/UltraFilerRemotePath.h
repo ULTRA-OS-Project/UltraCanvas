@@ -18,8 +18,6 @@
 //
 // The account id is an UltraCloud slug and never contains '/', which is what
 // makes the split unambiguous.
-// Version: 1.3.0 - UniqueRemoteFilerName
-// Last Modified: 2026-10-17
 // Author: UltraCanvas Framework
 #pragma once
 

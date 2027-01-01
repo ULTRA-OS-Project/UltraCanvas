@@ -3,7 +3,6 @@
 // version, the Linux distribution, and whether x86_64 packages run here
 // through Rosetta. Pure helpers beside Detect() so each platform's rule is
 // testable on any platform.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

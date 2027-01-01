@@ -1,7 +1,5 @@
 // Plugins/UltraIM/irc/IrcModule.cpp
 // The module's entry point: ultraim_irc.so registers the IRC provider.
-// Version: 0.1.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework
 #include "IrcProvider.h"
 

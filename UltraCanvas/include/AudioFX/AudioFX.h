@@ -23,11 +23,6 @@
 //
 // What is built and what is still a plan: Docs/Modules/AudioFX/README.md.
 //
-// Version: 1.3.0 - a noise gate; another tempo at the same pitch
-// Version: 1.2.0 - loudness measured and brought to a target; noise reduction
-// Version: 1.1.0 - a limiter, a parametric and a graphic equaliser, a high shelf
-// Version: 1.0.0 - the buffer, 18 effects, the effect chain, the waveform
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

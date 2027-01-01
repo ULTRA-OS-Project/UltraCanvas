@@ -14,8 +14,6 @@
 // platform), each by its own template. Compiled on CI; the first elevated
 // run is its acceptance test - scripts/netmon-etw-acceptance.ps1 runs it.
 //
-// Version: 0.9.0
-// Last Modified: 2026-11-11
 // Author: UltraCanvas Framework / ULTRA OS
 
 #if !defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0A00

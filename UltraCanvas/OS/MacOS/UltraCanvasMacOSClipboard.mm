@@ -1,7 +1,5 @@
 // OS/MacOS/UltraCanvasMacOSClipboard.mm
 // macOS-specific clipboard implementation using NSPasteboard
-// Version: 1.1.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMacOSClipboard.h"

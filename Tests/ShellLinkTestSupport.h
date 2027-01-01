@@ -3,8 +3,6 @@
 // one back: the link reader itself (ShellLinkTest) and the file display that
 // lists shortcuts (FilerShortcutEntryTest). Checked-in binaries would say
 // nothing about what each test asserts; this says all of it.
-// Version: 1.0.0
-// Last Modified: 2026-09-05
 // Author: UltraCanvas Framework
 #pragma once
 

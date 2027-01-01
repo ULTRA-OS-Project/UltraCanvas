@@ -32,7 +32,6 @@
 // headless and testable (the tests feed it canned authority responses), and it
 // keeps every HTTPS setting - TLS verification, timeouts, proxies - in the one
 // place that owns networking.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

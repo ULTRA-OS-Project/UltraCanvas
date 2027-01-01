@@ -7,8 +7,6 @@
 // And the order both, and a tree, put names in: "Übersetzer" before "Zoom".
 //
 // Runs headless.
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #include "UltraCanvasFileRemoval.h"
 #include "UltraCanvasFilerWidget.h"

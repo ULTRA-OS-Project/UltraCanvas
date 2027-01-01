@@ -1,16 +1,5 @@
 // OS/WASM/UltraCanvasWASMApplication.cpp
 // WebAssembly (Emscripten) platform application implementation
-// Version: 2.5.1 - the export previews still being made are waited for before the image library shuts down
-// Version: 2.5.0 - the browser window's resize reaches the windows: a maximized one fills the
-//                  viewport again, every one takes a changed pixel ratio (zoom)
-// Version: 2.4.0 - DetectHostAppearanceNative: prefers-color-scheme, prefers-contrast and
-//                  prefers-reduced-motion, their change events posting a refresh
-// Version: 2.3.0 - RegisterPlatformBundledFonts: the bundled fonts' registration, shared with a tool
-// Version: 2.2.0 - input method composition: a transparent textarea takes the
-//   keyboard while the focused element draws compositions; its composition
-//   events become TextComposition events
-// Version: 2.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "../../include/UltraCanvasApplication.h"

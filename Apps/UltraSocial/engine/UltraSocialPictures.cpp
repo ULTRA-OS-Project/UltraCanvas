@@ -1,6 +1,4 @@
 // Apps/UltraSocial/engine/UltraSocialPictures.cpp
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialPictures.h"
 

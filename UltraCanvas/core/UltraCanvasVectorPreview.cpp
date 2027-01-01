@@ -3,12 +3,6 @@
 // half every caller shares: a VectorDocument fitted into an offscreen render
 // context and read back as a pixmap.
 //
-// Version: 1.4.0 - ImportVectorPages, PagedVectorSaveExtensions, ExportVectorPages
-// Version: 1.3.0 - CanImportVectorExtension, ImportableVectorExtensions: the
-//                 provider's ImportExtensions are opened, never previewed
-// Version: 1.2.0 - LoadVectorPreviewDocumentFromMemory
-// Version: 1.1.0
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorPreview.h"

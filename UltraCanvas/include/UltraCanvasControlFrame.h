@@ -14,8 +14,6 @@
 //   frame.focusColor = style.focusBorderColor;
 //   DrawControlFrame(ctx, GetLocalBounds(), frame);
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 

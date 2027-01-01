@@ -228,6 +228,36 @@ void TestVideoJobFailureAndRejectedModes() {
     EXPECT_EQ(gen2->Generate(noSource).error.code, ErrorCode::InvalidRequest);
 }
 
+// "Gr\xFC dich" is Latin-1, not UTF-8: the byte reaches the wire as U+FFFD
+// instead of throwing.
+void TestInvalidUtf8() {
+    const std::string sent = "Gr\xFC dich", wanted = "Gr\xEF\xBF\xBD dich";
+    // A refusal is answer enough: what matters is the request before it.
+    auto transport = std::make_shared<ScriptedTransport>();
+    for (int i = 0; i < 3; ++i) {
+        transport->ScriptResponse(JsonResponse(400, json::object()));
+    }
+    ProviderConfig cfg = VideoConfig();
+
+    VideoGenRequest video;
+    video.prompt = sent;
+    MakeFast(video.options);
+    CreateMiniMaxVideoGen(cfg, nullptr, transport)->Generate(video);
+    ImageGenRequest image;
+    image.prompt = sent;
+    CreateMiniMaxImageGen(cfg, nullptr, transport)->Generate(image);
+    SpeakRequest speech;
+    speech.text    = sent;
+    speech.voiceId = "male-qn-qingse";
+    CreateMiniMaxTextToSpeech(cfg, nullptr, transport)->Speak(speech);
+
+    const auto& requests = transport->Requests();
+    EXPECT_EQ(requests.size(), size_t(3));
+    EXPECT_EQ(json::parse(requests[0].body)["prompt"], wanted);
+    EXPECT_EQ(json::parse(requests[1].body)["prompt"], wanted);
+    EXPECT_EQ(json::parse(requests[2].body)["text"], wanted);
+}
+
 void TestVideoMissingCredentials() {
     auto transport = std::make_shared<ScriptedTransport>();
     VideoGenConfig cfg;
@@ -528,6 +558,7 @@ int main() {
     TestVideoImageToVideoAndUrlOnly();
     TestVideoBaseRespErrorInsideHttp200();
     TestVideoJobFailureAndRejectedModes();
+    TestInvalidUtf8();
     TestVideoMissingCredentials();
     TestVideoJobEvents();
     TestImageGeneration();

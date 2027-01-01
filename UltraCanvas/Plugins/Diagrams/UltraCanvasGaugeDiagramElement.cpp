@@ -1,15 +1,5 @@
 // Plugins/Diagrams/UltraCanvasGaugeDiagramElement.cpp
 // Implementation of comprehensive gauge element with 17 visual modes
-// Version: 2.15.0 - the clock's designs (RenderClockDesign; the drawing in UltraCanvasGaugeClockDesigns.cpp),
-//                  its seconds on or off, a compact Classic; the clock looks at the time five times a
-//                  second and is drawn when it has changed
-// Version: 2.14.0 - the dark look: ApplyTheme, Look / Own on the greys and the colour fields
-// Version: 2.13.0 - LinearBar's track takes SetTrackColor (it was a fixed light grey)
-// Version: 2.12.0 - SetRingCompact / SetRingValueText: CircularRing as a small inline marker (the ring
-//                  fills the element, no padding or minimum radius; the centre value can be left out)
-// Version: 2.11.0 - the analog clock's hands, ticks, rim and numbers in settable colours
-// Version: 2.10.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 // V2.10.0 changelog: LinearBar low-value fixes and warnings:
 //   - The fill pill keeps the bar's full corner radius at every value: it

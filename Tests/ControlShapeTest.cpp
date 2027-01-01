@@ -14,8 +14,6 @@
 // Buttons, fields and segments had four different corners, dropdown and text
 // field declared one they never drew, and the focus was a line of one or two
 // pixels, or a second frame inside the first.
-// Version: 1.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

@@ -34,13 +34,6 @@
 // and a port, which is a second query on every platform. The Windows branch
 // used to stop after the first one and hand back names nothing could connect
 // to, so eSCL scanners were discoverable everywhere except there.
-// Version: 0.4.0 - IServiceDiscoveryPlugin::Advertise / StopAdvertising (Avahi
-//                  entry group, Bonjour DNSServiceRegister, DnsServiceRegister)
-// Version: 0.3.2 - every entry point is guarded (UltraNetPluginGuard.h): an
-//                  exception becomes a PluginError result or an invalid
-//                  handle, never ends the process
-// Version: 0.3.1
-// Last Modified: 2026-10-21
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include <UltraNet/UltraNetCore.h>

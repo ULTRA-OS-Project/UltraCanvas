@@ -3,7 +3,6 @@
 // paths. Everything here runs WITHOUT Wine — tests that would need a real
 // wine binary skip themselves. The environments root is redirected to a
 // scratch directory so no user state is touched.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "test_framework.h"

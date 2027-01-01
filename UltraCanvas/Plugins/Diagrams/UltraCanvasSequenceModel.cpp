@@ -1,7 +1,5 @@
 // Plugins/Diagrams/UltraCanvasSequenceModel.cpp
 // UML sequence diagram model: lifelines, messages, fragments and notes
-// Version: 1.0.0
-// Last Modified: 2026-08-07
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasSequenceModel.h"

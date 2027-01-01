@@ -7,8 +7,6 @@
 // core service, per the Masterfile rule that framework-wide facilities are
 // never implemented inside a file-type plugin.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 #pragma once
 

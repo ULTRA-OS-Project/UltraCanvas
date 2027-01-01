@@ -18,10 +18,6 @@
 //
 // GDBus (GIO), on a private GMainContext in the adapter's own thread, so an
 // application's own GLib main loop is never touched.
-// Version: 0.3.1 - in monitor mode a notification says it is on screen (displayed)
-// Version: 0.3.0 - an installed server is started rather than replaced; the
-//                  presenter's own notifications are not read back
-// Version: 0.2.1 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "../../../core/UltraMessage/UltraMessageAdapter.h"

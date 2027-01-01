@@ -24,8 +24,6 @@
 // Every value is an UltraCryptSecureBuffer: implementations must never take or
 // hand back a secret in a std::string.
 //
-// Version: 0.2.0 - StoreResult::message is what the person reads
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ISECRETSTORE_H

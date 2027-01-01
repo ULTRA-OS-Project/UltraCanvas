@@ -26,8 +26,6 @@
 //   const std::filesystem::path onWindows = UltraCanvas::CrashDumpFolderFor(
 //       UltraCanvas::DataFolderPlatform::Windows, "", "C:/Users/erika/AppData/Local");
 //
-// Version: 1.0.0 - the crash dump folder, moved out of the crash reporter
-// Last Modified: 2026-10-27
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -2,15 +2,6 @@
 // The app-wide preferences behind the Settings window: the remote-image
 // policy, trusted websites (domain matching) and the reading options survive
 // a save and a load, and an old file keeps the defaults.
-// Version: 0.9.0 - spell_auto_correct
-// Version: 0.8.0 - spell_check, spell_language, spell_auto_language
-// Version: 0.7.0 - attachments (bottom / right)
-// Version: 0.6.0 - switch_on_quiet_sec (Settings > Mail > Connection)
-// Version: 0.5.0 - the sender-icon downloads are off by default
-// Version: 0.4.0 - folder_tree_content, account_order
-// Version: 0.3.0 - trusted_senders, blocked_senders
-// Version: 0.2.0 - link_display (status bar / tooltip)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "test_framework.h"

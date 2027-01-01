@@ -6,7 +6,6 @@
 // store's colours, a dark look where the browser asks for one, no script
 // or font from anywhere else - so what a buyer reads in a browser looks
 // like one product.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

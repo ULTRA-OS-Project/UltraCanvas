@@ -1,11 +1,5 @@
 // core/UltraCanvasColorSwatchBar.cpp
 // Platform-independent colour swatch strip implementation.
-// Version: 1.5.0 - the corners are the theme's
-// Version: 1.4.1 - the "auto" swatch has the corners of the others
-// Version: 1.4.0 - the "auto" swatch
-// Version: 1.3.0 - onColorHovered; full wrapped lines where they fit
-// Version: 1.2.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasColorSwatchBar.h"

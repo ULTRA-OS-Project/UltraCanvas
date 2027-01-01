@@ -1,12 +1,5 @@
 // core/UltraCanvasAutoComplete.cpp
 // AutoComplete text input with popup suggestion list (inherits TextInput, uses ListView popup)
-// Version: 4.3.0 - the suggestions in a panel like a menu's (ListView::SetOpenedLook), their rows the
-//                  theme's height (AutoCompleteStyle::RowHeight)
-// Version: 4.2.1 - the suggestions ignore capitals in every script; an accent may be left out
-// Version: 4.2.0 - onApplyItem, SetTabCompletes, minPopupWidth
-// Version: 4.1.0 - ForgetDestroyedWindow reaches its suggestion list, which SetWindow reaches too
-// Version: 4.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #include "UltraCanvasAutoComplete.h"
 #include "UltraCanvasWindow.h"

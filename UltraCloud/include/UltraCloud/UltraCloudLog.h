@@ -24,8 +24,6 @@
 // "code"): LoggableUrl masks them. Request and response bodies are not log
 // lines either - only the server's own reason when it refuses
 // (ServerErrorReason).
-// Version: 1.0.0
-// Last Modified: 2026-10-09
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -1,7 +1,5 @@
 // Plugins/Models/STL/UltraCanvasSTLPlugin.cpp
 // Implementation of the STL graphics plugin
-// Version: 1.0.0
-// Last Modified: 2026-06-21
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSTLPlugin.h"

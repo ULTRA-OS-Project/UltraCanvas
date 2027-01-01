@@ -1,7 +1,5 @@
 // core/UltraCanvasImageAnimation.cpp
 // Timer-driven frame stepping for animated images (GIF, animated WebP)
-// Version: 1.0.0
-// Last Modified: 2026-07-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasImageAnimation.h"

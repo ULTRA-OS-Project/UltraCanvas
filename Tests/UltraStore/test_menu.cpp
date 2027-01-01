@@ -4,7 +4,6 @@
 // with the runtime layer, run for real; an entry the person changed or
 // deleted, and another program's of the same name, left alone; the whole path
 // through the engine; nothing written for a store under another root.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "helpers.h"

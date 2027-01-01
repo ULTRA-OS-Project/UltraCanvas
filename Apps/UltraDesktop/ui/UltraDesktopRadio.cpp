@@ -1,8 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopRadio.cpp
 // The radio's stations and its player. See the header.
-// Version: 0.2.0 - the languages a station sends in
-// Version: 0.1.1 - a letter the directory lost ("S\uFFFDdwestfalen") is put back: WithLostLetters
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopRadio.h"

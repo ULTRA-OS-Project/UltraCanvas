@@ -30,7 +30,6 @@
 //       UltraDb_Query("app", "SELECT * FROM " + name + " LIMIT ?", { 50 }, rows);
 //   }
 //
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

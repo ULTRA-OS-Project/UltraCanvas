@@ -1,7 +1,5 @@
 // Apps/ChatCube/ui/ChatCubeMessageWindow.cpp
 // A message whole, in a window of its own (ChatCubeMessageWindow.h).
-// Version: 1.0.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "ChatCubeMessageWindow.h"

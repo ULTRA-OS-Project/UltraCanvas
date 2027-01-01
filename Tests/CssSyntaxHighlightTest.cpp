@@ -3,8 +3,6 @@
 // each piece of a stylesheet line gets, and that the tokens of a line always
 // add up to the line - the text area colours byte ranges from their lengths,
 // so a missing or extra byte shifts every colour after it.
-// Version: 1.0.0
-// Last Modified: 2026-09-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSyntaxTokenizer.h"

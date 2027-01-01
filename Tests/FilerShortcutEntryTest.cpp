@@ -12,9 +12,6 @@
 // the real program. A file that merely ends in ".lnk" is none of this.
 // Runs on Windows too (Tests/FilerTests.cmake), where the links name real
 // paths and a desktop entry's /bin/sh is a program this machine does not have.
-// Version: 1.2.0 - the type column's names
-// Version: 1.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFilerWidget.h"

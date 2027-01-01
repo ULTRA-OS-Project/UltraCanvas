@@ -3,7 +3,6 @@
 // never from rand() or a seeded PRNG — without modulo bias, and with at least
 // one character from every class asked for, since many sites insist on it.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ULTRAPASSWORD_PASSWORDGENERATOR_H

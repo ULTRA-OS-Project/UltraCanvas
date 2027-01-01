@@ -8,7 +8,6 @@
 // works for every scanner until someone names one "Lab.Scanner", so the
 // splitting is tested here rather than discovered there. None of it needs
 // Windows, or a network.
-// Version: 1.1.0
 // Author: UltraCanvas Framework
 
 #include "MdnsNames.h"

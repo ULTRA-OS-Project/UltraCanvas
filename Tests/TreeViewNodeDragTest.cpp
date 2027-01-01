@@ -19,8 +19,6 @@
 // - Removing the dragged row mid-drag ends the drag.
 //
 // Runs headless: events go to the element as the window dispatches them.
-// Version: 1.0.0
-// Last Modified: 2026-10-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

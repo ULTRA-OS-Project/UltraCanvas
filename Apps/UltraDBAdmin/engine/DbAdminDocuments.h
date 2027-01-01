@@ -21,11 +21,6 @@
 // JSON Lines (a document a line, mongoexport's own) or a JSON array
 // (mongoexport --jsonArray), so a file either tool wrote reads here, and the
 // other way round.
-// Version: 0.5.0 - the texts in the person's language (Tr / TrF / TrN)
-// Version: 0.4.0 - FindDocumentsAsync, CountDocumentsAsync: the tab's pages on UltraDatabase's workers
-// Version: 0.3.0 - the import sent in batches of 1,000
-// Version: 0.2.0 - export to and import from JSON Lines and JSON arrays
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

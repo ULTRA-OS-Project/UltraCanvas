@@ -4,39 +4,6 @@
 // the other per-user files under the data directory (preferences.ini), the
 // same way oauth.ini lives there. Not per-account server settings — those stay
 // on the Account in the local store.
-// Version: 0.20.0 - CheckMailEveryLabel; the choices' labels in the reader's language
-// Version: 0.19.0 - spellAutoCorrect
-// Version: 0.18.0 - spellCheck, spellLanguage, spellAutoLanguage: the compose
-//                   window's Spelling menu
-// Version: 0.17.0 - sendNotification: a sent message is reported in a popup
-//                   window or in the status bar (Settings > Handling > Email
-//                   send notification)
-// Version: 0.16.0 - attachmentPlacement: a message's attachments under it or at
-//                   the right (Settings > Reading > Attachments)
-// Version: 0.15.0 - switchOnQuietSec: how long alerts about failed mail checks
-//                   wait after the computer was switched on (Settings > Mail >
-//                   Connection)
-// Version: 0.14.0 - fetchSenderIcons and fetchSiteIcons default to off: a fresh
-//                   install contacts no third-party website until the reader
-//                   turns the download on (privacy by default)
-// Version: 0.13.0 - folderTreeContent (Settings > Display > Treeview) and
-//                   accountOrder (account tiles dragged into another order)
-// Version: 0.12.0 - senderLists: trusted and blocked senders
-// Version: 0.11.0 - scamWarnings: which kinds of spam/scam warning are given
-//                   (Settings > Spam/scam warnings)
-// Version: 0.10.0 - notifyNewMail: a notification on screen when new mail arrives
-//                   (Settings > Display > Notifications)
-// Version: 0.9.0 - fetchSiteIcons (the website icon of a sender that is no
-//                  known service)
-// Version: 0.8.0 - how often new mail is checked (check_mail_every_sec, Settings >
-//                  Mail > New mail)
-// Version: 0.7.0 - the message list's order (list_sort), chosen in its column headers
-// Version: 0.6.0 - waiting-for-reply rules (its age, only people written to)
-// Version: 0.5.0 - link display: the status bar or a tooltip (Settings > Display > Links)
-// Version: 0.4.0 - folder tree width: fixed pixels or fitted to the names
-// Version: 0.3.0 - remote-image policy, trusted websites, message view and text size
-//                  (the Settings window, UltraMailSettingsDialog)
-// Version: 0.2.0 - fetchSenderIcons (download the known senders' icons)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

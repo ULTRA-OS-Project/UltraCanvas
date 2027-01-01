@@ -2,7 +2,6 @@
 // The feed publisher's decisions: what qualifies for the desktop feed and
 // the per-account rate limit an initial sync runs into. The bus itself is
 // covered by Tests/UltraMessage.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

@@ -21,13 +21,6 @@
 // be started again (no Java any more): the state says why, once, while the
 // tries go on, and it is back once it can be started. Skips without python3,
 // unless ULTRAIM_TEST_SIGNAL_REQUIRED is set.
-// Version: 0.1.5 - a caption changed before the picture goes, and after it was sent: the picture goes with the edit
-// Version: 0.1.4 - reactions from the phones: one per person, a new one in place of the last, taken back
-// Version: 0.1.3 - a daemon that cannot be started again
-// Version: 0.1.2 - the proxy setting and the provider's own daemon
-// Version: 0.1.1 - a receipt quicker than the send's answer (/_test/send_delay) still gives the tick
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "SignalProvider.h"

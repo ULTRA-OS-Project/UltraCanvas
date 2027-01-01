@@ -3,9 +3,6 @@
 // bundled fonts registered with fontconfig, an application's own font file -
 // which is fontconfig's and Pango's business, not the display's, and so is
 // shared by the X11 and the Wayland backends. Not a public header.
-// Version: 1.1.0 - LoadBundledFonts says how many it added; RegisterPlatformBundledFonts calls it
-// Version: 1.0.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 #pragma once
 

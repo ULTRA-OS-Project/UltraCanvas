@@ -5,8 +5,6 @@
 // search, and the engine registry - plus the EPUB cover rules and the
 // cover-only file readers (EPUB, MOBI / Kindle) a file manager's thumbnails
 // use.
-// Version: 1.2.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework
 
 #include "EPUBEngine.h"

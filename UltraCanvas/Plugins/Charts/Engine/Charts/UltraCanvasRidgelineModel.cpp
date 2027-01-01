@@ -1,8 +1,5 @@
 // Plugins/Charts/Engine/Charts/UltraCanvasRidgelineModel.cpp
 // The UI-free model of a ridgeline chart.
-// Version: 1.1.0 - Phase 2: series, period, tail cut, binned curves, JSON / CSV, Sleep
-// Version: 1.0.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasRidgelineModel.h"

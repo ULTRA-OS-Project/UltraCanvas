@@ -9,8 +9,6 @@
 // the grow-in animation; this class adds only the waterfall content. The
 // same content renders under the Vertical and Horizontal projections.
 //
-// Version: 1.0.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 #pragma once
 

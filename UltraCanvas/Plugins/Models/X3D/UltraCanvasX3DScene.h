@@ -33,8 +33,6 @@
 // a geometry's streams by node type, which both encodings agree on, so the
 // field name is recorded rather than relied upon.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-11
 // Author: UltraCanvas Framework
 #pragma once
 

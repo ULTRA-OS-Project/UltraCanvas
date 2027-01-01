@@ -24,8 +24,6 @@
 // ID from before there were any, or newer terms - gets the same two pages
 // once ChatCube is connected, with Later in the place of Back.
 //
-// Version: 0.1.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

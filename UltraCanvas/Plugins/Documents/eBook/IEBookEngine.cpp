@@ -1,8 +1,6 @@
 // Plugins/Documents/eBook/IEBookEngine.cpp
 // Shared engine functionality: file loading, text extraction, search,
 // and the extension → engine registry.
-// Version: 2.0.0
-// Last Modified: 2026-07-02
 // Author: UltraCanvas Framework
 
 #include "IEBookEngine.h"

@@ -11,10 +11,6 @@
 //     "on" symbol to its left half over the "off" symbol — so half rendering
 //     works for any symbol, built-in or custom.
 //
-// Version: 1.1.0 - RatingStyle::FromTheme, ApplyTheme: the rating follows the theme;
-//                  a SetStyle by hand stops the following
-// Version: 1.0.1
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #pragma once
 

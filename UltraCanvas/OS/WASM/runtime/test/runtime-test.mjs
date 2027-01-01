@@ -39,13 +39,6 @@
 //   UCR_PLAYWRIGHT  the playwright package when not resolvable from here
 //   UCR_TIMEOUT     ms to wait for the app to start (default 120000)
 //
-// Version: 0.5.0 - 4: UltraPaint's PNG settings, which open once the file has its name: centred on
-//                  the page, and Enter saves
-// Version: 0.4.0 - 4: the applications' windows fill the browser window and follow it; UltraPaint's
-//                  new picture by Ctrl+N and its dialog's place from the window's centre
-// Version: 0.3.0 - the threaded runtime: served isolated, and UltraPaint saves a PNG through libvips
-// Version: 0.2.0 - 4: UltraPaint and ArtCreator on the runtime
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 import fs from 'node:fs';
 import http from 'node:http';

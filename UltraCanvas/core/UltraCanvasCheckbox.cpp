@@ -1,9 +1,5 @@
 // UltraCanvasCheckbox.cpp
 // Checkbox indicator rendering and three-state toggle logic.
-// Version: 2.3.0 - the box has the theme's corners for a mark, and its focus line runs along them
-// Version: 2.2.0 - SetFont / SetFontSize kept through ApplyTheme
-// Version: 2.1.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCheckbox.h"

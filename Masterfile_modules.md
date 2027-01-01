@@ -2445,7 +2445,12 @@ the price; `Docs/Modules/UltraAI/Batches.md`. Speech on this computer
 `InstallMoonshineVoice`, `ReviewedMoonshineVoices` /
 `IsReviewedMoonshineVoice`, `DefaultMoonshineVoice`) serves
 `ITextToSpeech` through Moonshine Voice in-process, with Kokoro voices and
-the licence-reviewed Piper ones; `Docs/Modules/UltraAI/Adapters.md`. Offline
+the licence-reviewed Piper ones; `Docs/Modules/UltraAI/Adapters.md`. Hosted
+Qwen (`UltraAIQwenCloud.h`, provider `qwen-cloud`, Alibaba Cloud's DashScope
+API: `CreateQwenCloudTextLLM`, `CreateQwenCloudEmbeddings`,
+`CreateQwenCloudImageGen`, `CreateQwenCloudTextToSpeech`,
+`CreateQwenCloudSpeechToText`) serves chat, embeddings, images and speech;
+`Docs/Modules/UltraAI/Adapters.md`. Offline
 translation with small models (`UltraAIMarianTranslator.h`, opt-in
 `ULTRAAI_ADAPTER_MARIAN`, provider `marian`: `CreateMarianTranslator`,
 `ListMarianModels`, `GuessMarianLanguage`, `HasWordsToTranslate`) between

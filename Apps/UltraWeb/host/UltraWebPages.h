@@ -9,12 +9,6 @@
 //
 // Also the address-bar decision: which addresses are WebAssembly apps and
 // which are pages.
-// Version: 0.9.0 - cookies: MakePageServices takes the jar; redirects followed
-//                  hop by hop
-// Version: 0.8.3 - ToPageUrl: '\' is a separator only on Windows
-// Version: 0.4.0 - AcceptExtensions (file uploads)
-// Version: 0.3.0
-// Last Modified: 2026-10-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

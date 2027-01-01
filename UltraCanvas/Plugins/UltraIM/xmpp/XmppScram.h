@@ -10,8 +10,6 @@
 // password's equivalent for this one account on this one server (the server
 // stores StoredKey = H(ClientKey), so they never leave the device).
 //
-// Version: 0.1.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,8 +1,5 @@
 // Apps/ArtCreator/ArtCreatorPages.cpp
 // The page manager's thumbnail and a page's name - see ArtCreatorPages.h.
-// Version: 1.1.0 - a thumbnail is dragged to move its page; the place it would go is marked
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorPages.h"

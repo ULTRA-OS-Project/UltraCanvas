@@ -1,10 +1,4 @@
 // Apps/UltraStoreAdmin/core/AdminDatabase.cpp
-// Version: 0.5.1 - ComponentUpdates
-// Version: 0.5.0 - the reversals and the payouts (schema 5), SaleByReference
-// Version: 0.3.1 - categories from the store's fixed list only (UltraStore::StoreCategories)
-// Version: 0.3.0 - sales.reference
-// Version: 0.2.0 - affiliates, codes, sales
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "AdminDatabase.h"
 #include <sstream>

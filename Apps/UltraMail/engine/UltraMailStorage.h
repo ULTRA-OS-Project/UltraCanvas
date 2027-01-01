@@ -24,7 +24,6 @@
 // Reading takes either form - a plain file is one not converted yet - and
 // EncryptStoredBodies converts the plain ones in the background.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

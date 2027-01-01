@@ -13,8 +13,6 @@
 // is the relay's (Server/ChatCubeRelay/chatcube_relay/reports.py); the rules
 // are section 7.2 of the terms in short. A change to one is a change to all
 // three (Tests/ChatCubeRulesTest.cpp).
-// Version: 0.1.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

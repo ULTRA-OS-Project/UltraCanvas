@@ -4,8 +4,6 @@
 // available in this program, and the fallback for platforms with no fonts a
 // user installs (Android, iOS, WebAssembly). The backends are
 // OS/<Platform>/UltraCanvas*UserFonts.*.
-// Version: 1.0.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 #include "UltraCanvasUserFonts.h"
 #include "UltraCanvasApplication.h"

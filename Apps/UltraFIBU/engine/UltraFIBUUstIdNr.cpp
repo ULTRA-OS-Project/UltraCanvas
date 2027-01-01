@@ -3,7 +3,6 @@
 // unambiguous. Each algorithm carries the shape of the rule in a comment, so a
 // future reader can check it against the member state's own description
 // instead of trusting the code.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUUstIdNr.h"
 

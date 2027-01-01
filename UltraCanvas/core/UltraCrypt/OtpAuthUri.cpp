@@ -1,8 +1,6 @@
 // core/UltraCrypt/OtpAuthUri.cpp
 // otpauth:// Key URI parsing and building. See the header for the threat note.
 //
-// Version: 0.2.0 - Result::problem for a migration code, a text that is no code and a key that is no Base32
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCrypt/OtpAuthUri.h"
 

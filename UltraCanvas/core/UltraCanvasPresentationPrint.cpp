@@ -1,7 +1,6 @@
 // core/UltraCanvasPresentationPrint.cpp
 // A deck's slides as pages (include/UltraCanvasPresentationPrint.h).
 //
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #include "UltraCanvasPresentationPrint.h"
 

@@ -16,8 +16,6 @@
 //
 // It is a button - its look, its theme, its focus - that keeps the keys to
 // itself while it listens.
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 

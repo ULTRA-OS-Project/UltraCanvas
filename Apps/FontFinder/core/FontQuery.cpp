@@ -1,6 +1,5 @@
 // Apps/FontFinder/core/FontQuery.cpp
 // See FontQuery.h.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "FontQuery.h"
 

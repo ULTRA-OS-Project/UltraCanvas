@@ -1,8 +1,6 @@
 // Plugins/Models/STEP/UltraCanvasStepFile.cpp
 // The ISO 10303-21 syntax layer. Declared in UltraCanvasStepFile.h.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 
 #include "Models/STEP/UltraCanvasStepFile.h"

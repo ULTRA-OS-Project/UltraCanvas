@@ -1,11 +1,5 @@
 // Apps/DemoApp/UltraCanvasTabExamples.cpp
 // Comprehensive demonstration of all tabbed container features
-// Version: 1.2.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                  section, the tabbed containers as wide as the card, every
-//                  text sized to fit, tab pages scroll when their text is taller
-// Version: 1.1.0 - the five Pill colourways
-// Version: 1.0.1
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

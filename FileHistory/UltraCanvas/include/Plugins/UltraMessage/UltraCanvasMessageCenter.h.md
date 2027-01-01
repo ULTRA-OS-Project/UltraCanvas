@@ -1,0 +1,7 @@
+# UltraCanvas/include/Plugins/UltraMessage/UltraCanvasMessageCenter.h
+
+- **0.4.1** (2026-12-04) the detail reads as a mail (heading wrapped whole, the text on a display-only UltraCanvasTextArea, DetailText); OpenDefault / CanOpen: Open brings the application in front when a notification offers no action; the unread count unclipped at the sections' text size; icons on the buttons and the menu
+- **0.4.0** a message following one from the same sender is a short row of its text only (IsContinuationRow); the list keeps its place when rows are rebuilt (a click on an unread row no longer scrolls it to the top); Delete removes the selected row, and a right-click offers it and DismissFromSameSender; MessageCenterEntry::appId - its application's icon when the message names none (UltraCanvasDesktopShell::FindApplicationIcon)
+- **0.3.0** the application's icon in front of each row (MessageCenterEntry::icon, else its initial); the sources tree shows only the chosen section, and groups the chats under their messenger (WhatsApp, LINE, ...); the tree's scrollbar is the list's; SetKeepRowsDismissedElsewhere: rows go only by Dismiss; GetDismissButton
+- **0.2.0** MessageCenterStyle::FromTheme and ApplyTheme: the message centre follows the theme (a dark one under a dark desktop); a SetStyle by hand stops the following. Its own texts (the sections, Search messages, Unread, Refresh, the detail pane's) through Tr
+- **0.1.0**

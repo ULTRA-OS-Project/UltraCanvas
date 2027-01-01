@@ -1,8 +1,5 @@
 // Plugins/Charts/UltraCanvasRadialBarChart.cpp
 // Radial bar / radial line ("ray") chart element for UltraCanvas
-// Version: 1.0.1 - InvalidateLayout() overrides the layout engine's and calls it; the cache alone is DropLayoutCache()
-// Version: 1.0.0
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasRadialBarChart.h"
 #include "Plugins/Charts/UltraCanvasChartNumber.h"

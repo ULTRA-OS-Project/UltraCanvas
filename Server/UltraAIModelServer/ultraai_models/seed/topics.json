@@ -1,20 +1,20 @@
 {
   "formatVersion": 1,
-  "published": "2026-12-02",
+  "published": "2026-12-31",
   "topics": [
     {
       "id": "chat",
       "name": "General chat",
       "description": "Conversations, questions and answers, writing help.",
       "capability": "textllm",
-      "models": [{"id": "qwen3-4b-q4", "default": true}, {"id": "qwen3-8b-q4"}, {"id": "qwen3-1.7b-q8"}, {"id": "gemma-3-4b-it-q4"}]
+      "models": [{"id": "qwen3-4b-q4", "default": true}, {"id": "qwen3-8b-q4"}, {"id": "qwen3-14b-q4"}, {"id": "qwen3.6-35b-a3b-q4"}, {"id": "qwen4-35b-a3b-q4"}, {"id": "qwen3.8-27b-q4"}, {"id": "muse-glimmer-1.5-30b-q4"}, {"id": "qwen3-1.7b-q8"}, {"id": "gemma-3-4b-it-q4"}]
     },
     {
       "id": "code",
       "name": "Programming",
       "description": "Writing, explaining and fixing source code.",
       "capability": "textllm",
-      "models": [{"id": "qwen3-8b-q4", "default": true}, {"id": "qwen3-4b-q4"}]
+      "models": [{"id": "qwen3-8b-q4", "default": true}, {"id": "qwen3-coder-30b-a3b-q4"}, {"id": "muse-glimmer-1.5-30b-q4"}, {"id": "qwen3.8-27b-q4"}, {"id": "qwen3-14b-q4"}, {"id": "qwen3-4b-q4"}]
     },
     {
       "id": "translation",
@@ -35,7 +35,7 @@
       "name": "Pictures and documents",
       "description": "Describing pictures and reading scanned pages.",
       "capability": "textllm",
-      "models": [{"id": "gemma-3-4b-it-q4", "default": true}]
+      "models": [{"id": "gemma-3-4b-it-q4", "default": true}, {"id": "qwen3-vl-4b-q4"}, {"id": "qwen3-vl-8b-q4"}, {"id": "qwen3-vl-2b-q4"}, {"id": "qwen3.6-35b-a3b-q4"}, {"id": "qwen4-35b-a3b-q4"}, {"id": "qwen3.8-27b-q4"}]
     },
     {
       "id": "search",

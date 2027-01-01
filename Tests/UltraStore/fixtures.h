@@ -3,7 +3,6 @@
 // on both, an app for Linux only, and an x86_64-only macOS app for the
 // Rosetta row; built with the model and serialized, so the fixture is what
 // the admin side would write.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

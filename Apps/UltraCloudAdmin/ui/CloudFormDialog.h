@@ -2,7 +2,6 @@
 // The dialog the pages change things with: a form, a line for what is wrong,
 // Cancel and Save.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ULTRACLOUDADMIN_CLOUDFORMDIALOG_H

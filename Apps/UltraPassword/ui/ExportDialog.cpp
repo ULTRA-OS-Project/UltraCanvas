@@ -1,9 +1,4 @@
 // Apps/UltraPassword/ui/ExportDialog.cpp
-// Version: 0.4.0 - every text goes through Tr; a choice's note stands under its button, as tall as the language
-//                  needs (beside it the warning about the plain CSV lost its first line)
-// Version: 0.3.0 - the colours follow the look
-// Version: 0.2.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (Theme.h)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ExportDialog.h"
 

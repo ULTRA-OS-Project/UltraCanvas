@@ -1,7 +1,5 @@
 // core/UltraScript/UltraScriptApplications.cpp
 // Other applications in a script.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraScript/UltraScriptApplications.h"

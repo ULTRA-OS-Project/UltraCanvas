@@ -1,14 +1,5 @@
 // UltraCanvas/Plugins/UltraMessage/UltraCanvasNotificationToast.cpp
 // See include/Plugins/UltraMessage/UltraCanvasNotificationToast.h.
-// Version: 0.4.1 - the corners are the theme's
-// Version: 0.4.0 - the sending application's icon: an icon-theme name and a file:// URI are
-//                  resolved, and a notification that names no icon shows its application's
-//                  (UltraCanvasDesktopShell::FindApplicationIcon by appId / sender / name); 18 px
-// Version: 0.3.0 - NotificationToastStyle::Light / Dark / AccentFor; the stripe by tone and urgency;
-//                  the buttons' colours from the style; the host's SetStyle restyles the toasts on
-//                  screen; Keep
-// Version: 0.2.0 - the stock accent stripe drawn as the theme's accent
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "Plugins/UltraMessage/UltraCanvasNotificationToast.h"

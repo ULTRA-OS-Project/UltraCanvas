@@ -6,8 +6,6 @@
 // The first half needs nothing. The second needs a display (the application
 // it watches through), a session bus and gdbus to send the signal; CTest runs
 // it under dbus-run-session where that is installed, and it skips otherwise.
-// Version: 1.0.0
-// Last Modified: 2026-10-19
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

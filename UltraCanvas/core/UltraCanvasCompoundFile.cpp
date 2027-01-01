@@ -2,11 +2,6 @@
 // OLE2 Compound File Binary reader and writer - see UltraCanvasCompoundFile.h.
 // Moved here from the .doc importer (Plugins/Documents/Word), which was its
 // only user until the .xls reader needed the same container.
-// Version: 1.2.1 - a chain that loops ends after as many sectors as the file has: a damaged FAT
-//                  copied up to two gigabytes before (seconds per file), found fuzzing the .ppt reader
-// Version: 1.2.0 - streams and storages below the root, by path (ReadStreamAt, ...)
-// Version: 1.1.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCompoundFile.h"

@@ -1,7 +1,4 @@
 // Apps/UltraCanvasStart/engine/StartTypes.cpp
-// Version: 0.1.2 - Choices::Skips / SetSkipped, Plan::SkippedCount
-// Version: 0.1.1 - AssistantName, AssistantInstructionFile, AssistantFromName
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "StartTypes.h"
 

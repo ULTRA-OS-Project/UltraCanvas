@@ -1,12 +1,5 @@
 // include/UltraCanvasSplitPane.h
 // Split pane container that divides content into N draggable panes along one axis
-// Version: 1.7.0 - cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
-// Version: 1.6.0 - SplitPaneStyle::FromTheme themes the handle and the icons on the bar too under a dark
-//                  theme (they kept their light greys: a bright square on a dark ground)
-// Version: 1.5.0 - the SetSplitPaneStyle rule and the constructor tail of a pane that follows by default
-// Version: 1.4.0 - SplitPaneStyle::FromTheme, ApplyTheme
-// Version: 1.3.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #pragma once

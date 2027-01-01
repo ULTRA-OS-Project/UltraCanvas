@@ -1,7 +1,5 @@
 // Plugins/LaTeX/UltraCanvasLaTeXViewImpl.cpp
 // Concrete LaTeX view implementation (module-internal). See the header.
-// Version: 1.1.0
-// Last Modified: 2026-09-08
 // Author: UltraCanvas Framework
 
 #include "Plugins/LaTeX/UltraCanvasLaTeXViewImpl.h"

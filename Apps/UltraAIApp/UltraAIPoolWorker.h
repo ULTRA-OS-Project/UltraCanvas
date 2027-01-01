@@ -8,8 +8,6 @@
 //
 // Kept in pool.json beside endpoints.json; what the AI services gave today
 // in pool-usage.json; the donor's token in UltraVault, never in a file.
-// Version: 0.1.0 - taken out of UltraAIPoolSharing
-// Last Modified: 2026-12-26
 // Author: UltraAI Module
 #pragma once
 

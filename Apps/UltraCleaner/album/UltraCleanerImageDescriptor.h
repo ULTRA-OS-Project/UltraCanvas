@@ -21,7 +21,6 @@
 // true burst member from an unrelated photo of the same person — both sat 14
 // bits away — while the colour grid put them at 100% and 81%.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

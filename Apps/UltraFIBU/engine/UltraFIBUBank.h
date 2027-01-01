@@ -30,7 +30,6 @@
 //     assertion that catches a dropped entry, a doubled entry and an inverted
 //     sign at once - the bank-statement equivalent of a DATEV round trip.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

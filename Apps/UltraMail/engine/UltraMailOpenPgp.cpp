@@ -18,10 +18,6 @@
 // /usr/bin:/bin:/usr/sbin:/sbin - none of where GnuPG is installed. So the
 // usual places (Homebrew on Apple silicon and on Intel, GPG Suite, MacPorts)
 // are added to PATH once, at load, when no gpgconf is on it already.
-// Version: 0.4.0 - every text goes through Tr
-// Version: 0.3.0 - a signer by fingerprint (the account's chosen key); PgpSecretKeys
-// Version: 0.2.0 - macOS: GnuPG found where Homebrew, GPG Suite or MacPorts put it
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailSecureBackends.h"
 #include "UltraMailResultText.h"

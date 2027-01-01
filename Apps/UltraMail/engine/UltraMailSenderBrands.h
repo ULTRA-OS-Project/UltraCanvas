@@ -18,12 +18,6 @@
 //    GMX, so those domains resolve to no brand at all — only a Google *service*
 //    domain (google.com, youtube.com) is Google.
 //
-// Version: 0.4.0 - DomainToUnicode (punycode); BrandImitatedByDomain finds
-//                  names written with look-alike letters of another script
-// Version: 0.3.0 - BrandImitatedByDomain: a domain dressed up as a brand's
-// Version: 0.2.0 - banking, crypto, cloud/hosting, domain, government, telecom,
-//                  gaming and security categories
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

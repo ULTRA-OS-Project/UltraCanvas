@@ -15,8 +15,6 @@
 // A part of a sentence, for the end of one ("upload /x: ..."). Header-only:
 // UltraNet itself does not link the translations, its callers do.
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -5,8 +5,6 @@
 // itself. Compiled only into the ultracanvas-widget-vector-canvas MODULE target, never
 // into the core.
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-09
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasElementPlugins.h"

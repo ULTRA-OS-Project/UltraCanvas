@@ -13,9 +13,6 @@
 //   <data folder>/cache/kept/chats.bin   "CCKEPT1\n", the nonce, the sealed JSON
 //   <data folder>/cache/kept/chats.key   the 32-byte key (owner-only)
 //
-// Version: 0.1.1 - KeptDraft: the chats' drafts, in the same sealed file
-// Version: 0.1.0
-// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -1,8 +1,5 @@
 // Plugins/UltraIM/direct/DirectRoster.cpp
 // ChatCube Direct - a group's signed member list (see DirectRoster.h)
-// Version: 0.2.0 - an entry signed by a device of its actor (see DirectRoster.h)
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectRoster.h"

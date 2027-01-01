@@ -14,7 +14,6 @@
 // a channel of its own, one per distinct list, kept for the life of the
 // process like the default one: a channel is never destroyed while a query
 // may still be in flight on it, and a list that is used again reuses it.
-// Version: 0.2.1 - the PTR parser is given the queried address
 // Author: UltraCanvas Framework / ULTRA OS
 
 #ifdef ULTRANET_HAS_CARES

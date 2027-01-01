@@ -21,9 +21,6 @@
 // (onCancel) - a click outside it, Escape, the button clicked again. It can
 // also be placed in a layout like any element.
 //
-// Version: 1.1.0 - cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
-// Version: 1.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 

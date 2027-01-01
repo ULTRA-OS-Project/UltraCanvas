@@ -1,5 +1,4 @@
 // Apps/UltraSocial/engine/connectors/UltraSocialTelegramConnector.cpp
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialTelegramConnector.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8

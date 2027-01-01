@@ -1,8 +1,5 @@
 // Apps/UltraStore/core/Registry.cpp
 // The installed-software registry on UltraDatabase (Registry.h).
-// Version: 0.2.1 - the messages a person reads through Tr, as whole sentences
-// Version: 0.2.0 - licences
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "Registry.h"
 

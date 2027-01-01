@@ -16,10 +16,6 @@
 // redirects, PKCE, the ticket in the fragment or the loopback query, the
 // ticket then saying hello to the relay; a replayed callback, a refused
 // sign-in, a stranger and a return elsewhere turned away.
-// Version: 0.5.0 - a DuckDB file through the relay, where its library is found
-// Version: 0.4.0 - a MongoDB connection's settings read, refused on another driver; a MongoDB relay connection's spec
-// Version: 0.3.0 - the sign-in; statement_timeout read
-// Version: 0.2.0 - an SSH option refused, the audit log's address
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminCompletion.h"
 #include "DbAdminConnections.h"

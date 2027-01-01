@@ -1,5 +1,4 @@
 // UltraAI/adapters/mock/include/UltraAIMockVideoGen.h
-// Version: 0.1.0
 #pragma once
 
 #include "UltraAIVideoGen.h"

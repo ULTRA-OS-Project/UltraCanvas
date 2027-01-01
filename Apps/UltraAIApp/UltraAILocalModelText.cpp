@@ -1,7 +1,5 @@
 // Apps/UltraAIApp/UltraAILocalModelText.cpp
 // The words for one local model (UltraAILocalModelText.h).
-// Version: 0.1.0
-// Last Modified: 2026-11-15
 // Author: UltraAI Module
 
 #include "UltraAILocalModelText.h"

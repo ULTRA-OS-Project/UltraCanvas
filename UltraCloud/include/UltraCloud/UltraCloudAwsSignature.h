@@ -4,8 +4,6 @@
 // that works on its own until it expires (AwsPresignUrl). The secret key
 // never travels; what does is an HMAC over the request made with it.
 // https://docs.aws.amazon.com/AmazonS3/latest/API/sig-v4-authenticating-requests.html
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

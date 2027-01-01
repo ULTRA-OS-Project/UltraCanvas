@@ -3,8 +3,6 @@
 // CF_DIB and CF_DIBV5 - converted to and from PNG, which is the form every
 // clipboard backend hands an image to the framework in. Plain byte work with
 // no Win32 types, so it builds and is tested on every platform.
-// Version: 1.0.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework
 #pragma once
 

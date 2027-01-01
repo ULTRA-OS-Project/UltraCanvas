@@ -20,8 +20,6 @@
 //
 // The window keeps a copy of what it shows rather than a pointer into the
 // log, so it never outlives what it reads.
-// Version: 1.0.3 - SetTabDesign (was SetTabStripStyle)
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 

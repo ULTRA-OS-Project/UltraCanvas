@@ -5,11 +5,6 @@
 // slideshow, zoom, rotation, mirroring, colour adjustments, save-as and the
 // info popup. The widget is framed and captioned to separate it from the
 // programmer-facing notes below it.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the frame and
-//                  caption are a card, the viewer fills the visible area
-// Version: 1.0.2 - ShowInMediaViewer lives here, built in every configuration
-// Version: 1.0.1
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

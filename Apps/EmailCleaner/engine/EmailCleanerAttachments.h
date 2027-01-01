@@ -15,7 +15,6 @@
 // convenient, is a delivery mechanism. So extraction of a risky attachment is
 // refused outright and says why: nothing is written to disk, and the file stays
 // in the mail cache where it already was.
-// Version: 0.3.0 (Phase 3)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -11,11 +11,6 @@
 // With ULTRACANVAS_SCREENSHOT_DIR set, each case is also written there as a
 // PNG for a person to look at.
 //
-// Version: 1.1.0 - Phase 2: bands between series, drawLine, onPointClick; the p
-//   chart's stepped limits and zone bands, stages, excluded points and notes,
-//   specification limits
-// Version: 1.0.0
-// Last Modified: 2026-11-06
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasEngineLineChart.h"

@@ -19,8 +19,6 @@
 // StartReading, StillReading and WaitUntilStarted are for damaged files, which
 // GStreamer's decodebin does not always end: on a busy computer one held the
 // application up for ten seconds, or for good.
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "GStreamerStart.h"

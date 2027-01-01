@@ -8,8 +8,6 @@
 // in the tests. What each server already has is kept per target URL in the
 // store folder (upload-state.json: file -> SHA-256), written after every
 // file, so an upload that broke off goes on from where it stopped.
-// Version: 0.1.1 - a web store's pages after the files they name
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

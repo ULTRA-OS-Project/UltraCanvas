@@ -1,21 +1,5 @@
 // OS/WASM/UltraCanvasWASMWindow.cpp
 // WebAssembly (Emscripten) platform window implementation
-// Version: 2.6.0 - a wheel event goes on as the travel it measured (UCEvent::wheelNotches) instead of
-//                  being added up into whole notches here
-// Version: 2.5.1 - SetWindowSize notes the size at once, as the other platforms do: a dialog fitted
-//                  to its content was centred with the size it had before, too low on the page
-// Version: 2.5.0 - a Standard window opened over the page's own is framed like a dialog;
-//                  the title bar has a close button (WindowCloseRequest) and maximizes or
-//                  restores the window on a double click; a framed Standard window is fitted
-//                  into the browser window, and centred in it when it has no position
-// Version: 2.4.0 - a maximized window follows the browser viewport (FollowViewport), and the
-//                  page shows no scrollbars under it
-// Version: 2.3.0 - a dialog's frame: a title bar above its canvas, dragged to move it
-// Version: 2.2.0 - a click leaves the keyboard with the input method textarea
-//   while the window types through it; that focus move is not a window blur
-// Version: 2.1.0 - the first presented frame is logged with its time since navigation start
-// Version: 2.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "../../include/UltraCanvasApplication.h"

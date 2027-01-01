@@ -1,10 +1,6 @@
 // core/UltraCanvasAudioPlayerElement.cpp
 // Composite UI control wrapping UltraCanvasAudioPlayer, built from child widgets
 // (icon buttons, sliders, label) arranged by a flex row layout.
-// Version: 0.4.0 - the corners are the theme's
-// Version: 0.3.2 - the seek and volume bars are reached by Tab; a press leaves the focus alone, as the buttons' does
-// Version: 0.3.1
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAudioPlayerElement.h"

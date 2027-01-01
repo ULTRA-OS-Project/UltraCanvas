@@ -10,7 +10,6 @@
 // for an address works the same way through onDiscover. Removing raises
 // onRemove, and is only offered for EmailCleaner's own accounts: an UltraMail
 // account is UltraMail's to remove.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

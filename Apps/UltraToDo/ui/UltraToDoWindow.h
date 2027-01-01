@@ -58,16 +58,6 @@
 // desktop's bars, without a frame and with a close button in the top bar;
 // closed, it is hidden and the program stays. A start by hand - or a
 // notification clicked while the board is hidden - shows the window again.
-// Version: 0.9.0 - as a board of the ULTRA OS desktop (ShowBoard, MoveBoard, HideBoard)
-// Version: 0.8.0 - the daily check, starting with the computer; files pasted and dropped on a task;
-//                  the thumbnails moved to ThumbnailLoader
-// Version: 0.7.0 - two displays: Full or Compact (two lines a task), switched in the top bar
-// Version: 0.6.0 - the marker is a small ring gauge
-// Version: 0.5.0 - the settings page: Simple, or with task supervision
-// Version: 0.4.0 - the urgency marker and time left in the button line, blinking, Start / Pause
-// Version: 0.3.0 - the list in columns when the window is wide enough
-// Version: 0.2.0 - Done on every task moves it to the history (To do | History)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

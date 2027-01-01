@@ -8,8 +8,6 @@
 // The wrapper measures text through a callable, so the test supplies a
 // synthetic proportional font instead of a render context: no display, no
 // framework link, and the widths are stable across platforms.
-// Version: 1.1.0
-// Last Modified: 2026-09-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTextWrapping.h"

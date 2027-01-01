@@ -7,8 +7,6 @@
 // Stop  = W n N n W n (wide-bar narrow-space narrow-bar narrow-space wide-bar narrow-space).
 // Wide:narrow ratio used: 2:1.
 //
-// Version: 1.0.0
-// Last Modified: 2026-05-19
 // Author: UltraCanvas Framework
 
 #include "../EncoderUtils.h"

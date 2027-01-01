@@ -9,9 +9,6 @@
 //
 // The engine stays headless and free of UltraCloud: the seam is two
 // functions, and the host code that fills them lives beside the program.
-// Version: 0.5.1 - prune: what the manifest knew and the output no longer has is deleted
-// Version: 0.5.0
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

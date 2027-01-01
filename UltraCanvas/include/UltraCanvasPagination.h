@@ -8,11 +8,6 @@
 // at each end, `siblingCount` pages are shown either side of the current page,
 // and ellipses (…) fill the gaps.
 //
-// Version: 1.2.0 - cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
-// Version: 1.1.0 - PaginationStyle::FromTheme, ApplyTheme: the pagination follows the theme; a SetStyle by hand
-//                  stops the following
-// Version: 1.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 

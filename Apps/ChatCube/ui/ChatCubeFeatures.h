@@ -5,8 +5,6 @@
 // not shown at all. Settings > Display > Feature icons chooses; the choice
 // is kept in settings.json under "features.<key>".
 //
-// Version: 0.1.0
-// Last Modified: 2026-11-23
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

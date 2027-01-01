@@ -1,7 +1,6 @@
 // Apps/EmailCleaner/engine/EmailCleanerClassifier.cpp
 // Text normalisation, keyword matching and the structural signals that decide
 // a message's category and score.
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerClassifier.h"
 

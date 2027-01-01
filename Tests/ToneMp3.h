@@ -1,8 +1,6 @@
 // Tests/ToneMp3.h
 // A short MP3 for the tests that play one, in the source: kTone, and FromBase64
 // to have its bytes.
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 

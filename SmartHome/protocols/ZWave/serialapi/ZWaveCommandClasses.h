@@ -14,8 +14,6 @@
 // Unwrap() passes an encrypted frame through and ParseReport() ignores it;
 // the protocol decrypts it first.
 //
-// Version: 1.1.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #pragma once

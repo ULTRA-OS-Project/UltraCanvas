@@ -11,7 +11,6 @@
 //                    be inserted.
 // Both are non-blocking. The row import stays open on a mistake: Import asks
 // the caller, and closes only when it reports no error.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

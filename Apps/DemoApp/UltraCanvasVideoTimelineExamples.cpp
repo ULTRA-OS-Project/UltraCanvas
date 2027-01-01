@@ -5,11 +5,6 @@
 // part: it installs providers that paint thumbnails and peaks on the spot,
 // and it answers every reported change by applying it to its own model and
 // feeding the model back - the loop a real editor runs against its engine.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the timeline and
-//                  its controls in a card, the controls in wrapping rows, every
-//                  label, checkbox and button sized to its text
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 #include "UltraCanvasDemo.h"
 #include "UltraCanvasDemoPageKit.h"

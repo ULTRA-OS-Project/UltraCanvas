@@ -1,8 +1,5 @@
 // Apps/UltraMail/engine/UltraMailStorage.cpp
 // See UltraMailStorage.h.
-// Version: 0.2.0 - every text goes through Tr
-// Version: 0.1.1 - every write of a file goes through a temporary file of its own
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailStorage.h"
 #include "UltraLocalisation/UltraLocalisation.h"

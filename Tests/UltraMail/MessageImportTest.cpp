@@ -6,8 +6,6 @@
 // with its Content-ID, the attachment - and what is no message is refused
 // with a reason. Headless: the .msg is built with UCCompoundFileWriter and
 // the result read back with UltraNet's MIME reader.
-// Version: 1.0.0
-// Last Modified: 2026-10-30
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraMailMessageImport.h"

@@ -1,7 +1,5 @@
 // Plugins/Diagrams/UltraCanvasPacketDiagram.cpp
 // Packet structure diagram element implementation.
-// Version: 1.0.0
-// Last Modified: 2026-07-31
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasPacketDiagram.h"

@@ -19,8 +19,6 @@
 // With ULTRACANVAS_SCREENSHOT_DIR set the picker is written there in each look
 // as tab-designs-<look>.ppm. Runs headless under Xvfb; skips when there is no
 // display.
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

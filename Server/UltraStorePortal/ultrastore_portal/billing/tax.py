@@ -27,8 +27,6 @@ Not here, and for the tax adviser before the first sale: a business buyer's
 VAT id and the reverse charge, the two pieces of evidence the one-stop shop
 asks for a buyer's country, the taxes of countries outside the EU, and
 reduced rates (e-books in some countries).
-
-Version: 0.9.0
 """
 
 from __future__ import annotations

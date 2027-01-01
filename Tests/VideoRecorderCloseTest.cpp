@@ -9,9 +9,6 @@
 // (VideoBackendAVFoundation.mm), so this runs on every platform and needs no
 // camera. The recorder's own source is compiled in, with this file's backend
 // in place of the platform's.
-// Version: 1.1.0 - a camera that fails while it opens, told from the system's thread
-// Version: 1.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVideoRecorder.h"

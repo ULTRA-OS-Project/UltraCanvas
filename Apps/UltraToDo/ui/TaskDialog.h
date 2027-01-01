@@ -5,9 +5,6 @@
 // and its attachments, added and taken off as in a mail being written. Pictures and files are pasted into it (Ctrl+V anywhere in
 // the dialog, or Paste) and dropped on it as well. Nothing is changed until
 // Save; Cancel leaves the task as it was.
-// Version: 0.3.0 - any number of reminders and alarms
-// Version: 0.2.0 - pictures and files pasted and dropped; the attachments with their thumbnails
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

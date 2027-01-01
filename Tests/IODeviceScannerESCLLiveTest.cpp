@@ -43,9 +43,6 @@
 // uncaught, the abort hung in Windows' fault reporting until ctest's timeout,
 // and the lines saying what had failed were lost with the buffered output.
 // So the output is unbuffered too, and an abort ends at once.
-// Version: 1.2.2 - the wait for the scanner to listen says how long it took, in the skip message and on success
-// Version: 1.2.1 - every Connect() says how long it took, so a timeout reads apart from a refusal
-// Version: 1.2.0
 // Author: UltraCanvas Framework
 
 #include <cstdio>

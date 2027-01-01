@@ -1,6 +1,5 @@
 // OS/Linux/UltraCanvasLinuxIODeviceScanner.cpp
 // SANE scanner backend: enumeration, option walk, and page scanning.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #if defined(__linux__) && defined(ULTRACANVAS_HAS_SANE)

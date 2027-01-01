@@ -41,12 +41,6 @@
 //   };
 //   bar->AddWidget("FontList", font);
 //
-// Version: 1.2.0 - corners, the focus line, rows and lists as the theme's (cornerRadius, RowHeight())
-// Version: 1.1.0 - ForgetDestroyedWindow reaches its two lists, which SetWindow reaches too
-// Version: 1.0.0 - the font list: sections (the document's fonts, recent fonts, all fonts), every
-//                  name in its own font, format icons, symbol fonts with a sample, a styles list
-//                  beside it, type-ahead, missing fonts marked, the closed box in the current font
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 

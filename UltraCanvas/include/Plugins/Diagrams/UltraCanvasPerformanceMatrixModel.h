@@ -17,12 +17,6 @@
 // Design: Docs/UltraCanvas/UltraCanvasPerformanceMatrixProposal.md
 // Guide:  Docs/UltraCanvas/UltraCanvasPerformanceMatrix.md
 //
-// Version: 1.2.0 - interchange: the whole model as JSON
-//   ("ultracanvas-performance-matrix"), the population as CSV
-// Version: 1.1.0 - the population: items placed by cell or by score, counts per
-//   cell, row and column, groups, a target distribution
-// Version: 1.0.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 #pragma once
 

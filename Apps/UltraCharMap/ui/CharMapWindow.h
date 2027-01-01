@@ -26,7 +26,6 @@
 // too. A click on a glyph describes it on the right; a double-click, Insert
 // or Return puts it into the text at the caret; Copy puts the character on
 // the clipboard, Copy text the whole text.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

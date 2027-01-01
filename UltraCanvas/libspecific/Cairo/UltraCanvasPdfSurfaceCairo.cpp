@@ -3,7 +3,6 @@
 // stream callback rather than being given a file name, so a UTF-8 path opens
 // correctly on Windows (OpenFileUtf8) and the in-memory case costs nothing
 // extra.
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPdfSurface.h"

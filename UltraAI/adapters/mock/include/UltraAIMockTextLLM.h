@@ -2,8 +2,6 @@
 // In-process mock implementation of ITextLLM for testing and examples.
 // No network, no external dependencies — useful as a baseline that proves
 // the abstraction is implementable, and as a stand-in in unit tests.
-// Version: 0.1.0
-// Last Modified: 2026-05-08
 // Author: UltraAI Module
 #pragma once
 

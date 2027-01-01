@@ -1,8 +1,5 @@
 // core/UltraScript/UltraScriptExecutor.cpp
 // Runs an UltraScript program: see UltraScriptExecutor.h.
-// Version: 1.1.0 - Natural and Classic: tell, and sentences whose words the objects explain
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraScript/UltraScriptExecutor.h"

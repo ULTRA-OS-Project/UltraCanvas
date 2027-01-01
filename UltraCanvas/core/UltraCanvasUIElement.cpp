@@ -1,20 +1,6 @@
 // UltraCanvasUIElement.cpp
 // UI base class implementation; geometry and box model live on
 // UltraCanvas::CSSLayout::Element (the new base).
-// Version: 4.6.0 - IsPointerOver
-// Version: 4.5.2 - InvalidateRect asks for every pixel the element is drawn on, also at a
-//                 fraction of a pixel
-// Version: 4.5.1 - FollowThemeDefault lives here: one for the process, on Windows too
-// Version: 4.5.0 - ForgetDestroyedWindow: the pointer only, down the element's children
-// Version: 4.4.0 - SetAccessibleName/Description, NotifyAccessibility for screen readers
-// Version: 4.6.0 - a border's radius may be the theme's (ThemeRadius); a popup's rounded corners stay transparent
-// Version: 4.2.0 - a borderless background is drawn with the element's corner radius
-//                 (SetBorderRadius), so a rounded box needs no border.
-// Version: 4.1.2 - MapFromLocal/MapToLocal: with an explicit target parent, stop
-//                 the ancestor walk BEFORE folding in the target's own placement
-//                 offset (it was added one level too many). nullptr/window-frame
-//                 callers are byte-for-byte unchanged.
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #include <algorithm>
 #include <atomic>

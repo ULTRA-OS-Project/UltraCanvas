@@ -2,14 +2,6 @@
 // Interactive checkbox component with multiple states and customizable appearance.
 // Visual variants only (Standard/Rounded/Material). Radio and Switch are now
 // separate classes — see UltraCanvasRadio.h and UltraCanvasSwitch.h.
-// Version: 2.6.0 - cornerRadius is the theme's (ThemeRadius::Mark) unless a number is set, in the Standard
-//   style too
-// Version: 2.5.0 - SetFont / SetFontSize: a family and size set by hand, kept when the theme changes
-// Version: 2.4.0 - one string is the identifier, as on every element (it was the label's text)
-// Version: 2.3.0 - CheckboxVisualStyle::FromTheme, ApplyTheme: the checkbox follows the theme;
-//                  a SetVisualStyle by hand stops the following
-// Version: 2.2.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 

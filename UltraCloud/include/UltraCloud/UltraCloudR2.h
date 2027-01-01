@@ -27,8 +27,6 @@
 // which works as long as the file is there; otherwise, and whenever an expiry
 // is asked for, a signed address. R2 lets those live seven days at the most,
 // and ShareLink::expiresAt says when this one ends.
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

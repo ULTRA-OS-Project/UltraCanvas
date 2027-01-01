@@ -1,7 +1,5 @@
 // ChatCube/core/ChatCubeTypes.cpp
 // Implementation of helper methods declared in ChatCubeTypes.h
-// Version: 1.0.0
-// Last Modified: 2026-04-13
 // Author: UltraCanvas Framework
 
 #include "ChatCubeTypes.h"

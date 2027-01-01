@@ -1,16 +1,5 @@
 // core/UltraCanvasBreadcrumb.cpp
 // Hierarchical breadcrumb navigation control implementation
-// Version: 1.11.0 - the corners are the theme's
-// Version: 1.10.0 - a right-click opens the item's contextMenuProvider menu (OpenContextMenu);
-//                  FolderPathMenu: Open folder and Copy path, for every folder path strip
-// Version: 1.9.0 - Pills / Arrow / Steps: the current item in the theme's accent, the text that reads on it
-// Version: 1.8.1 - the Computer node's name and tooltip go through Tr
-// Version: 1.8.0 - FolderBreadcrumbOptions::driveLabel names the drive node and the
-//                  entries of the Computer node's list
-// Version: 1.7.0 - drop-downs open anchored to their crumb: above it when there is no
-//                  room below, never over it
-// Version: 1.6.1
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasBreadcrumb.h"

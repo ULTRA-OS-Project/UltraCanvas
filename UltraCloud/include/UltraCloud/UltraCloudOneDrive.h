@@ -3,9 +3,6 @@
 // /me/drive/root:/<path>: children, content (simple PUT up to 4 MB, an
 // upload session in 10 MiB chunks above that), createLink (anonymous view
 // links with optional password and expiry). Signs in with OAuth2 + PKCE.
-// Version: 0.4.0 - GetUsage
-// Version: 0.3.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

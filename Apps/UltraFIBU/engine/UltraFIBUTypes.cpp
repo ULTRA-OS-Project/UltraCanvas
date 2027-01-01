@@ -2,7 +2,6 @@
 // Enum <-> text for every domain enum (the text form is what goes in the
 // database, so it stays readable in a dump and portable between engines), the
 // role/permission matrix, and document-number rendering.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUTypes.h"
 

@@ -9,7 +9,6 @@
 //
 // The protocol arithmetic lives next door in ...ESCLProtocol.cpp so it can be
 // tested without a network; this file is the part that needs one.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "IODeviceManager/UltraCanvasIODeviceScannerESCL.h"

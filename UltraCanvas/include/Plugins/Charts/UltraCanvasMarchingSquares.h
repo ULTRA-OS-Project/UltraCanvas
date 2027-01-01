@@ -6,8 +6,6 @@
 // those to screen space is the renderer's job, which keeps this module free of
 // any layout, row-order or projection concerns and makes it directly testable.
 //
-// Version: 1.0.0
-// Last Modified: 2026-07-29
 // Author: UltraCanvas Framework
 #pragma once
 

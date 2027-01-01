@@ -11,7 +11,6 @@
 //
 // One copy per user (UltraCanvasSingleInstance): a later start brings the
 // running one forward.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ui/FontFinderWindow.h"
 

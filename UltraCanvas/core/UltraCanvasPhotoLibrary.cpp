@@ -3,8 +3,6 @@
 // over, the order, EXIF dates - and the version that reads folders, for the
 // desktops. See the header; Android's is OS/Android/
 // UltraCanvasAndroidPhotoLibrary.cpp.
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPhotoLibrary.h"

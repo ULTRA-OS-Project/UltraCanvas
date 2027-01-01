@@ -6,8 +6,6 @@
 // from its regular face's character set. CoreText takes no per-face family
 // name ("Helvetica Neue Light" is not a family there), so faceFamily stays
 // empty.
-// Version: 1.0.0
-// Last Modified: 2026-11-26
 // Author: UltraCanvas Framework
 #include "UltraCanvasInstalledFonts.h"
 

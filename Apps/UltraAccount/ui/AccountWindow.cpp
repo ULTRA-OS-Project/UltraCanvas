@@ -1,8 +1,4 @@
 // Apps/UltraAccount/ui/AccountWindow.cpp
-// Version: 0.4.0 - a Theme button beside the status line: System, Light or Dark for UltraAccount alone
-// Version: 0.3.0 - the two ways a browser sign-in starts (AccountWindow.h)
-// Version: 0.2.0 - sign-in through the browser (AccountWindow.h)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "AccountWindow.h"
 

@@ -17,7 +17,6 @@
 // with embedded commas, quotes and line breaks. A "group" value of
 // "Work / Cloud" creates nested groups.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ULTRAPASSWORD_CSVEXCHANGE_H

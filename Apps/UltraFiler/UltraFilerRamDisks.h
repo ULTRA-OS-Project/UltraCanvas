@@ -19,9 +19,6 @@
 // a worker thread at start-up (UltraFilerWindow::StartRamDiskProbe), and
 // until that answer is in uses BuiltIn(), which costs nothing, to decide
 // what the "+ Drive" menu offers.
-// Version: 1.2.0 - HasOwnSize; Create takes 0 for a disc without a size (the Windows fallback)
-// Version: 1.1.0 - BuiltIn; the probe is paid for once
-// Last Modified: 2026-11-19
 // Author: UltraCanvas Framework
 #pragma once
 

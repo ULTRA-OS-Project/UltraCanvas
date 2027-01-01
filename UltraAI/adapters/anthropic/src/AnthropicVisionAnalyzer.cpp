@@ -1,9 +1,6 @@
 // UltraAI/adapters/anthropic/src/AnthropicVisionAnalyzer.cpp
 // Anthropic (Claude) IVisionAnalyzer: OCR through the Messages API. See
 // include/UltraAIAnthropicVisionAnalyzer.h.
-// Version: 0.1.1 - the refusal fallback is the text adapter's default now
-// Version: 0.1.0
-// Last Modified: 2026-11-06
 // Author: UltraAI Module
 
 #include "UltraAIAnthropicVisionAnalyzer.h"

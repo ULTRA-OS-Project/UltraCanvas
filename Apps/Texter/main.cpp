@@ -3,16 +3,6 @@
 // One copy per user: a second start hands its files to the running copy,
 // which opens them as File > Open does, and quits
 // (UltraCanvasSingleInstance.h).
-// Version: 2.4.1 - no "Build Date" line: __DATE__ / __TIME__ made main.cpp.o miss ccache on every build
-// Version: 2.4.0 - the window manager is TexterWindowManager.h, which MobilePC starts Texter with
-// Version: 2.3.0 - the look is the theme's: --dark is ThemePolicy::Dark for the run; no theme sync across windows
-// Version: 2.2.0 - the start-up messages go through Tr; the application's name
-//                  is given to Initialize as a literal, the name of its catalogue
-// Version: 2.1.0 - one UltraTexter per user: a second start's files open in
-//                  the running copy; every file named on the command line
-//                  opens, not only the last
-// Version: 2.0.3
-// Last Modified: 2026-11-24
 // Author: UltraCanvas Framework
 
 #include <iostream>

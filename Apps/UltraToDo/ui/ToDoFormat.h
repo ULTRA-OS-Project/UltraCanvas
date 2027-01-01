@@ -3,9 +3,6 @@
 // moment ("Today, 14:00"; "Tue, 17 Nov 2026"), what a task's urgency says
 // ("Overdue by 3 h", "Start in 2 d 4 h") and the line a reminder or an alarm
 // is announced with. All through Tr (UltraLocalisation).
-// Version: 0.3.0 - SignalsText; NoticeText for a reminder or an alarm at any time
-// Version: 0.2.0 - WarningTitle, WarningText: what the daily check says
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

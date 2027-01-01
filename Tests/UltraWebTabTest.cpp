@@ -7,11 +7,6 @@
 // with '\' a separator only on Windows. An app that asks for a device gets
 // the permission bar above its area; the answer reaches it, is kept for its
 // origin, and the next tab running it is not asked again.
-// Version: 1.3.0 - the permission bar in the dark look
-// Version: 1.2.0 - the device permission bar (TestPermissionBar)
-// Version: 1.1.0 - local paths, '\' in a file's name (TestLocalPaths)
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "ui/UltraWebTab.h"

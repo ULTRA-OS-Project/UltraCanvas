@@ -13,17 +13,6 @@
 // python3), unless ULTRAIM_TEST_MATRIX_REQUIRED is set (CI); the nio part
 // skips without matrix-nio[e2e] in that python, unless
 // ULTRAIM_TEST_MATRIX_NIO_REQUIRED is set.
-// Version: 0.2.9 - a caption changed while the picture goes up, and after it was sent; taken away; read back
-// Version: 0.2.8 - when Bob was last online, once the server says he is not (half a minute after his last sync)
-// Version: 0.2.7 - reactions: m.reaction counted on the message per key, and taken away by a redaction
-// Version: 0.2.6 - Bob's profile picture (avatar_url) as a thumbnail on the chat, the contacts, his messages
-// Version: 0.2.5 - the group renamed, Bob kicked, invited back, and leaving it
-// Version: 0.2.4 - what can be deleted (one's own, for everyone only)
-// Version: 0.2.3 - searching a room (an encrypted one): words and kinds
-// Version: 0.2.2 - the same in a room created unencrypted, so both paths run in one build
-// Version: 0.2.1 - a picture, a video and a file each way
-// Version: 0.2.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "MatrixHttp.h"

@@ -19,8 +19,6 @@
 // of the messages chosen in the chat, never a picture or a file. The window
 // says so before anything is sent. The other networks have moderators and
 // menus of their own (ChatCubeWindow::Report).
-// Version: 0.1.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

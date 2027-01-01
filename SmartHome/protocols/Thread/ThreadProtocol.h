@@ -1,7 +1,5 @@
 // ThreadProtocol.h
 // Thread, through the border routers already in the home
-// Version: 2.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 //
 // A Thread network in a home is run by its border routers - an Apple TV or

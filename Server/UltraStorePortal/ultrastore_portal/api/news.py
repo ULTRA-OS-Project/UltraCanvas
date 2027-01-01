@@ -8,10 +8,6 @@ GET /news/feed.atom
 
 and the team's side, /news/v1/admin/..., for the ULTRA OS News Admin
 application (below).
-
-Version: 0.3.0 - a post's pictures: its cover in the feeds, the team's picture calls
-Version: 0.2.0 - the team's JSON service (/news/v1/admin/...) for ULTRA OS News Admin
-Version: 0.1.0
 """
 
 from __future__ import annotations

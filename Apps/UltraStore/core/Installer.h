@@ -9,7 +9,6 @@
 // renames it into place when complete, so a failure leaves nothing half
 // installed; zip, 7z and tar.* go through VirtualFS (libarchive), an
 // AppImage is copied and made executable.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

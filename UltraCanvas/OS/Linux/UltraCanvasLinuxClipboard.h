@@ -13,10 +13,6 @@
 // A copy too large for one X request travels in pieces (ICCCM INCR), both
 // ways: one read from another program is followed piece by piece, and one
 // served from here is sent that way above IncrChunkSize().
-// Version: 1.4.2 - OfferedTargets; the picture formats in UltraCanvasLinuxImageTypes
-// Version: 1.4.1 - the file URI helpers forward to UltraCanvasLinuxUriList
-// Version: 1.4.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #pragma once

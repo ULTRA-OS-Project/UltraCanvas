@@ -1,24 +1,5 @@
 // include/UltraCanvasTabbedContainer.h
 // Enhanced tabbed container component with overflow dropdown, search, drag-out, drag-in
-// Version: 2.17.0 - cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
-// Version: 2.16.0 - SetActiveTabIndicatorEdge: the Modern style's line at the page (as before) or at the
-//                   strip's outer edge; SetActiveTabMarkerColor: the open tab's own modified dot;
-//                   SetActiveTabIconPlateColor: a plate behind the open tab's icon
-// Version: 2.15.0 - SetAccessibleValueText: assistive technology and scripts show a tab by its title
-// Version: 2.14.0 - SetOverflowListOrder: the overflow list and its search popup in tab order,
-//                   most recently used first, or alphabetical (OverflowListOrder)
-// Version: 2.13.0 - SetKeyboardFocusOnRequest / FocusTabStrip: the strip takes the keyboard when asked
-//                   (an application's F6), never from a click, and draws a focus ring round the open tab
-//                   while it has it (focusRingColor, the theme's focus role)
-// Version: 2.12.0 - SetIconAfterTitle: the icon at the tab's right end, after its title
-// Version: 2.11.0 - ApplyTheme sets the titles' size (the caption size); the constructor tail
-// Version: 2.10.0 - ApplyTheme
-// Version: 2.9.0 - the Modern style's indicator line has a colour and a thickness of its own
-// Version: 2.8.0 - drag reorder on vertical bars, auto-scroll at the strip's ends, a pill ghost
-// Version: 2.7.0 - a truncated title fills its width, one X weight, the open tab's own X colour
-// Version: 2.6.0 - TabStyle::Pill, capsule tabs floating in the bar
-// Version: 2.5.0 - a tab list to screen readers, named after the open tab
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,14 +1,6 @@
 // core/UltraCanvasGalleryPicker.cpp
 // Pick one of many choices shown as pictures - see the header.
 // ui-reuse-exempt: UltraCanvasGalleryPicker is the element; its tiles draw live elements, not controls.
-// Version: 1.4.0 - the corners and the focus line are the theme's
-// Version: 1.3.0 - titles over several lines where the tile has room (TitleHeightFor); greyed when disabled;
-//                  SetSpacing, WidthFor
-// Version: 1.2.0 - SetPictureBackground; a title wider than its tile is drawn smaller, down to 8 pt
-// Version: 1.1.0 - the picked tile to screen readers and scripts; scrolls the nearest container that
-//                  scrolls, not only its parent
-// Version: 1.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasGalleryPicker.h"

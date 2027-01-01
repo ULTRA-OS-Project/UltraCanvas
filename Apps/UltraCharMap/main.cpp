@@ -4,7 +4,6 @@
 //
 //   UltraCharMap                 the window, on the font used last
 //   UltraCharMap <font file>     the window, on that font file
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ui/CharMapWindow.h"
 

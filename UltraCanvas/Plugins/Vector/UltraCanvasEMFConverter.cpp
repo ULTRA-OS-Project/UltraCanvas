@@ -19,12 +19,6 @@
 // one resampled into the upright box around it, clear in the corners. A
 // ClipView (a crop) selects its keyholes' path as the clip region
 // (SELECTCLIPPATH) around its contents.
-// Version: 1.2.0 - pictures (STRETCHDIBITS, ALPHABLEND for transparency, resampled upright when
-//                  turned) and ClipViews (the keyholes as the clip path)
-// Version: 1.1.0 - each filled shape's fill rule (SETPOLYFILLMODE ALTERNATE / WINDING), and a
-//                  non-zero shape as the subpaths that bound its fill, for readers that ignore WINDING
-// Version: 1.0.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMetafileConverters.h"

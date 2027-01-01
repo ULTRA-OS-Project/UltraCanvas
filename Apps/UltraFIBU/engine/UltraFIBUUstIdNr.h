@@ -18,7 +18,6 @@
 //    Ireland mix letters and digits by several schemes), this returns
 //    FormatOk rather than inventing a verdict. A validator that rejects a
 //    valid number is worse than one that admits it cannot tell.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

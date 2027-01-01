@@ -1,11 +1,5 @@
 // core/UltraCanvasSplitPane.cpp
 // Split pane container that divides content into N draggable panes along one axis
-// Version: 1.6.0 - the corners are the theme's
-// Version: 1.5.0 - FromTheme: the handle and the bar's icons under a dark theme
-// Version: 1.4.0 - SplitPaneStyle::FromTheme
-// Version: 1.3.0 - Arrange places the panes once (no block-layout pass first, which
-//                 reset the scroll position of everything in them on a resize)
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSplitPane.h"

@@ -1,9 +1,5 @@
 // plugins/Diagrams/UltraCanvasFlowChartPalette.cpp
 // Shape palette for FlowChart diagram creation
-// Version: 1.0.2 - the corners are the theme's
-// Version: 1.0.1 - a shape button's click handler no longer owns the button
-// Version: 1.0.0
-// Last Modified: 2026-12-31
 
 #include "Plugins/Diagrams/UltraCanvasFlowChartPalette.h"
 

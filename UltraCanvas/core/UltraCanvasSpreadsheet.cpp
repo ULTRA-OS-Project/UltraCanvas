@@ -1,40 +1,5 @@
 // core/UltraCanvasSpreadsheet.cpp
 // Main spreadsheet UI component implementation
-// Version: 1.21.0 - the function names' list has the one row height; the sort button's corners are the
-//   theme's
-// Version: 1.20.0 - the grid's colours from the theme (SpreadsheetStyle::FromTheme): the page, headers, bars,
-//                   tabs, scrollbars (the theme's own, ScrollbarPainter) and editor; a cell's own colours fitted to a dark page and kept readable
-// Version: 1.19.0 - pictures: drawn above the cells and under the charts, handled after them; Copy, Cut
-//                   and Paste of a selected picture (an image on the clipboard)
-// Version: 1.18.0 - an entry's words go to the spell checker for correction; F7, the context-menu key and
-//                  Shift+F10 open the cell's menu
-// Version: 1.17.0 - the sort warning is only for formulas that read other rows: the others stay right
-// Version: 1.16.0 - the values of a row over its fills and gridlines, text over the empty cells beside it;
-//                  the edit shown in the cell; cut cells pale; Delete keeps the formats; a letter of any
-//                  alphabet starts an entry; Escape ends a cut or copy; the headers' own menus, a drag
-//                  or Shift+click over the headers selects several; the help for formulas moved to
-//                  UltraCanvasSpreadsheetFormulaEntry.cpp
-// Version: 1.15.2 - the sort warning in whole translated sentences (TrN, Tr)
-// Version: 1.15.1 - a screen reader asking a long sheet's far rows for their boxes no longer walks every row
-// Version: 1.15.0 - the stock selection blue drawn as the theme's accent
-// Version: 1.14.0 - pivot tables: their cells read-only (typing, pasting, cutting, a double-click drills
-//                   in or opens the field list), refreshed when their source changes, before drawing
-// Version: 1.13.0 - Ctrl+Shift+Enter enters a formula as a legacy array formula over the selection
-// Version: 1.12.0 - a table to assistive technology (AccessibleGrid); Copy / Cut a selected chart onto the
-//                   office clipboard; another program's HTML table read by ClipboardTableFromHtml
-// Version: 1.11.0 - conditional formats, comments (a red corner) and links (blue, underlined) drawn by PaintCell;
-//                   a comment or link shown while the pointer rests on its cell; Ctrl+click opens a link
-// Version: 1.10.0 - charts drawn over the cells and taking the pointer first (UltraCanvasSpreadsheetChart.cpp)
-// Version: 1.9.0 - the system clipboard: text and an HTML table out, another program's table or text in; a paste is an undo step
-// Version: 1.8.0 - a keyboard move selects the cell it lands on, not only the active cell; Shift+arrow extends the range
-// Version: 1.7.0 - every change a sheet reports reaches the formula engine; Paste recalculates
-// Version: 1.6.0 - data validation on a typed entry (dialog or onValidationFailed), the list rule's arrow
-//                  and Alt+Down; a typed plain value is an undo step and fires onCellChange
-// Version: 1.5.0 - a cell set to the Top vertical alignment draws at the top of its row
-// Version: 1.4.0 - every line of text (cells, headers, formula bar, tabs) is centred
-//                 on its capitals rather than its line box
-// Version: 1.3.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include <stdexcept>

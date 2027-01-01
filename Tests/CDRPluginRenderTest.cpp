@@ -17,8 +17,6 @@
 // fails says why.
 //
 // Exit code is the number of failed checks.
-// Version: 1.1.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/Plugins/Vector/CDR/UltraCanvasCDRPlugin.h"

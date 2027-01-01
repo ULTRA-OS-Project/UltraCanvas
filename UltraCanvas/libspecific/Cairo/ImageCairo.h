@@ -1,20 +1,5 @@
 // libspecific/Cairo/ImageCairo.h
 // Base interface for cross-platform image handling in UltraCanvas
-// Version: 1.12.0 - UCImageRaster::FinishImageMagickWarmUp: the warm-up ends before the process does
-// Version: 1.11.0 - UCImageRaster::WarmUpImageMagickInBackground
-// Version: 1.10.0 - UCPixmapCairo::IsOpaque, Init(w, h, opaque): a picture without
-//                   an alpha channel is an RGB24 pixmap
-// Version: 1.9.0 - FromBgra / FromRgba: a picture from pixels in memory, no decoding
-// Version: 1.7.0 - VipsCanDecode: a loader that can decode here (HEIC / AVIF need
-//                  libheif's decoder)
-// Version: 1.6.0 - VipsCanEncode: a saver that can encode here (AVIF / HEIC need
-//                  libheif's encoder)
-// Version: 1.6.0 - ...and so is one that arrives as bytes (LoadFromMemory)
-// Version: 1.8.0 - AdoptRasterBytes: a build without libvips reads PNG through cairo
-//                  and JPEG, BMP, GIF through the bundled stb_image
-// Version: 1.5.0 - An SVG libvips cannot load is read through the vector preview seam
-// Version: 1.4.0 - GetFresh: the cached image checked against the file
-// Last Modified: 2026-11-01
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef IMAGECAIRO_H

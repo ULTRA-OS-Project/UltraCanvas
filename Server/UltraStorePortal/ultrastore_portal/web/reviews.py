@@ -5,8 +5,6 @@ the console (shops_console.py, reviews), the operator takes one off the page
 here. The rules are reviews/services.py's.
 
 Everything is a link or a form: the pages work without a script.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

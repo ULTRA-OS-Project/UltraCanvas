@@ -1,8 +1,6 @@
 // Tests/UltraCloud/test_webdav.cpp
 // WebDAV helpers: paths, URLs, PROPFIND parsing, public-folder links; and the
 // provider's requests against a fake HTTP function.
-// Version: 0.2.0 - DELETE and MOVE
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

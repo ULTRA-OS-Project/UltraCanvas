@@ -5,10 +5,6 @@
 // is written to "<name>.part" and renamed when it is complete, so a broken
 // download never leaves a file that looks whole. A download is as long as
 // the file is large: it has no time limit, only a stall limit.
-// Version: 0.4.0 - ByteSize is gone: UltraLocalisation::FormatFileSize
-// Version: 0.3.0 - StartDownload sends a Cookie header
-// Version: 0.2.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

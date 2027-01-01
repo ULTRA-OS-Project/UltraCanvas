@@ -38,9 +38,6 @@
 //     panels->onOrderChanged = [](const std::vector<std::string>& order) { (void)order; };
 //     window->AddChild(panels);
 //
-// Version: 1.1.0 - cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
-// Version: 1.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 

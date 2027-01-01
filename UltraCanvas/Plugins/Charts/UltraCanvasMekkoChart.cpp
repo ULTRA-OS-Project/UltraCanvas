@@ -1,9 +1,5 @@
 // Plugins/Charts/UltraCanvasMekkoChart.cpp
 // Mekko (Marimekko / mosaic) chart element implementation
-// Version: 1.1.1 - a segment's label is centred on its capitals, not its line box
-// Version: 1.1.0
-// Last Modified: 2026-10-25
-// V1.1.0: legend: migrated to the shared ChartLegend component
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasMekkoChart.h"

@@ -1,7 +1,5 @@
 // Apps/UltraAlbum/core/ThumbnailStore.cpp
 // See ThumbnailStore.h.
-// Version: 0.3.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ThumbnailStore.h"
 

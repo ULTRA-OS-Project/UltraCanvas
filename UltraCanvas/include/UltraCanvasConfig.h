@@ -1,8 +1,5 @@
 // include/UltraCanvasConfig.h
 // Platform-specific default configuration for UltraCanvas Framework
-// Version: 1.1.0 - kRuntimeDirVariable: the runtime an application runs on (UltraStore)
-// Version: 1.0.0
-// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 
 #pragma once

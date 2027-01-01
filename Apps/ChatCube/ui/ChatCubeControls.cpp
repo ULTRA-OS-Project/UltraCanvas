@@ -1,9 +1,5 @@
 // Apps/ChatCube/ui/ChatCubeControls.cpp
 // The window's controls in ChatCube's look - see the header.
-// Version: 0.3.0 - MakeCheckbox, MakeChoice, MakeIcon, MakeScrollPage
-// Version: 0.2.0 - the look follows a change while ChatCube runs (OnLook): the buttons and fields
-// Version: 0.1.0 - out of ChatCubeWindow.cpp, for the Edit profile window too
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeControls.h"

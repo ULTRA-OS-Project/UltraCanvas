@@ -8,7 +8,6 @@
 // single row can cover all three platforms where the layout only differs in
 // the base directory. Rules whose platform mask excludes the running system,
 // or whose tokens do not resolve, are simply not scanned.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

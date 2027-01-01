@@ -27,12 +27,6 @@
 //     where they were dropped (TakeFiles).
 //   - The folder is read again when it changes (Refresh, from the desktop's
 //     timer), so a file saved to the Desktop elsewhere appears too.
-// Version: 0.4.0 - F2 / Rename: an icon's name edited in place, the file renamed
-// Version: 0.3.0 - the keyboard: Delete, Ctrl+A, Enter, Escape
-// Version: 0.2.0 - several icons selected (Ctrl+click, Shift+click, a rubber
-//                  band from the wallpaper), moved together, and dragged out
-//                  to another program as a native file drag
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

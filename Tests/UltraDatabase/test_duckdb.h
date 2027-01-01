@@ -5,7 +5,6 @@
 // passes - unless ULTRADB_TEST_DUCKDB_REQUIRED is set, as it is in CI, which
 // turns "not found" into a failure, so a library that silently went missing
 // cannot make the suite pass by not testing anything.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

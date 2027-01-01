@@ -13,8 +13,6 @@
 // and no elevation, but no path and no user; every such process is counted
 // and reported through the capabilities' notes.
 //
-// Version: 0.8.0
-// Last Modified: 2026-09-29
 // Author: UltraCanvas Framework / ULTRA OS
 
 // QueryFullProcessImageNameW and the token elevation query are Vista+; the

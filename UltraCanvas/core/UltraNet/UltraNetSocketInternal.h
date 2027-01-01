@@ -2,8 +2,6 @@
 // Internal hook layer that lets the TLS implementation upgrade a TCP socket
 // (created by UltraNet_TcpConnect) into a TLS-wrapped one. Not part of the
 // public include surface — only files inside the UltraNet target use it.
-// Version: 0.4.0 - TlsReadFn answers kTlsReadTimedOut for a read that waited out its time
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

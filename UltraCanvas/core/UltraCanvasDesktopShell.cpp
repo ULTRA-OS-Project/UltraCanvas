@@ -6,42 +6,6 @@
 // UltraCanvasHardwareInfo), the monitor's thread - and the fallback backend
 // for platforms that have none. The window system itself is in
 // OS/<Platform>/UltraCanvas*DesktopShell.cpp.
-// Version: 1.22.0 - DescribeAudioOutput: a headset or a loudspeaker, by Bluetooth or not
-// Version: 1.21.1 - the applications: names are in the order of the interface's language, accents with their letter
-// Version: 1.21.0 - MonitorSizeFromEdid, SetMonitorSize, DesktopScreenInfo::DiagonalInches and Dpi: how
-//                  large a monitor is
-// Version: 1.20.0 - MonitorModelFromEdid, MonitorModelFromMakeAndModel, IsBuiltInConnection: what
-//                  the backends name a monitor by
-// Version: 1.19.1 - the network's totals count each byte once (a VPN's went through its network card)
-// Version: 1.19.0 - a notice's kind ("kind": "own" / "total-of-others" in its file)
-// Version: 1.18.0 - UltraCanvasLauncherCounts: the fallback where programs publish no numbers
-// Version: 1.17.1 - a file's change time as a long long in the icon cache key: std::to_string
-//                   was ambiguous with Windows' file clock
-// Version: 1.17.0 - LaunchApplication with DesktopLaunchOptions (as administrator, a Windows
-//                  compatibility mode); ApplicationEntryFromFile
-// Version: 1.16.0 - macOS takes its displays and the mouse pointer from
-//                  OS/MacOS/UltraCanvasMacOSScreens.cpp (ULTRACANVAS_DESKTOPSHELL_NATIVE_SCREENS)
-// Version: 1.15.0 - KillProcess by process id; FindApplicationIcon
-// Version: 1.14.0 - GetPointerPosition
-// Version: 1.14.0 - GetSystemDesktopSwitchUnavailableReason(how)
-// Version: 1.13.0 - CanCaptureScreen; macOS takes its screen capture from
-//                  OS/MacOS/UltraCanvasMacOSScreenCapture.mm (ULTRACANVAS_DESKTOPSHELL_NATIVE_CAPTURE)
-// Version: 1.12.0 - OpenDisplaySettings, CanOpenDisplaySettings
-// Version: 1.11.0 - CaptureWindowImage (scaled down here); MatchApplication
-//                  matches Windows' AppUserModelID first
-// Version: 1.10.0 - CaptureScreenArea, DefaultRecordingPath
-// Version: 1.9.0 - GetWindowBounds, MoveWindow, BringWindowOnScreen,
-//                  KillWindowProcess; CloseWindow brings the window to the
-//                  front (and onto a screen) before asking it to close
-// Version: 1.8.0 - CloseWindow shows a minimized window first, so a question
-//                  it asks before closing is seen
-// Version: 1.7.0 - FindProgram finds a sibling application's bundle on macOS
-// Version: 1.6.0 - LockSession, the loudspeaker's volume, ActivateMenuItem
-// Version: 1.5.0 - GetSystemDesktopSwitchUnavailableReason
-// Version: 1.4.0 - Microsoft Store applications launch (appUserModelId), ListScreens
-// Version: 1.3.0 - DesktopReplacement::Instead, the tray host's thread, EndSession
-// Version: 1.2.0 - the platform's own application list; shortcut entries launch
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"

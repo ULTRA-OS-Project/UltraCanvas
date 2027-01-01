@@ -14,7 +14,6 @@
 //    is the same page as after a launch. Nothing about the vault's contents
 //    is shown here — not even how many passwords it holds.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

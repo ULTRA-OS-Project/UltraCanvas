@@ -1,7 +1,5 @@
 // Plugins/Charts/UltraCanvasSunburstChart.cpp
 // Hierarchical sunburst / radial partition chart element for UltraCanvas
-// Version: 1.0.0
-// Last Modified: 2026-07-28
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasSunburstChart.h"
 #include "Plugins/Charts/UltraCanvasChartNumber.h"

@@ -1,9 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopPanelRow.cpp
 // The Wi-Fi and Bluetooth panels' rows and status line. See the header.
-// Version: 0.3.1 - the corners are the theme's
-// Version: 0.3.0 - The signal's bar has five sections
-// Version: 0.2.0 - A signal's strength as a bar of four sections under a row's button
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopPanelRow.h"

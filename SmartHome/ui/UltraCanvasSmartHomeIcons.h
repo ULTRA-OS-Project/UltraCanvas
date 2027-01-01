@@ -3,8 +3,6 @@
 // shows one: the topology's nodes, the dashboard's cards. The icons are the
 // line icons in media/icons/smarthome/ (white strokes, drawn on a disc of the
 // device's colour), shared with SmartHome Center.
-// Version: 1.0.0
-// Last Modified: 2026-10-21
 // Author: UltraCanvas Framework
 #pragma once
 

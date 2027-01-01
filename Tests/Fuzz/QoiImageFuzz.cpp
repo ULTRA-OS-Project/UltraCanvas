@@ -9,8 +9,6 @@
 //
 // Built in the main build as a deterministic smoke test (FuzzSmokeMain.cpp)
 // and on its own as a libFuzzer binary; see Tests/Fuzz/README.md.
-// Version: 1.0.0
-// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "../../UltraCanvas/libspecific/Cairo/qoi.h"

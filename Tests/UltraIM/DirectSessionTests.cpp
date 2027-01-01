@@ -4,11 +4,6 @@
 // what was sent and takes a device or an identity key later reads none of it;
 // and nothing gets lost for that - messages out of order, both writing first,
 // a record that is gone, a relay that has no prekeys or keeps them back.
-// Version: 0.2.1 - a confirmation may still wait to go out when a ChatCube is closed
-// Version: 0.2.0 - a session is between two devices: TestACopyIsOneDevices; nothing is sealed under the two IDs'
-//                  one key (TestPrekeysKeptBack: the message waits for the keys)
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"

@@ -7,10 +7,6 @@
 // UltraCanvasVectorRaster and the vector preview seam, 3D models through
 // UltraCanvasModelRaster, layered pictures through UCRasterDocument.
 // LoadPictureAs is the same picture as a file of a type its receiver takes.
-// Version: 1.2.0 - LoadInBackground
-// Version: 1.1.0 - LoadPictureAs: the picture as PNG or JPEG bytes for a receiver of a few types
-// Version: 1.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"

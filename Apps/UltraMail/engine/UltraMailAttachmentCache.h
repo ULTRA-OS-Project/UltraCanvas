@@ -8,7 +8,6 @@
 // itself stays in the body cache - so they are pruned: Prune() drops the ones
 // not written for a while, then the oldest until the rest fits a size cap.
 // The app prunes at start-up, before any viewer has a file open.
-// Version: 0.2.0 - Prune(); paths through PathFromUtf8
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

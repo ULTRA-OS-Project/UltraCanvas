@@ -6,7 +6,6 @@
 // password). Publishing submits self posts via /api/submit: the draft's
 // first line becomes the title, the rest the body. Media is a later
 // extension (Reddit's upload flow is lease-based). Phase 2.
-// Version: 0.1.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

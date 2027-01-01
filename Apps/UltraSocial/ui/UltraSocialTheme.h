@@ -12,13 +12,6 @@
 // Nothing here paints anything. These are values handed to catalogue elements
 // through their own SetStyle / SetTextColor / SetBorders APIs, per the
 // framework rule that applications never hand-roll a widget.
-// Version: 0.2.1 - the corners are the theme's
-// Version: 0.2.0 - a dark look: each colour is a function (CardBackground(),
-//                  TextSecondary() ...) - the design's constant under a light
-//                  look, the theme's role under a dark one - and every element
-//                  styled here is styled again when the look changes
-// Version: 0.1.0 - UltraMail's look, plus the per-network avatar colours
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

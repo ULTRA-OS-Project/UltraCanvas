@@ -2,12 +2,6 @@
 // Composite UI control wrapping UltraCanvasAudioRecorder, built from child widgets
 // (icon buttons, level meter, label, dropdown, buttons) arranged by a flex row
 // layout so the framework owns alignment/centering.
-// Version: 0.5.0 - cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
-// Version: 0.4.0 - AudioRecorderStyle::FromTheme, ApplyTheme: the bar follows the theme; a SetStyle by hand
-//                  stops the following
-// Version: 0.3.1 - default bodies mark unused parameters (void): no -Wunused-parameter
-// Version: 0.3.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 

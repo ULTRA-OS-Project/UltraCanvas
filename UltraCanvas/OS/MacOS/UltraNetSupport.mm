@@ -15,8 +15,6 @@
 // every CFNetwork call here is in the iOS SDK, and the proxy a user or a
 // profile sets in iOS's Wi-Fi settings comes back the same way.
 //
-// Version: 0.2.0 - per address through CFNetworkCopyProxiesForURL; SOCKS; PAC
-// Version: 0.1.0 (Stage 1)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNet/UltraNetCore.h"

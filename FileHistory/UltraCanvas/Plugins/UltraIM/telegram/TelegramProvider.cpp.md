@@ -1,0 +1,31 @@
+# UltraCanvas/Plugins/UltraIM/telegram/TelegramProvider.cpp
+
+- **0.2.18** (2026-12-28) EditMessage takes a caption too (editMessageCaption), and tells when Telegram refused (MessageEditFailed); a picture sent again as a file has the caption as it is by then; a message still going out keeps the application's client id when the chat is read again
+- **0.2.17** BlockContact, UnblockContact (setMessageSenderBlockList with the main list or none), FetchBlockedContacts (getBlockedMessageSenders)
+- **0.2.16** Report: reportChat, and what Telegram asks next (an option, a text, the messages)
+- **0.2.15** a group's bans: BlockGroupMember (banChatMember for good, what they wrote kept), UnblockGroupMember (the status set to left), FetchBlockedMembers (a supergroup's banned, supergroupMembersFilterBanned; none for a basic group, where a ban is a removal)
+- **0.2.14** when someone was last online: was_online of userStatusOffline (Telegram gives no time for one who hides it, only "recently" and the like)
+- **0.2.13** HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
+- **0.2.12** reacting: SetReaction (addMessageReaction, removeMessageReaction) and what a message takes (getMessageAvailableReactions); which reactions are our own (ownReactions)
+- **0.2.11** reactions: a message's emoji and their counts from its interaction_info (a paid one as a star; a Premium custom emoji, which has no character, left out), and a MessageUpdate when updateMessageInteractionInfo changes them
+- **0.2.10** the media requests follow the loaded TDLib's version (Request::SetNestedMedia): 1.8.65 and later read a photo's, a video's, a file's and a voice note's file inside an object of its own, and refused every one ChatCube sent ("400 InputFile is not specified")
+- **0.2.9** SendImage follows UltraIMSendOptions::picture: the original as a file (Telegram compresses every photo again), a picture the application prepared as the photo it is
+- **0.2.8** SendImage sends what Telegram takes as a photo: a JPEG of at most 2560 pixels a side from the application's preview maker (the picture itself when it is a small JPEG or PNG), with its size; an animation, or a shape of more than 20 to 1, as a file; and a photo Telegram refuses all the same goes again as a file under the same client id (photoFallbacks_, SendPictureAsFile) instead of being reported as not sent
+- **0.2.7** FlushDownloads takes nothing off its queues while the client is not open: what was asked for then was dropped; a new session starts with no file of the last one's
+- **0.2.6** OnDownloadFailed: a profile picture's download that failed is tried again - at once, then twice more with the next pass (FlushDownloads) after a pause; after that its user or chat forgets the file, so the next update that names it asks again
+- **0.2.5** a message that was not sent says why: TDLib's error (code and words) rides on the MessageDelivered event's errorText, from a refused send and from updateMessageSendFailed
+- **0.2.4** FetchMessages reads TDLib's database first (only_local) and asks the network only for what it does not hold: a chat opens without waiting on round trips
+- **0.2.3** a Lottie sticker's file (.tgs) is fetched by itself, as a picture's is, for the app to play
+- **0.2.2** an animated emoji (messageAnimatedEmoji) comes as a sticker: its preview picture, or its emoji; a sticker's preview that is an animation itself is not fetched
+- **0.2.1** a failed step sets the connection state before it answers the caller (SetState, then Finish), so the caller reads the new state at once
+- **0.2.0** the shared proxy setting reaches TDLib: told before its parameters (addProxy / disableProxy), followed while the session is open, the proxies it no longer uses taken out of its database; a proxy it cannot use fails the sign-in, or takes Telegram off the network until the setting changes; "connecting to the proxy" names it
+- **0.1.10** TransferProgress while a photo, video, file or voice note goes out or comes in
+- **0.1.9** SendVoiceNote: an Ogg Opus recording as Telegram's own voice message, with its length
+- **0.1.8** a supergroup's members (the first 200), its creator and its member count
+- **0.1.7** a group renamed, members added and taken out, a group left and a private chat deleted; a basic group's members and creator on its conversation (getBasicGroupFullInfo)
+- **0.1.6** a file sent that is a picture (an SVG drawing) goes with its preview picture too
+- **0.1.5** a video sent goes with its preview picture (UltraIM_MakePreview)
+- **0.1.4** avatars; photos, videos, files and stickers with their files (downloadFile, updateFile); SendImage, SendVideo, SendFile; DownloadAttachment
+- **0.1.2** where the code went said plainly; the code asked for another way (resendAuthenticationCode)
+- **0.1.1** TDLib's connection state reported while signing in; a step TDLib does not answer times out instead of hanging; TDLib's own log in the data folder
+- **0.1.0**

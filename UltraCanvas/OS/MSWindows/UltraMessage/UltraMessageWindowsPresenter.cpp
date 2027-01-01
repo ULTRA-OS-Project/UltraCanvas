@@ -23,15 +23,6 @@
 // A hidden window on the adapter's own thread owns the tray icon and pumps
 // its messages; the icon exists only while a notification may still be
 // clicked. Focus assist (quiet hours) is respected.
-// Version: 0.3.1 - a balloon whose picture cannot be drawn (a JPEG portrait) shows the application's
-//                 own icon (appIcon), not the broker host's - ChatCube's came with UltraDesktop's
-// Version: 0.3.0 - a toast under the posting application's AppUserModelID, so
-//                 Windows heads it "UltraMail" and not the broker host's name;
-//                 its buttons and dismissal come back too. The balloon remains
-//                 for older Windows and builds without C++/WinRT
-// Version: 0.2.0 - the balloon shows the notification's icon file, not the
-//                 host's: UltraMail's mail came with UltraFiler's folder icon
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #ifndef WIN32_LEAN_AND_MEAN

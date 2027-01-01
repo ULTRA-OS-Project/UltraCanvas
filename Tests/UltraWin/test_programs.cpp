@@ -3,7 +3,6 @@
 // Start-Menu program enumeration. The stub wine records its command line
 // into the prefix so the routed argv can be asserted; the Start-Menu tree
 // is planted directly into the prefix's drive_c. No real Wine needed.
-// Version: 0.1.0 (Stage 1)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "test_framework.h"

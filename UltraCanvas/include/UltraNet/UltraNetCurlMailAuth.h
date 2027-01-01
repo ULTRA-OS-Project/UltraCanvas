@@ -5,7 +5,6 @@
 // can use it; the three plug-ins differ only in how curl spells a plain
 // password for their protocol.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

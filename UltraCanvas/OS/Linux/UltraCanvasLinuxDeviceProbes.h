@@ -4,9 +4,6 @@
 // cards' streams, the camera, the battery - shared by the X11 and the Wayland
 // backends (UltraCanvasLinuxDesktopShell.cpp, Wayland/UltraCanvasWaylandDesktopShell.cpp).
 // Not a public header; applications include UltraCanvasDesktopShell.h.
-// Version: 1.1.0 - ProbeBattery: the time to empty and to full; not a peripheral's battery
-// Version: 1.0.0
-// Last Modified: 2026-10-30
 // Author: UltraCanvas Framework
 #pragma once
 

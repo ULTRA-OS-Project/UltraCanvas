@@ -3,8 +3,6 @@
 // follow a change of the language, with the column widths and the opened
 // sections as the user left them, and a refresh writes into the rows that are
 // there. Uses the shipped German catalogue; no window, no display.
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #include "UltraCanvasHardwareInfoPanel.h"
 #include "UltraLocalisation/UltraLocalisation.h"

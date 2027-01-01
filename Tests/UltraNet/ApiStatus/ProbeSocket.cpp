@@ -2,7 +2,6 @@
 // Probes for UltraNet/UltraNetSocket.h — raw TCP and UDP. Everything here runs
 // against loopback peers the probe starts itself, so the whole area is
 // verifiable with no network at all.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ApiStatus.h"

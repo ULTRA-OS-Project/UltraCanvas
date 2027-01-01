@@ -16,10 +16,6 @@
 // UltraPaint, uses it too, and the core builds without the charts.
 // UltraCanvasHistogramChart draws it. Guide: Docs/UltraCanvas/UltraCanvasHistogramChart.md
 //
-// Version: 1.2.0 - ClippedRange (UltraPaint's Auto contrast)
-// Version: 1.1.0 - moved to the core library; Add, RgbTotal
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #pragma once
 

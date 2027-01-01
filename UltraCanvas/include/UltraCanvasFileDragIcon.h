@@ -24,9 +24,6 @@
 // such drag the badge stops at the border, and a release there drops on
 // nothing.
 //
-// Version: 1.3.0 - a finger's drag on the icon drags the file; it never scrolls the view around it
-// Version: 1.2.0 - out of the window as a native save drag (onDroppedOnFolder)
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,9 +1,6 @@
 // Apps/UltraFiler/UltraFilerExtension.h
 // Where another edition of UltraFiler joins in with features of its own
 // (UltraCanvasAppExtension.h). UltraFiler itself registers none.
-// Version: 1.1.0 - OnWindowBuilt, ExtendExtrasMenu
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 

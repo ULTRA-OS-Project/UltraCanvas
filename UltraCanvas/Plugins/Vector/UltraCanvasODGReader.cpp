@@ -20,11 +20,6 @@
 //    turning it counter-clockwise), at the edges of an axial one and on the
 //    outside of the radial family, the end colour opposite; draw:border is
 //    the share of the axis held at the start colour.
-// Version: 1.1.1 - an ellipse's sweep is computed, not counted (SweepDegrees); a modifier
-//          index is checked before it is converted
-// Version: 1.1.0 - ellipsoid gradients drawn elliptical and turned (a placed unit circle)
-// Version: 1.0.0
-// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasODGConverter.h"
@@ -65,6 +60,17 @@ static double SweepDegrees(double difference, double least) {
     double sweep = std::fmod(difference, 360.0);
     if (sweep <= least) sweep += 360.0;
     return sweep;
+}
+
+// A sweep in radians as it is drawn. Up to two turns it is what the file
+// says; of a longer one, one whole turn and what is left over, which covers
+// the same ellipse and ends at the same place. An arc is a curve for every
+// quarter turn: 1e10 degrees filled the memory with them, and 1e14 degrees
+// are more than an int counts.
+static double BoundedSweep(double radians) {
+    constexpr double kTurn = 2 * kPi;
+    if (std::fabs(radians) <= 2 * kTurn) return radians;
+    return std::copysign(kTurn, radians) + std::fmod(radians, kTurn);
 }
 constexpr double kPointsPerCm = 72.0 / 2.54;
 // LibreOffice's hairline (stroke width 0) is one device pixel; in the model
@@ -614,6 +620,9 @@ public:
         // from the current point to the arc's start, otherwise a new subpath
         // starts there.
         auto arc = [&](double cx, double cy, double rx, double ry, double t0, double dt, bool connect) {
+            // 1e308 degrees are no number any more once they are radians.
+            if (!std::isfinite(t0) || !std::isfinite(dt)) return;
+            dt = BoundedSweep(dt);
             const Point2Dd start{cx + rx * std::cos(t0), cy + ry * std::sin(t0)};
             if (connect && open) lineTo(start.x, start.y);
             else moveTo(start.x, start.y);
@@ -1524,13 +1533,17 @@ private:
         double distance = LengthOr(p.Attr(e, "draw:distance"), 0.1 * kPointsPerCm);
         const double radius = std::hypot(b.width, b.height) / 2;
         distance = std::max(distance, radius / 500.0);
+        // 500 at most, and one for the rounding; a shape too large for a
+        // double has no count at all.
+        const double lines = std::ceil(radius / distance);
+        if (!(lines <= 501)) return nullptr;
+        const int count = static_cast<int>(lines);
         const double rotation = AngleDegrees(p.Attr(e, "draw:rotation"), 0.1);
         auto path = std::make_shared<VectorPath>();
         const Point2Dd c{b.x + b.width / 2, b.y + b.height / 2};
         auto family = [&](double deg) {
             const double a = deg * kPi / 180.0;
             const Point2Dd u{std::cos(a), -std::sin(a)}, n{std::sin(a), std::cos(a)};
-            const int count = static_cast<int>(std::ceil(radius / distance));
             for (int k = -count; k <= count; ++k) {
                 const Point2Dd o{c.x + n.x * k * distance, c.y + n.y * k * distance};
                 path->MoveTo(static_cast<float>(o.x - u.x * radius), static_cast<float>(o.y - u.y * radius));
@@ -1579,8 +1592,15 @@ private:
             image(Rect2Dd(b.x + (b.width - tw) / 2, b.y + (b.height - th) / 2, tw, th));
             return out;
         }
-        const int cols = static_cast<int>(std::ceil(b.width / tw)), rows = static_cast<int>(std::ceil(b.height / th));
-        if (static_cast<long>(cols) * rows > 2500) { image(b); Skip("bitmap fill with too many tiles (stretched)"); return out; }
+        // Compared as the numbers they are: a tile of 1e-13 cm is needed more
+        // often than an int counts.
+        const double across = std::ceil(b.width / tw), down = std::ceil(b.height / th);
+        if (!(across <= 2500 && down <= 2500 && across * down <= 2500)) {
+            image(b);
+            Skip("bitmap fill with too many tiles (stretched)");
+            return out;
+        }
+        const int cols = static_cast<int>(across), rows = static_cast<int>(down);
         for (int r = 0; r < rows; ++r)
             for (int c = 0; c < cols; ++c) image(Rect2Dd(b.x + c * tw, b.y + r * th, tw, th));
         return out;

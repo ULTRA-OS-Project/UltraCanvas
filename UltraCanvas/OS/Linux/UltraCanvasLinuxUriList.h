@@ -2,8 +2,6 @@
 // file:// URIs and the text/uri-list format (RFC 2483), as the freedesktop
 // clipboards and drags carry file lists: percent-encoded, one per CRLF line,
 // "#" lines comments. Shared by the X11 and Wayland clipboard backends.
-// Version: 1.0.0
-// Last Modified: 2026-10-30
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -7,7 +7,6 @@
 // encrypted like the others - UltraMailStorage.h), and never uploaded: the
 // sync does not know about them, so it can neither delete nor overwrite one.
 // They are not in the outbox either, whose rows are messages to be sent.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

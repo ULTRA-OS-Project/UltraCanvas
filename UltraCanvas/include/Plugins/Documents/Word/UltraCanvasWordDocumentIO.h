@@ -11,11 +11,6 @@
 // [Content_Types].xml probe, CFB magic, \documentclass head) so renamed
 // files are classified correctly. See Docs/UltraCanvas/ODT-DOCX-Support-Proposal.md
 // and Docs/UltraCanvas/UltraCanvasLaTeXDocumentReader.md.
-// Version: 1.6.0 - templates: .ott reads and writes as an .odt, .dotx as a .docx, each with its
-//                  template media type; .dotm reads; IsWordTemplateExtension
-// Version: 1.5.0 - Load / LoadOdt open a password-protected .odt with its password
-// Version: 1.4.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #pragma once
 

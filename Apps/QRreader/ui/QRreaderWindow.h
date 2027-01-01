@@ -58,9 +58,6 @@
 // each is there where the phone's camera has it. Android's back key goes from the other two pages to the start page.
 // Held sideways, what was one below the other is side by side. A picture
 // another app opens with QRreader or shares with it is read like any other.
-// Version: 0.3.0 - the camera's light and zoom; held sideways, what belongs to the camera is beside its picture
-// Version: 0.2.0 - the phone's form: the camera, the layouts, pictures from other apps
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

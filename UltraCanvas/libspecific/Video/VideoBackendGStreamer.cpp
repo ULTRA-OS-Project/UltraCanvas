@@ -10,38 +10,6 @@
 // frames are converted to packed BGRA and handed up via the session callbacks;
 // the engine buffers the latest frame for the UI thread to upload to a pixmap.
 //
-// Version: 0.1.14 - GStreamer is started in one place (GStreamerStart), with the codecs that came
-//                  with the framework; a damaged file is reported at once (OnOpening), where a
-//                  busy computer waited for it for eight seconds, or for good
-// Version: 0.1.13 - pulsesink is probed to READY before playbin gets it: without a
-//                  PulseAudio server playbin falls back to autoaudiosink and plays
-// Version: 0.1.12 - Stop() no longer hangs when it comes before the loop has begun
-//                  to run: the quit is queued on the loop's own context
-// Version: 0.1.11
-// Last Modified: 2026-12-29
-// V0.1.11: SetPlaybackRate no longer issues a flushing seek when the rate is
-//   unchanged. The playback engine pushes its configured (default 1.0) rate on
-//   every load, so the no-op "change" fired a FLUSH|ACCURATE seek while the
-//   initial preroll was still settling — flushing away the prerolled first
-//   frame that a paused still preview (MediaViewer VideoPreviewMode::Still)
-//   depends on, leaving the surface on "Buffering...". The MediaFoundation
-//   backend already special-cases the 1x rate the same way.
-// V0.1.10: Fix camera preview/recording delivering no frames on webcams without an
-//   exact 1280x720 mode. The capture source no longer hard-pins width×height (which
-//   failed caps negotiation on such cameras); it constrains height to a range
-//   (≤ requested height) and lets v4l2src fixate to its best supported mode, so a
-//   camera offering only e.g. 1280x1024/640x480 now runs at 640x480@30 instead of
-//   showing nothing.
-// V0.1.9: Fix camera capture on Linux. The record branch (encoder+muxer+filesink)
-//   is now only built when an output path is set — building filesink with an
-//   empty location async-failed and wedged the whole capture (no preview; a later
-//   EOS deadlocked on the half-dead branch). Stop() now pushes EOS and waits
-//   (bounded) for the muxer to finalize the file before tearing the pipeline down,
-//   so the recording is a valid, non-empty file instead of 0 bytes.
-// V0.1.8: Disable QoS on the video appsink so an expensive codec whose software
-//   decode can't keep up in real time (e.g. HEVC/hvc1) is no longer told to skip
-//   to the next keyframe — which left the surface refreshing only once per GOP
-//   (every few seconds). Frames are now all emitted; sync=TRUE still paces them.
 // Author: UltraCanvas Framework
 
 #include "IVideoBackend.h"

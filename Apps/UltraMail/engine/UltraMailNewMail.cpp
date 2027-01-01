@@ -1,7 +1,5 @@
 // Apps/UltraMail/engine/UltraMailNewMail.cpp
 // See UltraMailNewMail.h.
-// Version: 0.2.0 - every text goes through Tr
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailNewMail.h"
 #include "UltraLocalisation/UltraLocalisation.h"

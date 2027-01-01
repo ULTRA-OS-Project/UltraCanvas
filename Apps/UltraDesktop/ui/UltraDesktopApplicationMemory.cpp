@@ -1,7 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopApplicationMemory.cpp
 // The memory of the applications. See the header.
-// Version: 0.2.0 - SortApplicationMemory
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopApplicationMemory.h"

@@ -17,8 +17,6 @@
 //     taken name becomes "Report.2.pdf", "Report.3.pdf", ...
 //   * The move itself is one rename(2): atomic, and a failure leaves the file
 //     where it was (the claimed .trashinfo is removed again).
-// Version: 1.0.0
-// Last Modified: 2026-09-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTrash.h"

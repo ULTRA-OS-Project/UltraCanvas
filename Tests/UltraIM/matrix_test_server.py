@@ -9,8 +9,6 @@
 #   python3 matrix_test_server.py --dir /tmp/hs --port 18008 --users alice,bob
 #
 # Needs a python with matrix-synapse installed (pip install matrix-synapse).
-# Version: 0.1.0
-# Last Modified: 2026-10-21
 # Author: UltraCanvas Framework
 
 import argparse

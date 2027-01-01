@@ -5,7 +5,6 @@
 // pasted-Page-token sign-in, feed and photo posts, Meta's error-object
 // shape), plus the Tier-2 media upgrades: X image uploads and Telegram
 // albums. No external network.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "fake_http_server.h"
 #include "test_framework.h"

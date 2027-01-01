@@ -1,15 +1,6 @@
 // Apps/UltraFiler/UltraFilerFolderExport.cpp
 // "Extras > Export": the folder content / folder tree as text, and the window
 // that shows it with a Save button.
-// Version: 1.2.1 - the corners are the theme's
-// Version: 1.2.0 - the window, the listing, the tree and the CSV table's headings are in the user's
-//                  language, sizes as the person's formats write them; the listing's columns line
-//                  up for a name in any script (UltraFilerTextColumns.h)
-// Version: 1.1.1 - the buttons name every state's colour: a disabled one is not a light grey block in dark
-// Version: 1.1.0 - the colours are the theme's (UltraFilerLook.h)
-// Version: 1.0.2 - the texts the wrapping tool 1.1.0 finds (the page kit's buttons, dropdown items, dialog buttons, tree nodes) go through Tr
-// Version: 1.0.1 - the interface strings go through Tr (UltraLocalisation)
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraFilerFolderExport.h"

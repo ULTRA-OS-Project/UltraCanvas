@@ -11,8 +11,6 @@
 // generator is its own, and a file read here shows a cloud of the file's
 // seed, roughness and colours that differs in detail.
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-29
 // Author: UltraCanvas Framework
 #pragma once
 

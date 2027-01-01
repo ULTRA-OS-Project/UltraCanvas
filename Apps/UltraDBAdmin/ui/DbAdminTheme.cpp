@@ -1,7 +1,4 @@
 // Apps/UltraDBAdmin/ui/DbAdminTheme.cpp
-// Version: 0.2.1 - the corners are the theme's
-// Version: 0.2.0 - the dark look; the colours set here kept with UltraCanvasThemeFollow
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminTheme.h"
 

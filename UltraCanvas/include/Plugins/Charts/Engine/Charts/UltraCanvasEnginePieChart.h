@@ -11,8 +11,6 @@
 // toggling (a hidden slice drops out of the shares), hover explosion,
 // tooltips and the sweep-in animation are engine services.
 //
-// Version: 1.0.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 #pragma once
 

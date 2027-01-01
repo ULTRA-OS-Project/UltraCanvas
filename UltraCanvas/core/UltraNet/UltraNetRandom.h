@@ -3,8 +3,6 @@
 // OAuth 2's PKCE verifier and state, and the key and the frame masks of
 // UltraNet's own WebSocket client. Defined in UltraNetOAuth2.cpp. Internal;
 // not part of the public surface.
-// Version: 1.0.0
-// Last Modified: 2026-11-20
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -10,8 +10,6 @@
 // punctuation the ink as it gives the default text.
 //
 // No window: the presets only set colours on the style.
-// Version: 1.0.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTextArea.h"

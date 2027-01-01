@@ -11,8 +11,6 @@ day by day: what economics.py reckons the costs from.
 
 Changes are the operator's with `money.manage`, and stand in the audit log
 (api/storage_admin.py).
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

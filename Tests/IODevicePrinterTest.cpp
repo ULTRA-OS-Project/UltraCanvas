@@ -17,8 +17,6 @@
 // version this replaces was a FIXME that returned its input unchanged, so a
 // caller asking for 2880 dpi on plain paper got a silent substitution in the
 // output tray instead of an answer.
-// Version: 1.1.0
-// Last Modified: 2026-10-01
 // Author: UltraCanvas Framework
 
 #include "IODeviceManager/UltraCanvasIODevicePrinter.h"

@@ -1,8 +1,5 @@
 // core/UltraCanvasPagination.cpp
 // Platform-independent pagination control implementation.
-// Version: 1.1.0 - the corners are the theme's
-// Version: 1.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPagination.h"

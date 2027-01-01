@@ -1,9 +1,5 @@
 // core/UltraCanvasMapView.cpp
 // See the header.
-// Version: 1.2.0 - markers
-// Version: 1.0.1 - builds without UltraNet (WebAssembly): no tiles fetched, the maps grey
-// Version: 1.0.0 - from ChatCube's location window, made a framework element
-// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMapView.h"

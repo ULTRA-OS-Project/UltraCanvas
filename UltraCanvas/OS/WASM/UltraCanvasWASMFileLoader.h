@@ -24,9 +24,6 @@
 // second), so a file written in pieces is downloaded whole.
 //
 // Select Folder has no browser road and still reports Cancel.
-// Version: 1.0.1 - says where a picture's save settings are asked for
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 

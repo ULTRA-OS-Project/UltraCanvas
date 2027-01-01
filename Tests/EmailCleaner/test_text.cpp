@@ -1,8 +1,6 @@
 // Tests/EmailCleaner/test_text.cpp
 // The shared normalisation pipeline, tested directly — both message text and
 // rule terms go through it, so its edge cases matter twice.
-// Version: 0.2.0 - HTML through HTML::ExtractPlainText (no StripHtml of its own)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

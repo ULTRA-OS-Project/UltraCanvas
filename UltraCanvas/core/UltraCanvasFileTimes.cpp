@@ -5,9 +5,6 @@
 // operating-system call lives in OS/<Platform>/
 // (UltraCanvasWindowsFileTimes.cpp, UltraCanvasMacOSFileTimes.cpp,
 // UltraCanvasLinuxFileTimes.cpp).
-// Version: 1.1.0 - GetFileTimes / SetFileTimes; CopyFileTimes is the two
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileTimes.h"

@@ -1,7 +1,5 @@
 // Plugins/Charts/Engine/Charts/UltraCanvasEngineHeatmapChart.cpp
 // Heatmap / matrix chart on the chart engine.
-// Version: 1.1.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasEngineHeatmapChart.h"

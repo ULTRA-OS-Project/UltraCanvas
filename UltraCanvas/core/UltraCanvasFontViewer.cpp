@@ -12,14 +12,6 @@
 // cached by (entry, device-pixel cell edge). Scrolling therefore only costs
 // the cells that newly come into view, and changing the size drops the cache
 // rather than showing stale sizes.
-// Version: 1.2.2 - the scrollbar is as wide as the theme's
-// Version: 1.2.1 - the size slider is reached by Tab; a press on it leaves the focus with the grid
-// Version: 1.2.0 - OnWheelTravel: a wheel event's measured travel scrolls the glyphs
-// Version: 1.1.1 - the range picker lists the ranges by their label, in the person's language
-// Version: 1.1.0 - the information line, the empty state and an unnamed face read in the
-//          person's language (Tr / TrN / TrF): "1194 glyphs" stayed English in every one
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFontViewer.h"

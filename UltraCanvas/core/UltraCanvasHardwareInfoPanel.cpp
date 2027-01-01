@@ -1,10 +1,6 @@
 // core/UltraCanvasHardwareInfoPanel.cpp
 // The "System information" view: turns an UltraCanvasHardwareInfo report into
 // Name/Value rows on a columns tree. All rendering is the tree's.
-// Version: 0.2.0 - in the interface's language, which it follows while it is open; a row is found by its id,
-//                  which is the same in every language
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfoPanel.h"

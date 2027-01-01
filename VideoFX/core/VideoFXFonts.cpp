@@ -7,8 +7,6 @@
 // a common system sans font; fontconfig's "Sans" - and that last one only if
 // this FFmpeg can actually load it, so a machine with no usable font gets a
 // clear error before the export starts rather than a filter failure halfway.
-// Version: 0.2.0
-// Last Modified: 2026-09-29
 // Author: UltraCanvas Framework
 
 #include "VideoFXBackend.h"

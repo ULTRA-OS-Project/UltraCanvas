@@ -7,9 +7,6 @@
 // then it makes cell B3 of the spreadsheet below the active cell, which the
 // client hears as the grid's new active descendant.
 // Quits after 20 s if nobody stops it.
-// Version: 1.3.0 - a spreadsheet, whose cells the client walks as objects
-// Version: 1.2.0
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

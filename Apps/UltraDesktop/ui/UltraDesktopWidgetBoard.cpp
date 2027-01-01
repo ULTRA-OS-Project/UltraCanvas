@@ -1,54 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
 // The widget board. See the header.
-// Version: 0.18.1 - the corners are the theme's
-// Version: 0.18.0 - a new card goes where there is room in sight, on a board in rows too (MakeRoomFor,
-//                  WidgetSettings::FindPlace); the radio's stations of a country in one language
-// Version: 0.17.2 - a card's scrollbar is the theme's
-// Version: 0.17.1 - a click on the Earth card's picture opens the large one in UltraViewer, and so does its
-//                  menu, which opened the browser
-// Version: 0.17.0 - the Earth card keeps its pictures: a slider over the last day, week or month, played as
-//                  a movie on the card and saved as one (UltraDesktopEarthPlayer)
-// Version: 0.16.0 - the clock card draws the framework's clock designs (GaugeClockDesign), with or without
-//                  the seconds
-// Version: 0.15.0 - the radio card (AddRadio, FillRadio): the stations of a country or a language, or found
-//                  by name, played on the card; news feeds of every country, chosen by its part of
-//                  the world or by language
-// Version: 0.14.0 - the first board laid out for the screen, with a news feed of the reader's language and
-//                  country; the bar's and the cards' buttons as pictures; a weather card for each
-//                  place, searched for on the card; the clock's designs on a menu; the size grip shows
-//                  the diagonal pointer over all the corner that sizes the card
-// Version: 0.13.0 - news feeds chosen on a menu, by language and country: for a new card, for one
-//                  beside another and for the card itself; any other feed by its address
-// Version: 0.12.0 - the currencies card: exchange rates as values or graphs, and an amount of one
-//                  currency in each of the others, reckoned as it is typed
-// Version: 0.11.0 - the news card: the logo of the feed's website at its top, icons that switch between
-//                  short headlines, whole ones and whole ones with their text, and Add feed, which puts
-//                  another news card beside it; every card is removed with a wastebasket
-// Version: 0.10.2 - the space around a globe on the Earth card is black (EarthImage)
-// Version: 0.10.1 - the Earth card's credit asks for the view it shows, not for its service
-// Version: 0.10.0 - the Earth over Europe and Africa and over Asia and Australia; a text too long for
-//                  its place is drawn smaller, not cut
-// Version: 0.9.0 - the CO2 card's every year since 1880, or the last years with the seasons
-// Version: 0.8.0 - the commodities card, which is the stock indexes' with units; the Earth card: a
-//                  picture from NASA chosen on a menu; the CO2 card
-// Version: 0.7.0 - the stock indexes card: values or graphs, switched on the card; the indexes
-//                  ticked on a menu by region, any other by its symbol
-// Version: 0.6.0 - the memory card: what the memory is used for, a line each for applications,
-//                  the system and the file cache, and the figures under them
-// Version: 0.5.0 - the ULTRA OS News card: a pinned post's cover beside its title
-// Version: 0.4.0 - the ULTRA OS News card: the project's posts from the store's server, each with
-//                  its category and day, pinned ones first; "All news" opens the news page
-// Version: 0.3.1 - a card moved or sized settles on a 16 px grid, the board's gap, when it is
-//                  released (Shift held then: where it was let go);
-//                  the standard card is 336 px wide, 21 steps of it, so the rows sit on the grid
-// Version: 0.3.0 - a card is dragged to a place of its own and sized at its corner grip; the
-//                  contents follow the card's width, a card given a height scrolls them; Arrange
-// Version: 0.2.1 - the cards' rows packed at the top: with few cards the board shared its
-//                  empty height out among the rows, opening gaps between them
-// Version: 0.2.0 - the system monitor card (rings, a load graph, updated in place) and the air quality
-//                  card; the cards are put back on the board only when their order changed
-// Version: 0.1.1 - the stocks card names the source its prices came from (Yahoo Finance, Finnhub)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopWidgetBoard.h"

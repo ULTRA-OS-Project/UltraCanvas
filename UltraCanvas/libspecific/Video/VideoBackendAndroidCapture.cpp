@@ -4,12 +4,6 @@
 // the camera through its input surface, an AAC encoder fed from an AAudio
 // input stream, and AMediaMuxer writing the MP4.
 //
-// Version: 1.2.0
-// Last Modified: 2026-12-28
-// V1.2.0: the camera's light and zoom, set in the running session's request
-//         (SetTorch, SetZoom).
-// V1.1.1: closing the camera while a preview frame was being read froze the
-//         application (CloseCamera, OnPreviewImage).
 // Author: UltraCanvas Framework
 
 #include "VideoBackendAndroid.h"

@@ -1,8 +1,4 @@
 // Apps/UltraMail/engine/UltraMailRecipientComplete.cpp
-// Version: 0.3.1 - a name is found in capitals or not in every script, and without its accents
-// Version: 0.3.0 - no-reply addresses are never suggested; RecipientAddress; leaveOut
-// Version: 0.2.0 - ranked by how often - and how lately - each address is written to
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailRecipientComplete.h"
 

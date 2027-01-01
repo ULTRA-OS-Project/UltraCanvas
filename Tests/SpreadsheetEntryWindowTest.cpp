@@ -22,10 +22,6 @@
 //
 // Usage: SpreadsheetEntryWindowTest
 // Exit code is the number of failed checks.
-// Version: 1.2.0 - the replacement list as cells are entered
-// Version: 1.1.0 - words corrected as they are entered, and from the keyboard
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

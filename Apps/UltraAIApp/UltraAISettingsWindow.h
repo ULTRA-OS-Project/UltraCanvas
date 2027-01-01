@@ -17,11 +17,6 @@
 // Share this computer and Capacity and map (UltraAIPoolPages.h), and
 // Accounts > Endpoints (opens the endpoint editor: providers, base URLs,
 // models and API keys).
-// Version: 0.4.0 - the Ultra AI Pool pages
-// Version: 0.3.0 - the Colibri page
-// Version: 0.2.0 - the Model topics page
-// Version: 0.1.0
-// Last Modified: 2026-12-25
 // Author: UltraAI Module
 #pragma once
 

@@ -18,8 +18,6 @@
 // whose unreferenced objects the linker leaves out - and the registration
 // with them. A build with no such file has an empty list and behaves as if
 // none of this were here.
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 

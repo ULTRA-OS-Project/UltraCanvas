@@ -1,9 +1,5 @@
 // include/Plugins/Text/Markdown.h
 // Markdown text display driver with full formatting and rendering support
-// Version: 1.2.0 - the scrollbar is the theme's (MarkdownStyle::scrollbarStyle, UltraCanvasScrollbarPainter)
-// Version: 1.1.1 - laid out in the element's own coordinates, again when its width changes
-// Version: 1.1.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 

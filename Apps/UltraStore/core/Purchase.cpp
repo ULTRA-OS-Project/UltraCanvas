@@ -1,11 +1,5 @@
 // Apps/UltraStore/core/Purchase.cpp
 // Buying through the payment service (Purchase.h).
-// Version: 0.5.0 - promote on the checkout
-// Version: 0.4.0 - the affiliate links: ParseAffiliateLink, RecordAffiliateLink, ref and via on the checkout
-// Version: 0.3.0 - subscriptions, revoked licences, SyncLicences
-// Version: 0.2.1 - the messages and the update terms through Tr
-// Version: 0.2.0 - what the purchase includes, the licence file
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "Purchase.h"
 

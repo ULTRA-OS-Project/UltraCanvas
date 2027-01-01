@@ -1,13 +1,6 @@
 // UltraCanvasLabeledToggleBase.h
 // Abstract base for labeled toggle controls (checkbox, radio, switch).
 // Owns label/layout/event/state plumbing; subclasses provide indicator drawing.
-// Version: 1.5.0 - focusRingWidth 0 is the theme's; FocusRingWidth, GetIndicatorCornerRadius
-// Version: 1.4.0 - SetLabelWrap: a label longer than the toggle is wide wraps onto more lines
-// Version: 1.3.0 - LabeledToggleVisualStyle::FromTheme: the label, the focus ring and the body font from the theme
-// Version: 1.2.0 - toggles take the keyboard focus (Tab reaches them, Space activates
-//                 them, a click focuses them); SetAcceptsFocus(false) opts one out
-// Version: 1.1.0 - a checkbox to screen readers: name, toggle state and action
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 

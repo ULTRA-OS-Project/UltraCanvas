@@ -3,14 +3,6 @@
 // sections, each with any number of emails / phones. A global store (not
 // per-account) so contacts are shared across accounts, mirroring LocalStore's
 // UltraDatabase-backed design.
-// Version: 0.5.0 - schema 4: correspondents' S/MIME certificates (SaveCertificate,
-//                  FindCertificate, ForgetCertificate)
-// Version: 0.4.0 - Open takes the key contacts.db is encrypted with
-// Version: 0.3.0 - RemoveAll (many contacts in one transaction); Forget / ForgottenAddresses: addresses the user deleted,
-//                  which the collector does not add again
-// Version: 0.2.0 - SaveAll (a batch in one transaction), KnownAddresses; the
-//                  database in WAL mode, as the mail index is
-// Version: 0.1.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

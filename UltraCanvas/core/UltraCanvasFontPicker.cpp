@@ -3,15 +3,6 @@
 // (an UltraCanvasListView with a delegate that draws each row), the styles
 // list in a second popup beside it, and the pictures of the names kept and
 // prepared in idle slices.
-// Version: 1.2.0 - the box's corners and one focus line (UltraCanvasControlFrame.h); the lists as a
-//                  menu's panel with rows of the theme's height (FontPickerStyle::RowHeight)
-// Version: 1.1.1 - Super+Space, Ctrl+Space and Alt+Space do not open the list
-// Version: 1.1.0 - ForgetDestroyedWindow reaches its two lists, which SetWindow reaches too
-// Version: 1.0.1 - Escape left to the window (closeByEscapeKey), which now closes one popup per
-//                  press: the list's own Escape, the workaround for the release, is gone;
-//                  SetFamilies makes the names' pictures again
-// Version: 1.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFontPicker.h"

@@ -14,8 +14,6 @@ every page has the answer from base.html.
   may not read a page does not see that it asks to be left out.
 
 A page that is in neither list below says nothing, as before.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

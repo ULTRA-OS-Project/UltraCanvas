@@ -1,12 +1,4 @@
 // Apps/UltraDBAdmin/ui/DbAdminConnectionDialog.cpp
-// Version: 0.7.1 - a checkbox whose text is longer than the line takes a second one
-// Version: 0.7.0 - DuckDB files: their library, and whether SQL reaches other files
-// Version: 0.6.0 - the texts in the person's language (Tr / TrF / TrN)
-// Version: 0.5.0 - Microsoft SQL Server and MongoDB servers, each with its default port
-// Version: 0.4.0 - SSH tunnels: the bastion, signing in there, the host key trusted
-// Version: 0.3.0 - MySQL / MariaDB servers, each with its default port
-// Version: 0.2.0 - auto-commit
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminConnectionDialog.h"
 

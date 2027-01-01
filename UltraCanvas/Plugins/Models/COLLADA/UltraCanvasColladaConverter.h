@@ -21,8 +21,6 @@
 //     metallic/roughness pair is written into <extra> so a round trip through
 //     this converter keeps it, but another reader will ignore it.
 //
-// Version: 1.1.0
-// Last Modified: 2026-09-13
 // Author: UltraCanvas Framework
 #pragma once
 

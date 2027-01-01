@@ -25,9 +25,6 @@
 //
 // X11 only; runs headless under Xvfb, with or without a window manager.
 // Skips - rather than fails - without a display.
-// Version: 1.1.0 - two monitors of different scales
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
