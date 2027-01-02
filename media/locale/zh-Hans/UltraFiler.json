@@ -766,7 +766,6 @@
   "{0} - the folder changed meanwhile: read again": "{0} - 文件夹在此期间已更改：将重新读取",
   "{0} - this list keeps its own order": "{0} - 此列表保持自己的顺序",
   "{0} can be pulled out now": "现在可以拔出 {0}",
-  "{0} could not be started: {1}": "无法启动 {0}：{1}",
   "{0} file": "{0} 文件",
   "{0} free of {1}": "{0} 可用，共 {1}",
   "{0} free of {1} in total": "共 {1}，可用 {0}",

@@ -790,7 +790,6 @@
   "{0} - the folder changed meanwhile: read again": "{0} - התיקייה השתנתה בינתיים: היא נקראת שוב",
   "{0} - this list keeps its own order": "{0} - רשימה זו שומרת על הסדר שלה",
   "{0} can be pulled out now": "כעת אפשר לנתק את {0}",
-  "{0} could not be started: {1}": "לא ניתן היה להפעיל את {0}: {1}",
   "{0} file": "קובץ {0}",
   "{0} free of {1}": "{0} פנויים מתוך {1}",
   "{0} free of {1} in total": "{0} פנויים מתוך {1} בסך הכול",

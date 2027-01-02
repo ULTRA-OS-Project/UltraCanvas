@@ -766,7 +766,6 @@
   "{0} - the folder changed meanwhile: read again": "{0} - その間にフォルダーが変更されたため、再度読み込みます",
   "{0} - this list keeps its own order": "{0} - このリストは独自の順序を保ちます",
   "{0} can be pulled out now": "{0} を取り外せます",
-  "{0} could not be started: {1}": "{0} を起動できませんでした: {1}",
   "{0} file": "{0} ファイル",
   "{0} free of {1}": "{1} 中 {0} 空き",
   "{0} free of {1} in total": "合計 {1} 中 {0} 空き",

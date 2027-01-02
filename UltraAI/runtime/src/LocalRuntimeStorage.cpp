@@ -8,6 +8,7 @@
 #include "UltraCanvasDataFolder.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCrypt/UltraCryptCore.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include "VirtualFS/VirtualFS.h"
 
 #include <algorithm>
@@ -53,6 +54,7 @@ namespace local_detail {
 namespace fs = std::filesystem;
 using UltraCanvas::PathFromUtf8;
 using UltraCanvas::PathToUtf8;
+using UltraCanvas::TrF;
 
 // ===== Storage =====
 
@@ -86,7 +88,7 @@ bool Paths::EnsureFolders(std::string& outError) const {
     for (const fs::path* folder : {&root, &engines, &models, &downloads, &logs}) {
         fs::create_directories(*folder, ec);
         if (ec) {
-            outError = "cannot create " + PathToUtf8(*folder) + ": " + ec.message();
+            outError = TrF("cannot create the folder: {0}", PathToUtf8(*folder) + " - " + ec.message());
             return false;
         }
     }
@@ -127,14 +129,14 @@ bool WriteFileAtomic(const fs::path& path, const std::string& content, std::stri
         (PathToUtf8(path.filename()) + ".tmp-" + std::to_string(ThisProcessId()));
     std::FILE* f = UltraCanvas::OpenFileUtf8(PathToUtf8(tmp), "wb");
     if (!f) {
-        outError = "cannot write " + PathToUtf8(tmp);
+        outError = TrF("cannot write {0}", PathToUtf8(path));
         return false;
     }
     const bool ok = std::fwrite(content.data(), 1, content.size(), f) == content.size();
     std::fclose(f);
     if (!ok) {
         fs::remove(tmp, ec);
-        outError = "cannot write " + PathToUtf8(tmp);
+        outError = TrF("cannot write {0} (is the disk full?)", PathToUtf8(path));
         return false;
     }
     fs::rename(tmp, path, ec);
@@ -144,7 +146,7 @@ bool WriteFileAtomic(const fs::path& path, const std::string& content, std::stri
         fs::rename(tmp, path, ec);
         if (ec) {
             fs::remove(tmp, ec);
-            outError = "cannot replace " + PathToUtf8(path) + ": " + ec.message();
+            outError = TrF("cannot write {0}", PathToUtf8(path)) + " - " + ec.message();
             return false;
         }
     }
@@ -246,8 +248,8 @@ Error UnpackArchive(const fs::path& archive, const fs::path& dest) {
                                                    options, nullptr, &detail);
     if (r != VirtualFS::VirtualFSResult::Ok) {
         error.code    = ErrorCode::UnsupportedFormat;
-        error.message = "cannot unpack " + PathToUtf8(archive.filename()) + ": " +
-                        (detail.empty() ? VirtualFS::VirtualFSResultToString(r) : detail);
+        error.message = TrF("\"{0}\" could not be unpacked: {1}", PathToUtf8(archive.filename()),
+                            detail.empty() ? std::string(VirtualFS::VirtualFSResultToString(r)) : detail);
     }
     return error;
 }

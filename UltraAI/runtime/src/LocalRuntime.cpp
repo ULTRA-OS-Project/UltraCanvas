@@ -13,8 +13,10 @@
 #include "UltraAIUltraNetTransport.h"
 #include <UltraNet/UltraNetCore.h>   // UltraNet_SetThreadAbortCheck
 #include <UltraNet/UltraNetHttp.h>
+#include <UltraNet/UltraNetResultText.h>
 #endif
 #include "UltraCanvasPathUtf8.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <nlohmann/json.hpp>
 
@@ -37,6 +39,8 @@ namespace fs = std::filesystem;
 using nlohmann::json;
 using UltraCanvas::PathFromUtf8;
 using UltraCanvas::PathToUtf8;
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
 using namespace local_detail;
 
 namespace {
@@ -75,6 +79,19 @@ Error MakeError(ErrorCode code, const std::string& message, const std::string& p
 bool GivesWay() { return OwnUse::Lent() && OwnUse::Blocks(); }
 Error GaveWay() {
     return MakeError(ErrorCode::Cancelled, "the owner of this computer is using AI", "own-use");
+}
+
+// What is missing: the model, the engine or both ("" for what is here).
+std::string NeedsInstallText(const std::string& model, const std::string& engine, bool inSettings) {
+    if (engine.empty())
+        return inSettings ? TrF("{0} must be installed on the Local models page of the settings", model)
+                          : TrF("{0} must be downloaded first", model);
+    if (model.empty())
+        return inSettings ? TrF("The {0} engine must be installed on the Local models page of the settings", engine)
+                          : TrF("The {0} engine must be downloaded first", engine);
+    return inSettings ? TrF("{0} and the {1} engine must be installed on the Local models page of the settings",
+                            model, engine)
+                      : TrF("{0} and the {1} engine must be downloaded first", model, engine);
 }
 
 // Today as "2026-11-15" (UTC).
@@ -178,7 +195,22 @@ std::string SerializeRecords(const std::vector<RunningRecord>& records) {
     return doc.dump(2);
 }
 
+// The host of an address; the address itself when it names none.
+std::string HostOf(const std::string& url) {
+    const size_t scheme = url.find("://");
+    if (scheme == std::string::npos) return url;
+    return url.substr(scheme + 3, url.find('/', scheme + 3) - scheme - 3);
+}
+
 #ifdef ULTRAAI_HAS_ULTRANET
+// What a download is called in a message: "model.gguf (huggingface.co)". The
+// address is too long for one, and the host is what a firewall is about.
+std::string FileAndHostOf(const std::string& url) {
+    const std::string path = url.substr(0, url.find_first_of("?#"));
+    const std::string file = path.substr(path.rfind('/') + 1), host = HostOf(path);
+    return file.empty() || file == host ? host : file + " (" + host + ")";
+}
+
 Error UltraNetFetch(const std::string& url, const std::string& destPathUtf8, bool resume,
                     const std::function<bool(uint64_t, uint64_t)>& onProgress) {
     // A file transfer: streamed to disk, no whole-transfer timeout (a stall
@@ -205,15 +237,14 @@ Error UltraNetFetch(const std::string& url, const std::string& destPathUtf8, boo
     UltraNetResponse response;
     const UltraNetResult r = UltraNet_HttpRequest(request, response);
     UltraNet_SetThreadAbortCheck(before);
-    if (cancelled) return MakeError(ErrorCode::Cancelled, "download cancelled");
-    if (!r.success) {
+    if (cancelled) return MakeError(ErrorCode::Cancelled, Tr("Cancelled"));
+    const int status = response.statusCode >= 400 ? response.statusCode : r.httpStatus;
+    if (!r.success || status >= 400) {
         return MakeError(ErrorCode::NetworkError,
-                         "download of " + url + " failed: " + r.message +
-                             (r.httpStatus ? " (HTTP " + std::to_string(r.httpStatus) + ")" : ""));
-    }
-    if (response.statusCode >= 400) {
-        return MakeError(ErrorCode::NetworkError,
-                         "download of " + url + " failed with HTTP " + std::to_string(response.statusCode));
+                         TrF("\"{0}\" could not be downloaded: {1}", FileAndHostOf(url),
+                             status >= 400 ? TrF("the server answered with HTTP {0}", status)
+                                           : UltraNet_FailureText(r)),
+                         status >= 400 ? std::to_string(status) : "");
     }
     return {};
 }
@@ -865,22 +896,21 @@ Error LocalRuntime::Impl::DownloadVerified(const std::string& url, const fs::pat
         if (error.code == ErrorCode::Cancelled) return error;
         // A failed transfer keeps its .part for a resume; a refused
         // one (4xx) does not.
-        const bool refused = error.message.find("HTTP 4") != std::string::npos;
+        const bool refused = error.providerCode.size() == 3 && error.providerCode[0] == '4';
         if (refused) fs::remove(part, ec);
         // A download of gigabytes outlives a lost connection or a server
         // that is busy for a moment: it goes on where it stopped.
-        const bool busy = error.message.find("HTTP 408") != std::string::npos ||
-                          error.message.find("HTTP 429") != std::string::npos;
+        const bool busy = error.providerCode == "408" || error.providerCode == "429";
         if (error.code != ErrorCode::NetworkError || (refused && !busy) ||
             attempt >= kDownloadAttempts) {
             return error;
         }
         for (int waited = 0; waited < attempt * kDownloadRetryMs; waited += 50) {
-            if (job && job->cancel) return MakeError(ErrorCode::Cancelled, "cancelled");
+            if (job && job->cancel) return MakeError(ErrorCode::Cancelled, Tr("Cancelled"));
             std::this_thread::sleep_for(std::chrono::milliseconds(50));
         }
     }
-    if (job && job->cancel) return MakeError(ErrorCode::Cancelled, "cancelled");
+    if (job && job->cancel) return MakeError(ErrorCode::Cancelled, Tr("Cancelled"));
 
     if (job) {
         job->progress.state = InstallProgress::State::Verifying;
@@ -892,13 +922,12 @@ Error LocalRuntime::Impl::DownloadVerified(const std::string& url, const fs::pat
     if (!sha256.empty()) {
         std::string actual, hashError;
         if (!Sha256File(part, actual, hashError)) {
-            return MakeError(ErrorCode::ProviderError, "cannot verify the download: " + hashError);
+            return MakeError(ErrorCode::ProviderError, TrF("The download could not be checked: {0}", hashError));
         }
         if (actual != sha256) {
             fs::remove(part, ec);
             return MakeError(ErrorCode::ProviderError,
-                             "the downloaded file is not the one the catalogue expects "
-                             "(SHA-256 mismatch); it was discarded");
+                             Tr("The downloaded file is not the one expected: its checksum differs. It was deleted."));
         }
     }
     fs::create_directories(dest.parent_path(), ec);
@@ -908,7 +937,7 @@ Error LocalRuntime::Impl::DownloadVerified(const std::string& url, const fs::pat
         fs::copy_file(part, dest, fs::copy_options::overwrite_existing, ec);
         if (ec) {
             return MakeError(ErrorCode::ProviderError,
-                             "cannot move the download into place: " + ec.message());
+                             TrF("The download could not be put in its place: {0}", ec.message()));
         }
         fs::remove(part, ec);
     }
@@ -926,12 +955,8 @@ Error LocalRuntime::Impl::GetText(const std::string& url, int timeoutMs, std::st
     if (!error.IsOk()) return error;
     if (resp.statusCode != 200) {
         // The host only: an address may be long, and the status says the rest.
-        const size_t scheme = url.find("://");
-        const size_t slash = scheme == std::string::npos ? std::string::npos : url.find('/', scheme + 3);
-        const std::string host = scheme == std::string::npos
-            ? url : url.substr(scheme + 3, slash == std::string::npos ? std::string::npos : slash - scheme - 3);
         return MakeError(resp.statusCode == 404 ? ErrorCode::ModelNotFound : ErrorCode::NetworkError,
-                         host + " answered HTTP " + std::to_string(resp.statusCode),
+                         TrF("{0} answered with HTTP {1}", HostOf(url), resp.statusCode),
                          std::to_string(resp.statusCode));
     }
     out = resp.body;
@@ -982,18 +1007,20 @@ Error LocalRuntime::Impl::DoInstallEngine(const std::string& engineId, const std
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!FindEngineLocked(engineId, engine)) {
-            return MakeError(ErrorCode::ModelNotFound, "unknown engine \"" + engineId + "\"");
+            return MakeError(ErrorCode::ModelNotFound, TrF("The engine {0} is not known", engineId));
         }
         if (!ChooseBundleFor(engine, hardware_, accelerator.empty() ? PreferredAcceleratorLocked(engineId)
                                                                     : accelerator, bundle)) {
             return MakeError(ErrorCode::UnsupportedFormat,
-                             "the gallery has no " + engineId + " build for " + hardware_.platform +
-                                 (accelerator.empty() ? "" : " with " + accelerator));
+                             accelerator.empty()
+                                 ? TrF("The {0} engine is not available for {1}", engineId, hardware_.platform)
+                                 : TrF("The {0} engine is not available for {1} with {2}", engineId,
+                                       hardware_.platform, accelerator));
         }
         if (!accelerator.empty() && bundle.accelerator != accelerator) {
             return MakeError(ErrorCode::UnsupportedFormat,
-                             "the gallery has no " + engineId + " build for " + hardware_.platform +
-                                 " with " + accelerator);
+                             TrF("The {0} engine is not available for {1} with {2}", engineId, hardware_.platform,
+                                 accelerator));
         }
     }
     if (job) {
@@ -1039,7 +1066,7 @@ Error LocalRuntime::Impl::DoInstallEngine(const std::string& engineId, const std
     if (FindExecutableIn(tmp, engine.executable).empty()) {
         fs::remove_all(tmp, ec);
         return MakeError(ErrorCode::ProviderError,
-                         "the " + engineId + " bundle holds no \"" + engine.executable + "\"");
+                         TrF("Cannot find \"{0}\" in its archive", engine.executable));
     }
     json manifest;
     manifest["engineId"]    = bundle.engineId;
@@ -1058,7 +1085,7 @@ Error LocalRuntime::Impl::DoInstallEngine(const std::string& engineId, const std
     fs::rename(tmp, folder, ec);
     if (ec) {
         return MakeError(ErrorCode::ProviderError,
-                         "cannot move the engine into place: " + ec.message());
+                         TrF("The engine could not be put in its place: {0}", ec.message()));
     }
     return {};
 }
@@ -1098,12 +1125,12 @@ Error LocalRuntime::Impl::DoInstallModel(const std::string& modelId, const std::
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (!FindModelLocked(modelId, model)) {
-            return MakeError(ErrorCode::ModelNotFound, "unknown model \"" + modelId + "\"");
+            return MakeError(ErrorCode::ModelNotFound, TrF("The model {0} is not known", modelId));
         }
         if (!FindEngineLocked(model.engineId, engine)) {
             return MakeError(ErrorCode::ModelNotFound,
-                             "model \"" + modelId + "\" needs engine \"" + model.engineId +
-                                 "\", which the gallery does not have");
+                             TrF("{0} needs the engine {1}, which the gallery does not have", model.displayName,
+                                 model.engineId));
         }
     }
     if (job) job->progress.what = model.displayName;
@@ -1111,8 +1138,9 @@ Error LocalRuntime::Impl::DoInstallModel(const std::string& modelId, const std::
         std::string primary;
         return IsModelInstalled(model, primary)
                    ? Error{}
-                   : MakeError(ErrorCode::ModelNotFound, "the model file is missing: " +
-                                                             (model.files.empty() ? std::string() : model.files.front().name));
+                   : MakeError(ErrorCode::ModelNotFound, TrF("The model's file is missing: {0}",
+                                                                 model.files.empty() ? model.displayName
+                                                                                     : model.files.front().name));
     }
 
     // The engine first, so one job brings everything a model needs.
@@ -1175,8 +1203,8 @@ Error LocalRuntime::Impl::DoInstallModel(const std::string& modelId, const std::
     uint64_t used = FolderSizeBytes(paths_.engines) + FolderSizeBytes(paths_.models);
     if (settings_.diskCapBytes && used + total > settings_.diskCapBytes) {
         return MakeError(ErrorCode::QuotaExceeded,
-                         "installing this model would exceed the local-models disk limit; "
-                         "remove a model or raise the limit in the settings");
+                         Tr("Installing this model would go over the disk limit for local models. "
+                            "Remove a model or raise the limit in the settings."));
     }
 
     uint64_t done = 0;
@@ -1322,7 +1350,7 @@ Error LocalRuntime::Impl::StartEngineLocked(const EngineInfo& engine, const std:
     uint64_t pid = 0;
     std::string startError;
     if (!StartEngineProcess(start, pid, startError)) {
-        return MakeError(ErrorCode::ProviderError, "cannot start " + engine.id + ": " + startError);
+        return MakeError(ErrorCode::ProviderError, TrF("{0} could not be started: {1}", engine.id, startError));
     }
     RunningRecord record;
     record.engineId     = engine.id;
@@ -1340,7 +1368,7 @@ Error LocalRuntime::Impl::StartEngineLocked(const EngineInfo& engine, const std:
     while (std::chrono::steady_clock::now() < deadline) {
         if (!IsEngineProcessAlive(pid)) {
             return MakeError(ErrorCode::ProviderError,
-                             engine.id + " ended while starting " + model.displayName + ":\n" +
+                             TrF("{0} stopped while loading {1}", engine.id, model.displayName) + ":\n" +
                                  TailOfFile(log, 12));
         }
         if (GivesWay()) {
@@ -1355,8 +1383,8 @@ Error LocalRuntime::Impl::StartEngineLocked(const EngineInfo& engine, const std:
     }
     StopEngineProcess(pid, 2000);
     return MakeError(ErrorCode::Timeout,
-                     engine.id + " did not answer within " + std::to_string(timeout) +
-                         " s while loading " + model.displayName + ":\n" + TailOfFile(log, 12));
+                     TrF("{0} did not answer within {1} s while loading {2}", engine.id, timeout,
+                         model.displayName) + ":\n" + TailOfFile(log, 12));
 }
 
 // ===== LocalRuntime =====
@@ -1482,7 +1510,7 @@ Error LocalRuntime::AddModelFile(const std::string& pathUtf8, const std::string&
                                  const std::string& displayName, std::string& outModelId) {
     std::error_code ec;
     if (!fs::is_regular_file(PathFromUtf8(pathUtf8), ec)) {
-        return MakeError(ErrorCode::InvalidRequest, "not a file: " + pathUtf8);
+        return MakeError(ErrorCode::InvalidRequest, TrF("This file is not there: {0}", pathUtf8));
     }
     if (capability != "textllm" && capability != "embeddings" && capability != "speechtotext") {
         return MakeError(ErrorCode::InvalidRequest,
@@ -1538,7 +1566,7 @@ Error LocalRuntime::AddHuggingFaceModel(const HuggingFaceModelRequest& request, 
     if (slash == std::string::npos || slash == 0 || slash + 1 >= request.repo.size() ||
         request.repo.find('/', slash + 1) != std::string::npos || !pathOk(request.repo) || !pathOk(request.file)) {
         return MakeError(ErrorCode::InvalidRequest,
-                         "a Hugging Face model is \"organisation/repository\" and a file name in it");
+                         Tr("A Hugging Face repository is written as organisation/repository"));
     }
     if (request.capability != "textllm" && request.capability != "embeddings" && request.capability != "speechtotext") {
         return MakeError(ErrorCode::InvalidRequest,
@@ -1597,7 +1625,7 @@ Error LocalRuntime::SearchHuggingFace(const std::string& query, bool ggufOnly, i
     Error error = impl_->GetText(HuggingFaceSearchUrl(query, ggufOnly, limit), 30000, body);
     if (!error.IsOk()) return error;
     if (!ParseHuggingFaceSearch(body, out)) {
-        return MakeError(ErrorCode::ProviderError, "Hugging Face's answer to the search is not a list of repositories");
+        return MakeError(ErrorCode::ProviderError, Tr("Hugging Face's answer could not be read"));
     }
     return {};
 }
@@ -1612,7 +1640,7 @@ Error LocalRuntime::ListHuggingFaceFiles(const std::string& repo, std::vector<Hu
         if (c <= 0x20 || c == 0x7F || c == '?' || c == '#' || c == '\\') plain = false;
     }
     if (!plain) {
-        return MakeError(ErrorCode::InvalidRequest, "a Hugging Face repository is \"organisation/repository\"");
+        return MakeError(ErrorCode::InvalidRequest, Tr("A Hugging Face repository is written as organisation/repository"));
     }
     // Hugging Face answers 401 for a repository that does not exist, as it
     // does for a private one (it will not say which); 404 for the rest.
@@ -1620,7 +1648,7 @@ Error LocalRuntime::ListHuggingFaceFiles(const std::string& repo, std::vector<Hu
         return e.code == ErrorCode::ModelNotFound || e.providerCode == "401";
     };
     const Error noSuch = MakeError(ErrorCode::ModelNotFound,
-                                   "Hugging Face has no public repository \"" + repo + "\"");
+                                   TrF("Hugging Face has no public repository {0}", repo));
     // The repository's own facts first: they say what its files serve. A
     // repository that will not give them still lists its files.
     HuggingFaceRepo facts;
@@ -1636,7 +1664,7 @@ Error LocalRuntime::ListHuggingFaceFiles(const std::string& repo, std::vector<Hu
     error = impl_->GetText(HuggingFaceTreeUrl(repo, "") + "?recursive=true", 30000, body);
     if (!error.IsOk()) return missing(error) ? noSuch : error;
     if (!ParseHuggingFaceFiles(body, facts, out)) {
-        return MakeError(ErrorCode::ProviderError, "Hugging Face's list of the files of " + repo + " is not usable");
+        return MakeError(ErrorCode::ProviderError, Tr("Hugging Face's answer could not be read"));
     }
     HardwareProfile hardware;
     bool gpuBuild = true;
@@ -1657,7 +1685,7 @@ Error LocalRuntime::ListHuggingFaceFiles(const std::string& repo, std::vector<Hu
 Error LocalRuntime::ForgetModel(const std::string& modelId) {
     LocalModelInfo model;
     if (!FindModel(modelId, model)) {
-        return MakeError(ErrorCode::ModelNotFound, "unknown model \"" + modelId + "\"");
+        return MakeError(ErrorCode::ModelNotFound, TrF("The model {0} is not known", modelId));
     }
     if (model.source == LocalModelSource::Catalogue || model.source == LocalModelSource::Gallery) {
         return MakeError(ErrorCode::InvalidRequest, "a catalogue model is removed, not forgotten");
@@ -1720,14 +1748,14 @@ void LocalRuntime::WaitForJobs() {
 Error LocalRuntime::RemoveModel(const std::string& modelId) {
     LocalModelInfo model;
     if (!FindModel(modelId, model)) {
-        return MakeError(ErrorCode::ModelNotFound, "unknown model \"" + modelId + "\"");
+        return MakeError(ErrorCode::ModelNotFound, TrF("The model {0} is not known", modelId));
     }
     StopModel(modelId);
     if (model.source == LocalModelSource::File) return {};   // the user's file stays
     std::lock_guard<std::mutex> one(impl_->installMutex_);
     std::error_code ec;
     fs::remove_all(impl_->ModelFolder(modelId), ec);
-    if (ec) return MakeError(ErrorCode::ProviderError, "cannot remove the model: " + ec.message());
+    if (ec) return MakeError(ErrorCode::ProviderError, TrF("The model could not be removed: {0}", ec.message()));
     return {};
 }
 
@@ -1736,7 +1764,7 @@ Error LocalRuntime::RemoveEngine(const std::string& engineId, const std::string&
     {
         std::lock_guard<std::mutex> lock(impl_->mutex_);
         if (!impl_->FindEngineLocked(engineId, engine)) {
-            return MakeError(ErrorCode::ModelNotFound, "unknown engine \"" + engineId + "\"");
+            return MakeError(ErrorCode::ModelNotFound, TrF("The engine {0} is not known", engineId));
         }
     }
     // Every engine of this kind stops: the bundle may be the one running.
@@ -1768,18 +1796,18 @@ Error LocalRuntime::Ensure(const std::string& modelId, EngineEndpoint& outEndpoi
     {
         std::lock_guard<std::mutex> lock(impl_->mutex_);
         if (!impl_->FindModelLocked(modelId, model)) {
-            return MakeError(ErrorCode::ModelNotFound, "unknown local model \"" + modelId + "\"");
+            return MakeError(ErrorCode::ModelNotFound, TrF("The model {0} is not known", modelId));
         }
         if (!impl_->FindEngineLocked(model.engineId, engine)) {
             return MakeError(ErrorCode::ModelNotFound,
-                             "model \"" + modelId + "\" needs engine \"" + model.engineId +
-                                 "\", which the gallery does not have");
+                             TrF("{0} needs the engine {1}, which the gallery does not have", model.displayName,
+                                 model.engineId));
         }
         policy = impl_->settings_.policy;
     }
     if (model.fit == ModelFit::TooLarge) {
         return MakeError(ErrorCode::ModelNotFound,
-                         model.displayName + " is too large for this computer's memory", "too-large");
+                         TrF("{0} is too large for this computer's memory", model.displayName), "too-large");
     }
 
     // Install what is missing, policy permitting.
@@ -1793,12 +1821,10 @@ Error LocalRuntime::Ensure(const std::string& modelId, EngineEndpoint& outEndpoi
         const bool may = policy == DownloadPolicy::Automatic ||
                          (policy == DownloadPolicy::Ask && allowDownload);
         if (!may) {
-            std::string what = !model.installed ? model.displayName : std::string();
-            if (!haveEngine) what += (what.empty() ? "" : " and ") + std::string("the ") + engine.id + " engine";
             return MakeError(ErrorCode::ModelNotFound,
-                             what + (policy == DownloadPolicy::Never
-                                         ? " must be installed from the Local models settings"
-                                         : " must be downloaded first"),
+                             NeedsInstallText(model.installed ? std::string() : model.displayName,
+                                              haveEngine ? std::string() : engine.id,
+                                              policy == DownloadPolicy::Never),
                              "needs-install");
         }
         Error error = impl_->DoInstallModel(modelId, nullptr);
@@ -1806,14 +1832,14 @@ Error LocalRuntime::Ensure(const std::string& modelId, EngineEndpoint& outEndpoi
         std::lock_guard<std::mutex> lock(impl_->mutex_);
         impl_->FindModelLocked(modelId, model);
         if (!impl_->InstalledEngineExecutableLocked(engine, exe, accelerator)) {
-            return MakeError(ErrorCode::ProviderError, "the " + engine.id + " engine did not install");
+            return MakeError(ErrorCode::ProviderError, TrF("The {0} engine could not be installed", engine.id));
         }
     }
 
     // The shared record: one engine per model across every application.
     ScopedFileLock lock(impl_->paths_.runtimeLock, 15000);
     if (!lock.Held()) {
-        return MakeError(ErrorCode::Timeout, "another UltraAI process holds the local runtime lock");
+        return MakeError(ErrorCode::Timeout, Tr("Another UltraAI program is using the local models. Try again in a moment."));
     }
     std::vector<RunningRecord> records = impl_->ReadRecords();
     impl_->SweepRecords(records, true);
@@ -1874,8 +1900,8 @@ Error LocalRuntime::Ensure(const std::string& modelId, EngineEndpoint& outEndpoi
         records.push_back(marker);
         impl_->WriteRecords(records);
         return MakeError(ErrorCode::ProviderError,
-                         model.displayName + " failed to start twice; see the log in " +
-                             PathToUtf8(impl_->paths_.logs) + " and reinstall it to try again",
+                         TrF("{0} failed to start twice. Install it again to try once more; the log is in {1}",
+                             model.displayName, PathToUtf8(impl_->paths_.logs)),
                          "start-failed");
     }
 
@@ -2040,7 +2066,7 @@ Error LocalRuntime::RefreshGallery() {
         if (!error.IsOk()) return error;
         if (resp.statusCode != 200) {
             return MakeError(ErrorCode::NetworkError,
-                             "the gallery answered HTTP " + std::to_string(resp.statusCode) + " for " + u);
+                             TrF("{0} answered with HTTP {1}", u, resp.statusCode));
         }
         out = resp.body;
         if (outSignature) *outSignature = resp.GetHeader("X-UltraAI-Signature");
@@ -2057,7 +2083,8 @@ Error LocalRuntime::RefreshGallery() {
     };
     auto badSignature = [](const std::string& what) {
         Error e = MakeError(ErrorCode::ProviderError,
-                            "the gallery's " + what + " is not signed by a key this computer trusts; nothing was changed");
+                            TrF("The gallery is not signed by a key this computer trusts ({0}). Nothing was changed.",
+                                what));
         e.providerCode = "bad-signature";
         return e;
     };
@@ -2070,7 +2097,7 @@ Error LocalRuntime::RefreshGallery() {
     Gallery gallery;
     std::string parseError;
     if (!ParseGallery(index.body, gallery, parseError)) {
-        return MakeError(ErrorCode::ProviderError, "the gallery index is not usable: " + parseError);
+        return MakeError(ErrorCode::ProviderError, TrF("The gallery could not be read: {0}", parseError));
     }
 
     // The keys: the pinned ones, else - trust on first use - the ones the
@@ -2081,14 +2108,14 @@ Error LocalRuntime::RefreshGallery() {
         std::string keysText;
         std::vector<std::string> published;
         if (fetchText(base + "keys.json", keysText, nullptr).IsOk() && ParseGalleryKeys(keysText, published)) {
-            if (!VerifyDocumentSignature(index.body, index.signature, published)) return badSignature("index");
+            if (!VerifyDocumentSignature(index.body, index.signature, published)) return badSignature("index.json");
             trustedKeys = published;
             pinNow = published;
         }
     }
     const bool signedGallery = !trustedKeys.empty();
     if (signedGallery && !VerifyDocumentSignature(index.body, index.signature, trustedKeys)) {
-        return badSignature("index");
+        return badSignature("index.json");
     }
 
     // The catalogue and the topics sit beside the index. One that is not
@@ -2100,13 +2127,13 @@ Error LocalRuntime::RefreshGallery() {
     bool haveCatalogue = false, haveTopics = false;
     if (fetchDocument(base + "catalogue.json", catalogueDoc).IsOk()) {
         if (signedGallery && !VerifyDocumentSignature(catalogueDoc.body, catalogueDoc.signature, trustedKeys)) {
-            return badSignature("catalogue");
+            return badSignature("catalogue.json");
         }
         haveCatalogue = ParseCatalogue(catalogueDoc.body, catalogue, parseError);
     }
     if (fetchDocument(base + "topics.json", topicsDoc).IsOk()) {
         if (signedGallery && !VerifyDocumentSignature(topicsDoc.body, topicsDoc.signature, trustedKeys)) {
-            return badSignature("topics");
+            return badSignature("topics.json");
         }
         haveTopics = ParseTopics(topicsDoc.body, topics, parseError);
     }
@@ -2153,7 +2180,7 @@ Error LocalRuntime::RefreshCatalogueSources(std::vector<CatalogueSourceStatus>* 
         if (status.error.IsOk() &&
             !ParseCatalogueSourceDocument(body, source, copy.models, copy.skipped, parseError)) {
             status.error = MakeError(ErrorCode::ProviderError,
-                                     "the list of " + source.name + " is not usable: " + parseError);
+                                     TrF("The list of {0} could not be read: {1}", source.name, parseError));
         }
         if (status.error.IsOk()) {
             copy.fetched = TodayText();
@@ -2205,7 +2232,7 @@ std::vector<CatalogueSourceStatus> LocalRuntime::ListCatalogueSources() const {
 
 Error LocalRuntime::ProbeModel(const std::string& modelId, LocalModelInfo& out) {
     if (!FindModel(modelId, out)) {
-        return MakeError(ErrorCode::ModelNotFound, "unknown model \"" + modelId + "\"");
+        return MakeError(ErrorCode::ModelNotFound, TrF("The model {0} is not known", modelId));
     }
     Error first;
     bool learned = false;

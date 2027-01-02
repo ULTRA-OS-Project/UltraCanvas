@@ -766,7 +766,6 @@
   "{0} - the folder changed meanwhile: read again": "{0} - 그사이에 폴더가 변경되어 다시 읽습니다",
   "{0} - this list keeps its own order": "{0} - 이 목록은 자체 순서를 유지합니다",
   "{0} can be pulled out now": "이제 {0}을(를) 뽑아도 됩니다",
-  "{0} could not be started: {1}": "{0}을(를) 시작할 수 없습니다: {1}",
   "{0} file": "{0} 파일",
   "{0} free of {1}": "{1} 중 {0} 사용 가능",
   "{0} free of {1} in total": "총 {1} 중 {0} 사용 가능",

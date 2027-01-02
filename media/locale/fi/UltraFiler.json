@@ -774,7 +774,6 @@
   "{0} - the folder changed meanwhile: read again": "{0} – kansio muuttui sillä välin: luetaan uudelleen",
   "{0} - this list keeps its own order": "{0} - tämä luettelo säilyttää oman järjestyksensä",
   "{0} can be pulled out now": "{0} voidaan nyt irrottaa",
-  "{0} could not be started: {1}": "Ohjelmaa {0} ei voitu käynnistää: {1}",
   "{0} file": "{0}-tiedosto",
   "{0} free of {1}": "{0} vapaana / {1}",
   "{0} free of {1} in total": "vapaana {0}, yhteensä {1}",

@@ -774,7 +774,6 @@
   "{0} - the folder changed meanwhile: read again": "{0} - le dossier a changé entre-temps : il est relu",
   "{0} - this list keeps its own order": "{0} - cette liste garde son propre ordre",
   "{0} can be pulled out now": "{0} peut maintenant être retiré",
-  "{0} could not be started: {1}": "Impossible de démarrer {0} : {1}",
   "{0} file": "Fichier {0}",
   "{0} free of {1}": "{0} libres sur {1}",
   "{0} free of {1} in total": "{0} libres sur {1} au total",

@@ -766,7 +766,6 @@
   "{0} - the folder changed meanwhile: read again": "{0} - โฟลเดอร์เปลี่ยนไปในระหว่างนั้น: กำลังอ่านใหม่",
   "{0} - this list keeps its own order": "{0} - รายการนี้คงลำดับของตัวเองไว้",
   "{0} can be pulled out now": "ถอด {0} ออกได้แล้ว",
-  "{0} could not be started: {1}": "ไม่สามารถเริ่ม {0} ได้: {1}",
   "{0} file": "ไฟล์ {0}",
   "{0} free of {1}": "ว่าง {0} จาก {1}",
   "{0} free of {1} in total": "ว่าง {0} จากทั้งหมด {1}",

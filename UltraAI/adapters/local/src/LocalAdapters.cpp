@@ -17,6 +17,8 @@
 #include "UltraAIUltraNetTransport.h"
 #endif
 
+#include "UltraLocalisation/UltraLocalisation.h"
+
 #include <algorithm>
 #include <future>
 #include <map>
@@ -28,6 +30,8 @@
 #include <vector>
 
 namespace UltraAI {
+
+using UltraCanvas::Tr;
 
 namespace {
 
@@ -81,8 +85,7 @@ protected:
         const LocalModelInfo recommended = runtime_->Recommend(capability_);
         if (recommended.id.empty() && outError) {
             outError->code    = ErrorCode::ModelNotFound;
-            outError->message = "no local model is installed or offered for " + capability_ +
-                                " on this computer";
+            outError->message = Tr("No local model for this is installed or offered on this computer");
             outError->providerCode = "needs-install";
         }
         return recommended.id;
@@ -382,7 +385,7 @@ public:
             StreamingTranscriptEvent event;
             event.kind          = StreamingTranscriptKind::Error;
             event.error.code    = ErrorCode::InvalidRequest;
-            event.error.message = "live transcription is not supported by the local whisper engine";
+            event.error.message = Tr("The local speech recognition cannot transcribe while you speak");
             onEvent(event);
         }
         return nullptr;

@@ -29,6 +29,9 @@ target_link_libraries(UltraAI_AdapterLocal PUBLIC
     UltraAI_AdapterOpenAI
     UltraAI_Runtime
 )
+# The runtime's own messages and this provider's are in the person's language;
+# the runtime is only in a build that has it.
+target_link_libraries(UltraAI_AdapterLocal PRIVATE UltraLocalisation)
 if(TARGET UltraAI_AdapterStableDiffusionCpp)
     target_link_libraries(UltraAI_AdapterLocal PUBLIC UltraAI_AdapterStableDiffusionCpp)
     target_compile_definitions(UltraAI_AdapterLocal PRIVATE ULTRAAI_HAS_SDCPP_ADAPTER=1)

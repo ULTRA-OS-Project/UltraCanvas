@@ -785,7 +785,6 @@
   "{0} - the folder changed meanwhile: read again": "{0} – folder w międzyczasie się zmienił: odczytywany ponownie",
   "{0} - this list keeps its own order": "{0} - ta lista zachowuje własną kolejność",
   "{0} can be pulled out now": "Dysk {0} można teraz odłączyć",
-  "{0} could not be started: {1}": "Nie można uruchomić {0}: {1}",
   "{0} file": "Plik {0}",
   "{0} free of {1}": "{0} wolne z {1}",
   "{0} free of {1} in total": "wolne {0} z łącznie {1}",

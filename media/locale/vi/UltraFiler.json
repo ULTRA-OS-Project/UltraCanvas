@@ -766,7 +766,6 @@
   "{0} - the folder changed meanwhile: read again": "{0} - thư mục đã thay đổi trong lúc đó: đang đọc lại",
   "{0} - this list keeps its own order": "{0} - danh sách này giữ thứ tự riêng",
   "{0} can be pulled out now": "Giờ có thể rút {0} ra",
-  "{0} could not be started: {1}": "Không thể khởi động {0}: {1}",
   "{0} file": "Tệp {0}",
   "{0} free of {1}": "trống {0} / {1}",
   "{0} free of {1} in total": "còn trống {0} trên tổng số {1}",

@@ -785,7 +785,6 @@
   "{0} - the folder changed meanwhile: read again": "{0} — папка тим часом змінилася: читається знову",
   "{0} - this list keeps its own order": "{0} - цей список має власний порядок",
   "{0} can be pulled out now": "Тепер {0} можна від'єднати",
-  "{0} could not be started: {1}": "Не вдалося запустити {0}: {1}",
   "{0} file": "Файл {0}",
   "{0} free of {1}": "{0} вільно з {1}",
   "{0} free of {1} in total": "усього вільно {0} з {1}",

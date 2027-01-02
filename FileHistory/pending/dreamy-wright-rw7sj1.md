@@ -22,3 +22,21 @@ Reads UltraAI/ui and UltraCanvas/PixelFX, and the texts shown through Tr that a 
 
 ## scripts/tests/test_extract_ui_strings.py
 DataTexts: the descriptions of UltraAI's model catalogue are found.
+
+## UltraAI/runtime/src/LocalRuntime.cpp
+The messages a person sees go through Tr. A refused download is known by its HTTP status in Error::providerCode, no longer by the words of the message.
+
+## UltraAI/runtime/src/LocalRuntimeStorage.cpp
+What cannot be written or unpacked is said through TrF.
+
+## UltraAI/runtime/include/UltraAILocalRuntime.h
+FetchFileFn: an HTTP status of 400 or more comes in Error::providerCode.
+
+## UltraAI/adapters/local/src/LocalAdapters.cpp
+Its own messages go through Tr.
+
+## scripts/extract_ui_strings.py
+Reads UltraAI/runtime and UltraAI/adapters.
+
+## UltraAI/tests/test_local_runtime.cpp
+The refused download carries its status; the messages' new words.

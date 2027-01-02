@@ -390,7 +390,9 @@ struct TopicPreferences {
 // Downloads a URL to a local file. The production fetch is
 // UltraNet_HttpDownloadFile; a test injects a copy. `resume` asks for the
 // bytes after the file's current size. `onProgress` reports (done, total;
-// total 0 when unknown) and returns false to cancel.
+// total 0 when unknown) and returns false to cancel. An answer of 400 or
+// more is an error with that status in `providerCode` ("404"): a refused
+// file is not asked for again.
 using FetchFileFn = std::function<Error(
     const std::string& url, const std::string& destPathUtf8, bool resume,
     const std::function<bool(uint64_t, uint64_t)>& onProgress)>;

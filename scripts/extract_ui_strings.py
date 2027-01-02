@@ -7,8 +7,9 @@ with a literal is a key:
 
 - the framework's (UltraCanvas/{include,core,dialogs,libspecific,OS,PixelFX,Plugins}),
   UltraCloud's (its shared dialogs and its failure messages) and
-  UltraAI/ui's (speech to text and text recognition, for several programs) go
-  into media/locale/en/Standard.json, which is maintained as well as
+  UltraAI/ui's (speech to text and text recognition, for several programs),
+  UltraAI/runtime's and UltraAI/adapters' (what they tell a person) go into
+  media/locale/en/Standard.json, which is maintained as well as
   generated: a key the sources use is added, nothing is ever removed, so
   the curated vocabulary (the proposal's Appendix A) stays for the
   applications. So do the texts of a data file that a shared window shows
@@ -71,11 +72,12 @@ LOCALE = ROOT / "media" / "locale"
 # metadata and 3D model dialogs), and was left out until 2026-12: its texts
 # were never catalogued, so nothing there was translated. The same for
 # UltraCanvas/PixelFX (an image's metadata as text) until 2027-01, and for
-# UltraAI/ui (speech to text, text recognition), which Texter, UltraClipboard
-# and UltraAIApp share.
+# UltraAI/ui (speech to text, text recognition), UltraAI/runtime and
+# UltraAI/adapters, which Texter, UltraClipboard and UltraAIApp share.
 FRAMEWORK_DIRS = ["UltraCanvas/include", "UltraCanvas/core", "UltraCanvas/dialogs", "UltraCanvas/libspecific",
                   "UltraCanvas/OS", "UltraCanvas/PixelFX",
-                  "UltraCanvas/Plugins", "UltraCloud", "UltraAI/ui"]
+                  "UltraCanvas/Plugins", "UltraCloud", "UltraAI/ui",
+                  "UltraAI/runtime", "UltraAI/adapters"]
 SKIP_APPS = {"CSSLayoutTests"}
 LIT = r'"((?:[^"\\\n]|\\.)*)"'
 SITE = re.compile(r"(?<![A-Za-z0-9_:])(Tr|TrC|TrNC|TrN|TrF|TrBoth)\s*\(")

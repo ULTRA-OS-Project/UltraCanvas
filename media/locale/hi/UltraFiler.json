@@ -774,7 +774,6 @@
   "{0} - the folder changed meanwhile: read again": "{0} - इस बीच फ़ोल्डर बदल गया: उसे फिर से पढ़ा जा रहा है",
   "{0} - this list keeps its own order": "{0} - यह सूची अपना क्रम बनाए रखती है",
   "{0} can be pulled out now": "{0} को अब निकाला जा सकता है",
-  "{0} could not be started: {1}": "{0} शुरू नहीं किया जा सका: {1}",
   "{0} file": "{0} फ़ाइल",
   "{0} free of {1}": "{1} में से {0} ख़ाली",
   "{0} free of {1} in total": "कुल {1} में से {0} खाली",

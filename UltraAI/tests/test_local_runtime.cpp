@@ -127,6 +127,7 @@ struct CopyFetcher {
             if (it == sources.end()) {
                 error.code    = ErrorCode::NetworkError;
                 error.message = "download of " + url + " failed with HTTP 404";
+                error.providerCode = "404";
                 return error;
             }
             std::error_code ec;
@@ -711,7 +712,7 @@ void TestInstall() {
         if (p.state == InstallProgress::State::Failed) failure = p.error;
     });
     rt.WaitForJobs();
-    EXPECT_TRUE(failure.find("SHA-256") != std::string::npos);
+    EXPECT_TRUE(failure.find("checksum") != std::string::npos);
     LocalModelInfo wrong;
     EXPECT_TRUE(rt.FindModel("wrong-hash", wrong));
     EXPECT_TRUE(!wrong.installed);
@@ -835,6 +836,7 @@ void TestEnsureAndSupervision() {
     Error error = rt.Ensure("tiny", endpoint, false);
     EXPECT_TRUE(error.code == ErrorCode::ModelNotFound);
     EXPECT_EQ(error.providerCode, std::string("needs-install"));
+    EXPECT_EQ(error.message, std::string("Tiny test model must be downloaded first"));
     // Too large is refused before anything is downloaded.
     error = rt.Ensure("huge", endpoint, true);
     EXPECT_EQ(error.providerCode, std::string("too-large"));

@@ -785,7 +785,6 @@
   "{0} - the folder changed meanwhile: read again": "{0} – složka se mezitím změnila: načítá se znovu",
   "{0} - this list keeps its own order": "{0} - tento seznam si zachovává vlastní pořadí",
   "{0} can be pulled out now": "Jednotku {0} teď můžete vytáhnout",
-  "{0} could not be started: {1}": "{0} nelze spustit: {1}",
   "{0} file": "Soubor {0}",
   "{0} free of {1}": "{0} volných z {1}",
   "{0} free of {1} in total": "celkem volných {0} z {1}",

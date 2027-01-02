@@ -645,6 +645,12 @@ starts; stop or reinstall the model to try again), `Timeout` (the engine
 did not answer in time), `NetworkError` (a download failed; the `.part`
 is kept for a resume), `QuotaExceeded` (the disk cap).
 
+`Error::message` is a sentence in the language of the program's catalogues
+(`Tr`), so an application shows it as it is; in a program without them it is
+English. Decide by `code` and `providerCode`, never by the words. What
+only a programmer meets - a build without a network transport, a model file
+without an address - stays English.
+
 ---
 
 ## For a settings page
@@ -723,11 +729,15 @@ LocalRuntime::Instance().SetSettings(s);
 
 ## Limits (0.1.0)
 
-- `sd-server`'s Vulkan builds compute wrongly on a graphics unit that works in
-  groups of four (`warp size: 4` in the engine's log): the picture has shapes
-  and the wrong colours. Mesa's software device on ARM does, and so may old
-  Mali units; the acceleration "CPU" is right there. Found on 2027-01-01 with
-  `master-1352-400a530`.
+- `sd-server`'s Vulkan builds make pictures with the wrong colours on Mesa's
+  software device when it works in groups of four (`warp size: 4` in the
+  engine's log), as it does on ARM. The cause is known since 2027-01-02: the
+  engine's `im2col` shader then unrolls into 128 nested conditions, and Mesa's
+  software driver follows 80 and drops the rest without a word. No graphics
+  chip is known to do this, and nobody meets it by accident: the engine takes
+  a software device only when `GGML_VK_VISIBLE_DEVICES` names it. Blocks of at
+  least eight in that shader cure it (tested with the engine's own 115
+  `im2col` tests).
 - Chat, embeddings, speech to text and pictures: a text-to-speech engine is
   still to come.
 - `whisper-server` comes from whisper.cpp's own release archives (CPU

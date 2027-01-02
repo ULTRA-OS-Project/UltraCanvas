@@ -806,7 +806,6 @@
   "{0} - the folder changed meanwhile: read again": "{0} - تغيّر المجلد في هذه الأثناء: تُعاد قراءته",
   "{0} - this list keeps its own order": "{0} - تحتفظ هذه القائمة بترتيبها الخاص",
   "{0} can be pulled out now": "يمكن نزع {0} الآن",
-  "{0} could not be started: {1}": "تعذّر تشغيل {0}: {1}",
   "{0} file": "ملف {0}",
   "{0} free of {1}": "{0} متاح من {1}",
   "{0} free of {1} in total": "{0} متاح من إجمالي {1}",
