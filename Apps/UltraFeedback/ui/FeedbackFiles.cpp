@@ -175,8 +175,13 @@ std::shared_ptr<UltraCanvasContainer> MakeFileRow(const std::string& id, UltraCa
     if (Showable(name)) {
         auto open = Ui::MakePill(id + "Open", Tr("Open"), 70);
         open->SetTooltip(note.empty() ? Tr("Show this file here") : note);
-        open->onClick = [parent, &async, name, fetch, notice]() {
-            async.Run(fetch, [parent, name, notice](const Result<std::vector<uint8_t>>& got) {
+        // Asked for once at a time, and shown only while its page is there: another
+        // one would seem to be what the file belongs to.
+        open->onClick = [parent, &async, name, fetch, notice, button = open.get()]() {
+            button->SetDisabled(true);
+            async.Fetch(fetch, [parent, name, notice, there = button->weak_from_this(), button](const Result<std::vector<uint8_t>>& got) {
+                if (there.expired()) return;
+                button->SetDisabled(false);
                 if (!got) {
                     if (notice) notice(got.error.message);
                     return;
@@ -196,7 +201,7 @@ std::shared_ptr<UltraCanvasContainer> MakeFileRow(const std::string& id, UltraCa
         // Named, for the dialog has a second form that reports a picture's size.
         std::function<void(DialogResult, const std::string&)> chosen = [&async, name, fetch, notice](DialogResult result, const std::string& path) {
             if (result != DialogResult::OK || path.empty()) return;
-            async.Run(fetch, [name, path, notice](const Result<std::vector<uint8_t>>& got) {
+            async.Fetch(fetch, [name, path, notice](const Result<std::vector<uint8_t>>& got) {
                 std::string error;
                 if (!got) error = got.error.message;
                 else if (!UltraCanvasFileLoader::SaveFile(path, got.Value(), error) && error.empty()) error = TrF("{0} could not be saved.", name);

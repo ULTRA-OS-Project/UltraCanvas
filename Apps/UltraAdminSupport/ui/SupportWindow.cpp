@@ -106,6 +106,11 @@ bool SupportWindow::Create() {
     window->AddChild(body);
 
     window->onWindowClosing = [this]() {
+        // A dialog has its say first: a letter that was not printed, a refund under way.
+        if (UltraCanvasWindowBase* dialog = app_.GetCurrentModalWindow()) {
+            dialog->RaiseAndFocus();
+            return false;
+        }
         app_.RequestExit();
         return true;
     };
@@ -237,6 +242,7 @@ void SupportWindow::AddDeskNavs(const std::map<std::string, int>& waiting) {
             if (!unfolded) app_.PostToUIThread([this, kind]() { ShowView(View::Desk, kind); });
         };
         side_->AddChild(button);
+        navParts_.push_back(button);
         if (!unfolded) continue;
         for (const DeskKind* kind : lists) AddNav(View::Desk, counted(DeskText(kind->name), count(*kind)), kind->kind, true);
     }
@@ -268,6 +274,9 @@ void SupportWindow::UpdateNav() {
     std::optional<std::pair<View, std::string>> focused;
     for (const Nav& nav : navs_)
         if (nav.button->IsFocused()) focused.emplace(nav.view, nav.desk);
+    for (const auto& part : navParts_)   // one that unfolds: on to what it opened
+        if (part->IsFocused()) focused.emplace(view_, desk_);
+    navParts_.clear();
     side_->ClearChildren();
     navs_.clear();
     if (!SignedIn() || me_.id.empty()) return;

@@ -446,6 +446,10 @@ static void TestTheDesk() {
     store.GetDeskList("release", std::string(), "Nord & Süd", 50, 25);
     Check(portal.Asked("GET", "/v1/desk/release?offset=50&limit=25&state=&q=Nord%20%26%20S%C3%BCd"), "all of them, looked through for words, further down");
 
+    portal.reply = {0, "", "timed out"};
+    const auto lost = store.DoAtDesk("campaign", "", "voucher", {{"amount", "5"}}, "", "");
+    Check(!lost && lost.error.code == "network" && lost.error.message.find("may have been done") != std::string::npos, "an answer that was lost does not say that nothing was done");
+
     portal.reply = {200, kDeskSheet, ""};
     const auto sheet = store.GetDeskSheet("verify", "v-1");
     Check(portal.Asked("GET", "/v1/desk/verify/v-1"), "one of them");

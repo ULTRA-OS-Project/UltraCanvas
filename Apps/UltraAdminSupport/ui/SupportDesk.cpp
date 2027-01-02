@@ -41,7 +41,13 @@ DeskView SupportWindow::OfDesk() {
 // there. It stays as it is while that is the same, with the keyboard in it.
 void SupportWindow::FillDeskHead() {
     std::string now = deskList_.kind;
-    for (const DeskAct& act : deskList_.acts) now += "\n" + act.act + act.name;
+    for (const DeskAct& act : deskList_.acts) {   // and what its fields hold by now: the policy in force, the shops without places
+        now += "\n" + act.act + act.name + act.intro;
+        for (const DeskField& field : act.fields) {
+            now += "\n" + field.name + "=" + field.value;
+            for (const auto& option : field.options) now += "|" + option.first + CellText(option.second);
+        }
+    }
     if (!deskList_.blocks.empty()) now += "\n-";
     if (now == deskHead_) return;
     deskHead_ = now;
@@ -80,7 +86,7 @@ void SupportWindow::FillDeskHead() {
         listHead_->AddChild(row);
     }
     const Opened over{Opened::Kind::Desk, {}, {}, deskList_.kind};
-    std::vector<Act> acts = DeskActs(deskList_.acts, over, {});
+    std::vector<Act> acts = DeskActs(deskList_.acts, over, {}, {});
     if (!deskList_.blocks.empty())
         acts.insert(acts.begin(), {"suDeskOver", Tr("Overview"), [this, over]() {
                                        trail_.clear();
@@ -173,8 +179,8 @@ void SupportWindow::ShowDeskSheet(const DeskSheet& sheet) {
     if (const std::string more = CellText(sheet.about); !more.empty()) about += "  ·  " + more;
     detailPane_->AddChild(Ui::MakeWrapped("suDeskAbout", about, Ui::SizeSmall(), LabelVariant::Muted));
 
-    std::vector<Act> acts = DeskActs(sheet.acts, open_, sheet.version);
-    if (!sheet.page.empty()) acts.push_back({"suDeskPage", Tr("Open its page"), [url = sheet.page]() { OpenURL(url); }, ButtonVariant::Ghost});
+    std::vector<Act> acts = DeskActs(sheet.acts, open_, CellText(sheet.title), sheet.version);
+    if (OfTheWeb(sheet.page)) acts.push_back({"suDeskPage", Tr("Open its page"), [url = sheet.page]() { OpenURL(url); }, ButtonVariant::Ghost});
     AddActs(detailPane_, "suDeskSheetActs", acts);
     AddBlocks(detailPane_, "suDesk", sheet.blocks, OfDesk());
     if (place > 0) detailPane_->ScrollToVertical(place);
@@ -183,21 +189,27 @@ void SupportWindow::ShowDeskSheet(const DeskSheet& sheet) {
 // ===========================================================================
 // What is done there
 // ===========================================================================
-std::vector<Act> SupportWindow::DeskActs(const std::vector<DeskAct>& acts, const Opened& at, const std::string& version) {
+std::vector<Act> SupportWindow::DeskActs(const std::vector<DeskAct>& acts, const Opened& at, const std::string& about, const std::string& version) {
     std::vector<Act> buttons;
     for (const DeskAct& act : acts) {
         const bool asks = !act.fields.empty() || !act.intro.empty() || act.code;
         buttons.push_back({"suDo-" + act.act, asks ? TrF("{0}...", DeskText(act.name)) : DeskText(act.name),
-                           [this, act, at, version]() {
-                               if (act.code) WithFactor([this, act, at, version]() { DoDeskAct(act, at, version); });
-                               else DoDeskAct(act, at, version);
+                           [this, act, at, about, version]() {
+                               if (!act.code) {
+                                   DoDeskAct(act, at, about, version);
+                                   return;
+                               }
+                               // Whether the factor is on may have to be asked first, and something else be open by then.
+                               WithFactor([this, act, at, about, version]() {
+                                   if ((at.id.empty() || open_ == at) && !app_.HasActiveModalWindow()) DoDeskAct(act, at, about, version);
+                               });
                            },
                            act.tone == "main" ? ButtonVariant::Primary : ButtonVariant::Standard});
     }
     return buttons;
 }
 
-void SupportWindow::DoDeskAct(const DeskAct& act, const Opened& at, const std::string& version) {
+void SupportWindow::DoDeskAct(const DeskAct& act, const Opened& at, const std::string& about, const std::string& version) {
     if (act.fields.empty() && act.intro.empty() && !act.code) {
         async_.Run([store = Store(), act, at, version]() { return store.DoAtDesk(at.desk, at.id, act.act, {}, version); },
                    [this, act, at](const Result<DeskDone>& done) {
@@ -206,8 +218,10 @@ void SupportWindow::DoDeskAct(const DeskAct& act, const Opened& at, const std::s
                    });
         return;
     }
+    UltraAdmin::Action action = ActionOf(act);
+    action.about = about;
     UltraAdmin::AskFor<DeskDone>(
-        window_.get(), async_, ActionOf(act),
+        window_.get(), async_, action,
         [store = Store(), act, at, version](const UltraAdmin::Values& values) {
             const auto code = values.find("code");
             return store.DoAtDesk(at.desk, at.id, act.act, FieldsOf(act, values), version, act.code && code != values.end() ? code->second : std::string());

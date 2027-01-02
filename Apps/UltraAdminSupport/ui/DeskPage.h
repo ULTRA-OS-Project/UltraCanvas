@@ -27,6 +27,8 @@ std::string DeskText(const std::string& label);
 
 // What a cell says: a moment and an amount as their reader writes them.
 std::string CellText(const DeskCell& cell);
+// Whether an address the portal sent is one of the web: nothing else is opened.
+bool OfTheWeb(const std::string& address);
 UltraCanvas::BadgeVariant ToneVariant(const std::string& tone);
 // The badges of a page or an entry, beside each other.
 Container MakeBadges(const std::string& id, const std::vector<DeskBadge>& badges);

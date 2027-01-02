@@ -6,9 +6,11 @@ same functions."""
 
 from __future__ import annotations
 
+import datetime as dt
 from decimal import Decimal
 
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -19,7 +21,7 @@ from ..affiliates.models import RISK_FLAG, AffiliateProfile, AffiliateReport, Bi
 from ..billing import paid_to, tax
 from ..promote import direct, listing_ads
 from ..promote import services as promote
-from ..promote.models import AREAS, Campaign, DirectAd, LedgerEntry, Placement, PolicyAcceptance, PolicyVersion
+from ..promote.models import AREAS, Balance, Campaign, DirectAd, LedgerEntry, Placement, PolicyAcceptance, PolicyVersion
 from ..promote.policy_text import PREPARED
 from ..store.models import Publisher
 from ..verify import services as verify
@@ -27,6 +29,7 @@ from .sheets import AMOUNT, CHOICE, DAY, LINE, LINES, TICK, Act, Asked, Field, K
 from .store import address, past
 
 MANAGE = "programmes.manage"
+TWICE = dt.timedelta(minutes=10)        # the same voucher again within this is the first one, asked for twice
 TONES = {"applied": "wait", "active": "good", "paused": "", "blocked": "bad", "banned": "bad", "closed": "", "open": "wait", "waiting": "wait", "confirmed": "good", "change": "info", "refused": "bad", "ended": "", "planned": ""}
 
 
@@ -339,7 +342,14 @@ def _grant(publisher: Publisher, asked: Asked) -> Label:
     amount = asked["amount"]
     if not 0 < amount <= 10000 or amount.as_tuple().exponent < -2:
         raise Refused("A voucher is an amount of money, 10000 at most")
-    promote.credit(publisher, LedgerEntry.VOUCHER, amount, asked["note"] or "A voucher from the store", asked.user)
+    note = asked["note"] or "A voucher from the store"
+    with transaction.atomic():
+        promote.balance_of(publisher)
+        Balance.objects.select_for_update().get(publisher=publisher)
+        # The answer to the first may have been lost on the way: pressed again, it is not given again.
+        if LedgerEntry.objects.filter(publisher=publisher, kind=LedgerEntry.VOUCHER, amount=amount, note=note[:300], actor=asked.user, created__gt=timezone.now() - TWICE).exists():
+            raise Refused("You granted them exactly this a moment ago. If they are to have it a second time, write another note", "already_made", 409)
+        promote.credit(publisher, LedgerEntry.VOUCHER, amount, note, asked.user)
     return Label("The voucher is in their balance.")
 
 

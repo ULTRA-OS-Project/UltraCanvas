@@ -50,6 +50,7 @@ using Values = std::map<std::string, std::string>;
 struct Action {
     std::string id;                       // for the elements' names
     std::string title, intro, button;
+    std::string about;                    // what it is done to, in bold over the intro, when the title does not say
     std::vector<Field> fields;
     std::string helpText, helpUrl;        // a link at the left of the buttons, when there is one
     bool dangerous = false;               // it cannot be undone: the button says so in the danger colour

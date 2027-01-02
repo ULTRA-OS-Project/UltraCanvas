@@ -621,7 +621,11 @@ Result<DeskDone> Portal::DoAtDesk(const std::string& kind, const std::string& id
     body.v.Set("fields", std::move(given));
     if (!version.empty()) body.Set("version", version);
     if (!code.empty()) body.Set("code", code);
-    return Map<DeskDone>(Ask("POST", DeskPath(kind, id), body.Text()), [](const JSONValue& v) {
+    Result<std::string> answer = Ask("POST", DeskPath(kind, id), body.Text());
+    // Nobody knows then whether it was done: pressed again, it might be done twice.
+    if (!answer && answer.error.code == "network")
+        answer.error.message = Tr("The store's answer did not come. It may have been done all the same: look before you do it again.");
+    return Map<DeskDone>(answer, [](const JSONValue& v) {
         DeskDone done;
         done.said = CellOf(v.Get("said"));
         done.shown = ListOf<DeskBlock>(v.Get("shown"), BlockOf);

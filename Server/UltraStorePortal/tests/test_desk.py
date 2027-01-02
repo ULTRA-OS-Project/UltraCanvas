@@ -466,6 +466,8 @@ class AdTests(Desk, DirectCase):
             self.refused(self.give(path, "programmes", "voucher", {"amount": wrong}), 400, "invalid")
         self.done(path, "programmes", "voucher", {"amount": "5"})
         self.done("campaign", "programmes", "voucher", {"publisher": "acme", "amount": "5", "note": "Sorry"})
+        for where, fields in ((path, {"amount": "5"}), ("campaign", {"publisher": "acme", "amount": "5.00", "note": "Sorry"})):    # its answer was lost, and it is pressed again
+            self.refused(self.give(where, "programmes", "voucher", fields), 409, "already_made")
         self.refused(self.give("campaign", "programmes", "voucher", {"publisher": "nobody", "amount": "5"}), 400, "invalid")
         self.assertEqual(self.balance(self.acme) - before, Decimal("10.40"))
         self.refused(self.give(path, "programmes", "stop"), 400, "missing")

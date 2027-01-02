@@ -24,25 +24,53 @@ namespace {
 constexpr float kPictureWidth = 200.0f;
 constexpr float kPictureHeight = 130.0f;
 
-bool OfTheWeb(const std::string& address) { return address.rfind("https://", 0) == 0 || address.rfind("http://", 0) == 0; }
+// A text that is pressed, with the mouse or from the keyboard.
+class PressedText : public UltraCanvasLabel {
+public:
+    using UltraCanvasLabel::UltraCanvasLabel;
+    AccessibleRole GetAccessibleRole() const override { return AccessibleRole::Link; }
+    bool AcceptsFocus() const override { return static_cast<bool>(onClick); }
+    bool OnEvent(const UCEvent& event) override {
+        if (event.type == UCEventType::KeyDown && onClick && IsFocused() && (event.virtualKey == UCKeys::Return || event.virtualKey == UCKeys::Space)) {
+            onClick();
+            return true;
+        }
+        return UltraCanvasLabel::OnEvent(event);
+    }
+    void Render(IRenderContext* ctx, const Rect2Df& dirty) override {
+        UltraCanvasLabel::Render(ctx, dirty);
+        if (!IsFocused()) return;
+        const Rect2Df all = GetLocalBounds();
+        ctx->SetStrokePaint(Ui::Roles().focus);
+        ctx->SetStrokeWidth(1.0f);
+        ctx->DrawRoundedRectangle(Rect2Dd(all.x + 0.5, all.y + 0.5, all.width - 1, all.height - 1), 3);
+    }
+};
+
+// Its look is a link's; `go` runs after the click is over.
+std::shared_ptr<UltraCanvasLabel> MakePressed(const std::string& id, const std::string& text, float size, std::function<void()> go) {
+    auto label = std::make_shared<PressedText>(id, 0, 0, 0, size + 12.0f, text);
+    label->SetFontSize(size);
+    label->SetFollowTheme(true);
+    label->SetWrap(TextWrap::WrapWordChar);
+    label->size.height = CSSLayout::Dimension::Auto();
+    label->layoutItem.SetFlexShrink(0);
+    label->SetTextColor(Ui::Roles().accent);
+    label->onClick = [go = std::move(go)]() {
+        if (auto* app = UltraCanvasApplication::GetInstance()) app->PostToUIThread(go);
+    };
+    return label;
+}
 
 // The text of a cell; one that leads somewhere is pressed, and looks like it.
 std::shared_ptr<UltraCanvasLabel> MakeCell(const std::string& id, const DeskCell& cell, const DeskView& view, float size, LabelVariant variant = LabelVariant::Body) {
-    auto label = Ui::MakeWrapped(id, CellText(cell), size, variant);
-    label->SetWrap(TextWrap::WrapWordChar);   // an address or a number is read whole, in a narrow window too
-    label->SetInsertHyphens(false);           // and as it is: a hyphen would be read as part of it
     std::function<void()> go;
     if (!cell.open.kind.empty() && view.opens(cell.open)) go = [open = view.open, target = cell.open]() { open(target); };
-    else if (OfTheWeb(cell.link)) {
-        go = [address = cell.link]() { OpenURL(address); };
-        label->SetTooltip(cell.link);
-    }
-    if (go) {
-        label->SetTextColor(Ui::Roles().accent);
-        label->onClick = [go]() {
-            if (auto* app = UltraCanvasApplication::GetInstance()) app->PostToUIThread(go);
-        };
-    }
+    else if (OfTheWeb(cell.link)) go = [address = cell.link]() { OpenURL(address); };
+    auto label = go ? MakePressed(id, CellText(cell), size, go) : Ui::MakeWrapped(id, CellText(cell), size, variant);
+    label->SetWrap(TextWrap::WrapWordChar);   // an address or a number is read whole, in a narrow window too
+    label->SetInsertHyphens(false);           // and as it is: a hyphen would be read as part of it
+    if (OfTheWeb(cell.link)) label->SetTooltip(cell.link);
     return label;
 }
 
@@ -144,22 +172,28 @@ void AddPictures(const Container& box, const std::string& id, const DeskBlock& b
         frame->SetPadding(3);
         DisableScrollbars(frame);
         place->AddChild(frame);
-        place->AddChild(Ui::MakeWrapped(name + "Name", title, Ui::SizeSmall(), LabelVariant::Muted));
+        // Its name enlarges it as the picture does, for the keyboard.
+        auto picked = std::make_shared<std::vector<uint8_t>>();
+        const auto larger = [window = view.window, title, picked]() {
+            if (!picked->empty()) UltraFeedback::Files::ShowPicture(window, title, *picked);
+        };
+        place->AddChild(MakePressed(name + "Name", title, Ui::SizeSmall(), larger));
         row->AddChild(place);
-        view.async.Run([store = view.store, url = shown.first]() { return store.GetPicture(url); },
-                       [frame = std::weak_ptr<UltraCanvasContainer>(frame), name, title, window = view.window](const Result<std::vector<uint8_t>>& got) {
+        view.async.Fetch([store = view.store, url = shown.first]() { return store.GetPicture(url); },
+                       [frame = std::weak_ptr<UltraCanvasContainer>(frame), name, picked, larger](const Result<std::vector<uint8_t>>& got) {
                            const auto there = frame.lock();   // the page may be another one by now
                            if (!there) return;
                            if (!got) {
                                there->AddChild(Ui::MakeWrapped(name + "Failed", got.error.message, Ui::SizeSmall(), LabelVariant::Muted));
                                return;
                            }
-                           auto picture = CreateImageFromMemory(name + "Shown", 0, 0, 0, 0, got.Value());
+                           *picked = got.Value();
+                           auto picture = CreateImageFromMemory(name + "Shown", 0, 0, 0, 0, *picked);
                            picture->SetFitMode(ImageFitMode::ScaleDown);
                            picture->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
                            picture->SetMouseCursor(UCMouseCursor::Hand);
                            picture->SetTooltip(Tr("Show it larger"));
-                           picture->onClick = [window, title, bytes = got.Value()]() { UltraFeedback::Files::ShowPicture(window, title, bytes); };
+                           picture->onClick = larger;
                            there->AddChild(picture);
                        });
     }
@@ -183,6 +217,8 @@ void AddFiles(const Container& box, const std::string& id, const DeskBlock& bloc
 // ===========================================================================
 // What is read
 // ===========================================================================
+bool OfTheWeb(const std::string& address) { return address.rfind("https://", 0) == 0 || address.rfind("http://", 0) == 0; }
+
 std::string CellText(const DeskCell& cell) {
     if (!cell.parts.empty()) {
         std::string all;

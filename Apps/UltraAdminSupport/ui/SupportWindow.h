@@ -172,8 +172,8 @@ private:
     void LoadDeskSheet(const Opened& what);
     void ShowDeskSheet(const DeskSheet& sheet);
     void ShowDeskOverview();
-    std::vector<Act> DeskActs(const std::vector<DeskAct>& acts, const Opened& at, const std::string& version);
-    void DoDeskAct(const DeskAct& act, const Opened& at, const std::string& version);
+    std::vector<Act> DeskActs(const std::vector<DeskAct>& acts, const Opened& at, const std::string& about, const std::string& version);
+    void DoDeskAct(const DeskAct& act, const Opened& at, const std::string& about, const std::string& version);
     void DidDeskAct(const DeskAct& act, const Opened& at, const DeskDone& done);
     DeskView OfDesk();
 
@@ -240,6 +240,7 @@ private:
         std::shared_ptr<UltraCanvas::UltraCanvasButton> button;
     };
     std::vector<Nav> navs_;
+    std::vector<std::shared_ptr<UltraCanvas::UltraCanvasButton>> navParts_;   // the desk's parts that unfold
     std::string navArea_;                        // the part of the desk that stands unfolded there
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> notice_, listInfo_;
     Container listSide_, listHead_, list_, detailPane_, aboutPane_, page_;

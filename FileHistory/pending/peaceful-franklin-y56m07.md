@@ -130,3 +130,9 @@ new: the text of the letter, for the browser and the application; the organisati
 
 ## Server/UltraStorePortal/ultrastore_portal/waiting.py
 a mailbox that could not be read for an hour
+
+## Apps/UltraFeedback/ui/FeedbackUi.h
+Async::Fetch: a file is given up when the window goes
+
+## Server/UltraStorePortal/ultrastore_portal/promote/services.py
+a click is charged back once, whoever presses twice

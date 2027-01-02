@@ -307,7 +307,8 @@ void SupportWindow::ClearList(const std::string& info) {
 }
 
 void SupportWindow::ListFailed(const Error& error) {
-    listInfo_->SetText("");
+    if (newList_) ClearList("");   // what stands there is another one's
+    else listInfo_->SetText("");
     Failed(error);
 }
 
@@ -574,8 +575,10 @@ void SupportWindow::ShowFound(const Found& found) {
 // What is open
 // ===========================================================================
 void SupportWindow::Open(const Opened& what, bool again) {
-    if (!again && !(what == open_)) SetNotice("");   // it was about what was open before
+    const bool another = !(what == open_);
+    if (!again && another) SetNotice("");   // it was about what was open before
     open_ = what;
+    if (another) StartDetail(about_);       // and so were the buttons there: what is marked and what they act on is one thing
     ++openTurn_;
     MarkOpen();
     switch (what.kind) {

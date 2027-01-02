@@ -19,9 +19,12 @@
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasTheme.h"
+#include "UltraNet/UltraNetCore.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
+#include <functional>
 #include <future>
 #include <memory>
 #include <string>
@@ -188,7 +191,7 @@ inline std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeScrollColumn(const
 // the caller handed in has been switched off (a dialog that closed).
 class Async {
 public:
-    explicit Async(UltraCanvas::UltraCanvasApplication& app) : app_(app), alive_(std::make_shared<bool>(true)) {}
+    explicit Async(UltraCanvas::UltraCanvasApplication& app) : app_(app), alive_(std::make_shared<std::atomic<bool>>(true)) {}
     ~Async() {
         *alive_ = false;
         for (auto& job : jobs_) job.wait();
@@ -212,9 +215,23 @@ public:
             }));
     }
 
+    // A file, which may take minutes: it is given up when the window goes. What
+    // is sent is not - see Run: it is waited for.
+    template <typename Work, typename Then>
+    void Fetch(Work work, Then then, std::shared_ptr<bool> guard = nullptr) {
+        Run([work = std::move(work), alive = alive_]() mutable {
+                struct Stopping {
+                    std::function<bool()> before;
+                    ~Stopping() { ::UltraNet_SetThreadAbortCheck(std::move(before)); }
+                } stopping{::UltraNet_SetThreadAbortCheck([alive]() { return !alive->load(); })};
+                return work();
+            },
+            std::move(then), std::move(guard));
+    }
+
 private:
     UltraCanvas::UltraCanvasApplication& app_;
-    std::shared_ptr<bool> alive_;
+    std::shared_ptr<std::atomic<bool>> alive_;
     std::vector<std::future<void>> jobs_;
 };
 

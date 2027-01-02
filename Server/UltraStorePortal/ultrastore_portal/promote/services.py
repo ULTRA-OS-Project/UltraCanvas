@@ -475,6 +475,7 @@ def installed(token: str) -> bool:
 def invalidate(click: Click, actor, note: str = "") -> Click:
     """The operator found a click that should not have counted: its price
     goes back to the balance."""
+    click = Click.objects.select_for_update(of=("self",)).select_related("campaign__publisher").get(pk=click.pk)    # as it is now: pressed twice, it is charged back once
     if not click.valid:
         raise Refused("This click was not charged.")
     click.valid, click.reason = False, "operator"

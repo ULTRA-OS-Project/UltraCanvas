@@ -90,6 +90,19 @@ struct Filled {
     std::function<std::string()> read;
 };
 
+// Scrolls so far that the element is seen, when it stands in the pane.
+void Follow(UltraCanvasContainer& pane, UltraCanvasUIElement* element) {
+    const UltraCanvasContainer* over = element ? element->GetParentContainer() : nullptr;
+    while (over && over != &pane) over = over->GetParentContainer();
+    if (!over) return;
+    const Rect2Df seen = pane.GetBoundsInWindow(), at = element->GetBoundsInWindow();
+    constexpr float kRoom = 12.0f;
+    float by = 0;
+    if (at.y < seen.y + kRoom) by = at.y - seen.y - kRoom;
+    else if (at.y + at.height > seen.y + seen.height - kRoom) by = std::min(at.y + at.height - seen.y - seen.height + kRoom, at.y - seen.y - kRoom);
+    if (by != 0) pane.ScrollToVertical(static_cast<int>(static_cast<float>(pane.GetVerticalScrollPosition()) + by));
+}
+
 } // namespace
 
 // ===========================================================================
@@ -206,10 +219,11 @@ void Ask(UltraCanvasWindowBase* parent, Async& async, const Action& action, std:
     for (const Field& field : action.fields)
         fieldsHeight += page(field) ? kPageHeight + 12 : field.kind == FieldKind::Area ? 104 : field.kind == FieldKind::Check ? 18 + 20 * std::max(1, LinesOf(field.hint)) : 38;
     fieldsHeight += 26 * static_cast<int>(std::count_if(action.fields.begin(), action.fields.end(), over));
-    const int rest = 128 + LinesOf(action.intro) * 20 + 44;   // two lines for a refusal
+    const int rest = 128 + (LinesOf(action.about) + LinesOf(action.intro)) * 20 + 44;   // two lines for a refusal
     const bool scrolls = rest + fieldsHeight > kTallest;
     auto dialog = MakeDialog(action.title, pages ? kPageWidth : kWidth, scrolls ? kTallest : rest + fieldsHeight);
     const std::string id = action.id;
+    if (!action.about.empty()) dialog->AddChild(Ui::MakeWrapped(id + "About", action.about, Ui::SizeBody(), LabelVariant::Body, FontWeight::Bold));
     if (!action.intro.empty()) dialog->AddChild(Ui::MakeWrapped(id + "Intro", action.intro, Ui::SizeBody(), LabelVariant::Muted));
 
     auto fields = std::make_shared<std::vector<Filled>>();
@@ -293,6 +307,11 @@ void Ask(UltraCanvasWindowBase* parent, Async& async, const Action& action, std:
         auto pane = Ui::MakeScrollColumn(id + "Scroll");
         pane->AddChild(grid);
         dialog->AddChild(pane);
+        // The field the Tab key went to may stand below what is seen.
+        dialog->InstallEventFilter(id + "Follow", [window = dialog.get(), pane = pane.get()](const UCEvent& event) {
+            if (event.virtualKey == UCKeys::Tab) Follow(*pane, window->GetFocusedElement());
+            return false;
+        }, {UCEventType::KeyUp});
     } else if (!action.fields.empty()) {
         dialog->AddChild(grid);
     }

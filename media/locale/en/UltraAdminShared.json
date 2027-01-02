@@ -70,6 +70,7 @@
   "The store could not be reached": "The store could not be reached",
   "The store refused the request": "The store refused the request",
   "The store's answer could not be read": "The store's answer could not be read",
+  "The store's answer did not come. It may have been done all the same: look before you do it again.": "The store's answer did not come. It may have been done all the same: look before you do it again.",
   "This account has two-factor sign-in: enter the code from your authenticator.": "This account has two-factor sign-in: enter the code from your authenticator.",
   "This file cannot be opened": "This file cannot be opened",
   "This repeats another item: its votes move there and it is closed as a duplicate": "This repeats another item: its votes move there and it is closed as a duplicate",
