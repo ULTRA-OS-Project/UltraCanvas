@@ -729,15 +729,16 @@ LocalRuntime::Instance().SetSettings(s);
 
 ## Limits (0.1.0)
 
-- `sd-server`'s Vulkan builds make pictures with the wrong colours on Mesa's
-  software device when it works in groups of four (`warp size: 4` in the
-  engine's log), as it does on ARM. The cause is known since 2027-01-02: the
-  engine's `im2col` shader then unrolls into 128 nested conditions, and Mesa's
-  software driver follows 80 and drops the rest without a word. No graphics
-  chip is known to do this, and nobody meets it by accident: the engine takes
-  a software device only when `GGML_VK_VISIBLE_DEVICES` names it. Blocks of at
-  least eight in that shader cure it (tested with the engine's own 115
-  `im2col` tests).
+- `sd-server`'s Vulkan builds compute wrongly on a device that works in groups
+  of four (`warp size: 4` in the engine's log): wrong colours, or vertical
+  stripes. The two causes were found on 2027-01-02, with Mesa's software
+  device, which works that way on ARM. The direct convolution writes past its
+  shared memory when a picture is large and the output has up to 32 channels;
+  that is the engine's own fault, so a real graphics unit with groups of four
+  (some older Mali ones) may show it too - none was at hand to try. The
+  `im2col` shader unrolls into 128 nested conditions, of which Mesa's software
+  driver follows 80. The acceleration "CPU" is right everywhere, and the
+  engine takes a software device only when `GGML_VK_VISIBLE_DEVICES` names it.
 - Chat, embeddings, speech to text and pictures: a text-to-speech engine is
   still to come.
 - `whisper-server` comes from whisper.cpp's own release archives (CPU
