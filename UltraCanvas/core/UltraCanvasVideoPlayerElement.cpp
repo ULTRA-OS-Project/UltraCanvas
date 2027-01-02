@@ -4,6 +4,7 @@
 
 #include "UltraCanvasVideoPlayerElement.h"
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasDesktopShell.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraCanvasConfig.h"
@@ -40,6 +41,10 @@ namespace {
     }
     // How far Left and Right go in a player that has the whole screen.
     constexpr double kKeySeekSec = 5.0;
+    // The program that installs a missing decoder (Apps/UltraDrivers).
+    constexpr const char* kInstaller = "UltraDrivers";
+    constexpr int kInstallWidth = 120;
+    constexpr int kInstallHeight = 28;
     // Resolve a transport icon (SVG) under the framework resources dir.
     std::string VideoIconPath(const std::string& name) {
         return NormalizePath(GetResourcesDir() + "media/icons/" + name);
@@ -94,6 +99,8 @@ void UltraCanvasVideoPlayerElement::ResetFrameState() {
     haveFrame = false;
     failure.clear();
     shownMissing = 0;
+    offersInstall = hoverInstall = false;
+    installRect = Rect2Di();
     lastShownSecond = -1;
     pendingScrubSeek = false;
     draggingSeek = draggingVolume = false;
@@ -253,9 +260,14 @@ void UltraCanvasVideoPlayerElement::OnFrameTick() {
     int sec = static_cast<int>(player->GetPosition());
     bool timeChanged = (sec != lastShownSecond);
     lastShownSecond = sec;
-    const size_t missing = player->GetMissingDecoders().size();
-    const bool missingChanged = (missing != shownMissing);
-    shownMissing = missing;
+    const auto missing = player->GetMissingDecoders();
+    const bool missingChanged = (missing.size() != shownMissing);
+    shownMissing = missing.size();
+    if (missingChanged) {
+        offersInstall = std::any_of(missing.begin(), missing.end(),
+                                    [](const MissingVideoDecoder& one) { return !one.broughtBy.empty(); }) &&
+                        !UltraCanvasDesktopShell::FindProgram(kInstaller).empty();
+    }
     if (frameChanged || timeChanged || missingChanged) RequestRedraw();
 }
 
@@ -406,16 +418,36 @@ void UltraCanvasVideoPlayerElement::DrawSoundNote(IRenderContext* ctx) {
     font.fontSize = 12;
     layout->SetFontStyle(font);
     layout->SetWrap(TextWrap::WrapWordChar);
-    layout->SetExplicitWidth(std::max(1, videoRect.width - 2 * kPadding));
-    const int height = static_cast<int>(std::ceil(layout->GetLayoutSize().height)) + 2 * kGap;
+    const bool button = offersInstall && videoRect.width > 3 * kInstallWidth;
+    layout->SetExplicitWidth(std::max(1, videoRect.width - 2 * kPadding - (button ? kInstallWidth + kPadding : 0)));
+    const int height = std::max(static_cast<int>(std::ceil(layout->GetLayoutSize().height)), button ? kInstallHeight : 0) +
+                       2 * kGap;
     if (height > controlBarRect.y - videoRect.y) return;    // no room: the picture goes first
     ctx->DrawFilledRectangle(Rect2Dd(videoRect.x, videoRect.y, videoRect.width, height),
                              style.controlBarColor, 0.0f, Color(0, 0, 0, 0), 0);
     ctx->SetTextPaint(style.textColor);
     ctx->DrawTextLayout(*layout, Point2Dd(videoRect.x + kPadding, videoRect.y + kGap));
+    if (!button) return;
+    installRect = Rect2Di(videoRect.x + videoRect.width - kPadding - kInstallWidth, videoRect.y + kGap,
+                          kInstallWidth, kInstallHeight);
+    DrawInstallButton(ctx);
+}
+
+void UltraCanvasVideoPlayerElement::DrawInstallButton(IRenderContext* ctx) {
+    const Rect2Dd rect(installRect.x, installRect.y, installRect.width, installRect.height);
+    ctx->PushState();
+    ctx->DrawFilledRectangle(rect, hoverInstall ? style.progressFillColor : style.controlBarColor, 1.0f,
+                             hoverInstall ? style.progressFillColor : style.textColor, 5.0f);
+    ctx->SetFontSize(13);
+    ctx->SetTextPaint(style.textColor);
+    ctx->SetTextAlignment(TextAlignment::Center);
+    ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
+    ctx->DrawTextInRect(Tr("Install"), rect);
+    ctx->PopState();
 }
 
 void UltraCanvasVideoPlayerElement::DrawVideoSurface(IRenderContext* ctx) {
+    installRect = Rect2Di();
     // Letterbox background
     ctx->DrawFilledRectangle(Rect2Dd(videoRect.x, videoRect.y, videoRect.width, videoRect.height),
                              style.backgroundColor, 0.0f, Color(0, 0, 0, 0), 0);
@@ -474,10 +506,30 @@ void UltraCanvasVideoPlayerElement::DrawVideoSurface(IRenderContext* ctx) {
         // of the edges and of the bar
         const int barH = style.showControls ? controlBarRect.height : 0;
         ctx->SetTextWrap(TextWrap::WrapWordChar);
-        ctx->DrawTextInRect(msg, Rect2Dd(videoRect.x + 2 * kPadding, videoRect.y,
-                                         std::max(1, videoRect.width - 4 * kPadding),
-                                         std::max(1, videoRect.height - barH)));
+        const int textW = std::max(1, videoRect.width - 4 * kPadding);
+        const int stageH = std::max(1, videoRect.height - barH);
+        int buttonH = 0;
+        if (offersInstall) {
+            // Under the text, the two centred together
+            auto layout = ctx->CreateTextLayout(msg, false);
+            FontStyle font;
+            font.fontSize = 14;
+            layout->SetFontStyle(font);
+            layout->SetWrap(TextWrap::WrapWordChar);
+            layout->SetExplicitWidth(textW);
+            const int textH = static_cast<int>(std::ceil(layout->GetLayoutSize().height));
+            buttonH = kInstallHeight + kPadding;
+            if (textH + buttonH <= stageH)
+                installRect = Rect2Di(videoRect.x + (videoRect.width - kInstallWidth) / 2,
+                                      videoRect.y + (stageH + textH - buttonH) / 2 + kPadding,
+                                      kInstallWidth, kInstallHeight);
+            else
+                buttonH = 0;
+        }
+        ctx->DrawTextInRect(msg, Rect2Dd(videoRect.x + 2 * kPadding, videoRect.y, textW,
+                                         std::max(1, stageH - buttonH)));
         ctx->PopState();
+        if (buttonH > 0) DrawInstallButton(ctx);
     }
 }
 
@@ -587,7 +639,7 @@ bool UltraCanvasVideoPlayerElement::OnEvent(const UCEvent& event) {
             return true;
 
         case UCEventType::MouseLeave:
-            hoverPlay = hoverFullScreen = draggingSeek = draggingVolume = false;
+            hoverPlay = hoverFullScreen = hoverInstall = draggingSeek = draggingVolume = false;
             RequestRedraw();
             return true;
 
@@ -599,7 +651,7 @@ bool UltraCanvasVideoPlayerElement::OnEvent(const UCEvent& event) {
             // paused, which is not what was meant: undone.
             if (!style.showFullScreenButton || event.button != UCMouseButton::Left) return false;
             lastInteractionTime = NowSeconds();
-            if (!Hit(videoRect, p) || (ControlsVisible() && Hit(controlBarRect, p))) return false;
+            if (!Hit(videoRect, p) || Hit(installRect, p) || (ControlsVisible() && Hit(controlBarRect, p))) return false;
             if (IsPlayable()) TogglePlayPause();
             RequestFullScreen(!fullScreen);
             return true;
@@ -611,6 +663,10 @@ bool UltraCanvasVideoPlayerElement::OnEvent(const UCEvent& event) {
             const bool barShown = ControlsVisible();
             lastInteractionTime = NowSeconds();
             if (barShown && Hit(fullScreenRect, p)) { RequestFullScreen(!fullScreen); return true; }
+            if (Hit(installRect, p)) {
+                UltraCanvasDesktopShell::LaunchProgram(kInstaller, { "--videos" });
+                return true;
+            }
             if (!IsPlayable()) {
                 // Controls are disabled with nothing to play: swallow clicks on the
                 // (greyed) bar so they don't fall through, but act on nothing.
@@ -656,6 +712,8 @@ bool UltraCanvasVideoPlayerElement::OnEvent(const UCEvent& event) {
             if (nh != hoverPlay) { hoverPlay = nh; RequestRedraw(); }
             const bool nf = Hit(fullScreenRect, p);
             if (nf != hoverFullScreen) { hoverFullScreen = nf; RequestRedraw(); }
+            const bool ni = Hit(installRect, p);
+            if (ni != hoverInstall) { hoverInstall = ni; RequestRedraw(); }
             if (draggingSeek) {
                 float pct = std::clamp(static_cast<float>(p.x - seekBarRect.x) /
                                        std::max(1, seekBarRect.width), 0.0f, 1.0f);

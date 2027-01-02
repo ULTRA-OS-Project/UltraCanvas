@@ -392,6 +392,7 @@ if(EMSCRIPTEN)
     set(BUILD_QRREADER OFF CACHE BOOL "Build the QRreader application")
     set(BUILD_ULTRAVIDEO OFF CACHE BOOL "Build the UltraVideo application")
     set(BUILD_DEVICEEXPLORER OFF CACHE BOOL "Build the DeviceExplorer application")
+    set(BUILD_ULTRADRIVERS OFF CACHE BOOL "Build the UltraDrivers application")
     set(BUILD_ULTRAAUTHENTICATOR OFF CACHE BOOL "Build the UltraAuthenticator application")
     set(BUILD_ULTRAACCOUNT OFF CACHE BOOL "Build the UltraAccount application")
     set(BUILD_ULTRAPASSWORD OFF CACHE BOOL "Build the UltraPassword application")
@@ -565,6 +566,7 @@ if(IOS)
     set(BUILD_QRREADER ON CACHE BOOL "Build the QRreader application")
     set(BUILD_ULTRAVIDEO OFF CACHE BOOL "Build the UltraVideo application")
     set(BUILD_DEVICEEXPLORER OFF CACHE BOOL "Build the DeviceExplorer application")
+    set(BUILD_ULTRADRIVERS OFF CACHE BOOL "Build the UltraDrivers application")
     set(BUILD_ULTRAAUTHENTICATOR OFF CACHE BOOL "Build the UltraAuthenticator application")
     set(BUILD_ULTRAACCOUNT OFF CACHE BOOL "Build the UltraAccount application")
     set(BUILD_ULTRAPASSWORD OFF CACHE BOOL "Build the UltraPassword application")
@@ -1171,6 +1173,14 @@ if(BUILD_DEVICEEXPLORER)
     message(STATUS "")
     message(STATUS "── Building DeviceExplorer ──")
     add_subdirectory(Apps/DeviceExplorer)
+endif()
+
+# ===== ULTRADRIVERS =====
+# What this computer lacks to play videos, print and scan, and installing it
+# through the system's packages. Linux only.
+option(BUILD_ULTRADRIVERS "Build the UltraDrivers application" ON)
+if(BUILD_ULTRADRIVERS)
+    add_subdirectory(Apps/UltraDrivers)
 endif()
 
 # ===== SMARTHOME CENTER =====
@@ -3454,6 +3464,21 @@ if (BUILD_TESTS)
                  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     endif()
 
+    # UltraDrivers' engine: what apt, CUPS and SANE print read back, what each
+    # printer and scanner still needs, and the installing script run with
+    # stand-ins for apt and CUPS. Headless, installs nothing.
+    if(TARGET UltraDriversEngine)
+        add_executable(UltraDriversTests Tests/UltraDriversTests.cpp)
+        target_link_libraries(UltraDriversTests PRIVATE UltraDriversEngine)
+        target_compile_definitions(UltraDriversTests PRIVATE
+            ULTRADRIVERS_HELPER="${CMAKE_CURRENT_SOURCE_DIR}/media/UltraDrivers/ultradrivers-helper")
+        set_target_properties(UltraDriversTests PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME UltraDriversTests COMMAND UltraDriversTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+
     # FontFinder's core: the catalogue's checks, its signature, a mirror in a
     # folder (downloads checked against their hashes, a damaged one refused),
     # the filters, and - on Linux, in a font folder of its own - a family
@@ -3961,6 +3986,10 @@ if(TARGET UltraDBAdmin)
 endif()
 if(TARGET UltraAuthenticator)
     add_dependencies(UltraAuthenticator copy_assets)
+endif()
+if(TARGET UltraDrivers)
+    # Its icons, and the script that installs (media/UltraDrivers/).
+    add_dependencies(UltraDrivers copy_assets)
 endif()
 if(TARGET DeviceExplorer)
     # Reads media/appicon/DeviceExplorer.png and its tree icons from

@@ -1093,20 +1093,27 @@ namespace UltraCanvas {
         return result;
 #else
         int inPipe[2] = {-1, -1}, outPipe[2] = {-1, -1}, errPipe[2] = {-1, -1};
+        // The child writes errno here when the program cannot be run; a
+        // program that runs closes it. An exit code of 127 alone says
+        // nothing: a shell uses it, and pkexec for a wrong password.
+        int startPipe[2] = {-1, -1};
         if (::pipe(inPipe) != 0) {
             result.error = std::string("Could not create a pipe: ") + std::strerror(errno);
             return result;
         }
-        if (::pipe(outPipe) != 0 || ::pipe(errPipe) != 0) {
+        if (::pipe(outPipe) != 0 || ::pipe(errPipe) != 0 || ::pipe(startPipe) != 0) {
             for (int fd : {inPipe[0], inPipe[1], outPipe[0], outPipe[1], errPipe[0], errPipe[1]})
                 if (fd >= 0) ::close(fd);
             result.error = std::string("Could not create a pipe: ") + std::strerror(errno);
             return result;
         }
 
+        ::fcntl(startPipe[1], F_SETFD, FD_CLOEXEC);
+
         const pid_t pid = ::fork();
         if (pid < 0) {
-            for (int fd : {inPipe[0], inPipe[1], outPipe[0], outPipe[1], errPipe[0], errPipe[1]})
+            for (int fd : {inPipe[0], inPipe[1], outPipe[0], outPipe[1], errPipe[0], errPipe[1],
+                           startPipe[0], startPipe[1]})
                 ::close(fd);
             result.error = std::string("Could not start \"") + argv[0] + "\": " +
                            std::strerror(errno);
@@ -1119,7 +1126,7 @@ namespace UltraCanvas {
             ::dup2(inPipe[0], STDIN_FILENO);
             ::dup2(outPipe[1], STDOUT_FILENO);
             ::dup2(errPipe[1], STDERR_FILENO);
-            for (int fd : {inPipe[0], inPipe[1], outPipe[0], outPipe[1], errPipe[0], errPipe[1]})
+            for (int fd : {inPipe[0], inPipe[1], outPipe[0], outPipe[1], errPipe[0], errPipe[1], startPipe[0]})
                 ::close(fd);
 
             for (const auto& extra : extraEnvironment)
@@ -1134,12 +1141,15 @@ namespace UltraCanvas {
             // execvp, not system() or popen(): the arguments go to the
             // program as they are, and no shell is between us and it.
             ::execvp(args[0], args.data());
+            const int reason = errno;
+            [[maybe_unused]] const ssize_t told = ::write(startPipe[1], &reason, sizeof(reason));
             ::_exit(127);   // conventional "command not found"
         }
 
         CloseIfOpen(inPipe[0]);
         CloseIfOpen(outPipe[1]);
         CloseIfOpen(errPipe[1]);
+        CloseIfOpen(startPipe[1]);
 
         // Non-blocking, and this is load-bearing rather than tidiness.
         //
@@ -1151,7 +1161,7 @@ namespace UltraCanvas {
         // Both processes end up in anon_pipe_write and the job never
         // finishes. Non-blocking turns that into a short count and lets the
         // loop go round to read.
-        for (int fd : {inPipe[1], outPipe[0], errPipe[0]}) {
+        for (int fd : {inPipe[1], outPipe[0], errPipe[0], startPipe[0]}) {
             if (fd >= 0) {
                 const int flags = ::fcntl(fd, F_GETFL, 0);
                 if (flags >= 0) ::fcntl(fd, F_SETFL, flags | O_NONBLOCK);
@@ -1227,10 +1237,14 @@ namespace UltraCanvas {
         while (::waitpid(pid, &status, 0) < 0 && errno == EINTR) {
         }
 
+        int reason = 0;
+        const bool notRun = ::read(startPipe[0], &reason, sizeof(reason)) == static_cast<ssize_t>(sizeof(reason));
+        CloseIfOpen(startPipe[0]);
+
         result.started = true;
         if (WIFEXITED(status)) {
             result.exitCode = WEXITSTATUS(status);
-            if (result.exitCode == 127) {
+            if (notRun) {
                 result.started = false;
                 result.error = "\"" + argv[0] + "\" could not be run (not found, "
                                "or not executable).";

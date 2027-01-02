@@ -15,6 +15,7 @@
 #include "IVideoBackend.h"
 #include "GStreamerPackages.h"
 #include "GStreamerStart.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <gst/gst.h>
 #include <gst/app/gstappsink.h>
@@ -190,6 +191,17 @@ std::string UnknownFormatCode(const std::string& type, const GstStructure* strea
     return code;
 }
 
+// "H.264", not "ITU H.264 (High Profile)": a decoder is for all of it.
+std::string FormatName(const GstCaps* caps) {
+    GstCaps* plain = gst_caps_copy(caps);
+    gst_structure_remove_fields(gst_caps_get_structure(plain, 0), "profile", "level", "variant", nullptr);
+    gchar* name = gst_pb_utils_get_codec_description(plain);
+    std::string out = name ? name : gst_structure_get_name(gst_caps_get_structure(caps, 0));
+    g_free(name);
+    gst_caps_unref(plain);
+    return out;
+}
+
 // What GStreamer's "missing-plugin" message is about, when that is the decoder
 // of a picture or a sound, or what takes the file itself apart - GStreamer calls
 // both a decoder. Not of subtitles, which nothing here shows; some are
@@ -213,16 +225,45 @@ bool ReadMissingDecoder(GstMessage* msg, MissingVideoDecoder& out) {
         out.format = UnknownFormatCode(type, gst_caps_get_structure(caps, 0));
         if (out.format.empty()) {
             out.broughtBy = GStreamerPackageFor(caps);
-            // "H.264", not "ITU H.264 (High Profile)": a decoder is for all of it
-            caps = gst_caps_make_writable(caps);
-            gst_structure_remove_fields(gst_caps_get_structure(caps, 0), "profile", "level", "variant", nullptr);
-            gchar* name = gst_pb_utils_get_codec_description(caps);
-            out.format = name ? name : type;
-            g_free(name);
+            out.format = FormatName(caps);
         }
     }
     gst_caps_unref(caps);
     return out.sound || picture;
+}
+
+// ---- What this computer plays ---------------------------------------------
+// The kinds of video CheckFormats asks for: the file type first, then the
+// usual picture and sound inside it.
+struct VideoKind {
+    std::string name;
+    std::string files;
+    std::vector<const char*> needs;
+};
+
+std::vector<VideoKind> VideoKinds() {
+    return {
+        { "MP4 (H.264)", ".mp4, .m4v, .mov",
+          { "video/quicktime", "video/x-h264", "audio/mpeg, mpegversion=(int)4" } },
+        { "H.265 (HEVC)", ".mp4, .mkv", { "video/x-h265" } },
+        { "AV1", ".mp4, .mkv, .webm", { "video/x-av1" } },
+        { "Matroska", ".mkv", { "video/x-matroska" } },
+        { "WebM", ".webm",
+          { "video/webm", "video/x-vp8", "video/x-vp9", "audio/x-opus", "audio/x-vorbis" } },
+        { "AVI (DivX, Xvid)", ".avi",
+          { "video/x-msvideo", "video/mpeg, mpegversion=(int)4, systemstream=(boolean)false",
+            "audio/mpeg, mpegversion=(int)1, layer=(int)3" } },
+        { "Windows Media", ".wmv, .asf",
+          { "video/x-ms-asf", "video/x-wmv, wmvversion=(int)3, format=(string)WMV3", "audio/x-wma, wmaversion=(int)2" } },
+        { Tr("MPEG and TV recordings"), ".mpg, .ts, .m2ts, .vob",
+          { "video/mpegts, systemstream=(boolean)true", "video/mpeg, mpegversion=(int)2, systemstream=(boolean)true",
+            "video/mpeg, mpegversion=(int)2, systemstream=(boolean)false" } },
+        { "Flash Video", ".flv", { "video/x-flv", "video/x-flash-video, flvversion=(int)1" } },
+        { "RealMedia", ".rm, .rmvb",
+          { "application/vnd.rn-realmedia", "video/x-pn-realvideo, rmversion=(int)4" } },
+        { "Ogg", ".ogv", { "application/ogg", "video/x-theora" } },
+        { Tr("Dolby Digital and DTS sound"), "", { "audio/x-ac3", "audio/x-eac3", "audio/x-dts" } },
+    };
 }
 
 // ---- One-shot thumbnail grab ---------------------------------------------
@@ -1067,6 +1108,29 @@ public:
     // Linux/V4L2 has no per-process camera permission gate.
     CameraPermission GetCameraPermission() override { return CameraPermission::Granted; }
     void RequestCameraPermission(std::function<void(bool)> cb) override { if (cb) cb(true); }
+
+    std::vector<VideoFormatSupport> CheckFormats() override {
+        if (!Runtime().Start()) return {};
+        gst_update_registry();
+        GList* readers = gst_element_factory_list_get_elements(
+            GST_ELEMENT_FACTORY_TYPE_DECODER | GST_ELEMENT_FACTORY_TYPE_DEMUXER, GST_RANK_MARGINAL);
+        std::vector<VideoFormatSupport> out;
+        for (const VideoKind& kind : VideoKinds()) {
+            VideoFormatSupport& row = out.emplace_back();
+            row.name = kind.name;
+            row.files = kind.files;
+            for (const char* need : kind.needs) {
+                GstCaps* caps = gst_caps_from_string(need);
+                GList* fitting = gst_element_factory_list_filter(readers, caps, GST_PAD_SINK, FALSE);
+                if (!fitting)
+                    row.missing.push_back({ std::strncmp(need, "audio/", 6) == 0, FormatName(caps), GStreamerPackageFor(caps) });
+                gst_plugin_feature_list_free(fitting);
+                gst_caps_unref(caps);
+            }
+        }
+        gst_plugin_feature_list_free(readers);
+        return out;
+    }
 
     std::unique_ptr<IVideoDecodeSession> OpenDecoder(const std::string& source,
                                                      const VideoDecodeOptions& opts) override {

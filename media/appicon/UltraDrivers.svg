@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="256" height="256" viewBox="0 0 256 256">
+  <title>UltraDrivers</title>
+  <desc>A printer with a film on its sheet of paper and an arrow coming in: codecs and drivers, installed.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#35a7a0"/>
+      <stop offset="1" stop-color="#12635f"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="232" height="232" rx="44" fill="url(#bg)"/>
+  <!-- the arrow in -->
+  <path d="M128 34v48" stroke="#ffd166" stroke-width="18" stroke-linecap="round"/>
+  <path d="M104 66l24 26 24-26" fill="none" stroke="#ffd166" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- the printer -->
+  <rect x="44" y="106" width="168" height="74" rx="14" fill="#ffffff"/>
+  <circle cx="190" cy="126" r="7" fill="#35a7a0"/>
+  <rect x="62" y="122" width="84" height="8" rx="4" fill="#b9dedb"/>
+  <!-- the sheet, a film's play mark on it -->
+  <rect x="72" y="150" width="112" height="66" rx="6" fill="#e9f6f5" stroke="#12635f" stroke-width="6"/>
+  <path d="M116 166v34a4 4 0 0 0 6 3.400l28-17a4 4 0 0 0 0-6.800l-28-17a4 4 0 0 0-6 3.400z" fill="#12635f"/>
+</svg>

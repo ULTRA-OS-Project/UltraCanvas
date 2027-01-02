@@ -1,0 +1,91 @@
+#!/bin/sh
+# What UltraDrivers does as the administrator, and nothing else:
+#
+#   ultradrivers-helper install <package>...
+#   ultradrivers-helper printer <serial number or ""> <queue> <driver>
+#
+# Standard output is for the program: apt's status lines (dlstatus:, pmstatus:)
+# and "step:" lines. What went wrong goes to standard error.
+# Author: UltraCanvas Framework / ULTRA OS
+set -u
+# lpadmin and lpinfo are in sbin, which a person's own PATH leaves out.
+PATH="$PATH:/usr/sbin:/sbin"
+LC_ALL=C
+DEBIAN_FRONTEND=noninteractive
+export PATH LC_ALL DEBIAN_FRONTEND
+
+refuse() {
+    echo "refused: $*" >&2
+    exit 2
+}
+
+install_packages() {
+    for package; do
+        case $package in
+            ''|-*|*[!a-z0-9+.-]*) refuse "$package" ;;
+        esac
+        case $package in
+            gstreamer1.0-*|printer-driver-*|openprinting-ppds|foomatic-db-compressed-ppds) ;;
+            cups|cups-client|hplip|ipp-usb|libsane-hpaio|sane-airscan) ;;
+            *) refuse "$package" ;;
+        esac
+    done
+
+    # apt writes to a file, not to the program: if the program goes away, apt
+    # finishes what it began rather than stopping half way.
+    trap '' PIPE
+    log=$(mktemp) || exit 1
+    trap 'rm -f "$log"' EXIT
+
+    echo "step:lists"
+    apt-get update >"$log" 2>&1 || echo "The package lists could not be renewed." >&2
+
+    # What this system does not have is left out.
+    for package; do
+        if apt-cache show "$package" >/dev/null 2>&1; then
+            set -- "$@" "$package"
+        else
+            echo "Not in this system's package lists: $package" >&2
+        fi
+        shift
+    done
+    [ $# -gt 0 ] || exit 4
+
+    echo "step:packages"
+    exec 3>&1
+    apt-get install -y --no-remove \
+        -o APT::Status-Fd=3 -o DPkg::Lock::Timeout=300 -o Dpkg::Use-Pty=0 \
+        -o Dpkg::Options::=--force-confold "$@" >"$log" 2>&1
+    result=$?
+    [ $result -eq 0 ] || grep '^E: ' "$log" | tail -n 5 >&2
+    return $result
+}
+
+set_up_printer() {
+    serial=$1 queue=$2 driver=$3
+    case $queue in
+        ''|-*|*[!A-Za-z0-9_-]*) refuse "$queue" ;;
+    esac
+    found=$(lpinfo -v --include-schemes usb | sed -n 's/^direct \(usb:.*\)$/\1/p')
+    uri=
+    [ -z "$serial" ] || uri=$(printf '%s\n' "$found" | grep -F "serial=$serial" | head -n 1)
+    if [ -z "$uri" ] && [ "$(printf '%s\n' "$found" | grep -c .)" -eq 1 ]; then
+        uri=$found
+    fi
+    if [ -z "$uri" ]; then
+        echo "The printing system does not see this printer. Is it switched on?" >&2
+        return 5
+    fi
+    lpadmin -p "$queue" -E -v "$uri" -m "$driver" -o printer-is-shared=false || return 6
+    # The first printer is the one programs print on.
+    if ! lpstat -d 2>/dev/null | grep -q ': '; then lpadmin -d "$queue"; fi
+    return 0
+}
+
+what=${1-}
+[ $# -gt 0 ] && shift
+case $what in
+    install) [ $# -gt 0 ] || refuse "no package"; install_packages "$@" ;;
+    printer) [ $# -eq 3 ] || refuse "printer needs three values"; set_up_printer "$@" ;;
+    *) refuse "$what" ;;
+esac

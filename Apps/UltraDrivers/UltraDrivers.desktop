@@ -1,0 +1,17 @@
+[Desktop Entry]
+# The freedesktop shortcut for UltraDrivers. `Icon=UltraDrivers` is an icon
+# name, looked up through the installed icon themes, where the install rules
+# put media/appicon/UltraDrivers.png and .svg.
+Type=Application
+Version=1.5
+Name=UltraDrivers
+GenericName=Codecs and Drivers
+Comment=Install what is missing to play videos, print and scan
+Exec=UltraDrivers
+TryExec=UltraDrivers
+Icon=UltraDrivers
+Terminal=false
+StartupNotify=true
+StartupWMClass=UltraDrivers
+Categories=System;Settings;HardwareSettings;Printing;
+Keywords=codec;codecs;video;driver;drivers;printer;scanner;cups;sane;gstreamer;

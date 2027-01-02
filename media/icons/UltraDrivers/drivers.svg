@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- UltraDrivers, page list: All drivers, a box to open. A white glyph on a coloured tile, for either look. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#39b36b"/><stop offset="1" stop-color="#137a41"/></linearGradient></defs>
+  <rect x="1" y="1" width="22" height="22" rx="5.5" fill="url(#g)"/>
+  <path d="M5 9.2l7-3.4 7 3.4v7.2l-7 3.4-7-3.4z" fill="#ffffff"/><path d="M5.2 9.3l6.8 3.3 6.8-3.3M12 12.6v6.9" fill="none" stroke="#137a41" stroke-width="1.2"/>
+</svg>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- UltraDrivers, page list: Printers and scanners, a printer. A white glyph on a coloured tile, for either look. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ea0f2"/><stop offset="1" stop-color="#1763c0"/></linearGradient></defs>
+  <rect x="1" y="1" width="22" height="22" rx="5.5" fill="url(#g)"/>
+  <rect x="8" y="5" width="8" height="4" fill="#ffffff"/><rect x="5" y="9" width="14" height="7" rx="1.5" fill="#ffffff"/><rect x="8" y="13" width="8" height="6" fill="#ffffff" stroke="#1763c0" stroke-width="1"/><circle cx="16.7" cy="11.2" r=".8" fill="#1763c0"/>
+</svg>

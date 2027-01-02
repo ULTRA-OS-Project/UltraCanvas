@@ -4,6 +4,7 @@
 
 #include "UltraCanvasVideo.h"
 #include "UltraLocalisation/UltraLocalisation.h"
+#include "../libspecific/Video/IVideoBackend.h"
 #include <cstring>
 
 namespace UltraCanvas {
@@ -25,6 +26,11 @@ std::string DescribeMissingVideoDecoders(const std::vector<MissingVideoDecoder>&
                                : TrF("No sound: this computer has no decoder for its format ({0}).", formats);
     if (!adders.empty()) text += " " + TrF("Installing {0} usually adds it.", adders);
     return text;
+}
+
+std::vector<VideoFormatSupport> CheckVideoFormats() {
+    IVideoBackend* backend = GetVideoBackend();
+    return backend ? backend->CheckFormats() : std::vector<VideoFormatSupport>{};
 }
 
 std::shared_ptr<UCVideoFrame> UCVideoFrame::FromRGBA(const uint8_t* pixels,

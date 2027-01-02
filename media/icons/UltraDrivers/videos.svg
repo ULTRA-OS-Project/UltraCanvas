@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- UltraDrivers, page list: Videos. A white glyph on a coloured tile, for either look. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a45cf0"/><stop offset="1" stop-color="#6d28c9"/></linearGradient></defs>
+  <rect x="1" y="1" width="22" height="22" rx="5.5" fill="url(#g)"/>
+  <path d="M9.2 7.1v9.8a.8.8 0 0 0 1.2.7l7.8-4.9a.8.8 0 0 0 0-1.4l-7.8-4.9a.8.8 0 0 0-1.2.7z" fill="#ffffff"/>
+</svg>

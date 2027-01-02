@@ -119,6 +119,10 @@ public:
     // that it is on its way, or why none will come - the decoder this computer
     // lacks and what adds it, or the system's reason. Empty with a picture.
     std::string GetStageMessage() const;
+    // An Install button beside that reason, or beside the note that only the
+    // sound is missing: shown when a package brings the decoder and the
+    // program that installs it is here (UltraDrivers, Linux), which it opens.
+    bool OffersInstall() const { return offersInstall; }
 
     // ===== EVENTS =====
     std::function<void()> onPlay;
@@ -175,9 +179,12 @@ private:
     Rect2Di muteButtonRect;
     Rect2Di timeLabelRect;
     Rect2Di fullScreenRect;
+    Rect2Di installRect;                // empty while the button is not shown
 
     bool fullScreen = false;
     bool hoverFullScreen = false;
+    bool hoverInstall = false;
+    bool offersInstall = false;
     bool draggingSeek = false;
     bool draggingVolume = false;
     bool hoverPlay = false;
@@ -193,6 +200,7 @@ private:
     void UploadCurrentFrame();
     void DrawVideoSurface(IRenderContext* ctx);
     void DrawSoundNote(IRenderContext* ctx);    // over the picture: its sound cannot be decoded
+    void DrawInstallButton(IRenderContext* ctx);    // at installRect
     // Loaded, and not failed before the first picture: the controls do something
     bool IsPlayable() const { return player->IsLoaded() && (haveFrame || failure.empty()); }
     void DrawControlBar(IRenderContext* ctx);

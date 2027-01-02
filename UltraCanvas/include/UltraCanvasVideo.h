@@ -80,6 +80,20 @@ struct MissingVideoDecoder {
 // missing and what usually adds it. Empty for an empty list.
 std::string DescribeMissingVideoDecoders(const std::vector<MissingVideoDecoder>& missing);
 
+// ===== WHAT THIS COMPUTER PLAYS =====
+// A kind of video people have, and what this computer lacks for it.
+struct VideoFormatSupport {
+    std::string name;                           // "Windows Media", for the person
+    std::string files;                          // ".wmv, .asf"; empty for a sound format inside others
+    std::vector<MissingVideoDecoder> missing;   // empty: it plays
+};
+
+// The usual kinds, asked of the system anew at each call: what was installed
+// since the program started counts, and the player finds it from then on.
+// Empty where the system does not say; only Linux does. Takes a moment (the
+// plug-ins are looked through), so not on the UI thread; from any other.
+std::vector<VideoFormatSupport> CheckVideoFormats();
+
 // ===== THUMBNAIL REQUEST =====
 // Parameters for grabbing a single representative frame (poster / thumbnail)
 // from a video source without starting full playback.
