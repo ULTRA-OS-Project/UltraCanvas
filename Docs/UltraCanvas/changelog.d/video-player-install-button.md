@@ -3,8 +3,8 @@
   program for codecs and for printer and scanner drivers (Linux, where that
   program is installed). `UltraCanvasVideoPlayerElement::OffersInstall` says
   whether the button is there.
-  - `CheckMediaFormats` lists the kinds of video this computer plays and the
-    decoders missing for the others (Linux; empty elsewhere).
+  - `CheckMediaFormats` lists the kinds of video and sound file this computer
+    plays and the decoders missing for the others (Linux; empty elsewhere).
 - **`RunProcessCaptured`: a program that ends with exit code 127 ran.** On Linux
   and macOS it was reported as "not found, or not executable" and what it said
   was lost - pkexec ends so after a wrong password. Only a program that could

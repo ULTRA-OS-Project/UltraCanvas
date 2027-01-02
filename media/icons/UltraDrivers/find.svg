@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- UltraDrivers, page list: Find a driver, a magnifying glass. A white glyph on a coloured tile, for either look. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2cc3b5"/><stop offset="1" stop-color="#0c8577"/></linearGradient></defs>
+  <rect x="1" y="1" width="22" height="22" rx="5.5" fill="url(#g)"/>
+  <circle cx="10.8" cy="10.6" r="4.3" fill="none" stroke="#ffffff" stroke-width="2"/><path d="M14.1 13.9 L18 17.8" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+</svg>

@@ -9,12 +9,14 @@
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasSingleInstance.h"
+#include "UltraCanvasTextInput.h"
 #include "UltraCanvasTreeView.h"
 #include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <filesystem>
+#include <future>
 
 #ifndef ULTRADRIVERS_VERSION
 #error "ULTRADRIVERS_VERSION is not defined: build through CMake, which reads it from Docs/UltraDrivers/CHANGELOG.md"
@@ -32,6 +34,7 @@ constexpr int kPagesWidth = 210;
 constexpr int kButtonWidth = 130;
 constexpr int kSymbolSize = 24;
 constexpr int kRowText = 384;        // beside the symbol and one button
+constexpr size_t kMostFound = 30;    // rows of a search; more than that, nobody reads
 constexpr const char* kTestPage = "/usr/share/cups/data/default-testpage.pdf";
 
 std::string JoinComma(const std::vector<std::string>& parts) {
@@ -60,7 +63,7 @@ UltraDriversWindow::~UltraDriversWindow() {
     if (worker_.joinable()) worker_.join();
 }
 
-bool UltraDriversWindow::Create(const std::string& startPage) {
+bool UltraDriversWindow::Create(const std::string& startPage, const std::string& printer) {
     canInstall_ = CanInstall();
 
     SettingsWindowOptions options;
@@ -73,31 +76,47 @@ bool UltraDriversWindow::Create(const std::string& startPage) {
     shell_.tree->SetBorders(0);
     shell_.tree->SetRowHeight(32);
     shell_.AddSection(kPageVideos, Tr("Videos"), "UltraDrivers/videos.svg");
-    shell_.AddSection(kPageSounds, Tr("Sound files"), "UltraDrivers/sounds.svg");
+    shell_.AddSection(kPageAudio, Tr("Audio"), "UltraDrivers/audio.svg");
     shell_.AddSection(kPageDevices, Tr("Printers and scanners"), "UltraDrivers/devices.svg");
+    shell_.AddSection(kPageFind, Tr("Find a driver"), "UltraDrivers/find.svg");
     shell_.AddSection(kPageDrivers, Tr("All drivers"), "UltraDrivers/drivers.svg");
 
     videos_ = MakePage("ud-videos", Tr("Videos"), Tr("Which kinds of video this computer plays:"), true);
     AddNote(videos_, "ud-videos-note",
             Tr("What is installed here serves every program that plays videos with GStreamer, not only those of ULTRA OS. "
                "A video that is playing now has to be opened again."));
-    sounds_ = MakePage("ud-sounds", Tr("Sound files"), Tr("Which kinds of sound file this computer plays:"), true);
-    AddNote(sounds_, "ud-sounds-note",
-            Tr("This is for every program that plays sound with GStreamer. The programs of ULTRA OS open MP3, AAC, WAV, "
+    audio_ = MakePage("ud-audio", Tr("Audio"), Tr("Which kinds of audio file this computer plays:"), true);
+    AddNote(audio_, "ud-audio-note",
+            Tr("This is for every program that plays audio with GStreamer. The programs of ULTRA OS open MP3, AAC, WAV, "
                "FLAC, Ogg Vorbis, Opus, AIFF, Windows Media and Matroska files."));
     devices_ = MakePage("ud-devices", Tr("Printers and scanners"),
                         Tr("The printers and scanners connected to this computer:"), true);
     AddNote(devices_, "ud-devices-note",
             Tr("Connect the device with its USB cable and switch it on, then press Look again. Most printers and "
                "scanners on the network need no driver: programs find them on their own."));
+    finder_ = MakePage("ud-find", Tr("Find a driver"), Tr("Any printer, also one that is not connected now:"), true);
+    AddNote(finder_, "ud-find-note",
+            Tr("CUPS, the printing system, sends PostScript and PDF as they are to printers that understand them. For the "
+               "others, Ghostscript or a driver of their own turns the page into the printer's language. Which driver fits "
+               "and how well a printer works is what OpenPrinting says."));
+    search_ = CreateTextInput("ud-search", 0, 0, kTextWidth, 32);
+    search_->SetInputType(TextInputType::Search);
+    search_->SetPlaceholder(Tr("Maker and model, such as HL-2030"));
+    search_->SetText(printer);
+    search_->onTextChanged = [this](const std::string&) { FillFinder(); };
+    finder_.body->AddChild(search_);
+    results_ = std::make_shared<UltraCanvasContainer>("ud-results");
+    results_->layout.SetFlexColumn().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    results_->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    finder_.body->AddChild(results_);
     drivers_ = MakePage("ud-drivers", Tr("All drivers"),
                         Tr("Drivers for printers and scanners, also for those not connected now:"), true);
     AddNote(drivers_, "ud-drivers-note",
             canInstall_ ? Tr("All of these are free software from your system's own package sources.")
                         : Tr("UltraDrivers can install on Debian and the systems made from it, such as Ubuntu, Linux Mint "
                              "and ULTRA OS. On this system, install what is missing with its own package program."));
-    for (const auto& [id, page] : { std::pair{ kPageVideos, &videos_ }, { kPageSounds, &sounds_ }, { kPageDevices, &devices_ },
-                                    { kPageDrivers, &drivers_ } }) {
+    for (const auto& [id, page] : { std::pair{ kPageVideos, &videos_ }, { kPageAudio, &audio_ }, { kPageDevices, &devices_ },
+                                    { kPageFind, &finder_ }, { kPageDrivers, &drivers_ } }) {
         shell_.AddPage(id, page->page);
         shell_.resets[id] = { Tr("Look again"), 130, [this]() { Refresh(Tr("Looking at this computer...")); } };
     }
@@ -137,6 +156,9 @@ bool UltraDriversWindow::Create(const std::string& startPage) {
         return false;
     };
 
+    shell_.onPageShown = [this](const std::string& page) {
+        if (page == kPageFind) search_->SetFocus(true);
+    };
     const std::string page = shell_.pages.count(startPage) ? startPage : kPageVideos;
     shell_.Finish(page, false);
     shell_.SelectPage(page);
@@ -148,7 +170,8 @@ void UltraDriversWindow::Show() {
     if (shell_.window) shell_.window->Show();
 }
 
-void UltraDriversWindow::Present(const std::string& page) {
+void UltraDriversWindow::Present(const std::string& page, const std::string& printer) {
+    if (!printer.empty()) search_->SetText(printer);
     if (shell_.pages.count(page)) shell_.SelectPage(page);
     if (shell_.window) {
         shell_.window->Show();
@@ -170,6 +193,7 @@ void UltraDriversWindow::PostToWindow(std::function<void()> task) {
 void UltraDriversWindow::RunJob(const std::string& message, std::function<std::function<void()>()> work) {
     if (busy_) return;
     busy_ = true;
+    std::erase_if(actions_, [](const auto& button) { return button.expired(); });
     for (const auto& button : actions_)
         if (const Button b = button.lock()) b->SetDisabled(true);
     shell_.restoreButton->SetDisabled(true);
@@ -201,28 +225,48 @@ void UltraDriversWindow::ShowStatus(const std::string& text, double fraction) {
     status_->RequestRedraw();
 }
 
+// The formats are known at once, the printers take seconds: each is shown when
+// it is there.
 void UltraDriversWindow::Refresh(const std::string& message) {
     RunJob(message, [this]() -> std::function<void()> {
+        auto formats = std::make_shared<std::vector<MediaFormatSupport>>(CheckMediaFormats());
+        PostToWindow([this, formats]() {
+            found_.formats = *formats;
+            FillFormats(false);
+            FillFormats(true);
+        });
         auto found = std::make_shared<Found>();
-        found->formats = CheckMediaFormats();
+        // apt and CUPS take two seconds for each question: all at once.
+        const auto measure = [this](const std::vector<std::string>& packages) {
+            return std::async(std::launch::async, [packages, ask = canInstall_ && !packages.empty()]() {
+                return ask ? MeasureDownload(packages) : uint64_t{ 0 };
+            });
+        };
+        auto videoDownload = measure(MissingPackages(*formats, false));
+        auto audioDownload = measure(MissingPackages(*formats, true));
+        auto listDownload = measure({ kPrinterListPackage });   // 0 when it is here
         Computer computer = ReadComputer();
         found->devices = JudgeDevices(computer);
+        found->printers = std::move(computer.printers);
         found->packages = std::move(computer.packages);
-        for (const bool sound : { false, true }) {
-            const std::vector<std::string> missing = MissingPackages(found->formats, sound);
-            if (!missing.empty()) (sound ? found->soundDownload : found->videoDownload) = MeasureDownload(missing);
-        }
-        return [this, found]() { Apply(std::move(*found)); };
+        found->videoDownload = videoDownload.get();
+        found->audioDownload = audioDownload.get();
+        found->listDownload = listDownload.get();
+        return [this, formats, found]() {
+            found_ = std::move(*found);
+            found_.formats = std::move(*formats);
+            FillFormats(false);
+            FillFormats(true);
+            FillDevices();
+            FillFinder();
+            FillDrivers();
+        };
     });
 }
 
-void UltraDriversWindow::Apply(Found found) {
-    found_ = std::move(found);
-    actions_.clear();
-    FillFormats(false);
-    FillFormats(true);
-    FillDevices();
-    FillDrivers();
+bool UltraDriversWindow::IsInstalled(const std::string& package) const {
+    const auto found = found_.packages.find(package);
+    return found != found_.packages.end() && found->second == PackageState::Installed;
 }
 
 void UltraDriversWindow::Install(const std::vector<std::string>& packages) {
@@ -309,6 +353,7 @@ void UltraDriversWindow::AddRow(const Box& body, Mark mark, const std::string& n
     for (const auto& [label, action] : { std::pair{ buttonText, onClick }, { secondText, onSecond } }) {
         if (label.empty()) continue;
         auto button = MakeButton(id + "-" + label, label, kButtonWidth, action);
+        button->SetDisabled(busy_);
         card->AddChild(button);
         actions_.push_back(button);
     }
@@ -316,12 +361,12 @@ void UltraDriversWindow::AddRow(const Box& body, Mark mark, const std::string& n
 }
 
 void UltraDriversWindow::FillFormats(bool sound) {
-    const Box& body = (sound ? sounds_ : videos_).body;
+    const Box& body = (sound ? audio_ : videos_).body;
     body->ClearChildren();
     const std::vector<std::string> missing = MissingPackages(found_.formats, sound);
     if (!missing.empty() && canInstall_) {
         std::string what = JoinComma(missing);
-        if (const uint64_t size = sound ? found_.soundDownload : found_.videoDownload)
+        if (const uint64_t size = sound ? found_.audioDownload : found_.videoDownload)
             what += " - " + TrF("{0} to download", UltraLocalisation::FormatFileSize(size));
         AddRow(body, Mark::Unmarked, Tr("Play all of them"), what, Tr("Install all"), [this, missing]() { Install(missing); });
     }
@@ -385,6 +430,8 @@ void UltraDriversWindow::FillDevices() {
                 mark = Mark::NoHelp;
                 break;
         }
+        if (!device.languages.empty()) text += "\n" + TrF("Understands: {0}", device.languages);
+        if (!device.through.empty()) text += "\n" + TrF("Prints through: {0}", device.through);
         if ((device.state == DeviceState::NoDriver || device.state == DeviceState::NeedsMakersFile) &&
             !device.website.empty()) {
             second = Tr("Maker's website");
@@ -397,12 +444,74 @@ void UltraDriversWindow::FillDevices() {
     body->InvalidateLayout();
 }
 
+void UltraDriversWindow::FillFinder() {
+    const Box& body = results_;
+    body->ClearChildren();
+    const auto listState = found_.packages.find(kPrinterListPackage);
+    if (listState != found_.packages.end() && listState->second != PackageState::Installed) {
+        std::string what = Tr("Some 6000 printers, also old ones: what each understands, which driver it needs and how "
+                              "well it works. Without the list, only printers whose driver is here are found.");
+        if (found_.listDownload) what += " - " + TrF("{0} to download", UltraLocalisation::FormatFileSize(found_.listDownload));
+        if (!canInstall_) what += "\n" + TrF("Package: {0}", kPrinterListPackage);
+        AddRow(body, Mark::Off, Tr("OpenPrinting's list of printers"), what, canInstall_ ? Tr("Install") : "",
+               [this]() { Install({ kPrinterListPackage }); });
+    }
+
+    const std::vector<const KnownPrinter*> printers = SearchPrinters(found_.printers, search_->GetText());
+    for (size_t i = 0; i < std::min(printers.size(), kMostFound); ++i) {
+        const KnownPrinter& printer = *printers[i];
+        std::vector<std::string> lacking;
+        for (const std::string& package : printer.way.packages)
+            if (!IsInstalled(package)) lacking.push_back(package);
+        // A package that has only many of these printers, and not this one.
+        const bool works = printer.driverHere ||
+                           (!printer.way.packages.empty() && lacking.empty() && !printer.way.perhaps);
+        const bool helps = !works && !lacking.empty() && printer.grade != Grade::Not;
+
+        std::vector<std::string> lines;
+        if (const std::string languages = DescribeLanguages(printer.languages, printer.makersLanguage); !languages.empty())
+            lines.push_back(TrF("Understands: {0}", languages));
+        if (works || helps) {
+            std::string way = TrF("Prints through: {0}", printer.way.through);
+            const std::string grade = printer.way.perhaps ? "" : DescribeGrade(printer.grade);
+            if (!grade.empty()) way += " - " + grade;
+            lines.push_back(way);
+            lines.push_back(works ? Tr("Its driver is installed.")
+                            : printer.way.perhaps ? TrF("This package may have its driver: {0}", JoinComma(lacking))
+                                                  : TrF("Package: {0}", JoinComma(lacking)));
+        } else {
+            lines.push_back(Tr("No free driver is known here. The maker may have one."));
+        }
+        std::string text;
+        for (const std::string& line : lines) text += (text.empty() ? "" : "\n") + line;
+
+        std::string button;
+        std::function<void()> action;
+        if (helps && canInstall_) {
+            button = Tr("Install");
+            action = [this, lacking]() { Install(lacking); };
+        } else if (!works && !helps) {
+            if (const Maker* maker = FindMaker(printer.name)) {
+                button = Tr("Maker's website");
+                action = [url = std::string(maker->website)]() { OpenURL(url); };
+            }
+        }
+        AddRow(body, works ? Mark::Works : helps ? Mark::Off : Mark::NoHelp, printer.name, text, button, action);
+    }
+    if (printers.size() > kMostFound)
+        AddRow(body, Mark::Unmarked, TrF("And {0} more", std::to_string(printers.size() - kMostFound)),
+               Tr("Type more of the name to see them."), "", {});
+    else if (printers.empty() && !search_->GetText().empty() && !found_.printers.empty())
+        AddRow(body, Mark::Unmarked, Tr("No printer of this name is in the list."),
+               Tr("It may need no driver: programs find printers that know AirPrint or IPP Everywhere on their own."), "", {});
+    body->InvalidateLayout();
+}
+
 void UltraDriversWindow::FillDrivers() {
     const Box& body = drivers_.body;
     body->ClearChildren();
     for (const DriverSet& set : DriverSets()) {
-        const auto found = found_.packages.find(set.package);
-        const bool installed = found != found_.packages.end() && found->second == PackageState::Installed;
+        const bool installed = IsInstalled(set.package);
         AddRow(body, installed ? Mark::Works : Mark::Off, set.maker.empty() ? set.what : set.maker + " - " + set.what,
                set.package + (installed ? " - " + Tr("installed") : ""),
                !installed && canInstall_ ? Tr("Install") : "", [this, package = set.package]() { Install({ package }); });

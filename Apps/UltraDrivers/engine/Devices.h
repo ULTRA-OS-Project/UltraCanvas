@@ -6,6 +6,7 @@
 #pragma once
 
 #include "DriverPackages.h"
+#include "PrinterList.h"
 
 #include <cstdint>
 #include <set>
@@ -35,6 +36,7 @@ struct UsbDevice {
 struct PrinterModel {
     std::string driver;                 // what lpadmin -m takes
     std::string text;                   // "Brother HL-2030 series, using brlaser v6"
+    std::string name;                   // "Brother HL-2030 series"
     std::string key;                    // ModelKey of it
 };
 
@@ -47,6 +49,7 @@ struct Computer {
     std::vector<UsbDevice> usb;
     bool hasPrinting = false;           // CUPS is here
     std::vector<PrinterModel> models;
+    std::vector<KnownPrinter> printers; // OpenPrinting's list and the models
     std::vector<PrintQueue> queues;
     std::set<uint32_t> scanners;        // vendor << 16 | product: what SANE has a driver for
     PackageStates packages;             // empty where packages cannot be asked
@@ -74,6 +77,8 @@ struct Device {
     std::string queue;                  // its print queue; for CanSetUp the name it will get
     std::string serial;
     std::string website;                // the maker's, or empty
+    std::string languages;              // a printer's: "PCL, PostScript"
+    std::string through;                // how a page gets to it (PrintWay)
 };
 
 std::vector<Device> JudgeDevices(const Computer& computer);
@@ -90,6 +95,12 @@ std::set<uint32_t> ParseScannerIds(const std::string& hwdb);
 // LaserJet Professional P1102" and "Hewlett-Packard LaserJet Pro P1102" are
 // both "hp|laserjetprop1102".
 std::string ModelKey(const std::string& maker, const std::string& model);
+// Several drivers of the package source need a program or a part of Ghostscript
+// that no system has any more: HP's hpijs, above all. `driver` is OpenPrinting's
+// name of one.
+bool IsUsableDriver(const std::string& driver);
+// The best of several drivers for one printer.
+const PrinterModel* BestModel(const std::vector<const PrinterModel*>& models);
 // The best driver for the printer, or null.
 const PrinterModel* FindDriver(const UsbDevice& device, const std::vector<PrinterModel>& models);
 

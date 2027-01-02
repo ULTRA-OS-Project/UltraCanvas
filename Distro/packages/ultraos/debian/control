@@ -120,6 +120,7 @@ Recommends:
  cups,
  fonts-noto-cjk,
  fonts-noto-core,
+ foomatic-db,
  gstreamer1.0-libav,
  gstreamer1.0-plugins-bad,
  gstreamer1.0-plugins-good,

@@ -1,11 +1,12 @@
 // Apps/UltraDrivers/main.cpp
-// Entry point: UltraDrivers - what this computer lacks to play videos, print
-// and scan, and installing it.
+// Entry point: UltraDrivers - what this computer lacks to play videos and
+// audio, print and scan, and installing it.
 //
 //   UltraDrivers               the window, on the videos
 //   UltraDrivers --videos      the same
-//   UltraDrivers --sounds      on the sound files
+//   UltraDrivers --audio       on the audio files
 //   UltraDrivers --devices     on the printers and scanners
+//   UltraDrivers --find [name] on the search for a printer's driver
 //   UltraDrivers --drivers     on the list of all drivers
 //   UltraDrivers --list        what was found, as text, without a window
 //
@@ -44,8 +45,9 @@ void PrintUsage(const char* prog) {
     std::cout << "UltraDrivers - codecs for videos, drivers for printers and scanners.\n"
               << "Usage: " << prog << " [options]\n"
               << "  --videos       open on the kinds of video (the default)\n"
-              << "  --sounds       open on the kinds of sound file\n"
+              << "  --audio        open on the kinds of audio file\n"
               << "  --devices      open on the printers and scanners\n"
+              << "  --find [name]  open on the search for a printer's driver\n"
               << "  --drivers      open on the list of all drivers\n"
               << "  --list         print what was found and quit\n"
               << "  -h, --help     show this message\n"
@@ -56,7 +58,7 @@ void PrintList() {
     std::cout << "Videos\n";
     bool sounds = false;
     for (const MediaFormatSupport& format : CheckMediaFormats()) {
-        if (format.sound && !sounds) std::cout << "Sound files\n";
+        if (format.sound && !sounds) std::cout << "Audio\n";
         sounds = format.sound;
         std::cout << "  " << format.name << (format.files.empty() ? "" : " (" + format.files + ")") << ": "
                   << (format.missing.empty() ? "plays" : "missing");
@@ -69,6 +71,7 @@ void PrintList() {
     const std::vector<UltraDrivers::Device> devices = UltraDrivers::JudgeDevices(computer);
     for (const UltraDrivers::Device& device : devices) {
         std::cout << "  " << device.name << ": " << UltraDrivers::DescribeDevice(device);
+        if (!device.languages.empty()) std::cout << " (" << device.languages << ")";
         if (!device.driver.empty()) std::cout << " [" << device.driver << "]";
         for (const std::string& package : device.packages) std::cout << " <- " << package;
         std::cout << "\n";
@@ -87,7 +90,7 @@ void PrintList() {
 } // namespace
 
 int main(int argc, char* argv[]) {
-    std::string page;
+    std::string page, printer;
     bool list = false;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
@@ -100,8 +103,12 @@ int main(int argc, char* argv[]) {
             return EXIT_SUCCESS;
         }
         if (a == "--videos") page = UltraDrivers::kPageVideos;
-        else if (a == "--sounds") page = UltraDrivers::kPageSounds;
+        else if (a == "--audio") page = UltraDrivers::kPageAudio;
         else if (a == "--devices") page = UltraDrivers::kPageDevices;
+        else if (a == "--find") {
+            page = UltraDrivers::kPageFind;
+            if (i + 1 < argc && argv[i + 1][0] != '-') printer = argv[++i];
+        }
         else if (a == "--drivers") page = UltraDrivers::kPageDrivers;
         else if (a == "--list") list = true;
         else {
@@ -125,6 +132,7 @@ int main(int argc, char* argv[]) {
     UltraCanvasSingleInstance instance("org.ultraos.ultradrivers", "UltraDrivers");
     JSONValue request = JSONValue::MakeObject();
     if (!page.empty()) request.Set("page", JSONValue(page));
+    if (!printer.empty()) request.Set("printer", JSONValue(printer));
     const UltraCanvasSingleInstance::Start start = instance.Claim(request);
     if (start == UltraCanvasSingleInstance::Start::HandedOff) {
         std::cout << UltraCanvasSingleInstance::HandOffMessage(
@@ -141,13 +149,15 @@ int main(int argc, char* argv[]) {
         if (start == UltraCanvasSingleInstance::Start::AlreadyRunning)
             return UltraCanvasSingleInstance::RunAlreadyRunningAlert(app, "UltraDrivers");
         window = std::make_unique<UltraDrivers::UltraDriversWindow>();
-        if (!window->Create(page)) {
+        if (!window->Create(page, printer)) {
             std::cerr << "Failed to create the main window\n";
             return EXIT_FAILURE;
         }
         window->Show();
         UltraDrivers::UltraDriversWindow* shown = window.get();
-        instance.Listen([shown](const JSONValue& asked) { shown->Present(asked.GetString("page")); });
+        instance.Listen([shown](const JSONValue& asked) {
+            shown->Present(asked.GetString("page"), asked.GetString("printer"));
+        });
         app.Run();
     } catch (const std::exception& e) {
         std::cerr << "Fatal: " << e.what() << "\n";

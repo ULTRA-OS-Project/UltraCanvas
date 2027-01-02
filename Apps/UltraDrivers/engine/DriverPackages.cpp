@@ -4,6 +4,7 @@
 
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasTextUtils.h"
 #include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -107,6 +108,9 @@ std::vector<DriverSet> DriverSets() {
         { "HP", Tr("PostScript printers"), "printer-driver-postscript-hp" },
         { "HP", Tr("Scanners in all-in-one printers"), "libsane-hpaio" },
         { "HP, Konica Minolta", Tr("Small laser printers"), "printer-driver-foo2zjs" },
+        { "HP", "DeskJet 710C - 820C, 1000C", "printer-driver-pnm2ppa" },
+        { "HP", "Color LaserJet 3500, 3550, 3600", "printer-driver-pxljr" },
+        { "Index Braille", Tr("Braille printers"), "printer-driver-indexbraille" },
         { "Kodak", Tr("All-in-one printers") + " (ESP)", "printer-driver-c2esp" },
         { "Konica Minolta", Tr("Laser printers") + " (magicolor 2300W, 2400W)", "printer-driver-m2300w" },
         { "Lexmark", "Color Jetprinter 2050", "printer-driver-c2050" },
@@ -121,7 +125,7 @@ std::vector<DriverSet> DriverSets() {
     };
 }
 
-const Maker* FindMaker(uint16_t usbVendor) {
+static const std::vector<Maker>& Makers() {
     static const std::vector<Maker> makers = {
         { 0x04f9, "Brother", { "printer-driver-brlaser", "printer-driver-ptouch" }, "https://www.brother.com" },
         { 0x04a9, "Canon", { "printer-driver-gutenprint", "printer-driver-cjet" }, "https://www.canon.com" },
@@ -148,8 +152,19 @@ const Maker* FindMaker(uint16_t usbVendor) {
         { 0x0924, "Xerox", { "printer-driver-splix", "printer-driver-foo2zjs" }, "https://www.xerox.com" },
         { 0x0a5f, "Zebra", {}, "https://www.zebra.com" },
     };
-    for (const Maker& maker : makers)
+    return makers;
+}
+
+const Maker* FindMaker(uint16_t usbVendor) {
+    for (const Maker& maker : Makers())
         if (maker.usbVendor == usbVendor) return &maker;
+    return nullptr;
+}
+
+const Maker* FindMaker(const std::string& printer) {
+    const std::string name = ToLowerCase(printer);
+    for (const Maker& maker : Makers())
+        if (name.rfind(ToLowerCase(maker.name) + " ", 0) == 0) return &maker;
     return nullptr;
 }
 

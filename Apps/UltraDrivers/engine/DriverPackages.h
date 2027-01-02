@@ -35,6 +35,8 @@ struct Maker {
 };
 // The maker behind a USB vendor number; null for one not known.
 const Maker* FindMaker(uint16_t usbVendor);
+// The maker a printer's name begins with: "Brother HL-2030".
+const Maker* FindMaker(const std::string& printer);
 // PostScript and PCL printers of every maker.
 const std::vector<std::string>& GeneralPrinterPackages();
 

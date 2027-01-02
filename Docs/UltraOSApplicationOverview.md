@@ -65,7 +65,7 @@ date beside each.
 | [UltraNewsAdmin](#ultranewsadmin) | Writes ULTRA OS News (internal) | 0.1.0 | UltraAccount core |
 | [UltraCloudAdmin](#ultracloudadmin) | What ULTRA OS Cloud earns and costs (internal) | 0.1.0 | UltraFeedback, UltraAffiliates and UltraAccount cores |
 | [UltraAI ServerAdmin](#ultraai-serveradmin) | Which models an UltraAI model server offers (internal) | 0.1.4 | UltraNet, UltraCrypt |
-| [UltraDrivers](#ultradrivers) | Codecs for videos, drivers for printers and scanners | 0.1.0 (2027-01-02) | core |
+| [UltraDrivers](#ultradrivers) | Codecs for videos and audio, drivers for printers and scanners | 0.1.0 (2027-01-02) | core |
 | [UOS-Settings](#uos-settings) | System settings | 0.5.0 | core |
 | [UOS-Localisation](#uos-localisation) | The translation editor: every set of an application's texts in one grid | 0.1.0 | core, UltraLocalisation |
 | [UltraClipboard](#ultraclipboard) | Clipboard history | 0.1.5 | ClipboardHistory |
@@ -1000,15 +1000,19 @@ Bluetooth and GPIO devices wait on new IODeviceManager back ends.
 
 ### UltraDrivers
 
-**Purpose:** installs what a Linux computer lacks to play videos, print and
-scan.
+**Purpose:** installs what a Linux computer lacks to play videos and audio,
+print and scan.
 
 **Capabilities:**
-- Shows which kinds of video play here and, for each that does not, the
-  decoder that is missing; installs them one by one or all together.
+- Shows by a symbol which kinds of video and audio file play here and, for each
+  that does not, names the decoder that is missing; installs them one by one or
+  all together.
 - Recognises the printers and scanners on USB: ready, needing a driver, needing
   only to be set up, or known to work without one. Sets a printer up and prints
   the test page.
+- Finds the driver of any printer by maker and model in OpenPrinting's list of
+  some 6000, and says what the printer understands (PostScript, PCL ...), how a
+  page gets to it (CUPS, Ghostscript, Gutenprint ...) and how well it works.
 - Lists every printer and scanner driver of the package source, by maker.
 - The video player's Install button opens it.
 

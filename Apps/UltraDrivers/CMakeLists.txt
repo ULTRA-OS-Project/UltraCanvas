@@ -20,6 +20,7 @@ endif()
 add_library(UltraDriversEngine STATIC
     engine/Devices.cpp
     engine/DriverPackages.cpp
+    engine/PrinterList.cpp
 )
 target_include_directories(UltraDriversEngine PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/engine

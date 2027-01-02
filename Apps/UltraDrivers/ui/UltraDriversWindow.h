@@ -1,10 +1,12 @@
 // Apps/UltraDrivers/ui/UltraDriversWindow.h
-// UltraDrivers' window: three pages in the settings windows' look.
+// UltraDrivers' window: its pages in the settings windows' look.
 //
-//   Videos           the kinds of video, which play here and which package is
+//   Videos, Audio    the kinds of file, which play here and which package is
 //                    missing for the others
 //   Printers ...     the printers and scanners of this computer and what each
 //                    still needs: nothing, a driver, setting up
+//   Find a driver    a search through OpenPrinting's list of printers: what
+//                    each understands, how a page gets to it, its driver
 //   All drivers      every driver package there is, by maker, for a device
 //                    that is not connected yet
 //
@@ -28,23 +30,26 @@
 
 namespace UltraCanvas {
 class UltraCanvasGaugeDiagramElement;
+class UltraCanvasTextInput;
 }
 
 namespace UltraDrivers {
 
 inline constexpr const char* kPageVideos = "videos";
-inline constexpr const char* kPageSounds = "sounds";
+inline constexpr const char* kPageAudio = "audio";
 inline constexpr const char* kPageDevices = "devices";
+inline constexpr const char* kPageFind = "find";
 inline constexpr const char* kPageDrivers = "drivers";
 
 class UltraDriversWindow {
 public:
     ~UltraDriversWindow();
 
-    bool Create(const std::string& startPage);
+    // `printer` is what the page "Find a driver" looks for at the start.
+    bool Create(const std::string& startPage, const std::string& printer = {});
     void Show();
     // A later start of the program: its page, and the window in front.
-    void Present(const std::string& page);
+    void Present(const std::string& page, const std::string& printer = {});
 
 private:
     using Button = std::shared_ptr<UltraCanvas::UltraCanvasButton>;
@@ -54,15 +59,18 @@ private:
     struct Found {
         std::vector<UltraCanvas::MediaFormatSupport> formats;
         std::vector<Device> devices;
+        std::vector<KnownPrinter> printers;
         PackageStates packages;
         uint64_t videoDownload = 0;     // of all packages missing for videos
-        uint64_t soundDownload = 0;     // and for sound files
+        uint64_t audioDownload = 0;     // and for audio
+        uint64_t listDownload = 0;      // of OpenPrinting's list, where it is missing
     };
 
     void Refresh(const std::string& message);
-    void Apply(Found found);
+    bool IsInstalled(const std::string& package) const;
     void FillFormats(bool sound);
     void FillDevices();
+    void FillFinder();
     void FillDrivers();
     // What the symbol in front of a row says. Off: not installed, and nothing
     // connected asks for it; Unmarked: no symbol.
@@ -82,7 +90,9 @@ private:
     void ShowStatus(const std::string& text, double fraction = -2);   // -1: a moving bar, -2: no bar
 
     UltraCanvas::SettingsPageKit::UltraCanvasSettingsWindow shell_;
-    UltraCanvas::SettingsPageKit::PageParts videos_, sounds_, devices_, drivers_;
+    UltraCanvas::SettingsPageKit::PageParts videos_, audio_, devices_, finder_, drivers_;
+    std::shared_ptr<UltraCanvas::UltraCanvasTextInput> search_;
+    Box results_;                       // under the search field
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> status_;
     std::shared_ptr<UltraCanvas::UltraCanvasGaugeDiagramElement> bar_;
     std::vector<std::weak_ptr<UltraCanvas::UltraCanvasButton>> actions_;   // off while a job runs

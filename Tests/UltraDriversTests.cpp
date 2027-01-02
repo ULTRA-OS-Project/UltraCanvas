@@ -322,6 +322,130 @@ static void TestCatalogue() {
     CHECK(FindMaker(0x1234) == nullptr);
 }
 
+static void WritePrinter(const fs::path& list, const std::string& maker, const std::string& model, const std::string& lang,
+                         const std::string& grade, const std::vector<std::string>& drivers) {
+    std::string text = "<printer id=\"printer/x\"><make>" + maker + "</make><model>" + model + "</model><lang>" + lang +
+                       "</lang><functionality>" + grade + "</functionality>";
+    if (!drivers.empty()) text += "<driver>" + drivers[0] + "</driver><drivers>";
+    for (const std::string& driver : drivers) text += "<driver><id>" + driver + "</id></driver>";
+    if (!drivers.empty()) text += "</drivers>";
+    Write(list / "printer" / (maker + "-" + model + ".xml"), text + "</printer>");
+}
+
+static std::string Joined(const std::vector<std::string>& parts) {
+    std::string text;
+    for (const std::string& part : parts) text += (text.empty() ? "" : " ") + part;
+    return text;
+}
+
+static void TestPrinterList(const fs::path& folder) {
+    std::printf("The list of printers\n");
+    const fs::path list = folder / "list";
+    WritePrinter(list, "Brother", "HL-2030", "<pcl level=\"5e\" /><pjl />", "B", { "hl1250", "gutenprint" });
+    WritePrinter(list, "Ricoh", "Aficio 3025", "<postscript level=\"3\" /><pcl level=\"6\" />", "A",
+                 { "PDF-Ricoh", "pxlmono-Ricoh" });
+    WritePrinter(list, "HP", "LaserJet 1010", "<proprietary /><text />", "B", { "hplip", "hpijs-pcl5e" });
+    WritePrinter(list, "HP", "LaserJet CP1025", "", "B", { "foo2zjs-z3" });
+    WritePrinter(list, "Epson", "XP-800 Series", "", "A", { "epson-201204w" });
+    WritePrinter(list, "Epson", "L800", "", "A", { "epson-201204w", "epson-escpr" });
+    WritePrinter(list, "HP", "LaserJet P1020", "<pcl level=\"5?\" />", "F", {});
+    WritePrinter(list, "HP", "Old", "", "A", { "hpijs-pcl3", "ljet4" });
+    Write(list / "printer" / "broken.xml", "<printer><make>");
+    Write(list / "driver" / "hl1250.xml", "<driver/>");
+    Write(list / "driver" / "ljet4.xml", "<driver/>");
+    Write(list / "driver" / "hpijs-pcl3.xml", "<driver/>");
+
+    CHECK(ReadPrinterList(PathToUtf8(folder / "not-there")).empty());
+    std::vector<KnownPrinter> printers = ReadPrinterList(PathToUtf8(list));
+    CHECK(printers.size() == 8);
+    const auto find = [&](const std::string& name) -> KnownPrinter {
+        for (const KnownPrinter& printer : printers)
+            if (printer.name == name) return printer;
+        std::printf("  FAIL: %s is not there\n", name.c_str());
+        ++failures;
+        return {};
+    };
+    const auto check = [&](const std::string& name, const std::string& languages, const std::string& through,
+                           const std::string& packages) {
+        const KnownPrinter printer = find(name);
+        CHECK_TEXT(Joined(printer.languages), languages);
+        CHECK_TEXT(printer.way.through, through);
+        CHECK_TEXT(Joined(printer.way.packages), packages);
+    };
+    check("Brother HL-2030", "PCL 5e", "CUPS + Ghostscript", "foomatic-db-compressed-ppds");
+    check("Ricoh Aficio 3025", "PostScript 3 PCL 6", "CUPS (PDF)", "openprinting-ppds");
+    check("HP LaserJet 1010", "", "CUPS + HPLIP", "printer-driver-hpcups printer-driver-postscript-hp");
+    CHECK(find("HP LaserJet 1010").makersLanguage);
+    CHECK(find("HP LaserJet 1010").grade == Grade::Mostly);
+    check("HP LaserJet CP1025", "", "CUPS + Ghostscript + foo2zjs", "printer-driver-foo2zjs");
+    // Epson's own package: the free one may have the driver; where the list
+    // names the free one too, it has.
+    CHECK(find("Epson XP-800 Series").way.perhaps);
+    CHECK_TEXT(Joined(find("Epson XP-800 Series").way.packages), "printer-driver-escpr");
+    CHECK(!find("Epson L800").way.perhaps);
+    check("HP LaserJet P1020", "PCL 5", "", "");
+    CHECK(find("HP LaserJet P1020").grade == Grade::Not);
+    // hpijs is gone from every system.
+    check("HP Old", "", "CUPS + Ghostscript", "foomatic-db-compressed-ppds");
+
+    AddModels(printers, ParsePrinterModels(kModels));
+    CHECK(find("Brother HL-2030").driverHere);
+    CHECK_TEXT(find("Brother HL-2030").way.through, "CUPS + brlaser");
+    CHECK(!find("Ricoh Aficio 3025").driverHere);
+    CHECK_TEXT(find("Samsung ML-1640").way.through, "CUPS + SpliX");        // only CUPS names it
+    CHECK(find("Samsung ML-1640").grade == Grade::Unknown);
+
+    const auto search = [&](const std::string& query) {
+        std::vector<std::string> names;
+        for (const KnownPrinter* printer : SearchPrinters(printers, query)) names.push_back(printer->name + ";");
+        return Joined(names);
+    };
+    CHECK_TEXT(search("hl2030"), "Brother HL-2030;");
+    CHECK_TEXT(search("  BROTHER hl 2030 "), "Brother HL-2030;");
+    CHECK_TEXT(search("laserjet 10"), "HP LaserJet 1010; HP LaserJet CP1025; HP LaserJet P1020; HP LaserJet Pro P1102;");
+    CHECK_TEXT(search("Hewlett-Packard 1010"), "HP LaserJet 1010;");
+    CHECK_TEXT(search("canon 3025"), "");
+    CHECK_TEXT(search(" - "), "");
+
+    // OpenPrinting's and HP's files say more than the name.
+    const std::vector<PrinterModel> models = ParsePrinterModels(
+        "openprinting-ppds:0/ppd/openprinting/Ricoh/PDF/Ricoh-Aficio_3025_PDF.ppd Ricoh Aficio 3025 PDF\n"
+        "openprinting-ppds:0/ppd/openprinting/Ricoh/PXL/Ricoh-Aficio_3025_PXL.ppd Ricoh Aficio 3025 PXL\n"
+        "gutenprint.5.3://ricoh-afc_3025/expert Ricoh Aficio 3025 - CUPS+Gutenprint v5.3.4\n"
+        "openprinting-ppds:0/ppd/openprinting/Kyocera/Kyocera_FS-1020D_en.ppd Kyocera FS-1020D (KPDL)\n"
+        "postscript-hp:0/ppd/hplip/HP/hp-color_laserjet_4600-ps.ppd HP Color LaserJet 4600 v3010.107 Postscript (recommended)\n"
+        "foomatic-db-compressed-ppds:0/ppd/foomatic-ppd/HP-LaserJet_4-hpijs-pcl5e.ppd HP LaserJet 4 Foomatic/hpijs-pcl5e (recommended)\n");
+    CHECK(models.size() == 5);      // without hpijs
+    CHECK_TEXT(models[0].name, "Ricoh Aficio 3025");
+    CHECK_TEXT(models[3].name, "Kyocera FS-1020D");
+    CHECK_TEXT(models[4].name, "HP Color LaserJet 4600");
+    CHECK_TEXT(WayOfModel(models[1]).through, "CUPS + Ghostscript");
+    CHECK_TEXT(WayOfModel(models[3]).through, "CUPS (PostScript)");
+    CHECK_TEXT(WayOfModel(models[4]).through, "CUPS (PostScript)");
+    const PrinterModel* ricoh = FindDriver(Printer(0x05ca, "RICOH", "Aficio 3025"), models);
+    CHECK(ricoh == &models[0]);
+
+    CHECK_TEXT(Joined(ParseCommandSet("PJL,PCL,PCLXL,POSTSCRIPT,PDF")), "PCL PCL 6 PostScript PDF");
+    CHECK_TEXT(Joined(ParseCommandSet("ESCPL2,BDC,D4,ESCPR7,URF")), "ESC/P AirPrint");
+    CHECK_TEXT(Joined(ParseCommandSet("PJL,HBP")), "");
+
+    // A printer without its driver gets the one package the list names, not
+    // every package that might have it.
+    Computer computer;
+    computer.hasPrinting = true;
+    computer.usb = { Printer(0x05ca, "RICOH", "Aficio 3025") };
+    computer.printers = ReadPrinterList(PathToUtf8(list));
+    const std::vector<Device> devices = JudgeDevices(computer);
+    CHECK(devices.size() == 1 && devices[0].state == DeviceState::NeedsPackages);
+    CHECK_TEXT(Joined(devices.at(0).packages), "openprinting-ppds");
+    CHECK_TEXT(devices.at(0).languages, "PostScript 3, PCL 6");
+    CHECK_TEXT(devices.at(0).through, "CUPS (PDF)");
+
+    CHECK(FindMaker("Brother HL-2030") == FindMaker(0x04f9));
+    CHECK(FindMaker("KONICA MINOLTA bizhub") == FindMaker(0x132b));
+    CHECK(FindMaker("Nobody 1") == nullptr);
+}
+
 int main() {
     const fs::path folder = fs::temp_directory_path() / ("ultradrivers-test-" + std::to_string(getpid()));
     fs::create_directories(folder);
@@ -330,6 +454,7 @@ int main() {
     TestDevices(folder);
     TestHelper(folder);
     TestCatalogue();
+    TestPrinterList(folder);
     fs::remove_all(folder);
     std::printf(failures ? "%d check(s) failed\n" : "All checks passed\n", failures);
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;

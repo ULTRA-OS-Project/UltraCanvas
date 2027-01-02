@@ -119,14 +119,14 @@ the format is in no set, the set is installed already, or the program is a
 package that brought its own GStreamer and cannot load the system's codecs.
 
 `CheckMediaFormats()` asks the same about the computer instead of a clip: each
-kind of video people have, the file endings, and the decoders missing for it
-(none: it plays). It may take a second the first time, so call it on a worker
+kind of video and sound file people have, the file endings, and the decoders
+missing for it (none: it plays). It may take a second the first time, so call it on a worker
 thread. It is what Apps/UltraDrivers shows, and is empty where the system cannot
 be asked - everywhere but Linux.
 
 ```cpp
 for (const MediaFormatSupport& kind : CheckMediaFormats()) {
-    // kind.name ("Windows Media"), kind.files (".wmv, .asf"), kind.missing
+    // kind.name ("Windows Media"), kind.files (".wmv, .asf"), kind.sound, kind.missing
 }
 ```
 

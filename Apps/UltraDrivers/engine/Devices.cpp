@@ -11,6 +11,7 @@
 #include <cctype>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <map>
 #include <sstream>
 
@@ -141,18 +142,20 @@ bool IsQueueOf(const PrintQueue& queue, const UsbDevice& device) {
 }
 
 // Which of several drivers for one printer: those written for the maker's own
-// printers first, then the general ones. Lower is better.
+// printers first, then the makers' own files for printers that understand
+// PostScript or PDF, then what OpenPrinting recommends. Lower is better.
 int DriverRank(const PrinterModel& model) {
     static const char* const kOrder[] = {
         "escpr:", "brlaser", "ptouch:", "dymo:", "splix", "hpcups", "hplip:", "m2300w:", "min12xxw", "sag-gdi",
-        "fujixerox:", "c2esp", "cjet", "oki", "foo2zjs:", "gutenprint"
+        "fujixerox:", "c2esp", "cjet", "oki", "foo2zjs:", "openprinting-ppds:"
     };
     int rank = 0;
     for (const char* name : kOrder) {
         if (model.driver.find(name) != std::string::npos) return rank;
         ++rank;
     }
-    return model.text.find("(recommended)") != std::string::npos ? rank : rank + 1;
+    if (model.text.find("(recommended)") != std::string::npos) return rank;
+    return model.driver.rfind("gutenprint", 0) == 0 ? rank + 1 : rank + 2;
 }
 
 bool NeedsMakersFile(const PrinterModel& model) {
@@ -180,6 +183,14 @@ Device JudgePrinter(const UsbDevice& usb, const Computer& computer, bool speaksI
     device.serial = usb.serial;
     const Maker* maker = FindMaker(usb.vendor);
     if (maker) device.website = maker->website;
+    // What it understands it says itself; the list knows it where it does not.
+    const std::string key = ModelKey(PrinterMaker(usb), PrinterName(usb));
+    const auto known = std::find_if(computer.printers.begin(), computer.printers.end(),
+                                    [&](const KnownPrinter& printer) { return printer.key == key; });
+    const bool listed = known != computer.printers.end();
+    std::vector<std::string> languages = ParseCommandSet(IdValue(usb.printerId, { "CMD", "COMMAND SET" }));
+    if (languages.empty() && listed) languages = known->languages;
+    device.languages = DescribeLanguages(languages, languages.empty() && listed && known->makersLanguage);
     for (const PrintQueue& queue : computer.queues) {
         if (!IsQueueOf(queue, usb)) continue;
         device.queue = queue.name;
@@ -209,14 +220,21 @@ Device JudgePrinter(const UsbDevice& usb, const Computer& computer, bool speaksI
     }
     if (const PrinterModel* driver = FindDriver(usb, computer.models)) {
         device.driver = driver->driver;
+        device.through = WayOfModel(*driver).through;
         device.queue = QueueName(device.name, computer.queues);
         device.state = NeedsMakersFile(*driver) ? DeviceState::NeedsMakersFile : DeviceState::CanSetUp;
         if (device.state == DeviceState::NeedsMakersFile) want("hplip");
         return device;
     }
-    if (maker)
-        for (const std::string& package : maker->packages) want(package);
-    for (const std::string& package : GeneralPrinterPackages()) want(package);
+    // The list names the one package; without it, all that may have the driver.
+    if (listed && !known->way.packages.empty()) {
+        for (const std::string& package : known->way.packages) want(package);
+        device.through = known->way.through;
+    } else {
+        if (maker)
+            for (const std::string& package : maker->packages) want(package);
+        for (const std::string& package : GeneralPrinterPackages()) want(package);
+    }
     device.state = device.packages.empty() ? DeviceState::NoDriver : DeviceState::NeedsPackages;
     return device;
 }
@@ -269,10 +287,27 @@ std::vector<PrinterModel> ParsePrinterModels(const std::string& lpinfo) {
         model.driver = line.substr(0, space);
         model.text = line.substr(space + 1);
         if (model.driver == "everywhere" || model.driver == "raw") continue;
+        static const std::string kFoomatic = "Foomatic/";
+        if (const size_t at = model.text.find(kFoomatic); at != std::string::npos) {
+            const size_t from = at + kFoomatic.size();
+            if (!IsUsableDriver(model.text.substr(from, model.text.find(' ', from) - from))) continue;
+        }
         // What follows the model's name is about the driver.
         std::string name = model.text;
-        for (const char* about : { ",", " - CUPS", " Foomatic/", " Postscript", " PostScript", " (recommended)", " hpijs" })
+        for (const char* about : { ",", " - CUPS", " Foomatic/", " Postscript", " PostScript", " (recommended)", " hpijs",
+                                   " BR-Script", " (KPDL)" })
             name = name.substr(0, name.find(about));
+        for (const char* kind : { " PDF", " PXL", " PS", " PPD", " AiO" }) {
+            const std::string end = kind;
+            if (name.size() > end.size() && name.compare(name.size() - end.size(), end.size(), end) == 0)
+                name.erase(name.size() - end.size());
+        }
+        // HP's files carry a number of their own: "LaserJet 4600 v3010.107".
+        if (const size_t at = name.rfind(" v"); at != std::string::npos && at + 2 < name.size() &&
+                name.find_first_not_of("0123456789.", at + 2) == std::string::npos)
+            name.erase(at);
+        name = std::string(Trim(name));
+        model.name = name;
         const std::string maker = TakeMaker(name);
         model.key = ModelKey(maker, name);
         models.push_back(std::move(model));
@@ -315,20 +350,18 @@ Computer ReadComputer() {
     };
     computer.hasPrinting = !FindTool("lpinfo").empty() && !FindTool("lpadmin").empty();
     computer.queues = ParseQueues(run("lpstat", "-v"));
-    // The list of drivers takes a second or two: only for a printer that
-    // could use it.
-    const bool printer = std::any_of(computer.usb.begin(), computer.usb.end(), [](const UsbDevice& device) {
-        return std::any_of(device.interfaces.begin(), device.interfaces.end(),
-                           [](const UsbInterface& i) { return i.deviceClass == 7; });
-    });
-    if (printer) computer.models = ParsePrinterModels(run("lpinfo", "-m"));
+    std::vector<std::string> packages = { "cups", "cups-client", "hplip", kPrinterListPackage };
+    for (const DriverSet& set : DriverSets()) packages.push_back(set.package);
+    // Asked side by side: lpinfo and apt take a second or two each.
+    std::future<PackageStates> states = std::async(std::launch::async, [&packages]() { return GetPackageStates(packages); });
+    computer.models = ParsePrinterModels(run("lpinfo", "-m"));
+    computer.printers = ReadPrinterList();
+    AddModels(computer.printers, computer.models);
     for (const char* file : { "/usr/lib/udev/hwdb.d/20-sane.hwdb", "/lib/udev/hwdb.d/20-sane.hwdb" }) {
         computer.scanners = ParseScannerIds(ReadAll(file));
         if (!computer.scanners.empty()) break;
     }
-    std::vector<std::string> packages = { "cups", "cups-client", "hplip" };
-    for (const DriverSet& set : DriverSets()) packages.push_back(set.package);
-    computer.packages = GetPackageStates(packages);
+    computer.packages = states.get();
     return computer;
 }
 
@@ -353,22 +386,30 @@ std::string ModelKey(const std::string& maker, const std::string& model) {
     return key;
 }
 
-const PrinterModel* FindDriver(const UsbDevice& device, const std::vector<PrinterModel>& models) {
-    const std::string key = ModelKey(PrinterMaker(device), PrinterName(device));
-    if (key.empty() || key.back() == '|') return nullptr;
+bool IsUsableDriver(const std::string& driver) {
+    static const std::set<std::string> gone = { "Postscript1", "bj10", "cp50", "sipixa6.upp" };
+    return driver.rfind("hpijs", 0) != 0 && !gone.count(driver);
+}
+
+const PrinterModel* BestModel(const std::vector<const PrinterModel*>& models) {
     const PrinterModel* best = nullptr;
-    bool makersFile = false;
-    for (const PrinterModel& model : models) {
-        if (model.key != key) continue;
-        if (!best || DriverRank(model) < DriverRank(*best)) best = &model;
-        makersFile = makersFile || NeedsMakersFile(model);
+    const PrinterModel* makersFile = nullptr;
+    for (const PrinterModel* model : models) {
+        if (!best || DriverRank(*model) < DriverRank(*best)) best = model;
+        if (!makersFile && NeedsMakersFile(*model)) makersFile = model;
     }
     // A printer that gets its own software from a file of the maker needs it
     // with every driver, also those that do not say so.
-    if (makersFile && !NeedsMakersFile(*best))
-        for (const PrinterModel& model : models)
-            if (model.key == key && NeedsMakersFile(model)) return &model;
-    return best;
+    return makersFile && !NeedsMakersFile(*best) ? makersFile : best;
+}
+
+const PrinterModel* FindDriver(const UsbDevice& device, const std::vector<PrinterModel>& models) {
+    const std::string key = ModelKey(PrinterMaker(device), PrinterName(device));
+    if (key.empty() || key.back() == '|') return nullptr;
+    std::vector<const PrinterModel*> fitting;
+    for (const PrinterModel& model : models)
+        if (model.key == key) fitting.push_back(&model);
+    return BestModel(fitting);
 }
 
 std::vector<Device> JudgeDevices(const Computer& computer) {

@@ -25,7 +25,7 @@ install_packages() {
             ''|-*|*[!a-z0-9+.-]*) refuse "$package" ;;
         esac
         case $package in
-            gstreamer1.0-*|printer-driver-*|openprinting-ppds|foomatic-db-compressed-ppds) ;;
+            gstreamer1.0-*|printer-driver-*|openprinting-ppds|foomatic-db|foomatic-db-compressed-ppds) ;;
             cups|cups-client|hplip|ipp-usb|libsane-hpaio|sane-airscan) ;;
             *) refuse "$package" ;;
         esac

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- UltraDrivers, page list: Sound files. A white glyph on a coloured tile, for either look. -->
+<!-- UltraDrivers, page list: Audio. A white glyph on a coloured tile, for either look. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
   <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f58a4b"/><stop offset="1" stop-color="#d9480f"/></linearGradient></defs>
   <rect x="1" y="1" width="22" height="22" rx="5.5" fill="url(#g)"/>
