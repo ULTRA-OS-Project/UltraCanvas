@@ -161,7 +161,7 @@ conversation, from UltraFeedback or from a page in the browser (*Feedback*,
 | `/v1/me/recovery-keys`, `/v1/recovery-keys/<id>` | the account's own JSON service, at the account's host: the recovery keys the applications leave with an account (*Recovery keys*) |
 | `/sso/callback` | where the account sends a person back to the store, with two hosts |
 | `/promote/…`, `/console/apps/<app id>/promote/`, `/operator/promote/` | advertising: a publisher's campaigns and balance, the *Promote* page of a listing, the operator's prices and stops; `/promote/go/<token>/` a click on an advertisement, `/promote/why/<token>/` who paid for it and why it was shown (*Advertising*); `/promote/places/` the places and their prices, `/promote/advertise/` a direct ad, `/operator/promote/ads/` *Ads to confirm* (*Direct ads*) |
-| `/console/…` | the developer console |
+| `/console/…` | the developer console; `/console/people/` who works for the publisher, `/console/join/<token>/` an invitation's yes |
 | `/account/signin/code/`, `/account/two-factor/` | the second step of a sign-in for an account with two-factor sign-in, and the page that sets it up (*The operator's staff*) |
 | `/operator/…` | the operator's pages (staff only; what one may change there is the role's) |
 | `/admin/` | Django's admin site: every record as it is (staff only); `/admin/login/` is the account's sign-in, and the account chooser for somebody signed in who is no operator |
@@ -269,7 +269,16 @@ root.
 2. **Apply for a publisher** (`/console/`): the name buyers see, the
    publisher id (`acme-software`, fixed from then on), a website, a support
    address, a few lines, the terms in force accepted. One publisher per
-   account.
+   account. **More people join by invitation** (`/console/people/`,
+   `store/members.py`): an owner names an address and a role - Owner,
+   Developer, or advertising's Marketing, Billing, Analyst - and a mail goes
+   there. Whoever opens its link signed in with that address's account, and
+   says yes, becomes one of the publisher's people; nobody is added without
+   their yes. The link is good for a week, once, for that address alone, and
+   for as long as its sender is still an owner. An owner changes a role and
+   takes somebody off; nobody changes their own role or takes themselves
+   off, so one owner always stays. Every member sees who the others are.
+   Each step is a row in the audit log, without the invited address.
 3. **The operator decides** (`/operator/`): approve, or reject with the
    reason; the publisher is mailed either way. Later: suspend and reinstate.
 4. **Create an app**: its name, its reverse-DNS id (`org.acme.myapp`, fixed),
@@ -1753,8 +1762,8 @@ fields of *Promote*:
   **Marketing** runs the campaigns; **Billing** pays into the balance;
   **Analyst** reads, the file included, and changes nothing; a *Developer*
   reads advertising and keeps the apps. Marketing, Billing and Analyst do
-  not reach the apps, their listings or releases. (There is still no page
-  to invite a person: a membership with a role is made in the admin site.)
+  not reach the apps, their listings or releases. An owner invites them on
+  the console's *People* page (*From an account to the store*, 2).
 - **The advertising policy.** A document with versions, written by the
   operator at `/operator/promote/policy/` and shown at `/promote/policy/`.
   Once one is in force a publisher accepts it where it starts or changes a
@@ -1780,7 +1789,11 @@ fields of *Promote*:
   from every page's foot): every advertisement that runs or ran in the last
   twelve months, for anyone - what is promoted, who pays, from when to when,
   where, and for which searches. What a campaign excludes is its own
-  business and is not listed.
+  business and is not listed. The search, the order (the last shown first)
+  and the cut into pages of 50 are the database's, so a page costs the same
+  few queries however many advertisements there are; the JSON service takes
+  `q`, `page` and `per_page` (at most 100) and answers `count`, `page` and
+  `pages` beside `ads`.
 - **Hide this ad** on every advertisement: remembered in the browser
   (`localStorage`) and nowhere else. The store is not told, so it cannot
   know who hid what; the page leaves the card out.
@@ -3154,9 +3167,9 @@ In the order the store needs it:
    ([the design](../../Docs/Research/UltraAdminDesignProposal.md)):
    what still opens in the browser from UltraAdminSupport, UltraAdminAnalytics
    for the figures and the plans, and the questions people ask in ChatCube.
-9. **More people per publisher** - the membership table has the roles
-   (Owner, Developer, and advertising's Marketing, Billing, Analyst, which
-   the pages hold to), the console has no page to invite anyone.
+9. **A person in more than one publisher.** An account works for one
+   publisher (an invitation to a second is refused); somebody who works for
+   two needs two accounts until the console can switch between them.
 10. **Automatic checks on a build**: a malware scan and a smoke run; today
    the reviewer downloads the build and checks by hand.
 11. **Translations** of listings (the catalog carries a text per language;

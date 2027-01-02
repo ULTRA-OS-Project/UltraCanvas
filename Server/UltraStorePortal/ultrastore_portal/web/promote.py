@@ -476,15 +476,16 @@ def report_ad(request, token: str):
         "lead": "The report goes to the store's operator. The advertiser sees the report, never who sent it."})
 
 
+LIBRARY_PAGE = 50
+
+
 @promote_on
 def library(request):
     """Every advertisement that runs or ran in the last year, for anyone:
     what was promoted, who paid, when, where and for which searches."""
-    rows = services.library()
-    q = (request.GET.get("q") or "").strip().lower()
-    if q:
-        rows = [row for row in rows if q in row["name"].lower() or q in row["publisher"].name.lower()]
-    return render(request, "promote/library.html", {"page": Paginator(rows, 50).get_page(request.GET.get("page")), "q": q, "count": len(rows)})
+    q = " ".join((request.GET.get("q") or "").split())[:80]
+    page = Paginator(services.library(q), LIBRARY_PAGE).get_page(request.GET.get("page"))   # the database searches, orders and cuts the page
+    return render(request, "promote/library.html", {"page": page, "rows": services.library_rows(page.object_list), "q": q, "count": page.paginator.count})
 
 
 @promote_on

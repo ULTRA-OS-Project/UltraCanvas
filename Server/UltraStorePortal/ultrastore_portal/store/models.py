@@ -11,6 +11,7 @@ of it is public, and the one catalog.json is generated from that
 
 from __future__ import annotations
 
+from datetime import timedelta
 import datetime as dt
 import secrets
 import uuid
@@ -150,7 +151,7 @@ class Publisher(PaidTo):
 
 class PublisherMember(models.Model):
     """Who may act for a publisher. The first member is the applicant, as
-    the owner; more people per publisher come later."""
+    the owner; an owner invites the others (members.py)."""
 
     OWNER, DEVELOPER = "owner", "developer"
     MARKETING, BILLING, ANALYST = "marketing", "billing", "analyst"
@@ -171,6 +172,35 @@ class PublisherMember(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user} - {self.publisher} ({self.role})"
+
+
+class PublisherInvitation(models.Model):
+    """Somebody asked to work for a publisher (members.py): the address the
+    mail went to, the role they get with their yes, and the owner who asked."""
+
+    publisher = models.ForeignKey(Publisher, on_delete=models.CASCADE, related_name="invitations")
+    email = models.EmailField(db_index=True)
+    role = models.CharField(max_length=16, choices=PublisherMember.ROLES)
+    invited_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    created = models.DateTimeField(default=timezone.now)
+    accepted = models.DateTimeField(null=True, blank=True)
+    withdrawn = models.DateTimeField(null=True, blank=True)
+
+    DAYS = 7
+
+    class Meta:
+        ordering = ["-id"]
+
+    def __str__(self) -> str:
+        return f"{self.email} - {self.publisher} ({self.role})"
+
+    @property
+    def until(self):
+        return self.created + timedelta(days=self.DAYS)
+
+    @property
+    def good(self) -> bool:
+        return self.accepted is None and self.withdrawn is None and self.until > timezone.now()
 
 
 def icon_path(app: "App", file_name: str) -> str:

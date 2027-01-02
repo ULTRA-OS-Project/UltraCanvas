@@ -12,7 +12,9 @@ from pathlib import Path
 
 from django.core import mail
 from django.core.management import call_command
+from django.db import connection
 from django.test import Client as Browser
+from django.test.utils import CaptureQueriesContext
 from django.test import override_settings
 from django.utils import timezone
 
@@ -739,7 +741,7 @@ class ConsoleTests(PromoteCase):
         services.shown(self.ads("store-home")[0].token)
         self.campaign(self.rival)                                      # never shown: not in the library
         page = visitor.get("/promote/library/")
-        rows = page.context["page"].object_list
+        rows = page.context["rows"]
         self.assertEqual(len(rows), 1)
         row = rows[0]
         self.assertEqual((row["campaign"], row["publisher"].name, row["running"]), (self.made, "Acme", True))
@@ -747,18 +749,60 @@ class ConsoleTests(PromoteCase):
         self.assertEqual([place.key for place in row["places"]], ["store-search", "store-category", "store-home", "store-detail"])
         self.assertContains(page, "runs now")
         self.assertContains(page, "Acme")
-        self.assertEqual(len(visitor.get("/promote/library/?q=nobody").context["page"].object_list), 0)
-        self.assertEqual(len(visitor.get("/promote/library/?q=acme").context["page"].object_list), 1)
-        listed = self.client.get("/v1/promote/library").json()["ads"]
+        self.assertEqual(len(visitor.get("/promote/library/?q=nobody").context["rows"]), 0)
+        self.assertEqual(len(visitor.get("/promote/library/?q=acme").context["rows"]), 1)
+        self.assertEqual(len(visitor.get("/promote/library/?q=photo+editor").context["rows"]), 1)   # what is promoted, or who pays
+        answer = self.client.get("/v1/promote/library").json()
+        self.assertEqual((answer["count"], answer["page"], answer["pages"]), (1, 1, 1))
+        listed = answer["ads"]
         self.assertEqual([(ad["id"], ad["payer"]["id"], ad["running"], ad["shown_for"]) for ad in listed], [("org.acme.editor", "acme", True, "raw photo")])
         # Ended, it stays in the library with the day it was last shown.
         services.set_state(self.made, Campaign.ENDED, None)
         self.assertIsNotNone(Campaign.objects.get(pk=self.made.pk).ended_at)
-        row = visitor.get("/promote/library/").context["page"].object_list[0]
+        row = visitor.get("/promote/library/").context["rows"][0]
         self.assertEqual((row["running"], row["last"]), (False, timezone.localdate()))
         with self.settings(PROMOTE=False):
             self.assertEqual(visitor.get("/promote/library/").status_code, 404)
             self.assertEqual(self.client.get("/v1/promote/library").json(), {"ads": []})
+
+    def test_the_library_is_cut_into_pages_by_the_database(self):
+        """However many advertisements there are, a page reads one page of
+        them: the search, the order and the cut are the database's."""
+        place = Placement.objects.get(key="store-search")
+        today = timezone.localdate()
+        old = []
+        for index in range(120):
+            made = Campaign.objects.create(publisher=self.other, app=self.rival, name=f"Campaign {index}", daily_budget=Decimal("5.00"))
+            DayCount.objects.create(campaign=made, placement=place, day=today - dt.timedelta(days=index + 1), shown=3)
+            old.append(made)
+        DayCount.objects.create(campaign=old[0], placement=place, day=today - dt.timedelta(days=200), shown=1)   # an earlier showing of the newest
+        DayCount.objects.create(campaign=self.made, placement=place, day=today - dt.timedelta(days=400), shown=9)   # before the twelve months: not in it
+        visitor = Browser()
+        first = visitor.get("/promote/library/")
+        self.assertEqual((first.context["count"], first.context["page"].paginator.num_pages, len(first.context["rows"])), (120, 3, 50))
+        self.assertEqual([row["campaign"] for row in first.context["rows"]], old[:50])            # the last shown first
+        self.assertEqual((first.context["rows"][0]["first"], first.context["rows"][0]["last"]), (today - dt.timedelta(days=200), today - dt.timedelta(days=1)))
+        last = visitor.get("/promote/library/?page=3")
+        self.assertEqual([row["campaign"] for row in last.context["rows"]], old[100:])
+        self.assertContains(first, "Page 1 of 3")
+        # A page costs the same few questions to the database with 120 advertisements as with 60,
+        # and as with 20: none of them is asked once per advertisement.
+        counts = []
+        for keep in (120, 60, 20):
+            Campaign.objects.filter(pk__in=[made.pk for made in old[keep:]]).delete()
+            with CaptureQueriesContext(connection) as asked:
+                visitor.get("/promote/library/")
+            counts.append(len(asked))
+        self.assertEqual(counts[0], counts[1])
+        self.assertEqual(counts[1], counts[2])
+        self.assertLess(counts[0], 20)
+        # The JSON service cuts the same way, and a client asks for the page it wants.
+        answer = self.client.get("/v1/promote/library?per_page=5&page=2").json()
+        self.assertEqual((answer["count"], answer["page"], answer["pages"], len(answer["ads"])), (20, 2, 4, 5))
+        self.assertEqual(len(self.client.get("/v1/promote/library?per_page=100000").json()["ads"]), 20)
+        self.assertEqual(self.client.get("/v1/promote/library?per_page=many&page=99").json()["page"], 1)
+        self.assertEqual(self.client.get("/v1/promote/library?q=zeta").json()["count"], 20)
+        self.assertEqual(self.client.get("/v1/promote/library?q=acme").json()["count"], 0)
 
     def test_not_this_one_again_is_the_browsers_own(self):
         page = Browser().get("/")

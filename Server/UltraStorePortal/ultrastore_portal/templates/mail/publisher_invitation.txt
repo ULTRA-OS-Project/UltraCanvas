@@ -1,0 +1,19 @@
+{% autoescape off %}Hello,
+
+{{ by }} asks you to work with {{ publisher }} in the ULTRA OS store, as
+{{ role }}: {{ about }}
+
+{% if account %}Sign in with the account of this address and say yes here:{% else %}You need an account with this address first:
+
+   {{ signup }}
+
+Then say yes here:{% endif %}
+
+   {{ link }}
+
+The link is good for {{ days }} days and for this address alone.
+
+If you did not expect this, there is nothing to do: nothing happens without
+your yes.
+
+UltraStore{% endautoescape %}

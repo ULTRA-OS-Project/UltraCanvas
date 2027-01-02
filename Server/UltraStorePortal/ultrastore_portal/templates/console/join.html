@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Work with {{ invitation.publisher.name }} - UltraStore{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Work with {{ invitation.publisher.name }}</h1>
+  <p>{{ invitation.invited_by.display_name|default:"Its owner" }} asks you to work for <b>{{ invitation.publisher.name }}</b> in the ULTRA OS store. With your yes this account becomes one of its people:</p>
+  <ul><li><b>{{ role }}</b> - {{ about }}</li></ul>
+  <p class="text-secondary">An account works for one publisher. The owner can change your role or take you off again; you keep your account either way.</p>
+  {% if right %}<form method="post">{% csrf_token %}<button class="btn btn-primary">Yes, join</button> <a class="btn btn-outline-secondary" href="/">Not now</a></form>
+  {% else %}<div class="alert alert-warning">The invitation went to {{ invitation.email }}, and you are signed in as {{ user.email }}. Sign in with that account and open the link again.</div>{% endif %}
+</div>
+{% endblock %}

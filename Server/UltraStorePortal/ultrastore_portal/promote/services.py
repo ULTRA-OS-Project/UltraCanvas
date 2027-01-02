@@ -30,7 +30,7 @@ from django.core import signing
 from django.core.cache import cache
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
-from django.db.models import F, Max, Min, Sum
+from django.db.models import F, Max, Min, Q, Sum, prefetch_related_objects
 from django.utils import timezone
 
 from ..accounts import shield
@@ -38,7 +38,7 @@ from ..store import constants as store_constants
 from ..store.models import Publisher, PublisherMember, Setting
 from ..store.services import audit
 from .models import AREA_NAMES, area_of, areas_of
-from .models import (Attribution, Balance, Campaign, Click, DayCount, Keyword, LedgerEntry, Placement, PlacementBid, PolicyAcceptance,
+from .models import (Attribution, Balance, Campaign, Click, DayCount, DirectAd, Keyword, LedgerEntry, Placement, PlacementBid, PolicyAcceptance,
                      PolicyVersion, TermCount, TopUp)
 
 log = logging.getLogger(__name__)
@@ -595,24 +595,44 @@ def suggestions(campaign: Campaign, balance: Decimal) -> list[str]:
     return found
 
 
-def library(days: int = 365) -> list[dict]:
-    """Every advertisement that ran in the last year or runs now: what was
-    promoted, who paid, from when to when, where, and for which searches.
-    Public: anyone can see who advertises what in the store. A direct ad's
+def library(q: str = "", days: int = 365):
+    """Every advertisement that ran in the last year or runs now, newest
+    showing first, as a query: the search, the order and the cut into pages
+    are the database's, so a page costs one page however many there are.
+    Each campaign carries the first and the last day it was shown in the
+    window (`first`, `last`); `library_rows` makes a page of it readable.
+
+    A direct ad that waits for the operator is listed without its words,
+    and so is not found by them either: only by who pays."""
+    since = timezone.localdate() - dt.timedelta(days=days)
+    shown = Q(counts__day__gte=since, counts__shown__gt=0)
+    campaigns = (Campaign.objects.annotate(first=Min("counts__day", filter=shown), last=Max("counts__day", filter=shown))
+                 .filter(last__isnull=False))
+    q = " ".join((q or "").split())[:80]
+    if q:
+        campaigns = campaigns.filter(Q(app__name__icontains=q) | Q(publisher__name__icontains=q)
+                                     | Q(direct__state=DirectAd.CONFIRMED, direct__headline__icontains=q))
+    return campaigns.order_by("-last", "-id")
+
+
+def library_rows(campaigns) -> list[dict]:
+    """A page of the library as a person reads it: what was promoted, who
+    paid, from when to when, where, and for which searches. A direct ad's
     words are here as the operator confirmed them: while a changed one
     waits, only that there was one."""
-    since = timezone.localdate() - dt.timedelta(days=days)
-    shown = dict(DayCount.objects.filter(day__gte=since, shown__gt=0).values("campaign").annotate(first=Min("day"), last=Max("day")).values_list("campaign", "first"))
-    last = dict(DayCount.objects.filter(day__gte=since, shown__gt=0).values("campaign").annotate(last=Max("day")).values_list("campaign", "last"))
+    campaigns = list(campaigns)
+    # Everything a row reads, fetched for the whole page at once: whether
+    # an advertisement runs now asks about its listing's releases too.
+    prefetch_related_objects(campaigns, "app__publisher", "app__releases", "publisher", "direct", "placements", "keywords")
     rows = []
-    for campaign in Campaign.objects.filter(pk__in=shown).select_related("app", "publisher", "direct").prefetch_related("placements", "keywords"):
+    for campaign in campaigns:
         words = [k.text for k in campaign.keywords.all() if not k.negative]
         direct = campaign.direct if campaign.is_direct else None
         rows.append({
-            "campaign": campaign, "app": campaign.app, "direct": direct, "name": campaign.title if direct is None or direct.confirmed else "A direct ad", "publisher": campaign.publisher, "first": shown[campaign.pk], "last": last[campaign.pk],
+            "campaign": campaign, "app": campaign.app, "direct": direct, "name": campaign.title if direct is None or direct.confirmed else "A direct ad",
+            "publisher": campaign.publisher, "first": campaign.first, "last": campaign.last,
             "running": campaign.standing()[0] == "running", "places": list(campaign.placements.all()),
             "shown_for": ", ".join(words) if words else "Searches, categories and apps its listing fits" if direct is None else lists_of(direct)})
-    rows.sort(key=lambda row: (not row["running"], -row["last"].toordinal(), row["name"]))
     return rows
 
 

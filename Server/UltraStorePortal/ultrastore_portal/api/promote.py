@@ -9,7 +9,8 @@ web store) that draws its own pages:
                                      {url, width, height}, open_url} - and a click opens `open_url`, which counts it
     POST /v1/promote/events          {events: [{token, type: shown | clicked | installed}]} -> {accepted}
     GET  /v1/promote/why/<token>     who paid, and what it matched
-    GET  /v1/promote/library         every advertisement that runs or ran in the last year
+    GET  /v1/promote/library?q=&page=&per_page=   every advertisement that runs or ran in the last year, a page at a
+                                     time: {count, page, pages, ads}
     POST /v1/promote/skrill/status   the payment provider's signed report on a top-up (form fields) -> OK
 
 **The question "what goes here?" is asked without saying who asks.** A
@@ -23,6 +24,7 @@ from __future__ import annotations
 import json
 
 from django.conf import settings
+from django.core.paginator import Paginator
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
@@ -125,8 +127,13 @@ def why(request, token: str):
 def library(request):
     if not services.enabled():
         return answer({"ads": []})
-    return answer({"ads": [{
+    try:
+        per_page = min(max(int(request.GET.get("per_page", "50")), 1), 100)
+    except ValueError:
+        per_page = 50
+    page = Paginator(services.library(request.GET.get("q", "")), per_page).get_page(request.GET.get("page"))
+    return answer({"count": page.paginator.count, "page": page.number, "pages": page.paginator.num_pages, "ads": [{
         **_what(row["campaign"]), "payer": {"id": row["publisher"].slug, "name": row["publisher"].name},
         "first_shown": row["first"].isoformat(), "last_shown": row["last"].isoformat(), "running": row["running"],
         "places": [place.key for place in row["places"]], "shown_for": row["shown_for"],
-    } for row in services.library()]})
+    } for row in services.library_rows(page.object_list)]})

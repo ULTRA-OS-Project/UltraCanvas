@@ -28,7 +28,7 @@ from .identity import sso
 from .identity import views as oidc
 from .identity.hosts import account_page, on_account_host
 from .verify.urls import operator_verify_patterns, verify_api_patterns, verify_patterns
-from .web import help as help_page
+from .web import help as help_page, members
 from .web import account, affiliates, console, direct_ads, news, operator, operator_staff, pay, promote, reviews, shops, shops_console, storage, storage_accounts, storefront, verification
 
 
@@ -161,6 +161,8 @@ console_patterns = ([
     path("payouts/<int:pk>/", console.payout, name="payout"),
     path("affiliates/", affiliates.console_affiliates, name="affiliates"),
     path("apply/", console.apply, name="apply"),
+    path("people/", members.people, name="people"),
+    path("join/<str:token>/", members.join, name="join"),
     path("publisher/", console.publisher_profile, name="publisher"),
     path("terms/accept/", console.accept_terms, name="accept_terms"),
     path("apps/new/", console.app_new, name="app_new"),

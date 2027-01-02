@@ -19,6 +19,7 @@
             {% if promote_on %}<a class="nav-link{% if request.resolver_match.namespace == 'promote' or name == 'promote' %} active{% endif %}" href="{% url 'promote:home' %}">Advertising</a>{% endif %}
             {% if affiliates_on %}<a class="nav-link{% if name == 'affiliates' %} active{% endif %}" href="{% url 'console:affiliates' %}">Affiliates</a>{% endif %}
             {% if my_role == "owner" or my_role == "developer" %}<a class="nav-link{% if name == 'publisher' %} active{% endif %}" href="{% url 'console:publisher' %}">Publisher profile</a>{% endif %}
+            <a class="nav-link{% if name == 'people' %} active{% endif %}" href="{% url 'console:people' %}">People</a>
             {% if verify_on and my_role == "owner" %}<a class="nav-link{% if name == 'verification' %} active{% endif %}" href="{% url 'console:verification' %}">Verification</a>{% endif %}
           {% elif my_publisher.may_advertise and promote_on %}
             <a class="nav-link{% if request.resolver_match.namespace == 'promote' %} active{% endif %}" href="{% url 'promote:home' %}">Advertising</a>

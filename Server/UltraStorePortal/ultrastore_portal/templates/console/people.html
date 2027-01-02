@@ -1,0 +1,52 @@
+{% extends "console/base.html" %}
+{% block title %}People - Developer console{% endblock %}
+{% block content %}
+<div class="page-head"><h1>People</h1></div>
+<div class="panels">
+<div class="card"><div class="card-body">
+  <h2>Who works for {{ my_publisher.name }}</h2>
+  <div class="table-responsive"><table class="table align-middle">
+    <thead><tr><th>Person</th><th>Role</th><th>Since</th>{% if owner %}<th></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for member in members %}
+    <tr><td><b>{{ member.user.display_name }}</b><div class="small text-secondary">{{ member.user.email }}</div></td>
+      <td>{% if owner and member.user_id != user.pk %}
+        <form method="post" class="d-flex gap-2">{% csrf_token %}<input type="hidden" name="action" value="role"><input type="hidden" name="member" value="{{ member.pk }}">
+          <select class="form-select form-select-sm" style="width:10rem" name="role" aria-label="The role of {{ member.user.display_name }}">{% for row in roles %}<option value="{{ row.role }}"{% if row.role == member.role %} selected{% endif %}>{{ row.name }}</option>{% endfor %}</select>
+          <button class="btn btn-outline-secondary btn-sm">Save</button></form>
+        {% else %}{{ member.get_role_display }}{% if member.user_id == user.pk %} <span class="badge">you</span>{% endif %}{% endif %}</td>
+      <td>{{ member.created|date:"j M Y" }}</td>
+      {% if owner %}<td class="text-end">{% if member.user_id != user.pk %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="remove"><input type="hidden" name="member" value="{{ member.pk }}"><button class="btn btn-soft-danger btn-sm">Take off</button></form>{% endif %}</td>{% endif %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="small text-secondary mb-0">Nobody changes their own role or takes themselves off: another owner does. So one owner always stays.</p>
+</div></div>
+
+{% if owner %}
+<div class="card"><div class="card-body">
+  <h2>Invite somebody</h2>
+  <p class="text-secondary">A mail goes to the address. Whoever opens its link signed in with that address's account, and says yes, joins in the role you choose. The link is good for {{ days }} days.</p>
+  <form method="post" class="row g-2 align-items-end">{% csrf_token %}<input type="hidden" name="action" value="invite">
+    <div class="col-md-5"><label class="form-label" for="invite-email">Their email address</label><input class="form-control" id="invite-email" type="email" name="email" maxlength="254" required autocomplete="off"></div>
+    <div class="col-md-4"><label class="form-label" for="invite-role">Role</label><select class="form-select" id="invite-role" name="role">{% for row in roles %}<option value="{{ row.role }}"{% if row.role == "developer" %} selected{% endif %}>{{ row.name }}</option>{% endfor %}</select></div>
+    <div class="col-md-3"><button class="btn btn-primary">Send the invitation</button></div>
+  </form>
+  {% if waiting %}
+  <h2 class="mt-4">Invitations that wait for a yes</h2>
+  <div class="table-responsive"><table class="table align-middle">
+    <thead><tr><th>Address</th><th>Role</th><th>Sent by</th><th>Good until</th><th></th></tr></thead>
+    <tbody>{% for row in waiting %}<tr><td>{{ row.email }}</td><td>{{ row.get_role_display }}</td><td>{{ row.invited_by.display_name }}</td><td>{{ row.until|date:"j M Y" }}</td>
+      <td class="text-end"><form method="post">{% csrf_token %}<input type="hidden" name="action" value="withdraw"><input type="hidden" name="invitation" value="{{ row.pk }}"><button class="btn btn-outline-secondary btn-sm">Withdraw</button></form></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+</div></div>
+{% endif %}
+
+<div class="card"><div class="card-body">
+  <h2>What each role does</h2>
+  <dl class="mb-0">{% for row in roles %}<dt>{{ row.name }}</dt><dd>{{ row.about }}</dd>{% endfor %}</dl>
+</div></div>
+</div>
+{% endblock %}
