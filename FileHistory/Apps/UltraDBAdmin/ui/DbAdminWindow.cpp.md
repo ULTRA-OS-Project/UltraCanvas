@@ -1,5 +1,6 @@
 # Apps/UltraDBAdmin/ui/DbAdminWindow.cpp
 
+- **0.10.3** (2027-01-02) a failed sign-in in the browser is said with UltraNet_SignInText
 - **0.10.2** (2027-01-01) the corners are the theme's
 - **0.10.1** reading a schema again keeps the connection picked when the selected row goes (after a rename the SQL tab said "Runs on ..." and Run asked for a connection); a sequence through ReadSequence, SQL Server's too
 - **0.10.0** DuckDB files

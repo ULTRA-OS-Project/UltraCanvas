@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraNet/UltraNetHttpEasy.cpp
 
+- **0.5.7** (2027-01-02) UltraNetResponse::transferCode, the code of transferError
 - **0.5.6** (2026-12-27) a PUT, POST or PATCH without a body says "Content-Length: 0"
 - **0.5.5** a proxy's answer to CONNECT is not taken for the server's (onHeaders fired for it)
 - **0.5.4** Android: libcurl trusts the platform's roots (CAINFO_BLOB); ApplyCaTrust shared with the WebSocket; a failed transfer says curl's specific reason, not only its error class
