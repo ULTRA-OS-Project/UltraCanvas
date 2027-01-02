@@ -29,7 +29,8 @@
 // model space has content) are not imported; unsupported entity types are
 // counted and reported, never dropped silently, and what a limit cut short
 // (an INSERT array's cap, the block reference budget, nesting and a block
-// inside itself, a polyface's size) is reported on a line of its own.
+// inside itself, a polyface's size) is reported on a line of its own, as is
+// a reference to a block the file does not hold (a damaged file).
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCADConverters.h"
@@ -319,6 +320,7 @@ public:
         quiet = false;
         skipped.clear();
         limited.clear();
+        missingBlocks.clear();
         expansionCost = 0;   // the measuring pass counted it; this pass draws the same
         warnedSplineApprox = warnedHatchPattern = false;
         doc = Build();
@@ -339,6 +341,14 @@ public:
             std::ostringstream msg;
             msg << "DXF import: limits reached:";
             for (const auto& [what, count] : limited) {
+                msg << " " << what << " (x" << count << ")";
+            }
+            warn(msg.str());
+        }
+        if (!missingBlocks.empty()) {
+            std::ostringstream msg;
+            msg << "DXF import: references to missing blocks skipped:";
+            for (const auto& [what, count] : missingBlocks) {
                 msg << " " << what << " (x" << count << ")";
             }
             warn(msg.str());
@@ -366,6 +376,7 @@ private:
     std::map<std::string, std::shared_ptr<VectorLayer>> layerGroups;
     std::map<std::string, int> skipped;   // entity types (and kinds) the reader does not read
     std::map<std::string, int> limited;   // what a limit cut short: too large, too deep, too many
+    std::map<std::string, int> missingBlocks;   // references to a block the file does not hold
     bool warnedSplineApprox = false, warnedHatchPattern = false;
 
     struct MeasureSink;
@@ -1990,10 +2001,10 @@ private:
 
     void ParseInsert(const std::vector<Tag>& e, Ctx& ctx) {
         const std::string* name = FS(e, 2);
-        if (!name) return;
+        if (!name || name->empty()) { ++missingBlocks["INSERT(no block)"]; return; }
         auto it = blocks.find(*name);
         if (it == blocks.end()) {
-            ++skipped["INSERT(missing block)"];
+            ++missingBlocks["INSERT(missing block)"];
             return;
         }
         if (ctx.depth > kMaxBlockDepth ||
@@ -2031,9 +2042,9 @@ private:
     // A dimension draws through the block AutoCAD rendered for it.
     void ParseDimension(const std::vector<Tag>& e, Ctx& ctx) {
         const std::string* name = FS(e, 2);
-        if (!name || name->empty()) { ++skipped["DIMENSION(no block)"]; return; }
+        if (!name || name->empty()) { ++missingBlocks["DIMENSION(no block)"]; return; }
         auto it = blocks.find(*name);
-        if (it == blocks.end()) { ++skipped["DIMENSION(missing block)"]; return; }
+        if (it == blocks.end()) { ++missingBlocks["DIMENSION(missing block)"]; return; }
         // A dimension inside the block it draws through, like an INSERT of
         // its own block, would expand without end.
         if (ctx.depth > kMaxBlockDepth ||

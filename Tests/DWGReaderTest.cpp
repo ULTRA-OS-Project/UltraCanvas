@@ -571,8 +571,10 @@ void TestBlockMachinery() {
     const VectorText* text = FindText(*doc);
     Check(text && TextOf(*text) == "30.00", "dimension block text appears");
     bool missingReported = false;
-    for (const auto& w : warnings) if (w.find("INSERT(missing block)") != std::string::npos) missingReported = true;
-    Check(missingReported, "insert of a missing block is reported");
+    for (const auto& w : warnings)
+        if (w.rfind("DXF import: references to missing blocks skipped:", 0) == 0 &&
+            w.find("INSERT(missing block)") != std::string::npos) missingReported = true;
+    Check(missingReported, "insert of a missing block is reported as a missing block");
     bool polyline3d = false;
     for (const VectorElement* e : drawables) {
         if (e->Type == VectorElementType::Polyline) {
@@ -1145,6 +1147,46 @@ void TestLimitsReportedApart() {
     Check(budgetIsLimit, "the block reference budget is a limit reached");
 }
 
+// A reference to a block the file does not hold is a damaged file, not an
+// entity type the reader does not read: it has a warning line of its own.
+void TestMissingBlocksReportedApart() {
+    std::printf("== DXF references to missing blocks reported apart\n");
+    std::vector<std::string> warnings;
+    VectorConverter::ConversionOptions options;
+    options.WarningCallback = [&](const std::string& w) { warnings.push_back(w); };
+    const std::string drawing =
+        "  0\nSECTION\n  2\nENTITIES\n"
+        "  0\nLINE\n  8\n0\n 10\n0\n 20\n0\n 11\n100\n 21\n50\n"
+        "  0\nINSERT\n  8\n0\n  2\nGHOST\n 10\n0\n 20\n0\n"        // a block the file lacks
+        "  0\nINSERT\n  8\n0\n 10\n0\n 20\n0\n"                      // no block named at all
+        "  0\nDIMENSION\n  8\n0\n 10\n0\n 20\n0\n"                   // no rendered block named
+        "  0\nDIMENSION\n  8\n0\n  2\n*D9\n 10\n0\n 20\n0\n"        // its rendered block lacking
+        "  0\nWIPEOUT\n  8\n0\n 10\n0\n 20\n0\n"                     // a type the reader does not read
+        "  0\nENDSEC\n  0\nEOF\n";
+    auto doc = VectorConverter::DXFConverter().ImportFromString(drawing, options);
+    Check(doc != nullptr, "the drawing imports");
+    std::string missing, unsupported;
+    for (const std::string& w : warnings) {
+        if (w.rfind("DXF import: references to missing blocks skipped:", 0) == 0) missing = w;
+        if (w.rfind("DXF import: unsupported entity types skipped:", 0) == 0) unsupported = w;
+    }
+    for (const char* what : {"INSERT(missing block) (x1)", "INSERT(no block) (x1)",
+                             "DIMENSION(no block) (x1)", "DIMENSION(missing block) (x1)"})
+        Check(missing.find(what) != std::string::npos,
+              std::string("the missing-block line names ") + what + " (" + missing + ")");
+    Check(unsupported.find("WIPEOUT (x1)") != std::string::npos &&
+              unsupported.find("INSERT(") == std::string::npos &&
+              unsupported.find("DIMENSION(") == std::string::npos,
+          "the unsupported line names WIPEOUT and no reference (" + unsupported + ")");
+    // A drawing whose references all resolve has no such line.
+    warnings.clear();
+    VectorConverter::DXFConverter().ImportFromString(ArrayOfBlocks(2), options);
+    bool anyMissing = false;
+    for (const std::string& w : warnings)
+        anyMissing = anyMissing || w.rfind("DXF import: references to missing blocks", 0) == 0;
+    Check(!anyMissing, "a drawing whose blocks all exist reports no missing block");
+}
+
 int main(int argc, char** argv) {
     if (argc == 3 && std::string(argv[1]) == "--write-dxf") {
         auto doc = BuildTestDocument();
@@ -1163,6 +1205,7 @@ int main(int argc, char** argv) {
     TestArrayPastItsLimit();
     TestDeclaredPageOffOrigin();
     TestLimitsReportedApart();
+    TestMissingBlocksReportedApart();
     TestFixture();
     TestBicycleSample();
     TestDrawingFamily();
