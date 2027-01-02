@@ -365,7 +365,7 @@ bool UltraCanvasDocumentNavigator::ActivateEntry(EntryKind kind, int index) {
     if (kind == EntryKind::Comment) {
         const int comment = outline_.comments[static_cast<size_t>(index)].index;
         if (onCommentActivated) onCommentActivated(comment);
-        else ShowCommentsDialog(*edit, [this](bool) { Refresh(); });
+        else ShowCommentsDialog(*edit, [this, here = weak_from_this()](bool) { if (!here.expired()) Refresh(); });
         return true;
     }
     if (kind == EntryKind::Note) {

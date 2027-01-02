@@ -413,6 +413,29 @@ base class's, as `UltraCanvasToolbar`, `UltraCanvasMediaViewer`,
 with the freed element on the next event. The keyboard focus and a drag overlay
 (`SetDragOverlay`) name their element, so the base class gives those back.
 
+**What it opens may outlive it.** The application keeps an open window on its
+own, so a window or dialog opened by an object stays when the object goes. One
+that owns its window closes it in its destructor, as `UltraCanvasImageViewer`,
+`UltraCanvasMediaViewerWindow` and `SlideShowWindows` do. The answer to a dialog,
+a timer or a posted task checks that the element is still there before it
+touches it:
+
+```cpp
+class NoteBox : public UltraCanvasContainer {
+public:
+    using UltraCanvasContainer::UltraCanvasContainer;
+    void WriteTo(const std::string& path);
+    void SaveAs() {
+        std::weak_ptr<UltraCanvasUIElement> here = weak_from_this();
+        UltraCanvasFileLoader::SaveFileDialog(FileDialogOptions(),
+            [this, here](DialogResult result, const std::string& path) {
+                if (here.expired()) return;   // gone with its dialog open
+                if (result == DialogResult::OK) WriteTo(path);
+            });
+    }
+};
+```
+
 **The row is not optional.** `scripts/check_element_catalogue.py` fails when an
 element in the tree is not named on this page, because a page with holes in it
 is worse than no page: it is read as a complete answer to "does this already

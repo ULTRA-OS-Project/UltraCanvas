@@ -244,8 +244,14 @@ inline std::shared_ptr<UltraCanvasPresenterView> CreatePresenterView(const std::
 // ===== OPENING THE SHOW =====
 // The windows of a show StartSlideShow opened. Keep it until onEnd: the
 // windows close when the show ends (Escape, on from the end screen, or a
-// window closed), and then onEnd runs.
+// window closed), and then onEnd runs. Let go of before, the show ends with
+// it: its windows close, and onEnd does not run.
 struct SlideShowWindows {
+    SlideShowWindows() = default;
+    ~SlideShowWindows();
+    SlideShowWindows(const SlideShowWindows&) = delete;
+    SlideShowWindows& operator=(const SlideShowWindows&) = delete;
+
     std::shared_ptr<UltraCanvasWindow> showWindow;
     std::shared_ptr<UltraCanvasSlideShowPlayer> player;
     // On the first monitor when there are two; null otherwise.

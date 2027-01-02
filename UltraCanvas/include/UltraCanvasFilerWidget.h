@@ -4375,6 +4375,9 @@ namespace UltraCanvas {
         bool ShowOperationDialog(const OperationDialogSpec& spec,
                                  std::function<void(size_t button, bool applyToAll)> onAnswer,
                                  std::function<void()> onDismiss);
+        // The question on show: it closes when the display goes, which its
+        // answer and the options it offers call.
+        std::weak_ptr<UltraCanvasModalDialog> operationDialog;
         // The open operation dialog whose facts follow the folder walks
         // (OperationDialogSpec::liveFacts), and the source of those facts.
         std::weak_ptr<UltraCanvasModalDialog> liveFactsDialog;

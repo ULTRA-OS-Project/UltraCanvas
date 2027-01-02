@@ -2668,6 +2668,8 @@ namespace UltraCanvas {
         }
         HideDragOverlay();          // its renderer captures `this`
         thumbAlive->store(false);   // neutralize queued cross-thread redraws
+        // An open question closes, unanswered (its onResult reads thumbAlive).
+        if (auto question = operationDialog.lock()) question->CloseDialog(DialogResult::Cancel);
         StopThumbnailWorkers();
         StopHostIconWorker();
         StopFolderWatchTimer();     // its callback captures `this`
@@ -7598,18 +7600,20 @@ namespace UltraCanvas {
         std::shared_ptr<void> optionsState = spec.optionsState;
         dialog->onResult = [this, alive, chosen, applyToAll, onAnswer, onDismiss,
                             optionsState](DialogResult) {
+            // A display gone with its question open has nothing to do with
+            // the answer, and the answer calls it.
+            if (!alive->load()) return;
             // The answer is in: later walks have nothing left to update.
-            if (alive->load()) {
-                liveFactsDialog.reset();
-                liveFactsSource = nullptr;
-                liveContentSource = nullptr;
-            }
+            liveFactsDialog.reset();
+            liveFactsSource = nullptr;
+            liveContentSource = nullptr;
             if (chosen->has_value()) {
                 if (onAnswer) onAnswer(**chosen, *applyToAll);
             } else if (onDismiss) {
                 onDismiss();
             }
         };
+        operationDialog = dialog;
         UltraCanvasDialogManager::ShowDialog(dialog, nullptr, GetWindow());
         return true;
     }

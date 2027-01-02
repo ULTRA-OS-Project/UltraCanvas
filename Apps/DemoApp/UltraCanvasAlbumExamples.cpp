@@ -124,6 +124,13 @@ namespace UltraCanvas {
             //           zoom / rotate / adjust, info bar); it classifies the
             //           file kind itself, so all three media types route to it.
             enum class ViewerKind { Mini, Media };
+            AlbumPhotoViewer() = default;
+            // The page goes when another is chosen, and the window it opened
+            // with it: the window's Escape and close call this viewer.
+            ~AlbumPhotoViewer() { if (window) window->Close(); }
+            AlbumPhotoViewer(const AlbumPhotoViewer&) = delete;
+            AlbumPhotoViewer& operator=(const AlbumPhotoViewer&) = delete;
+
             void SetViewerKind(ViewerKind k) { viewerKind = k; }
             ViewerKind GetViewerKind() const { return viewerKind; }
 

@@ -116,6 +116,14 @@ struct ImageViewerInfo {
 // Closes on Esc.
 class UltraCanvasImageViewer {
 public:
+    UltraCanvasImageViewer() = default;
+    // Its window goes with it: the application keeps an open window on its
+    // own, and Escape there calls the viewer.
+    ~UltraCanvasImageViewer();
+
+    UltraCanvasImageViewer(const UltraCanvasImageViewer&) = delete;
+    UltraCanvasImageViewer& operator=(const UltraCanvasImageViewer&) = delete;
+
     // Show imagePath in the lightbox. When host is given the window opens over it
     // (same monitor / position) and is owned by it; otherwise it is centred at a
     // default size. imageBackground is the canvas painted behind the image.

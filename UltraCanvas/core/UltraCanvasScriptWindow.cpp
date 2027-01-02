@@ -221,7 +221,8 @@ void UltraCanvasScriptWindow::TakeRecorded(const std::string& recorded) {
     };
     if (code->GetText().empty() || code->GetText() == savedText) { replace(); return; }
     UltraCanvasDialogManager::ShowConfirmation(Tr("The script in the editor has unsaved changes. Replace it with the recorded one? No keeps it and adds the recorded one below."),
-                                               Tr("Recorded Script"), [this, replace, recorded](bool yes) {
+                                               Tr("Recorded Script"), [this, still = std::weak_ptr<bool>(here), replace, recorded](bool yes) {
+        if (still.expired()) return;
         if (yes) { replace(); return; }
         code->ClearMarkers();
         const std::string before = code->GetText();
@@ -372,8 +373,8 @@ void UltraCanvasScriptWindow::Save(bool askWhere) {
         .SetDefaultExtension(kExtension)
         .SetInitialDirectory(filePath.empty() ? options.folder : std::string())
         .SetParentWindow(this);
-    UltraCanvasFileLoader::SaveFileDialog(opts, [this](DialogResult r, const std::string& path) {
-        if (r == DialogResult::OK && !path.empty()) WriteTo(path);
+    UltraCanvasFileLoader::SaveFileDialog(opts, [this, still = std::weak_ptr<bool>(here)](DialogResult r, const std::string& path) {
+        if (!still.expired() && r == DialogResult::OK && !path.empty()) WriteTo(path);
     });
 }
 

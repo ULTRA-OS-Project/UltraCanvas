@@ -215,6 +215,13 @@ struct SettingsWindowOptions {
 // section moves on to its first page.
 class UltraCanvasSettingsWindow {
 public:
+    UltraCanvasSettingsWindow() = default;
+    // Let go of while it is open, the window closes with it (onClosed does
+    // not run): its controls call this object and whoever let it go.
+    ~UltraCanvasSettingsWindow();
+    UltraCanvasSettingsWindow(const UltraCanvasSettingsWindow&) = delete;
+    UltraCanvasSettingsWindow& operator=(const UltraCanvasSettingsWindow&) = delete;
+
     std::shared_ptr<UltraCanvasWindow> window;
     bool closed = false;
     std::shared_ptr<UltraCanvasTreeView> tree;

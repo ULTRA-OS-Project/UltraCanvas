@@ -2253,6 +2253,10 @@ namespace UltraCanvas {
                 debugOutput << "UltraCanvasApplicationBase::DispatchEvent stale event for already deleted window ev=" << event.ToString() << " win="<<targetWindow << std::endl;
                 return;
             }
+            // Closed, and still in the list until the end of this turn: what
+            // was queued for it would reach handlers whose owner may have
+            // gone with it.
+            if (tw->GetState() == WindowState::Closed) return;
         }
             // Fallback: Try to find window by native handle
         else if (event.nativeWindowHandle != 0) {
