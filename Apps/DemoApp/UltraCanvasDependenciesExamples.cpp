@@ -260,6 +260,7 @@ namespace UltraCanvas {
         {"Boost",             "https://www.boost.org/", "https://github.com/boostorg/boost", "BSL 1.0"},
         {"tessdata_fast",     "https://tesseract-ocr.github.io/tessdoc/Data-Files.html", "https://github.com/tesseract-ocr/tessdata_fast", "Apache 2"},
         {"dingbat-to-unicode", "https://github.com/mwilliamson/dingbat-to-unicode", "https://github.com/mwilliamson/dingbat-to-unicode", "BSD 2"},
+        {"ECMA-376 preset shapes", "https://ecma-international.org/publications-and-standards/standards/ecma-376/", "", "Ecma"},
         // --- UltraAI ---
         {"Firefox Translations models", "https://github.com/mozilla/translations", "https://github.com/mozilla/translations", "MPL 2.0"},
         {"llama.cpp",         "https://github.com/ggml-org/llama.cpp", "https://github.com/ggml-org/llama.cpp", "MIT"},
@@ -872,6 +873,7 @@ namespace UltraCanvas {
             "GPGME (LGPL 2.1) (optional)\nGnuPG (GPL 3) (runtime only)\nThunderbird ISPDB (mail servers)",
             "GPGME (LGPL 2.1) (optional)\nGnuPG (GPL 3) (runtime only)\nThunderbird ISPDB (mail servers)");
         same(Tr("Symbol fonts in Word documents"), "dingbat-to-unicode (BSD 2)\n(tables only, bundled)");
+        same(Tr("Shapes on slides"), "ECMA-376 preset shapes (Ecma)\n(tables only, bundled)");
 
         header(Tr("Servers"));
         dep("ChatCube Relay, OAuth,\nUltraAI Model Server", "FastAPI (MIT)\nUvicorn (BSD 3)\ncryptography (Apache 2)", "–", "–");

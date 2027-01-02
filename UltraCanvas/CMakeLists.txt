@@ -1413,6 +1413,9 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasPresentationPpt.cpp
         # ... and a slide drawn as a picture from what it reads (previews)
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasPptxSlideRender.cpp
+        # DrawingML's 187 preset shapes (ECMA-376's definitions): outlines and
+        # text rectangles for a shape's size and adjust values
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasDrawingMLPresets.cpp
         # ... and the slides as a document's pages, for the page views (UltraViewer)
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasPresentationPages.cpp
         # UCRichDocument: the block/run document model + its Markdown/HTML/plain
