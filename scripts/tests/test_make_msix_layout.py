@@ -76,6 +76,8 @@ def make_dist(root):
     write(os.path.join(dist, "Resources", "media", "docs", "Logo_Texter.png"))
     write(os.path.join(dist, "Resources", "media", "videos", "sample.mp4"))
     write(os.path.join(dist, "Resources", "Docs", "README.md"))
+    write(os.path.join(dist, "Resources", "Docs", "Texter", "CHANGELOG.md"))
+    write(os.path.join(dist, "Resources", "Docs", "UltraMail", "CHANGELOG.md"))
     write(os.path.join(dist, "cacert.pem"), b"-----BEGIN CERTIFICATE-----")
     write(os.path.join(dist, "uc-diagnose.bat"))
     write(os.path.join(dist, "THIRD_PARTY_LICENSES.md"))
@@ -103,9 +105,36 @@ class CopyApp(unittest.TestCase):
                 "lib/vips-modules-8.16/vips-heif.dll", "libheif.dll",
                 "etc/ImageMagick-7/policy.xml",
                 "Resources/media/fonts/Sans.ttf", "Resources/media/docs/Logo_Texter.png",
+                "Resources/Docs/Texter/CHANGELOG.md",           # Info > Changes opens it
                 "cacert.pem", "THIRD_PARTY_LICENSES.md",
             })
             self.assertEqual(count, 4)
+
+    def test_texter_without_its_changelog_fails(self):
+        with tempfile.TemporaryDirectory() as root:
+            dist = make_dist(root)
+            shutil.rmtree(os.path.join(dist, "Resources", "Docs", "Texter"))
+            with self.assertRaises(SystemExit):
+                layout.copy_app(dist, os.path.join(root, "layout"), "Texter", [])
+
+    def test_every_file_texter_names_is_in_its_package(self):
+        # The paths under Resources/ as string literals in UltraTexter's
+        # sources, written with either separator ("Docs\\Texter\\CHANGELOG.md"
+        # is the Windows spelling of one); those that are a file or folder of
+        # the repository. Each is under a media folder every package carries
+        # or under what APP_RESOURCES adds for Texter.
+        named = set()
+        for source in glob.glob(os.path.join(layout.REPO_ROOT, "Apps", "Texter", "*.[ch]*")):
+            with open(source, encoding="utf-8") as f:
+                for path in re.findall(r'"((?:media|Docs)(?:/|\\\\)[^"\n]+)"', f.read()):
+                    named.add(path.replace("\\\\", "/"))
+        existing = {path for path in named
+                    if os.path.exists(os.path.join(layout.REPO_ROOT, path))}
+        self.assertIn("Docs/Texter/CHANGELOG.md", existing)
+        self.assertGreater(len(existing), 20)
+        carried = ["media/" + folder for folder in layout.APP_MEDIA] + layout.APP_RESOURCES["Texter"]
+        self.assertEqual([], sorted(path for path in existing if not any(
+            path == entry or path.startswith(entry + "/") for entry in carried)))
 
     def test_a_dist_without_the_notices_fails(self):
         with tempfile.TemporaryDirectory() as root:

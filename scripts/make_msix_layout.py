@@ -444,10 +444,13 @@ APP_MEDIA = ["fonts", "icons", "appicon", "lib", "locale", "emoji", "microtex", 
 # program's name: folders, copied whole. The demo's pages show the samples
 # under media/, the documentation under Docs/ and the page's own source
 # ("View Source"); without these its package opened to empty pages.
-# test_make_msix_layout.py holds this list against the paths the demo's
-# sources name.
+# UltraTexter's Info > Changes opens its own changelog,
+# Resources/Docs/Texter/CHANGELOG.md; without that folder the entry opened
+# nothing in the package of UltraTexter alone. test_make_msix_layout.py holds
+# each list against the paths the application's sources name.
 APP_RESOURCES = {
     "UltraCanvasDemo": ["media", "Docs", "DemoApp"],
+    "Texter": ["Docs/Texter"],
 }
 
 # A plug-in family only its own application loads, by the program's name:

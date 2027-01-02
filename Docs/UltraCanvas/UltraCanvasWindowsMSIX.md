@@ -161,11 +161,14 @@ UltraStore:
   videos and 3D scenes stay out, and so does `Resources/Docs`. The demo's own
   package (`--app UltraCanvasDemo`) has what its pages show: the complete
   `Resources/media/`, `Resources/Docs/` and `Resources/DemoApp/` (*View
-  Source*) - `APP_RESOURCES` in the script;
+  Source*), and UltraTexter's has `Resources/Docs/Texter/`, the changelog its
+  *Info > Changes* opens - `APP_RESOURCES` in the script, which a test holds
+  against the paths each application's sources name;
 - `cacert.pem`, `UltraCanvas-Package.ini` and `THIRD_PARTY_LICENSES.md`.
 
 The other programs are not in it. An application that starts another program
-of the suite does not find it in a package of its own. Texter starts none.
+of the suite does not find it in a package of its own, unless that program is
+a companion (above). Texter starts UltraFeedback, which is one, and no other.
 
 Two packages are two sets of settings: a packaged program's writes to
 `%APPDATA%` stay with its package, so UltraTexter from its own package and
