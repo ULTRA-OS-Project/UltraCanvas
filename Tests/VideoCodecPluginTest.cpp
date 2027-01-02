@@ -14,12 +14,16 @@
 // "load" them and fail later, after the caller had shown a player.
 // Also: a player destroyed while a frame callback runs, which may still ask it
 // for its position.
+// Also: a video this computer has no decoder for. The player used to show
+// "Buffering..." for good; now it says which format it is and what adds the
+// decoder, also where the sound plays on without its picture and nothing fails.
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/libspecific/Video/VideoCodecPlugin.h"
 #include "UltraCanvasMediaCodecRegistry.h"
 #include "UltraCanvasSupportedFormats.h"
 #include "UltraCanvasVideoPlayer.h"
+#include "UltraCanvasVideoPlayerElement.h"
 #include "UltraCanvasVideoThumbnail.h"
 
 #include <atomic>
@@ -378,6 +382,188 @@ void TestUnregisterDropsDecodingButNotRecognition() {
     std::remove(path.c_str());
 }
 
+// ----- no decoder -----
+
+// A session that shows nothing: with the decoders it was told are missing, and
+// failing as it is played where it was told why.
+std::vector<MissingVideoDecoder> blindMissing;
+std::string blindFailure;
+int blindPlayed = 0;
+
+class BlindSession : public IVideoDecodeSession {
+public:
+    bool Play() override {
+        ++blindPlayed;
+        if (!blindFailure.empty() && onError) onError(blindFailure);
+        return true;
+    }
+    bool Pause() override { return true; }
+    bool Stop() override { return true; }
+    bool Seek(double) override { return true; }
+    double GetPosition() const override { return 0.0; }
+    double GetDuration() const override { return 4.0; }
+    const VideoStreamInfo& GetStreamInfo() const override { return info; }
+    std::vector<MissingVideoDecoder> GetMissingDecoders() const override { return blindMissing; }
+    void SetVolume(float) override {}
+    void SetMute(bool) override {}
+    void SetLoop(bool) override {}
+    void SetPlaybackRate(float) override {}
+
+private:
+    VideoStreamInfo info;
+};
+
+bool Has(const std::string& text, const std::string& part) { return text.find(part) != std::string::npos; }
+
+void TestMissingDecoderIsSaid() {
+    std::printf("A video without its decoder\n");
+    const MissingVideoDecoder picture{ false, "H.264", "gstreamer1.0-libav" };
+    const MissingVideoDecoder sound{ true, "MPEG-4 AAC", "gstreamer1.0-libav" };
+    Check(DescribeMissingVideoDecoders({}).empty(), "nothing missing, nothing said");
+    Check(DescribeMissingVideoDecoders({ picture, sound }) ==
+          "This computer has no decoder for this video's format (H.264, MPEG-4 AAC). "
+          "Installing gstreamer1.0-libav usually adds it.",
+          "both formats and, once, what adds them: " + DescribeMissingVideoDecoders({ picture, sound }));
+    Check(DescribeMissingVideoDecoders({ { true, "WMA Version 9", "" } }) ==
+          "No sound: this computer has no decoder for its format (WMA Version 9).",
+          "the sound alone, and nothing known that adds it");
+
+    MediaCodecRegistration codec;
+    codec.extension = "ucblind";
+    codec.description = "UltraCanvas test video without a picture";
+    codec.kind = MediaCodecKind::Video;
+    codec.provider = "VideoCodecPluginTest";
+    RegisterVideoCodecPlugin(codec, [](const std::string&, const VideoDecodeOptions&) -> std::unique_ptr<IVideoDecodeSession> {
+        return std::make_unique<BlindSession>();
+    });
+    const std::string path = WriteSourceFile("uc-videoplugin-j.ucblind");
+
+    auto element = std::make_shared<UltraCanvasVideoPlayerElement>("player", 0, 0, 640, 400);
+    element->SetBounds(Rect2Df(0, 0, 640, 400));
+    element->SetStyle(element->GetStyle());     // lays the bar out in the bounds
+    Check(element->GetStageMessage() == "No video loaded", "the element, empty: " + element->GetStageMessage());
+
+    blindMissing.clear();
+    blindFailure.clear();
+    Check(element->LoadFromFile(path) && element->GetStageMessage() == "Buffering...",
+          "opened, and the picture on its way: " + element->GetStageMessage());
+
+    // The sound plays on: no error, and no picture will ever come
+    blindMissing = { picture };
+    element->Play();
+    Check(element->GetPlayer()->GetState() == VideoPlaybackState::Playing &&
+          element->GetStageMessage() == DescribeMissingVideoDecoders({ picture }),
+          "no decoder for the picture, the sound plays: " + element->GetStageMessage());
+
+    // Nothing left to play: the player's error is the same sentence
+    blindMissing = { picture, sound };
+    blindFailure = "Your GStreamer installation is missing a plug-in.";
+    Check(element->LoadFromFile(path), "opened again");
+    element->Play();
+    Check(element->GetPlayer()->GetLastError() == DescribeMissingVideoDecoders({ picture, sound }),
+          "GetLastError names the decoders: " + element->GetPlayer()->GetLastError());
+    Check(element->GetStageMessage() == DescribeMissingVideoDecoders({ picture, sound }), "and so does the element");
+
+    // The bar is dead then, as with nothing loaded
+    UCEvent press;
+    press.type = UCEventType::MouseDown;
+    press.button = UCMouseButton::Left;
+    press.pointer = Point2Di(10 + element->GetStyle().buttonSize / 2, 400 - element->GetStyle().controlBarHeight / 2);
+    blindPlayed = 0;
+    element->OnEvent(press);
+    Check(blindPlayed == 0, "its play button does nothing");
+
+    // Failed for another reason: said too, and forgotten with the next video
+    blindMissing = { sound };
+    blindFailure = "The file is damaged.";
+    Check(element->LoadFromFile(path), "opened again");
+    element->Play();
+    Check(element->GetStageMessage() == "This video cannot be played.\nThe file is damaged.",
+          "another failure: " + element->GetStageMessage());
+    blindMissing.clear();
+    blindFailure.clear();
+    Check(element->LoadFromFile(path) && element->GetStageMessage() == "Buffering...", "the next video starts anew");
+    element->Unload();
+    Check(element->GetStageMessage() == "No video loaded", "and unloaded, nothing of it is left");
+
+    UnregisterVideoCodecPlugin("ucblind");
+    UnregisterMediaCodec(MediaCodecKind::Video, "ucblind");
+    std::remove(path.c_str());
+}
+
+// A small AVI whose picture is in a format no system has a decoder for (the
+// second of ATI's VCR formats), with or without a sound everyone plays.
+std::string UndecodableAvi(const std::string& name, bool withSound) {
+    const auto u16 = [](uint32_t v) { return std::string{ char(v & 0xFF), char((v >> 8) & 0xFF) }; };
+    const auto u32 = [&](uint32_t v) { return u16(v & 0xFFFF) + u16(v >> 16); };
+    const auto chunk = [&](const std::string& id, const std::string& data) { return id + u32(uint32_t(data.size())) + data; };
+    const auto list = [&](const std::string& type, const std::string& data) { return chunk("LIST", type + data); };
+    const auto zeros = [&](int n) { std::string s; for (int i = 0; i < n; ++i) s += u32(0); return s; };
+    constexpr uint32_t kFrames = 5, kWide = 32, kHigh = 16;
+
+    std::string tracks = list("strl",
+        chunk("strh", "vidsVCR2" + zeros(3) + u32(1) + u32(25) + u32(0) + u32(kFrames) + u32(64) + u32(0xFFFFFFFF) +
+                      u32(0) + u32(0) + u16(kWide) + u16(kHigh)) +
+        chunk("strf", u32(40) + u32(kWide) + u32(kHigh) + u16(1) + u16(24) + "VCR2" + u32(kWide * kHigh * 3) + zeros(4)));
+    if (withSound) {
+        tracks += list("strl",
+            chunk("strh", "auds" + zeros(4) + u32(2) + u32(16000) + u32(0) + u32(1600 * kFrames) + u32(3200) +
+                          u32(0xFFFFFFFF) + u32(2) + zeros(2)) +
+            chunk("strf", u16(1) + u16(1) + u32(8000) + u32(16000) + u16(2) + u16(16)));
+    }
+    std::string frames, index;
+    const auto frame = [&](const std::string& id, size_t size) {
+        index += id + u32(0x10) + u32(uint32_t(frames.size()) + 4) + u32(uint32_t(size));
+        frames += chunk(id, std::string(size, '\0'));
+    };
+    for (uint32_t i = 0; i < kFrames; ++i) {
+        frame("00dc", 64);
+        if (withSound) frame("01wb", 640);
+    }
+    const std::string header = chunk("avih", u32(40000) + zeros(2) + u32(0x10) + u32(kFrames) + u32(0) +
+                                             u32(withSound ? 2 : 1) + u32(0) + u32(kWide) + u32(kHigh) + zeros(4));
+    const std::string path = PathToUtf8(std::filesystem::temp_directory_path() / PathFromUtf8(name));
+    std::ofstream(PathFromUtf8(path), std::ios::binary)
+        << chunk("RIFF", "AVI " + list("hdrl", header + tracks) + list("movi", frames) + chunk("idx1", index));
+    return path;
+}
+
+// The same from GStreamer itself. One without its AVI reader lacks that: then
+// it is the container that is named, and nothing plays.
+void TestGStreamerNamesTheMissingDecoder() {
+    IVideoBackend* backend = GetVideoBackend();
+    if (!backend || backend->GetName() != "gstreamer") return;
+    std::printf("GStreamer names the decoder that is missing\n");
+    for (const bool withSound : { false, true }) {
+        const std::string what = withSound ? "with a sound: " : "the picture alone: ";
+        const std::string path = UndecodableAvi(withSound ? "uc-nodecoder-sound.avi" : "uc-nodecoder.avi", withSound);
+        UltraCanvasVideoPlayer player;
+        std::atomic<bool> failed{false};
+        player.onError = [&failed](const std::string&) { failed = true; };
+        if (!player.LoadFromFile(path)) {
+            std::printf("  skip %sGStreamer has no playbin here\n", what.c_str());
+            std::remove(path.c_str());
+            return;
+        }
+        for (int i = 0; i < 1000 && player.GetMissingDecoders().empty(); ++i)
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        const auto missing = player.GetMissingDecoders();
+        Check(missing.size() == 1 && !missing[0].sound && !missing[0].format.empty(),
+              what + "one decoder is missing (" + (missing.empty() ? "none" : missing[0].format) + ")");
+        const bool readsAvi = !missing.empty() && Has(missing[0].format, "VCR");
+        if (withSound && readsAvi) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            Check(!failed, what + "and nothing failed, the sound plays");
+        } else {
+            for (int i = 0; i < 1000 && !failed; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            Check(failed && player.GetLastError() == DescribeMissingVideoDecoders(missing),
+                  what + "the error says so: " + player.GetLastError());
+        }
+        player.Unload();
+        std::remove(path.c_str());
+    }
+}
+
 // A file that begins like an MP4 and goes on with nothing. GStreamer loses the
 // error now and then, the busier the computer the more often: the thumbnail then
 // took eight seconds and the player never said that it cannot play the file.
@@ -497,6 +683,8 @@ int main() {
     TestThumbnailFallsBackToTheDecoder();
     TestDedicatedThumbnailGrabberWins();
     TestUnregisterDropsDecodingButNotRecognition();
+    TestMissingDecoderIsSaid();
+    TestGStreamerNamesTheMissingDecoder();
     TestDamagedVideosEndAtOnce();
     TestBackendStopsRightAfterStart();
 

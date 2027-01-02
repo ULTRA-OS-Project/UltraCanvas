@@ -30,6 +30,7 @@
 #include <mutex>
 #include <thread>
 #include <cstring>
+#include <unistd.h>
 
 namespace UltraCanvas {
 
@@ -169,6 +170,77 @@ UCVideoFramePtr SampleToFrame(GstSample* sample) {
     frame->SetInfo(fi);
     gst_buffer_unmap(buf, &map);
     return frame;
+}
+
+// ---- Missing decoders ----------------------------------------------------
+
+// The package that usually brings the decoder for streams of this type, or
+// empty when it is here already and so does not. Debian and the systems made
+// from it have names of their own for GStreamer's plug-in sets; elsewhere the
+// set's own name is the best there is to say.
+std::string PackageFor(const std::string& type) {
+    const char* set = "libav";
+    const char* plugin = "libav";       // the one in the set that would decode it
+    if (type == "video/x-vp8" || type == "video/x-vp9") {
+        set = "plugins-good";
+        plugin = "vpx";
+    } else if (type == "video/x-av1") {
+        set = "plugins-bad";
+        plugin = "aom";
+    }
+    if (GstPlugin* here = gst_registry_find_plugin(gst_registry_get(), plugin)) {
+        gst_object_unref(here);
+        return {};
+    }
+    static const bool debian = ::access("/etc/debian_version", F_OK) == 0;
+    return std::string(debian ? "gstreamer1.0-" : "gst-") + set;
+}
+
+// The four letters a file gives for a format GStreamer has no name for, or
+// empty: the AVI reader passes them as a number, the MP4 reader in the type.
+std::string UnknownFormatCode(const std::string& type, const GstStructure* stream) {
+    static const std::string kInType = "/x-gst-fourcc-";
+    const size_t at = type.find(kInType);
+    if (at != std::string::npos) return type.substr(at + kInType.size());
+    gint number = 0;
+    if (!gst_structure_get_int(stream, "fourcc", &number)) return {};
+    std::string code;
+    for (int i = 0; i < 4; ++i) {
+        const char c = static_cast<char>((static_cast<guint>(number) >> (8 * i)) & 0xFF);
+        if (c > ' ' && c < 127) code += c;
+    }
+    return code;
+}
+
+// What GStreamer's "missing-plugin" message is about, when that is the decoder
+// of a picture or a sound (not of subtitles, which nothing here shows).
+bool ReadMissingDecoder(GstMessage* msg, MissingVideoDecoder& out) {
+    if (!gst_is_missing_plugin_message(msg)) return false;
+    const GstStructure* said = gst_message_get_structure(msg);
+    const gchar* kind = said ? gst_structure_get_string(said, "type") : nullptr;
+    GstCaps* caps = nullptr;
+    if (!kind || std::strcmp(kind, "decoder") != 0 ||
+        !gst_structure_get(said, "detail", GST_TYPE_CAPS, &caps, nullptr) || !caps)
+        return false;
+
+    std::string type;
+    if (gst_caps_get_size(caps) > 0) type = gst_structure_get_name(gst_caps_get_structure(caps, 0));
+    out.sound = type.rfind("audio/", 0) == 0;
+    const bool picture = type.rfind("video/", 0) == 0 || type.rfind("image/", 0) == 0;
+    if (out.sound || picture) {
+        out.format = UnknownFormatCode(type, gst_caps_get_structure(caps, 0));
+        if (out.format.empty()) {
+            // "H.264", not "ITU H.264 (High Profile)": a decoder is for all of it
+            caps = gst_caps_make_writable(caps);
+            gst_structure_remove_fields(gst_caps_get_structure(caps, 0), "profile", "level", "variant", nullptr);
+            gchar* name = gst_pb_utils_get_codec_description(caps);
+            out.format = name ? name : type;
+            g_free(name);
+            out.broughtBy = PackageFor(type);
+        }
+    }
+    gst_caps_unref(caps);
+    return out.sound || picture;
 }
 
 // ---- One-shot thumbnail grab ---------------------------------------------
@@ -420,6 +492,10 @@ public:
         return 0.0;
     }
     const VideoStreamInfo& GetStreamInfo() const override { return streamInfo; }
+    std::vector<MissingVideoDecoder> GetMissingDecoders() const override {
+        std::lock_guard<std::mutex> lk(missingMutex);
+        return missing;
+    }
 
     void SetVolume(float v) override {
         listening = true;
@@ -574,6 +650,16 @@ private:
     static gboolean OnBus(GstBus*, GstMessage* msg, gpointer user) {
         auto* self = static_cast<GstDecodeSession*>(user);
         switch (GST_MESSAGE_TYPE(msg)) {
+            case GST_MESSAGE_ELEMENT: {
+                // Comes before the error, where there is one: with the other
+                // track still to play there is none.
+                MissingVideoDecoder one;
+                if (ReadMissingDecoder(msg, one)) {
+                    std::lock_guard<std::mutex> lk(self->missingMutex);
+                    self->missing.push_back(std::move(one));
+                }
+                break;
+            }
             case GST_MESSAGE_EOS:
                 if (self->looping) {
                     self->Seek(0.0);
@@ -681,6 +767,9 @@ private:
     bool        opened = false;
     int         idle = 0;
     std::string failure;
+
+    mutable std::mutex missingMutex;
+    std::vector<MissingVideoDecoder> missing;       // written by the loop's thread
 
     bool   looping = false;
     gdouble rate = 1.0;
@@ -948,7 +1037,11 @@ private:
 
 class GstBackend : public IVideoBackend {
 public:
-    bool Initialize() override { return Runtime().Start(); }
+    bool Initialize() override {
+        if (!Runtime().Start()) return false;
+        gst_pb_utils_init();        // the names of the codecs, in the user's language
+        return true;
+    }
     void Shutdown() override { Runtime().Stop(); }
     std::string GetName() const override { return "gstreamer"; }
 

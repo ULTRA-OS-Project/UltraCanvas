@@ -25,3 +25,30 @@ Hide takes the buffer off a popup's surface: shown again it was a protocol error
 
 ## Tests/DesktopShellTest.cpp
 A Wayland popup hidden and shown again
+
+## UltraCanvas/include/UltraCanvasVideo.h
+## UltraCanvas/core/UltraCanvasVideo.cpp
+MissingVideoDecoder, DescribeMissingVideoDecoders: a track this computer has no decoder for, and the sentence that says so
+
+## UltraCanvas/include/UltraCanvasVideoPlayer.h
+## UltraCanvas/core/UltraCanvasVideoPlayer.cpp
+GetMissingDecoders; the error of a clip without a decoder for its picture names the format and what adds the decoder
+
+## UltraCanvas/include/UltraCanvasVideoPlayerElement.h
+## UltraCanvas/core/UltraCanvasVideoPlayerElement.cpp
+GetStageMessage: the surface says why no picture comes instead of Buffering for good; a line over the picture when its sound cannot be decoded; a dead bar when nothing plays
+
+## UltraCanvas/libspecific/Video/IVideoBackend.h
+IVideoDecodeSession::GetMissingDecoders
+
+## UltraCanvas/libspecific/Video/VideoBackendGStreamer.cpp
+Reads GStreamer's missing-plugin messages: the format and the package that usually brings its decoder
+
+## UltraCanvas/libspecific/Video/VideoBackendMediaFoundation.cpp
+Names the picture's format and its Store extension when Windows has no decoder for it
+
+## UltraCanvas/libspecific/Video/VideoBackendAVFoundation.mm
+A video AVFoundation cannot play is reported through onError
+
+## Tests/VideoCodecPluginTest.cpp
+A video without its decoder: the words, the element's surface and bar, and GStreamer with an AVI nobody decodes
