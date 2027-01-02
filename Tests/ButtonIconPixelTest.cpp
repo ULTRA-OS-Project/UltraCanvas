@@ -9,7 +9,8 @@
 // A 10 x 10 black square icon in a 31 x 31 white button - centred at 10.5 -
 // is drawn offscreen and read back: it must cover exactly 100 black pixels
 // and leave no grey edge, drawn at the origin and under a translation of a
-// fraction of a pixel.
+// fraction of a pixel. Then SetIconScale: the icon drawn larger for the
+// moment, and the letter of a button without an icon as well.
 //
 // Usage: ButtonIconPixelTest
 // Exit code is the number of failed checks.
@@ -115,6 +116,31 @@ int main() {
     std::printf("  (under a 0.3 px translation: %d black, %d grey)\n", shifted.black, shifted.grey);
     Check(shifted.black == 100 && shifted.grey == 0,
           "and so is a button drawn under a translation of a fraction of a pixel");
+
+    // Growing for the moment (SetIconScale): the icon, or the letter that
+    // stands where there is none. The button is as large as it will get.
+    button->SetIconScale(2.0f, 2.0f);
+    button->Arrange(Rect2Df(0, 0, 31, 31), lctx);
+    const Coverage doubled = Draw(*button, 0.0);
+    std::printf("  (at twice its size: %d black, %d grey)\n", doubled.black, doubled.grey);
+    Check(doubled.black >= 360 && doubled.black <= 440, "at twice its size the icon covers 20 x 20");
+
+    auto letter = std::make_shared<UltraCanvasButton>("letter-button", 0, 0, 31, 31, "I");
+    letter->SetPadding(0);
+    letter->SetStyle(style);
+    letter->SetFontSize(12);
+    letter->Arrange(Rect2Df(0, 0, 31, 31), lctx);
+    const Coverage atRest = Draw(*letter, 0.0);
+    letter->SetIconScale(2.0f, 2.0f);
+    letter->Arrange(Rect2Df(0, 0, 31, 31), lctx);
+    const Coverage grown = Draw(*letter, 0.0);
+    letter->SetIconScale(1.0f);
+    letter->Arrange(Rect2Df(0, 0, 31, 31), lctx);
+    const Coverage again = Draw(*letter, 0.0);
+    const auto ink = [](const Coverage& c) { return 2 * c.black + c.grey; };
+    std::printf("  (a letter: %d, at twice its size %d, again %d)\n", ink(atRest), ink(grown), ink(again));
+    Check(ink(atRest) > 0 && ink(grown) > 2 * ink(atRest) && ink(again) == ink(atRest),
+          "without an icon the text grows, and has its size again");
 
     std::printf("%s: %d failure(s)\n", failures ? "FAILED" : "PASSED", failures);
     return failures;

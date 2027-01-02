@@ -1,0 +1,17 @@
+[Desktop Entry]
+# The freedesktop shortcut for UltraVerify. `Icon=UltraVerify` is
+# resolved through the icon themes; the install rules put
+# media/appicon/UltraVerify.png and .svg into share/icons/hicolor.
+Type=Application
+Version=1.5
+Name=UltraVerify
+GenericName=Identity check
+Comment=Prove who you are, how old you are or whom you act for - and check a code somebody shows you
+Exec=UltraVerify
+TryExec=UltraVerify
+Icon=UltraVerify
+Terminal=false
+StartupNotify=true
+StartupWMClass=UltraVerify
+Categories=Utility;
+Keywords=identity;verify;age;proof;qr;code;organisation;school;company;

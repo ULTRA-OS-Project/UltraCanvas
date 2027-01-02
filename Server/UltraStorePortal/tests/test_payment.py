@@ -273,6 +273,7 @@ class SubscriptionTests(StripeCase):
         self.assertIn("renewal in_3: the provider reports 9.99 EUR, not 4.00 EUR", self.row(order).notes)
         self.event("customer.subscription.deleted", {"id": "sub_1", "metadata": {"order": order["order_id"]}, "cancellation_details": {"reason": "payment_failed"}})
         self.assertEqual(self.order_json(order)["subscription_status"], "cancelled")
+        self.assertEqual(self.row(order).cancelled_by, "provider")
         self.assertIn("ended at the provider (payment_failed)", self.row(order).notes)
 
     def test_events_of_one_that_was_never_paid(self):
@@ -306,6 +307,7 @@ class SubscriptionTests(StripeCase):
         self.assertEqual([(r["payment_intent"], r["amount"]) for r in self.stripe.refunds], [("pi_2", 100), ("pi_2", 300)])   # the running period
         state = self.order_json(order)
         self.assertEqual((state["status"], state["refunded"], state["revoked_reason"], state["subscription_status"]), ("refunded", "4.00", "refund", "cancelled"))
+        self.assertEqual(self.row(order).cancelled_by, "refund")
         self.assertEqual(self.stripe.subscriptions, {"sub_1": "canceled"})
         self.assertFalse(self.row(order).recurring_end_due)
         # The month before can go back too, and nothing more than was paid.

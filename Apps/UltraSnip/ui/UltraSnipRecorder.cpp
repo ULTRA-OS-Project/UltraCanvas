@@ -62,17 +62,19 @@ bool UltraSnipRecorder::Start(const Rect2Di& area, const std::string& path, cons
     }
 
     // The sound first: a microphone that is not there is said before a file
-    // is made. Nothing is recorded until the clock runs (SoundClock).
+    // is made. Nothing is recorded until the clock runs (SoundClock). With
+    // both off it is there too: a file says at its beginning whether it has a
+    // sound track, and either may be switched on later; until then it is silent.
     soundNote_.clear();
     sound_.reset();
-    if (options.computerSound || options.microphone) {
+    if (UltraSnipSound::CanRecord() || options.microphone) {
         sound_ = std::make_unique<UltraSnipSound>();
         if (!sound_->Open(options.computerSound, options.microphone, [this]() { return SoundClock(); }, error)) {
             sound_.reset();
             return false;
         }
-        if (sound_->ComputerMissing()) soundNote_ = Tr("the computer's sound could not be recorded");
-        if (!sound_->HasSound()) sound_.reset();
+    } else if (options.computerSound) {
+        soundNote_ = Tr("the computer's sound could not be recorded");
     }
 
     recorder_ = std::make_unique<VideoFXFrameRecorder>();
@@ -91,7 +93,7 @@ bool UltraSnipRecorder::Start(const Rect2Di& area, const std::string& path, cons
         settings.audioSampleRate = 0;
         opened = recorder_->Open(path, settings);
         sound_.reset();
-        soundNote_ = Tr("the computer's sound could not be recorded");
+        if (options.computerSound) soundNote_ = Tr("the computer's sound could not be recorded");
     }
     if (opened != VideoFXResult::Ok) {
         if (error) *error = TrF("The recording could not be started: {0}", VideoFX_GetLastError());
@@ -117,6 +119,17 @@ bool UltraSnipRecorder::Start(const Rect2Di& area, const std::string& path, cons
     thread_ = std::thread([this]() { Run(); });
     return true;
 }
+
+bool UltraSnipRecorder::SwitchComputerSound(bool on, std::string* error) {
+    return sound_ && sound_->SwitchComputer(on, error);
+}
+
+bool UltraSnipRecorder::SwitchMicrophone(bool on, std::string* error) {
+    return sound_ && sound_->SwitchMicrophone(on, ElapsedSeconds(), error);
+}
+
+bool UltraSnipRecorder::ComputerSoundOn() const { return sound_ && sound_->ComputerOn(); }
+bool UltraSnipRecorder::MicrophoneOn() const { return sound_ && sound_->MicrophoneOn(); }
 
 double UltraSnipRecorder::ElapsedSeconds() const {
     std::lock_guard<std::mutex> lock(clockMutex_);
@@ -168,6 +181,7 @@ bool UltraSnipRecorder::Stop(std::string* error) {
     if (sound_) {
         const double stopped = sound_->MicrophoneStoppedAt(recordedBeforePause_);
         if (stopped >= 0.0) soundNote_ = TrF("the microphone stopped at {0}", FormatElapsed(stopped));
+        else if (sound_->ComputerMissing()) soundNote_ = Tr("the computer's sound could not be recorded");
         sound_.reset();
     }
     const VideoFXResult closed = recorder_->Close();

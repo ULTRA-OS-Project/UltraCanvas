@@ -695,7 +695,7 @@ class TwoHostsCase(TestCase):
         self.assertEqual(response.wsgi_request.user.email, "eve@example.org")
 
     def test_the_admin_site_lets_somebody_who_is_no_operator_choose_another_account(self):
-        User.objects.create_user("alex@example.org", PASSWORD, name="Alex", email_verified=True, is_staff=True, is_superuser=True)
+        User.objects.create_user("alex@example.org", PASSWORD, name="Alex", email_verified=True, is_staff=True, is_superuser=True, operator_roles=["admin"])
         self.sign_in_from_the_store()
         browser, response = self.follow(self.store, self.store.get("/admin/"))
         self.assertIs(browser, self.account)

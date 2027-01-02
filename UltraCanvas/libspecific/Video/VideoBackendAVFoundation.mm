@@ -279,6 +279,14 @@ private:
             if (onLoaded) onLoaded();
             if (!*stillAlive) return;
         }
+        // A file AVFoundation cannot play fails here and nowhere else; the
+        // first polls may come before the callbacks are set.
+        if (!failed && onError && item.status == AVPlayerItemStatusFailed) {
+            failed = true;
+            NSString* why = item.error.localizedDescription;
+            onError(why ? why.UTF8String : "AVFoundation error");
+            return;
+        }
         CMTime now = [item currentTime];
         if (![videoOutput hasNewPixelBufferForItemTime:now]) return;
         CMTime display;
@@ -328,6 +336,7 @@ private:
     const std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
     VideoStreamInfo streamInfo;
     std::atomic<bool> infoReady{false};
+    bool failed = false;            // the timer queue's: reported once
     bool looping = false;
     float rate = 1.0f;
 #if defined(ULTRACANVAS_IOS)

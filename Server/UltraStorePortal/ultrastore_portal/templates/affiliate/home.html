@@ -20,18 +20,22 @@
 <div class="card"><div class="card-body">
   <h2>Before your links count</h2>
   <ol class="mb-0">
-    <li class="mb-2">{% if profile.phone_verified_at %}<b>Your phone number is proven.</b> {{ profile.phone }}{% else %}<b>Prove your phone number</b>, {{ profile.phone }}.
+    <li class="mb-2">{% if phone_proven %}<b>Your phone number is proven.</b> {{ profile.phone }}{% else %}<b>Prove your phone number</b>, {{ profile.phone }}.
       {% if can_text %}
       <form method="post" action="{% url 'affiliate:phone' %}" class="d-inline">{% csrf_token %}<button class="btn btn-outline-secondary btn-sm">Text me the code</button></form>
       <form method="post" action="{% url 'affiliate:phone' %}" class="d-flex gap-2 mt-2" style="max-width: 22rem">{% csrf_token %}
         <input class="form-control" name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="The six digits" aria-label="The code" required>
         <button class="btn btn-primary">Confirm</button></form>
       {% else %}The store cannot send text messages yet: it confirms your number when it checks your identity.{% endif %}{% endif %}</li>
-    <li><b>The store checks an identity document</b> and writes down what it says - your name, your date of birth, the document and its country; no picture of it is kept. You will hear by mail how; then your profile is active.</li>
+    {% if verify %}{% if identified %}<li><b>Your identity is checked.</b> The store looks at your application and writes to you; then your profile is active.</li>
+    {% else %}<li><b>Have your identity checked by UltraVerify</b>, in a video call of a few minutes. It costs nothing, and holds for everything else in ULTRA OS too. The store learns from it that you were met and are eighteen or older, whether the name your money goes to is yours, and whether you have a profile already - not your name and not your birthday.
+      <div class="mt-2"><a class="btn btn-primary btn-sm" href="{{ verify_url }}">To UltraVerify</a></div></li>{% endif %}
+    {% else %}<li><b>The store checks an identity document</b> and writes down what it says - your name, your date of birth, the document and its country; no picture of it is kept. You will hear by mail how; then your profile is active.</li>{% endif %}
   </ol>
 </div></div>
 {% endif %}
 {% if profile.state == "active" or profile.state == "paused" %}
+{% if met_by %}<div class="alert alert-info mb-0"><b>Please have your identity checked by UltraVerify by {{ met_by|date:"j F Y" }}</b>, in a video call of a few minutes: until now the programme checked it itself. Your links go on counting and you go on being paid. <a href="{{ verify_url }}">To UltraVerify</a></div>{% endif %}
 {% if profile.payouts_from %}<div class="alert alert-info mb-0">Where your money goes was changed on {{ profile.paid_to_changed|date:"j F Y" }}. To protect you, no payout is made before {{ profile.payouts_from|date:"j F Y" }}. Was it not you? Choose a new password, put your details back and tell the store.</div>{% endif %}
 <div><div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-3">
   <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Clicks, last {{ link_days }} days</span><b>{{ clicks }}</b></div></div></div>

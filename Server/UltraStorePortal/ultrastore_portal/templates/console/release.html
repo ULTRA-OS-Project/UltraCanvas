@@ -9,7 +9,7 @@
 </div>
 <div class="panels">
 {% if release.review_message %}
-  <div class="alert {% if release.state == 'published' %}alert-success{% else %}alert-warning{% endif %}"><b>The reviewer wrote{% if release.reviewed_at %} on {{ release.reviewed_at|date:"j F Y" }}{% endif %}:</b><br>{{ release.review_message|linebreaksbr }}</div>
+  <div class="alert {% if release.state == 'published' %}alert-success{% else %}alert-warning{% endif %}"><b>The reviewer wrote{% if release.reviewed_at %} on {{ release.reviewed_at|date:"j F Y" }}{% endif %}:</b><br>{{ release.review_message|linebreaksbr }}{% if release.state != 'published' %}<div class="small mt-2">A question about it? <a href="{% url 'store:help' %}?about=decision:release:{{ release.pk }}">Write to us</a></div>{% endif %}</div>
 {% endif %}
 {% if release.state == "submitted" %}<div class="alert alert-primary">In review since {{ release.submitted_at|date:"j F Y, H:i" }}. The release cannot be changed while the review runs; withdraw it to edit.</div>{% endif %}
 {% if release.state == "published" %}<div class="alert alert-success">Published {{ release.published_at|date:"j F Y" }}. A published release is never changed: a fix is a new version.</div>{% endif %}

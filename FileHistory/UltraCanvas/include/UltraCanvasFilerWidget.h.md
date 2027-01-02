@@ -1,5 +1,6 @@
 # UltraCanvas/include/UltraCanvasFilerWidget.h
 
+- **1.77.1** (2027-01-02) SetHostView: a display type the host draws; OpenContextMenuAt
 - **1.77.0** (2026-12-30) the scrollbars are the theme's (FilerStyle::scrollbarStyle for the three scrollbar colours): as wide as the person chose, stronger under the pointer, a click on the track turns a page
 - **1.76.0** SetPreviewDownloadLimit, FetchForPreview: a thumbnail or text page of a file iCloud has not put on the device downloads it first, up to a size (iOS)
 - **1.75.0** FetchEntriesThen, EntryNeedsFetching; FileOpItemCredit::failure: why a copy stopped when no error code says it (a file iCloud could not deliver)

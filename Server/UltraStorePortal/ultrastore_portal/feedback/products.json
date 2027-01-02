@@ -119,6 +119,15 @@
    "components": []
   },
   {
+   "id": "app.ultraverify",
+   "name": "UltraVerify",
+   "kind": "app",
+   "description": "Who somebody is, proven once",
+   "icon": "UltraVerify",
+   "internal": false,
+   "components": []
+  },
+  {
    "id": "app.ultraalbum",
    "name": "UltraAlbum",
    "kind": "app",
@@ -407,10 +416,10 @@
    "components": []
   },
   {
-   "id": "app.ultrafeedbackadmin",
-   "name": "UltraFeedback Admin",
+   "id": "app.ultraadminsupport",
+   "name": "UltraAdminSupport",
    "kind": "app",
-   "description": "Feedback administration",
+   "description": "Support administration",
    "icon": "",
    "internal": true,
    "components": []

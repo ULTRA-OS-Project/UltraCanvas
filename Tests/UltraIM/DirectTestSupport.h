@@ -638,6 +638,7 @@ inline ProviderTimings Quick() {
     t.relayFallbackMs = 1000;
     t.linkTimeoutMs = 4000;
     t.lanDiscoveryMs = 0;
+    t.profileRetryMs = 500;
     return t;
 }
 #endif

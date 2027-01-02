@@ -246,8 +246,11 @@ const duckdb_api::Api* DuckdbLibrary(UltraDbResult& error);
 duckdb_api::InstanceCache DuckdbInstanceCache();
 
 // Has `handler` called as the program ends, on a thread of its own, to close
-// what is still open. To be called once, after the first database was opened,
-// so that DuckDB's own statics are torn down after it. Not called where the
+// what is still open: on Linux and macOS as the main thread's thread-local
+// objects go, before any exit handler or static destructor; elsewhere, and
+// where another thread calls exit(), from an exit handler. To be called once,
+// after the first database was opened, so that the statics DuckDB has by then
+// are torn down after that handler. Not called where the
 // threads are gone already (Windows, unloading a DLL): closing would wait for
 // them for ever, and what is committed is on disk.
 void DuckdbCloseAtExit(void (*handler)());

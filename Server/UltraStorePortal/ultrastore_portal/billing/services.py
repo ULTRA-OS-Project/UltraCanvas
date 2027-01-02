@@ -128,8 +128,17 @@ def licence_key() -> LicenceKey:
 def bought_by(user):
     """What an account bought: the orders it made, and those made signed out
     with its own proven address."""
-    return Order.objects.filter(Q(buyer=user) | Q(buyer__isnull=True, payer_email__iexact=user.email), paid_at__isnull=False) \
+    return Order.objects.filter(Q(buyer=user) | Q(pk__in=paid_under(user.email, buyer__isnull=True)), paid_at__isnull=False) \
         .select_related("app__publisher").order_by("-pk")
+
+
+def paid_under(email: str, **which) -> list[int]:
+    """The orders paid for under exactly this address: what the database
+    takes for the same is not always it (accounts/addresses.py)."""
+    from ..accounts import addresses
+
+    found = Order.objects.filter(payer_email__iexact=email, paid_at__isnull=False, **which).order_by("-paid_at").values_list("pk", "payer_email") if email else []
+    return [pk for pk, payer in found if addresses.same(payer, email)]
 
 
 def money(value) -> str:
@@ -141,7 +150,7 @@ def parse_money(text: str) -> Decimal | None:
         value = Decimal(str(text).strip())
     except (InvalidOperation, ValueError):
         return None
-    return value if value.is_finite() else None
+    return value if value.is_finite() and abs(value) < 10 ** 7 else None   # more than an order can hold is a mistake
 
 
 def next_receipt_no() -> int:
@@ -360,13 +369,21 @@ def _end_at_provider(order: Order) -> None:
         raise _refused(refused) from refused
 
 
+def _not_renewed(order: Order, by: str) -> None:
+    """The subscription is cancelled, now, and why. What was kept first
+    stays: the provider's own word comes after the store's."""
+    order.subscription_status = "cancelled"
+    if order.cancelled_at is None:
+        order.cancelled_at, order.cancelled_by = timezone.now(), by
+
+
 def _stop_charging(order: Order, because: str) -> None:
     """The licence is taken back, or the buyer's bank asked for the money:
     the buyer is charged no more. A provider that does not end the
     recurring payment now is asked again every day (end_due)."""
     if not order.cycle or order.subscription_status == "cancelled":
         return
-    order.subscription_status = "cancelled"
+    _not_renewed(order, Order.BY_REFUND)
     if not order.rec_payment_id:
         order.note(f"{because}: the provider named no recurring payment to end")
         return
@@ -538,7 +555,8 @@ def _subscription(order: Order, report: Report) -> BillingError | None:
     else:
         if order.subscription_status == "cancelled" and not order.recurring_end_due:
             return None   # the provider's word on what the store asked for
-        order.subscription_status, order.recurring_end_due = "cancelled", False
+        _not_renewed(order, Order.BY_PROVIDER)
+        order.recurring_end_due = False
         order.note(f"the recurring payment has ended at the provider{report.because}")
     order.save()
     return None
@@ -671,7 +689,7 @@ def test_report(order: Order, kind: str = Report.PAID, *, amount: str = "", paym
 
 # ---------------------------------------------------- the buyer's own doings
 
-def cancel_subscription(order: Order, *, because: str = "cancelled by the buyer") -> Order:
+def cancel_subscription(order: Order, *, because: str = "cancelled by the buyer", by: str = Order.BY_BUYER) -> Order:
     """The buyer ends the subscription: the provider charges no more, and
     the licence lasts until the paid period ends."""
     if not order.cycle or not order.paid_at:
@@ -680,9 +698,9 @@ def cancel_subscription(order: Order, *, because: str = "cancelled by the buyer"
         return order
     if order.rec_payment_id:
         _end_at_provider(order)
-    order.subscription_status = "cancelled"
+    _not_renewed(order, by)
     order.note(because)
-    order.save(update_fields=["subscription_status", "notes"])
+    order.save(update_fields=["subscription_status", "cancelled_at", "cancelled_by", "notes"])
     audit(None, "order.subscription_cancel", "order", order.public_id, app=order.app.app_id)
     return order
 
@@ -747,7 +765,19 @@ def refundable(order: Order) -> tuple[Payment | None, Decimal]:
     return None, Decimal("0")
 
 
-def _refunded(order: Order, payment: Payment, value: Decimal, actor, *, refund_id: str, note: str, revoke: bool | None = None) -> None:
+def refund_made(order: Order, once: str, amount: str = "") -> bool:
+    """Whether the refund of this name was made already: asked for again, it
+    is answered and not made a second time, whatever the provider would do.
+    The same name for another amount is a mistake, and refused."""
+    made = order.payments.filter(kind=Payment.REFUND, once=once).first() if once else None
+    if made is None:
+        return False
+    if amount and parse_money(amount) != made.amount:
+        raise BillingError(409, "already_made", f"This refund was made already, with {money(made.amount)} {made.currency}")
+    return True
+
+
+def _refunded(order: Order, payment: Payment, value: Decimal, actor, *, refund_id: str, note: str, revoke: bool | None = None, once: str = "") -> None:
     """Money of this payment has gone back: written down, and the licence
     taken back when everything paid is refunded, when a subscription's
     running period is - nobody has paid for it any more - or when asked."""
@@ -757,7 +787,7 @@ def _refunded(order: Order, payment: Payment, value: Decimal, actor, *, refund_i
     take_back = revoke if revoke is not None else period_back or order.refunded >= paid_total(order)
     _record(Payment.objects.create(
         order=order, kind=Payment.REFUND, amount=value, currency=order.currency, provider_transaction=refund_id,
-        reverses=payment.provider_transaction, receipt_no=next_receipt_no(), note=note[:300],
+        reverses=payment.provider_transaction, receipt_no=next_receipt_no(), note=note[:300], once=once or None,
         **split.reversal_split(order, payment.provider_transaction, value)))
     if take_back:
         if not order.revoked:
@@ -773,8 +803,11 @@ def _refunded(order: Order, payment: Payment, value: Decimal, actor, *, refund_i
 def refund(order: Order, actor, *, amount: str = "", revoke: bool | None = None, note: str = "", once: str = "") -> Order:
     """Money given back through the provider the order was paid with: the
     latest payment there is still something of, what is left of it or
-    `amount`. `once` names this refund where a request can come twice."""
+    `amount`. `once` names this refund where a request can come twice: the
+    second finds it made (refund_made)."""
     order = Order.objects.select_for_update().select_related("app").get(pk=order.pk)
+    if refund_made(order, once, amount):
+        return order
     if not order.paid_at:
         raise BillingError(409, "not_paid", "The order is not paid")
     if not any(p.kind in CHARGES for p in order.payments.all()):
@@ -793,7 +826,7 @@ def refund(order: Order, actor, *, amount: str = "", revoke: bool | None = None,
                                               once=f"{order.public_id}-{once}" if once else "")
     except ProviderError as refused:
         raise _refused(refused) from refused
-    _refunded(order, payment, value, actor, refund_id=refund_id, note=note, revoke=revoke)
+    _refunded(order, payment, value, actor, refund_id=refund_id, note=note, revoke=revoke, once=once)
     return order
 
 

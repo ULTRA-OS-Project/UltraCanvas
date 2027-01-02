@@ -15,6 +15,7 @@ from django.utils import timezone
 
 from ..billing import services as billing
 from ..billing.models import Order
+from ..store import verification
 from ..store.models import Setting
 from ..store.services import audit, notify
 from . import constants
@@ -325,6 +326,8 @@ def publish(product: Product, actor) -> list[str]:
     it is in the shop - or, the first time, on the operator's list and in
     the shop as soon as they release it."""
     problems = problems_of(product)
+    if product.confirmed_at is None and verification.overdue(product.app.publisher):
+        problems.append("a merchant that is verified (Verification, in the menu)")
     if problems:
         return problems
     if product.confirmed_at is None and review_on():

@@ -1,3 +1,8 @@
+#### 2027-01-02 *0.1.5*
+- **UltraWin Manager quits in the usual order when the system tells it to
+  (Linux),** at a logout for example. It left from inside the signal's handler,
+  where a program can crash or hang.
+
 #### 2026-12-12 *0.1.4*
 - **A theme of its own: System, Light or Dark.** A Theme button beside the title of UltraWin Manager opens the choice. System follows the desktop, Light and Dark hold for UltraWin Manager alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 

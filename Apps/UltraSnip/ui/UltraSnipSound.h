@@ -42,6 +42,9 @@ public:
     // The mixed sound up to `until`, silence where no source had any; `at`
     // is the first frame's time. False when that is taken already.
     bool Take(double until, std::vector<float>& out, double& at);
+    // The source was opened anew: its next chunk belongs where it is heard,
+    // however short the break was
+    void Restart(int source);
     // When the source delivered last, in seconds of recording; negative: never
     double LastHeard(int source) const;
 
@@ -79,7 +82,14 @@ public:
     bool Open(bool computer, bool microphone, std::function<double()> clock, std::string* error);
     void Close();                   // idempotent; after it no callback runs
 
-    bool HasSound() const { return computer_ || microphone_; }
+    // One source on or off while the recording runs, at `now` seconds of it.
+    // Off closes the device, so the system no longer shows it as listening.
+    // False with the reason when it cannot be opened; it is off then.
+    bool SwitchComputer(bool on, std::string* error);
+    bool SwitchMicrophone(bool on, double now, std::string* error);
+    bool ComputerOn() const { return computer_ != nullptr; }
+    bool MicrophoneOn() const { return microphone_ != nullptr; }
+    // The computer's sound was asked for and is not there
     bool ComputerMissing() const { return computerMissing_; }
 
     // The mixed sound up to `until`; see SoundMixer. Call it for a moment a
@@ -94,6 +104,7 @@ public:
 
 private:
     bool StartSource(int source, std::string& error);
+    bool StartMicrophone(std::string& reason);
 
     std::function<double()> clock_;
     std::mutex mutex_;              // mixer_, between the devices and the recording
@@ -101,6 +112,7 @@ private:
     std::unique_ptr<UltraCanvas::UltraCanvasAudioRecorder> computer_;
     std::unique_ptr<UltraCanvas::UltraCanvasAudioRecorder> microphone_;
     bool computerMissing_ = false;
+    double microphoneSince_ = 0.0;  // when it was switched on, in seconds of recording
 };
 
 } // namespace UltraSnip

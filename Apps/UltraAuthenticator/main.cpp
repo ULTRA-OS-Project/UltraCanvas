@@ -231,6 +231,15 @@ int main(int argc, char* argv[]) {
         // password field on every platform.
         UltraCanvasDialogManager::SetUseNativeDialogs(false);
 
+        // The lock screen and the new vault's dialog refuse to be closed, and
+        // Quit in the system's menu ends the application from behind them as
+        // their own Quit does.
+        app.onQuitRequest = [&app, &window]() {
+            if (!g_newVaultDialog) return window && window->QuitLocked();
+            app.RequestExit();
+            return true;
+        };
+
         OpenVaultThen(app, store, vaultPath, window);
 
         // A later start asks this copy to come forward: the account list, or

@@ -1,0 +1,52 @@
+{% extends "operator/base.html" %}
+{% block title %}Staff - Operator{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Staff</h1><span class="text-secondary">{{ members|length }}</span><a class="btn btn-outline-secondary ms-auto" href="{% url 'operator:me' %}">My own page</a></div>
+<div class="panels">
+<div class="card"><div class="card-body">
+  <h2>Operators</h2>
+  <div class="table-responsive">
+  <table class="table align-middle">
+    <thead><tr><th>Who</th><th>Roles</th><th>Two-factor sign-in</th><th>Applications</th><th></th></tr></thead>
+    <tbody>
+    {% for row in members %}{% with person=row.user %}
+    <tr data-operator="{{ person.email }}">
+      <td><b>{{ person.display_name }}</b><div class="small text-secondary">{{ person.email }}</div></td>
+      <td>{% if may.staff_manage and person.pk != user.pk %}<details><summary>{{ person.role|default:"none: opens nothing" }}</summary>
+        <form method="post" class="mt-2">{% csrf_token %}<input type="hidden" name="action" value="roles"><input type="hidden" name="pk" value="{{ person.pk }}">
+          {% for one in roles %}<div class="form-check"><input class="form-check-input" type="checkbox" name="roles" value="{{ one.role }}" id="r-{{ person.pk }}-{{ one.role }}"{% if one.role in row.roles %} checked{% endif %}><label class="form-check-label" for="r-{{ person.pk }}-{{ one.role }}">{{ one.role|capfirst }}</label></div>{% endfor %}
+          <button class="btn btn-outline-primary btn-sm mt-2">Set the roles</button>
+          <div class="form-text">With none ticked this is no operator any more.</div>
+        </form></details>{% else %}{{ person.role|default:"none: opens nothing" }}{% endif %}</td>
+      <td>{% if row.factor %}<span class="badge bg-success-subtle text-success-emphasis">On</span>{% elif row.late %}<span class="badge bg-danger-subtle text-danger-emphasis">Off: opens nothing</span>{% else %}<span class="badge bg-warning-subtle text-warning-emphasis">Off, until {{ row.due|date:"j M Y" }}</span>{% endif %}</td>
+      <td>{{ row.sessions }}</td>
+      <td class="text-end">{% if person.pk == user.pk %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'operator:me' %}">Open</a>{% else %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'operator:staff_member' person.pk %}">Open</a>{% endif %}</td>
+    </tr>
+    {% endwith %}{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="small text-secondary mb-0">Nobody changes their own roles. Several roles open what each of them opens.</p>
+</div></div>
+
+<div class="card"><div class="card-body">
+  <h2>Invite somebody</h2>
+  {% if may.staff_manage %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="invite">
+    <label class="form-label" for="invite-email">Their email address</label><input class="form-control" style="max-width: 24rem" id="invite-email" name="email" type="email" required maxlength="254">
+    <fieldset class="mt-3"><legend class="form-label fs-6">Their roles</legend>
+      {% for one in roles %}<div class="form-check"><input class="form-check-input" type="checkbox" name="roles" value="{{ one.role }}" id="new-{{ one.role }}"><label class="form-check-label" for="new-{{ one.role }}"><b>{{ one.role|capfirst }}</b> <span class="text-secondary">- {{ one.about }}</span></label></div>{% endfor %}
+    </fieldset>
+    <button class="btn btn-primary mt-3">Send the invitation</button>
+    <div class="form-text">They become an operator with their yes, signed in with that address.</div>
+  </form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
+  {% if invitations %}<h3 class="fs-6 mt-4">Not answered yet</h3>
+  <ul class="list-unstyled mb-0">{% for row in invitations %}<li class="d-flex flex-wrap gap-2 align-items-center mb-2"><span>{{ row.email }}</span><span class="text-secondary">{{ row.roles|join:", " }}, until {{ row.until|date:"j M Y" }}</span>{% if may.staff_manage %}<form method="post" class="ms-auto">{% csrf_token %}<input type="hidden" name="action" value="withdraw"><input type="hidden" name="pk" value="{{ row.pk }}"><button class="btn btn-outline-secondary btn-sm">Take it back</button></form>{% endif %}</li>{% endfor %}</ul>{% endif %}
+</div></div>
+
+<div class="card"><div class="card-body">
+  <h2>What the roles open</h2>
+  <div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Role</th><th>For</th><th>Opens</th></tr></thead>
+    <tbody>{% for one in roles %}<tr><td><b>{{ one.role|capfirst }}</b></td><td>{{ one.about }}</td><td class="text-secondary">{{ one.opens|join:", " }}</td></tr>{% endfor %}</tbody></table></div>
+</div></div>
+</div>
+{% endblock %}

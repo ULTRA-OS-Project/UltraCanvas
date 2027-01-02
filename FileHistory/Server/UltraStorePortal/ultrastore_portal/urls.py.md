@@ -1,5 +1,8 @@
 # Server/UltraStorePortal/ultrastore_portal/urls.py
 
+- **0.18.3** (2027-01-02) Support for UltraAdminSupport: people, orders and reports under /v1/support/, refunds above a limit asked for, a lost second factor taken off by two operators and 72 hours
+- **0.18.2** (2027-01-02) Help: a question to the team as a conversation, from an application and from the help page, with its own statuses, trust and retention
+- **0.18.1** (2027-01-02) UltraVerify: verify/, operator verify/, v1/verify/
 - **0.18.0** an app's reviews (web/reviews.py)
 - **0.17.0** v1/storage/admin/: the offers
 - **0.16.0** v1/storage/admin/: the figures UltraCloud Admin shows, the hosters and their prices

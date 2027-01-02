@@ -113,6 +113,11 @@ greetd -> /usr/libexec/ultraos/greeter (nwg-hello)
   `~/.config/ultraos/labwc`.
 - **Locking**: UltraDesktop asks logind to lock, and `lock-listener` does it;
   the desktop itself dims the screen and suspends an idle computer.
+- **The camera's switch** in UltraDesktop's bar needs no password:
+  `session/udev/70-ultraos-camera-switch.rules` gives the switch of every USB
+  camera (`authorized` in sysfs) to the group `video`. The installer puts the
+  first user into that group; for another one, `sudo adduser <name> video` and
+  a new sign-in do it, and until then the desktop asks for the password.
 - **In a virtual machine without 3D** the compositor draws in 2D
   (`WLR_RENDERER=pixman`, chosen by `libexec/compositor-environment` after
   asking `eglinfo`): Mesa's software 3D shows pictures before they are finished.

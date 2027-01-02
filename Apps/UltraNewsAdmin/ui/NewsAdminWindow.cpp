@@ -172,7 +172,7 @@ void SignInDialog(UltraCanvasWindowBase* parent, const NewsAdminSettings& settin
             errorOut->SetText(Tr("Enter the email and the password of your operator account."));
             return;
         }
-        // The operator's session is the portal's, the one UltraFeedback Admin signs in with.
+        // The operator's session is the portal's, the one UltraAdminSupport signs in with.
         const auto session = UltraFeedback::AdminClient::SignIn(next.signInUrl, next.email, passwordIn->GetText(), Trimmed(codeIn->GetText()));
         if (!session) {
             errorOut->SetText(session.error.code == "two_factor_required"

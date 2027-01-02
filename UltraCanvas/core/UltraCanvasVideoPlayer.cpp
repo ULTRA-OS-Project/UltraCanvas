@@ -120,7 +120,14 @@ struct UltraCanvasVideoPlayer::Impl {
             SetState(VideoPlaybackState::Stopped);
             if (owner->onEnded) owner->onEnded();
         };
-        s->onError = [this](const std::string& msg) { Fail(msg); };
+        s->onError = [this, s](const std::string& msg) {
+            // A missing decoder is the reason a person can do something about;
+            // the system's words for it name neither the format nor the cure.
+            const auto missing = s->GetMissingDecoders();
+            const bool picture = std::any_of(missing.begin(), missing.end(),
+                                             [](const MissingVideoDecoder& one) { return !one.sound; });
+            Fail(picture ? DescribeMissingVideoDecoders(missing) : msg);
+        };
     }
 
     void Fail(const std::string& msg) {
@@ -220,6 +227,9 @@ const VideoStreamInfo& UltraCanvasVideoPlayer::GetStreamInfo() const {
     return impl->session ? impl->session->GetStreamInfo() : impl->emptyInfo;
 }
 const std::string& UltraCanvasVideoPlayer::GetLastError() const { return impl->lastError; }
+std::vector<MissingVideoDecoder> UltraCanvasVideoPlayer::GetMissingDecoders() const {
+    return impl->session ? impl->session->GetMissingDecoders() : std::vector<MissingVideoDecoder>{};
+}
 
 UCVideoFramePtr UltraCanvasVideoPlayer::GetCurrentFrame() const {
     std::lock_guard<std::mutex> lk(impl->frameMutex);

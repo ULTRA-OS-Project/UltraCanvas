@@ -1,0 +1,31 @@
+{% extends "verify/base_verify.html" %}
+{% block title %}What {{ client.name }} asks for - UltraVerify{% endblock %}
+{% block content %}
+<div class="narrow-lg">
+  <h1>What {{ client.name }} asks for</h1>
+  {% if not missing %}
+  <p>It can be confirmed. {{ client.name }} is told nothing before you say so, on the next page.</p>
+  <p><a class="btn btn-primary" href="{{ back }}">Back to {{ client.name }}</a></p>
+  {% else %}
+  <p>UltraVerify cannot confirm this of you today:</p>
+  <ul>{% for text in missing %}<li>{{ text }}</li>{% endfor %}</ul>
+  {% if open_check %}
+  <p>A check of your identity is open. Once it is done, this can be told.</p>
+  <p><a class="btn btn-primary" href="{% url 'verify:case' open_check.public_id %}">Go on with the check</a></p>
+  {% elif too_young %}
+  <p>Your age is checked, and you are not that old yet. From your birthday on this can be told, without another check.</p>
+  {% elif needs_check %}
+  <p>It takes a check of your identity. It costs nothing, and you need your passport, identity card or residence permit.</p>
+  <form method="post" action="{% url 'verify:identity' %}" class="d-flex flex-wrap gap-2 mb-3">{% csrf_token %}<input type="hidden" name="service" value="{{ client.client_id }}">
+    <button class="btn btn-primary" name="way" value="call">Meet us in a video call</button>
+    {% if picture %}<button class="btn btn-outline-secondary" name="way" value="picture">Send a picture of the document</button>{% endif %}</form>
+  <p class="text-secondary">You have to be {{ youngest }} or older. If you are not, we check nothing and ask you for no document: go back, and go on without it.</p>
+  {% endif %}
+  {% if organisations and not needs_check %}
+  <p>You act for no confirmed organisation. <a href="{% url 'verify:new' %}">Get yours confirmed</a>, or have somebody who acts for it invite you.</p>
+  {% endif %}
+  <p class="mt-4"><a class="btn btn-outline-secondary" href="{{ back }}">Back to {{ client.name }}, without it</a></p>
+  <p class="small text-secondary">{{ client.name }} is not told that you were here, nor what we can confirm and what not.</p>
+  {% endif %}
+</div>
+{% endblock %}

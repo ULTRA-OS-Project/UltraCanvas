@@ -250,4 +250,12 @@ Color AdaptDocumentColorToPage(const Color& color, const Color& page, const Colo
 inline float ThemeCorners(float stated) { return UltraCanvasTheme::Current().shape.Corners(stated); }
 float ThemeCorners(float stated, double width, double height);
 
+// What text of `points` takes by the same arithmetic, without a render
+// context: the line of it, in pixels, and the row around that line with 5 px
+// above and below (RowHeight() is the body text's). The row is also how tall a
+// field is that was given no height - a text input, a dropdown, a spinner -
+// so the fields of a form agree with each other.
+double ThemeLineHeight(double points);
+int ThemeRowHeight(double points);
+
 } // namespace UltraCanvas

@@ -53,7 +53,11 @@ class AffiliateProfile(PaidTo):
     phone_code_expires = models.DateTimeField(null=True, blank=True)
     phone_code_tries = models.PositiveSmallIntegerField(default=0)
     # The identity check's result. No picture of a document is kept: the
-    # operator looks at it and writes down what it says.
+    # operator looks at it and writes down what it says. With UltraVerify the
+    # check is made there, and nothing of it is here but its day and a keyed
+    # hash of the person, by which a second profile is found (verification.py).
+    person_hash = models.CharField(max_length=64, blank=True, db_index=True, editable=False)
+    verify_told = models.DateField(null=True, blank=True, editable=False)
     id_name = models.CharField("name on the document", max_length=200, blank=True)
     id_birth_date = models.DateField("date of birth", null=True, blank=True)
     id_document = models.CharField("document", max_length=16, choices=DOCUMENTS, blank=True)

@@ -19,10 +19,12 @@
             {% if promote_on %}<a class="nav-link{% if request.resolver_match.namespace == 'promote' or name == 'promote' %} active{% endif %}" href="{% url 'promote:home' %}">Advertising</a>{% endif %}
             {% if affiliates_on %}<a class="nav-link{% if name == 'affiliates' %} active{% endif %}" href="{% url 'console:affiliates' %}">Affiliates</a>{% endif %}
             {% if my_role == "owner" or my_role == "developer" %}<a class="nav-link{% if name == 'publisher' %} active{% endif %}" href="{% url 'console:publisher' %}">Publisher profile</a>{% endif %}
+            {% if verify_on and my_role == "owner" %}<a class="nav-link{% if name == 'verification' %} active{% endif %}" href="{% url 'console:verification' %}">Verification</a>{% endif %}
           {% elif my_publisher.may_advertise and promote_on %}
             <a class="nav-link{% if request.resolver_match.namespace == 'promote' %} active{% endif %}" href="{% url 'promote:home' %}">Advertising</a>
             {% if my_publisher.state == "approved" %}<a class="nav-link{% if name == 'apply' %} active{% endif %}" href="{% url 'console:apply' %}">Become a publisher</a>{% endif %}
           {% endif %}
+          {% if verify_on and my_role == "owner" and my_publisher.state == "applied" %}<a class="nav-link{% if name == 'verification' %} active{% endif %}" href="{% url 'console:verification' %}">Verification</a>{% endif %}
           {% if app and my_role == "owner" or app and my_role == "developer" %}
             <div class="sub">{{ app.name }}</div>
             <a class="nav-link{% if name == 'app' or name == 'release' or name == 'release_new' or name == 'package_edit' %} active{% endif %}" href="{% url 'console:app' app.app_id %}">Overview and releases</a>

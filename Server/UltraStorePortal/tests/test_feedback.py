@@ -10,17 +10,21 @@ from __future__ import annotations
 import json
 import shutil
 import tempfile
+from importlib import import_module
 from pathlib import Path
+from types import SimpleNamespace
 
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.db import connection
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from ultrastore_portal.accounts import closure
 from ultrastore_portal.feedback import services
 from ultrastore_portal.feedback.constants import KINDS, STATUSES, seed_products
-from ultrastore_portal.feedback.models import Item, Preference
+from ultrastore_portal.feedback.models import Item, Preference, Product
 from ultrastore_portal.identity import provider
 from ultrastore_portal.identity.models import Client, Grant
 
@@ -29,7 +33,9 @@ STAFF = {"Authorization": "Bearer staff-token"}
 NOBODY: dict = {}
 
 
-class FeedbackCase(TestCase):
+class Service(TestCase):
+    """Two accounts and the calls of the service (test_help.py builds on it as well)."""
+
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.folder, ignore_errors=True)
@@ -50,7 +56,7 @@ class FeedbackCase(TestCase):
         return {"Authorization": "Bearer " + provider.issue_tokens(grant)["access_token"]}
 
     def operator(self, user, password: str) -> dict:
-        """The header of UltraFeedback Admin after this operator signed in at the portal."""
+        """The header of UltraAdminSupport after this operator signed in at the portal."""
         answer = self.client.post("/v1/operators/signin", json.dumps({"email": user.email, "password": password}), content_type="application/json")
         self.assertEqual(answer.status_code, 200, answer.content)
         return {"Authorization": "Bearer " + answer.json()["token"]}
@@ -86,6 +92,8 @@ class FeedbackCase(TestCase):
     def refused(self, response, status: int, code: str):
         self.assertEqual((response.status_code, response.json().get("error")), (status, code), response.content)
 
+
+class FeedbackCase(Service):
     # -- the products ------------------------------------------------------
     def test_seed_list_is_sound(self):
         products = seed_products()
@@ -106,7 +114,7 @@ class FeedbackCase(TestCase):
         ids = [p["id"] for p in data["products"]]
         self.assertIn("app.texter", ids)
         self.assertIn("lib.ultranet", ids)
-        for internal in ("app.demoapp", "app.csslayouttests", "app.ultrastoreadmin", "app.ultrafeedbackadmin", "app.ultramessagecli"):
+        for internal in ("app.demoapp", "app.csslayouttests", "app.ultrastoreadmin", "app.ultraadminsupport", "app.ultramessagecli"):
             self.assertNotIn(internal, ids)
         kinds = [p["kind"] for p in data["products"]]
         self.assertEqual(kinds, sorted(kinds), "the apps, then the libraries")
@@ -130,7 +138,7 @@ class FeedbackCase(TestCase):
 
     def test_kinds_and_statuses(self):
         data = self.get("/v1/kinds").json()
-        self.assertEqual([k["kind"] for k in data["kinds"]], list(KINDS))
+        self.assertEqual([k["kind"] for k in data["kinds"]], list(KINDS[:4]), "an application from before Help does not hear of it (test_help.py)")
         self.assertEqual([k["always_private"] for k in data["kinds"]], [False, False, False, True])
         self.assertEqual(data["roadmap"], ["planned", "in_progress", "shipped"])
         self.assertEqual(set(STATUSES), set(KINDS))
@@ -262,6 +270,43 @@ class FeedbackCase(TestCase):
         self.assertEqual(self.get("/v1/me/following", self.ben).json()["items"], [])
 
     # -- the thread --------------------------------------------------------
+    def test_who_has_an_item(self):
+        """Taken by two at once, the second one is told; and the list of what
+        is mine or nobody's is the service's, not what a page leaves over."""
+        ids = [self.new_item()["id"] for _ in range(3)]
+        take = lambda item, body: self.put(f"/v1/admin/items/{item}", body, STAFF)   # noqa: E731
+        self.assertEqual(take(ids[0], {"assignee": "Dana", "assignee_was": ""}).json()["assignee"], "Dana")
+        late = take(ids[0], {"assignee": "Tom", "assignee_was": "", "priority": "high"})
+        self.assertEqual((late.status_code, late.json()["error"]), (409, "assigned_meanwhile"))
+        self.assertEqual(self.get(f"/v1/admin/items/{ids[0]}", STAFF).json()["priority"], "", "nothing of it is kept")
+        self.assertEqual(take(ids[0], {"assignee": "Tom", "assignee_was": "Dana"}).json()["assignee"], "Tom", "read before, it is no mistake")
+        take(ids[1], {"assignee": "Dana"})
+        found = lambda **query: sorted(i["id"] for i in self.get("/v1/admin/items", STAFF, **query).json()["items"])   # noqa: E731
+        self.assertEqual(found(assignee="Dana", or_nobody="1"), ids[1:])
+        self.assertEqual(found(assignee="Dana"), [ids[1]])
+
+    def test_the_team_searches_the_whole_conversation(self):
+        item, other = self.new_item(), self.new_item(title="Print on both sides", body="My printer can, the app cannot.")
+        team_path = f"/v1/admin/items/{item['id']}"
+        self.post(f"{team_path}/comments", {"body": "Is it the same in a VM?"}, STAFF)
+        self.post(f"{team_path}/comments", {"body": "Ask the toolkit people", "internal": True}, STAFF)
+        self.put(team_path, {"status": "planned"}, STAFF)
+        found = lambda q, who, path: [i["id"] for i in self.get(path, who, q=q).json()["items"]]   # noqa: E731
+        team, board = "/v1/admin/items", "/v1/items"
+        self.assertEqual(found("toolkit", STAFF, team), [item["id"]], "the team's notes too")
+        self.assertEqual(found("toolkit", self.anna, board), [], "which nobody else finds")
+        self.assertEqual(found("bright night", STAFF, team), [item["id"]])
+        self.assertEqual(found("planned", STAFF, team), [], "a change of status is no word of anybody's")
+        self.assertEqual(found("VM", STAFF, team), [item["id"]], "a short word alone is looked for too")
+        self.assertEqual(found("zz", self.anna, board), [], "and is not left out")
+        self.assertEqual(found(" ", STAFF, team), [other["id"], item["id"]])
+
+    def test_the_retired_admin_application_is_offered_no_more(self):
+        services.put_product("app.ultrafeedbackadmin", name="UltraFeedback Admin", kind="app", internal=True)
+        retire = import_module("ultrastore_portal.feedback.migrations.0003_retire_feedback_admin").retire
+        retire(apps, SimpleNamespace(connection=connection))
+        self.assertEqual(list(Product.objects.filter(retired=True).values_list("product_id", flat=True)), ["app.ultrafeedbackadmin"])
+
     def test_the_thread_with_the_team_and_what_is_unread(self):
         item = self.new_item()
         path, team_path = f"/v1/items/{item['id']}", f"/v1/admin/items/{item['id']}"
@@ -314,10 +359,10 @@ class FeedbackCase(TestCase):
         self.assertEqual(self.put(path, {"product": "other"}, STAFF).status_code, 400)
         self.assertEqual(self.put(path, {"product": "other", "product_other": "The website"}, STAFF).json()["product_other"], "The website")
         # The roles: an auditor reads, a support operator writes; the sign-in is the portal's.
-        ada = User.objects.create_user("ada@example.org", "a password of ada's", name="Ada", email_verified=True, is_staff=True, operator_role="auditor")
-        sam = User.objects.create_user("sam@example.org", "a password of sam's", name="Sam", email_verified=True, is_staff=True, operator_role="support")
+        ada = User.objects.create_user("ada@example.org", "a password of ada's", name="Ada", email_verified=True, is_staff=True, operator_roles=["auditor"])
+        sam = User.objects.create_user("sam@example.org", "a password of sam's", name="Sam", email_verified=True, is_staff=True, operator_roles=["support"])
         auditor, support = self.operator(ada, "a password of ada's"), self.operator(sam, "a password of sam's")
-        self.assertEqual(self.get("/v1/admin/me", auditor).json(), {"id": str(ada.pk), "name": "Ada", "role": "auditor"})
+        self.assertEqual(self.get("/v1/admin/me", auditor).json(), {"id": str(ada.pk), "name": "Ada", "role": "auditor", "permissions": sorted(ada.permissions)})
         self.assertEqual(self.get(path, auditor).status_code, 200)
         self.assertEqual(self.put(path, {"priority": "low"}, auditor).status_code, 403)
         self.assertEqual(self.post(f"{path}/comments", {"body": "Hello"}, auditor).status_code, 403)

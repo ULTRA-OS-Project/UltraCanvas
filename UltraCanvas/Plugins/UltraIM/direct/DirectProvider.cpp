@@ -870,7 +870,10 @@ void DirectProvider::AfterLogin() {
         if (!linked && (!email_.empty() || !phone_.empty())) {
             profileUnsent_ |= ProfileName;
             if (profileRelay_ != relay->GetBaseUrl()) {
-                if (!email_.empty()) profileUnsent_ |= ProfileEmail;
+                if (!email_.empty()) {
+                    profileUnsent_ |= ProfileEmail;
+                    addressRefused_ = false;
+                }
                 if (!phone_.empty()) profileUnsent_ |= ProfilePhone;
             }
         }
@@ -893,12 +896,27 @@ void DirectProvider::Enqueue(std::function<void()> job) {
     Wake();
 }
 
+bool DirectProvider::AddressGoesFirst() const {
+    std::lock_guard<std::mutex> lock(accountMutex_);
+    return (profileUnsent_ & ProfileEmail) != 0 && !addressRefused_;
+}
+
+void DirectProvider::TendProfile(int64_t nowMs) {
+    const int64_t lost = profileLostMs_;
+    std::shared_ptr<RelayClient> relay = Relay();
+    if (lost == 0 || !relay || !HasRelaySession()) return;
+    if (nowMs - lost < (relay->IsSocketOpen() ? timings_.profileRetryMs : timings_.sessionCheckMs)) return;
+    SendProfileToRelay(nullptr);
+}
+
 void DirectProvider::SendProfileToRelay(std::function<void(const UltraIMResult&)> onDone) {
     std::shared_ptr<RelayClient> relay = Relay();
     if (!relay || !HasRelaySession()) {
-        if (onDone) onDone(UltraIMResult::Ok());     // the next sign-in sends it
+        profileLostMs_ = NowMs();
+        if (onDone) onDone(UltraIMResult::Ok());     // the sign-in sends it, or TendProfile
         return;
     }
+    profileLostMs_ = 0;
     JSONValue body = JSONValue::MakeObject();
     unsigned sent = 0;
     const std::string name = displayName_;
@@ -915,8 +933,12 @@ void DirectProvider::SendProfileToRelay(std::function<void(const UltraIMResult&)
     // Nothing to send: what the relay has is read instead - whether the
     // address's link went out, and whether another device changed it.
     const std::string url = relay->GetBaseUrl();
-    relay->Request(sent ? "PUT" : "GET", "/v1/profile", sent ? &body : nullptr, [this, onDone, sent, name, email, phone, url](const RelayResponse& r) {
+    const uint64_t asked = AskWhetherItWaits();
+    relay->Request(sent ? "PUT" : "GET", "/v1/profile", sent ? &body : nullptr, [this, onDone, sent, name, email, phone, url, asked](const RelayResponse& r) {
         if (r.Ok()) {
+            // Before the address counts as sent: what waits for others is
+            // held back by the one until it is by the other (Pump).
+            NoteWaitsForEmail(r.body["waits_for_email"].GetBoolean(false), asked);
             {
                 // Taken - unless it was changed again meanwhile: that is still to go.
                 std::lock_guard<std::mutex> lock(accountMutex_);
@@ -925,10 +947,16 @@ void DirectProvider::SendProfileToRelay(std::function<void(const UltraIMResult&)
                 if ((sent & ProfilePhone) && phone_ == phone) profileUnsent_ &= ~static_cast<unsigned>(ProfilePhone);
             }
             SaveProfile();
-            TakeRelayProfile(r.body, url);      // first: a changed address is to be confirmed before the ID chats
+            TakeRelayProfile(r.body, url, asked);
+        } else if (WasAnswered(r)) {
+            std::lock_guard<std::mutex> lock(accountMutex_);
+            if ((sent & ProfileEmail) && email_ == email) addressRefused_ = true;
+        } else {
+            profileLostMs_ = NowMs();           // TendProfile sends it again
         }
+        if (sent & ProfileEmail) Wake();        // what waited for it
         // Out of reach (no answer at all) is no refusal: the profile is
-        // stored here, and the next sign-in sends it - as with no session.
+        // stored here, and goes again (TendProfile) - as with no session.
         if (onDone)
             onDone(r.Ok() || r.status == 0 ? UltraIMResult::Ok() : RelayError(r, UltraIMResultCode::InvalidArgument));
         // Saved, but the address's link or the number's code did not go out:
@@ -946,7 +974,7 @@ void DirectProvider::SendProfileToRelay(std::function<void(const UltraIMResult&)
     });
 }
 
-void DirectProvider::TakeRelayProfile(const JSONValue& body, const std::string& relayUrl) {
+void DirectProvider::TakeRelayProfile(const JSONValue& body, const std::string& relayUrl, uint64_t asked) {
     bool changed = false;
     {
         std::lock_guard<std::mutex> lock(accountMutex_);
@@ -959,7 +987,7 @@ void DirectProvider::TakeRelayProfile(const JSONValue& body, const std::string& 
         take(profileRelay_, relayUrl);
     }
     if (changed) SaveProfile();
-    NoteWaitsForEmail(body["waits_for_email"].GetBoolean(false));
+    NoteWaitsForEmail(body["waits_for_email"].GetBoolean(false), asked);
 }
 
 void DirectProvider::FetchAccountProfile(UltraIMAccountProfileCallback onResult) {
@@ -986,9 +1014,10 @@ void DirectProvider::FetchAccountProfile(UltraIMAccountProfileCallback onResult)
         return;
     }
     const std::string url = relay->GetBaseUrl();
-    relay->Request("GET", "/v1/profile", nullptr, [this, onResult, profile, url](const RelayResponse& r) mutable {
+    const uint64_t asked = AskWhetherItWaits();
+    relay->Request("GET", "/v1/profile", nullptr, [this, onResult, profile, url, asked](const RelayResponse& r) mutable {
         if (r.Ok()) {
-            TakeRelayProfile(r.body, url);
+            TakeRelayProfile(r.body, url, asked);
             {
                 std::lock_guard<std::mutex> lock(accountMutex_);
                 profile.email = email_;
@@ -1482,7 +1511,10 @@ void DirectProvider::UpdateAccountProfile(const UltraIMAccountProfile& profile, 
     {
         std::lock_guard<std::mutex> lock(accountMutex_);
         if (renamed) profileUnsent_ |= ProfileName;
-        if (email != email_) profileUnsent_ |= ProfileEmail;
+        if (email != email_) {
+            profileUnsent_ |= ProfileEmail;
+            addressRefused_ = false;
+        }
         if (phone != phone_) profileUnsent_ |= ProfilePhone;
         email_ = email;
         phone_ = phone;
@@ -4390,11 +4422,12 @@ void DirectProvider::PostToRelay(const std::vector<OutboxEntry>& copies) {
     }
     JSONValue body = JSONValue::MakeObject();
     body.Set("messages", list);
-    relay->Request("POST", "/v1/messages", &body, [this, sealed, kept](const RelayResponse& r) {
+    const uint64_t asked = AskWhetherItWaits();
+    relay->Request("POST", "/v1/messages", &body, [this, sealed, kept, asked](const RelayResponse& r) {
         // The ID's address is to be confirmed first - one that was changed on
         // another device just now, say: nothing is lost, it goes after that.
         const bool waits = r.status == 403 && r.body["error"].GetString() == "email_not_confirmed";
-        if (waits) NoteWaitsForEmail(true);
+        if (waits) NoteWaitsForEmail(true, asked);
         const bool retry = r.status == 0 || r.status >= 500 || r.status == 401 || r.status == 429 || waits;
         // The relay refuses a request as a whole - for one recipient it does
         // not know (someone met on the local network, an ID of another
@@ -4506,6 +4539,12 @@ void DirectProvider::Pump() {
     TendSessions(now);
     AskAgain(now);
     AskAboutWithheld(now);
+    // The ID's address was changed and the relay does not know it yet: that
+    // goes first. Out of the relay's reach the local network goes on, as it
+    // does without a relay. (Read before waitsForEmail_ below, which is set
+    // before this ends.)
+    const bool addressFirst = relay && AddressGoesFirst();
+    const bool nothingYet = addressFirst && relay->IsSocketOpen();
 
     // Whom a copy can be sealed for now, and whose prekeys the relay is to be
     // asked for first; a group's copies wait for all of theirs.
@@ -4538,7 +4577,7 @@ void DirectProvider::Pump() {
             if (stillHere.count(AttemptKey(edit["id"].GetString(), entry.recipient))) continue;
         }
         const std::string user = UserOfAddress(entry.recipient);
-        if (waitsForEmail_ && user != identity_.userId) continue;       // until the address is confirmed
+        if ((nothingYet || waitsForEmail_) && user != identity_.userId) continue;   // until the address is confirmed
         if (KeyOf(user).empty()) {
             FetchUser(user, [this](bool known) { if (known) Wake(); });
             continue;
@@ -4572,7 +4611,7 @@ void DirectProvider::Pump() {
         if (relay && attempt.postedBy.lock() == relay) continue;
 
         if (IsGroupId(entry.conversation)) {
-            const Sealing how = relay ? sealingFor(entry.recipient) : Sealing::Held;
+            const Sealing how = relay && !addressFirst ? sealingFor(entry.recipient) : Sealing::Held;
             if (how == Sealing::Now) groupCopies[entry.clientId].push_back(entry);
             else if (how == Sealing::Asking) waitingGroups.insert(entry.clientId);
             continue;
@@ -4617,7 +4656,8 @@ void DirectProvider::Pump() {
             links_.Ensure(entry.recipient);
         }
         // Without a relay a message waits in the outbox until the link is up.
-        if (relay && (!online || now - entry.timestampMs > timings_.relayFallbackMs) &&
+        if (relay && (!addressFirst || user == identity_.userId) &&
+            (!online || now - entry.timestampMs > timings_.relayFallbackMs) &&
             sealingFor(entry.recipient) == Sealing::Now) {
             if (attempt.relaySplit == 0) relayCopies.push_back(entry);
             else if (attempt.relaySplit == 1) splitCopies[user].push_back(entry);
@@ -4662,6 +4702,7 @@ void DirectProvider::WorkerLoop() {
         jobs.clear();
         TendLinking(NowMs());
         TendSession(NowMs());
+        TendProfile(NowMs());
         if (HasRelaySession()) NoteOnline(NowMs(), false);
         TendHistory(NowMs());
         TendHistoryAsks(NowMs());

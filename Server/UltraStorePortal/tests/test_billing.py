@@ -11,6 +11,7 @@ from decimal import Decimal
 
 from django.core import mail
 from django.test import RequestFactory, override_settings
+from django.utils import timezone
 
 from ultrastore_portal.billing import licence, split
 from ultrastore_portal.billing import services as billing
@@ -322,8 +323,11 @@ class SubscriptionTests(BillingCase):
         self.assertEqual((cancelled["subscription_status"], cancelled["status"]), ("cancelled", "paid"))   # it lasts until the paid period ends
         self.assertEqual((self.calls[0][0], self.calls[0][1]["action"], self.calls[0][1]["rec_payment_id"]),
                          ("https://www.skrill.com/app/query.pl", "cancel_rec_payment", "REC1"))
+        ended = Order.objects.get(public_id=order["order_id"])
+        self.assertEqual((ended.cancelled_by, timezone.now() - ended.cancelled_at < dt.timedelta(minutes=1)), ("buyer", True))
         self.client.post(f"/v1/orders/{order['order_id']}/subscription/cancel?secret={order['secret']}")   # again: Skrill is not asked twice
         self.assertEqual(len(self.calls), 1)
+        self.assertEqual(Order.objects.get(pk=ended.pk).cancelled_at, ended.cancelled_at, "the day is the first one")
 
     def test_an_ended_subscription_downloads_nothing_and_its_licence_reads_expired(self):
         order = self.checkout("org.acme.monthly")

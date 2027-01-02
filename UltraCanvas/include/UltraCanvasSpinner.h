@@ -315,13 +315,19 @@ namespace UltraCanvas {
 
         SpinnerVisualStyle& GetStyle() { return style; }
         const SpinnerVisualStyle& GetStyle() const { return style; }
-        void SetStyle(const SpinnerVisualStyle& s) { StyleSetByHand(); style = s; RequestRedraw(); }
+        void SetStyle(const SpinnerVisualStyle& s) {
+            StyleSetByHand();
+            style = s;
+            if (size.height.isAuto()) InvalidateLayout();   // as tall as its text
+            RequestRedraw();
+        }
         // The field's text size, kept when the theme changes while the
         // colours still follow it - as a label's. (A size written into
         // GetStyle() is the theme's again at the next change.)
-        void SetFontSize(float size) {
+        void SetFontSize(float points) {
             if (!IsApplyingTheme()) fontSizeByHand = true;
-            style.fontStyle.fontSize = size;
+            style.fontStyle.fontSize = points;
+            if (size.height.isAuto()) InvalidateLayout();   // as tall as its text
             RequestRedraw();
         }
         void ApplyTheme(const UltraCanvasTheme& theme) override {
@@ -332,6 +338,10 @@ namespace UltraCanvas {
 
         // ===== BASE OVERRIDES =====
         bool AcceptsFocus() const override { return true; }
+        // The height, when none is given: one row of the field's text
+        // (ThemeRowHeight). The width comes from outside.
+        Size2Df MeasureOwnContent(std::optional<float> definiteContentWidth,
+                                  const CSSLayout::LayoutContext& ctx) override;
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
         bool OnEvent(const UCEvent& event) override;
         bool SetFocus(bool focus = true) override;

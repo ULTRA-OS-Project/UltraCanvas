@@ -234,7 +234,7 @@ def change(request, pk: int):
 
 # ---------------------------------------------------------------- the operator's
 
-@operator_required(to="programmes.manage")
+@operator_required("programmes", to="programmes.manage")
 def operator_ads(request, pk: int | None = None):
     """Ads to confirm: the direct ads and the products' (listing_ads.py),
     in one queue. A decision names the version that was on the page: what

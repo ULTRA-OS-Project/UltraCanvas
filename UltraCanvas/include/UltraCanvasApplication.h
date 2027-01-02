@@ -209,6 +209,7 @@ namespace UltraCanvas {
     friend UltraCanvasWindowBase;
     protected:
         bool volatile running = false;
+        bool displayLost = false;      // NotifyDisplayLost has run
         bool volatile initialized = false;
         std::string appName;
         std::string defaultWindowIconPath;
@@ -254,6 +255,12 @@ namespace UltraCanvas {
         // pointer went out of or into. Nothing where bars always show.
         void RedrawPointedViews(UltraCanvasUIElement* left, UltraCanvasUIElement* entered);
         std::vector<std::weak_ptr<UltraCanvasWindowBase>> activeModalWindows;
+
+        // RequestQuit(): the window whose question is open, and that the
+        // next window's turn comes when it has closed.
+        bool quitUnderWay_ = false;
+        std::weak_ptr<UltraCanvasWindowBase> quitAsks_;
+        void AskNextWindowToQuit();
 
         // Non-owning references to transient UI state. Stored as weak_ptr so a
         // destroyed window/element simply lock()s to nullptr instead of dangling.
@@ -754,9 +761,19 @@ namespace UltraCanvas {
         // the exit-request callback, neither of which is async-signal-safe;
         // this only sets a lock-free flag that the next loop iteration
         // (RunOnce) turns into a RequestExit() on the main thread, so main
-        // returns and the application's own destructors run in order.
+        // returns and the application's own destructors run in order. It wakes
+        // a loop that waits (Linux), whichever thread the signal arrived on.
+        // A second signal SignalPatience or more after one that is still not
+        // answered - the main thread is stuck, or its clean-up is - ends the
+        // process at once, with EXIT_FAILURE and no clean-up. Signals closer
+        // together count as one: a shell and `timeout` send two in a row.
         // Static: a handler has no instance to reach safely.
         static void RequestExitFromSignal();
+        // That a signal asked and the main loop has not seen it yet: for a
+        // loop of someone else's that holds the main thread meanwhile, a
+        // native dialog's, which ends itself then.
+        static bool IsExitSignalled();
+        static constexpr std::chrono::milliseconds SignalPatience{3000};
 
         bool IsInitialized() const { return initialized; }
         bool IsRunning() const { return running; }
@@ -781,8 +798,46 @@ namespace UltraCanvas {
         // logical pixels: Android's touch slop is 8 dp, iOS's about 10 points.
         static constexpr int TouchDragSlop = 10;
         
+        // The application is asked to end, by RequestExit() or by the system,
+        // and nobody may be there to answer a question: the moment to write
+        // down what must not be lost. False refuses. Who asks:
+        //   - RequestExit() itself: the program, a signal
+        //     (RequestExitFromSignal), a newer copy that takes over
+        //     (UltraCanvasSingleInstance).
+        //   - Windows: the session ends (WM_ENDSESSION), too late to refuse,
+        //     and the process ends with this call, without onApplicationExit;
+        //     or an installer wants the program closed, a RequestExit().
+        //   - macOS: a logout, restart or shutdown. The process ends after this
+        //     call, perhaps before onApplicationExit, unless it refuses, which
+        //     calls the logout off. Quit in the Dock or the application menu is a
+        //     RequestQuit().
         std::function<bool()> onApplicationExitRequest;
+
+        // Quit as the person at the screen means it: everything unsaved is
+        // asked about first. macOS calls it for Quit in the application menu
+        // (Cmd+Q) and the Dock; RequestExit() asks nobody.
+        // The windows are asked to close one after the other, the last opened
+        // first and as by their close button (UltraCanvasWindow::Close). One
+        // that refuses stops it; when it refused to ask a question, the next
+        // window's turn comes once the answer has closed it, and an answer
+        // that keeps it open ends the matter. One that hides instead of
+        // closing stays in the background, which Quit is there to end: it
+        // counts as closed. With none left that refuses, RequestExit().
+        // A modal dialog that is open already is to be answered first: it
+        // comes to the front, and nothing else happens.
+        void RequestQuit();
+        // RequestQuit() answered in the application's own way: true. False
+        // leaves it to the above. Called with a modal dialog open too.
+        std::function<bool()> onQuitRequest;
         std::function<void()> onApplicationExit;
+        // The display server closed the connection, and the application ends
+        // right after this call: the end of a session often takes the display
+        // away before the programs are told to quit, and then there is no
+        // onApplicationExitRequest. Nothing can be shown or asked any more; it
+        // is the moment to write down what must not be lost. Called once, on
+        // the main thread. X11 and Wayland - elsewhere a program has no such
+        // connection.
+        std::function<void()> onDisplayLost;
     protected:
         virtual bool InitializeNative() = 0;
         virtual void ShutdownNative() = 0;
@@ -791,6 +846,9 @@ namespace UltraCanvas {
         // At the end of Run(), once the main loop has ended and the windows
         // are gone.
         virtual void RunAfterMainLoop() {};
+        // For the backend that finds its connection closed: calls onDisplayLost,
+        // the first time only.
+        void NotifyDisplayLost();
         virtual void CaptureMouseNative() = 0;
         virtual void ReleaseMouseNative() = 0;
 
@@ -841,6 +899,10 @@ namespace UltraCanvas {
         virtual void InitializeWakeUp() = 0;
         virtual void ShutdownWakeUp() = 0;
 
+        // The eventfd WakeUpEventLoop() writes to, for RequestExitFromSignal(),
+        // which may call write() and no virtual of ours. Set once it is open,
+        // -1 before it is closed.
+        static void SetSignalWakeDescriptor(int fd);
     };
 }
 

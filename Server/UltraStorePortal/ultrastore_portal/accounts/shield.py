@@ -84,7 +84,7 @@ from .models import Counted
 HOUR, DAY = 3600, 24 * 3600
 PUZZLE_SECONDS = 600
 MAX_NONCE_CHARS = 20
-DOORS = ("signup", "resend", "reset")
+DOORS = ("signup", "resend", "reset", "help")
 SIGN_IN = "signin"
 QUARTER = 15 * 60
 

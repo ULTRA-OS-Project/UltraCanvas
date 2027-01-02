@@ -184,6 +184,7 @@
   "Amount": "Amount",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "An unsharp mask after the scale, to win back some of the crispness an enlargement loses",
   "Anchor:": "Anchor:",
+  "and {0} more": "and {0} more",
   "Anti-aliased": "Anti-aliased",
   "Anti-aliased edge": "Anti-aliased edge",
   "Apply or reset the adjustments first": "Apply or reset the adjustments first",
@@ -365,6 +366,7 @@
     "one": "None of the {n} password given before opens this one.",
     "other": "None of the {n} passwords given before opens this one."
   },
+  "Not now": "Not now",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent",
   "Nothing is selected": "Nothing is selected",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first",
@@ -380,6 +382,10 @@
   "Open in new tab": "Open in new tab",
   "Open or Merge": "Open or Merge",
   "Open {0}": "Open {0}",
+  "Open {n} unsaved image again?": {
+    "one": "Open {n} unsaved image again?",
+    "other": "Open {n} unsaved images again?"
+  },
   "Opened {0}": "Opened {0}",
   "Opened {0} (password-protected)": "Opened {0} (password-protected)",
   "Outline (foreground)": "Outline (foreground)",
@@ -525,6 +531,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - Fatal Error",
   "UltraPaint - Settings": "UltraPaint - Settings",
   "UltraPaint cannot open {0}": "UltraPaint cannot open {0}",
+  "UltraPaint was closed before these changes were saved:": "UltraPaint was closed before these changes were saved:",
   "Undo (Ctrl+Z)": "Undo (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "Undo {0} (Ctrl+Z)",
   "Unhandled exception: {0}": "Unhandled exception: {0}",
@@ -543,6 +550,7 @@
     "other": "{0} and {n} more files"
   },
   "{0} could not be applied": "{0} could not be applied",
+  "{0} has been changed since, so its unsaved version opens as a new image": "{0} has been changed since, so its unsaved version opens as a new image",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

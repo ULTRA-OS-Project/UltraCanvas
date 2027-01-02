@@ -98,6 +98,8 @@ struct Profile {
     std::string state;         // "applied", "active", "paused", "blocked", "banned", "closed"
     std::string website, channels, legalName, vatId, payoutDetails, skrillEmail, phone;
     bool phoneVerified = false, identityChecked = false;
+    std::string identityUrl;   // where UltraVerify checks who they are; empty: it has, or the store does it itself
+    std::string identityBy;    // until when somebody who was here before UltraVerify is asked to have that done
     bool leaving = false;      // the account is being deleted: paid out once more, whatever the minimum
     std::string payoutsFrom;   // after a change of where the money goes: the day payouts are made again; empty: they are made
     std::string created, activeSince, superaffiliate;

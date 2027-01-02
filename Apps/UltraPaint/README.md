@@ -81,6 +81,25 @@ brings each image with unsaved changes to the front in turn and asks
 **Save**, **Don't save** or **Cancel** about it; Cancel, or a save that is
 cancelled or fails, keeps everything open and as it was.
 
+**When UltraPaint cannot ask.** Every three minutes UltraPaint keeps a copy of
+each image changed since its last copy, in every window, so a crash or a power
+cut costs the last few minutes at most; the work goes on meanwhile. At a logout,
+restart or shutdown nobody is there to answer either: told to quit by the system,
+by a newer UltraPaint that takes over, by an installer (Windows), or left without
+a display (Linux), it brings the copies up to date first. The next start offers them: **Open** opens
+each in a tab, unsaved and with the file it belongs to, **Delete** throws them
+away, **Not now** asks again at the next start. A copy has the layers and the text
+of the image, not its undo steps, and a password-protected image is protected
+in its copy too. The preview of an open filter window is not in it, a text
+being typed is. It stays until the image has been saved or closed without
+saving. If the image's file has been written in the meantime, the unsaved
+version opens as a new image, so *Save* does not put it over the newer file.
+The copies are `.ucd` files in `~/.local/share/UltraPaint/Recovery` (on
+Windows under `%LOCALAPPDATA%`, on macOS under `~/Library/Application
+Support`). When writing them takes Windows more than five seconds, its shutdown
+screen shows that UltraPaint is saving; *Shut down anyway* there leaves the last
+of the timed copies.
+
 The colour picker has a list of designs in its corner - colour circle,
 slider and square, colour rectangle, or colour and brightness sliders - and
 folds its channels (the HSV / HSL / RGB tabs and sliders) away under
@@ -630,5 +649,6 @@ On both, 3D models do not import: the runtime has no Models plugin.
 | `UltraPaintFilters.{h,cpp}` | The PixelFX filter catalogue and the parameter dialog |
 | `UltraPaintAdjustments.{h,cpp}` | The Adjust panel's stack of adjustments: order, what counts as a change, the composed operation |
 | `UltraPaintAdjustPanel.{h,cpp}` | The Adjust panel: histogram, one-click buttons, the sections' controls, Apply and Reset |
+| `UltraPaintRecovery.{h,cpp}` | The copies kept of unsaved images, every few minutes and when UltraPaint has to quit without asking: taking, writing, listing, opening, removing |
 | `UltraPaintDialogs.{h,cpp}` | New Image, Scale / Canvas Size, Text, Layer Properties, Import (drop / vector raster size) |
 | `UltraPaint.desktop`, `UltraPaint-mimetypes.xml` | The freedesktop shortcut the desktop launches and drops files onto, and the MIME types of `.ucraster` and `.ucd` (an UltraCanvas document; a layered image recognised by its `UCBitmap` signature) |

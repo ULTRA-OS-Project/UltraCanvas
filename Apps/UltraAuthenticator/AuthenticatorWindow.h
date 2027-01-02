@@ -95,6 +95,11 @@ public:
     bool Create();
     void Show();
 
+    // Ends the application from behind the lock screen, whose dialog refuses
+    // to be closed: its own Quit, and the system's (onQuitRequest in
+    // main.cpp). False, and nothing done, while the vault is open.
+    bool QuitLocked();
+
 private:
     // One account's card. Held so the timer can update the code and countdown
     // in place instead of rebuilding the window every second.

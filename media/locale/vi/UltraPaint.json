@@ -39,6 +39,7 @@
   "Amount": "Lượng",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "Mặt nạ làm nét sau khi co giãn, để lấy lại một phần độ sắc nét mà việc phóng to làm mất",
   "Anchor:": "Điểm neo:",
+  "and {0} more": "và {0} mục khác",
   "Anti-aliased": "Khử răng cưa",
   "Anti-aliased edge": "Cạnh khử răng cưa",
   "Apply or reset the adjustments first": "Hãy áp dụng hoặc đặt lại các điều chỉnh trước",
@@ -219,6 +220,7 @@
   "None of the {n} password given before opens this one.": {
     "other": "Không mật khẩu nào trong {n} mật khẩu đã nhập trước đó mở được tệp này."
   },
+  "Not now": "Để sau",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "Không tô gì: màu hoàn toàn trong suốt. Đặt Chế độ thành \"Thay thế\" để làm vùng đó trong suốt",
   "Nothing is selected": "Chưa chọn gì",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "Chưa chọn gì: hãy kéo một vùng bằng công cụ chọn hoặc công cụ Cắt trước",
@@ -234,6 +236,9 @@
   "Open in new tab": "Mở trong tab mới",
   "Open or Merge": "Mở hoặc hợp nhất",
   "Open {0}": "Mở {0}",
+  "Open {n} unsaved image again?": {
+    "other": "Mở lại {n} ảnh chưa lưu?"
+  },
   "Opened {0}": "Đã mở {0}",
   "Opened {0} (password-protected)": "Đã mở {0} (được bảo vệ bằng mật khẩu)",
   "Outline (foreground)": "Viền (tiền cảnh)",
@@ -379,6 +384,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - Lỗi nghiêm trọng",
   "UltraPaint - Settings": "UltraPaint - Cài đặt",
   "UltraPaint cannot open {0}": "UltraPaint không thể mở {0}",
+  "UltraPaint was closed before these changes were saved:": "UltraPaint đã đóng trước khi các thay đổi này được lưu:",
   "Undo (Ctrl+Z)": "Hoàn tác (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "Hoàn tác {0} (Ctrl+Z)",
   "Unhandled exception: {0}": "Ngoại lệ chưa được xử lý: {0}",
@@ -396,6 +402,7 @@
     "other": "{0} và {n} tệp khác"
   },
   "{0} could not be applied": "Không thể áp dụng {0}",
+  "{0} has been changed since, so its unsaved version opens as a new image": "{0} đã thay đổi kể từ đó, nên phiên bản chưa lưu được mở thành ảnh mới",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

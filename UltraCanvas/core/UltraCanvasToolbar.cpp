@@ -129,6 +129,13 @@ namespace UltraCanvas {
 
         // Re-style existing child widgets
         ApplyAppearanceToChildren(previousIconSize);
+
+        if (!toolbarAppearance.enableMagnification && magnificationTimer != 0) {
+            StopMagnificationTimer();
+            magnification.amount = 0.0f;
+            ApplyMagnification();
+        }
+        UpdatePointerFilter();
     }
 
     void UltraCanvasToolbar::SetOverflowMode(ToolbarOverflowMode mode) {
@@ -711,9 +718,14 @@ namespace UltraCanvas {
     void UltraCanvasToolbar::Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) {
         if (overflowMode == ToolbarOverflowMode::Menu && overflowButton) {
             ArrangeWithOverflowMenu(finalRect, ctx);
-            return;
+        } else {
+            UltraCanvasContainer::Arrange(finalRect, ctx);
         }
-        UltraCanvasContainer::Arrange(finalRect, ctx);
+        // The layout put the items at rest; grown ones grow again.
+        if (magnified) {
+            KeepRestBounds();
+            ApplyMagnification();
+        }
     }
 
     void UltraCanvasToolbar::ArrangeWithOverflowMenu(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) {
@@ -967,11 +979,6 @@ namespace UltraCanvas {
         if (overflowMode == ToolbarOverflowMode::Scroll) {
             RenderScrollHints(ctx);
         }
-
-        // Render dock magnification effect if enabled
-        if (toolbarAppearance.enableMagnification && hoveredItemIndex >= 0) {
-            RenderDockMagnification(ctx);
-        }
     }
 
     bool UltraCanvasToolbar::OnEvent(const UCEvent& event) {
@@ -1026,12 +1033,6 @@ namespace UltraCanvas {
             }
         }
 
-        // Track mouse position for magnification
-        if (toolbarAppearance.enableMagnification && event.type == UCEventType::MouseMove) {
-            mousePosition = Point2Di(event.pointer.x, event.pointer.y);
-            CalculateMagnification();
-        }
-
         return UltraCanvasContainer::OnEvent(event);
     }
 
@@ -1082,6 +1083,13 @@ namespace UltraCanvas {
             reorderCandidate = -1;
             reorderActive = false;
         }
+        // Out of its window the pointer is not over it.
+        if (win != GetWindow()) {
+            StopMagnificationTimer();
+            pointerNear = false;
+            magnification.amount = 0.0f;
+            ApplyMagnification();
+        }
         UltraCanvasContainer::SetWindow(win);
         UpdatePointerFilter();
     }
@@ -1093,7 +1101,7 @@ namespace UltraCanvas {
     }
 
     bool UltraCanvasToolbar::NeedsPointerFilter() const {
-        return IsItemReorderingEnabled() || HasContextMenu() ||
+        return IsItemReorderingEnabled() || HasContextMenu() || toolbarAppearance.enableMagnification ||
                (overflowMode == ToolbarOverflowMode::Scroll && scrollHints);
     }
 
@@ -1139,7 +1147,8 @@ namespace UltraCanvas {
         if (needed && !pointerFilterInstalled) {
             win->InstallEventFilter(PointerFilterId(),
                                     [this](const UCEvent& e) { return HandlePointerEvent(e); },
-                                    {UCEventType::MouseDown, UCEventType::MouseMove, UCEventType::MouseUp});
+                                    {UCEventType::MouseDown, UCEventType::MouseMove, UCEventType::MouseUp,
+                                     UCEventType::MouseLeave});
             pointerFilterInstalled = true;
         } else if (!needed && pointerFilterInstalled) {
             if (win) win->UnInstallWindowEventFilter(PointerFilterId());
@@ -1150,6 +1159,7 @@ namespace UltraCanvas {
     }
 
     bool UltraCanvasToolbar::HandlePointerEvent(const UCEvent& event) {
+        HandleMagnificationEvent(event);
         return HandleContextMenuEvent(event) || HandleScrollHintEvent(event) || HandleReorderEvent(event);
     }
 
@@ -1453,12 +1463,166 @@ namespace UltraCanvas {
         ApplyButtonAppearance(overflowButton, true);
     }
 
-    void UltraCanvasToolbar::CalculateMagnification() {
-        // TODO: Implement magnification calculation for dock-style
+// ===== MAGNIFICATION =====
+
+    UltraCanvasToolbar::~UltraCanvasToolbar() {
+        StopMagnificationTimer();
     }
 
-    void UltraCanvasToolbar::RenderDockMagnification(IRenderContext* ctx) {
-        // TODO: Implement dock magnification rendering
+    Rect2Df UltraCanvasToolbar::GetItemRestBounds(const UltraCanvasUIElement& item) const {
+        const auto found = restBounds.find(&item);
+        return found != restBounds.end() ? found->second : const_cast<UltraCanvasUIElement&>(item).GetBounds();
+    }
+
+    void UltraCanvasToolbar::KeepRestBounds() {
+        restBounds.clear();
+        for (auto& c : Children()) {
+            auto* child = static_cast<UltraCanvasUIElement*>(c.get());
+            if (child) restBounds[child] = child->GetBounds();
+        }
+    }
+
+    void UltraCanvasToolbar::Magnify(const ItemMagnification& by, bool hostMovesBar) {
+        magnification = by;
+        magnificationFollowed = hostMovesBar;
+        // Items past the bar's own box are drawn, not cut off.
+        if (by.IsActive() && style.clipChildren) {
+            style.clipChildren = false;
+        }
+        ApplyMagnification();
+    }
+
+    void UltraCanvasToolbar::ApplyMagnification() {
+        const bool active = magnification.IsActive() && CanMagnify();
+        if (!active && !magnified) return;
+        if (!magnified) KeepRestBounds();   // at rest now: what it grows from
+        magnified = active;
+
+        const bool vertical = toolbarOrientation == ToolbarOrientation::Vertical;
+        // Which side of an item stays where it is: the one towards the edge
+        // of the window the bar lies on.
+        const bool keepFarSide = vertical ? toolbarPosition == ToolbarPosition::Right
+                                          : toolbarPosition == ToolbarPosition::Bottom;
+        const float origin = active && magnificationFollowed ? magnification.Place(0.0f) : 0.0f;
+        const auto grown = [&](const Rect2Df& rest) {
+            if (!active) return rest;
+            const float from = vertical ? rest.y : rest.x;
+            const float length = vertical ? rest.height : rest.width;
+            const float across = vertical ? rest.width : rest.height;
+            const float place = magnification.Place(from) - origin;
+            const float scale = magnification.ItemScale(from, from + length);
+            Rect2Df now = rest;
+            (vertical ? now.y : now.x) = place;
+            (vertical ? now.height : now.width) = length * scale;
+            (vertical ? now.width : now.height) = across * scale;
+            if (keepFarSide) (vertical ? now.x : now.y) -= across * (scale - 1.0f);
+            return now;
+        };
+        for (auto& c : Children()) {
+            auto* child = static_cast<UltraCanvasUIElement*>(c.get());
+            if (!IsItem(c.get())) continue;
+            const auto rest = restBounds.find(child);
+            if (rest == restBounds.end()) continue;   // added since: placed by the layout to come
+            const Rect2Df now = grown(rest->second);
+            child->SetBounds(now);
+            if (auto* button = dynamic_cast<UltraCanvasButton*>(child)) {
+                const float length = vertical ? rest->second.height : rest->second.width;
+                button->SetIconScale(length > 0.0f ? (vertical ? now.height : now.width) / length : 1.0f,
+                                     active ? magnification.scale : 1.0f);
+            }
+        }
+        // A badge keeps its size and its place at the item's corner.
+        for (const auto& [id, badge] : badgeMap) {
+            const auto rest = restBounds.find(badge.get());
+            const auto item = widgetMap.find(id);
+            if (rest == restBounds.end() || item == widgetMap.end()) continue;
+            const auto itemRest = restBounds.find(item->second.get());
+            if (itemRest == restBounds.end()) continue;
+            const Rect2Df was = itemRest->second, now = grown(was);
+            Rect2Df place = rest->second;
+            const bool right = badgeCorner == BadgeCorner::TopRight || badgeCorner == BadgeCorner::BottomRight;
+            const bool bottom = badgeCorner == BadgeCorner::BottomLeft || badgeCorner == BadgeCorner::BottomRight;
+            place.x += right ? now.Right() - was.Right() : now.x - was.x;
+            place.y += bottom ? now.Bottom() - was.Bottom() : now.y - was.y;
+            badge->SetBounds(place);
+        }
+        RequestRedraw();
+    }
+
+    bool UltraCanvasToolbar::CanMagnify() const {
+        // Items out of view would grow into it, and the pointer's place in
+        // a scrolled bar is not its place along the items.
+        const auto& bar = toolbarOrientation == ToolbarOrientation::Vertical ? verticalScrollbar : horizontalScrollbar;
+        return overflowMode != ToolbarOverflowMode::Scroll || !bar || bar->GetMaxScrollPosition() <= 0;
+    }
+
+    bool UltraCanvasToolbar::HandleMagnificationEvent(const UCEvent& event) {
+        if (!toolbarAppearance.enableMagnification) return false;
+        if (event.type == UCEventType::MouseLeave) {
+            // The pointer out of the window - or off one element onto the
+            // next, whose move follows in the same turn and takes this back.
+            SetPointerNear(false);
+            return false;
+        }
+        if (event.type != UCEventType::MouseMove || !IsVisible()) return false;
+        const Point2Df local = MapToLocal(Point2Df(static_cast<float>(event.pointerWindow.x),
+                                                   static_cast<float>(event.pointerWindow.y)));
+        const bool vertical = toolbarOrientation == ToolbarOrientation::Vertical;
+        const float along = vertical ? local.y : local.x;
+        const float across = vertical ? local.x : local.y;
+        const float length = vertical ? GetHeight() : GetWidth();
+        const float thickness = vertical ? GetWidth() : GetHeight();
+        // Over the bar, or over an item where it has grown past it.
+        const float grow = magnified ? thickness * (toolbarAppearance.magnificationScale - 1.0f) : 0.0f;
+        const float spread = magnified ? magnification.LengthAdded() / 2.0f : 0.0f;
+        const bool farSide = vertical ? toolbarPosition == ToolbarPosition::Right
+                                      : toolbarPosition == ToolbarPosition::Bottom;
+        const bool isNear = CanMagnify() && along >= -spread && along < length + spread &&
+                          across >= (farSide ? -grow : 0.0f) && across < thickness + (farSide ? 0.0f : grow);
+        if (isNear) {
+            magnification.scale = toolbarAppearance.magnificationScale;
+            magnification.radius = toolbarAppearance.magnificationRadius;
+            magnification.pointer = along;
+        }
+        SetPointerNear(isNear);
+        if (isNear && magnification.amount > 0.0f) Magnify(magnification);
+        return false;   // the item under the pointer has it as well
+    }
+
+    void UltraCanvasToolbar::SetPointerNear(bool isNear) {
+        pointerNear = isNear;
+        const float target = isNear ? 1.0f : 0.0f;
+        if (magnification.amount == target && magnified == isNear) return;
+        if (!isNear && !magnified) return;
+        if (!magnified && magnification.amount != 0.0f) magnification.amount = 0.0f;
+        if (magnificationTimer != 0) return;
+        auto* app = UltraCanvasApplication::GetInstance();
+        if (!app) {
+            magnification.amount = target;
+            Magnify(magnification);
+            return;
+        }
+        magnificationStep = std::chrono::steady_clock::now();
+        magnificationTimer = app->StartTimer(16, true, [this](TimerId) { StepMagnification(); });
+    }
+
+    void UltraCanvasToolbar::StepMagnification() {
+        const auto now = std::chrono::steady_clock::now();
+        const float passed = std::chrono::duration<float>(now - magnificationStep).count();
+        magnificationStep = now;
+        auto* app = UltraCanvasApplication::GetInstance();
+        const bool still = !toolbarAppearance.enableAnimations || toolbarAppearance.animationDuration <= 0.0f ||
+                           (app && app->GetHostAppearance().reduceMotion);
+        const float step = still ? 1.0f : passed / toolbarAppearance.animationDuration;
+        magnification.amount = std::clamp(magnification.amount + (pointerNear ? step : -step), 0.0f, 1.0f);
+        if (magnification.amount == (pointerNear ? 1.0f : 0.0f)) StopMagnificationTimer();
+        Magnify(magnification);
+    }
+
+    void UltraCanvasToolbar::StopMagnificationTimer() {
+        if (magnificationTimer == 0) return;
+        if (auto* app = UltraCanvasApplication::GetInstance()) app->StopTimer(magnificationTimer);
+        magnificationTimer = 0;
     }
 
     void UltraCanvasToolbar::RenderShadow(IRenderContext* ctx) {
@@ -1616,6 +1780,7 @@ namespace UltraCanvas {
             return UltraCanvasToolbarBuilder(identifier)
                     .SetOrientation(ToolbarOrientation::Horizontal)
                     .SetAppearance(ToolbarAppearance::MacOSDock())
+                    .SetToolbarPosition(ToolbarPosition::Bottom)
                     .SetDimensions(0, 0, 600, 64)
                     .Build();
         }

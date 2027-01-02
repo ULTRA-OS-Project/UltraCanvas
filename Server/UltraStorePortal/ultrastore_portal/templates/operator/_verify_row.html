@@ -1,0 +1,8 @@
+<tr>
+  <td><a href="{% url 'operator:verify_case' row.case.public_id %}"><b>{% if row.case.organisation %}{{ row.case.organisation.name }}{% else %}A person's identity{% endif %}</b></a>
+    {% if row.case.about_a_person and row.case.organisation %}<div class="small text-secondary">somebody it invited</div>{% endif %}
+    {% if row.case.note %}<div class="small text-secondary">{{ row.case.note }}</div>{% endif %}</td>
+  <td>{% if row.case.about_a_person %}{{ row.case.get_purpose_display }}{% else %}{{ row.case.organisation.kind_of.name }}{% endif %}{% if row.case.purpose == "renewal" %}<div class="small text-secondary">looked at again</div>{% endif %}</td>
+  <td>{{ row.next }}</td>
+  <td class="text-secondary">{{ row.case.since|date:"j M Y" }}</td>
+</tr>

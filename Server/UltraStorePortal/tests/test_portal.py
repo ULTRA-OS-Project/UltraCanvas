@@ -17,10 +17,11 @@ from django.core import mail
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from PIL import Image
 
 from ultrastore_portal.store import catalog, services
-from ultrastore_portal.store.models import App, AuditEntry, CatalogSnapshot, Package, Publisher, Release, Report, TermsVersion
+from ultrastore_portal.store.models import App, AuditEntry, CatalogSnapshot, DownloadDay, Package, Publisher, Release, Report, TermsVersion
 
 User = get_user_model()
 PASSWORD = "a-long-enough-passphrase"
@@ -266,6 +267,8 @@ class PublishingTests(PortalCase):
         response = self.client.get(f"/apps/org.acme.myapp/download/{package.pk}/")
         self.assertRedirects(response, f"/v1/packages/{package.file_name}", fetch_redirect_response=False)
         self.assertEqual(App.objects.get(pk=app.pk).downloads, 1)
+        self.client.get(f"/apps/org.acme.myapp/download/{package.pk}/")
+        self.assertEqual(list(DownloadDay.objects.values_list("app_id", "day", "os", "count")), [(app.pk, timezone.now().date(), package.os, 2)], "and by the day")
 
     def test_the_review_can_ask_for_changes_or_reject_with_a_reason(self):
         publisher = self.make_publisher()

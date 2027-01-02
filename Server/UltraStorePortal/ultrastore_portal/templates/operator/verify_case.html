@@ -1,0 +1,127 @@
+{% extends "operator/base.html" %}
+{% block title %}{% if organisation %}{{ organisation.name }}{% else %}A person's identity{% endif %} - UltraVerify - Operator{% endblock %}
+{% block content %}
+<p class="mb-1"><a href="{% url 'operator:verify' %}">UltraVerify</a></p>
+<div class="page-head"><h1>{% if organisation %}{{ organisation.name }}{% else %}A person's identity{% endif %}</h1>{% include "verify/_case_state.html" with operator_view=True %}</div>
+{% if why_not and case.is_open %}<div class="alert alert-secondary" data-why-not>You read this and decide nothing here. {{ why_not }}</div>{% endif %}
+{% if case.note %}<div class="alert alert-primary">{{ case.note }}</div>{% endif %}
+<div class="panels">
+
+<div class="card"><div class="card-body">
+  <h2>{% if case.about_a_person %}The question{% else %}The three questions{% endif %}</h2>
+  {% include "verify/_questions.html" %}
+  {% if first %}<p class="mt-3 mb-0">First operator: {{ first.display_name }}, {{ case.first_at|date:"j F Y, H:i" }}</p>{% elif kind.two_operators and case.is_open %}<p class="mt-3 mb-0 text-secondary">A {{ kind.name|lower }} needs two operators.</p>{% endif %}
+  {% if may_confirm and not why_not %}<form method="post" class="mt-3">{% csrf_token %}<input type="hidden" name="action" value="confirm"><button class="btn btn-primary">{% if first %}Confirm, as the second operator{% else %}Confirm{% endif %}</button></form>{% endif %}
+</div></div>
+
+{% if twin %}<div class="alert alert-danger mb-0">The same entry is confirmed already: <a href="{% url 'operator:verify_organisation' twin.public_id %}">{{ twin.name }}</a>. This one cannot be confirmed as well: whoever acts for that one adds this person there.</div>{% endif %}
+{% if similar %}<div class="alert alert-warning mb-0" data-similar><b>Look twice.</b> Confirmed already, and easily taken for it:
+  <ul class="mb-0">{% for other, why in similar %}<li><a href="{% url 'operator:verify_organisation' other.public_id %}">{{ other.name }}</a> ({{ other.kind_of.name }}, {{ other.country_name }}) - {{ why }}</li>{% endfor %}</ul></div>{% endif %}
+
+<div class="card"><div class="card-body">
+  <h2>What was asked for</h2>
+  <dl class="facts mb-3">
+    {% if organisation and not case.about_a_person %}
+    <dt>Kind</dt><dd>{{ kind.name }}, {{ organisation.country_name }}</dd>
+    {% if case.said.register or case.said.number %}<dt>Where it is found</dt><dd>{{ case.said.register }} {{ case.said.number }}</dd>{% endif %}
+    {% if case.said.position %}<dt>They say they are</dt><dd>{{ case.said.position }}</dd>{% endif %}
+    {% if how %}<dt>They may act</dt><dd>{{ how }}</dd>{% endif %}
+    <dt>VAT id</dt><dd>{% if organisation.vat_id %}<span class="font-monospace">{{ organisation.vat_id }}</span> - {{ vat_text|default:"not looked up yet" }}
+      {% if organisation.vat_answer.name %}<div class="small">VIES says: <b>{{ organisation.vat_answer.name }}</b></div>{% endif %}
+      {% if organisation.vat_answer.reference %}<div class="small text-secondary">VIES's reference {{ organisation.vat_answer.reference }}, {{ organisation.vat_answer.at }}</div>{% endif %}
+      {% if vat %}<div class="small text-success-emphasis">Counts as theirs until {{ vat.valid_until|date:"j F Y" }}{% if vat.sealed %}: {% if notes %}<span class="text-prewrap" data-opened>{{ notes.vat|default:"It does not open: it was sealed with another key." }}</span>{% else %}how an operator knows is sealed.{% if case.is_open and not why_not %}<form method="post" action="{% url 'operator:verify_notes' case.public_id %}" class="d-inline ms-2">{% csrf_token %}<button class="btn btn-outline-secondary btn-sm">Open it</button></form>{% endif %}{% endif %}{% endif %}</div>{% endif %}{% else %}-{% endif %}</dd>
+    <dt>Website</dt><dd>{% if organisation.domain %}{{ domain_shown }} - {% if domain %}proven{% else %}not proven{% endif %}{% else %}-{% endif %}</dd>
+    {% elif organisation %}<dt>For</dt><dd><a href="{% url 'operator:verify_organisation' organisation.public_id %}">{{ organisation.name }}</a>, whose representative invited them</dd>{% endif %}
+    {% if applicant %}<dt>Account</dt><dd>{{ applicant.display_name }} &lt;{{ applicant.email }}&gt;</dd>{% endif %}
+    <dt>Asked</dt><dd>{{ case.created|date:"j F Y, H:i" }}</dd>
+  </dl>
+  {% if organisation.vat_id and case.is_open and not why_not and not case.about_a_person %}
+  <div class="d-flex flex-wrap gap-2 align-items-start">
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="vat_again"><button class="btn btn-outline-secondary btn-sm">Ask VIES again</button></form>
+    {% if vat_open %}<details{% if failed == "vat" %} open{% endif %}><summary class="btn btn-outline-secondary btn-sm">It is theirs all the same</summary>
+      <form method="post" class="mt-2">{% csrf_token %}<input type="hidden" name="action" value="vat">{% include "_form.html" with form=forms.vat %}<div class="form-text mb-2">Say how you know: the VAT id stands in the imprint of the proven website, on the entry, on a paper of the tax office.</div><button class="btn btn-primary btn-sm">Count it as theirs</button></form></details>{% endif %}
+  </div>{% endif %}
+</div></div>
+
+{% if organisation and not case.about_a_person %}
+<div class="card" id="record"><div class="card-body">
+  <h2>1. The register entry</h2>
+  <p class="text-secondary">{{ kind.exists }}{% if sources %} Look here: {% for name, url in sources %}<a href="{{ url }}" rel="noopener noreferrer" target="_blank">{{ name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.{% endif %}</p>
+  {% if record %}<dl class="facts mb-3" data-record>
+    <dt>Entry</dt><dd>{{ record.facts.register }} {{ record.facts.number }}</dd>
+    <dt>Name</dt><dd>{{ record.facts.name }}</dd>
+    <dt>Address</dt><dd>{{ record.facts.address|linebreaksbr }}</dd>
+    {% if record.facts.link %}<dt>Link</dt><dd class="text-break"><a href="{{ record.facts.link }}" rel="noopener noreferrer" target="_blank">{{ record.facts.link }}</a></dd>{% endif %}
+    {% if record.sealed %}<dt>What it says</dt><dd>{% if notes %}<span class="text-prewrap" data-opened>{{ notes.record|default:"It does not open: it was sealed with another key." }}</span>{% else %}Sealed{% if case.is_open and not why_not %}<form method="post" action="{% url 'operator:verify_notes' case.public_id %}" class="d-inline ms-2">{% csrf_token %}<button class="btn btn-outline-secondary btn-sm">Open it</button></form>{% endif %}{% endif %}</dd>{% endif %}
+    <dt>Read</dt><dd>{{ record.at|date:"j F Y, H:i" }}</dd></dl>{% endif %}
+  {% if case.is_open and not why_not and not case.replied %}<details{% if "record" in todo.operator or failed == "record" %} open{% endif %}><summary>{% if record %}Write it down again{% else %}Write it down{% endif %}</summary>
+    <form method="post" class="mt-3 form-wide">{% csrf_token %}<input type="hidden" name="action" value="record">{% include "_form.html" with form=forms.record %}
+      {% if record %}<p class="small text-secondary">With another address the code of the last letter is worth nothing, and a new letter goes out.{% if case.purpose == "organisation" %} With another name, register or number, who may act for it is decided anew.{% else %} The public page shows the entry it was confirmed with until this one is confirmed.{% endif %}</p>{% endif %}
+      <button class="btn btn-primary">Write it down</button></form></details>{% endif %}
+</div></div>
+
+<div class="card" id="letter"><div class="card-body">
+  <h2>2. The letter</h2>
+  {% if letters %}<div class="table-responsive"><table class="table align-middle"><tbody>{% for letter in letters %}<tr><td>{{ letter.created|date:"j M Y, H:i" }}</td><td class="small">{{ letter.address|linebreaksbr }}</td>
+    <td>{% if letter.used_at %}Entered on {{ letter.used_at|date:"j M Y" }}{% elif letter.live %}On its way, good until {{ letter.expires|date:"j M Y" }}{% if letter.tries %}, {{ letter.tries }} wrong tr{{ letter.tries|pluralize:"y,ies" }}{% endif %}{% else %}Over{% if letter.tries %}, {{ letter.tries }} wrong tr{{ letter.tries|pluralize:"y,ies" }}{% endif %}{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+  {% if case.is_open and record and not why_not and not case.replied %}
+    <p class="text-secondary">It goes to the address in the entry. The code is on the paper and nowhere else: print the page that opens at once. Printing again makes another code, and the one before is worth nothing.</p>
+    <form method="post" action="{% url 'operator:verify_letter' case.public_id %}" target="_blank">{% csrf_token %}<button class="btn {% if 'letter' in todo.operator %}btn-primary{% else %}btn-outline-secondary{% endif %}">Print the letter</button></form>
+  {% elif not record %}<p class="text-secondary mb-0">After the entry is written down.</p>{% endif %}
+</div></div>
+{% endif %}
+
+{% if case.purpose != "renewal" %}
+<div class="card" id="person"><div class="card-body">
+  <h2>{% if case.about_a_person %}The person{% else %}3. The person{% endif %}</h2>
+  {% if identity %}<dl class="facts mb-3" data-identity>
+    <dt>Checked</dt><dd>{{ identity.at|date:"j F Y" }}, {{ identity.get_strength_display|lower }}: {{ document }}, {{ identity.facts.country }}, good until {{ identity.facts.expires }}{% if identity_over %} - <b>over</b>: a new check is needed{% endif %}</dd>
+    <dt>Name</dt><dd>{% if person %}<b data-opened>{{ person.name }}</b>, born {{ person.birthday }}{% else %}Sealed{% endif %}
+      {% if case.is_open and not person and not why_not %}<form method="post" action="{% url 'operator:verify_person' case.public_id %}" class="d-inline ms-2">{% csrf_token %}<input type="hidden" name="proof" value="{{ identity.pk }}"><button class="btn btn-outline-secondary btn-sm">Open it</button></form><div class="small text-secondary">Opening it is written in the audit log.</div>{% endif %}</dd>
+    {% if same_person %}<dt>Other accounts</dt><dd>The same name and birthday: account {% for account in same_person %}{{ account }}{% if not forloop.last %}, {% endif %}{% endfor %}. Twins and namesakes exist: ask before you decide.</dd>{% endif %}</dl>
+  {% endif %}
+  {% if case.way == "picture" %}
+    {% for paper in papers %}<p>A picture, sent {{ paper.created|date:"j M Y" }}. {% if case.is_open and not why_not %}</p><form method="post" action="{% url 'operator:verify_paper' case.public_id paper.pk %}" target="_blank" class="mb-3">{% csrf_token %}<button class="btn btn-outline-secondary btn-sm">Open the picture</button><div class="small text-secondary">Opening it is written in the audit log. Do not save it.</div></form>{% else %}</p>{% endif %}{% empty %}{% if case.is_open %}<p class="text-secondary">No picture is here yet.</p>{% endif %}{% endfor %}
+    {% if case.is_open and papers and not why_not and not case.replied %}<details{% if "picture" in todo.operator or failed == "looked" %} open{% endif %}><summary>Write down what the document says</summary>
+      <form method="post" class="mt-3 form-narrow" autocomplete="off">{% csrf_token %}<input type="hidden" name="action" value="looked">{% include "_form.html" with form=forms.looked %}
+        <p class="small text-secondary">If you can read the document's number, it was not covered: do not write it down. If something cannot be read, ask for another picture below. Somebody under 16 is refused, kindly: we check no child.</p><button class="btn btn-primary">The picture shows this, and it is deleted</button></form></details>{% endif %}
+  {% elif call %}<dl class="facts mb-3"><dt>Video call</dt><dd>{% if call_set %}{{ call.at|date:"l, j F Y, H:i" }} UTC - <a href="{{ call.link }}" rel="noopener noreferrer" target="_blank">{{ call.link }}</a>{% else %}Asked for: {{ call.wish }}{% endif %}</dd></dl>
+    {% if case.is_open and not why_not and not case.replied %}
+    <details{% if "call" in todo.operator or failed == "set_call" %} open{% endif %}><summary>{% if call_set %}Set another time{% else %}Set the time{% endif %}</summary>
+      <form method="post" class="mt-3 form-narrow">{% csrf_token %}<input type="hidden" name="action" value="set_call">{% include "_form.html" with form=forms.set_call %}<button class="btn btn-primary">Set it and write to them</button></form></details>
+    {% if call_set %}
+    <details class="mt-2"{% if "held" in todo.operator or failed == "held" %} open{% endif %}><summary>The call was held: write down what the document says</summary>
+      <form method="post" class="mt-3 form-narrow" autocomplete="off">{% csrf_token %}<input type="hidden" name="action" value="held">{% include "_form.html" with form=forms.held %}
+        <p class="small text-secondary">Do not write the document's number down anywhere, and keep no picture of it.</p><button class="btn btn-primary">The person was met</button></form></details>
+    <form method="post" class="mt-2">{% csrf_token %}<input type="hidden" name="action" value="call_off"><button class="btn btn-outline-secondary btn-sm">It did not take place</button></form>{% endif %}{% endif %}
+  {% elif not identity %}<p class="text-secondary">Not met yet, and no call is asked for.</p>{% endif %}
+
+  {% if not case.about_a_person %}
+  <h3 class="h6 mt-4">May this person act for it?</h3>
+  {% if representative %}<p>{{ representative.get_basis_display }}: {% if notes %}<span class="text-prewrap" data-opened>{{ notes.acts|default:"It does not open: it was sealed with another key." }}</span>{% else %}what was seen is sealed.{% if case.is_open and not why_not %}<form method="post" action="{% url 'operator:verify_notes' case.public_id %}" class="d-inline ms-2">{% csrf_token %}<button class="btn btn-outline-secondary btn-sm">Open it</button></form>{% endif %}{% endif %}</p>
+  {% else %}<p class="text-secondary">{{ kind.acts }}</p>
+    {% if papers %}<ul class="list-group mb-3">{% for paper in papers %}<li class="list-group-item d-flex align-items-center gap-2"><span class="me-auto">{{ paper.kind_name }}, {{ paper.size|filesizeformat }}, sent {{ paper.created|date:"j M Y" }}</span>
+      {% if case.is_open and not why_not %}<form method="post" action="{% url 'operator:verify_paper' case.public_id paper.pk %}" target="_blank">{% csrf_token %}<button class="btn btn-outline-secondary btn-sm">Open it</button></form>{% endif %}</li>{% endfor %}</ul>{% endif %}
+    {% if case.is_open and not why_not and not case.replied %}<details{% if "acts" in todo.operator or failed == "acts" %} open{% endif %}><summary>They may: write down what shows it</summary>
+      <form method="post" class="mt-3 form-wide">{% csrf_token %}<input type="hidden" name="action" value="acts">{% include "_form.html" with form=forms.acts %}<button class="btn btn-primary">They may act for it</button></form></details>{% endif %}
+  {% endif %}{% endif %}
+</div></div>
+{% endif %}
+
+{% include "verify/_talk.html" %}
+
+{% if case.is_open and not why_not %}
+<div class="card" id="decide"><div class="card-body">
+  <h2>{% if case.replied %}The reply to the refusal{% else %}Ask or refuse{% endif %}</h2>
+  {% if case.replied %}
+    <p class="text-secondary">Whoever refused does not decide on the reply. Refused again, it is refused for good.</p>
+    <details{% if failed == "resume" %} open{% endif %}><summary>The reply is right: go on</summary><form method="post" class="mt-3 form-wide">{% csrf_token %}<input type="hidden" name="action" value="resume">{% include "_form.html" with form=forms.resume %}<button class="btn btn-primary">Go on with the check</button></form></details>
+  {% else %}
+    <details{% if failed == "ask" %} open{% endif %}><summary>Ask the applicant</summary><form method="post" class="mt-3 form-wide">{% csrf_token %}<input type="hidden" name="action" value="ask">{% include "_form.html" with form=forms.ask %}<button class="btn btn-primary">Send the question</button></form></details>
+  {% endif %}
+  <details class="mt-2"{% if failed == "refuse" %} open{% endif %}><summary>Refuse</summary><form method="post" class="mt-3 form-wide">{% csrf_token %}<input type="hidden" name="action" value="refuse">{% include "_form.html" with form=forms.refuse %}<p class="small text-secondary">The applicant reads your reason{% if not case.replied %}, and may reply once; another operator decides then{% endif %}.</p><button class="btn btn-soft-danger">Refuse</button></form></details>
+</div></div>
+{% endif %}
+</div>
+<datalist id="countries">{% for code, name in countries %}<option value="{{ code }}">{{ name }}</option>{% endfor %}</datalist>
+{% endblock %}

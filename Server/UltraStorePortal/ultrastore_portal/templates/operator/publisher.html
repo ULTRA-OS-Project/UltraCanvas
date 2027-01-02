@@ -10,6 +10,7 @@
     <dt>Contact</dt><dd>{{ publisher.support_email }}</dd>
     <dt>About</dt><dd>{{ publisher.description|linebreaksbr|default:"-" }}</dd>
     <dt>People</dt><dd>{% for member in members %}{{ member.user.display_name }} &lt;{{ member.user.email }}&gt; ({{ member.role }}){% if not member.user.email_verified %} - address not confirmed{% endif %}<br>{% endfor %}</dd>
+    {% if verify_on %}<dt>Verified</dt><dd>{% if verified_as %}{% if verified_as.id %}<a href="{% url 'operator:verify_organisation' verified_as.id %}">{{ verified_as.name }}</a>, {{ verified_as.register }} {{ verified_as.number }}{% else %}A person whose identity was checked{% endif %}{% else %}<span class="text-danger">No</span>{% if publisher.state == "applied" %}: it is approved once it is. They were told where.{% endif %}{% endif %}</dd>{% endif %}
     <dt>Applied</dt><dd>{{ publisher.created|date:"j F Y, H:i" }}</dd>
     <dt>Terms</dt><dd>{% if publisher.terms_version %}Version {{ publisher.terms_version }} accepted {{ publisher.terms_accepted_at|date:"j F Y" }}{% else %}-{% endif %}</dd>
     {% if publisher.advertiser_only %}<dt>Advertises</dt><dd>Without a shop: every ad of theirs is confirmed one by one (<a href="{% url 'operator:ads' %}">Ads to confirm</a>).{% if publisher.state == "applied" %} Refused, they stay the advertiser they are.{% endif %}</dd>{% endif %}

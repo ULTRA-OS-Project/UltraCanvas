@@ -7,7 +7,10 @@ command line.
                           clicks past the days a link counts, counted by day
                           and removed; the payouts made up that waited for
                           new payout details; every affiliate's risk score
-                          written (a daily timer)
+                          written; with UltraVerify, the identity checks the
+                          programme made itself moved there, and those who
+                          were not met in a video call asked to be (a daily
+                          timer)
     affiliates payouts [--until YYYY-MM-DD]
                           the payouts for everything due on the day - by
                           default the last day of last month (a monthly
@@ -25,6 +28,7 @@ from django.core.management.base import BaseCommand, CommandError
 from ultrastore_portal.affiliates import services
 from ultrastore_portal.affiliates.models import AffiliateProfile
 from ultrastore_portal.billing import paid_to
+from ultrastore_portal.verify import services as verify
 
 
 class Command(BaseCommand):
@@ -44,7 +48,8 @@ class Command(BaseCommand):
     def maintain(self):
         done = services.maintain()
         self.stdout.write(f"{done['approved']} commission(s) approved, {done['released']} holdback(s) released, {done['blocks_ended']} block(s) ended, "
-                          f"{done['clicks_counted']} click(s) counted and removed, {done['made_up']} payout(s) made up, {done['scored']} affiliate(s) scored")
+                          f"{done['clicks_counted']} click(s) counted and removed, {done['made_up']} payout(s) made up, {done['scored']} affiliate(s) scored"
+                          + (f", {done['moved']} identity check(s) moved to UltraVerify, {done['asked']} affiliate(s) asked to be met" if verify.enabled() else ""))
 
     def payouts(self, until):
         try:

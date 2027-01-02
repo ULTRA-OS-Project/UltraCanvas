@@ -128,6 +128,17 @@ static void TestWriterBytes() {
     }
     Check(pointsRight, "each INDX entry names its section's header, stored and whole length");
     Check(U32At(file, p + 8 + 12) < big.size(), "a compressible section is stored smaller");
+
+    // Pixels are packed for speed, which the stream's header says (RFC 1950:
+    // level 0 of 3); anything else for size.
+    UCD::Writer both("UCBitmap");
+    both.AddSection("BMAP", big);
+    both.AddSection("LAYR", big);
+    Check(both.WriteToBuffer(file, err), "a container of pixels and of something else is written");
+    const auto levelOf = [&](size_t entry) {
+        return file[static_cast<size_t>(U64At(file, 28 + 12 + 8 + entry * 20 + 4)) + 12 + 1] >> 6;
+    };
+    Check(levelOf(0) == 0 && levelOf(1) > 0, "pixels are packed fast, the rest small");
 }
 
 static void TestRoundTrip() {

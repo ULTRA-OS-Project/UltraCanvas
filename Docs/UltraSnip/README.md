@@ -152,8 +152,9 @@ With *Video* chosen, the area you pick is recorded instead:
 Matroska, or WebM with VP9, as the settings say), at the frame rate set
 there (5 to 60 a second; more is smoother and larger). A small bar
 appears beside the area - above it, else below, else at the top of the
-screen - with the elapsed time, *Pause* / *Resume* and *Stop*. The pause is
-left out of the recording. After *Stop* the recording plays in the window,
+screen - with the elapsed time, a button each for the computer's sound and the
+microphone, *Pause* / *Resume* and *Stop*. The pause is left out of the
+recording. After *Stop* the recording plays in the window,
 with *Save as* (a copy under another name) and *Open folder*. The file is
 written as it goes, so a recording cut short by a crash or a power cut still
 plays up to its last seconds.
@@ -176,11 +177,23 @@ picture, each with a tick of its own:
   `wlr-screencopy` (labwc, Sway, Hyprland - ULTRA OS's own session is labwc).
   GNOME and KDE on Wayland do not offer it, so the tick is grey there.
 
+The **loudspeaker and the microphone button on the recording bar** are the same
+two choices, for the recording that is running: a click switches the sound on
+or off from that moment, and the symbol is struck out while it is off. The
+choice is kept for the next recording, so the settings need not be opened for
+it. Off closes the device, so the system no longer shows UltraSnip as listening.
+A microphone that is not connected or is switched off cannot be switched on;
+a hint at the button says which it is, and the recording goes on. The
+loudspeaker button is missing where the system does not let the computer's
+sound be recorded, and both are where no sound can be recorded.
+
 Both sounds are mixed into one track (48 kHz stereo; AAC in MP4 and Matroska,
 Opus in WebM), and a pause is left out of the sound as it is of the picture.
 When the computer's sound cannot be opened the recording is made without it,
 and when the microphone goes away in the middle the picture goes on; the status
-line says so after *Stop*. With both ticks off the file has no sound track.
+line says so after *Stop*. A file says at its beginning whether it has a sound
+track, and either sound may be switched on later, so with both off the track is
+there and silent.
 
 Not yet: a recording on a build whose VideoFX has no FFmpeg - *Start* says so
 then, and pictures still work.
@@ -228,6 +241,6 @@ change is kept in the settings folder and shows at the next start.
 | `ui/UltraSnipRecorder.*` | The recording thread: `CaptureScreenArea` at the frame rate, with the pointer where asked, into `VideoFXFrameRecorder`; the clock that leaves pauses out |
 | `ui/UltraSnipSound.*` | The recording's sound: `SoundMixer` lays what each source delivers on the recording's clock, fills in silence where nothing plays and mixes them (no device in it, so `Tests/UltraSnipSoundTest.cpp` runs it); `UltraSnipSound` opens the computer's sound and the microphone through `UltraCanvasAudioRecorder` in live mode |
 | `ui/UltraSnipScreenChooser.*` | Which monitor a whole-screen snip takes: a window kept above the dimmed screen with an `UltraCanvasButton` a monitor (its part of the capture as the icon, its number as the text) and *All*; the monitors and their pictures come from `ScreensInShot` and `ShrinkToFit` in `ui/UltraSnipCapture.*` |
-| `ui/UltraSnipRecordingBar.*` | The floating bar: a notification-type window (above everything, never taking the keyboard) with the time, Pause / Resume and Stop |
+| `ui/UltraSnipRecordingBar.*` | The floating bar: a notification-type window (above everything, never taking the keyboard) with the time, the two sound buttons, Pause / Resume and Stop |
 | `ui/UltraSnipWindow.*` | The window: the bar (`UltraCanvasButton`, two `UltraCanvasSegmentedControl`s, an `UltraCanvasDropdown`), the result (`UltraCanvasImageElement` / `UltraCanvasMediaViewer`), the actions and the Settings button, and the capture step by step |
 | `main.cpp` | The command line and the single instance |

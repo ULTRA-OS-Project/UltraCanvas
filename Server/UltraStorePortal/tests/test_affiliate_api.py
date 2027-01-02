@@ -18,7 +18,8 @@ from django.test import override_settings
 from django.utils import timezone
 
 from ultrastore_portal.accounts.models import User
-from ultrastore_portal.affiliates import services, texts
+from ultrastore_portal import texts
+from ultrastore_portal.affiliates import services
 from ultrastore_portal.affiliates.models import AffiliateProfile, Click, Commission, Holdback
 from ultrastore_portal.identity import provider
 from ultrastore_portal.identity.models import Client, Grant

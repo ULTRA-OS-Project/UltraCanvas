@@ -53,6 +53,15 @@ public:
     // file could not be completed (it may still be partly playable).
     bool Stop(std::string* error = nullptr);
 
+    // The computer's sound and the microphone, on or off while the recording
+    // runs (or is paused), where CanSwitchSound. False with the reason when a
+    // source cannot be opened; the recording goes on without it.
+    bool CanSwitchSound() const { return sound_ != nullptr; }
+    bool SwitchComputerSound(bool on, std::string* error = nullptr);
+    bool SwitchMicrophone(bool on, std::string* error = nullptr);
+    bool ComputerSoundOn() const;
+    bool MicrophoneOn() const;
+
     bool IsRecording() const { return running_.load(); }
     bool IsPaused() const { return paused_.load(); }
     // Seconds of recording made so far (pauses left out)
@@ -77,7 +86,7 @@ private:
     double SoundClock() const;
 
     std::unique_ptr<VideoFX::VideoFXFrameRecorder> recorder_;
-    std::unique_ptr<UltraSnipSound> sound_;      // null: a recording without sound
+    std::unique_ptr<UltraSnipSound> sound_;      // null: the file has no sound track
     std::vector<float> soundChunk_;
     std::string soundNote_;
     std::thread thread_;

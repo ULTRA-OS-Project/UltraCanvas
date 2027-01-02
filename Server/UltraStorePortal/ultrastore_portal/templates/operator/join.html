@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Join the team - UltraStore{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Join the team</h1>
+  <p>{{ invitation.invited_by.display_name|default:"An admin" }} asks you to help look after the ULTRA OS store. With your yes this account becomes an operator's:</p>
+  <ul>{% for row in roles %}<li><b>{{ row.role|capfirst }}</b> - {{ row.about }}</li>{% endfor %}</ul>
+  <p class="text-secondary">What you open there belongs to other people. Every person's page you open is written down, and two-factor sign-in is needed.</p>
+  {% if right %}<form method="post">{% csrf_token %}<button class="btn btn-primary">Yes, join</button> <a class="btn btn-outline-secondary" href="/">Not now</a></form>
+  {% else %}<div class="alert alert-warning">The invitation went to {{ invitation.email }}, and you are signed in as {{ user.email }}. Sign in with that account and open the link again.</div>{% endif %}
+</div>
+{% endblock %}

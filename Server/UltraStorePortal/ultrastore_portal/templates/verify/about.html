@@ -1,0 +1,31 @@
+{% extends "verify/base_verify.html" %}
+{% block title %}UltraVerify - who is behind it{% endblock %}
+{% block content %}
+<div class="wide-text">
+  <h1>UltraVerify</h1>
+  <p class="lead">Is this really that company, that school, that authority? Is somebody old enough? We check it once, and you decide who is told.</p>
+  <p class="d-flex flex-wrap gap-2"><a class="btn btn-primary btn-lg" href="{% url 'account:signin' %}?next={% url 'verify:home' %}">Get yourself checked</a> <a class="btn btn-outline-secondary btn-lg" href="{% url 'verify:new' %}">Get an organisation confirmed</a></p>
+  <p class="text-secondary small">You need an ULTRA OS account. A check costs nothing. Did somebody show you a code? <a href="{% url 'verify:check_page' %}">Check it</a>, without an account.</p>
+  <h2 class="h4 mt-5">For yourself</h2>
+  <div class="row row-cols-1 row-cols-md-3 g-3">
+    <div class="col"><div class="card h-100"><div class="card-body"><b class="font-title">Checked once</b><p class="small text-secondary mb-0">In a video call, or by a picture of your document on which you cover the number yourself. From 16 on: we ask no child for a document.</p></div></div></div>
+    <div class="col"><div class="card h-100"><div class="card-body"><b class="font-title">Told only what it takes</b><p class="small text-secondary mb-0">A service that has to know whether you are 18 hears "yes", and neither your birthday nor your name. It never hears a "no".</p></div></div></div>
+    <div class="col"><div class="card h-100"><div class="card-body"><b class="font-title">Only if you say so</b><p class="small text-secondary mb-0">You are asked each time it is something new. You see who was told what and when, and take it back.</p></div></div></div>
+  </div>
+  <h2 class="h4 mt-5">For an organisation: three questions</h2>
+  <div class="row row-cols-1 row-cols-md-3 g-3">
+    <div class="col"><div class="card h-100"><div class="card-body"><b class="font-title">Does it exist?</b><p class="small text-secondary mb-0">One of us looks up its entry in the official register or directory.</p></div></div></div>
+    <div class="col"><div class="card h-100"><div class="card-body"><b class="font-title">Is it really them?</b><p class="small text-secondary mb-0">We send a letter with a code to the address in that entry - not to one you give us.</p></div></div></div>
+    <div class="col"><div class="card h-100"><div class="card-body"><b class="font-title">May this person act for it?</b><p class="small text-secondary mb-0">We look at their authority, and meet them in a video call with their identity document.</p></div></div></div>
+  </div>
+  <h2 class="h4 mt-5">For whom</h2>
+  <ul>{% for kind in kinds %}<li>{{ kind.name }}</li>{% endfor %}</ul>
+  <h2 class="h4 mt-5">What we keep, and what we never do</h2>
+  <ul>
+    <li>A person decides on every check. No program refuses anybody.</li>
+    <li>Your name and birthday are kept sealed. The number of your document is not written down anywhere, and the call is not recorded.</li>
+    <li>A paper or a picture you send is encrypted, and deleted once it is decided on - after 14 days at the latest.</li>
+    <li>That somebody is not confirmed says nothing about them.</li>
+  </ul>
+</div>
+{% endblock %}

@@ -1,0 +1,7 @@
+<ol class="list-group list-group-flush mb-0">
+  {% for question in questions %}<li class="list-group-item px-0 d-flex gap-3" data-question="{{ question.key }}" data-answered="{{ question.answered|yesno }}">
+    <span class="verify-tick{% if question.answered %} done{% endif %}" aria-hidden="true">{% if question.answered %}&#10003;{% endif %}</span>
+    <div><b>{{ question.text }}</b> <span class="visually-hidden">{% if question.answered %}Answered.{% else %}Still open.{% endif %}</span>
+      <div class="small text-secondary">{% if question.answered %}{{ question.how }}{% else %}{{ question.missing }}{% endif %}</div></div>
+  </li>{% endfor %}
+</ol>

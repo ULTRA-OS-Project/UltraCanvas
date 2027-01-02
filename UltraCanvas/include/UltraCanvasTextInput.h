@@ -692,9 +692,12 @@ public:
     void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
     
     // ===== LAYOUT (CSS Measure/Arrange) =====
-    // TextInput is externally sized (explicit size or parent stretch); it has no
-    // intrinsic size, so the base block measure is sufficient. We only hook
-    // Arrange to re-clamp the horizontal scroll offset when our width changes.
+    // The width comes from outside (an explicit one, or the parent's stretch or
+    // grow). The height, when none is given, is one row of the field's own text
+    // (ThemeRowHeight), or what a style's larger padding needs.
+    Size2Df MeasureOwnContent(std::optional<float> definiteContentWidth,
+                              const CSSLayout::LayoutContext& ctx) override;
+    // Re-clamps the horizontal scroll offset when our width changes.
     void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override;
 
     // ===== EVENT HANDLING (REQUIRED OVERRIDE) =====
