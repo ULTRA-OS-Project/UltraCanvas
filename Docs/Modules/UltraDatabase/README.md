@@ -713,6 +713,11 @@ if (r.code == UltraDbResultCode::DriverNotFound) {
   makes it says so:
   `cfg.options["storage_compatibility_version"] = "v1.4.0"`. A file 1.x made
   stays readable by it, also after DuckDB 2 has written to it.
+- **As the program ends, the driver stops what still runs and closes every
+  database** - on Linux and macOS before the program's own exit handlers
+  (`atexit`) and the destructors of its static objects, since DuckDB 2 takes
+  down tables of its own among those. A statement from there fails with
+  `Misuse`: save what has to be saved before `main` returns.
 - Cursors read rows as DuckDB finds them, and hold none. A cursor inside a
   transaction, or over a temporary table, has DuckDB hold the result instead.
 - A cursor is `Cancelled` only when the program cancelled it. DuckDB 1.5 now and

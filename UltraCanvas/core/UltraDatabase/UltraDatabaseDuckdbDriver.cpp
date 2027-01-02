@@ -751,20 +751,30 @@ public:
     }
 
     // At exit: every link still open, those in the middle of a call stopped.
+    // Then again, until none is: a cursor being opened meanwhile gets a link of
+    // its own, and its query ran on as DuckDB's statics went.
     static void CloseAll() {
-        std::vector<std::shared_ptr<Link>> links;
-        {
-            std::lock_guard<std::mutex> lock(Registry().mutex);
-            for (const auto& entry : Registry().links)
-                if (auto link = entry.lock()) links.push_back(std::move(link));
+        for (;;) {
+            std::vector<std::shared_ptr<Link>> links;
+            {
+                std::lock_guard<std::mutex> lock(Registry().mutex);
+                for (const auto& entry : Registry().links)
+                    if (auto link = entry.lock(); link && link->IsOpen()) links.push_back(std::move(link));
+            }
+            if (links.empty()) return;
+            for (const auto& link : links) link->Interrupt();
+            for (const auto& link : links) link->Close(true);
         }
-        for (const auto& link : links) link->Interrupt();
-        for (const auto& link : links) link->Close(true);
     }
 
 private:
     Link(const Api& api, Database database, Connection connection)
         : api_(api), database_(database), connection_(connection) {}
+
+    bool IsOpen() {
+        std::lock_guard<std::mutex> state(state_);
+        return connection_ != nullptr;
+    }
 
     // Under call_.
     void Sweep() {

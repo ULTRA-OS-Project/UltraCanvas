@@ -2607,7 +2607,7 @@ jobs:
         run: |
           set -eu
           ./UltraDatabaseTests duckdb
-          ctest --output-on-failure --no-tests=error -R "^(UltraDatabaseDuckdbExit(Handler|Beginning)?|UltraDBAdminDuckdb)$"
+          ctest --output-on-failure --no-tests=error -R "^(UltraDatabaseDuckdbExit(Handler|Beginning|Working)?|UltraDBAdminDuckdb)$"
 
       # Trusting a device's self-signed certificate on first use rests on
       # libcurl pinning a public key and handing back the server's
@@ -2960,6 +2960,7 @@ jobs:
               ./UltraDatabaseDuckdbExit
               ./UltraDatabaseDuckdbExit handler
               ./UltraDatabaseDuckdbExit beginning
+              ./UltraDatabaseDuckdbExit working
               (cd bin && ./UltraDBAdminDuckdbTests) 2>&1 | tee "ultradbadmin-duckdb-$version.log"
             )
           done
