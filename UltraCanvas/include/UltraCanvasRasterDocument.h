@@ -87,6 +87,8 @@ struct RasterUndoEntry {
     std::shared_ptr<UCRasterSelection> selectionBefore;
     std::shared_ptr<UCRasterSelection> selectionAfter;
     int widthAfter = 0, heightAfter = 0;
+    // Turned on its side: across is down now, and so are the dots per inch.
+    bool swapsDpi = false;
     int activeLayerAfter = 0;
     size_t Bytes() const;
 };
@@ -103,6 +105,24 @@ public:
     int  GetHeight() const { return height; }
     bool IsValid()   const { return width > 0 && height > 0 && !layers.empty(); }
     Rect2Di GetRect() const { return Rect2Di(0, 0, width, height); }
+
+    // ===== RESOLUTION AND COLOUR PROFILE =====
+    // Dots per inch, which make a picture's size on paper: taken from the file
+    // opened, written into the one saved (a picture file or a *.ucraster; a
+    // *.ucd does not hold them). 0 when the file states none. Scaling keeps
+    // them, as it does in other programs: twice the pixels are twice the size.
+    double GetDpiX() const { return dpiX; }
+    double GetDpiY() const { return dpiY; }
+    // Values that are no resolution (0, negative) take it off. Marks the
+    // document modified; not an undo step.
+    void SetDpi(double x, double y);
+    void SetDpi(double dpi) { SetDpi(dpi, dpi); }
+    // The ICC profile that says what the pixels' red, green and blue are,
+    // empty for plain sRGB. The pixels are never converted, so it is written
+    // back into the file saved: without it a picture in a wider colour space
+    // (Adobe RGB, Display P3) comes out pale. A profile that was for other
+    // pixels than these - a CMYK or grey file's - is not kept.
+    const std::vector<uint8_t>& GetColourProfile() const { return colourProfile; }
 
     // ===== LAYERS =====
     int GetLayerCount() const { return static_cast<int>(layers.size()); }
@@ -409,6 +429,9 @@ private:
     std::shared_ptr<UltraCryptSecureBuffer> ucdPassword;
     bool ucdHidePreview = false;
     bool modified = false;
+
+    double dpiX = 0.0, dpiY = 0.0;
+    std::vector<uint8_t> colourProfile;
 };
 
 } // namespace UltraCanvas

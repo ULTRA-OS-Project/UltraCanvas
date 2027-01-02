@@ -43,3 +43,7 @@ New: straightens a page, takes a shadow off it and removes specks before it is r
 ## UltraCanvas/Plugins/Documents/OCR/src/TesseractOCREngine.cpp
 ## UltraCanvas/Plugins/Documents/OCR/include/UltraCanvasOCRPlugin.h
 OCRConfig::preprocess does what it says (nothing read it), and OCRLine::baselineAngleDeg is filled
+
+## UltraCanvas/include/UltraCanvasRasterDocument.h
+## UltraCanvas/core/UltraCanvasRasterDocument.cpp
+A file's dots per inch and ICC profile are kept from opening to saving, in pictures and in *.ucraster

@@ -242,6 +242,7 @@ void UCRasterDocument::ApplyStructural(const RasterUndoEntry& e, bool toAfter) {
     const int newH = toAfter ? e.heightAfter : e.height;
     const bool sizeChanged = newW != width || newH != height;
     width = newW; height = newH;
+    if (e.swapsDpi) std::swap(dpiX, dpiY);
     layers = toAfter ? e.layersAfter : e.layersBefore;
     activeLayer = std::clamp(toAfter ? e.activeLayerAfter : e.activeLayer, 0,
                              std::max(0, static_cast<int>(layers.size()) - 1));
@@ -591,6 +592,8 @@ void UCRasterDocument::Rotate90(bool clockwise) {
     BeginStructuralUndo(clockwise ? Tr("Rotate 90° Clockwise") : Tr("Rotate 90° Counter-clockwise"));
     for (auto& l : layers) { auto c = l->Clone(); c->Rotate90(clockwise); l = c; }
     std::swap(width, height);
+    std::swap(dpiX, dpiY);
+    pendingStructural.swapsDpi = true;
     selection.Resize(width, height);
     ResetComposite();
     EndStructuralUndo();
@@ -992,6 +995,84 @@ std::shared_ptr<UCRasterLayer> UCRasterDocument::Flatten() const {
 // FILES
 // ===========================================================================
 
+namespace {
+
+// ----- what a file says beside its pixels: dots per inch and ICC profile -----
+
+bool IsResolution(double dpi) { return std::isfinite(dpi) && dpi > 0.0 && dpi <= 100000.0; }
+
+// A profile for red, green and blue, by the colour space its header names
+// (ICC.1, 7.2.8). The one of a CMYK or a grey file says nothing about the RGB
+// pixels made from it, and would turn them into other colours.
+bool IsRgbProfile(const uint8_t* data, size_t size) {
+    return data && size >= 132 && std::memcmp(data + 16, "RGB ", 4) == 0;
+}
+
+#ifdef HAS_LIBVIPS
+struct PrintedSize { double dpiX = 0.0, dpiY = 0.0; };
+
+PrintedSize PrintedSizeOf(const PixelFX::PFXImage& image) {
+    // libvips holds pixels per millimetre, and says 1 where the file says
+    // nothing.
+    const double x = image.xres() * 25.4, y = image.yres() * 25.4;
+    if (!IsResolution(x) || !IsResolution(y) ||
+        (std::abs(image.xres() - 1.0) < 1e-6 && std::abs(image.yres() - 1.0) < 1e-6)) {
+        return {};
+    }
+    // A PNG counts in whole pixels per metre, which makes 300 dpi 299.9994.
+    const auto asStated = [](double dpi) {
+        return std::abs(dpi - std::round(dpi)) < 0.02 ? std::round(dpi) : dpi;
+    };
+    return {asStated(x), asStated(y)};
+}
+
+// Whether the camera was held upright and the picture is stored lying down.
+bool IsStoredOnItsSide(const PixelFX::PFXImage& image) {
+    return image.get_typeof(VIPS_META_ORIENTATION) != 0 && image.get_int(VIPS_META_ORIENTATION) >= 5;
+}
+
+// The profile of a file whose pixels UCRasterLayer::FromPixelFX takes as they
+// are; empty for one it converts to sRGB.
+std::vector<uint8_t> ProfileForPixelsOf(const PixelFX::PFXImage& image) {
+    if (image.bands() < 3) return {};
+    switch (image.interpretation()) {
+        case VIPS_INTERPRETATION_sRGB:
+        case VIPS_INTERPRETATION_RGB:
+        case VIPS_INTERPRETATION_RGB16:
+        case VIPS_INTERPRETATION_MULTIBAND:
+            break;
+        default:
+            return {};
+    }
+    if (image.get_typeof(VIPS_META_ICC_NAME) == 0) return {};
+    size_t size = 0;
+    const void* data = image.get_blob(VIPS_META_ICC_NAME, &size);
+    const auto* bytes = static_cast<const uint8_t*>(data);
+    if (!IsRgbProfile(bytes, size)) return {};
+    return std::vector<uint8_t>(bytes, bytes + size);
+}
+
+// The picture with both set, for the writers to put into the file.
+PixelFX::PFXImage WithPrintedSizeAndProfile(const PixelFX::PFXImage& image, double dpiX, double dpiY,
+                                            const std::vector<uint8_t>& profile) {
+    const bool sized = IsResolution(dpiX) && IsResolution(dpiY);
+    if (!sized && profile.empty()) return image;
+    vips::VImage out = sized ? image.copy(vips::VImage::option()
+                                                  ->set("xres", dpiX / 25.4)
+                                                  ->set("yres", dpiY / 25.4))
+                             : image.copy();
+    // Inches, as the whole numbers of a JPEG and a TIFF are meant: 300 dpi is
+    // 118.11 dots per centimetre, which a JPEG holds as 118.
+    if (sized) vips_image_set_string(out.get_image(), VIPS_META_RESOLUTION_UNIT, "in");
+    if (!profile.empty()) {
+        vips_image_set_blob_copy(out.get_image(), VIPS_META_ICC_NAME, profile.data(), profile.size());
+    }
+    return PixelFX::PFXImage(out);
+}
+#endif
+
+}  // namespace
+
 bool UCRasterDocument::IsProjectFile(const std::string& path) {
     const std::string ext = LowerExt(path);
     return ext == "ucraster" || ext == "ucd";
@@ -1019,6 +1100,13 @@ void UCRasterDocument::SetUCDPassword(const std::string& password, bool hidePrev
     ucdHidePreview = hidePreview;
 }
 
+void UCRasterDocument::SetDpi(double x, double y) {
+    if (!IsResolution(x) || !IsResolution(y)) x = y = 0.0;
+    if (x == dpiX && y == dpiY) return;
+    dpiX = x; dpiY = y;
+    SetModified(true);
+}
+
 bool UCRasterDocument::LoadFromFile(const std::string& path, std::string& error) {
     if (IsUCDFile(path)) return LoadUCD(path, error);
     if (IsProjectFile(path)) return LoadProject(path, error);
@@ -1026,11 +1114,17 @@ bool UCRasterDocument::LoadFromFile(const std::string& path, std::string& error)
     try {
         auto layer = std::make_shared<UCRasterLayer>();
         bool decoded = false;
+        PrintedSize size;
+        std::vector<uint8_t> profile;
         {
             PixelFX::PFXImage img = PixelFX::FileIO::Load(path);
+            size = PrintedSizeOf(img);
+            const bool onItsSide = IsStoredOnItsSide(img);
             // Upright by its EXIF orientation, as the file loader reads
             // every picture (unless it is told to read them as stored).
             try { img = PixelFX::PFXImage(UltraCanvasFileLoader::OrientDecodedImage(img)); } catch (...) {}
+            if (onItsSide && !IsStoredOnItsSide(img)) std::swap(size.dpiX, size.dpiY);
+            profile = ProfileForPixelsOf(img);
             decoded = layer->FromPixelFX(img);
         }
         // Every pixel is now the document's own, so the file has nothing left
@@ -1047,6 +1141,8 @@ bool UCRasterDocument::LoadFromFile(const std::string& path, std::string& error)
         layers.clear();
         layers.push_back(layer);
         SetUCDPassword(std::string());   // another file: its own protection, which is none
+        dpiX = size.dpiX; dpiY = size.dpiY;
+        colourProfile = std::move(profile);
         activeLayer = 0;
         selection.Resize(width, height);
         ResetComposite();
@@ -1120,6 +1216,7 @@ bool UCRasterDocument::ExportToFile(const std::string& path, std::string& error,
             ext == "pbm" || ext == "pfm" || ext == "hdr") {
             img = PixelFX::Colour::Flatten(img);
         }
+        img = WithPrintedSizeAndProfile(img, dpiX, dpiY, colourProfile);
 
         // Nothing in this process may still be holding the destination: an
         // image opened earlier - this document's own file, most of the time -
@@ -1162,6 +1259,17 @@ bool UCRasterDocument::WriteProject(const std::string& path, std::string& error)
     doc.Set("width", width);
     doc.Set("height", height);
     doc.Set("activeLayer", activeLayer);
+    if (dpiX > 0.0 && dpiY > 0.0) {
+        doc.Set("dpiX", dpiX);
+        doc.Set("dpiY", dpiY);
+    }
+    if (!colourProfile.empty()) {
+        if (!zip.AddEntry("colour.icc", colourProfile.data(), colourProfile.size(), true)) {
+            error = TrF("Could not write the file. {0}", FileWriteFailureReason(path, errno));
+            return false;
+        }
+        doc.Set("colourProfile", "colour.icc");
+    }
     JSONValue arr = JSONValue::MakeArray();
     for (size_t i = 0; i < layers.size(); ++i) {
         const auto& l = layers[i];
@@ -1290,6 +1398,15 @@ bool UCRasterDocument::LoadProject(const std::string& path, std::string& error) 
     width = w; height = h;
     layers.swap(loaded);
     SetUCDPassword(std::string());
+    dpiX = doc.Get("dpiX").GetNumber(0.0);
+    dpiY = doc.Get("dpiY").GetNumber(0.0);
+    if (!IsResolution(dpiX) || !IsResolution(dpiY)) dpiX = dpiY = 0.0;
+    colourProfile.clear();
+    const std::string profileFile = doc.Get("colourProfile").GetString("");
+    if (!profileFile.empty() && (!zip.ReadEntry(profileFile, colourProfile) ||
+                                 !IsRgbProfile(colourProfile.data(), colourProfile.size()))) {
+        colourProfile.clear();
+    }
     activeLayer = std::clamp(static_cast<int>(doc.Get("activeLayer").GetInteger(0)), 0, static_cast<int>(layers.size()) - 1);
     selection.Resize(width, height);
     ResetComposite();
@@ -1648,6 +1765,8 @@ bool UCRasterDocument::LoadUCD(const std::string& path, std::string& error, cons
     layers.swap(loaded);
     // Saved again, it stays as protected - and as private - as it was.
     SetUCDPassword(isProtected ? password : std::string(), reader.GetHeader().IsPrivate());
+    dpiX = dpiY = 0.0;   // neither is in a *.ucd
+    colourProfile.clear();
     activeLayer = std::clamp(active, 0, static_cast<int>(layers.size()) - 1);
     selection.Resize(width, height);
     ResetComposite();

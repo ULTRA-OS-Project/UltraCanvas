@@ -4016,6 +4016,24 @@ if(TARGET UltraCanvas AND LIBVIPS_FOUND)
     message(STATUS "    Test registered: ScannedPageTest")
 endif()
 
+# ===== RASTER DOCUMENT RESOLUTION TEST =====
+# The dots per inch and the ICC profile of a picture through UCRasterDocument:
+# opened, saved in each format that holds them, in a project, turned, undone.
+if(TARGET UltraCanvas AND LIBVIPS_FOUND)
+    message(STATUS "  Building RasterDocumentResolutionTest...")
+    add_executable(RasterDocumentResolutionTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/RasterDocumentResolutionTest.cpp)
+    target_include_directories(RasterDocumentResolutionTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(RasterDocumentResolutionTest PRIVATE cxx_std_20)
+    target_link_libraries(RasterDocumentResolutionTest PRIVATE UltraCanvas)
+    set_target_properties(RasterDocumentResolutionTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME RasterDocumentResolutionTest COMMAND RasterDocumentResolutionTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: RasterDocumentResolutionTest")
+endif()
+
 # ===== RICH TEXT EDITOR TEST =====
 # UCRichDocumentEditor — the editing core behind UltraCanvasRichTextEdit:
 # positions, text editing, run splitting/coalescing, character and paragraph

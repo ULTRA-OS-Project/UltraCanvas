@@ -73,7 +73,9 @@ Listed so the next session does not rediscover them:
   editable text object. The Vectorizer plugin (raster → SVG) could be
   offered as *Image → Trace to SVG*.
 - **Colour management.** PixelFX has `IccImport / IccExport`; the editor
-  works in sRGB only.
+  shows every image as if it were sRGB. An image's own profile is kept and
+  written back, so nothing is lost by editing it, but what is seen while
+  editing one in a wider colour space is paler than it is.
 - **16-bit / HDR editing.** Layers are 8-bit; PixelFX handles 16-bit and
   float, so a `UCRasterLayer` with a selectable band format is the natural
   extension.
