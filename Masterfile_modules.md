@@ -2514,14 +2514,20 @@ applications never deal with compression formats themselves;
 
 The file dialogs follow `UltraCanvasDialogManager::SetUseNativeDialogs`: the
 platform's picker, or the framework's `UltraCanvasFileDialog`. What the
-framework's dialog remembers (view, size, Details column widths, last used
-folder - shared by all applications or per application) is
+framework's dialog remembers (view, order, size, Details column widths, last
+used folder - shared by all applications or per application) is
 `UltraCanvas::FileDialogSettings` in `UltraCanvasFileDialogSettings.h`, the
 file `FileDialog.conf` in the UltraCanvas settings folder; the ULTRA OS
 settings application (UOS-Settings, `Apps/UOSSettings`) edits the last used
 folder scope. Every write goes through `FileDialogSettings::Update()`. Its
 folder tree opens with the folders pinned in UltraFiler's tree, read (never
-written) by `ReadFilerTreePins` in `UltraCanvasFilerPins.h`.
+written) by `ReadFilerTreePins` in `UltraCanvasFilerPins.h`; its History,
+Favorites, Home and Computer buttons show what UltraFiler shows, from
+`UltraCanvasFilerHistory.h` (the recorded lists merged with the system's recent
+files; UltraFiler's own History is built on it), `ReadFilerPins`,
+`UltraCanvasFilerHome.h` (what the home folder lists, from UltraFiler's setting)
+and the elements `UltraCanvasComputerPage` and `UltraCanvasDriveCard` (a drive's
+used and free space, `UltraCanvasVolumeSpace.h`).
 
 Save settings - how each format is written (JPEG quality, PNG compression,
 TIFF codec ...) - are described per format (`UltraCanvasFileSaveSettings.h`:

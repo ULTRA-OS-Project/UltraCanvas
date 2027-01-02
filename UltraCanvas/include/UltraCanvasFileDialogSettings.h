@@ -1,7 +1,7 @@
 // include/UltraCanvasFileDialogSettings.h
 // What UltraCanvasFileDialog remembers between showings, per user and shared
-// by every application: the view, the window size, the Details column widths
-// and the last used folder - and whether that folder is one for all
+// by every application: the view, the order of the listing, the window size,
+// the Details column widths and the last used folder - and whether that folder is one for all
 // applications (Global) or kept per application (Individual). ULTRA OS
 // settings (UOS-Settings) edits the last two.
 //
@@ -49,7 +49,13 @@ namespace UltraCanvas {
 
         // ----- look -----
         int view = 0;              // index of the view button (Details, List, icons...)
-        int width = 0;             // window size; 0 = not remembered
+        // What the listing is ordered by, in FilerSortField's order (Name, Size,
+        // Type, Date modified, Date created), and which way.
+        int sortField = 0;
+        bool sortAscending = true;
+        // Window size; 0 = not remembered: the dialog opens at its default
+        // until the user gives it another.
+        int width = 0;
         int height = 0;
         int sizeColumn = 80;       // Details column widths; Name takes the rest
         int typeColumn = 105;

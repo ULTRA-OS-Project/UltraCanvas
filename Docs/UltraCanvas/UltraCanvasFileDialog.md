@@ -4,13 +4,15 @@
 open / save / select-folder dialog. It is built from elements, the same on
 every platform:
 
-- the folder shown as a breadcrumb, as in UltraFiler (a leading **Computer**
-  whose drop-down lists the drives, then one segment per folder: a click
-  opens it, its drop-down lists the folders inside, a right-click offers
-  *Open folder* - in the system's file manager - and *Copy path*; the whole
-  path on hover), after a **Home** button (the user's home folder), a **Computer**
-  button (a drop-down of every drive and mounted volume) and an **Up**
-  button, and with six view buttons (Details, List and four icon sizes);
+- a toolbar with the buttons of UltraFiler's navigation row
+  ([The toolbar](#the-toolbar)): **Home**, **Computer**, **Back**, **Forward**,
+  **History** (a clock), **Favorites** (a heart) and **Up**, then the folder
+  shown as a breadcrumb, as in UltraFiler (a leading **Computer** that opens
+  the Computer page and whose drop-down lists the drives, then one segment per
+  folder: a click opens it, its drop-down lists the folders inside, a
+  right-click offers *Open folder* - in the system's file manager - and *Copy
+  path*; the whole path on hover), then **Sort** and six view buttons (Details,
+  List and four icon sizes);
 - a folder tree (the folders pinned in UltraFiler's tree - see
   [Pinned folders](#pinned-folders) - then Home, the user's places and every
   mounted drive, loaded as each node is expanded) beside the listing of the current folder, which is an
@@ -36,10 +38,36 @@ theme's (`UltraCanvasTheme::Current()` when the dialog is made, or the one
 `ApplyTheme` gives it): the panel, the `ground` band, `line` frames and
 divider, and the fields and buttons in the theme's own styles.
 
-The window can be resized by its frame, and minimized and maximized from its
+The window opens at 800 × 600 until the user gives it another size. It can be
+resized by its frame, and minimized and maximized from its
 title bar (minimized, it is restored from the taskbar or the Dock; the window
 it belongs to stays disabled until it closes); it never gets smaller than
 520 × 380.
+
+## The toolbar
+
+| Button | |
+|---|---|
+| Home | The home folder, listed as UltraFiler lists it: with *Settings > Display > Home folder* set to the predefined folders (the default on Windows) its main folders - Desktop, Documents, Downloads, Music, Pictures, Videos - and its files alone, else everything in it. The main folders have their own pictures, and a line under the listing says how many items are left out, with a button that shows them |
+| Computer | The Computer page in place of the listing ([UltraCanvasComputerPage](UltraCanvasComputerPage.md)): the home and cloud-storage folders, and a card for every mounted drive with its used and free space. The breadcrumb's leading **Computer** and **Up** from a drive's root open it too. No folder is shown there, so **Open** / **Save** / **Select Folder** is greyed out until a folder on the page is selected or a whole path is typed |
+| Back, Forward | The folders shown before, the Computer page among them; greyed out with nothing to step to. A folder that is gone since is passed over |
+| History | The files and folders used lately, newest first: what UltraFiler recorded, merged with the system's own recent files, as UltraFiler's History lists them |
+| Favorites | The files and folders pinned in UltraFiler's Favorites |
+| Up | The folder above |
+| Sort | A menu of what the listing is ordered by - name, size, type, date modified, date created - and ascending or descending. The arrow shows the way; a click on a Details column header and the listing's own context menu change the same order |
+
+History and Favorites take the listing's place with **Files** and **Folders**
+above them, and give it back at a second click. A file there is opened like one
+of the listing (its name goes into the name field, a double-click takes it); a
+folder is gone to. In a Save dialog and a folder picker, which choose a place,
+they list folders alone. The file type and a name typed narrow them as they
+narrow the listing, and what is no longer there is left out. Both are read off
+the UI thread, so a network share that does not answer delays nothing. The
+dialog only reads UltraFiler's lists (`UltraCanvasFilerHistory.h`,
+`UltraCanvasFilerPins.h`, `UltraCanvasFilerHome.h`); on a computer where
+UltraFiler never ran, History shows the system's recent files and Favorites is
+empty. UltraFiler's phones, servers and cloud drives are its own, and are not in
+the dialog.
 
 ## Opening one
 
@@ -118,7 +146,7 @@ A config starts without filters: the dialog then lists every file under an
 | `saveSettingsButton` | Save: the Settings button at the end of the type row, for the chosen type's [save settings](#save-settings) (default `true`; `FileDialogOptions::SetSaveSettingsButton`). Off for a caller whose writer does not read them |
 | `imageWidth`, `imageHeight` | Save: the size of the picture being saved (`FileDialogOptions::SetImageSize`). A bitmap type's Settings then offer [another size](#the-pictures-size) for this save; `GetSaveImageSize()` is the size chosen |
 | `imageIsDrawing` | Save: that picture is a drawing (`FileDialogOptions::SetDrawingSize`) - no pixel size of its own, `imageWidth` x `imageHeight` the size it is drawn at, and it is [drawn sharp at any](#a-drawing) |
-| `width`, `height` | 900 × 560 by default; the size the user left it at wins |
+| `width`, `height` | 800 × 600 by default; a size the user gave it wins |
 
 The result arrives through `onFileSelected(path)` (single modes),
 `onFilesSelected(paths)` (`OpenMultiple`), or `GetSelectedFilePath()` /
@@ -636,9 +664,9 @@ Favorites view are not shown, and with nothing pinned the section is not there.
 
 ## What it remembers
 
-The view, the window size (not a maximized one: the next dialog opens at the
-size it had before), the Details column widths and the last used folder
-are kept between showings in `FileDialog.conf` in the UltraCanvas settings
+The view, the order of the listing, the window size once the user has changed it
+(not a maximized one: the next dialog opens at the size it had before), the
+Details column widths and the last used folder are kept between showings in `FileDialog.conf` in the UltraCanvas settings
 folder (`UltraCanvasFileDialogSettings.h`); the [save settings](#save-settings)
 are in `SaveSettings.conf` beside it. That folder is
 `%APPDATA%\UltraCanvas` on Windows, `~/Library/Application Support/UltraCanvas`

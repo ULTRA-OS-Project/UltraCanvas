@@ -21,6 +21,7 @@ namespace UltraCanvas {
         constexpr int kMinColumn = 44;     // the Filer widget's own minimum
         constexpr int kMaxColumn = 2000;
         constexpr int kViewCount = 6;
+        constexpr int kSortFieldCount = 5;
 
         const char* ScopeName(LastFolderScope scope) {
             return scope == LastFolderScope::Global ? "global" : "individual";
@@ -148,6 +149,8 @@ namespace UltraCanvas {
             int n = 0;
             if (!ParseInt(value, n)) continue;
             if (key == "view" && n >= 0 && n < kViewCount) s.view = n;
+            else if (key == "sort.field" && n >= 0 && n < kSortFieldCount) s.sortField = n;
+            else if (key == "sort.ascending") s.sortAscending = n != 0;
             else if (key == "width" && n >= kMinWidth && n <= kMaxSide) s.width = n;
             else if (key == "height" && n >= kMinHeight && n <= kMaxSide) s.height = n;
             else if (n >= kMinColumn && n <= kMaxColumn) {
@@ -173,6 +176,8 @@ namespace UltraCanvas {
             std::ofstream out(temp, std::ios::trunc);
             if (!out) return false;
             out << "view=" << view << "\n"
+                << "sort.field=" << sortField << "\n"
+                << "sort.ascending=" << (sortAscending ? 1 : 0) << "\n"
                 << "width=" << width << "\n"
                 << "height=" << height << "\n"
                 << "column.size=" << sizeColumn << "\n"

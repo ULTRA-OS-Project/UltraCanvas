@@ -10,7 +10,7 @@
 // collide with.
 //
 // Kept apart from the rest, dependency-free and header-only, for the reason
-// UltraFilerVolumeSpace.h is: the parsing is worth testing on its own, and a
+// UltraCanvasVolumeSpace.h is: the parsing is worth testing on its own, and a
 // test of it should not need the framework, let alone a network module.
 //
 //   ultracloud://ftp-files-example-org/           the drive's root

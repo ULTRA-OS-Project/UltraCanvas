@@ -50,6 +50,16 @@
 // opened on the size it is drawn at. The settings dialog has no text above its
 // controls and no empty room above its buttons.
 //
+// The toolbar is UltraFiler's navigation row: Home, Computer, Back, Forward,
+// History, Favorites, Up, the path, Sort and the views. Computer shows the
+// page of this machine's folders and drives (UltraCanvasComputerPage) in the
+// listing's place, where no file can be named but by its whole path; the clock
+// and the heart list what UltraFiler recorded and has pinned
+// (UltraCanvasFilerHistory.h, UltraCanvasFilerPins.h); the home folder is
+// listed the way UltraFiler is set to (UltraCanvasFilerHome.h). The order is
+// remembered, and the window's size once the user has given it one: 800 x 600
+// until then, also where a settings file still holds the former default.
+//
 // The naming rule and the settings store are checked on their own and always
 // run; the dialog itself is read back from the composited pixels, so that
 // part runs under Xvfb and skips - rather than fails - without a display,
@@ -64,12 +74,17 @@
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCheckbox.h"
+#include "UltraCanvasComputerPage.h"
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasFileDragIcon.h"
+#include "UltraCanvasFileDialogSettings.h"
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasFilerHistory.h"
+#include "UltraCanvasFilerHome.h"
 #include "UltraCanvasFilerPins.h"
 #include "UltraCanvasFilerWidget.h"
 #include "UltraCanvasImage.h"
+#include "UltraCanvasMenu.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasRasterDocument.h"
@@ -81,11 +96,13 @@
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasTreeView.h"
+#include "UltraCanvasVolumeMonitor.h"
 #ifdef HAS_LIBVIPS
 #include "../dialogs/UltraCanvasImageExportDialog.h"
 #endif
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
@@ -94,6 +111,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 #if defined(__linux__)
@@ -130,6 +148,13 @@ static int failCount = 0;
     } while (0)
 
 namespace {
+
+// Exposes the drain of what worker threads post to the UI, which a real
+// application runs once per event-loop iteration.
+class TestApplication : public UltraCanvasApplication {
+public:
+    using UltraCanvasApplicationBase::ProcessPostedTasks;
+};
 
 // The glyphs are drawn in the text colour, as masks: black on the light
 // faces, which with the borders are all lighter than this.
@@ -212,6 +237,53 @@ bool InRecentFiles(const std::filesystem::path& dataHome, const std::string& pat
 #else
     (void)dataHome; (void)path;
 #endif
+    return false;
+}
+
+// The names of the entries a listing shows, in its order, joined by ", ".
+std::string ShownNames(const UltraCanvasFilerWidget& listing) {
+    std::string names;
+    for (const FilerEntry& entry : listing.GetEntries()) {
+        if (!names.empty()) names += ", ";
+        names += entry.name;
+    }
+    return names;
+}
+
+// The element of this identifier in `dialog`, as the type it has.
+template <class Element>
+Element* Part(const std::shared_ptr<UltraCanvasFileDialog>& dialog, const std::string& id) {
+    return dialog ? dynamic_cast<Element*>(dialog->FindChildById(id)) : nullptr;
+}
+
+// A click on a toolbar button, as the button runs it.
+void Click(const std::shared_ptr<UltraCanvasFileDialog>& dialog, const std::string& id) {
+    auto* button = Part<UltraCanvasButton>(dialog, id);
+    if (button && !button->IsDisabled() && button->onClick) button->onClick();
+}
+
+// What is drawn where `element` lies, to tell two looks of it apart.
+std::string PixelsOf(const std::shared_ptr<UltraCanvasFileDialog>& dialog, const UltraCanvasUIElement& element) {
+    for (int frame = 0; frame < 2; ++frame) dialog->UpdateAndRender();
+    const Rect2Df r = element.GetBoundsInWindow();
+    std::string pixels;
+    for (int y = static_cast<int>(r.y); y < static_cast<int>(r.y + r.height); ++y) {
+        for (int x = static_cast<int>(r.x); x < static_cast<int>(r.x + r.width); ++x) {
+            Color px;
+            dialog->GetPixelColor(x, y, px);
+            pixels += {static_cast<char>(px.r), static_cast<char>(px.g), static_cast<char>(px.b)};
+        }
+    }
+    return pixels;
+}
+
+// Runs what worker threads post until `done`, for up to ten seconds.
+bool PumpUntil(TestApplication& app, const std::function<bool()>& done) {
+    for (int pass = 0; pass < 1000; ++pass) {
+        app.ProcessPostedTasks();
+        if (done()) return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
     return false;
 }
 
@@ -671,6 +743,17 @@ int main() {
     std::ofstream(scratch / "listing" / "other.png") << "not really either";
     RedirectSettingsFolder(scratch / "config");
 
+    // A home folder of the test's own, as the platforms that read $HOME have
+    // it: two of the main folders, one the user made and a hidden one.
+#if !defined(_WIN32) && !defined(_WIN64)
+    const fs::path home = scratch / "home";
+    for (const char* leaf : {"Documents", "Pictures", "Workshop", ".hidden"})
+        fs::create_directories(home / leaf, ec);
+    std::ofstream(home / "letter.txt") << "Dear all";
+    setenv("HOME", PathToUtf8(home).c_str(), 1);
+    RedirectSettingsFolder(scratch / "config");   // on macOS HOME is where it is
+#endif
+
     // UltraFiler's pins, as it writes them (UltraFilerFavorites.h): a folder
     // pinned into its tree, a folder that is only a favourite, and a tree pin
     // whose folder is gone.
@@ -686,7 +769,7 @@ int main() {
             << "tree\t1700000002\t" << PathToUtf8(scratch / "pinned" / "Gone") << "\n";
     }
 
-    UltraCanvasApplication app;
+    TestApplication app;
     if (!app.Initialize("FileDialogTest")) SKIP_ALL("the application would not initialise");
     UltraCanvasDialogManager::SetUseNativeDialogs(false);
 
@@ -828,6 +911,19 @@ int main() {
             const float computerX = computer->GetBoundsInWindow().x;
             const float upX = up->GetBoundsInWindow().x;
             TEST("Home comes first, Computer second, then Up", homeX < computerX && computerX < upX);
+            float left = -1.0f;
+            std::string outOfOrder;
+            for (const char* id : {"FileDialogHome", "FileDialogComputer", "FileDialogBack", "FileDialogForward",
+                                   "FileDialogHistory", "FileDialogFavorites", "FileDialogUp", "FileDialogPath",
+                                   "FileDialogSort", "FileDialogView"}) {
+                auto* part = dialog->FindChildById(id);
+                const Rect2Df r = part ? part->GetBoundsInWindow() : Rect2Df(0, 0, 0, 0);
+                if (!part || r.x < left) outOfOrder += std::string(" ") + id;
+                left = r.x + r.width;
+                if (part && left > static_cast<float>(dialog->GetWidth())) outOfOrder += std::string(" ") + id;
+            }
+            TEST("Back, Forward, History and Favorites lie between them, Sort before the views" +
+                 (outOfOrder.empty() ? std::string() : " - not:" + outOfOrder), outOfOrder.empty());
             TEST("Home and Computer show a glyph",
                  FindInk(dialog.get(), static_cast<int>(homeX) + 2,
                          static_cast<int>(home->GetBoundsInWindow().y) + 2,
@@ -869,6 +965,362 @@ int main() {
             TEST("With no folder given and none remembered it opens in the home folder",
                  crumb->GetTooltip() == Canonical(PathFromUtf8(homeVar)));
         }
+    }
+
+    const auto openDialog = [&](const std::string& folder, FileDialogType type = FileDialogType::Open) {
+        FileDialogConfig c;
+        c.title = "File dialog toolbar";
+        c.dialogType = type;
+        c.initialDirectory = folder;
+        c.addToRecent = false;
+        auto made = UltraCanvasDialogManager::CreateFileDialog(c);
+        UltraCanvasDialogManager::ShowDialog(made, nullptr, nullptr);
+        for (int frame = 0; frame < 2; ++frame) made->UpdateAndRender();
+        return made;
+    };
+    const auto shownPath = [](const std::shared_ptr<UltraCanvasFileDialog>& shown) {
+        auto* crumb = Part<UltraCanvasBreadcrumb>(shown, "FileDialogPath");
+        return crumb ? crumb->GetTooltip() : std::string();
+    };
+    const auto isOff = [](const std::shared_ptr<UltraCanvasFileDialog>& shown, const std::string& id) {
+        auto* part = shown ? shown->FindChildById(id) : nullptr;
+        return !part || part->IsDisabled();
+    };
+    const auto shoot = [](const std::shared_ptr<UltraCanvasFileDialog>& shown, const std::string& name) {
+        const char* shotDir = std::getenv("ULTRACANVAS_SCREENSHOT_DIR");
+        if (!shotDir) return;
+        for (int frame = 0; frame < 4; ++frame) shown->UpdateAndRender();
+        WritePpm(shown.get(), static_cast<int>(shown->GetWidth()), static_cast<int>(shown->GetHeight()),
+                 std::string(shotDir) + "/" + name + ".ppm");
+    };
+    const std::string listingFolder = Canonical(scratch / "listing");
+
+    std::cerr << "\n--- Window size ---" << std::endl;
+    {
+        TEST("A file dialog is 800 x 600",
+             std::lround(FileDialogConfig().width) == 800 && std::lround(FileDialogConfig().height) == 600);
+        TEST("... and opens at that size", std::lround(dialog->GetWidth()) == 800 &&
+                                           std::lround(dialog->GetHeight()) == 600);
+        openDialog(listingFolder)->CloseDialog(DialogResult::Cancel);
+        FileDialogSettings kept = FileDialogSettings::Load();
+        TEST("A dialog closed at the size it opened with remembers none", kept.width == 0 && kept.height == 0);
+
+        const auto sizeAfter = [&](int width, int height) {
+            FileDialogSettings::Update([&](FileDialogSettings& s) { s.width = width; s.height = height; });
+            auto shown = openDialog(listingFolder);
+            const std::pair<int, int> size(static_cast<int>(std::lround(shown->GetWidth())),
+                                           static_cast<int>(std::lround(shown->GetHeight())));
+            shown->CloseDialog(DialogResult::Cancel);
+            return size;
+        };
+        TEST("The former default size, left in the settings, is no size the user chose",
+             sizeAfter(900, 560) == std::make_pair(800, 600));
+        TEST("A size the user chose is opened at again", sizeAfter(960, 640) == std::make_pair(960, 640));
+        kept = FileDialogSettings::Load();
+        TEST("... and stays remembered", kept.width == 960 && kept.height == 640);
+        FileDialogSettings::Update([](FileDialogSettings& s) { s.width = 0; s.height = 0; });
+
+        auto resized = openDialog(listingFolder);
+        resized->SetSize(880, 620);
+        resized->CloseDialog(DialogResult::Cancel);
+        kept = FileDialogSettings::Load();
+        TEST("A dialog given another size remembers it", kept.width == 880 && kept.height == 620);
+        FileDialogSettings::Update([](FileDialogSettings& s) { s.width = 0; s.height = 0; });
+    }
+
+    std::cerr << "\n--- Back and Forward ---" << std::endl;
+    {
+        auto shown = openDialog(listingFolder);
+        const std::string inner = Canonical(scratch / "listing" / "A folder");
+        const std::string projects = Canonical(PathFromUtf8(pinnedFolder));
+        TEST("Nothing to go back or forward to in a dialog just opened",
+             isOff(shown, "FileDialogBack") && isOff(shown, "FileDialogForward"));
+        auto* listing = Part<UltraCanvasFilerWidget>(shown, "FileDialogListing");
+        if (listing) listing->SetPath(inner);   // as a double-click on the folder does
+        TEST("A folder opened in the listing can be left with Back",
+             shownPath(shown) == inner && !isOff(shown, "FileDialogBack") && isOff(shown, "FileDialogForward"));
+        Click(shown, "FileDialogBack");
+        TEST("Back shows the folder before", shownPath(shown) == listingFolder &&
+             isOff(shown, "FileDialogBack") && !isOff(shown, "FileDialogForward"));
+        Click(shown, "FileDialogForward");
+        TEST("Forward returns to the one Back left", shownPath(shown) == inner && isOff(shown, "FileDialogForward"));
+        Click(shown, "FileDialogBack");
+        shown->SetCurrentDirectory(projects);   // win32-name-ok: the test includes no <windows.h> and calls the name UltraCanvasModalDialog.h declares
+        TEST("Opening another folder ends what Forward led to", isOff(shown, "FileDialogForward"));
+        Click(shown, "FileDialogBack");
+        TEST("... and Back still leads to the one before it", shownPath(shown) == listingFolder);
+
+        const fs::path passing = scratch / "pinned" / "Passing";
+        fs::create_directories(passing, ec);
+        shown->SetCurrentDirectory(PathToUtf8(passing));   // win32-name-ok: the test includes no <windows.h> and calls the name UltraCanvasModalDialog.h declares
+        shown->SetCurrentDirectory(projects);   // win32-name-ok: the test includes no <windows.h> and calls the name UltraCanvasModalDialog.h declares
+        fs::remove_all(passing, ec);
+        Click(shown, "FileDialogBack");
+        TEST("Back steps over a folder that is gone", shownPath(shown) == listingFolder);
+        Click(shown, "FileDialogForward");
+        TEST("... and Forward leads on from there", shownPath(shown) == projects);
+        shown->CloseDialog(DialogResult::Cancel);
+    }
+
+    std::cerr << "\n--- Computer page ---" << std::endl;
+    {
+        auto shown = openDialog(listingFolder);
+        auto accepted = std::make_shared<std::string>();
+        shown->onFileSelected = [accepted](const std::string& path) { *accepted = path; };
+        auto* listing = Part<UltraCanvasFilerWidget>(shown, "FileDialogListing");
+        auto* name = Part<UltraCanvasTextInput>(shown, "FileDialogName");
+        Click(shown, "FileDialogComputer");
+        auto* page = Part<UltraCanvasComputerPage>(shown, "FileDialogComputerPage");
+        TEST("Computer shows its page in the listing's place",
+             page && page->IsVisible() && listing && !listing->IsVisible());
+        TEST("... with Computer alone as the path", shownPath(shown) == "Computer");
+        if (page) {
+            const auto& cards = page->GetDriveCards();
+            TEST("The page has a card for every mounted drive",
+                 !cards.empty() && cards.size() == ListMountedVolumes().size());
+            TEST("... and the home folder first under Folders",
+                 !page->GetFolderTiles()->GetEntries().empty() &&
+                 page->GetFolderTiles()->GetEntries().front().path == Canonical(PathFromUtf8(GetEnvUtf8(
+#if defined(_WIN32) || defined(_WIN64)
+                         "USERPROFILE"
+#else
+                         "HOME"
+#endif
+                 ))));
+            TEST("The drives' sizes arrive", PumpUntil(app, [&]() {
+                for (const auto& card : page->GetDriveCards())
+                    if (card->GetSpace().known) return true;
+                return false;
+            }));
+            shoot(shown, "computer-page");
+            std::string wide;
+            const Rect2Df frame = page->GetBoundsInWindow();
+            for (const auto& card : page->GetDriveCards()) {
+                const Rect2Df r = card->GetBoundsInWindow();
+                if (r.x < frame.x || r.x + r.width > frame.x + frame.width) wide += " " + card->GetDriveName();
+            }
+            TEST("Every card lies inside the page" + (wide.empty() ? "" : " - not:" + wide), wide.empty());
+        }
+        TEST("Nothing is above it, and there is no order or view to choose",
+             isOff(shown, "FileDialogUp") && isOff(shown, "FileDialogSort") && isOff(shown, "FileDialogView"));
+        // The chosen view is filled with the accent; greyed out it is not.
+        const auto accentInViews = [&]() {
+            for (int frame = 0; frame < 2; ++frame) shown->UpdateAndRender();
+            const Rect2Df r = shown->FindChildById("FileDialogView")->GetBoundsInWindow();
+            const Color accent = UltraCanvasTheme::Current().roles.accent;
+            int count = 0;
+            for (int y = static_cast<int>(r.y); y < static_cast<int>(r.y + r.height); ++y) {
+                for (int x = static_cast<int>(r.x); x < static_cast<int>(r.x + r.width); ++x) {
+                    Color px;
+                    if (shown->GetPixelColor(x, y, px) && px.r == accent.r && px.g == accent.g && px.b == accent.b)
+                        ++count;
+                }
+            }
+            return count;
+        };
+        const int whileOff = accentInViews();
+        TEST("The views look greyed out there", whileOff == 0);
+        TEST("A file cannot be opened from no folder", !shown->ActivateButton(DialogButton::OK));
+        if (name) {
+            name->SetText("picture.png");
+            if (name->onTextChanged) name->onTextChanged("picture.png");
+            if (name->onEnterPressed) name->onEnterPressed("picture.png");
+            TEST("... nor by a bare name", accepted->empty() && shown->IsWindowVisible());
+            name->SetText("");
+            if (name->onTextChanged) name->onTextChanged("");
+        }
+        Click(shown, "FileDialogBack");
+        TEST("Back leaves the page for the folder before it",
+             shownPath(shown) == listingFolder && listing && listing->IsVisible() && page && !page->IsVisible());
+        TEST("... where the chosen view has its colour again", accentInViews() > 100);
+        Click(shown, "FileDialogForward");
+        TEST("... and Forward returns to it", page && page->IsVisible() && shownPath(shown) == "Computer");
+        if (page && !page->GetDriveCards().empty() && page->GetDriveCards().front()->onOpen) {
+            const std::string root = page->GetDriveCards().front()->GetDrivePath();
+            page->GetDriveCards().front()->onOpen();
+            TEST("A click on a drive opens it",
+                 shownPath(shown) == Canonical(PathFromUtf8(root)) && listing->IsVisible() && !page->IsVisible());
+#if !defined(_WIN32) && !defined(_WIN64)
+            shown->SetCurrentDirectory("/");   // win32-name-ok: the test includes no <windows.h> and calls the name UltraCanvasModalDialog.h declares
+#endif
+            Click(shown, "FileDialogUp");
+            TEST("Up from a drive's root leads to the page", page->IsVisible());
+        }
+        if (name) {
+            const std::string whole = PathToUtf8(scratch / "listing" / "picture.png");
+            name->SetText(whole);
+            if (name->onTextChanged) name->onTextChanged(whole);
+            TEST("A whole path is a file on the page too",
+                 shown->ActivateButton(DialogButton::OK) && *accepted == whole);
+        }
+        if (shown->IsWindowVisible()) shown->CloseDialog(DialogResult::Cancel);
+    }
+
+#if !defined(_WIN32) && !defined(_WIN64)
+    std::cerr << "\n--- Home folder ---" << std::endl;
+    {
+        const std::string homeFolder = Canonical(home);
+        auto shown = openDialog(listingFolder);
+        Click(shown, "FileDialogHome");
+        auto* listing = Part<UltraCanvasFilerWidget>(shown, "FileDialogListing");
+#if !defined(__APPLE__)
+        TEST("Home lists the whole home folder where UltraFiler does",
+             listing && ShownNames(*listing) == "Documents, Pictures, Workshop, letter.txt");
+#endif
+        TEST("... and says that something is hidden",
+             listing && listing->GetHiddenItemCount() > 0 &&
+             listing->GetHiddenItemsNotice() == FilerHiddenNotice::WhenAnyHidden);
+        if (listing && listing->folderIconProvider && !listing->GetEntries().empty()) {
+            const std::string icon = listing->folderIconProvider(listing->GetEntries().front());
+            TEST("Documents has its own picture", icon.find("folder-documents.svg") != std::string::npos);
+        }
+        shoot(shown, "home-folder");
+        shown->SetCurrentDirectory(listingFolder);   // win32-name-ok: the test includes no <windows.h> and calls the name UltraCanvasModalDialog.h declares
+        TEST("The notice is the home folder's alone",
+             listing && listing->GetHiddenItemsNotice() == FilerHiddenNotice::NoNotice);
+        shown->CloseDialog(DialogResult::Cancel);
+
+        // UltraFiler > Settings > Display > Home folder: predefined folders.
+        fs::create_directories(FilerSettingsFile().parent_path(), ec);
+        std::ofstream(FilerSettingsFile()) << "display.home.content = predefined\n";
+        shown = openDialog(listingFolder);
+        Click(shown, "FileDialogHome");
+        listing = Part<UltraCanvasFilerWidget>(shown, "FileDialogListing");
+        TEST("UltraFiler set to the main folders alone is followed",
+             listing && ShownNames(*listing) == "Documents, Pictures, letter.txt");
+        shown->CloseDialog(DialogResult::Cancel);
+        fs::remove(FilerSettingsFile(), ec);
+    }
+#endif
+
+    std::cerr << "\n--- History and Favorites ---" << std::endl;
+    {
+        const std::string picture = Canonical(scratch / "listing" / "picture.png");
+        const std::string other = Canonical(scratch / "listing" / "other.png");
+        const std::string inner = Canonical(scratch / "listing" / "A folder");
+        {
+            std::ofstream out(FilerHistoryFile());
+            out << "# UltraFiler History\n"
+                << "file\t1700000100\t1\t" << other << "\n"
+                << "file\t1700000200\t3\t" << picture << "\n"
+                << "file\t1700000300\t1\t" << PathToUtf8(scratch / "listing" / "gone.png") << "\n"
+                << "folder\t1700000100\t2\t" << inner << "\n";
+        }
+        {
+            std::ofstream out(FilerPinsFile(), std::ios::app);
+            out << "file\t1700000003\t" << picture << "\n";
+        }
+        auto shown = openDialog(listingFolder);
+        auto accepted = std::make_shared<std::string>();
+        shown->onFileSelected = [accepted](const std::string& path) { *accepted = path; };
+        auto* listing = Part<UltraCanvasFilerWidget>(shown, "FileDialogListing");
+        Click(shown, "FileDialogHistory");
+        auto* pane = shown->FindChildById("FileDialogPlaces");
+        auto* places = Part<UltraCanvasFilerWidget>(shown, "FileDialogPlacesList");
+        auto* kind = Part<UltraCanvasSegmentedControl>(shown, "FileDialogPlacesKind");
+        auto* name = Part<UltraCanvasTextInput>(shown, "FileDialogName");
+        TEST("History takes the listing's place", places && pane && pane->IsVisible() && listing && !listing->IsVisible());
+        // Its own entries come among those the system recorded (none here but
+        // what this test saved), newest first, without the one that is gone.
+        const auto position = [&](const std::string& path) {
+            const auto& entries = places->GetEntries();
+            const auto it = std::find_if(entries.begin(), entries.end(),
+                                         [&](const FilerEntry& e) { return e.path == path; });
+            return it == entries.end() ? -1 : static_cast<int>(it - entries.begin());
+        };
+        if (places && kind) {
+            TEST("History lists the files used", PumpUntil(app, [&]() { return position(picture) >= 0; }));
+            TEST("... newest first", position(picture) >= 0 && position(picture) < position(other));
+            TEST("... without one that is gone", ShownNames(*places).find("gone.png") == std::string::npos);
+            places->SelectPath(picture);
+            TEST("A file selected there is the name", name && name->GetText() == "picture.png");
+            shoot(shown, "history");
+            kind->SetSelectedIndex(1);
+            if (kind->onSegmentSelected) kind->onSegmentSelected(1);
+            TEST("Folders lists the folders used", position(inner) >= 0 && position(picture) < 0);
+            TEST("... and the file selected before is no longer the name", name && name->GetText().empty());
+            places->SetPath(inner);   // as a double-click on the folder does
+            TEST("A folder opened there is shown in the listing",
+                 shownPath(shown) == inner && listing->IsVisible() && !pane->IsVisible());
+        }
+        Click(shown, "FileDialogFavorites");
+        if (places && kind) {
+            TEST("Favorites lists the pinned folders", PumpUntil(app, [&]() { return !places->GetEntries().empty(); }) &&
+                 ShownNames(*places) == "listing");
+            kind->SetSelectedIndex(0);
+            if (kind->onSegmentSelected) kind->onSegmentSelected(0);
+            TEST("... and the pinned files", ShownNames(*places) == "picture.png");
+            shoot(shown, "favorites");
+            Click(shown, "FileDialogFavorites");
+            TEST("The heart again shows the folder it lay over",
+                 listing->IsVisible() && !pane->IsVisible() && shownPath(shown) == inner);
+            Click(shown, "FileDialogFavorites");
+            places->SelectPath(picture);
+            TEST("OK takes the file selected among the favorites",
+                 shown->ActivateButton(DialogButton::OK) && *accepted == picture);
+        }
+        if (shown->IsWindowVisible()) shown->CloseDialog(DialogResult::Cancel);
+
+        // A dialog given a theme of its own keeps it when a page comes up.
+        shown = openDialog(listingFolder);
+        shown->ApplyTheme(UltraCanvasTheme::DarkHighContrast());
+        const auto panelColour = [&]() {
+            for (int frame = 0; frame < 2; ++frame) shown->UpdateAndRender();
+            Color px;
+            shown->GetPixelColor(4, 4, px);
+            return px;
+        };
+        const Color given = panelColour();
+        Click(shown, "FileDialogHistory");
+        TEST("A theme the dialog was given stays when a list comes up", panelColour() == given);
+        shown->CloseDialog(DialogResult::Cancel);
+
+        shown = openDialog(listingFolder, FileDialogType::SelectFolder);
+        *accepted = "";
+        shown->onFileSelected = [accepted](const std::string& path) { *accepted = path; };
+        Click(shown, "FileDialogFavorites");
+        places = Part<UltraCanvasFilerWidget>(shown, "FileDialogPlacesList");
+        TEST("A folder picker's favorites are folders alone",
+             places && !shown->FindChildById("FileDialogPlacesKind") &&
+             PumpUntil(app, [&]() { return ShownNames(*places) == "listing"; }));
+        shown->CloseDialog(DialogResult::Cancel);
+    }
+
+    std::cerr << "\n--- Sort ---" << std::endl;
+    {
+        // The smaller of the two files has the later name.
+        auto shown = openDialog(listingFolder);
+        auto* listing = Part<UltraCanvasFilerWidget>(shown, "FileDialogListing");
+        auto* sort = Part<UltraCanvasButton>(shown, "FileDialogSort");
+        TEST("A listing starts by name", listing && ShownNames(*listing) == "A folder, other.png, picture.png");
+        Click(shown, "FileDialogSort");
+        shoot(shown, "sort-menu");
+        PopupElement* popup = shown->GetActivePopupElement();
+        auto* menu = popup ? dynamic_cast<UltraCanvasMenu*>(popup->element) : nullptr;
+        TEST("Sort opens a menu", menu != nullptr);
+        if (menu && listing && sort) {
+            std::string labels;
+            for (const MenuItemData& item : menu->GetItems())
+                if (!item.label.empty()) labels += (labels.empty() ? "" : ", ") + item.label;
+            TEST("... of UltraFiler's orders and both ways",
+                 labels == "Name, Size, Type, Date modified, Date created, Ascending, Descending");
+            const auto bySize = menu->GetItems()[1].onClick;
+            menu->CloseMenu();
+            if (bySize) bySize();
+            const std::string ascending = PixelsOf(shown, *sort);
+            TEST("Size orders by size", ShownNames(*listing) == "A folder, picture.png, other.png");
+            listing->SetSortAscending(false);   // as a click on a column header does
+            TEST("The arrow shows the way the listing is ordered, however it was set",
+                 ShownNames(*listing) == "A folder, other.png, picture.png" &&
+                 PixelsOf(shown, *sort) != ascending);
+        }
+        shown->CloseDialog(DialogResult::Cancel);
+        shown = openDialog(listingFolder);
+        listing = Part<UltraCanvasFilerWidget>(shown, "FileDialogListing");
+        TEST("The next dialog has the same order",
+             listing && listing->GetSortField() == FilerSortField::Size && !listing->IsSortAscending());
+        if (listing) listing->SetSort(FilerSortField::Name, true);
+        shown->CloseDialog(DialogResult::Cancel);
     }
 
     std::cerr << "\n--- Save dialog ---" << std::endl;

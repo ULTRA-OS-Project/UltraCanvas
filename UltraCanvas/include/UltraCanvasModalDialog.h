@@ -30,6 +30,7 @@ namespace UltraCanvas {
 
 // Forward declarations
     class UltraCanvasWindowBase;
+    class UltraCanvasComputerPage;
 
 // ===== SAVE NAMES =====
     // The name a Save dialog hands back when `type` is the file type chosen
@@ -771,9 +772,11 @@ namespace UltraCanvas {
 // ===== FILE DIALOG CLASS =====
     // The framework's own open / save / select-folder dialog, used whenever
     // native dialogs are off (UltraCanvasFileLoader's file dialogs, Cloud
-    // pickers). It is assembled from elements: the path as a breadcrumb after
-    // Home, Computer (the drives) and "up" buttons, a folder tree (the user's places and every mounted drive,
-    // loaded as it is expanded) beside the listing of the current folder, and
+    // pickers). It is assembled from elements: a toolbar with the buttons of
+    // UltraFiler's navigation row (Home, Computer, Back, Forward, History,
+    // Favorites, Up), the path as a breadcrumb, Sort and the views; a folder
+    // tree (the user's places and every mounted drive, loaded as it is
+    // expanded) beside the listing of the current folder, and
     // the file-name field and file-type dropdown below them. Typing a name
     // narrows the listing to the files whose name has it in. A Save dialog
     // puts the big icon of the type being saved left of the name and type -
@@ -809,16 +812,50 @@ namespace UltraCanvas {
         // segments open their folder and whose drop-downs list the folders
         // inside. A path is typed in the name field.
         std::shared_ptr<UltraCanvasBreadcrumb> pathBreadcrumb;
-        // The toolbar's first buttons: Home opens the user's home folder,
-        // Computer drops down every drive and mounted volume, Up opens the
-        // folder above.
+        // The toolbar's buttons, as UltraFiler's navigation row has them: Home
+        // opens the user's home folder, Computer the page of this machine's
+        // folders and drives, Back and Forward step through what was shown,
+        // the clock and the heart list what was used lately and what is
+        // pinned in UltraFiler, Up opens the folder above.
         std::shared_ptr<UltraCanvasButton> homeButton;
         std::shared_ptr<UltraCanvasButton> computerButton;
-        std::shared_ptr<UltraCanvasMenu> drivesMenu;
+        std::shared_ptr<UltraCanvasButton> backButton;
+        std::shared_ptr<UltraCanvasButton> forwardButton;
+        std::shared_ptr<UltraCanvasButton> historyButton;
+        std::shared_ptr<UltraCanvasButton> favoritesButton;
         std::shared_ptr<UltraCanvasButton> upButton;
+        // What the listing is ordered by, and which way: an arrow that shows
+        // the way, and the menu it drops down.
+        std::shared_ptr<UltraCanvasButton> sortButton;
+        std::shared_ptr<UltraCanvasMenu> sortMenu;
         std::shared_ptr<UltraCanvasTreeView> folderTree;
         // The listing of the current folder: the framework's file display.
         std::shared_ptr<UltraCanvasFilerWidget> filerView;
+        // In the listing's place: the Computer page, and the History and
+        // Favorites lists with their choice of files or folders above them.
+        // Made the first time they are asked for.
+        std::shared_ptr<UltraCanvasContainer> listingFrame;
+        std::shared_ptr<UltraCanvasComputerPage> computerPage;
+        std::shared_ptr<UltraCanvasContainer> placesPane;
+        std::shared_ptr<UltraCanvasSegmentedControl> placesKind;
+        std::shared_ptr<UltraCanvasFilerWidget> placesView;
+        // What the pane right of the tree shows.
+        enum class ListingPage { Folder, Computer, History, Favorites };
+        ListingPage shownPage = ListingPage::Folder;
+        // The page History and Favorites lie over - a folder or the Computer
+        // page - which comes back when they are switched off.
+        ListingPage pageUnderPlaces = ListingPage::Folder;
+        // The History and the Favorites as last read.
+        struct PlacesLists;
+        std::shared_ptr<PlacesLists> historyLists;
+        std::shared_ptr<PlacesLists> favoritesLists;
+        bool readingHistory = false;
+        bool readingFavorites = false;
+        // What Back and Forward step through: the folders shown, the newest
+        // last, and the one that is up. "" stands for the Computer page.
+        std::vector<std::string> visited;
+        size_t visitedIndex = 0;
+        bool steppingVisited = false;
         // Details / list / icon sizes for the listing.
         std::shared_ptr<UltraCanvasSegmentedControl> viewSelector;
         int viewIndex = 0;   // the view button chosen (remembered across dialogs)
@@ -826,6 +863,10 @@ namespace UltraCanvas {
         int sizeColumnWidth = 80;
         int typeColumnWidth = 105;
         int modifiedColumnWidth = 145;
+        // The size the dialog opened at, once it is laid out: another one when
+        // it closes is the user's, and is remembered.
+        int openedWidth = 0;
+        int openedHeight = 0;
         std::shared_ptr<UltraCanvasTextInput> fileNameInput;
         // Save: the big icon of the type being saved, left of the name and
         // type rows with "Drag to Folder" under it, which is dragged onto a
@@ -933,6 +974,10 @@ namespace UltraCanvas {
         // Colours the panel, the footer band and its divider, the frames, the
         // field names, the fields and the buttons from `theme`.
         void ApplyFileDialogLook(const UltraCanvasTheme& theme);
+        // The toolbar's part of it, again when a button's page comes up, in
+        // the theme the dialog was last given.
+        void ApplyToolbarLook();
+        std::shared_ptr<const UltraCanvasTheme> lookTheme;
 
         // ===== CONSTRUCTION =====
         void BuildFileInterface();
@@ -964,11 +1009,9 @@ namespace UltraCanvas {
         // The folder the icon was dropped on - here, or in another window or
         // program - becomes the one the file is saved in.
         void SaveIntoDroppedFolder(const std::string& folder);
-        // Points the breadcrumb at currentDirectory.
+        // Points the breadcrumb at currentDirectory, or at "Computer" alone
+        // while that page is up.
         void ShowPathInBreadcrumb();
-        // The Computer button: a menu of every drive and mounted volume
-        // under it; picking one opens it.
-        void ShowDrivesMenu();
         // Puts the size and proportions of what is saved, in the type chosen,
         // under the type (pictureSizeLabel).
         void UpdatePictureSizeLabel();
@@ -1001,7 +1044,50 @@ namespace UltraCanvas {
         void OnNameTyped(const std::string& text);
         void SetNameFilter(const std::string& typed);
 
+        // The listing that has the selection: the folder's, the History's or
+        // Favorites' list, or the Computer page's folder tiles.
+        UltraCanvasFilerWidget* ActiveListing() const;
+        // The sort button: a menu of what the listing is ordered by and which
+        // way.
+        void ShowSortMenu();
+        // The listing's order changed - there, by a column header or the
+        // context menu, or here: the button's arrow shows it.
+        void OnListingSortChanged();
+        // A file of the listing or of the History / Favorites list was
+        // double-clicked: it is the answer.
+        void AcceptActivatedFile(const std::string& path);
+
+        // ===== COMPUTER, HISTORY, FAVORITES =====
+        void ShowListingPage(ListingPage page);
+        // The Computer page, as a step of Back and Forward.
+        void ShowComputerPage();
+        // The clock and the heart: shows the list, or what it lies over when
+        // it is up already.
+        void TogglePlaces(ListingPage page);
+        void BuildComputerPage();
+        void BuildPlacesPane();
+        // Fills the list from what was last read, and reads it again off the
+        // UI thread.
+        void RefreshPlaces();
+        void ShowPlacesEntries();
+        void ReadPlaces(ListingPage page);
+        // Whether a folder is shown that a name typed is a name in: not while
+        // the Computer page is up.
+        bool HasCurrentFolder() const;
+        // Greys out what does nothing on the page shown - and OK while there
+        // is no folder to open or save in.
+        void UpdateToolbar();
+        void UpdateOkButton();
+        // A selection the listing put into the name field goes with it.
+        void DropListingSelection();
+        // In the home folder the listing says how much it leaves out.
+        void UpdateHiddenNotice();
+
         // ===== NAVIGATION =====
+        // Notes `place` (a folder, "" for the Computer page) as shown.
+        void RecordVisited(const std::string& place);
+        // Back (-1) or Forward (+1).
+        void StepVisited(int by);
         // Makes `directory` the current folder. syncTree: select its row in
         // the folder tree (false when the tree is where the user chose it).
         bool GoToDirectory(const std::string& directory, bool syncTree);

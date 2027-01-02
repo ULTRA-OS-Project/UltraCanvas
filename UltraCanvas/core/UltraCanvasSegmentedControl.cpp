@@ -345,8 +345,9 @@ namespace UltraCanvas {
         bool isHovered = (index == hoveredIndex) && segment.enabled;
         bool isPressed = (index == pressedIndex) && segment.enabled;
 
-        if (!segment.enabled) {
-            bgColor = style.disabledColor;
+        if (!segment.enabled || IsDisabled()) {
+            // The whole control greyed out still says which segment is chosen.
+            bgColor = isSelected && segment.enabled ? style.hoverColor : style.disabledColor;
             textColor = style.disabledTextColor;
         } else if (isSelected) {
             bgColor = style.selectedColor;
@@ -361,7 +362,7 @@ namespace UltraCanvas {
             bgColor = style.normalColor;
             textColor = style.normalTextColor;
         }
-        const bool ownText = segment.enabled && segment.textColor.a > 0;
+        const bool ownText = segment.enabled && !IsDisabled() && segment.textColor.a > 0;
         if (ownText && !isSelected) textColor = segment.textColor;
         const Color normalText = ownText ? segment.textColor : style.normalTextColor;
 

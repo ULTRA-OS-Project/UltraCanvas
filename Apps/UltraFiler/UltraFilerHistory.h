@@ -17,7 +17,7 @@
 // SetSystemItems(). ShownPaths() answers with both: one list, newest first, one
 // row per file, as long as the limit allows. The system's entries are never
 // written to history.txt - the list is the system's, and is read again each
-// in the background. "Clear History" cannot empty that list (it serves
+// time in the background. "Clear History" cannot empty that list (it serves
 // every other program too), so it remembers when it was asked instead
 // (a "cleared" line in history.txt) and shows nothing the system saw used
 // before that moment.
@@ -33,11 +33,11 @@
 #pragma once
 
 #include "UltraFilerSettings.h"
+#include "UltraCanvasFilerHistory.h"   // the lists' format, how the two are merged
 #include "UltraCanvasPathUtf8.h"
 
 #include <algorithm>
 #include <cstdint>
-#include <cstdlib>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
@@ -46,23 +46,6 @@
 #include <vector>
 
 namespace UltraCanvas {
-
-// ===== WHAT KIND OF THING WAS USED =====
-// One most-recently-used list per kind; the values double as indexes into
-// UltraFilerHistory's lists, so keep them contiguous and starting at 0.
-enum class FilerHistoryKind {
-    File = 0,     // a document that was opened
-    Folder,       // a folder that was worked in (not merely browsed)
-    App           // an application / installer that was launched
-};
-constexpr size_t kFilerHistoryKindCount = 3;
-
-// ===== ONE REMEMBERED PATH =====
-struct FilerHistoryItem {
-    std::string path;
-    std::time_t lastUsed = 0;    // epoch seconds of the most recent use
-    uint32_t    useCount = 0;    // how often it was used
-};
 
 class UltraFilerHistory {
 public:
@@ -115,7 +98,7 @@ public:
 
     // ===== THE SYSTEM'S OWN LIST =====
     // What the platform lists as used lately in any program, already sorted
-    // into this history's kinds and newest first (UltraFilerSystemRecents.h
+    // into this history's kinds and newest first (UltraCanvasFilerHistory.h
     // does both, off the UI thread, and leaves out what is no longer on
     // disk). Replaces the list handed over before. Says whether anything
     // changed, so a view on screen is redrawn only when it has something new
@@ -146,18 +129,7 @@ public:
     // a path UltraFiler recorded may say "c:/Users/...". The key the two are
     // compared by - never a path to open.
     static std::string PathKey(const std::string& path) {
-        std::string key = path;
-#if defined(_WIN32) || defined(_WIN64)
-        for (char& c : key) {
-            if (c == '/') c = '\\';
-            else if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
-        }
-#endif
-        // "C:\Work\" is "C:\Work"; a root ("/", "C:\") keeps its separator.
-        while (key.size() > 1 && (key.back() == '/' || key.back() == '\\') &&
-               !(key.size() == 3 && key[1] == ':'))
-            key.pop_back();
-        return key;
+        return FilerHistoryPathKey(path);
     }
 
     // ===== WHAT IS GONE FROM THE DISK =====
@@ -201,33 +173,8 @@ public:
     // one row per file, cut at the limit. From memory: what was last found
     // missing (SetMissing) is left out, and nothing is asked of the disk.
     std::vector<std::string> ShownPaths(FilerHistoryKind kind) const {
-        const std::vector<FilerHistoryItem>& list = lists[IndexOf(kind)];
-        const std::unordered_set<std::string>& gone = missing[IndexOf(kind)];
-        // Both lists by date. The recorded entries go in first and the sort
-        // is stable, so of two uses in the same second UltraFiler's own
-        // leads; of one file in both, the newer use is the row that stays.
-        const std::vector<FilerHistoryItem>& system = systemLists[IndexOf(kind)];
-        const std::time_t cleared = clearedAt[IndexOf(kind)];
-        std::vector<const FilerHistoryItem*> rows;
-        rows.reserve(list.size() + system.size());
-        for (const FilerHistoryItem& item : list)
-            if (!gone.count(item.path)) rows.push_back(&item);
-        for (const FilerHistoryItem& item : system)
-            if (item.lastUsed > cleared) rows.push_back(&item);
-        std::stable_sort(rows.begin(), rows.end(),
-                [](const FilerHistoryItem* a, const FilerHistoryItem* b) {
-                    return a->lastUsed > b->lastUsed;
-                });
-
-        std::vector<std::string> paths;
-        paths.reserve(std::min(rows.size(), itemsPerKind));
-        std::unordered_set<std::string> shown;
-        for (const FilerHistoryItem* row : rows) {
-            if (paths.size() >= itemsPerKind) break;
-            if (!shown.insert(PathKey(row->path)).second) continue;
-            paths.push_back(row->path);
-        }
-        return paths;
+        const size_t k = IndexOf(kind);
+        return MergeFilerHistory(lists[k], systemLists[k], clearedAt[k], itemsPerKind, missing[k]);
     }
 
     const std::vector<FilerHistoryItem>& Items(FilerHistoryKind kind) const {
@@ -266,65 +213,19 @@ public:
     }
 
     bool Load() {
-        for (std::vector<FilerHistoryItem>& list : lists) list.clear();
-        for (std::unordered_set<std::string>& gone : missing) gone.clear();
-        for (std::time_t& cleared : clearedAt) cleared = 0;
-
-        std::ifstream file(UltraCanvas::PathFromUtf8(GetHistoryPath()));
-        if (!file.is_open()) return false;
-
-        std::string line;
-        while (std::getline(file, line)) {
-            if (!line.empty() && line.back() == '\r') line.pop_back();
-            if (line.empty() || line[0] == '#') continue;
-
-            // kind \t lastUsed \t useCount \t path   (the path may contain
-            // anything but a tab, so it is taken as the rest of the line).
-            const size_t t1 = line.find('\t');
-            if (t1 == std::string::npos) continue;
-            const size_t t2 = line.find('\t', t1 + 1);
-            if (t2 == std::string::npos) continue;
-            const size_t t3 = line.find('\t', t2 + 1);
-            if (t3 == std::string::npos) continue;
-
-            // "cleared <TAB> when <TAB> 0 <TAB> kind": the moment a list was
-            // last cleared. A line of its own kind, so a release that does
-            // not know it skips it like any other it cannot read.
-            if (line.compare(0, t1, kClearedLine) == 0) {
-                FilerHistoryKind clearedKind;
-                if (ParseKind(line.substr(t3 + 1), clearedKind))
-                    clearedAt[IndexOf(clearedKind)] = static_cast<std::time_t>(
-                            std::strtoll(line.substr(t1 + 1, t2 - t1 - 1).c_str(), nullptr, 10));
-                continue;
-            }
-
-            FilerHistoryKind kind;
-            if (!ParseKind(line.substr(0, t1), kind)) continue;
-
-            FilerHistoryItem item;
-            item.lastUsed = static_cast<std::time_t>(
-                    std::strtoll(line.substr(t1 + 1, t2 - t1 - 1).c_str(), nullptr, 10));
-            item.useCount = static_cast<uint32_t>(
-                    std::strtoul(line.substr(t2 + 1, t3 - t2 - 1).c_str(), nullptr, 10));
-            item.path = line.substr(t3 + 1);
-            if (item.path.empty()) continue;
-
-            // Read against the hard ceiling rather than the current limit,
-            // because the trimming happens below, after the sort: capping
-            // here instead would keep a file's first N lines, and it is its
-            // N newest entries that are wanted. The ceiling is still there to
-            // bound what a huge or hand-mangled file can make this allocate.
-            std::vector<FilerHistoryItem>& list = ListOf(kind);
-            if (list.size() < kMaxItemsPerKind) list.push_back(std::move(item));
+        // Read against the hard ceiling rather than the current limit, because
+        // the trimming happens below, after the sort: capping the reading
+        // would keep a file's first N lines, and it is its N newest entries
+        // that are wanted.
+        FilerHistoryLists read;
+        const bool there = ReadFilerHistory(read, UltraCanvas::PathFromUtf8(GetHistoryPath()),
+                                            kMaxItemsPerKind);
+        for (size_t k = 0; k < kFilerHistoryKindCount; ++k) {
+            lists[k] = std::move(read.items[k]);
+            clearedAt[k] = read.clearedAt[k];
+            missing[k].clear();
         }
-
-        // The file is written newest first, but a hand-edited one need not be.
-        for (std::vector<FilerHistoryItem>& list : lists) {
-            std::stable_sort(list.begin(), list.end(),
-                    [](const FilerHistoryItem& a, const FilerHistoryItem& b) {
-                        return a.lastUsed > b.lastUsed;
-                    });
-        }
+        if (!there) return false;
         // A file longer than the limit in force - the limit was lowered while
         // UltraFiler was not running, or the file was edited by hand - is
         // written back at its new length, so what the view shows and what the
@@ -346,12 +247,12 @@ public:
         file << "# kind<TAB>last used (epoch seconds)<TAB>use count<TAB>path\n";
         for (size_t k = 0; k < kFilerHistoryKindCount; ++k) {
             if (clearedAt[k] > 0)
-                file << kClearedLine << '\t' << static_cast<long long>(clearedAt[k])
-                     << "\t0\t" << KindName(static_cast<FilerHistoryKind>(k)) << '\n';
+                file << kFilerHistoryClearedLine << '\t' << static_cast<long long>(clearedAt[k])
+                     << "\t0\t" << FilerHistoryKindName(static_cast<FilerHistoryKind>(k)) << '\n';
         }
         for (size_t k = 0; k < kFilerHistoryKindCount; ++k) {
             for (const FilerHistoryItem& item : lists[k]) {
-                file << KindName(static_cast<FilerHistoryKind>(k)) << '\t'
+                file << FilerHistoryKindName(static_cast<FilerHistoryKind>(k)) << '\t'
                      << static_cast<long long>(item.lastUsed) << '\t'
                      << item.useCount << '\t' << item.path << '\n';
             }
@@ -378,33 +279,11 @@ private:
         return trimmed;
     }
 
-    static size_t IndexOf(FilerHistoryKind kind) {
-        const size_t index = static_cast<size_t>(kind);
-        return index < kFilerHistoryKindCount ? index : 0;
-    }
+    static size_t IndexOf(FilerHistoryKind kind) { return FilerHistoryKindIndex(kind); }
 
     std::vector<FilerHistoryItem>& ListOf(FilerHistoryKind kind) {
         return lists[IndexOf(kind)];
     }
-
-    static const char* KindName(FilerHistoryKind kind) {
-        switch (kind) {
-            case FilerHistoryKind::File:   return "file";
-            case FilerHistoryKind::Folder: return "folder";
-            case FilerHistoryKind::App:    return "app";
-        }
-        return "file";
-    }
-
-    static bool ParseKind(const std::string& name, FilerHistoryKind& out) {
-        if (name == "file")   { out = FilerHistoryKind::File;   return true; }
-        if (name == "folder") { out = FilerHistoryKind::Folder; return true; }
-        if (name == "app")    { out = FilerHistoryKind::App;    return true; }
-        return false;
-    }
-
-    // The first field of the line that says when a list was cleared.
-    static constexpr const char* kClearedLine = "cleared";
 
     std::vector<FilerHistoryItem> lists[kFilerHistoryKindCount];
     // What the system lists, per kind - never saved (see the file's head).

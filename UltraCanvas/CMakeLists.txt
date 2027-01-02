@@ -919,6 +919,10 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileSaveSettingsDialog.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasExportPreview.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasFileDragIcon.cpp
+        # The file dialog's Computer page - the folders and drives of this
+        # machine - and the drive's card on it and on UltraFiler's.
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasDriveCard.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasComputerPage.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasProgressDialog.cpp
         # Go to Line (a text editor's line / line:column question).
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasGoToLineDialog.cpp
