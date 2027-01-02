@@ -1807,6 +1807,7 @@ jobs:
             -DULTRACANVAS_BUILD_ULTRASTORE_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRACLEANER_TESTS=ON \
             -DULTRACANVAS_BUILD_VECTOR_FORMAT_TESTS=ON \
+            -DULTRACANVAS_BUILD_TEXT_RENDER_TESTS=ON \
             -DULTRACANVAS_BUILD_JXL_TESTS=ON \
             -DULTRACANVAS_BUILD_HEIF_TESTS=ON \
             -DULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS=ON \
@@ -1853,6 +1854,7 @@ jobs:
             -DULTRACANVAS_BUILD_CRYPT_TESTS=ON \
             -DULTRACANVAS_BUILD_DATABASE_TESTS=ON \
             -DULTRACANVAS_BUILD_VECTOR_FORMAT_TESTS=ON \
+            -DULTRACANVAS_BUILD_TEXT_RENDER_TESTS=ON \
             -DULTRACANVAS_BUILD_JXL_TESTS=ON \
             -DULTRACANVAS_BUILD_HEIF_TESTS=ON \
             -DULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS=ON \
@@ -2523,6 +2525,23 @@ jobs:
         env:
           UC_AUDIO_EXPECT: ${{ runner.os == 'macOS' && 'load=m4a,aac,alac,aiff,ogg,opus' || runner.os == 'Windows' && 'load=m4a,aac,wma,aiff,ogg,opus' || 'load=m4a,aac,alac,aiff,ogg,opus' }} save=mp3,flac,ogg,opus
         run: ctest --output-on-failure --no-tests=error -V -R "^(AudioDecodeTest|AudioCodecTests)$"
+
+      # Text drawn on five threads at once, as a window does while its workers
+      # make thumbnails: UltraFiler and ChatCube crashed in it on Windows,
+      # while only Linux ran the test (in the full pass below). Here it runs on
+      # Windows' threads, heap and font files, and on macOS, where text goes
+      # through CoreText. The bundled fonts come from the build tree; the test
+      # fails without them, and a skip (no drawing surface, no SVG) is made a
+      # failure too. A thread that waits for ever is what the timeout is for;
+      # it is long because Windows' fonts are read first, which takes a while
+      # on a runner that has no font cache yet. -V shows how much each part
+      # drew. ULTRACANVAS_BUILD_TEXT_RENDER_TESTS builds it without BUILD_TESTS.
+      - name: Run the text render threads test (macOS/Windows)
+        if: runner.os != 'Linux'
+        working-directory: build
+        env:
+          ULTRACANVAS_TEST_TEXT_RENDER_REQUIRED: 1
+        run: ctest --output-on-failure --no-tests=error --timeout 600 -V -R "^TextRenderThreadsTest$"
 
       # UltraCleaner's engine suite: the path guard, the rule table, the
       # scanner, the remover and the album logic, over temporary trees only
