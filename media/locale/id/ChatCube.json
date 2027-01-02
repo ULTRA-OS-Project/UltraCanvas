@@ -860,7 +860,7 @@
   "The colours of the ChatCube window:": "Warna jendela ChatCube:",
   "The connection ended - sign in again.": "Koneksi berakhir - masuk lagi.",
   "The connection was lost - reconnecting…": "Koneksi terputus - menghubungkan ulang…",
-  "The Copy icon in the bar over a message": "Ikon Salin di bilah di atas pesan",
+  "The Copy icon in the bar over a message always copies that message at once.": "Ikon Salin di bilah di atas pesan selalu langsung menyalin pesan itu.",
   "The data folder holds your ChatCube ID's key vault, your contacts and the history of your conversations, the Matrix, Telegram and Mastodon sessions, and in cache/ the pictures and files of the messages.": "Folder data berisi brankas kunci ChatCube ID Anda, kontak dan riwayat percakapan Anda, sesi Matrix, Telegram, dan Mastodon, dan di cache/ gambar serta berkas dari pesan.",
   "The description is too long - at most {0} characters.": "Deskripsi terlalu panjang - paling banyak {0} karakter.",
   "The devices your ChatCube ID is used on:": "Perangkat tempat ChatCube ID Anda digunakan:",

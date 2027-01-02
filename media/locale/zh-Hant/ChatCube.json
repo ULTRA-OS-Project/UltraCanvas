@@ -860,7 +860,7 @@
   "The colours of the ChatCube window:": "ChatCube 視窗的色彩：",
   "The connection ended - sign in again.": "連線已結束 - 請重新登入。",
   "The connection was lost - reconnecting…": "連線中斷 - 正在重新連線…",
-  "The Copy icon in the bar over a message": "訊息上方浮動列中的「複製」圖示",
+  "The Copy icon in the bar over a message always copies that message at once.": "訊息上方浮動列中的「複製」圖示一律會立即複製該則訊息。",
   "The data folder holds your ChatCube ID's key vault, your contacts and the history of your conversations, the Matrix, Telegram and Mastodon sessions, and in cache/ the pictures and files of the messages.": "資料存放資料夾中存放著您 ChatCube ID 的金鑰庫、您的聯絡人和對話記錄、Matrix、Telegram 和 Mastodon 工作階段，以及 cache/ 中訊息的圖片和檔案。",
   "The description is too long - at most {0} characters.": "描述太長 - 最多 {0} 個字元。",
   "The devices your ChatCube ID is used on:": "正在使用您的 ChatCube ID 的裝置：",

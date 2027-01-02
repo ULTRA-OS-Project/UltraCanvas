@@ -860,7 +860,7 @@
   "The colours of the ChatCube window:": "ChatCube ウィンドウの配色:",
   "The connection ended - sign in again.": "接続が終了しました - もう一度サインインしてください。",
   "The connection was lost - reconnecting…": "接続が切れました - 再接続しています…",
-  "The Copy icon in the bar over a message": "メッセージの上に表示されるバーの「コピー」アイコン",
+  "The Copy icon in the bar over a message always copies that message at once.": "メッセージの上に表示されるバーの「コピー」アイコンは、常にそのメッセージをすぐにコピーします。",
   "The data folder holds your ChatCube ID's key vault, your contacts and the history of your conversations, the Matrix, Telegram and Mastodon sessions, and in cache/ the pictures and files of the messages.": "データフォルダーには、ChatCube ID の鍵の保管庫、連絡先と会話の履歴、Matrix、Telegram と Mastodon のセッション、そして cache/ にメッセージの画像とファイルが保存されています。",
   "The description is too long - at most {0} characters.": "説明が長すぎます - {0} 文字までです。",
   "The devices your ChatCube ID is used on:": "あなたの ChatCube ID を使用しているデバイス:",

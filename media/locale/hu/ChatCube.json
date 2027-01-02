@@ -865,7 +865,7 @@
   "The colours of the ChatCube window:": "A ChatCube ablak színei:",
   "The connection ended - sign in again.": "A kapcsolat véget ért - jelentkezzen be újra.",
   "The connection was lost - reconnecting…": "A kapcsolat megszakadt - újracsatlakozás…",
-  "The Copy icon in the bar over a message": "A „Másolás” ikon az üzenet fölötti sávban",
+  "The Copy icon in the bar over a message always copies that message at once.": "A „Másolás” ikon az üzenet fölötti sávban mindig azonnal másolja azt az üzenetet.",
   "The data folder holds your ChatCube ID's key vault, your contacts and the history of your conversations, the Matrix, Telegram and Mastodon sessions, and in cache/ the pictures and files of the messages.": "Az adatmappa tartalmazza a ChatCube ID kulcstárát, a névjegyeit és a beszélgetései előzményeit, a Matrix-, Telegram- és Mastodon-munkameneteket, a cache/ mappában pedig az üzenetek képeit és fájljait.",
   "The description is too long - at most {0} characters.": "A leírás túl hosszú - legfeljebb {0} karakter.",
   "The devices your ChatCube ID is used on:": "Az eszközök, amelyeken a ChatCube ID-ját használják:",

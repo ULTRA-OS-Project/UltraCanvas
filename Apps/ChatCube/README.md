@@ -599,7 +599,8 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    and a video's caption can be changed too, and taken away - in XMPP only
    until it was sent, in Signal while the file is on this computer; IRC has no
    editing. A change the messenger refuses is taken back, and the status line
-   says why. **Copy text** copies its words. A
+   says why. **Copy text** copies its words, and those of other messages
+   with them (below). A
    picture, a video or a file has **Open** and **Save as** (a copy where you say, fetched first when it
    is not on this computer yet). A picture also has **Copy picture**, which puts
    the picture itself on the clipboard to paste into another program, and
@@ -633,12 +634,13 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    standing on its top right corner, over its edge but not its words (under
    it when there is no room above): Reply, Forward, Edit, Copy, Delete and -
    on a picture, a video, a song or a file - Download, which is *Save as*.
-   On a picture, Copy copies the picture; its words are *Copy text* in the menu.
+   **Copy** there puts the message's words on the clipboard at once. On a
+   picture it copies the picture; its words are *Copy text* in the menu.
 
-   **Copy** on a message's words (among those icons, and *Copy text* in the
-   menu) chooses messages the way Forward does, so that several can be
-   copied at once: a box appears beside every message, the one you asked on
-   ticked, and a click on another message ticks it or takes the tick away.
+   **Copy text** in a message's menu chooses messages the way Forward does,
+   so that several can be copied at once: a box appears beside every
+   message, the one you asked on ticked, and a click on another message
+   ticks it or takes the tick away.
    In the field's place a bar says how many are chosen, with a **Copy**
    button: it - or Enter, or Ctrl+C - puts the words of the messages ticked
    on the clipboard, and **×** or Escape stops with nothing copied. One
@@ -648,8 +650,8 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    that a stretch of a chat pasted elsewhere still says who said what. A
    message without words (a picture with no caption) cannot be ticked. Part
    of a message's words selected with the mouse is copied at once, as
-   before. *Settings > Handling > Copy messages* has a switch for each of
-   the two places: off, that Copy copies the one message at once.
+   before. With the switch in *Settings > Handling > Copy messages* off,
+   *Copy text* copies the one message at once, too.
 
    **Translate** in a message's menu shows it in your language, under its own
    words. It is off until you turn on *Translate messages* in *Settings >
@@ -696,9 +698,10 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    Escape stops choosing. Its **Forward** button opens a window over
    ChatCube that asks where they go: first the network, when more than one
    is signed in with chats (with one, that step is skipped); then that
-   network's chats, each with a box and a search over their names. Under
-   the list it shows what is forwarded, and a field adds a message of your
-   own, which goes after them. **Send** sends the messages chosen, in the
+   network's chats, each with a box and its picture, and a search over
+   their names. Under the list it shows what is forwarded, a picture beside
+   its words, and a field adds a message of your own, which goes after
+   them. **Send** sends the messages chosen, in the
    chat's order, to every chat ticked, and then your words; a file not on
    this computer yet is fetched first. They go as new messages from you:
    the networks are not told they were forwarded.
@@ -968,9 +971,8 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    that came without a preview picture are fetched in the background to
    show one - never, up to 10 MB (the default), up to 50 MB or every video
    (one whose size the network does not say counts as large). *Handling >
-   Copy messages*: whether Copy chooses several messages before it copies -
-   one switch for the Copy icon over a message, one for *Copy text* in its
-   menu (both on by default). *Handling > Translation*: whether messages are
+   Copy messages*: whether *Copy text* in a message's menu chooses several
+   messages before it copies (on by default). *Handling > Translation*: whether messages are
    translated (off by default; *Translate* in a message's menu opens this
    page until it is on, and downloading a language turns it on), the language to translate into, and the languages
    loaded on this device, each to download or remove - English is always

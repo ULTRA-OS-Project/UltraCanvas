@@ -9618,7 +9618,8 @@ void ChatCubeWindow::OpenForwardWindow() {
             for (const UltraIMConversation& c : conversations_->All()) {
                 if ((c.providerId.empty() ? providerId_ : c.providerId) != providerId) continue;
                 std::string title = c.title.empty() ? c.directContactId : c.title;
-                chats.push_back({c.conversationId, title, c.isGroup});
+                chats.push_back({c.conversationId, title, c.isGroup, c.avatarPath,
+                                 c.isGroup ? c.conversationId : c.directContactId});
             }
             return chats;
         };
@@ -9629,7 +9630,7 @@ void ChatCubeWindow::OpenForwardWindow() {
         EndChoosing();
         ForwardMessages(providerId, targets, chosen, note);
     };
-    forwardWindow_->Show(window_.get(), std::move(networks), ForwardPreview(chosen));
+    forwardWindow_->Show(window_.get(), std::move(networks), ForwardPreview(chosen), MessagePicture(chosen.front()));
 }
 
 void ChatCubeWindow::ForwardMessages(const std::string& providerId, const std::vector<std::string>& conversationIds,
@@ -9856,12 +9857,9 @@ void ChatCubeWindow::OnMessageAction(int row, MessageAction action, const Point2
                 CopyPicture(message);
                 return;
             }
-            // Its words: this message chosen, and more by a click on them -
-            // the bar's Copy puts them on the clipboard (Settings > Handling >
-            // Copy messages). Or at once, as it was.
-            if (settings_.copyChoosesFromBar) {
-                StartCopying(message);
-            } else if (SetClipboardText(message.text)) {
+            // Its words, at once. Several messages are chosen from Copy text
+            // in the message's menu.
+            if (SetClipboardText(message.text)) {
                 messageList_->FlashAction(row, MessageAction::Copy);
                 SetStatus(Tr("The text is on the clipboard."));
             }

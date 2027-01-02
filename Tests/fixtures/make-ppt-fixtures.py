@@ -24,13 +24,16 @@
                              vertices its formulas' results, its arcs as two
                              vertices); the oval's formulas whole, the others'
                              damaged (DrawingML's 100000 written as 32767)
-    ppt-adjusted-shapes.ppt  one 16:9 slide of ODF's own shapes with their
-                             adjust values moved - a right arrow (head from
-                             x 12000, shaft from y 7000 of 21600), a hexagon
-                             (corners in 2000), a rectangular callout (its tip
-                             at 2000, 30000) - which LibreOffice writes as
-                             MS-ODRAW shape types with adjustValue and
-                             adjust2Value, as PowerPoint writes its shapes
+    ppt-adjusted-shapes.ppt  two slides of LibreOffice's own shapes with
+                             their adjust values moved - a right arrow (head
+                             from x 12000, shaft from y 7000 of 21600), a
+                             hexagon (corners in 2000), a rectangular callout
+                             (its tip at 2000, 30000); then stars of 4, 8, 16,
+                             24 and 32 points, the four ribbons, the four
+                             curved arrows, the two waves and the two
+                             scrolls, each labelled - which LibreOffice
+                             writes as MS-ODRAW shape types with their adjust
+                             values, as PowerPoint writes its shapes
 
 Both are written by producers independent of UltraCanvas: the deck by
 python-pptx (pip install python-pptx pillow), the .ppt by LibreOffice
@@ -212,13 +215,30 @@ def build_libreoffice_shapes_deck(path):
 
 
 def build_adjusted_shapes_deck(path):
-    shapes = [("right-arrow", "12000 7000", "Arrow", 0.8), ("hexagon", "2000", "Hexagon", 4.6),
-              ("rectangular-callout", "2000 30000", "Callout", 8.4)]
-    body = ""
-    for kind, modifiers, name, x in shapes:
-        body += ('<draw:custom-shape draw:style-name="gr1" draw:name="%s" svg:x="%.1fin" svg:y="2.5in" svg:width="3in" '
-                 'svg:height="1.5in"><text:p>%s</text:p><draw:enhanced-geometry svg:viewBox="0 0 21600 21600" '
-                 'draw:type="%s" draw:modifiers="%s"/></draw:custom-shape>' % (name, x, name, kind, modifiers))
+    def shape(kind, modifiers, name, x, y, w, h):
+        return ('<draw:custom-shape draw:style-name="gr1" draw:name="%s" svg:x="%.1fin" svg:y="%.1fin" svg:width="%.1fin" '
+                'svg:height="%.1fin"><text:p>%s</text:p><draw:enhanced-geometry svg:viewBox="0 0 21600 21600" '
+                'draw:type="%s" draw:modifiers="%s"/></draw:custom-shape>' % (name, x, y, w, h, name, kind, modifiers))
+    first = "".join(shape(kind, modifiers, name, x, 2.5, 3, 1.5) for kind, modifiers, name, x in [
+        ("right-arrow", "12000 7000", "Arrow", 0.8), ("hexagon", "2000", "Hexagon", 4.6),
+        ("rectangular-callout", "2000 30000", "Callout", 8.4)])
+    # LibreOffice's names for the shape types it has no ODF name of its own for: mso-spt<type>.
+    second = "".join(shape(kind, modifiers, name, 0.2 + 1.8 * (i % 6), 0.3 + 2.0 * (i // 6), 1.6, 0.8)
+                     for i, (kind, modifiers, name) in enumerate([
+                         ("star4", "4000", "Star4"), ("star8", "5000", "Star8"), ("mso-spt59", "1500", "Star16"),
+                         ("star24", "4000", "Star24"), ("mso-spt60", "3000", "Star32"),
+                         ("mso-spt53", "4000 5000", "Ribbon"), ("mso-spt54", "7000 16000", "Ribbon2"),
+                         ("mso-spt107", "4000 7000 17000", "EllipseRibbon"),
+                         ("mso-spt108", "6000 14000 4000", "EllipseRibbon2"),
+                         ("mso-spt102", "13000 19500 12000", "CurvedRight"),
+                         ("mso-spt103", "13000 19500 9000", "CurvedLeft"),
+                         ("mso-spt104", "13000 19500 9000", "CurvedUp"),
+                         ("mso-spt105", "13000 19500 12000", "CurvedDown"),
+                         ("mso-spt64", "1800 9800", "Wave"), ("mso-spt188", "1000 12000", "DoubleWave"),
+                         ("vertical-scroll", "4000", "VerticalScroll"),
+                         ("horizontal-scroll", "4000", "HorizontalScroll")]))
+    body = ('<draw:page draw:name="Shapes" draw:master-page-name="Default">' + first + '</draw:page>'
+            '<draw:page draw:name="More" draw:master-page-name="Default">' + second + '</draw:page>')
     with open(path, "w", encoding="utf-8") as f:
         f.write('<?xml version="1.0" encoding="UTF-8"?>'
                 '<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
@@ -234,8 +254,7 @@ def build_adjusted_shapes_deck(path):
                 'draw:auto-grow-height="false" draw:auto-grow-width="false"/></style:style></office:automatic-styles>'
                 '<office:master-styles><style:master-page style:name="Default" style:page-layout-name="PM1"/>'
                 '</office:master-styles><office:body><office:presentation>'
-                '<draw:page draw:name="Shapes" draw:master-page-name="Default">' + body +
-                '</draw:page></office:presentation></office:body></office:document>')
+                + body + '</office:presentation></office:body></office:document>')
 
 
 def strip_thumbnail(ppt_path, out_path):

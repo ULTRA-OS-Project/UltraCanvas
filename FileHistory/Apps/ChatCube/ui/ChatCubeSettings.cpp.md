@@ -1,5 +1,6 @@
 # Apps/ChatCube/ui/ChatCubeSettings.cpp
 
+- **0.15.2** (2027-01-02) no setting any more for the hover bar's Copy (handling.copy-messages.bar)
 - **0.15.1** (2027-01-02) keeps the spelling choices under messages.spelling.*
 - **0.15.0** (2026-12-27) calls.<device>.id / .name, calls.to-front, calls.notify, sounds.<event>; alerts.sound is still written (no sound for a message that came) for an older ChatCube
 - **0.14.0** cloud.large-files, cloud.delete-after-days, cloud.told

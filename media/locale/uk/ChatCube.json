@@ -875,7 +875,7 @@
   "The colours of the ChatCube window:": "Кольори вікна ChatCube:",
   "The connection ended - sign in again.": "З'єднання завершено - увійдіть знову.",
   "The connection was lost - reconnecting…": "З'єднання втрачено - повторне підключення…",
-  "The Copy icon in the bar over a message": "Значок «Копіювати» на панелі над повідомленням",
+  "The Copy icon in the bar over a message always copies that message at once.": "Значок «Копіювати» на панелі над повідомленням завжди одразу копіює це повідомлення.",
   "The data folder holds your ChatCube ID's key vault, your contacts and the history of your conversations, the Matrix, Telegram and Mastodon sessions, and in cache/ the pictures and files of the messages.": "У папці даних зберігаються сховище ключів вашого ChatCube ID, ваші контакти та історія розмов, сеанси Matrix, Telegram і Mastodon, а в cache/ - зображення та файли з повідомлень.",
   "The description is too long - at most {0} characters.": "Опис задовгий - не більше {0} символів.",
   "The devices your ChatCube ID is used on:": "Пристрої, на яких використовується ваш ChatCube ID:",
