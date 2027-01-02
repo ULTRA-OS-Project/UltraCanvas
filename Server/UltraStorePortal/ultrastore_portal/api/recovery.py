@@ -28,7 +28,8 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from ..identity import hosts, provider, recovery
-from ..web.utils import too_many
+from ..accounts import shield
+from ..web.utils import client_address
 from .views import answer, error
 
 SCOPE = "recovery_keys"
@@ -109,9 +110,10 @@ def mine_one(request, key_id: str):
 
 
 def _slowed(request, what: str, limit: int) -> None:
-    """Asked without a sign-in, so by address: enough for a person who lost
-    a password, too little to try ids or codes by the thousand."""
-    if too_many(request, "recovery-" + what, limit, 3600):
+    """Asked without a sign-in, so by where it is asked from - the network,
+    as a sign-in's tries are (accounts/shield.py): enough for a person who
+    lost a password, too little to try ids or codes by the thousand."""
+    if shield.tries("recovery-" + what, "", client_address(request), limit, 3600):
         raise recovery.RecoveryError(429, "too_many_requests", "Too many requests from this address: try again in an hour")
 
 

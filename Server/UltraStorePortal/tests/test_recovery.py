@@ -308,11 +308,16 @@ class RecoveryCase(TestCase):
     def test_an_unknown_id_is_not_found_and_asking_is_slowed(self):
         response = self.client.get("/v1/recovery-keys/e-" + "0" * 32)
         self.assertEqual((response.status_code, response.json()["error"]), (404, "no_such_key"))
-        cache.clear()
         for _ in range(60):
             self.release("e-" + "0" * 32, "000000")
+            cache.clear()                   # whichever worker process is asked
         slowed = self.release("e-" + "0" * 32, "000000")
         self.assertEqual((slowed.status_code, slowed.json()["error"]), (429, "too_many_requests"))
+        # A guess is counted by the network: the address next to it is the same asker, another network is not.
+        near = self.client.post("/v1/recovery-keys/e-" + "0" * 32 + "/release", {"code": "000000"}, content_type="application/json", REMOTE_ADDR="127.0.0.9")
+        self.assertEqual(near.status_code, 429)
+        far = self.client.post("/v1/recovery-keys/e-" + "0" * 32 + "/release", {"code": "000000"}, content_type="application/json", REMOTE_ADDR="198.51.100.7")
+        self.assertEqual(far.status_code, 404)
 
     def test_only_the_methods_each_address_has(self):
         key_id = self.stored()

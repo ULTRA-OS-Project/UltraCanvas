@@ -113,6 +113,10 @@ def _problem(request, message: str, status: int = 400) -> HttpResponse:
 
 
 def _failures_of(request, client_id: str) -> str:
+    # By the address itself, not its network or its /64: at thirty wrong
+    # secrets the right one is refused too, and a service's server shares its
+    # network with a hosting company's other customers, who must not be able
+    # to shut its sign-in.
     return shield.digest(f"oidc-fail {client_address(request)} {client_id}")
 
 

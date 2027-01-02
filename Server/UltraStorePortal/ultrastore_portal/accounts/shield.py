@@ -55,8 +55,11 @@ Every other limit of the portal that is a number of times in a stretch of
 time is counted here as well (`over`): what web/utils.py's too_many slows
 down for one address - orders, reports, reviews, affiliate links and codes,
 uploads, recovery keys - the wrong secrets of a service at the sign-in
-service (identity/views.py) and the clicks on one advertisement
-(promote/services.py). They were counters in one worker's memory too.
+service (identity/views.py), the clicks on one advertisement and each
+showing of one, counted once (promote/services.py). They were counters in
+one worker's memory too. An address is counted as `place_of` says - an IPv6
+address as its /64 - and what is a guess (a phone's code, a recovery key) by
+its network, as the sign-in is (`tries`).
 """
 
 from __future__ import annotations
@@ -108,6 +111,22 @@ def network_of(address: str) -> str:
     if ip.version == 6 and ip.ipv4_mapped:
         ip = ip.ipv4_mapped
     return str(ipaddress.ip_network(f"{ip}/{24 if ip.version == 4 else 56}", strict=False))
+
+
+def place_of(address: str) -> str:
+    """Who an address is counted as where one address is one asker: an IPv4
+    address is itself, an IPv6 address is its /64 - what one subscriber is
+    given and takes a new address from whenever it likes, so that counting
+    each of them alone would count nothing."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if ip.version == 6 and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    if ip.version == 4:
+        return str(ip)
+    return str(ipaddress.IPv6Network((int(ip) >> 64 << 64, 64)))
 
 
 def digest(text: str) -> str:

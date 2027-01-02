@@ -1039,11 +1039,22 @@ orders, reports, reviews, quotes, affiliate links, codes and texts, uploads,
 shared files, recovery keys, advertisement events (`too_many` in
 `web/utils.py`), the wrong secrets of a service at the sign-in service and
 the burst of clicks on one advertisement - is counted in the same table
-(`shield.over`). They had been counters in each worker's memory: as many
-times the limit as there were workers. Three things to know:
+(`shield.over`), and so is each showing of an advertisement, which counts
+once. They had been counters in each worker's memory: as many times the
+limit as there were workers, and one showing counted once by each. Five
+things to know:
 
-- **The address is counted as itself** here, not its network, and the limits
-  are the numbers they were.
+- **An IPv4 address is counted as itself, an IPv6 address as its /64**
+  (`shield.place_of`): one subscriber is given a /64 and takes a new address
+  from it whenever it likes, so counting each alone counted nothing. The
+  limits are the numbers they were.
+- **A guess is counted by its network** - an IPv4 /24, an IPv6 /56, as the
+  sign-in's tries are (`shield.tries`): the code texted to an affiliate's
+  phone, and everything asked about a recovery key without a sign-in.
+- **A service's wrong secrets stay counted by the one address.** At thirty
+  the right secret is refused too, and a service's server shares its network
+  with a hosting company's other customers, who must not be able to shut its
+  sign-in.
 - **What is refused leaves no row.** The count is read first and a row
   written only for what is allowed: a flood costs one read a request and
   writes at most the limit's rows for an address in the window. Requests
