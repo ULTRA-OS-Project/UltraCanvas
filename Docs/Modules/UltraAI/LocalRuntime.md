@@ -202,8 +202,9 @@ processor (no Vulkan there), the Metal one on a virtual Mac's device: none has
 run on a real graphics unit. Publishing is the same: Actions → *sd-server* →
 *Run workflow*, and the entries of `sd-server.gallery.json` go to the
 `sd-server` engine in `LocalRuntimeBuiltinData.cpp` and to the model server's
-seed. **Until they are there the gallery has no build of it, so no picture
-model is offered** (except with `ULTRAAI_LOCAL_ENGINE_SD_SERVER`).
+seed; the ones there now are of `sd-server-master-1352-400a530-r1`. A model
+whose engine has no build for the computer's platform is not offered (except
+with `ULTRAAI_LOCAL_ENGINE_SD_SERVER`).
 
 ## The gallery index
 

@@ -25,9 +25,10 @@
 // making them on 2026-12-11): a newer one has to do without, or with a build
 // of our own, as whisper-server's are.
 //
-// sd-server is built by this repository (.github/workflows/sd-server.yml); its
-// bundles are the entries the published release carries. While there are none,
-// no picture model is offered.
+// sd-server is built by this repository for every platform
+// (.github/workflows/sd-server.yml, release sd-server-master-1352-400a530-r1);
+// its bundles are the entries of that release's sd-server.gallery.json. The
+// Vulkan build for Linux on ARM needs glibc 2.38, so it is optional.
 //
 // Nine weights of FLUX.2 klein's file are BF16. Every Mac with Apple silicon
 // computes with them; on a Metal device that does not (the virtual one of
