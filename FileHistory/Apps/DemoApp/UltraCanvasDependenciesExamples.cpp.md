@@ -1,5 +1,6 @@
 # Apps/DemoApp/UltraCanvasDependenciesExamples.cpp
 
+- **5.6.5** (2027-01-02) ECMA-376's preset shape definitions listed (bundled data)
 - **5.6.4** (2026-12-27) DuckDB, which UltraDatabase loads at run time
 - **5.6.3** offline translation is the demo app's too
 - **5.6.2** AudioFX compiles KissFFT in, for its noise reduction

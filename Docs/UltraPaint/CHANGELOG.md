@@ -1,3 +1,9 @@
+#### 2027-01-01 *0.2.61*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
 #### 2026-12-30 *0.2.60*
 - **Another edition of UltraPaint can add to its menus.** `UltraPaintExtension.h`:
   a feature in a source file of its own is shown each window once it is built.

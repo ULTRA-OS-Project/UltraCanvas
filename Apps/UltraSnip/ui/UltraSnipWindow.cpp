@@ -5,6 +5,7 @@
 #include "UltraSnipWindow.h"
 
 #include "UltraSnipSettingsDialog.h"
+#include "UltraSnipSound.h"
 
 #include "UltraCanvasAlert.h"
 #include "UltraCanvasButton.h"
@@ -928,7 +929,12 @@ void UltraSnipWindow::BeginRecording(const Rect2Di& area) {
         };
         std::string error;
         const std::string path = settings_.NewRecordingPath();
-        if (!recorder_->Start(area, path, settings_.frameRate, &error)) {
+        UltraSnipRecorder::Options options;
+        options.frameRate = settings_.frameRate;
+        options.pointer = settings_.recordPointer;
+        options.computerSound = settings_.recordComputerSound && UltraSnipSound::CanRecordComputer();
+        options.microphone = settings_.recordMicrophone;
+        if (!recorder_->Start(area, path, options, &error)) {
             recorder_.reset();
             capturing_ = false;
             Fail(error);
@@ -979,6 +985,7 @@ void UltraSnipWindow::StopRecording() {
     const std::string path = recorder_->Path();
     const double seconds = recorder_->ElapsedSeconds();
     const int64_t frames = recorder_->FrameCount();
+    const std::string soundNote = recorder_->SoundNote();
     recorder_.reset();
     capturing_ = false;
     if (frames == 0) {
@@ -995,7 +1002,7 @@ void UltraSnipWindow::StopRecording() {
     resultPath_ = path;
     ShowVideo(path);
     SetStatus(TrF("{0} recorded", FormatElapsed(seconds)) + "  \xC2\xB7  " + Tr("saved") +
-                  (complete ? "" : "  \xC2\xB7  " + error),
+                  (soundNote.empty() ? "" : "  \xC2\xB7  " + soundNote) + (complete ? "" : "  \xC2\xB7  " + error),
               !complete);
     if (settings_.showWindowAfterSnip || windowWasShown_ || !complete) ShowWindowAgain();
 }

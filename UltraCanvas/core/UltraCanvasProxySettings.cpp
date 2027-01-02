@@ -11,6 +11,7 @@
 
 #ifdef ULTRACANVAS_HAS_NET
 #include "UltraNet/UltraNetHttp.h"
+#include "UltraNet/UltraNetResultText.h"
 #include <UltraVault/UltraVaultDeviceKeyVault.h>
 #endif
 
@@ -359,7 +360,7 @@ namespace UltraCanvas {
                 : TrF("Connected through {0}: the server answered with HTTP {1}.", r.route, r.httpStatus);
             return r;
         }
-        r.message = TrF("Could not connect: {0}", result.message.empty() ? Tr("no answer") : result.message);
+        r.message = TrF("Could not connect: {0}", UltraNet_FailureText(result));
 #else
         (void)settings;
         (void)url;

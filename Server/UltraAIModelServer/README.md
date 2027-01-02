@@ -69,7 +69,7 @@ The admin API (`Authorization: Bearer <token>`; errors are
 | `DELETE /v1/admin/models/{id}` | super |
 | `GET /v1/admin/models/{id}/check` | `{publishable, problems}` |
 | `POST /v1/admin/models/{id}/publish` \| `withdraw` \| `draft` | |
-| `PUT /v1/admin/models/{id}/files/{name}` | `{url, sha256, size}`: a file hosted elsewhere |
+| `PUT /v1/admin/models/{id}/files/{name}` | `{url, sha256, size, role}`: a file hosted elsewhere; `role` says what a picture model's part is for (`textencoder`, `vae`) |
 | `PUT /v1/admin/models/{id}/files/{name}/upload` | the file's bytes → `{sha256, size, stored}` |
 | `DELETE /v1/admin/models/{id}/files/{name}` | a published model keeps at least one |
 | `GET /v1/admin/topics`, `PUT /v1/admin/topics/{id}` | `{name, description, capability, position?, models: [{id, default?}]}`; models of the topic's service only |

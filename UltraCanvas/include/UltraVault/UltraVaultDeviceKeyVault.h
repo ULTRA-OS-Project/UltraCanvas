@@ -47,6 +47,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <vector>
 
 namespace UltraVault {
 
@@ -227,6 +228,13 @@ public:
     bool RetrieveOAuthTokens(const std::string& account, OAuthTokens& out) const;
     bool HasOAuthTokens(const std::string& account) const;
     bool RemoveOAuthTokens(const std::string& account);
+
+    // The name of every entry under this vault's key prefix, sorted: accounts
+    // with a secret, and "<account>.oauth.access|refresh|expires" for a token
+    // set - to find the secrets of accounts an application no longer has. Only
+    // names, no secret; another module's entries in the same file are not
+    // listed. False, and none, when the vault is locked.
+    bool ListNames(std::vector<std::string>& names) const;
 
     // OAuth2 when a token set is stored, Password when a password is, else None.
     SignInMethod MethodFor(const std::string& account) const;

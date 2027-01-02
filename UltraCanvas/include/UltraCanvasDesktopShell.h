@@ -294,6 +294,32 @@ namespace UltraCanvas {
         std::string error;
     };
 
+    // ===== THE MICROPHONES =====
+    // Every microphone of the computer together, as a desktop's microphone
+    // switch means it: switched off, no program hears anything, whichever
+    // microphone it listens to. What a loudspeaker plays (a monitor source)
+    // is not a microphone and is not counted. `available` is false with
+    // `error` saying why when there is no microphone or no sound server.
+    struct DesktopAudioInput {
+        bool available = false;
+        bool muted = false;             // every one of them is switched off
+        int  count = -1;                // how many there are; -1 where nothing could say
+        std::string device;             // the default one's name, as the sound server gives it
+        std::string error;
+    };
+
+    // ===== THE CAMERAS =====
+    // Every camera of the computer together. `count` is how many there are,
+    // the switched-off ones included.
+    struct DesktopCameras {
+        int  count = 0;
+        bool off = false;               // every one of them is switched off
+        bool switchable = false;        // SetCamerasOff can switch them
+        bool asksForPassword = false;   // ... after the system has asked for an administrator's password
+        std::string device;             // the first one's name
+        std::string error;              // why they cannot be switched, or that there is none
+    };
+
     // ===== A COUNT AN APPLICATION PUBLISHES FOR THE DESKTOP =====
     // UltraMail publishes its unread count under "UltraMail"; the desktop
     // shows it as the badge on the mail icon. The transport is a small JSON
@@ -476,8 +502,16 @@ namespace UltraCanvas {
         // screen and a crop, which is what a screen recorder taking twenty
         // frames a second of one window needs. False with the reason (a
         // rectangle wholly off the screen among them); `out` is then empty.
+        // `withPointer`: with the mouse pointer drawn where it is, in the
+        // shape it has, as a recording shows it; where CanCapturePointer()
+        // is false the picture comes without it.
         static bool CaptureScreenArea(int x, int y, int width, int height, DesktopScreenImage& out,
-                                      std::string* error = nullptr);
+                                      std::string* error = nullptr, bool withPointer = false);
+        // Whether CaptureScreenArea can draw the mouse pointer: Windows,
+        // macOS, X11 with the XFixes extension, and a Wayland compositor
+        // with wlr-screencopy (labwc, Sway, Hyprland, ...) whose monitors it
+        // can copy. Asks the window system, so not for every frame.
+        static bool CanCapturePointer();
         // A small picture of one window of ListWindows, for a taskbar's
         // preview: no larger than `maxWidth` x `maxHeight` (the window's own
         // proportions kept; never enlarged), the same pixel layout as
@@ -674,6 +708,29 @@ namespace UltraCanvas {
         static DesktopAudioOutput ReadAudioOutput();
         static bool SetAudioOutputVolume(int percent, std::string* error = nullptr);
         static bool SetAudioOutputMuted(bool muted, std::string* error = nullptr);
+
+        // ===== THE MICROPHONES =====
+        // Switch every microphone off or on again, in the sound server
+        // (PulseAudio or PipeWire's PulseAudio service on Linux, every
+        // active capture endpoint on Windows): a program that is listening
+        // goes on, and hears silence. False with the reason in `error`.
+        static DesktopAudioInput ReadAudioInput();
+        static bool SetAudioInputsMuted(bool muted, std::string* error = nullptr);
+
+        // ===== THE CAMERAS =====
+        // Switch every camera off or on again. On Linux a USB camera is
+        // taken from the system (the device's `authorized` switch): it is
+        // gone for every program, one that is using it included, until it
+        // is switched on, plugged in again or the computer restarts; that
+        // switch is the administrator's, so the system may ask for a
+        // password (`asksForPassword`), and a camera's built-in microphone
+        // goes with it. On Windows the person's own privacy setting for
+        // cameras is switched (Settings > Privacy & security > Camera),
+        // which a program already filming may outlast. False with the
+        // reason in `error`; may take as long as a person needs for the
+        // password, so not on the UI thread.
+        static DesktopCameras ReadCameras();
+        static bool SetCamerasOff(bool off, std::string* error = nullptr);
 
         // ===== NOTICES =====
         // Publish `count` (and an optional line of text) under `application`.

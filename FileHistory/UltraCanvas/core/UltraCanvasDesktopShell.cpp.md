@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasDesktopShell.cpp
 
+- **1.22.1** (2027-01-02) CaptureScreenArea with the mouse pointer (DrawPointerImage, CanCapturePointer); the microphones' and the cameras' switches
 - **1.22.0** (2026-12-29) DescribeAudioOutput: a headset or a loudspeaker, by Bluetooth or not
 - **1.21.1** the applications: names are in the order of the interface's language, accents with their letter
 - **1.21.0** MonitorSizeFromEdid, SetMonitorSize, DesktopScreenInfo::DiagonalInches and Dpi: how large a monitor is

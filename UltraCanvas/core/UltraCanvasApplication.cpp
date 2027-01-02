@@ -41,6 +41,7 @@
 #if !defined(__APPLE__) || defined(ULTRACANVAS_IOS)
 #include "../libspecific/Cairo/RenderContextCairo.h"   // the text caches, after the font set changed
 #endif
+#include "../libspecific/Cairo/TextEngineLock.h"
 #include <condition_variable>
 #include <iterator>
 #include <mutex>
@@ -797,11 +798,16 @@ namespace UltraCanvas {
             // one gets them too.
             ApplyEmojiSettings();
 #if defined(ULTRACANVAS_HAS_PANGOFT2)
-            PangoFontMap* fontMap = pango_cairo_font_map_get_default();
-            if (fontMap && PANGO_IS_FC_FONT_MAP(fontMap)) {
-                pango_fc_font_map_set_config(PANGO_FC_FONT_MAP(fontMap), FcConfigGetCurrent());
-            } else {
-                RefreshFontConfiguration();
+            {
+                // The map lets go of the fonts it had. Held no longer than
+                // that: the windows below may wait for a worker.
+                TextEngineLock textEngine;
+                PangoFontMap* fontMap = pango_cairo_font_map_get_default();
+                if (fontMap && PANGO_IS_FC_FONT_MAP(fontMap)) {
+                    pango_fc_font_map_set_config(PANGO_FC_FONT_MAP(fontMap), FcConfigGetCurrent());
+                } else {
+                    RefreshFontConfiguration();
+                }
             }
 #else
             RefreshFontConfiguration();
@@ -1046,6 +1052,9 @@ namespace UltraCanvas {
 
     void RefreshFontConfiguration() {
         ++fontSetGeneration;
+        // No thread lays out text in the set while it is rebuilt, and the map
+        // lets go of the fonts it had.
+        TextEngineLock textEngine;
 #if !defined(__APPLE__) || defined(ULTRACANVAS_IOS)
         // FcConfigAppFontAddFile only records the file; the FontSet FcMatch
         // (and therefore Pango) searches is materialised by FcConfigBuildFonts.
@@ -1378,6 +1387,7 @@ namespace UltraCanvas {
 
     bool UltraCanvasApplicationBase::Initialize(const std::string& app) {
         appName = app;
+        TextEngineLock::ThisThreadGoesFirst();   // the windows' text before the workers'
 
         // Read now, so no program started from here inherits it.
         LaunchScreen startedOn;

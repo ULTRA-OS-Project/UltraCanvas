@@ -1,5 +1,6 @@
 # Apps/UltraDesktop/ui/UltraDesktopWindow.h
 
+- **0.29.1** (2027-01-02) the microphones and the cameras switched off: DeskScreen::microphoneSymbol and webcamSymbol, deviceUse_, deviceSwitched_
 - **0.29.0** a drawing or a 3D model as the wallpaper (wallpaperPictures_, TickWallpaperPictures, DeskScreen::wallpaperSize)
 - **0.28.0** DeskScreen::speakerSymbol: the loudspeaker's item shows a headset while the sound goes to one
 - **0.27.0** ApplyShortcuts, RunShortcut, ShortcutText in place of a member per shortcut

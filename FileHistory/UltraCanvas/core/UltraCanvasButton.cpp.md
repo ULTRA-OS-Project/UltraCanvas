@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasButton.cpp
 
+- **2.18.2** (2027-01-01) the theme's corners and focus line (UltraCanvasControlFrame.h); a split button's sections are cut to its corners
 - **2.18.1** (2026-12-13) Super+Space, Ctrl+Return and the like are no press of the button: a keyboard layout switched with Super+Space clicked whichever button had the focus
 - **2.18.0** a wrapped text's height is that of all its lines when the button is given no height
 - **2.17.0** SetToggleOnRelease: the toggle changes on a release over the button

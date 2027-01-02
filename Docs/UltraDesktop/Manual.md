@@ -423,6 +423,7 @@ Webcam, Microphone, Loudspeaker, Battery and Task Manager.
 |---|---|---|
 | red dot | a device is on, or a link is down | the webcam is in use, the microphone is recording, Bluetooth is on; no network link; Wi-Fi present but not joined |
 | yellow dot | activity | the loudspeaker is playing, the VPN is up |
+| struck-through symbol | switched off | the microphones or the cameras are switched off for every program |
 | grey pill | a count or a value | unread mail, attached USB devices, the battery level (green while charging, red at 15 % and below), the keyboard layout |
 
 The tooltips say it in words, such as "Wi-Fi: HomeNet" or
@@ -434,9 +435,23 @@ A click opens the program for that icon:
 |---|---|
 | Email | UltraMail |
 | Internet/LAN, VPN, Wi-Fi | UltraNetMonitor |
-| USB, Keyboard, Webcam | DeviceExplorer |
+| USB, Keyboard | DeviceExplorer |
+| Webcam, Microphone | a panel that says what is connected and in use, with a switch (below) |
 | Loudspeaker | the volume panel (section 4.9) |
-| Bluetooth, Microphone, Battery, Task Manager | the Task Manager |
+| Bluetooth, Battery, Task Manager | the Task Manager |
+
+**Switching the microphone or the camera off.** Click the icon; the panel
+begins with *All microphones* or *All cameras* and the button *Switch off*.
+The icon is then struck through, and the same button switches them on again.
+
+- With the microphones off, every program hears silence. A call goes on, but
+  nobody hears you.
+- With the cameras off, no program can use one. On Linux the camera disappears
+  from the system until you switch it on again, and the system asks for the
+  administrator's password first; a camera's built-in microphone goes with it.
+  Only cameras connected by USB can be switched, which most built-in ones are.
+  On Windows a program that is already filming may keep its picture until you
+  close it.
 
 When there are many virtual desktops on a small screen, the panel scrolls: a
 chevron marks where more icons are, and a click on it or the mouse wheel

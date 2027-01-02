@@ -1,5 +1,6 @@
 # Apps/ArtCreator/ArtCreatorWindow.cpp
 
+- **1.30.1** (2027-01-01) the corners are the theme's
 - **1.30.0** (2026-12-29) GetActiveDocument: the drawing shown, for an extension (ArtCreatorExtension.h)
 - **1.29.0** the drawings' tabs in one of the framework's designs (UltraCanvasTabDesign), chosen in Edit > Settings > Display > Tab style; the open one was hard to tell
 - **1.28.0** the zoom buttons sit at the status bar's right end, the zoom between them (zoomBar), no longer on the toolbar

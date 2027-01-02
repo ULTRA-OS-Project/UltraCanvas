@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasVideoRecorderElement.cpp
 
+- **0.3.4** (2027-01-02) the save dialog in the person's language, and a file type's pattern in it once
 - **0.3.3** (2026-12-31) the element's callbacks come on the UI thread, whichever thread the camera reports on
 - **0.3.2** the camera selector and its list in the person's language ("Default camera", "No camera found"), the selector wider on a wide bar
 - **0.3.1** an element destroyed with its camera open closes it while it is still whole

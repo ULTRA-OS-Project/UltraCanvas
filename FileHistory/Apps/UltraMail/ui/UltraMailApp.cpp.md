@@ -1,5 +1,7 @@
 # Apps/UltraMail/ui/UltraMailApp.cpp
 
+- **0.17.2** (2027-01-02) the outbox button and the account order after what earlier versions left behind is deleted
+- **0.17.1** (2027-01-02) a removed account takes its outbox messages and its S/MIME identity with it, and what could not go at once goes at the next start (UltraMailAccountRemoval.h)
 - **0.17.0** (2026-12-28) every text goes through Tr; a failed check says why in the reader's language (ReasonOf), with the network's own words under the connection details
 - **0.16.0** an account just added asks, once it is connected, whether all its folders are to be downloaded in the background (AskFolderDownload), and does so one after the other behind the inbox (ContinueFolders); its threads are counted, and end before the program does (StartWorker, StopDownloads)
 - **0.15.0** an account just added can be used while its mail comes in: the folder tree shows its folders at once, a check brings the newest messages' text only and the older mail follows in the background (ContinueHistory), and clicking its tile or inbox does not start the download a second time; the messages around the one being read are fetched ahead (PrefetchBodies)

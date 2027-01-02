@@ -1,5 +1,6 @@
 # UltraCanvas/OS/MSWindows/UltraCanvasWindowsDesktopShell.cpp
 
+- **1.19.1** (2027-01-02) CaptureScreenArea with the mouse pointer (DrawIconEx); ReadAudioInput and SetAudioInputsMuted: every microphone off and on; ReadCameras and SetCamerasOff: the person's privacy setting for cameras
 - **1.19.0** (2026-12-29) ReadAudioOutput says whether it is a headset (the endpoint's form factor) and whether it is connected by Bluetooth (the sound card behind it)
 - **1.18.0** ListScreens says how large a monitor is: its EDID, which Windows keeps in the registry
 - **1.17.0** ListScreens says what a monitor is called ("DELL U2720Q") and whether it is the computer's own panel: the display configuration (QueryDisplayConfig)

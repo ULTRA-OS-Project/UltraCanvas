@@ -1,5 +1,6 @@
 # UltraCanvas/include/UltraCanvasSlider.h
 
+- **3.12.1** (2027-01-01) cornerRadius is the theme's unless a number is set: a Field slider as the fields beside it
 - **3.12.0** (2026-12-28) takes the keyboard focus, on a click and by Tab, and shows it: AcceptsFocus, SetAcceptsFocus, SetFocusOnClick, hasFocusRing / focusRingColor; with two handles Tab goes from the one to the other and then on
 - **3.11.0** a finger dragging along the slider moves its thumb; across it, the view around scrolls
 - **3.10.0** sizes itself: MeasureOwnContent / ComputeIntrinsicSizes, GetMinimumSize, and a size given too small across the bar for its ticks, labels or value grows to fit (SetGrowToFit)

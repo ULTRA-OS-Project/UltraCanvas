@@ -1,5 +1,6 @@
 # UltraCanvas/include/UltraCanvasListView.h
 
+- **1.19.1** (2027-01-01) SetOpenedLook: the panel of a list a control opens; ListViewStyle::rowCornerRadius
 - **1.19.0** (2026-12-30) the scrollbars in the theme's shape
 - **1.18.0** OnWheelTravel: a wheel event's measured travel scrolls the rows
 - **1.17.0** GetFocusedRow

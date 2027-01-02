@@ -68,7 +68,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetPadding` | `void SetPadding(float all)` |  |
 | `SetPadding` | `void SetPadding(float vertical, float horizontal)` |  |
 | `SetPadding` | `void SetPadding(float top, float right, float bottom, float left)` |  |
-| `SetBorders` | `void SetBorders(float width, const Color& color = Colors::Black, float borderRadius = 0.0f, const UCDashPattern& dash = UCDashPattern())` |  |
+| `SetBorders` | `void SetBorders(float width, const Color& color = Colors::Black, float borderRadius = 0.0f, const UCDashPattern& dash = UCDashPattern())` | A radius is a number of pixels, or one of ThemeRadius for the corners the theme gives a control, a surface or a mark. |
 | `SetBorderRadius` | `void SetBorderRadius(float radius)` | Rounded corners with or without a border: the background (and any border) is drawn with this radius. Border widths are left as they are - a box can be rounded and borderless (a mail button). |
 | `SetBordersColor` | `void SetBordersColor(const Color& color)` |  |
 | `SetBorderLeft` | `void SetBorderLeft(float width, const Color& color = Colors::Black, float borderRadius = 0.0f, const UCDashPattern& dash = UCDashPattern())` |  |

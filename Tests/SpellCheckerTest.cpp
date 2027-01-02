@@ -1022,6 +1022,16 @@ int main() {
         TEST("A few names do not stop the suggestion", result.suggestedLanguage == "de-DE");
         service.CancelContext(8805);
 
+        // The fifth word as it is typed: half of it is in no dictionary, which
+        // says nothing of the language - and must not put the search off until
+        // the text has grown by half.
+        const std::string fourWords = "Wir k\xC3\xB6nnen dabei nicht ";
+        TEST("German text with half a word at its end completes", checkOnWorker(8806, fourWords + "zuse", result));
+        TEST("With half a word no other language fits yet", result.suggestedLanguage.empty());
+        TEST("The same text with the word whole completes", checkOnWorker(8806, fourWords + "zusehen ", result));
+        TEST("And is detected as German at once", result.suggestedLanguage == "de-DE");
+        service.CancelContext(8806);
+
         detection.enabled = false;
         service.SetLanguageDetectionOptions(detection);
         TEST("With detection off a German check completes", checkOnWorker(8804, german, result));
@@ -1905,6 +1915,48 @@ int main() {
         // Cancelled before the worker came to it.
         service.CancelContext(9101);
         service.CancelContext(9102);
+
+        // The first word of a German text, with the English dictionary in use.
+        class DanceBackend : public LexiconSpellBackend {
+        public:
+            using LexiconSpellBackend::LexiconSpellBackend;
+            std::vector<std::string> GetSuggestions(const std::string& word, int) override {
+                if (word == "danke") return { "dance" };
+                if (word == "sentance") return { "sentence" };
+                return {};
+            }
+        };
+        service.SetBackend(std::make_unique<DanceBackend>(std::map<std::string, std::set<std::string>>{
+            { "en-US", { "dance", "a", "sentence", "we", "meet", "today", "then", "go", "home" } },
+            { "de-DE", { "danke", "wir", "treffen", "uns" } } }));
+        service.SetLanguage("en-US");
+        const auto correctionOf = [&service](const std::string& text) {
+            std::mutex answerMutex;
+            std::string answer;
+            service.QueueAutoCorrection(9103, text, text.size(), SpellCheckOptions(),
+                [&answerMutex, &answer](const SpellAutoCorrection& correction) {
+                    std::lock_guard<std::mutex> lock(answerMutex);
+                    answer = correction.correction;
+                });
+            for (int attempt = 0; attempt < 300 && service.HasPendingWork(); ++attempt)
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            service.CancelContext(9103);
+            std::lock_guard<std::mutex> lock(answerMutex);
+            return answer;
+        };
+        SpellLanguageDetectionOptions detection;
+        detection.minimumWords = 4;
+        service.SetLanguageDetectionOptions(detection);
+        TEST("With one language only, a word of another is a slip", correctionOf("danke ") == "dance");
+        detection.enabled = true;
+        service.SetLanguageDetectionOptions(detection);
+        TEST("Where languages are looked for, a word another one knows stays", correctionOf("danke ").empty());
+        TEST("The dictionary in use is still the same", service.GetLanguage() == "en-US");
+        TEST("A word none of them knows is corrected", correctionOf("a sentance ") == "sentence");
+        TEST("So is every word once there is enough to tell the language",
+             correctionOf("we meet today then go home danke ") == "dance");
+        service.SetLanguageDetectionOptions(SpellLanguageDetectionOptions());
         service.SetAutoCorrectEnabled(false);
     }
 

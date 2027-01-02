@@ -1,5 +1,7 @@
 # Apps/UltraMail/engine/UltraMailOutbox.cpp
 
+- **0.9.2** (2027-01-02) AddOwners: every account id something is filed under
+- **0.9.1** (2027-01-02) RemoveAccount; Flush asks again before each message whether it still waits
 - **0.9.0** every text goes through Tr
 - **0.8.0** signed and encrypted mail (migration 5): made once per send, the same bytes to Drafts, out and to Sent
 - **0.7.0** withdrawn messages (migration 4): a deleted or replaced message whose Drafts copy is not deleted yet; the copy is expunged (UID EXPUNGE) once flagged \Deleted

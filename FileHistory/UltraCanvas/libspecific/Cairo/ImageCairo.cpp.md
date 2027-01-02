@@ -1,5 +1,6 @@
 # UltraCanvas/libspecific/Cairo/ImageCairo.cpp
 
+- **2.16.2** (2027-01-02) A drawing that may hold text is drawn under TextEngineLock
 - **2.16.1** (2026-12-23) a Netpbm and a Radiance HDR file, which hold no transparency, are written on white as a JPEG is, not on black
 - **2.16.0** AVIF and HEIF written lossless keep the colour at full resolution, whatever the quality; ReleaseCachedFiles may be called from several threads (the export previews)
 - **2.15.1** an export without transparency (preserveTransparency off, or a JPEG) writes what was see-through white: the alpha band alone was dropped, and the colour hidden under the transparency - usually black - showed

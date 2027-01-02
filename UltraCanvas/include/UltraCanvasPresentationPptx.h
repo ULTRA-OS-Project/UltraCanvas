@@ -55,6 +55,7 @@
 // Author: UltraCanvas Framework
 #pragma once
 
+#include "UltraCanvasDrawingMLPresets.h"   // DrawingMLAdjustValue
 #include "UltraCanvasRichDocument.h"
 
 #include <cstdint>
@@ -165,6 +166,11 @@ struct PptxShape {
     std::string line;            // outline colour "RRGGBB"; empty: none
     double lineWidthPt = 0;
     std::string geometry;        // a:prstGeom ("rect", "roundRect", "ellipse" ...); empty: rect
+    // Its a:avLst: the adjust values the shape states for its preset (a
+    // rounded rectangle's corner, an arrow's head and shaft, a callout's
+    // tail, a connector's bend - UltraCanvasDrawingMLPresets.h); empty: the
+    // preset's defaults. Kept with the preset: a new preset starts without.
+    std::vector<DrawingMLAdjustValue> adjustValues;
     // a:custGeom: its outline, each point 0..1 across and down the box (its
     // first sub-path's coordinate space); empty: the preset.
     std::vector<RichShape::PathPoint> customPath;

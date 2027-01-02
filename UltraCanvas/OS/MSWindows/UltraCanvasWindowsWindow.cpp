@@ -8,6 +8,7 @@
 #include "UltraCanvasWindowsApplication.h"
 #include "UltraCanvasWindowsAccessibility.h"
 #include "../../libspecific/Cairo/ImageCairo.h"
+#include "../../libspecific/Cairo/TextEngineLock.h"
 #include <shobjidl.h>   // ITaskbarList3
 #include <cairo.h>
 #include <algorithm>
@@ -968,6 +969,7 @@ namespace {
             const int side = std::max(16, GetSystemMetrics(SM_CXSMICON));
             UCPixmapCairo pixmap(side, side);
             if (!pixmap.IsValid()) return nullptr;
+            TextEngineLock textEngine;   // for the number
             cairo_t* cr = cairo_create(pixmap.GetSurface());
             cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
             cairo_paint(cr);

@@ -1,5 +1,6 @@
 # UltraCanvas/include/UltraCanvasGroupBox.h
 
+- **1.8.1** (2027-01-01) cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
 - **1.8.0** (2026-12-24) a title too long for the box ends in "…" before the frame or the first button at its right (it was cut off mid-letter, or ran under the close button), and the whole of it is the tooltip under the pointer; GetShownTitle
 - **1.7.0** a tool panel's header: SetMoreButton / onMoreClicked (a "…" that opens the topic's dialog), SetHeaderChip (a count or "in a table"), SetHeaderFocusable (Enter / Space fold it, Shift+F10 or Menu runs onHeaderContextMenu, a focus ring), SetHeaderDraggable (onHeaderDragStarted / Moved / Ended; a click still folds), a right-click on the header (onHeaderContextMenu); the Header style's strip is clipped to the frame's rounded corners
 - **1.6.0** SectionCard(theme): the card from the theme (a dark card on a dark page), SectionCard() of the current one; SectionPageColor(theme): the page under it

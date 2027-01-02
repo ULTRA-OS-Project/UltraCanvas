@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasFileLoader.cpp
 
+- **1.23.1** (2027-01-02) the media dialogs in the person's language, and a file type's pattern in them once
 - **1.23.0** (2026-12-26) in the macOS App Sandbox the file dialogs are the system's panels whatever SetUseNativeDialogs says (UseNativeFileDialogs)
 - **1.22.0** SaveFileDialog: a picture's save settings after the platform's or the browser's dialog, which have no Settings button (AskSaveSettings)
 - **1.21.0** DrawingPixels, PicturePixels: the picture for the save settings' preview

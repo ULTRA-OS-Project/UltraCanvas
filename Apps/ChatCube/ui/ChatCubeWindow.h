@@ -151,6 +151,7 @@
 #include "ChatCubeSettings.h"
 #include "ChatCubeSettingsWindow.h"
 #include "ChatCubeSheet.h"
+#include "ChatCubeSpelling.h"
 #include "ChatCubeTranslation.h"
 #include "ChatCubeUserWindow.h"
 #include "ChatCubeMessageWindow.h"
@@ -1601,7 +1602,9 @@ private:
     std::string                                        callNotice_;      // the call's notification, "" none shown
     std::set<std::string>                              alerted_;         // messages told of already
     int                                                unreadShown_ = -1; // the count in the title and on the button
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> statusRow_;       // the line at the bottom: status_, then the spelling
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     status_;
+    std::unique_ptr<ComposerSpelling>                  spelling_;        // the message field's; null on a phone
     std::string actionStatus_;
     std::map<std::string, std::string> providerStatus_;   // provider id -> its state
 

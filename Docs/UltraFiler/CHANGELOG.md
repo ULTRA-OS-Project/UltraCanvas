@@ -1,3 +1,9 @@
+#### 2027-01-01 *1.107.70*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*. So do the tiles and rows of the files, and the notices over them.
+
 #### 2027-01-01 *1.107.69*
 - **iOS: the preview pane shows iCloud files.** Selecting a picture, a
   drawing, a PDF or a 3D model that iCloud has not put on the iPhone

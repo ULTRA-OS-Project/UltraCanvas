@@ -12,6 +12,7 @@
 #include "UltraVault/UltraVaultDeviceKeyVault.h"
 #if ULTRAPRESS_HAS_ULTRANET
 #include "UltraNet/UltraNetCore.h"
+#include "UltraNet/UltraNetResultText.h"
 #endif
 
 #include <cstdio>
@@ -69,7 +70,7 @@ bool Hosts::Open(std::string& error) {
     // no-op, so the import command's own call and this one do not collide.
     const UltraNetResult net = UltraNet_Initialize();
     if (!net.success) {
-        error = "UltraNet: " + net.message;
+        error = "UltraNet: " + UltraNet_FailureText(net);
         return false;
     }
 #endif
@@ -156,20 +157,20 @@ Uploader Hosts::UploaderFor(const std::string& accountId) {
     uploader.makeDirectory = [service, accountId](const std::string& remotePath, std::string& error) {
         if (!service) { error = Tr("the host list is not open"); return false; }
         const UltraCloud::Result r = service->MakeDirectory(accountId, remotePath);
-        if (!r) error = r.message;
+        if (!r) error = r.ShownMessage();
         return r.IsOk();
     };
     uploader.upload = [service, accountId](const std::string& localPath, const std::string& remotePath,
                                            std::string& error) {
         if (!service) { error = Tr("the host list is not open"); return false; }
         const UltraCloud::Result r = service->Upload(accountId, localPath, remotePath);
-        if (!r) error = r.message;
+        if (!r) error = r.ShownMessage();
         return r.IsOk();
     };
     uploader.remove = [service, accountId](const std::string& remotePath, bool isDirectory, std::string& error) {
         if (!service) { error = Tr("the host list is not open"); return false; }
         const UltraCloud::Result r = service->Delete(accountId, remotePath, isDirectory);
-        if (!r) error = r.message;
+        if (!r) error = r.ShownMessage();
         return r.IsOk();
     };
     return uploader;

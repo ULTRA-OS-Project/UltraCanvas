@@ -1,5 +1,7 @@
 # Tests/SpellCheckerTest.cpp
 
+- **1.7.2** (2027-01-02) a language search that found nothing in a text ending in half a word is repeated once the word is whole
+- **1.7.1** (2027-01-02) with detection on, auto-correct leaves a word another installed dictionary knows while the text is too short to tell its language
 - **1.7.0** (2026-12-28) the same letters in another order, a common word before a rare one
 - **1.6.0** a space in the wrong place: moved, too many, missing
 - **1.5.0** hyphenated words, with a dictionary that answers for one half

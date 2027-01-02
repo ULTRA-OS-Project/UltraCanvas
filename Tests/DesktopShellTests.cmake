@@ -50,6 +50,10 @@ if(TARGET UltraCanvas)
         # window a package's application shows (KindOfApplication).
         target_include_directories(DesktopShellTest PRIVATE ${_DST_DIR}/../UltraCanvas/OS/MSWindows)
     endif()
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        # UltraCanvasLinuxDeviceProbes.h, internal: the cameras' switch.
+        target_include_directories(DesktopShellTest PRIVATE ${_DST_DIR}/../UltraCanvas/OS/Linux)
+    endif()
     target_compile_features(DesktopShellTest PRIVATE cxx_std_20)
     target_link_libraries(DesktopShellTest PRIVATE UltraCanvas)
     set_target_properties(DesktopShellTest PROPERTIES

@@ -107,7 +107,7 @@ The nine points, row by row from the top left.
 | `focusColor` | `Color focusColor = Color(0, 120, 215)` |  |
 | `disabledColor` | `Color disabledColor = Color(200, 200, 204)` |  |
 | `frameWidth` | `float frameWidth = 1.0f` |  |
-| `cornerRadius` | `float cornerRadius = 2.0f` |  |
+| `cornerRadius` | `float cornerRadius = ThemeRadius::Mark` | or a number of pixels |
 | `pointSize` | `float pointSize = 5.0f` | side of a point's square |
 | `selectedPointSize` | `float selectedPointSize = 7.0f` |  |
 

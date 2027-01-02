@@ -1,5 +1,6 @@
 # Apps/ArtCreator/ArtCreatorTools.cpp
 
+- **1.14.2** (2027-01-01) the corners are the theme's
 - **1.14.1** (2026-12-28) a slider of the options is reached by Tab; dragging it leaves the keys with the canvas
 - **1.14.0** the Selector's arrange, align and distribute buttons are the menus' commands
 - **1.13.0** the line width field is a list of widths (0 to 36 pt) and a field to type any other in, applied as it is typed; with the drawing tools it changes the selected shapes too; 0 is no line

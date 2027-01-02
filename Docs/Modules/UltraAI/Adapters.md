@@ -1,7 +1,7 @@
 # UltraAI Adapters
 
-**Version:** 0.2.1
-**Last Modified:** 2026-12-14
+**Version:** 0.3.0
+**Last Modified:** 2027-01-01
 
 ## Overview
 
@@ -34,7 +34,8 @@ and friends report what this build actually has.
 | `openai` | `ITextLLM`, `IEmbeddings` | cloud or OpenAI-compatible server |
 | `minimax` | `IVideoGen`, `IImageGen`, `ITextToSpeech` | cloud |
 | `elevenlabs` | `ITextToSpeech` | cloud, direct or through a hosted relay |
-| `local` | `ITextLLM`, `IEmbeddings` | local — an engine the runtime downloads and supervises |
+| `local` | `ITextLLM`, `IEmbeddings`, `ISpeechToText`, `IImageGen` | local — an engine the runtime downloads and supervises |
+| `stable-diffusion-cpp` | `IImageGen` | local — stable-diffusion.cpp's server, which the user runs |
 | `qwen` | `ITextLLM`, `IEmbeddings` | local server |
 | `qwen-cloud` | `ITextLLM`, `IEmbeddings`, `IImageGen`, `ITextToSpeech`, `ISpeechToText` | cloud |
 | `colibri` | `ITextLLM` | local — a colibri server, installed by the user or by UltraAI on request |
@@ -286,6 +287,79 @@ runtime's recommendation; `providerOptions["allow_download"]` lets the
 first call install under the *Ask* policy. First in the local-first
 routing. Everything else — the gallery, the catalogue, the settings, the
 errors — is in `LocalRuntime.md`.
+
+Pictures (`IImageGen`) are made by stable-diffusion.cpp's server with the
+model the runtime recommends, FLUX.2 klein 4B. What a request can ask for is
+the next section's.
+
+---
+
+## `stable-diffusion-cpp` — pictures from a local stable-diffusion.cpp server
+
+Header: `UltraAIStableDiffusionCpp.h` (CMake: `ULTRAAI_ADAPTER_SDCPP`, ON).
+[stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) (MIT)
+makes pictures without Python; its `sd-server` speaks HTTP. The `local`
+provider uses this adapter with an engine it starts itself; under its own id
+the adapter speaks to a server the user runs, by default at
+`http://127.0.0.1:1234`.
+
+```cpp
+#include <UltraAI.h>
+#include <UltraAIStableDiffusionCpp.h>
+using namespace UltraAI;
+
+ImageGenConfig cfg;
+cfg.providerId = "local";        // or "stable-diffusion-cpp" and a baseUrl
+auto images = CreateImageGen(cfg);
+
+ImageGenRequest req;
+req.prompt = "a kettle on a stove, morning light";
+req.width  = 768;
+req.height = 512;
+
+StreamHandle job = images->GenerateJob(req, [](const ImageJobEvent& ev) {
+    switch (ev.kind) {
+        case ImageJobEventKind::InProgress:   /* ev.progress 0..1, ev.step of ev.totalSteps */ break;
+        case ImageJobEventKind::PreviewImage: /* ev.preview: a rough picture after each step */ break;
+        case ImageJobEventKind::Completed:    /* ev.result->images */ break;
+        default: break;
+    }
+});
+```
+
+| Mode | Needs | What it does |
+|---|---|---|
+| `TextToImage` | `prompt` | makes a picture; `controlImages` of type `Reference` guide it |
+| `ImageToImage`, `Variation` | `sourceImage`, `prompt` | changes the picture as the prompt says ("make it winter"). Needs a model that edits, such as FLUX.2 klein |
+| `Inpaint` | `sourceImage`, `maskImage`, `prompt` | makes the white part of the mask anew and keeps the black part; `strength` 0..1 |
+
+Other modes and control types are refused with
+`ErrorCode::UnsupportedFormat`, before anything is sent. Width and height are
+rounded to a multiple of 16, up to 4 megapixels; `count` goes up to 8, with
+one seed more for each picture. Pictures go in as PNG or JPEG bytes and come
+out as PNG, or as JPEG when asked for. `Cancel()` ends the work in the engine
+too, within a step.
+
+**Option keys** (`providerOptions` or `request.options`):
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `preview` | bool | true | rough pictures while it is made; they cost no time |
+| `sample_method` | string | the model's | the engine's sampler (`euler`, …) |
+| `tiles_above` | int | 2097152 | a picture of more pixels is decoded in tiles: less memory, but the tiles can show as faint lines |
+| `poll_interval_ms` | int | 500 | how often the job is asked about |
+
+`timeoutMs` is for the whole picture, and the general default of a minute
+becomes half an hour for each: without a graphics card a picture takes
+minutes.
+
+**Every picture is marked.** The adapter writes a note for programs into the
+file (`UltraAIImageBytes.h`): XMP with the IPTC `DigitalSourceType`
+`trainedAlgorithmicMedia` - `compositeWithTrainedAlgorithmicMedia` for a
+picture that was changed - and the program and model that made it. It holds
+neither the prompt nor a path. UltraAI's own window keeps it when it saves as
+PNG, JPEG, WebP, AVIF or TIFF; GIF and BMP files have none. The engine has no
+filter for what is shown, and `GeneratedImage::flaggedUnsafe` is never set.
 
 ---
 

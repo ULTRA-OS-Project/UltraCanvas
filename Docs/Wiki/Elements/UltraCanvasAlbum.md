@@ -304,7 +304,7 @@ Rendered as an overlay icon button and/or a context-menu row depending on config
 | `showBorder` | `bool showBorder = true` |  |
 | `borderColor` | `Color borderColor = Color(208, 208, 214, 255)` |  |
 | `borderWidth` | `float borderWidth = 1.0f` |  |
-| `cornerRadius` | `float cornerRadius = 6.0f` | tile (frame / background) corner radius |
+| `cornerRadius` | `float cornerRadius = 6.0f` | of a tile (own corners: a picture's frame) |
 | `imageCornerRadius` | `float imageCornerRadius = -1.0f` | Image corner rounding, independent of the tile frame: &lt; 0 -&gt; follow cornerRadius (the image inherits the tile rounding) == 0 -&gt; square image corners &gt; 0 -&gt; an explicit image corner radius Only the corners that meet the tile edge are rounded; when a caption strip sits below the image, the image's lower corners stay … |
 | `dropShadow` | `bool dropShadow = false` |  |
 | `shadowColor` | `Color shadowColor = Color(0, 0, 0, 40)` |  |

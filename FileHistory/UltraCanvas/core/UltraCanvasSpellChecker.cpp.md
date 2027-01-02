@@ -1,5 +1,7 @@
 # UltraCanvas/core/UltraCanvasSpellChecker.cpp
 
+- **1.10.2** (2027-01-02) a language search that found nothing in a text ending in half a word is repeated once the word is whole
+- **1.10.1** (2027-01-02) with detection on, auto-correct leaves a word another installed dictionary knows while the text is too short to tell its language
 - **1.10.0** (2026-12-28) the same letters in another order are one slip ("fliter": "filter", "dymanic": "dynamic"); between two as close the far more common word is meant ("wierd": "weird")
 - **1.9.1** a new text's words are not judged by the check of the text it replaced; the neighbours of a misspelled word are found without counting through the text
 - **1.9.0** a space in the wrong place (SpellCheckSpacing.h): two words corrected together, one parted, both offered in the menu

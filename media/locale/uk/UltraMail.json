@@ -468,6 +468,7 @@
   "Its copy in {0} is deleted too.": "Його копію в папці «{0}» теж буде видалено.",
   "Its drafts kept on this computer are deleted as well.": "Чернетки цього облікового запису на цьому комп’ютері також видаляються.",
   "Its list shows only the messages the filter lets through. Keep the filter, or show all of them again?": "Його список показує лише повідомлення, які пропускає фільтр. Залишити фільтр чи знову показати всі?",
+  "Its messages waiting in the outbox are deleted as well and will not be sent.": "Повідомлення цього облікового запису, що очікують у вихідних, також видаляються, і їх не буде надіслано.",
   "its terms (\"{0}\")": "його умови («{0}»)",
   "Junk and suspicious mail never load pictures by themselves; \"Show images\" above it still can, for that one message.": "Небажана й підозріла пошта ніколи не завантажує зображення самостійно; «Показати зображення» над нею все одно може це зробити для цього одного повідомлення.",
   "Keep filter": "Залишити фільтр",

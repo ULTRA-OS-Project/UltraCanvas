@@ -1,5 +1,6 @@
 # UltraAI/runtime/include/UltraAILocalRuntime.h
 
+- **0.7.1** (2027-01-02) picture models (sd-server): LocalModelFile::role, a file two models share is downloaded once (LocalModelInfo::sharedBytes)
 - **0.7.0** (2026-12-26) lending: StopLent, RunningEngineInfo::lent, Runs
 - **0.6.0** an integrated GPU's borrowed system memory counts (Gpu::sharedMemoryBytes); HardwareProfile::npus
 - **0.5.0** catalogue sources (LocalAI galleries), Hugging Face search, the accelerator per engine, no default gallery address, installed models a catalogue no longer lists

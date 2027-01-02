@@ -9,6 +9,7 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasTextUtils.h"
 #include "../libspecific/Cairo/RenderContextCairo.h"
+#include "TextEngineLock.h"
 #include <cstring>
 #include <cmath>
 #include <thread>
@@ -159,6 +160,7 @@ namespace UltraCanvas {
     }
 
     void RenderContextCairo::ApplyPangoFontOptions() {
+        TextEngineLock textEngine;
         cairo_font_options_t *opts = CreateTextFontOptions();
         pango_cairo_context_set_font_options(pangoContext, opts);
         cairo_font_options_destroy(opts);
@@ -181,7 +183,9 @@ namespace UltraCanvas {
         // The first-surface diagnostic logged the options text started with;
         // this line keeps the log true after a runtime change to them.
         // The list is held for the whole walk: no context is made or
-        // destroyed under it (ApplyPangoFontOptions makes none).
+        // destroyed under it (ApplyPangoFontOptions makes none). The text
+        // engine first, as everywhere: the contexts are other threads' too.
+        TextEngineLock textEngine;
         std::lock_guard<std::mutex> lock(InstancesMutex());
         {
             cairo_font_options_t* opts = CreateTextFontOptions();
@@ -413,6 +417,8 @@ namespace UltraCanvas {
     // The cairo and Pango contexts for `surface`, replacing any earlier ones
     // (and releasing `oldCairoSurface`).
     bool RenderContextCairo::InitializeForSurface(cairo_surface_t* oldCairoSurface) {
+        TextEngineLock textEngine;
+        textEngine.KeepThreadFontMap();
         if (pangoContext) {
             g_object_unref(pangoContext);
             pangoContext = nullptr;
@@ -526,6 +532,7 @@ namespace UltraCanvas {
 
     RenderContextCairo::~RenderContextCairo() {
         debugOutput << "RenderContextCairo: Destroying..." << std::endl;
+        TextEngineLock textEngine;   // the contexts below hold fonts
 
         {
             std::lock_guard<std::mutex> lock(InstancesMutex());
@@ -1010,6 +1017,8 @@ namespace UltraCanvas {
         if (text.empty()) {
             return nullptr;
         }
+        // Before the cache's own mutex: making room there destroys layouts.
+        TextEngineLock textEngine;
 
         // Generate cache key
         std::string cacheKey = GenerateTextCacheKey(text, sz, isMarkup);
@@ -1052,6 +1061,7 @@ namespace UltraCanvas {
         if (text.empty()) {
             return nullptr;
         }
+        TextEngineLock textEngine;   // before the cache's mutex, as above
         // Apart from the interface's layouts of the same words, and by the
         // exact size: that key counts in tenths of a point, which is all the
         // size there is in a drawing in metres.
@@ -1098,6 +1108,7 @@ namespace UltraCanvas {
     }
 
     void RenderContextCairo::DrawTextLayout(ITextLayout &layout, const Point2Dd &pos) {
+        TextEngineLock textEngine;
         auto extents = layout.GetLayoutExtents();
 //        debugOutput << "RenderContextCairo::DrawTextLayout txt=" << layout.GetText() << " pos=" << pos.x << "," << pos.y << " offset=" << layout.GetLayoutVerticalOffset() <<  " extents=" << extents.logical.x << "," << extents.logical.y << " " << extents.logical.width << "x" << extents.logical.height << " ink=" << extents.ink.x << "," << extents.ink.y << " " << extents.ink.width << "x" << extents.ink.height << std::endl;
         const bool group = BeginAlphaGroup(currentState.textSourceColor, currentState.textSourcePattern);
@@ -1176,6 +1187,7 @@ namespace UltraCanvas {
             return -1;
         }
 
+        TextEngineLock textEngine;
         try {
             PangoFontDescription *desc = CreatePangoFont(currentState.fontStyle);
             if (!desc) {
@@ -2093,14 +2105,19 @@ namespace UltraCanvas {
     }
 
     void RenderContextCairo::FillText(const std::string& text, double x, double y) {
+        // Saved and restored so that the font does not stay on the cairo
+        // context, to be let go of outside the lock.
+        TextEngineLock textEngine;
         const bool group = BeginAlphaGroup(currentState.fillSourceColor, currentState.fillSourcePattern);
         ApplyFillSource();
+        cairo_save(cairo);
         cairo_select_font_face(cairo, currentState.fontStyle.fontFamily.c_str(),
                                currentState.fontStyle.fontSlant == FontSlant::Oblique ? CAIRO_FONT_SLANT_OBLIQUE : (currentState.fontStyle.fontSlant == FontSlant::Italic ? CAIRO_FONT_SLANT_ITALIC : CAIRO_FONT_SLANT_NORMAL),
                                currentState.fontStyle.fontWeight == FontWeight::Bold ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
 
         cairo_move_to(cairo, x, y);
         cairo_show_text(cairo, text.c_str());
+        cairo_restore(cairo);
         EndAlphaGroup(group);
         // cairo_show_text leaves the current point at the end of the text;
         // drop it so the next cairo_arc-based primitive doesn't connect to it.
@@ -2108,14 +2125,17 @@ namespace UltraCanvas {
     }
 
     void RenderContextCairo::StrokeText(const std::string& text, double x, double y) {
+        TextEngineLock textEngine;   // and the font restored, as in FillText
         const bool group = BeginAlphaGroup(currentState.strokeSourceColor, currentState.strokeSourcePattern);
         ApplyStrokeSource();
+        cairo_save(cairo);
         cairo_select_font_face(cairo, currentState.fontStyle.fontFamily.c_str(),
                                currentState.fontStyle.fontSlant == FontSlant::Oblique ? CAIRO_FONT_SLANT_OBLIQUE : (currentState.fontStyle.fontSlant == FontSlant::Italic ? CAIRO_FONT_SLANT_ITALIC : CAIRO_FONT_SLANT_NORMAL),
                                currentState.fontStyle.fontWeight == FontWeight::Bold ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
         cairo_move_to(cairo, x, y);
         cairo_text_path(cairo, text.c_str());
         cairo_stroke(cairo);
+        cairo_restore(cairo);
         EndAlphaGroup(group);
     }
 
@@ -2352,6 +2372,7 @@ namespace UltraCanvas {
 
         // Re-associate Pango context with new Cairo context
         if (pangoContext) {
+            TextEngineLock textEngine;
             pango_cairo_update_context(cairo, pangoContext);
             pango_cairo_context_set_resolution(pangoContext, g_PangoResolution);
             ApplyPangoFontOptions();
@@ -2729,6 +2750,7 @@ namespace UltraCanvas {
     void RenderContextCairo::AppendTextLayoutPath(ITextLayout& layout, const Point2Dd& pos) {
         auto* pangoLayout = static_cast<PangoLayout*>(layout.GetHandle());
         if (!pangoLayout) return;
+        TextEngineLock textEngine;
         cairo_move_to(cairo, pos.x, pos.y + layout.GetLayoutVerticalOffset());
         pango_cairo_layout_path(cairo, pangoLayout);
     }

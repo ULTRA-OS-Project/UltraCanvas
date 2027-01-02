@@ -108,14 +108,14 @@ Everything that configures the element: appearance, behaviour and content.
 | `highlightBorderColor` | `Color highlightBorderColor = Colors::Selection` | highlighted or selected |
 | `borderWidth` | `float borderWidth = 1.0f` |  |
 | `highlightBorderWidth` | `float highlightBorderWidth = 2.0f` |  |
-| `cornerRadius` | `float cornerRadius = 10.0f` |  |
+| `cornerRadius` | `float cornerRadius = ThemeRadius::Surface` | or a number of pixels |
 | `padding` | `float padding = 12.0f` |  |
 | `gap` | `float gap = 8.0f` | between header, content and actions |
 | `iconSize` | `float iconSize = 32.0f` |  |
 | `iconGap` | `float iconGap = 10.0f` |  |
 | `iconBackgroundColor` | `Color iconBackgroundColor = Colors::Transparent` | A rounded tile behind the icon, which is drawn iconPadding inside it: an icon made for white paper - a website's - can be read on a dark card then. Transparent: no tile. |
 | `iconPadding` | `float iconPadding = 0.0f` |  |
-| `iconCornerRadius` | `float iconCornerRadius = 5.0f` |  |
+| `iconCornerRadius` | `float iconCornerRadius = ThemeRadius::Control` |  |
 | `titleFont` | `FontStyle titleFont` | bold 14 by default |
 | `subtitleFont` | `FontStyle subtitleFont` | 12 by default |
 | `titleColor` | `Color titleColor = Color(30, 30, 36, 255)` |  |

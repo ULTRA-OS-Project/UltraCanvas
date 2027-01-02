@@ -1,3 +1,9 @@
+#### 2027-01-01 *0.4.6*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
 #### 2026-12-13 *0.4.5*
 - **A dark look.** Under a dark desktop, or with Theme set to Dark,
   UltraClaude kept its pale page, sidebar and status texts next to dark

@@ -15,6 +15,7 @@
 #include "UltraCanvasPathUtf8.h"
 
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -29,6 +30,7 @@ public:
     bool succeed = true;
     int  sends = 0;
     UltraNetMailMessage last;
+    std::function<void()> during;   // what happens while a message goes out
 
     std::string GetName() const override { return "FakeSMTP"; }
     std::string GetVersion() const override { return "0"; }
@@ -37,6 +39,7 @@ public:
     void Shutdown() override {}
     UltraNetResult SendMail(const UltraNetMailMessage& m, const UltraNetMailOptions&) override {
         ++sends; last = m;
+        if (during) during();
         return succeed ? UltraNetResult::Ok()
                        : UltraNetResult::Error(UltraNetResultCode::ConnectionRefused, "no route");
     }
@@ -99,6 +102,39 @@ TEST(outbox_flush_success_removes_items) {
 
     int n = 0; store.PendingCount(n);
     REQUIRE_EQ(n, 0);   // sent item removed
+}
+
+// The user removes an account while its messages are being sent: what has not
+// begun is not sent, and a message queued right then is not taken for one of
+// them (SQLite would give it the id of the last one removed).
+TEST(outbox_of_a_removed_account_is_not_sent) {
+    OutboxStore store = FreshOutbox("removed");
+    int64_t first = 0, second = 0, later = 0;
+    REQUIRE(store.Enqueue("erika", "smtps://x/", SampleDraft(), first).success);
+    REQUIRE(store.Enqueue("erika", "smtps://x/", SampleDraft(), second).success);
+
+    FakeSmtp smtp;
+    smtp.during = [&]() {
+        if (smtp.sends != 1) return;
+        store.SetHeld(second, true);   // opened for correcting meanwhile
+        REQUIRE(store.RemoveAccount("erika").success);
+        REQUIRE_EQ(store.HeldCount(), 0);
+        REQUIRE(store.Enqueue("work", "smtps://y/", SampleDraft(), later).success);
+    };
+    Outbox outbox(store);
+    auto stats = outbox.Flush(smtp, [](const std::string&) { return "pw"; });
+    REQUIRE_EQ(smtp.sends, 1);
+    REQUIRE_EQ(stats.sent, 1);
+    REQUIRE_EQ(stats.failed, 0);
+
+    REQUIRE(later > second);
+    std::vector<OutboxItem> pending;
+    REQUIRE(store.ListPending(pending).success);
+    REQUIRE_EQ(pending.size(), (size_t)1);   // the other account's, still to go out
+    REQUIRE_EQ(pending[0].id, later);
+    REQUIRE_EQ(pending[0].draft.attachments.size(), (size_t)1);
+    smtp.during = nullptr;
+    REQUIRE_EQ(outbox.Flush(smtp, [](const std::string&) { return "pw"; }).sent, 1);
 }
 
 TEST(outbox_flush_sends_each_account_through_its_own_plugin) {

@@ -12,6 +12,7 @@
 #ifdef ULTRADESKTOP_HAVE_NET
 #include "UltraNet/UltraNetCore.h"
 #include "UltraNet/UltraNetHttp.h"
+#include "UltraNet/UltraNetResultText.h"
 #endif
 
 #include <algorithm>
@@ -328,7 +329,7 @@ std::string AskDirectory(const std::string& path, std::string& error) {
         }
         error = response.statusCode >= 300 ? TrF("The server answered {0}", response.statusCode)
                 : result.message.empty()   ? Tr("No answer from the server")
-                                           : result.message;
+                                           : UltraNet_FailureText(result);
     }
     return {};
 }
@@ -598,7 +599,7 @@ void RadioPlayer::Session::Read() {
             continue;
         }
         if (error.empty()) {
-            error = result.message.empty() ? Tr("The station broke off") : result.message;
+            error = result.message.empty() ? Tr("The station broke off") : UltraNet_FailureText(result);
         }
         tries = heard >= kGoodBytes ? 1 : tries + 1;
         if (tries >= kTries) break;

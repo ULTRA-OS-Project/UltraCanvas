@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasPresentationPptx.cpp
 
+- **1.6.1** (2027-01-02) a preset's adjust values read and written (a:avLst)
 - **1.6.0** (2026-11-25) an SVG picture read as its SVG (the blip's asvg:svgBlip extension), not its PNG copy
 - **1.5.0** group shapes kept: each shape's groupPath and the slide's groupNames, a turned group's shapes turned with it; PptxGroupIds, PptxNewGroupId; the speaker notes not bulleted unless they say so
 - **1.4.0** the masters and layouts (names, types, backgrounds, placeholders with their prompt text) into PptxPresentation::masters / layouts, each slide's layoutIndex; p:transition (also p14 in mc:AlternateContent) into PptxSlide::transition; an empty placeholder kept (one empty paragraph, its run sized from a:endParaRPr)

@@ -5,6 +5,7 @@
 #include "UltraAIAgentDialog.h"
 #include "UltraAIChatDialog.h"
 #include "UltraAIEndpoints.h"        // CapabilityTitle
+#include "UltraAIImageDialog.h"
 #include "UltraAILocalModelDialog.h"
 #include "UltraAITranslatorDialog.h"
 #include "UltraAISettingsWindow.h"
@@ -207,7 +208,9 @@ void UltraAIDashboard::OpenTextToSpeechDialog() {
     ShowServiceDialog<TextToSpeechDialog>(window_.get());
 }
 void UltraAIDashboard::OpenImageGenDialog() {
-    ShowServiceDialog<ImageGenDialog>(window_.get());
+    auto dlg = std::make_shared<UltraAIImageDialog>();
+    dlg->CreateImageDialog();
+    dlg->ShowModal(window_.get());
 }
 void UltraAIDashboard::OpenVisionDialog() {
     ShowServiceDialog<VisionDialog>(window_.get());

@@ -2242,8 +2242,8 @@ endif()
 # ===== CHATCUBE LINKS TEST =====
 # Which parts of a message's words ChatCube shows as links, and what each
 # opens (Apps/ChatCube/ui/ChatCubeLinks.cpp): http, https and www. addresses,
-# where they end, none inside a longer word and no other scheme. Plain C++,
-# no window.
+# where they end, none inside a longer word and no other scheme; and which
+# parts are not spell checked. Plain C++, no window.
 message(STATUS "  Building ChatCubeLinksTest...")
 add_executable(ChatCubeLinksTest
     ${CMAKE_CURRENT_SOURCE_DIR}/ChatCubeLinksTest.cpp
@@ -2426,6 +2426,35 @@ if(TARGET ChatCube AND TARGET UltraRTC)
     message(STATUS "    Test registered: ChatCubeSoundsTest")
 else()
     message(STATUS "  Skipping ChatCubeSoundsTest (ChatCube or UltraRTC not in this build)")
+endif()
+
+# ===== CHATCUBE SPELLING TEST =====
+# The message field's spelling (Apps/ChatCube/ui/ChatCubeSpelling.cpp): marks,
+# the language found or chosen and what the status line says of it, and the
+# Auto-correct box. Has two dictionaries of its own; skips itself when there is
+# no DISPLAY.
+if(TARGET ChatCube)
+    message(STATUS "  Building ChatCubeSpellingTest...")
+    set(_cc_ui ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube/ui)
+    add_executable(ChatCubeSpellingTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ChatCubeSpellingTest.cpp
+        ${_cc_ui}/ChatCubeSpelling.cpp
+        ${_cc_ui}/ChatCubeLinks.cpp
+        ${_cc_ui}/ChatCubeControls.cpp
+        ${_cc_ui}/ChatCubeTheme.cpp
+    )
+    target_include_directories(ChatCubeSpellingTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR} ${_cc_ui})
+    target_compile_features(ChatCubeSpellingTest PRIVATE cxx_std_20)
+    target_link_libraries(ChatCubeSpellingTest PRIVATE UltraCanvas)
+    set_target_properties(ChatCubeSpellingTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ChatCubeSpellingTest COMMAND ChatCubeSpellingTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    unset(_cc_ui)
+    message(STATUS "    Test registered: ChatCubeSpellingTest")
+else()
+    message(STATUS "  Skipping ChatCubeSpellingTest (ChatCube not in this build)")
 endif()
 
 # ===== OPEN URL TEST =====
@@ -3632,7 +3661,8 @@ endif()
 # Text measured and drawn on five threads at once, in offscreen contexts of
 # their own - the UI thread and the Filer's thumbnail workers - must not
 # crash (UltraFiler's access violation in cairo's glyph lookup, when every
-# context shared one cache of Pango layouts). Headless.
+# context shared one cache of Pango layouts; ChatCube's inside FreeType, when
+# cairo closed a font file another thread was reading). Headless.
 if(TARGET UltraCanvas)
     message(STATUS "  Building TextRenderThreadsTest...")
     add_executable(TextRenderThreadsTest ${CMAKE_CURRENT_SOURCE_DIR}/TextRenderThreadsTest.cpp)
@@ -9340,6 +9370,31 @@ if(TARGET UltraCanvas)
     add_test(NAME UltraSnipCaptureTest COMMAND UltraSnipCaptureTest
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     message(STATUS "    Test registered: UltraSnipCaptureTest")
+endif()
+
+message(STATUS "")
+
+# ===== ULTRASNIP SOUND TEST =====
+# How a recording's sound is laid along its clock (Apps/UltraSnip/ui/
+# UltraSnipSound.cpp, SoundMixer): late chunks, pauses, drifting sound cards.
+# No sound device.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building UltraSnipSoundTest...")
+    add_executable(UltraSnipSoundTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraSnipSoundTest.cpp
+        ${ULTRACANVAS_ROOT}/Apps/UltraSnip/ui/UltraSnipSound.cpp
+    )
+    target_include_directories(UltraSnipSoundTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${ULTRACANVAS_ROOT}/Apps/UltraSnip/ui)
+    target_compile_features(UltraSnipSoundTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraSnipSoundTest PRIVATE UltraCanvas)
+    set_target_properties(UltraSnipSoundTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraSnipSoundTest COMMAND UltraSnipSoundTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraSnipSoundTest")
 endif()
 
 message(STATUS "")
