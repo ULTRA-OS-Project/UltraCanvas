@@ -11,6 +11,7 @@
   "... {0} more, not shown": "... încă {0}, neafișate",
   "/path/to/database.db": "/path/to/database.db",
   "8-4-4-4-12 hex digits": "8-4-4-4-12 cifre hexazecimale",
+  "<blob, {0}>": "<blob, {0}>",
   "a , or the array's ] should follow it": "ar trebui să urmeze o , sau ] de închidere a matricei",
   "a column follows the table constraints": "o coloană urmează după constrângerile tabelului",
   "A column needs a name.": "O coloană are nevoie de un nume.",

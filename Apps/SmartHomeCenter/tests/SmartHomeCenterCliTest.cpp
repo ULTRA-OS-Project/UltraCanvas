@@ -17,7 +17,8 @@
 //  5. Durations: 90s, 15m, 24h, 7d, a plain number.
 //  6. The demo home in German: devices, rooms, scenes and automations take
 //     the catalogue's names, a name the person chose stays, the English
-//     names still find them, and back in English they read as before.
+//     names still find them, the list keeps its columns, and back in English
+//     they read as before.
 //  7. A number typed into a field (the home's latitude and longitude, the
 //     phones' port) is read whole: "52.52x" is refused, not read as 52.52.
 //
@@ -60,6 +61,17 @@ size_t Lines(const std::string& text) {
     size_t n = 0;
     for (char c : text) n += c == '\n';
     return n;
+}
+
+// The column --list shows a device's state in, in characters; 0 when the
+// device is not in the list.
+size_t StateColumn(const std::string& list, const std::string& device) {
+    const size_t line = list.find("\n  " + device + "  ");
+    if (line == std::string::npos) return 0;
+    const size_t state = list.find_first_not_of(' ', line + 3 + device.size());
+    size_t column = 0;
+    for (size_t i = line + 1; i < state; ++i) column += (static_cast<unsigned char>(list[i]) & 0xC0) != 0x80;
+    return column;
 }
 
 } // namespace
@@ -201,6 +213,10 @@ int main() {
     LocaliseDemoHome();
     Check(api.GetDevice(ceiling).Name == "Deckenleuchte" && sceneNamed(kSceneNight) == "Gute Nacht",
           "opened again in German, nothing changes");
+    const std::string german = ListHome(false).out;
+    Check(StateColumn(german, "Deckenleuchte") > 0 &&
+              StateColumn(german, "Terrassent\u00FCr") == StateColumn(german, "Deckenleuchte"),
+          "--list: the states stand in one column, whatever letters the names have");
     Check(UltraLocalisation::Load("en", "SmartHomeCenter"), "back to English");
     LocaliseDemoHome();
     Check(api.GetDevice(ceiling).Name == "Ceiling light" && roomNamed("Living room") &&

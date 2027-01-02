@@ -11,6 +11,7 @@
   "... {0} more, not shown": "... อีก {0} รายการที่ไม่ได้แสดง",
   "/path/to/database.db": "/path/to/database.db",
   "8-4-4-4-12 hex digits": "เลขฐานสิบหก 8-4-4-4-12 หลัก",
+  "<blob, {0}>": "<blob, {0}>",
   "a , or the array's ] should follow it": "ควรตามด้วย , หรือ ] ของอาร์เรย์",
   "a column follows the table constraints": "มีคอลัมน์ตามหลังข้อจำกัดของตาราง",
   "A column needs a name.": "คอลัมน์ต้องมีชื่อ",

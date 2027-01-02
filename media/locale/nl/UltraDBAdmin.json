@@ -11,6 +11,7 @@
   "... {0} more, not shown": "... nog {0}, niet weergegeven",
   "/path/to/database.db": "/path/to/database.db",
   "8-4-4-4-12 hex digits": "8-4-4-4-12 hexadecimale cijfers",
+  "<blob, {0}>": "<blob, {0}>",
   "a , or the array's ] should follow it": "daarna hoort een , of de ] van de array te volgen",
   "a column follows the table constraints": "er volgt een kolom na de tabelbeperkingen",
   "A column needs a name.": "Een kolom heeft een naam nodig.",

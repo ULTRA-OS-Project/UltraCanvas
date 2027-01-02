@@ -11,6 +11,7 @@
   "... {0} more, not shown": "... és még {0}, nem látható",
   "/path/to/database.db": "/path/to/database.db",
   "8-4-4-4-12 hex digits": "8-4-4-4-12 hexadecimális számjegy",
+  "<blob, {0}>": "<blob, {0}>",
   "a , or the array's ] should follow it": "utána , vagy a tömböt lezáró ] következzen",
   "a column follows the table constraints": "egy oszlop a tábla megkötései után következik",
   "A column needs a name.": "Az oszlopnak nevet kell adni.",

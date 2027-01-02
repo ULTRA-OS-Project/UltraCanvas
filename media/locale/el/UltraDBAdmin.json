@@ -11,6 +11,7 @@
   "... {0} more, not shown": "... {0} ακόμη, δεν εμφανίζονται",
   "/path/to/database.db": "/path/to/database.db",
   "8-4-4-4-12 hex digits": "8-4-4-4-12 δεκαεξαδικά ψηφία",
+  "<blob, {0}>": "<blob, {0}>",
   "a , or the array's ] should follow it": "πρέπει να ακολουθεί , ή το ] του πίνακα JSON",
   "a column follows the table constraints": "μια στήλη ακολουθεί τους περιορισμούς του πίνακα",
   "A column needs a name.": "Η στήλη χρειάζεται όνομα.",

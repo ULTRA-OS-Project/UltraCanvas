@@ -3,10 +3,11 @@
 
 Docs/UltraCanvas/UltraCanvasLocalisationProposal.md §8. Every call of
 Tr("..."), TrC("ctx", "..."), TrN("one", "many", n), TrNC("ctx", "one", "many", n), TrF("...", ...) and TrBoth("...", ...)
-with a literal is a key:
+with a literal is a key, by its bare name or as UltraCanvas::Tr("..."):
 
-- the framework's (UltraCanvas/{include,core,dialogs,libspecific,OS,Plugins}),
-  and UltraCloud's (its shared dialogs and its failure messages), go
+- the framework's (UltraCanvas/{include,core,dialogs,libspecific,OS,PixelFX,Plugins}),
+  UltraCloud's (its shared dialogs and its failure messages) and
+  UltraAI/ui's (speech to text and text recognition, for several programs) go
   into media/locale/en/Standard.json, which is maintained as well as
   generated: a key the sources use is added, nothing is ever removed, so
   the curated vocabulary (the proposal's Appendix A) stays for the
@@ -66,13 +67,19 @@ LOCALE = ROOT / "media" / "locale"
 # call failed: UltraFiler, UltraPress): their texts are the standard set's.
 # UltraCanvas/dialogs is the framework's too (the curves, image export, CSV,
 # metadata and 3D model dialogs), and was left out until 2026-12: its texts
-# were never catalogued, so nothing there was translated.
+# were never catalogued, so nothing there was translated. The same for
+# UltraCanvas/PixelFX (an image's metadata as text) until 2027-01, and for
+# UltraAI/ui (speech to text, text recognition), which Texter, UltraClipboard
+# and UltraAIApp share.
 FRAMEWORK_DIRS = ["UltraCanvas/include", "UltraCanvas/core", "UltraCanvas/dialogs", "UltraCanvas/libspecific",
-                  "UltraCanvas/OS",
-                  "UltraCanvas/Plugins", "UltraCloud"]
+                  "UltraCanvas/OS", "UltraCanvas/PixelFX",
+                  "UltraCanvas/Plugins", "UltraCloud", "UltraAI/ui"]
 SKIP_APPS = {"CSSLayoutTests"}
 LIT = r'"((?:[^"\\\n]|\\.)*)"'
-SITE = re.compile(r"(?<![A-Za-z0-9_:])(Tr|TrC|TrNC|TrN|TrF|TrBoth)\s*\(")
+# The call by its bare name, or qualified: UltraCanvas::Tr("..."). Until
+# 2027-01 a qualified one was passed over, and its text never translated.
+# (Any other Name::Tr( is another function.)
+SITE = re.compile(r"(?<![A-Za-z0-9_:])(?:(?:::\s*)?UltraCanvas\s*::\s*)?(Tr|TrC|TrNC|TrN|TrF|TrBoth)\s*\(")
 SOURCE_SUFFIXES = (".cpp", ".h", ".mm", ".hpp")
 
 

@@ -11,6 +11,7 @@
   "... {0} more, not shown": "... ещё {0}, не показаны",
   "/path/to/database.db": "/path/to/database.db",
   "8-4-4-4-12 hex digits": "8-4-4-4-12 шестнадцатеричных цифр",
+  "<blob, {0}>": "<blob, {0}>",
   "a , or the array's ] should follow it": "за ним должна идти , или ] массива",
   "a column follows the table constraints": "столбец идёт после ограничений таблицы",
   "A column needs a name.": "Столбцу нужно имя.",

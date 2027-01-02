@@ -11,6 +11,7 @@
   "... {0} more, not shown": "... 외 {0}개, 표시되지 않음",
   "/path/to/database.db": "/path/to/database.db",
   "8-4-4-4-12 hex digits": "8-4-4-4-12자리 16진수",
+  "<blob, {0}>": "<blob, {0}>",
   "a , or the array's ] should follow it": "그 뒤에 , 또는 배열의 ]가 와야 합니다",
   "a column follows the table constraints": "테이블 제약 조건 뒤에 열이 있습니다",
   "A column needs a name.": "열에는 이름이 필요합니다.",

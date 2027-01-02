@@ -130,6 +130,17 @@ class SitesIn(unittest.TestCase):
             ("entry", "the list", None),
         ])
 
+    def test_a_call_qualified_with_the_namespace_is_a_site(self):
+        source = ('a = UltraCanvas::Tr("Clock");\n'
+                  'b = ::UltraCanvas::TrF("<blob, {0}>", size);\n'
+                  'c = (UltraCanvas::TrC("button", "Open"));\n'
+                  'd = Other::Tr("no"); e = MyUltraCanvas::Tr("no"); f = Other::UltraCanvas::Tr("no");\n')
+        self.assertEqual(self.sites(source), [
+            ("entry", "Clock", None),
+            ("entry", "<blob, {0}>", None),
+            ("context", "button|Open", "Open"),
+        ])
+
     def test_sites_after_a_comment_opener_in_a_string_are_found(self):
         source = 'const char* m[] = {"/*"};\n' + "\n" * 5 + 'x = Tr("After");\n/* c */\ny = Tr("Later");\n'
         self.assertEqual([s[1] for s in self.sites(source)], ["After", "Later"])

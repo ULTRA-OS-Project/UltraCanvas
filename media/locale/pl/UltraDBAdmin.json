@@ -11,6 +11,7 @@
   "... {0} more, not shown": "... i {0} więcej, niepokazane",
   "/path/to/database.db": "/path/to/database.db",
   "8-4-4-4-12 hex digits": "8-4-4-4-12 cyfr szesnastkowych",
+  "<blob, {0}>": "<blob, {0}>",
   "a , or the array's ] should follow it": "po nim powinien wystąpić , lub ] zamykający tablicę",
   "a column follows the table constraints": "kolumna występuje po ograniczeniach tabeli",
   "A column needs a name.": "Kolumna musi mieć nazwę.",

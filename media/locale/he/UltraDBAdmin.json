@@ -11,6 +11,7 @@
   "... {0} more, not shown": "... עוד {0}, לא מוצגים",
   "/path/to/database.db": "/path/to/database.db",
   "8-4-4-4-12 hex digits": "8-4-4-4-12 ספרות הקסדצימליות",
+  "<blob, {0}>": "‏<blob, {0}>",
   "a , or the array's ] should follow it": "אחריו צריך לבוא , או ה-] של המערך",
   "a column follows the table constraints": "עמודה מופיעה אחרי האילוצים של הטבלה",
   "A column needs a name.": "לעמודה נדרש שם.",

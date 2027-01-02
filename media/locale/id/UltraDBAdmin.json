@@ -11,6 +11,7 @@
   "... {0} more, not shown": "... {0} lainnya, tidak ditampilkan",
   "/path/to/database.db": "/path/to/database.db",
   "8-4-4-4-12 hex digits": "8-4-4-4-12 digit heksadesimal",
+  "<blob, {0}>": "<blob, {0}>",
   "a , or the array's ] should follow it": "seharusnya diikuti , atau ] penutup array",
   "a column follows the table constraints": "ada kolom setelah batasan tabel",
   "A column needs a name.": "Kolom memerlukan nama.",

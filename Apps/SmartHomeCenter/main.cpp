@@ -14,6 +14,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ui/SmartHomeCenterCli.h"
+#include "ui/SmartHomeCenterDemo.h"
 #include "ui/SmartHomeCenterModel.h"
 #include "ui/SmartHomeCenterPaths.h"
 #include "ui/SmartHomeCenterWindow.h"
@@ -25,10 +26,13 @@
 #include "UltraCanvasDebug.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasSettingsFolder.h"
 #include "UltraCanvasSingleInstance.h"
+#include "UltraCanvasSystemLanguage.h"
 #include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include <clocale>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -53,6 +57,17 @@ namespace {
 
 void SignalHandler(int) {
     UltraCanvasApplicationBase::RequestExitFromSignal();
+}
+
+// The terminal's texts in the person's language. The actions, --help and a
+// wrong option end before the application starts, which is where the
+// catalogues are read otherwise (UltraCanvasApplicationBase::Initialize), so
+// they are read here the same way.
+void LoadTerminalLanguage() {
+    const std::filesystem::path settings = UltraCanvasSettingsFolder();
+    UltraLocalisation::SetFolders(NormalizePath(GetResourcesDir() + "media/locale/"),
+                                  settings.empty() ? std::string() : PathToUtf8(settings));
+    UltraLocalisation::Initialize("SmartHomeCenter", SystemLanguageTags());
 }
 
 void PrintUsage(const char* programName) {
@@ -85,8 +100,9 @@ void PrintUsage(const char* programName) {
         "  --trigger <device>  Demo home: set a sensor off as the window opens\n"
         "                      (\"Under-sink leak sensor\", \"Hallway motion\", ...)\n"
         "  -v, --version       Show version information\n"
-        "  -h, --help          Show this message\n",
+        "  -h, --help          Show this message",
         programName).c_str(), stdout);
+    std::fputs("\n", stdout);
 }
 
 bool ParsePage(const std::string& text, SmartHomeCenter::Page& page) {
@@ -118,6 +134,7 @@ int main(int argc, char* argv[]) {
     std::vector<std::string> triggers;
     bool forceFirstRun = false;
 
+    if (argc > 1) LoadTerminalLanguage();
     auto takeAction = [&](Action a, int args, int& i, const std::string& what) {
         if (action != Action::Window) {
             std::fprintf(stderr, "%s\n", UltraCanvas::Tr("Give one action at a time").c_str());
@@ -192,6 +209,8 @@ int main(int argc, char* argv[]) {
             std::fprintf(stderr, "%s\n", UltraCanvas::Tr("--since needs a duration, such as 30m, 24h or 7d").c_str());
             return EXIT_FAILURE;
         }
+        // 19,4 °C where the person writes it so; --csv is for a program.
+        if (!csv) std::setlocale(LC_NUMERIC, "");
         const bool simulated = SmartHomeCenter::StartHome(demo);
         std::string storeError;
         // The list needs no store; the others read or write the home's own.
@@ -200,7 +219,12 @@ int main(int argc, char* argv[]) {
         if (simulated) std::fprintf(stderr, "%s\n", UltraCanvas::Tr("Demo home - simulated devices, no radio").c_str());
         SmartHomeCenter::CliResult result;
         switch (action) {
-            case Action::List: result = SmartHomeCenter::ListHome(csv); break;
+            case Action::List:
+                // --csv is for a program: the same types and states in every language.
+                if (csv) UltraLocalisation::SetLanguage("en");
+                else if (simulated) SmartHomeCenter::LocaliseDemoHome();   // the others do it with the store
+                result = SmartHomeCenter::ListHome(csv);
+                break;
             case Action::Set: result = SmartHomeCenter::SetAttribute(actionArgs[0], actionArgs[1]); break;
             case Action::Scene: result = SmartHomeCenter::RunScene(actionArgs[0]); break;
             case Action::History: result = SmartHomeCenter::ShowHistory(actionArgs[0], sinceSeconds, csv); break;

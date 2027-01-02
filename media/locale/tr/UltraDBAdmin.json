@@ -11,6 +11,7 @@
   "... {0} more, not shown": "... {0} tane daha, gösterilmiyor",
   "/path/to/database.db": "/path/to/database.db",
   "8-4-4-4-12 hex digits": "8-4-4-4-12 onaltılık basamak",
+  "<blob, {0}>": "<blob, {0}>",
   "a , or the array's ] should follow it": "ardından bir , ya da dizinin ] işareti gelmeli",
   "a column follows the table constraints": "tablo kısıtlamalarından sonra bir sütun geliyor",
   "A column needs a name.": "Sütunun bir adı olmalı.",

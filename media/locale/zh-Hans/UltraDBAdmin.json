@@ -11,6 +11,7 @@
   "... {0} more, not shown": "... 另有 {0} 项未显示",
   "/path/to/database.db": "/path/to/database.db",
   "8-4-4-4-12 hex digits": "8-4-4-4-12 位十六进制数字",
+  "<blob, {0}>": "<blob, {0}>",
   "a , or the array's ] should follow it": "其后应为 , 或数组的 ]",
   "a column follows the table constraints": "表约束之后又出现了列",
   "A column needs a name.": "列需要名称。",

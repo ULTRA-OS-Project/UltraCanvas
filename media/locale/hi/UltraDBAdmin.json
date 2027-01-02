@@ -11,6 +11,7 @@
   "... {0} more, not shown": "... {0} और, दिखाए नहीं गए",
   "/path/to/database.db": "/path/to/database.db",
   "8-4-4-4-12 hex digits": "8-4-4-4-12 हेक्स अंक",
+  "<blob, {0}>": "<blob, {0}>",
   "a , or the array's ] should follow it": "इसके बाद , या ऐरे का ] आना चाहिए",
   "a column follows the table constraints": "तालिका बाधाओं के बाद एक कॉलम आता है",
   "A column needs a name.": "कॉलम का नाम होना चाहिए।",

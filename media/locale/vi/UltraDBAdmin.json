@@ -11,6 +11,7 @@
   "... {0} more, not shown": "... còn {0} mục, không hiển thị",
   "/path/to/database.db": "/path/to/database.db",
   "8-4-4-4-12 hex digits": "8-4-4-4-12 chữ số thập lục phân",
+  "<blob, {0}>": "<blob, {0}>",
   "a , or the array's ] should follow it": "phía sau phải là dấu , hoặc dấu ] của mảng",
   "a column follows the table constraints": "có một cột nằm sau các ràng buộc của bảng",
   "A column needs a name.": "Cột cần có tên.",

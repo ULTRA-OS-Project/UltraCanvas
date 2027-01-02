@@ -11,6 +11,7 @@
   "... {0} more, not shown": "... {0} أخرى، غير معروضة",
   "/path/to/database.db": "/path/to/database.db",
   "8-4-4-4-12 hex digits": "8-4-4-4-12 من الأرقام الست عشرية",
+  "<blob, {0}>": "‏<blob, {0}>",
   "a , or the array's ] should follow it": "يجب أن يليه , أو ] المصفوفة",
   "a column follows the table constraints": "عمود يأتي بعد قيود الجدول",
   "A column needs a name.": "يحتاج العمود إلى اسم.",

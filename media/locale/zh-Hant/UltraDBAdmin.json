@@ -11,6 +11,7 @@
   "... {0} more, not shown": "... 另有 {0} 項未顯示",
   "/path/to/database.db": "/path/to/database.db",
   "8-4-4-4-12 hex digits": "8-4-4-4-12 位十六進位數字",
+  "<blob, {0}>": "<blob, {0}>",
   "a , or the array's ] should follow it": "其後應接 , 或陣列的 ]",
   "a column follows the table constraints": "資料表條件約束之後又出現欄位",
   "A column needs a name.": "欄位需要名稱。",

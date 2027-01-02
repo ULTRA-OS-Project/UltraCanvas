@@ -11,6 +11,7 @@
   "... {0} more, not shown": "... ほか {0} 件(非表示)",
   "/path/to/database.db": "/path/to/database.db",
   "8-4-4-4-12 hex digits": "8-4-4-4-12 桁の 16 進数",
+  "<blob, {0}>": "<blob, {0}>",
   "a , or the array's ] should follow it": "その後には , または配列の ] が必要です",
   "a column follows the table constraints": "テーブル制約の後に列があります",
   "A column needs a name.": "列には名前が必要です。",

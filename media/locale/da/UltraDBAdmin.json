@@ -11,6 +11,7 @@
   "... {0} more, not shown": "... {0} mere, ikke vist",
   "/path/to/database.db": "/path/to/database.db",
   "8-4-4-4-12 hex digits": "8-4-4-4-12 hexcifre",
+  "<blob, {0}>": "<blob, {0}>",
   "a , or the array's ] should follow it": "derefter skal der følge et , eller arrayets ]",
   "a column follows the table constraints": "en kolonne følger efter tabelbegrænsningerne",
   "A column needs a name.": "En kolonne skal have et navn.",

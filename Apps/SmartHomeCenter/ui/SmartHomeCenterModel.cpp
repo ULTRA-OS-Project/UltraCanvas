@@ -4,6 +4,7 @@
 // The module's icon choice, so a device looks the same here as in its widgets.
 #include "UltraCanvasSmartHomeIcons.h"
 #include "UltraCanvasTextUtils.h"   // ParseFloatClassic
+#include "UltraCanvasUtilsUtf8.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
@@ -362,8 +363,21 @@ std::vector<DeviceView> DescribeHome() {
     return views;
 }
 
+// How many columns of a terminal a text takes: a Chinese or Japanese
+// character takes two, an accent that sits on a letter none.
+static size_t TerminalColumns(const std::string& text) {
+    size_t columns = 0;
+    for (size_t at = 0; at < text.size(); at = UltraCanvas::utf8_next_boundary(text, at)) {
+        const gunichar c = g_utf8_get_char_validated(text.c_str() + at, static_cast<gssize>(text.size() - at));
+        if (c >= 0x110000u || !g_unichar_iszerowidth(c)) columns += c < 0x110000u && g_unichar_iswide(c) ? 2 : 1;
+    }
+    return columns;
+}
+
 std::string FormatHomeText(const std::vector<DeviceView>& devices) {
     std::string text;
+    size_t nameColumns = 26;   // and two blanks before the state, after the longest name
+    for (const DeviceView& d : devices) nameColumns = std::max(nameColumns, TerminalColumns(d.info.Name));
     const HomeSummary summary = SummarizeHome(devices);
     if (summary.hasInsideTemperature)
         text += TrF("{0} devices, {1} online, inside {2}, {3} metered", summary.devices, summary.online,
@@ -378,7 +392,7 @@ std::string FormatHomeText(const std::vector<DeviceView>& devices) {
             const std::string deviceRoom = d.info.Room.empty() ? kNoRoom : d.info.Room;
             if (deviceRoom != room) continue;
             std::string line = "  " + d.info.Name;
-            if (line.size() < 30) line.append(30 - line.size(), ' ');
+            line.append(nameColumns - TerminalColumns(d.info.Name) + 2, ' ');
             line += d.value.empty() ? d.state : d.value + "  " + d.state;
             if (d.alert) line += "  [!]";
             text += line + "\n";
