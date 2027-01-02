@@ -1,10 +1,12 @@
 # Paid plans for the ULTRA OS services (Concept)
 
-**Date:** 2026-12-24
-**Status:** Concept, **not built**. Of the nine decisions in §11 the first is
-made - ChatCube's paid account is the UltraCloud plan (2026-12-24) - and
-eight are open, each with a recommendation. The prices in §5 are starting values
-to argue about.
+**Date:** 2026-12-24, brought up to date 2027-01-02
+**Status:** Concept, built in part. **There:** the cloud storage with its
+plans and its drive, ChatCube's files up to 2 GB through it, and the store's
+plans for every other product (`/plans/`, `/operator/plans/`), of which none
+is on sale. **Not there:** the AI gateway, meetings, organisations, and the
+applications showing a plan. Of the nine decisions in §11 four are made and
+five are open, each with a recommendation.
 **Scope:** what ULTRA OS charges for, how the plans are cut, what a person
 sees, and in which order it is built. Three products to start with: cloud
 storage (UltraFiler), ChatCube with cloud and with meetings, and cloud AI
@@ -13,8 +15,8 @@ storage (UltraFiler), ChatCube with cloud and with meetings, and cloud AI
 is the guide the code is written from - the data, the calls, and what each
 application has to do. This document says *what and why*, that one *how*.
 
-What is said about this repository was checked against the tree on this
-date. What is said about other companies' prices and about the law comes
+What is said about this repository was checked against the tree on the first
+of these dates, and what changed since on the second. What is said about other companies' prices and about the law comes
 from the sources in §12; what could not be read at its source is marked
 **[to check]**. §9 is a list for a lawyer and a tax adviser, not advice.
 
@@ -49,7 +51,10 @@ More of this is built than one would expect. The store portal can sell:
 | The account every service signs in with | `Server/UltraStorePortal`, *One sign-in for every service* | built |
 | One sign-in for all applications on a machine | `UltraAccountCore` (`Apps/UltraAccount/core`) | built |
 | Orders, Stripe, renewals, refunds, VAT, invoices | the portal's `billing/` | built; **never run against Stripe itself** (its own README, *Payment providers*) |
-| Cloud storage plans: sizes, prices, buying, the limit per account | the portal's `storage/`, `GET /v1/storage` | built 2026-12-23; no offer set, **no storage behind it**, no application asks for it |
+| Cloud storage plans: sizes, prices, buying, the limit per account | the portal's `storage/`, `GET /v1/storage`, UltraCloud Admin | built; the files lie in the project's own bucket at Cloudflare R2, and the limit is held |
+| The drive *ULTRA OS Cloud* | `UltraCloud`'s provider `ultraos` | built |
+| ChatCube's files up to 2 GB through the sender's storage | ChatCube Direct, the portal's `storage/sharing.py` | built |
+| Plans of every other product: what each allows, prices, buying, renewing, ending | the portal's `plans/`, `GET /v1/plans` | built 2027-01-02; **no plan made, none on sale** |
 | Drives, uploads, share links, "how full is it" | `UltraCloud/`, UltraFiler | built, for Nextcloud, Dropbox, OneDrive, Google Drive, FTP and others |
 | "The cloud storage is full" | `ResultCode::StorageFull`, UltraFiler 1.107.56 | built |
 | ChatCube's own chats, groups, 1:1 calls | `Server/ChatCubeRelay`, ChatCube Direct | built, free |
@@ -57,16 +62,15 @@ More of this is built than one would expect. The store portal can sell:
 
 **Missing:**
 
-1. **A general form of the storage plan.** Today the portal knows sizes in
-   gigabytes and nothing else: no AI plan, no seats, no abilities.
-2. **The storage itself** - the service that keeps the files and refuses the
-   one over the limit.
-3. **The AI gateway** - the server that takes a customer's request, checks
+1. **The way from a plan to the service behind it**: an application and our
+   servers asking what an account may do. The portal sells and keeps it; only
+   the storage and the relay's SMS go by it.
+2. **The AI gateway** - the server that takes a customer's request, checks
    the plan, counts, and passes it on.
-4. **Meetings** - group calls do not exist in ChatCube. They need a media
+3. **Meetings** - group calls do not exist in ChatCube. They need a media
    server and are the largest single piece of work here.
-5. **Organisations** - a customer with several people, one invoice, a VAT id.
-6. **Every application's side**: showing the plan, offering it, using it.
+4. **Organisations** - a customer with several people, one invoice, a VAT id.
+5. **Every application's side**: showing the plan, offering it, using it.
 
 ## 3. What is paid and what is free
 
@@ -101,8 +105,8 @@ Space for files, for one person. **One amount, used by every application.**
 
 | | Free | Paid |
 |---|---|---|
-| Space | 5 GB, made ready when first used | 100 GB, 500 GB, 1 TB |
-| In UltraFiler | a drive named *UltraCloud*, there as soon as one is signed in | the same, larger |
+| Space | 5 GB | six sizes from 20 GB to 10 TB (§5) |
+| In UltraFiler | a drive named *ULTRA OS Cloud*; to come: there as soon as one is signed in | the same, larger |
 | Share links, with password and end date | yes | yes |
 | In UltraMail, UltraSnip | attach or share by link | the same |
 | **In ChatCube** | not by itself; the drive can be used by hand | **used automatically** (§4.2) |
@@ -183,6 +187,14 @@ one than it can run.
 **Starting values.** They follow what people know from others (§12) and
 include VAT, except for the organisation's.
 
+**The storage is decided otherwise since** (2026-12-29): Mini 20 GB for 0.99,
+Basic 100 GB for 2.49, Plus 500 GB for 9.99, Premium 1 TB for 19.99, Business
+2 TB for 35.99 and Business Pro 10 TB for 179.99, all by the month. They are in
+the portal; the three storage rows below are this concept's first proposal and
+kept for the reckoning under them, which was made for a storage at 6.49 to 8.70
+per TB. What it earns at the real prices is on UltraCloud Admin's dashboard.
+AI and Enterprise are as they were proposed.
+
 | Plan | A month | A year |
 |---|---|---|
 | UltraCloud 100 GB | 1.99 | 19.99 |
@@ -213,16 +225,16 @@ Four things follow:
 1. **The yearly 100 GB plan earns as much per month as the monthly one**,
    although it is 16 % cheaper: twelve small payments cost 3.5 in fees, one
    costs 0.7. Small plans should be offered by the year first.
-2. **No 2 TB plan at the start.** At the price people know it loses money on
-   whoever uses half of it. It becomes possible with disks of our own.
+2. **No 2 TB plan at Google's price.** At 9.99 it loses money on whoever uses
+   half of it. (Ours is 35.99.)
 3. **An AI plan of 9.99 leaves 7.93.** An allowance that costs us **4.50** at
    the model's host leaves 3.43 for the gateway, support and profit; Pro
    leaves 16.11, with an allowance of 11. The allowance is the number to
    turn when a host changes its prices - which is why AI is not sold by the
    year at first.
 4. **A free account costs up to 4 cents a month** if its 5 GB are full, and
-   nothing if they were never used. So the space is made at the first use,
-   not at sign-up.
+   nothing if they were never used. In a bucket there is nothing
+   to make ready beforehand, so an unused one really costs nothing.
 
 A meeting is cheap to carry and expensive to build: ten people for an hour
 move about 11 GB, one or two cents of traffic at a European host. The seat
@@ -305,8 +317,8 @@ sign-in through the company's directory, longer meetings, recordings.
   `chatcube.meetings = true`, `ai.allowance = 4500`. A plan is a list of
   them, set by the operator on a web page. An application asks for a name;
   which plan it came from it need not know.
-- **A new plan is data, not code.** A bundle of storage and AI, a student
-  price, an offer for a club: rows on the operator's page.
+- **A new plan is data, not code**: a row on the operator's page. (Only a
+  bundle of two products needs some: a plan is of one product today.)
 - **A ticket** is how one of our servers learns what a person may do without
   being handed their account. It names the service it is for and no other,
   and says nothing about who the person is.
@@ -355,6 +367,9 @@ these plans from the first one. What touches the software:
 
 ## 10. In which order
 
+Of these, phase 1 has its first part (the portal's plans), and phases 2 and 3
+are there but for what the guide's §8 and §9 name as left. Phase 4 is next.
+
 | Phase | What | Done when |
 |---|---|---|
 | **0. Ready to sell** | the decisions of §11; the run in Stripe's test mode (already first on the portal's own list); the two buttons and the yearly refund (§9) | one test purchase, renewal, refund and cancellation went through |
@@ -372,19 +387,20 @@ first day.
 
 ## 11. What has to be decided
 
-**Decided** by the owner on 2026-12-24: number 1. The others are open.
+**Decided**: numbers 1 to 4; the first on 2026-12-24 in answer to this
+document, the others as the storage was built. Numbers 5 to 9 are open.
 
 | # | Question | Recommendation |
 |---|---|---|
 | 1 | Is ChatCube's paid account the UltraCloud plan, or a plan of its own? | **Decided: the UltraCloud plan** (§4.2). There is no "ChatCube Plus". Splitting them later is a row on the operator's page; merging two sold plans later is not. |
-| 2 | The sizes and prices of §5? | As starting values, yes; **no 2 TB**. |
-| 3 | Does the free account keep 5 GB? | **Yes**, made at first use. Anyone without a taste of the drive does not buy a larger one. |
-| 4 | Who keeps the files? | **A Nextcloud of our own** on European servers: UltraCloud speaks it already - drive, links with password and end date, "how full" - and it has the limit per user. Writing a storage service of our own would take months to reach the same point. |
-| 5 | What becomes of files over the limit when a plan has ended? | **Deleted after 90 days, with three mails before it.** The portal says "nothing is deleted" today; that is right for the first weeks and too expensive for ever. |
+| 2 | The sizes and prices of §5? | **Decided for the storage** (2026-12-29): the six offers named there. AI's and Enterprise's are open; as starting values, those of §5. |
+| 3 | Does the free account keep 5 GB? | **Decided: yes**; the operator's to change. |
+| 4 | Who keeps the files? | **Decided: the portal, in a bucket of the project at Cloudflare R2**, which can be held in the European Union. This document had recommended a Nextcloud. |
+| 5 | What becomes of files over the limit when a plan has ended? | **Deleted after 90 days, with three mails before it.** The portal says "nothing is deleted", and that is so today; it is right for the first weeks and too expensive for ever. |
 | 6 | Whose models does UltraAI Cloud use? | **Rented by the request from hosts with servers in the EU**, no graphics cards of our own until there are customers: no fixed cost while nobody has bought. |
 | 7 | Which media server for the meetings? | **LiveKit** on our own servers, after a two-week trial. It replaces the earlier note in `Docs/ChatCube/HANDOFF_UltraIM_ChatCube.md`, which named mediasoup: mediasoup is a library to build a server from; LiveKit is the server, free to run (Apache 2.0), with end-to-end encryption, a C++ client, and a browser client for guests. The trial has to show that its C++ client fits beside UltraRTC. |
 | 8 | Who may hold a meeting? | **Seats of an Enterprise plan; everybody may join.** |
-| 9 | Does an affiliate earn on plans? | **Not at first**, as with storage today. |
+| 9 | Does an affiliate earn on plans? | **Not at first**, as with storage today. Built so. |
 
 ## 12. Sources, and what was not verified
 

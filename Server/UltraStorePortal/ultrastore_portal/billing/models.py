@@ -102,6 +102,16 @@ class Order(models.Model):
         """An offer of the store's cloud storage (storage/)."""
         return self.app.kind == constants.STORAGE
 
+    @property
+    def is_plan(self) -> bool:
+        """A paid plan of another of our services (plans/)."""
+        return self.app.kind == constants.PLAN
+
+    @property
+    def is_service(self) -> bool:
+        """The store's own, either of them: no publisher and no licence file."""
+        return self.app.kind in constants.SERVICES
+
     def note(self, text: str) -> None:
         self.notes = (self.notes + "\n" if self.notes else "") + text
 

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Plans - UltraStore{% endblock %}
+{% block description %}What you can subscribe to with your ULTRA OS account, by the month or the year.{% endblock %}
+{% block content %}
+<div class="narrow" style="max-width:760px">
+  <h1>Plans</h1>
+  <p class="mt-3">{% if user.is_authenticated %}For your account <b>{{ user.email }}</b>.{% else %}A plan belongs to an account, and every application signed in to it has it. <a href="{% url 'account:signin' %}?next={% url 'plans:home' %}">Sign in</a> to see yours.{% endif %}</p>
+
+  {% if mine %}
+  <section class="section">
+    <h2 class="mb-2">What you pay for</h2>
+    <ul class="list-group">
+      {% for purchase in mine %}{% with order=purchase.order %}
+      <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
+        <div class="me-auto"><b>{{ purchase.name }}</b><div class="small text-secondary">{{ order.list_price }} {{ order.currency }} every {{ order.cycle }}{% if not purchase.lasts %} - ended on {{ order.paid_until|date:"j F Y" }}: the next payment did not arrive. Cancel it if you do not want it any more{% elif purchase.renews %}, next on {{ order.paid_until|date:"j F Y" }}{% if order.subscription_status == "failing" %} - the last payment did not go through, and is tried again{% endif %}{% else %} - cancelled, yours until {{ order.paid_until|date:"j F Y" }}{% endif %}</div></div>
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'pay:order' order.public_id %}?secret={{ order.secret }}">Receipts{% if purchase.renews %} and cancelling{% endif %}</a>
+      </li>
+      {% endwith %}{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if storage %}
+  <section class="section">
+    <h2 class="mb-2">Cloud storage</h2>
+    <p class="mb-2">Your files online, in every application that is signed in to your account: {% with first=storage.0 last=storage|last %}{{ first.size }}{% if first.size != last.size %} to {{ last.size }}{% endif %}{% endwith %}.</p>
+    <a class="btn btn-soft-primary" href="{% url 'storage:home' %}">See the storage</a>
+  </section>
+  {% endif %}
+
+  {% for entry in products %}
+  <section class="section">
+    <h2 class="mb-2">{{ entry.product.name }}</h2>
+    <p>{{ entry.product.what }}</p>
+    {% if entry.twice %}<div class="alert alert-warning">You are paying for more than one plan of {{ entry.product.name }}. One is enough: cancel the other one.</div>{% endif %}
+    {% if entry.rows %}
+    <ul class="list-group">
+      {% for row in entry.rows %}
+      <li class="list-group-item d-flex flex-wrap align-items-center gap-2 py-3">
+        <div class="me-auto"><b>{{ row.plan.name }}</b>{% if row.plan.summary %}<div>{{ row.plan.summary }}</div>{% endif %}{% for line in row.plan.lines %}<div class="small text-secondary">{{ line }}</div>{% endfor %}</div>
+        {% for offer in row.prices %}{% if offer.yours %}<span class="text-secondary">Yours by the {{ offer.cycle }}</span>{% elif offer.price %}<a class="btn btn-soft-primary btn-sm" href="{% url 'plans:buy' row.plan.product row.plan.code offer.pricing %}">{{ offer.price }} {{ currency }} a {{ offer.cycle }}<span class="visually-hidden">, {{ row.plan.name }}</span></a>{% endif %}{% endfor %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  {% endfor %}
+
+  {% if products or storage %}<p class="small text-secondary mt-4">A subscription, until you cancel it: on this page, at any time, for the end of the time that is paid.</p>
+  {% elif not mine %}<p class="text-secondary">There is nothing to subscribe to at the moment.</p>{% endif %}
+</div>
+{% endblock %}

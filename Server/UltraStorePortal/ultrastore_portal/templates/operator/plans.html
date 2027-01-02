@@ -1,0 +1,30 @@
+{% extends "operator/base.html" %}
+{% block title %}Plans - Operator{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Plans</h1><a class="btn btn-outline-secondary ms-auto" href="{% url 'operator:storage' %}">Cloud storage</a></div>
+{% if missing %}<div class="alert alert-warning"><b>The store is not selling.</b> Missing: {{ missing|join:", " }}. No plan is shown until then.</div>{% endif %}
+<p class="text-secondary">An application asks what an account may do, never which plan it has: so what a plan allows is set here, and can be changed without a new release. A change is for new buyers. A subscription goes on with the name, the price and everything it was bought with, also when its plan is switched off.</p>
+<div class="panels">
+{% for entry in products %}
+<div class="card" id="{{ entry.key }}"><div class="card-body">
+  <h2>{{ entry.product.name }}</h2>
+  <p class="text-secondary">{{ entry.product.what }}</p>
+  {% if not entry.on_sale %}<div class="alert alert-warning"><b>Not sold.</b> The plans can be prepared, and nobody sees them. Once the service behind them runs, the server sells them with <span class="font-monospace">{{ entry.key }}</span> in ULTRASTORE_PORTAL_PLANS.</div>{% endif %}
+  {% for row in entry.plans %}
+  <details class="border rounded p-3 mb-2"{% if row.form.open %} open{% endif %}>
+    <summary><b>{{ row.plan.name }}</b> <span class="text-secondary">{{ row.plan.code }}{% if row.plan.monthly %} - {{ row.plan.monthly }} {{ currency }} a month{% endif %}{% if row.plan.yearly %} - {{ row.plan.yearly }} {{ currency }} a year{% endif %} - {{ row.paying }} subscription{{ row.paying|pluralize }}</span>{% if not row.plan.active %} <span class="badge bg-secondary-subtle text-secondary-emphasis">Switched off</span>{% endif %}</summary>
+    {% include "operator/_plan_form.html" with form=row.form submit="Save" %}
+    {% if may.money_manage and not row.bought %}<form method="post" class="mt-2" onsubmit="return confirm('Delete this plan? Nobody has bought it.')">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="plan" value="{{ row.plan.pk }}"><button class="btn btn-soft-danger btn-sm">Delete it</button></form>{% endif %}
+  </details>
+  {% empty %}<p class="text-secondary">No plan yet.</p>{% endfor %}
+  {% if may.money_manage %}
+  <details class="border rounded p-3"{% if entry.new.open %} open{% endif %}>
+    <summary>Add a plan</summary>
+    {% include "operator/_plan_form.html" with form=entry.new submit="Add it" %}
+  </details>
+  {% endif %}
+</div></div>
+{% endfor %}
+</div>
+{% if not may.money_manage %}{% include "operator/_read_only.html" %}{% endif %}
+{% endblock %}

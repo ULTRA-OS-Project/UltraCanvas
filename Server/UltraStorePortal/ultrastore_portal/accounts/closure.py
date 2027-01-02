@@ -25,8 +25,8 @@ reached by its order's secret) and stay as the law asks.
 An operator's account and the owner of a publisher cannot leave this way:
 the first is removed by another operator, the second hands the publisher
 over first - an app must not be left with nobody behind it. Nor can an
-account whose cloud storage is renewed (storage/): its subscription is
-cancelled first.
+account whose cloud storage (storage/) or paid plan (plans/) is renewed: its
+subscription is cancelled first.
 
 `maintain()` erases what is due; a daily timer runs it
 (`ultrastore-portal accounts maintain`).
@@ -65,6 +65,8 @@ def refusal(user) -> str:
         return "This account owns a publisher. Hand the publisher over, or ask the store to close it, before the account goes."
     if _storage().renewed_for(user).exists():
         return "This account pays for cloud storage that is renewed. Cancel the subscription on the store's storage page before the account goes."
+    if _plans().renewed_for(user).exists():
+        return "This account pays for a plan that is renewed. Cancel the subscription on the store's plans page before the account goes."
     return ""
 
 
@@ -97,6 +99,13 @@ def _storage():
     before its account goes, so that nobody pays for what they cannot
     reach."""
     from ..storage import services
+
+    return services
+
+
+def _plans():
+    """The paid plans of an account, ended before it goes as the storage is."""
+    from ..plans import services
 
     return services
 
@@ -193,6 +202,7 @@ def erase(user) -> User:
     storage = _storage()
     storage.end_renewals(storage.renewed_for(user), "the account was erased")
     files.erase(user)                             # what it kept in the cloud storage
+    storage.end_renewals(_plans().renewed_for(user), "the account was erased")
     feedback.account_erased(user)                 # what they wrote stays, without their name
     reviews.account_erased(user)
     AuditEntry.objects.filter(actor=user).update(actor_name=f"account {user.pk}")

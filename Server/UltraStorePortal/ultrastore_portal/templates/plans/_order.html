@@ -1,0 +1,7 @@
+<section class="section mt-4">
+  <h2 class="mb-2">Your plan</h2>
+  <p>{% if expired %}The account it was bought for does not have it any more.{% else %}The account it was bought for has {{ order.plan.name }}.{% endif %} <a href="{% url 'plans:home' %}">Your plans</a></p>
+  {% if not expired %}<ul>{% for line in order.plan.lines %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+  <a class="btn btn-outline-secondary" href="{% url 'api:receipt' order.public_id %}?secret={{ order.secret }}">Receipt</a>
+  {% include "pay/_subscription.html" with ends="The plan stays until the paid period ends." %}
+</section>

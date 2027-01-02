@@ -1,9 +1,11 @@
 # Paid plans: the implementation guide
 
-**Date:** 2026-12-24
-**Status:** Written before the code. What is marked *exists* was read in the
-tree on this date; everything else is **to be built** and may change when it
-is. Correct this page in the same pull request that builds a part of it.
+**Date:** 2026-12-24, brought up to date 2027-01-02
+**Status:** Written before the code; the store portal's plans (step 1a) are
+built, and so are, by other work since, the cloud storage and ChatCube's large
+files. What is marked *exists* was read in the tree on the second date;
+everything else is **to be built** and may change when it is. Correct this
+page in the same pull request that builds a part of it.
 **Why it is cut this way**, the prices, the law and the open decisions:
 [`Docs/Research/PaidPlansConcept.md`](../Research/PaidPlansConcept.md).
 
@@ -61,37 +63,38 @@ the checklist in §12.
 |---|---|---|
 | Sign-in, shared session, renewal of tokens | `UltraAccountCore`: `CurrentSession()`, `Client` | exists |
 | Orders, renewals, refunds, invoices, VAT | portal `billing/` | exists |
-| Storage plans | portal `storage/`, `/storage/`, `/v1/storage` | exists; becomes the first product of `plans/` (§4) |
-| Plans, entitlements, tickets, organisations | portal `plans/`, `organisations/` | to build |
+| Storage plans, and the storage behind them | portal `storage/`, `/storage/`, `/v1/storage`; Cloudflare R2; UltraCloud Admin | exists (§8) |
+| Plans of every other product: the operator's page, buying, `/v1/plans` | portal `plans/`, `/plans/`, `/operator/plans/` | exists (§4.1) |
+| Entitlements and tickets of an account, organisations | portal `plans/`, `organisations/` | to build (§4.2, §6, §4.4) |
 | Entitlements and tickets for an application | `UltraAccountCore` | to build (§7.1) |
 | The plan dialog and the settings line | `UltraAccountUI`, a new library beside it | to build (§7.2) |
-| A drive for the account | `UltraCloud` provider `ultracloud` and `UltraAccountCloud` | to build (§8) |
-| The storage | a Nextcloud of our own | to set up (§8) |
+| A drive for the account | `UltraCloud` provider `ultraos`, *ULTRA OS Cloud* | exists, with a sign-in of its own (§8) |
+| ChatCube's large files through the sender's storage | ChatCube Direct, portal `storage/sharing.py` | exists (§9) |
 | The AI gateway | `Server/UltraAIGateway` | to build (§11) |
 | Meetings | relay calls, a LiveKit server | to build (§10) |
 
 ```
- application ── UltraAccountCore ──► account.ultraos.eu   entitlements, tickets,
-     │                                    (portal)         storage password
+ application ── UltraAccountCore ──► account.ultraos.eu   entitlements, tickets
+     │                                    (portal)
      │                                       │
-     │ opens the browser                     │ sets the quota (provisioner)
+     │ opens the browser                     │ holds the limit itself
      ├──────────────► store.ultraos.eu/plans │
      │                    pays (Stripe)      ▼
-     ├── password ──────────────────────► UltraCloud storage
+     ├── access token ── /v1/storage ───► links to the files in Cloudflare R2
      ├── ticket ────────────────────────► UltraAI gateway
      └── ticket ────────────────────────► ChatCube relay ── token ──► LiveKit
 ```
 
 ## 3. Entitlements: the names and values
 
-An entitlement is a key with a value. This table is the registry: a new key
-is added here first, with its service and its default.
+An entitlement is a key with a value. This table says what each means and what
+an account without a plan has. The keys a plan *grants* are held in the
+portal's `plans/registry.py`, which also checks them; a new one goes into both.
 
 | Key | Type | Without a plan | Enforced by |
 |---|---|---|---|
 | `storage.bytes` | number | the operator's free amount (5 GB = 5368709120) | the storage |
-| `chatcube.cloud` | yes/no | no | the storage, by its quota |
-| `chatcube.file_bytes` | number | 67108864 (64 MiB) | see below |
+| `chatcube.file_bytes` | number | the operator's amount for the free storage (0: nothing goes through it, and ChatCube sends up to 64 MiB its own way) | the storage: `/v1/storage/share` answers `too_large`, `not_in_plan` |
 | `chatcube.meetings` | yes/no | no | the relay |
 | `chatcube.meeting_people` | number | 0 | the relay, through LiveKit's room limit |
 | `chatcube.meeting_minutes` | number | 0 | the relay |
@@ -110,81 +113,65 @@ is added here first, with its service and its default.
   does not get has the default of this table.** Old applications and new
   plans get along without either knowing.
 - **Bytes** are counted in 1024 (1 GB = 1024³), as the portal does.
-- `chatcube.file_bytes` is the one key only the application holds itself to.
-  That is accepted: what a changed application gains is a larger file in
-  storage its owner pays for.
+- **A yes/no key is in every plan of its product** (`ALWAYS` in the registry)
+  and on no form: who has any plan of UltraAI Cloud has `ai.cloud`.
+- **`ai.allowance` is told to no buyer**: it is what the use may cost *us*.
+  `GET /v1/plans` leaves it out.
 
-**What the plans of the concept grant.** Rows in the database, not code:
+**What the plans grant.** The storage's are its offers; the others are rows
+the operator makes on `/operator/plans/` - none is there by itself, and the
+values here are the concept's:
 
 | Plan (`product/code`) | Grants |
 |---|---|
-| `storage/100gb` | `storage.bytes` = 100 GB, `chatcube.cloud`, `chatcube.file_bytes` = 2 GiB |
-| `storage/500gb`, `storage/1tb` | the same with 500 GB, 1 TB |
+| `storage/<GB>gb`, every offer of the storage | `storage.bytes` = its size, `chatcube.file_bytes` = the operator's amount for those who pay (2 GiB) - worked out, nothing to fill in |
 | `ai/cloud` | `ai.cloud`, `ai.allowance` = 4500, `ai.capabilities` = chat, translate, transcribe, vision, embeddings, `ai.models` = standard |
 | `ai/pro` | the same with 11000, and `ai.models` = standard, large |
-| `chatcube/enterprise`, per seat | `chatcube.meetings`, `.meeting_people` = 100, `.meeting_minutes` = 1440, `chatcube.cloud`, `chatcube.file_bytes` = 2 GiB, `storage.bytes` = 100 GB |
+| `chatcube/enterprise`, per seat | `chatcube.meetings`, `.meeting_people` = 100, `.meeting_minutes` = 1440; `storage.bytes` = 100 GB and `chatcube.file_bytes` with it once `storage/services.py` asks for a seat's amount (step 5a) |
 
 **Decided (2026-12-24): a person's paid ChatCube is the storage plan.** There
 is no `chatcube` plan for one person, and ChatCube offers `product:
-"storage"` for everything but meetings. So **every** paid storage plan has to
-grant `chatcube.cloud` and `chatcube.file_bytes`: `/operator/plans/` fills
-both in for a new storage plan, and warns when one is saved without them.
+"storage"` for everything but meetings. So **every** paid storage plan brings
+it, by itself, and an AI plan does not: the relay's plan pass
+(`POST /v1/chatcube/plan-pass`) asks for a paid storage plan alone.
 
 ## 4. The portal
 
-### 4.1 From `storage/` to `plans/`
+### 4.1 `plans/` beside `storage/` (built 2027-01-02)
 
-`storage/` has the right shape - offers as rows, one hidden listing the
-orders name, a snapshot of what was bought - for one product. It becomes
-`plans/`:
+The first version of this page made `storage/` into `plans/`, with a
+migration. By the time it was built the storage had become a service of its
+own: files in Cloudflare R2, offers with a first and a last day, single
+accounts' amounts, hosters' prices and UltraCloud Admin, all of which read
+`StoragePlan` and its gigabytes. So **the storage stays what it is, and the
+plans of every other product are one app beside it**, `plans/`:
 
-```python
-class Plan(models.Model):
-    product  = models.SlugField()            # storage, ai, chatcube
-    code     = models.SlugField()            # 100gb, pro - fixed once sold; unique with product
-    name     = models.CharField(max_length=60)
-    monthly  = models.DecimalField(null=True, ...)
-    yearly   = models.DecimalField(null=True, ...)
-    per_seat = models.BooleanField(default=False)   # sold to an organisation, prices without VAT
-    active   = models.BooleanField(default=True)
-    rank     = models.PositiveSmallIntegerField()   # the order they are shown in
-    grants   = models.JSONField()                   # {"storage.bytes": 107374182400, ...}
+| | |
+|---|---|
+| `registry.py` | the **products** (`ai`, `chatcube`) and the entitlements a plan of each can grant, with their types. Checked when a plan is saved: an unknown key, a wrong type or one left out is refused |
+| `models.py` | `Plan` (product, code, name, summary, a price a month and a year, `grants`, its place, offered or not) and `PlanPurchase` (the order, the plan, and its name and grants **as they were when it was bought**) |
+| `services.py` | `save_plan`, `delete_plan`, `offers`, `catalogue` (the storage's offers and these, as one list), `purchases`, `buy`, `order_paid`, `renewed_for` |
+| `web/plans.py`, `api/plans.py` | the pages and `GET /v1/plans` |
 
-class PlanPurchase(models.Model):
-    order   = models.OneToOneField(Order, related_name="plan", ...)
-    plan    = models.ForeignKey(Plan, on_delete=models.PROTECT)
-    grants  = models.JSONField()             # as they were when it was bought
-    seats   = models.PositiveIntegerField(default=1)
-    organisation = models.ForeignKey("organisations.Organisation", null=True, ...)
-```
-
+- **A new plan is a row; a new product or a new key is an entry in the
+  registry** - and a service that holds itself to it.
+- **A product is sold only when the server says so:**
+  `ULTRASTORE_PORTAL_PLANS=ai`, empty by default. Until then its plans can be
+  prepared, nobody sees them, and `buy` refuses them. So no gateway, no money.
 - **`grants` is copied to the purchase.** A running subscription keeps what
   it was sold with; to give more to those who have it, the operator changes
-  their purchases on purpose.
-- **`grants` is checked when saved** against the registry of §3, held in
-  `plans/registry.py`: an unknown key or a wrong type is refused.
-- **One subscription per product.** Another plan of the same product
-  replaces it as another size does today (`storage.services.order_paid`):
-  the earlier one is not renewed. The rule must compare the *product*, or a
-  storage order would end an AI subscription.
-- **`/storage/`, `/v1/storage` and `/v1/storage/plans` stay** as views of the
-  product `storage`. They are documented; no application calls them yet.
-- **The migration** turns each `StoragePlan` and `StoragePurchase` into its
-  new row. No plan has been sold, so do it before the first one is.
+  their purchases on purpose (no page does that yet).
+- **One subscription per product.** Another plan of the same product replaces
+  the one before, which is not renewed any more once the new one is paid; the
+  storage and the other products are left alone (tested both ways).
+- **Everything goes by the order**, as for the storage: an order's kind is
+  `plan` (`store/constants.py`), `Order.is_plan` and, for the two together,
+  `Order.is_service` - the store keeps the whole net, no affiliate earns, no
+  licence file, in no list of apps; an account with a renewed plan is not
+  closed, and an erased one ends it.
 
-**Where storage orders are special today.** `Order.is_storage` becomes
-`Order.is_service` (kind `service`, the constant `SERVICE`) in all of these:
-
-| File (under `ultrastore_portal/`) | What for |
-|---|---|
-| `store/constants.py`, `store/models.py:237` | the kind itself |
-| `billing/models.py:112` | the property |
-| `billing/services.py:491` | `order_paid` |
-| `billing/split.py:60` | the store keeps the whole net |
-| `affiliates/services.py:633` | nobody earns on it |
-| `web/pay.py:124, 183, 224`, `templates/pay/order.html:16` | the texts of the order's page |
-| `web/operator.py:111` | not in the list of apps |
-| `accounts/closure.py:63, 182` | an account with a renewed plan is not closed, an erased one ends it |
+**Not in it yet**: a plan's first and last day (the storage's offers have
+them), seats (§4.4), and everything of §4.2 and §4.3.
 
 ### 4.2 What an account may do
 
@@ -199,6 +186,9 @@ def changed(user) -> None            # after the commit: the provisioners, the c
 A purchase *lasts* as `StoragePurchase.lasts` says it: paid, not revoked,
 `valid_until` (the paid period and seven days of grace) not over.
 
+The storage's part of it comes from `storage/services.py` (`limit_gigabytes`,
+`chat_file_bytes`), which knows an account's own amount and a stopped one.
+
 **`changed()` has to be called from every place that alters one of these:**
 `_settle`, `_renew`, `_subscription`, `_chargeback`, `_refunded` in
 `billing/services.py`; a seat given or taken; a plan's or purchase's grants
@@ -212,13 +202,13 @@ since the last run, repeats provisioning that failed, and sends the mails of
 
 ### 4.3 Provisioners
 
-A service that has to be *told* - the storage has a quota to set - gets a
-provisioner. One that checks a ticket at each request - the gateway, the
-relay - needs none.
+**None is needed at the moment.** The storage was to be told its quota; it is
+in the portal now and reckons the limit at each upload. The gateway and the
+relay check a ticket. A service that has to be *told* gets a provisioner:
 
 ```python
 class Provisioner:
-    prefix = ""                                    # "storage"
+    prefix = ""                                    # the keys it is told: "mail"
     def apply(self, user, entitlements: dict) -> None: ...     # may be called twice with the same
     def erase(self, user) -> None: ...                         # the account is gone
 ```
@@ -226,8 +216,8 @@ class Provisioner:
 `changed()` writes a `ProvisionJob` (user, provisioner, wanted values, tries,
 last error) in the same transaction and runs it after the commit; what fails
 is repeated by the timer, more slowly each time, and is listed on the
-operator's page after the fifth. **A payment must never fail because the
-storage did not answer.** `apply` always writes the values of *now*, not the
+operator's page after the fifth. **A payment must never fail because a
+service did not answer.** `apply` always writes the values of *now*, not the
 job's, so that two jobs out of order do no harm.
 
 ### 4.4 Seats, organisations, proration
@@ -262,13 +252,14 @@ job's, so that two jobs out of order do no harm.
 
 ### 4.5 Pages
 
-| Page | |
-|---|---|
-| `/plans/` | every product; `?product=storage` for one, `&account=<subject>` from an application |
-| `/plans/<product>/<code>/monthly`, `/yearly` | buy |
-| the account's page | the plans with their state, the next payment, *Cancel*; AI's bar; a link to each invoice |
-| `/organisation/` | seats, invitations, invoices |
-| `/operator/plans/` | plans and grants, who has how many, failed provisioning |
+| Page | | |
+|---|---|---|
+| `/plans/` | every product - the storage with a link to `/storage/` -, what the account pays for, receipts and cancelling | exists |
+| | `?product=ai` for one, `&account=<subject>` from an application | to build |
+| `/plans/<product>/<code>/monthly/`, `/yearly/` | buy | exists |
+| the account's page | the plans' names and the way to `/plans/` | exists; AI's bar to build |
+| `/operator/plans/` | the plans, what each allows, how many pay for it | exists |
+| `/organisation/` | seats, invitations, invoices | to build |
 
 **The account in the browser may be another one than the application's.**
 Whoever has two could pay for the wrong one. The application adds
@@ -280,7 +271,7 @@ exists) before anything can be bought.
 
 Receipt and invoice exist. New: *the payment failed* (with the day the plan
 ends), *the plan has ended* (with what that means for this product), and for
-storage over its limit the three notices before anything is deleted (§8.5).
+storage over its limit the three notices before anything is deleted (§8).
 
 ## 5. The calls
 
@@ -288,33 +279,36 @@ Errors are `{"error", "error_description"}` as everywhere in the portal.
 Nothing here is cached by a proxy (`Cache-Control: no-store`) but
 `/v1/plans`.
 
-**`GET <store>/v1/plans`** - public. What can be bought; empty until there is
-an offer and while the store cannot sell.
+**`GET <store>/v1/plans`** - public, **exists**. What can be bought, the
+storage first; empty until there is an offer and while the store cannot sell.
 
 ```json
 {"currency": "EUR", "url": "https://store.ultraos.eu/plans/",
- "plans": [{"product": "storage", "plan": "100gb", "name": "100 GB",
-            "monthly": "1.99", "yearly": "19.99", "per_seat": false,
-            "vat_included": true, "grants": {"storage.bytes": 107374182400}}]}
+ "plans": [{"product": "storage", "plan": "100gb", "name": "Basic, 100 GB",
+            "summary": "", "monthly": "2.49", "per_seat": false,
+            "vat_included": true,
+            "grants": {"storage.bytes": 107374182400,
+                       "chatcube.file_bytes": 2147483648},
+            "buy": {"monthly": "https://store.ultraos.eu/storage/100/monthly/"}}]}
 ```
+
+A price that is not offered is not there; `buy` has the page for each that is.
 
 **`GET <account>/v1/me/entitlements`** - `Authorization: Bearer <access token>`.
 
 ```json
-{"entitlements": {"storage.bytes": 107374182400, "chatcube.cloud": true,
+{"entitlements": {"storage.bytes": 107374182400,
                   "chatcube.file_bytes": 2147483648},
- "plans": [{"product": "storage", "plan": "100gb", "name": "100 GB",
-            "cycle": "year", "state": "active",
-            "ends": "2027-12-31", "renews": "2027-12-24",
+ "plans": [{"product": "storage", "plan": "100gb", "name": "Basic, 100 GB",
+            "cycle": "month", "state": "active",
+            "ends": "2027-02-09", "renews": "2027-02-02",
             "organisation": ""}],
- "setting_up": ["storage"],
  "plans_url": "https://store.ultraos.eu/plans/",
  "refresh_after": 3600}
 ```
 
 - `state`: `active`, `failing` (a payment failed; still usable), `cancelled`
   (usable until `ends`). `ends` is the last usable day, the grace included.
-- `setting_up`: bought, and the service has not been told yet.
 - **Only for our own applications.** `provider.person_of(token)` accepts a
   live token of *any* client, also of a stranger's service one day. This call
   needs a new `person_of_ours(token)`, which also asks for `client.trusted`.
@@ -326,9 +320,8 @@ an offer and while the store cannot sell.
 without a plan gets a ticket too, with the defaults in it: the service says
 no, in its own words. Limited to 60 an hour for a person.
 
-**`POST <account>/v1/me/storage-credentials`** `{"device": "UltraFiler -
-dana-laptop"}` -> `{"server", "user", "password"}` (§8.2).
-`DELETE .../storage-credentials/<id>` takes one back.
+**The storage's own calls** (`/v1/storage/...`, scope `cloud_storage`) exist;
+they are in the portal's README, *Cloud storage*.
 
 **On the gateway:** `GET /v1/usage` (§11). **On the relay:** §10.
 
@@ -338,6 +331,14 @@ A signed JWT, made with the key the account signs its id tokens with
 (`identity/keys.py`) and checked with the public keys at
 `<account>/oauth/jwks`. The service needs no secret of the portal and no
 call to it.
+
+**One of this kind exists**: the **plan pass** (`api/chatcube.py`,
+`POST /v1/chatcube/plan-pass`), which tells a ChatCube relay that an account
+pays for a plan, for the SMS that confirms a phone number. It has an audience,
+a subject of its own, the day it is paid until, and ten minutes to live;
+`Server/ChatCubeRelay/chatcube_relay/plans.py` checks it. Build the ticket
+from it, and let the relay go on taking the pass: it names a ChatCube ID, which
+a ticket does not.
 
 ```
 header  {"alg": "RS256", "typ": "uos-ticket+jwt", "kid": "..."}
@@ -492,165 +493,50 @@ the machine.
 
 ## 8. UltraCloud Storage and UltraFiler
 
-### 8.1 The service
+**Built since this page was written** ([#1644](https://github.com/ULTRA-OS-Project/UltraCanvas/pull/1644),
+[#1726](https://github.com/ULTRA-OS-Project/UltraCanvas/pull/1726)), and in
+another way: not a Nextcloud, but the portal itself with the bytes in a
+bucket at Cloudflare R2. What it does is in the
+[portal's README](../../Server/UltraStorePortal/README.md), *Cloud storage*;
+the drive is in the [UltraCloud document](../Modules/UltraCloud/README.md),
+*The ULTRA OS Cloud*. For whoever builds on it:
 
-A Nextcloud of our own, at an address of its own. Why: `UltraCloud`'s
-`NextcloudProvider` already lists, uploads large files in parts, deletes,
-renames, makes share links with a password and an end date, and says how
-full the space is; and Nextcloud takes a quota per user through its API and
-refuses the upload over it with 507, which `UltraCloud` already reports as
-`ResultCode::StorageFull`.
-
-Set up without: registration, sharing by the user's name (nobody finds
-anybody), the app shop, the web office, federation. Each user's name is the
-account's subject for `storage`, never the e-mail address.
-
-### 8.2 Making the space, and signing in
-
-1. The first call of `storage-credentials` - not the sign-up - makes the
-   user, with a random password nobody keeps, and the quota of
-   `storage.bytes`.
-2. It returns an **app password for this one application on this one
-   machine**, which the person can take back on the account's page.
-   `NextcloudProvider` signs in with a user name and a password today, so
-   nothing changes in it. Signing in to WebDAV with the account's own token
-   is reported not to work reliably in Nextcloud, and rule 4 forbids it.
-3. The application keeps it as any other account's, in `UltraCloud`'s
-   `ISecretStore`.
-
-**To be tried first** (phase 0): how the portal, as Nextcloud's
-administrator, gets an app password for a user. The likely ways are signing
-in once with the random password and asking for one, or a small Nextcloud
-app of ours. The rest of this section does not depend on which.
-
-**The provisioner** `storage`: `apply` sets the quota
-(`PUT /ocs/v1.php/cloud/users/<user>`, `key=quota`, `value=<bytes>`), and
-does nothing for a user without a space yet. `erase` deletes the user with
-the files, when the account is erased - after the 90 days a closed account
-has, not when it is closed.
-
-### 8.3 The provider
-
-`UltraCloudProvider`, id `ultracloud`, derived from `NextcloudProvider`: name
-*UltraCloud*, `needsServerUrl` false. It is not in the *Add account* list:
-it is there by being signed in.
-
-`UltraCloud` is a module and may not depend on `Apps/UltraAccount`, so the
-connection between the two is a small library beside the client:
-
-```cpp
-// UltraAccountCloud: the account's drive in this application's UltraCloud.
-// Finds it, or asks the account for a password and adds it. Blocks.
-UltraCloud::Result EnsureUltraCloudAccount(UltraCloud::CloudService& service, std::string& accountId);
-```
-
-A 401 from the storage (the password was taken back) makes it ask for a new
-one, once.
-
-### 8.4 UltraFiler
-
-| Where | What |
+| | |
 |---|---|
-| *Cloud Storage* in the tree | the drive *UltraCloud*, when somebody is signed in; else a pale line *UltraCloud - sign in* that can be hidden for good |
-| the drive's status line | *3.2 GB of 5 GB* and *Get more storage* (`GetUsage`) |
-| `StorageFull` - today *delete files there or get more storage* in the log and the message | for the provider `ultracloud`: the plan dialog with this file's size as the reason. For every other provider: as today |
-| copying a folder | adds up the sizes first and says before starting that it will not fit |
-| *Settings > UltraCloud* | `PlanSettingsRow("storage")`, *Remove this drive* |
+| Who holds the limit | the portal, when an application asks for room (`/v1/storage/upload`): `storage_full` (507). Nothing is told to anybody, so there is no provisioner and no password for the storage |
+| The drive | provider `ultraos` of `UltraCloud`, *ULTRA OS Cloud*. It signs in by itself, in the browser, with the scope `cloud_storage` |
+| How full, and where to get more | `GetUsage`, with `moreUrl` |
+| The offers | `/operator/storage/` and the application UltraCloud Admin |
 
-*Get more storage* on a full Dropbox must not offer our plan: the person's
-files are at Dropbox.
+**What is left:**
 
-### 8.5 Over the limit
-
-A plan ends, the quota falls to the free amount, and Nextcloud refuses new
-files by itself; reading and deleting go on. Then, by `plans maintain`: a
-mail on the day, on day 60 and on day 83, and on day 90 the account is put
-on a list. **What is deleted, and whether by itself, is decision 5 of the
-concept.** Until it is made, the list is shown to the operator and nothing is
-deleted.
+| | |
+|---|---|
+| **The drive by being signed in.** | Whoever is signed in to the account on this machine signs in once more for the drive. The shared session (`UltraAccountCore`) would have to ask for `cloud_storage` too |
+| **The plan dialog in UltraFiler** (§7.2) | on `StorageFull`, for the provider `ultraos` and no other: *Get more storage* on a full Dropbox must not offer our plan, the person's files are at Dropbox. And adding up a folder before copying it, to say first that it will not fit |
+| **Over the limit for good** | nothing is deleted and nobody is written to. **What is deleted, when, and whether by itself, is decision 5 of the concept.** Until it is made nothing is |
 
 ## 9. ChatCube with UltraCloud
 
-### 9.1 What it is
+**Built** ([#1691](https://github.com/ULTRA-OS-Project/UltraCanvas/pull/1691)):
+a file over 64 MB goes once, encrypted by ChatCube, into the sender's own
+ULTRA OS Cloud, and the message carries its word and the key; who receives it
+needs no account and no plan. It counts in the sender's storage. Every paid
+storage plan brings it, up to 2 GB (`chatcube_paid_mb`, the operator's); how it
+works is in the portal's README, *A file for somebody else*, and in ChatCube's
+documents.
 
-With `chatcube.cloud`, a file goes **once, encrypted, into the sender's own
-UltraCloud**, and the message carries where it is and the key. Without it,
-or to somebody who is online for a small file, everything stays as it is:
-parts of 32 KiB, sealed, for every receiver (`DirectProvider.cpp`, *file* and
-*chunk*).
+**What is left** of what this page planned:
 
-| Goes through the cloud | Goes as today |
-|---|---|
-| a file over 64 MiB | a file to one person who is reachable directly |
-| any file to a group over 4 people | everything when the switch is off |
-| any file over 1 MiB to somebody who is offline | everything up to 64 MiB when the cloud is full or does not answer |
-
-### 9.2 Sending
-
-1. A new random key for this file. The file is encrypted **in segments** of
-   64 KiB, each with its number and *is this the last one* authenticated, so
-   that it can be written and read as a stream, a missing end is noticed, and
-   2 GB never lie in memory. libsodium's `secretstream` does exactly this.
-   *Today `DirectProvider::SendMedia` reads the whole file into memory
-   (`ReadWholeFile`) and hashes it there, and the receiver does the same;
-   both have to become streams first.*
-2. `CloudService::UploadAndShare` into the folder `ChatCube`, under a random
-   name: neither the real name nor its ending is seen by the server.
-3. The *file* body as today, `parts` 0, with:
-
-```json
-"cloud": {"url": "https://.../s/<random>", "key": "<32 bytes, base64>",
-          "alg": "secretstream-xchacha20", "size": 314573824}
-```
-
-The body travels sealed like every message, so only the receivers have the
-key. `size` and `sha256` stay those of the real file, and the preview
-picture goes in the body as now: a video has its picture before it is
-fetched.
-
-### 9.3 Receiving
-
-- **No account and no plan are needed**: the address opens for whoever has it.
-- Pictures up to 10 MB come by themselves; everything else when it is
-  touched (*Download, 300 MB*). A download goes on after a break
-  (`SetThreadDownloadContinues`).
-- **Only addresses `https://` on the hosts of our own storage are fetched
-  without asking.** For any other host the person is asked first: else a
-  message could make every receiver's computer call an address of the
-  sender's choice.
-- Never opened or shown before the last segment has been checked.
-
-**A ChatCube from before this** gets a *file* body with 0 parts and shows a
-file that never arrives. So for one version: files that also go the old way
-(up to 64 MiB) do, unless the receiver's ChatCube has said it knows `cloud`.
-Larger ones are sent with the text *Update ChatCube to receive this file*.
-How ChatCube says what it knows is to be taken from the work on the protocol
-that was open when this was written
-([#1634](https://github.com/ULTRA-OS-Project/UltraCanvas/pull/1634)).
-
-### 9.4 Automatic
-
-1. Bought from ChatCube: `WaitForPlan("chatcube.cloud")`, then
-   `EnsureUltraCloudAccount`, then **the file the person wanted to send is
-   sent**.
-2. Bought elsewhere: the next time ChatCube asks for the entitlements, it
-   connects by itself and says once: *Large files now go through your
-   UltraCloud.* [*OK*] [*Settings*]
-3. *Settings > Cloud*: a switch, how much ChatCube uses, *Delete files older
-   than ...* (off), and that the files are encrypted before they leave.
-
-Deleting a message *for everyone* deletes its file. When the plan ends,
-sending goes back to today's way, and what was sent can still be fetched as
-long as it is stored.
-
-**What the storage knows**: how large, when, and which address fetched it.
-Not what, not its name, not for whom.
-
-### 9.5 Later
-
-A backup of the chats, encrypted with the recovery key, in the same folder;
-history on a second computer. Neither is promised by the plan's page until
-it is there.
+- **Automatic.** Bought from ChatCube (§7.3), the storage should be connected
+  without a second sign-in, and the file the person wanted to send sent. Today
+  they sign in under *Settings > Networks > Cloud storage*.
+- **A file to a group over four people, or to somebody offline, through the
+  cloud although it is small**: it would be uploaded once instead of once for
+  each.
+- **Later:** a backup of the chats, encrypted with the recovery key, in the
+  same storage; history on a second computer. Neither is promised by the
+  plan's page until it is there.
 
 ## 10. ChatCube Enterprise
 
@@ -662,6 +548,8 @@ it is there.
 | `DELETE /v1/plan` | forget it |
 | `GET /v1/meeting-server` | `{available, plan_needed}`; a relay without meetings answers `available: false`, and ChatCube then shows no button |
 
+- **The relay has a part of this**: `PUT /v1/profile/plan` takes the plan pass
+  (§6) for the SMS. The ticket is a second proof beside it, for meetings.
 - **One seat, one ChatCube ID at a time:** the relay keeps the ticket's `sub`
   and refuses a second id for it within a day (`409 seat_in_use`), or one
   seat serves the whole company.
@@ -712,7 +600,7 @@ guest's web page in a window for the first version.
 
 `/organisation/` on the web. In ChatCube only *Settings > Plan*: *A seat of
 Muster GmbH until 24 December 2027*. The seat's `storage.bytes` are the
-person's; when the seat goes, §8.5 applies to what is over the free amount.
+person's; when the seat goes, what is over the free amount is treated as in §8.
 That company files then lie in a person's own account is said on the page
 where seats are given.
 
@@ -832,16 +720,18 @@ spend at the hosts altogether. The last one is what a mistake costs at most.
 - [ ] A limit on what it can cost us in a day.
 - [ ] Its own privacy declaration.
 
-**A new plan or bundle:** a row on `/operator/plans/`. If it needs code, a
-rule of §1 was broken somewhere.
+**A new plan:** a row on `/operator/plans/`. If it needs code, a rule of §1
+was broken somewhere. **A new product** (or a key of one) is an entry in the
+portal's `plans/registry.py` and a row in the table of §3; it is sold once the
+service runs and `ULTRASTORE_PORTAL_PLANS` names it. A bundle of two products
+does not fit yet: a plan is of one.
 
 ## 13. Tests
 
 | What | Where |
 |---|---|
 | Merging grants; a plan that ended, was refunded, charged back; the last day and the day after | portal, `tests/test_plans.py` |
-| A storage order does not end an AI subscription | the same |
-| Every size of storage plan switches on `chatcube.cloud`; saving one without it warns | the same |
+| A storage order does not end an AI subscription, nor the other way round | the same - **there** |
 | Five seats can be bought through Stripe, and their renewal costs five seats | the same - neither is so today (§4.4) |
 | `changed()` runs for each cause in §4.2, and when a period ends on its own | the same |
 | The provisioner fails: the payment stands, the job is repeated | the same |
@@ -859,15 +749,12 @@ Each line is a pull request that is of use by itself.
 
 | | What | Needs |
 |---|---|---|
-| **1a** | `plans/` from `storage/`, with the migration, the operator's page, `/v1/plans` | |
+| **1a** | **Done (2027-01-02):** `plans/` beside `storage/`, buying, the operator's page, `/v1/plans` | |
 | **1b** | `/v1/me/entitlements`, tickets, `plans maintain` | 1a |
 | **1c** | `UltraAccountCore`: entitlements, cache, tickets | 1b |
 | **1d** | `UltraAccountUI`: the dialog and the settings row; plans in the UltraAccount window | 1c |
-| **2a** | *Try:* Nextcloud, app passwords, quota by script | |
-| **2b** | The storage provisioner, `storage-credentials` | 1b, 2a |
-| **2c** | The provider `ultracloud`, `UltraAccountCloud`, UltraFiler | 1d, 2b |
-| **3a** | ChatCube: files as a stream, encrypted in segments | |
-| **3b** | ChatCube: sending and receiving through the cloud, *Settings > Cloud* | 2c, 3a |
+| **2** | **The storage and its drive are there** (§8). Left: the drive by being signed in, UltraFiler's plan dialog | 1d |
+| **3** | **ChatCube's large files are there** (§9). Left: connected by itself after buying, small files to many people | 1d |
 | **4a** | UltraAI: the changing credential; the machine's own choice of provider | |
 | **4b** | `Server/UltraAIGateway` | 1b |
 | **4c** | `ultraai-cloud`, the choice after buying, `QuotaExceeded` in the applications | 1d, 4a, 4b |
@@ -875,5 +762,9 @@ Each line is a pull request that is of use by itself.
 | **5b** | *Try:* LiveKit's C++ client beside UltraRTC | |
 | **5c** | The relay's calls, meetings in ChatCube, the guest's page | 1b, 5a, 5b |
 
-**2a, 3a, 4a and 5b need none of the others** and can start at once.
-3a and 4a are worth having even if no plan is ever sold.
+**4a and 5b need none of the others** and can start at once. 4a is worth
+having even if no plan is ever sold.
+
+**Before UltraAI Cloud is opened** (`ULTRASTORE_PORTAL_PLANS=ai`): 1b and 4b
+have to be there. The portal sells a plan without them, and nothing would
+honour it.

@@ -125,7 +125,8 @@ def to_bytes(gigabytes) -> int:
     return int(Decimal(gigabytes) * GIGABYTE)
 
 
-def _price(text: str) -> Decimal | None:
+def price_of(text: str) -> Decimal | None:
+    """A price as it is written in a form, 4.99 or 4,99; None for an empty one."""
     text = text.strip().replace(",", ".")
     if not text:
         return None
@@ -163,7 +164,7 @@ def save_plan(gigabytes: str, title: str, monthly: str, yearly: str, active: boo
     title = " ".join(title.split())
     if len(title) > 40:
         raise Refused("An offer's name has at most 40 characters.")
-    prices = {"monthly": _price(monthly), "yearly": _price(yearly)}
+    prices = {"monthly": price_of(monthly), "yearly": price_of(yearly)}
     if active and not any(prices.values()):
         raise Refused("An offer needs a price a month, a price a year, or both.")
     first, last = day_of(starts, "first day"), day_of(ends, "last day")
@@ -254,7 +255,7 @@ def paid_chat_file_bytes() -> int:
 
 # ------------------------------------------------------------------ buying
 
-def _unused(model, field: str, wanted: str) -> str:
+def unused(model, field: str, wanted: str) -> str:
     """`wanted`, or it with a number when somebody else has it."""
     name, number = wanted, 1
     while model.objects.filter(**{field: name}).exists():
@@ -269,8 +270,8 @@ def listing() -> App:
     with a publisher that has no members: the store sells it itself."""
     row = App.objects.filter(kind=constants.STORAGE).order_by("pk").first()
     if row is None:
-        publisher = Publisher.objects.create(slug=_unused(Publisher, "slug", PUBLISHER_SLUG), name="ULTRA OS Cloud", state=Publisher.APPROVED)
-        row = App.objects.create(app_id=_unused(App, "app_id", LISTING_ID), publisher=publisher, kind=constants.STORAGE, name="Cloud storage",
+        publisher = Publisher.objects.create(slug=unused(Publisher, "slug", PUBLISHER_SLUG), name="ULTRA OS Cloud", state=Publisher.APPROVED)
+        row = App.objects.create(app_id=unused(App, "app_id", LISTING_ID), publisher=publisher, kind=constants.STORAGE, name="Cloud storage",
                                  visibility="hidden")
     return row
 
@@ -309,14 +310,14 @@ def end_renewals(orders, because: str) -> int:
     """These storage subscriptions, not renewed any more; what is paid
     stays paid. One the provider will not end is noted on its order, and
     its buyer's storage page goes on showing it with the way to cancel it.
-    How many are still renewed."""
+    How many are still renewed. The plans (plans/) end theirs here too."""
     left = 0
     for order in orders.filter(subscription_status__in=RENEWED):
         try:
             billing.cancel_subscription(order, because=because)
         except billing.BillingError as refused:
             left += 1
-            log.warning("Storage order %s goes on being renewed: %s", order.public_id, refused)
+            log.warning("Order %s goes on being renewed: %s", order.public_id, refused)
             order.note(f"to be cancelled by hand ({because}): {refused.description}")
             order.save(update_fields=["notes"])
     return left

@@ -43,6 +43,9 @@ project that is, in one place, what a store like Google Play is in two:
   update, a security notice, an event), written by the operator's staff and
   read on the web, as an Atom feed and by the desktop's *ULTRA OS News*
   widget (*ULTRA OS News*);
+- **paid plans** - subscriptions to our services beside the storage: what
+  each plan allows an account, and its prices, set by the operator (*Paid
+  plans*);
 - **cloud storage** - the files an account keeps online, in an object
   storage behind the portal (Cloudflare R2 first), and how much of it: a
   free amount for everybody and larger ones sold by the month or the year,
@@ -147,6 +150,7 @@ offers from UltraCloud Admin (*The amounts*).
 | `/feedback/v1/…`, `/feedback/healthz` | the feedback board's JSON service, for the UltraFeedback applications (*Feedback*) |
 | `/news/`, `/news/<slug>/`, `/news/feed.atom`, `/news/v1/posts` | ULTRA OS News: the posts, one post, the Atom feed and the JSON service the desktop's widget reads; `/operator/news/` where the staff write them (*ULTRA OS News*) |
 | `/storage/`, `/storage/<GB>/monthly/`, `.../yearly/` | cloud storage: the free amount, how much of it is used, the offers and what the account pays for; buying one. Not there until a storage is connected. `/operator/storage/` where they are set, `/operator/storage/accounts/` who keeps how much and what is decided for one account (*Cloud storage*) |
+| `/plans/`, `/plans/<product>/<plan>/monthly/`, `.../yearly/` | the paid plans: everything that can be subscribed to, the cloud storage with a link, and what the account pays for; buying one. `/operator/plans/` where they are set (*Paid plans*) |
 | `/v1/packages/<sha256>.<format>` | the packages of published releases, served by nginx |
 | `/v1/restricted/<sha256>.<format>?md5=&expires=` | a paid app's package, served by nginx to a signed link only |
 | `/media/…`, `/static/…` | pictures and the stylesheet, served by nginx |
@@ -171,6 +175,7 @@ Errors are `{"error", "error_description"}` with a 4xx status.
 | `GET /v1/purchases` | everything an account bought and paid for, with a token that was granted the scope `purchases` (*A person's purchases*): `{purchases: [{order_id, secret, app, name, kind, seller, quantity, amount, currency, status, paid_on, receipt_no, licence_id, licence, cycle, paid_until, valid_until, subscription_status, revoked, revoked_reason, url}], next}`, the newest first, 100 at a time; `before=<next>` is the page after. Never cached |
 | `POST /v1/purchases` | `{order_id, secret}` with such a token: a paid order that is on no account yet becomes this account's → `{purchase}`; `not_paid`, `taken` (409) |
 | `GET /v1/publishers/<id>` | `{id, name, url, description, web_url, apps: [card]}` |
+| `GET /v1/plans` | everything that can be subscribed to, the cloud storage's offers first: `{currency, url, plans: [{product, plan, name, summary, monthly?, yearly?, per_seat, vat_included, grants, buy: {monthly?, yearly?}}]}`; `grants` is what the plan allows, `buy` the page of each price (*Paid plans*) |
 | `GET /v1/storage/plans` | what every account has free and what can be bought: `{free_bytes, currency, url, connected, chatcube: {free_file_bytes, paid_file_bytes}, plans: [{gigabytes, bytes, name, monthly?, yearly?}]}` (*Cloud storage*) |
 | `GET /v1/storage` | what one account may keep and keeps, with `Authorization: Bearer <access token>` of its sign-in: `{limit_bytes, used_bytes, free_bytes, url, connected, chatcube: {file_bytes}, paid: [{gigabytes, bytes, cycle, paid_until, renews}]}`; 401 without one. Never cached |
 | `POST /v1/chatcube/plan-pass` | `{chatcube_id}` with `Authorization: Bearer <access token>` of the account's sign-in → `{plan_pass, paid_until, expires_in}`: a pass (a JWT of the identity tokens' key, good for ten minutes) saying that this account pays for a plan and vouches for that ChatCube ID. A ChatCube relay texts the code that confirms a phone number only for an ID that showed one, and checks it against `GET /oauth/jwks` alone (`Server/ChatCubeRelay/README.md`, *Phone numbers and what an SMS costs*). 402 `plan_required` with `url` for an account that pays for nothing now, 401 without a token, 429 past thirty an hour. Nothing is kept |
@@ -2293,6 +2298,47 @@ top of `api/storage_admin.py`.
   that nobody entered is entered by itself under that name, without a price;
   what it costs is then marked as not complete until a price is there.
 
+## Paid plans
+
+Subscriptions to our services beside the cloud storage (0.38.0), `plans/`. Why
+they are cut as they are is in `Docs/Research/PaidPlansConcept.md`; how the
+services and the applications use them, and what of that is still to be built,
+in `Docs/UltraAccount/PaidPlans.md`.
+
+- **A plan is of a product and allows something.** The products, and what a
+  plan of each can allow - its **entitlements**, such as `ai.allowance` -, are
+  in `plans/registry.py`: UltraAI Cloud and ChatCube Enterprise. Which plans
+  there are is the operator's, on `/operator/plans/`: a code (`pro`, for
+  addresses and programs, never changed), a name, a line for the buyer, a price
+  a month, a year, or both, what it allows, and whether it is offered. An admin
+  changes them, the others read them, and every change is in the audit log.
+  **No plan comes with the portal.**
+- **Nothing is sold until the service behind it runs.** The server names the
+  products that are on sale, `ULTRASTORE_PORTAL_PLANS=ai`; empty, which it is
+  by default, the plans can be prepared and nobody sees or buys one. At this
+  moment no service goes by a plan yet: **leave it empty.**
+- **Bought for an account, as the storage is** (*The amounts*): the same
+  orders, receipts, invoices, renewals and refunds; what was bought keeps its
+  name, its price and everything it allows, whatever becomes of the plan; a
+  plan that was bought is switched off and not deleted.
+- **One plan of a product at a time.** Another one of the same product takes
+  its place: the one before is not renewed any more once the new one is paid,
+  and lasts until its period ends. Plans of two products, and the cloud
+  storage, leave each other alone.
+- **The money is the store's**, as with the storage: no publisher's share, no
+  affiliate. The orders name one row of the App table, of the kind `plan`.
+- **An account with a plan that is renewed is not closed** until the
+  subscription is cancelled, and an erased one ends it.
+- **The currency is the storage's** (`/operator/storage/`): one for everything
+  that is subscribed to.
+- **An AI plan is no paid account to ChatCube**: the relay's plan pass and the
+  files up to 2 GB come with the cloud storage alone (decided 2026-12-24).
+
+A new product is an entry in `plans/registry.py`. Not there: several seats on
+one order and a company that gives them out, a plan's first and last day, a
+bundle of two products, and the call an application or a service asks what an
+account may do with.
+
 ## The operator's staff
 
 An operator is a portal account with `is_staff` - the account a person
@@ -2508,6 +2554,7 @@ All `ULTRASTORE_PORTAL_…`, from the environment:
 | `STRIPE_API_URL` | `https://api.stripe.com` |
 | `SKRILL_PAY_TO_EMAIL`, `SKRILL_SECRET_WORD`, `SKRILL_MERCHANT_ID`, `SKRILL_API_PASSWORD` | the Skrill merchant account; the API password for refunds and ending a recurring payment |
 | `SKRILL_PAY_URL`, `SKRILL_API_URL` | `https://pay.skrill.com`, `https://www.skrill.com/app`; another host when Skrill gives a test endpoint |
+| `PLANS` | the products beside the cloud storage that are sold, comma-separated: `ai`, `chatcube`. Empty: none (*Paid plans*). One that is not in `plans/registry.py` keeps the portal from starting |
 | `LICENCE_SEED`, `GRACE_DAYS` (7) | the licence key, a subscription's grace |
 | `SELLER_NAME`, `SELLER_ADDRESS`, `SELLER_VAT_ID`, `SELLER_COUNTRY` | the store as the seller on every invoice: its name, its address (lines separated by `\|`), its VAT id, its country (two letters). Until all four are set no tax is reckoned and no invoice written |
 | `INVOICE_PREFIX` | what stands before an invoice's year and number (`UO-` gives `UO-2026-000001`) |
@@ -2588,12 +2635,14 @@ ultrastore_portal/
   storage/         cloud storage: models.py (StoragePlan, StoragePurchase; AccountStorage; StoredItem, StoredContent; SharedFile; StorageHoster, HosterPrice, StorageDay), services.py (the
                    variables, an account's limit, buying, what follows a payment), files.py (the tree, uploads, the limit
                    held, what is deleted), sharing.py (a file for somebody without an account), accounts.py (who keeps how much, one account's amount, a stopped one), hosters.py (who keeps the files for the store, their prices, what was kept each day), economics.py (what it earns and costs over a range), objects.py (the bucket: signed links and requests of the S3 API)
+  plans/           the paid plans: registry.py (the products and what a plan can allow), models.py (Plan, PlanPurchase), services.py
+                   (the operator's changes, what is offered, buying, what follows a payment)
   feedback/        UltraFeedback: models.py (Product, Item, Entry, Vote, Follow, Seen, Attachment, Reply, Preference),
                    services.py (the board's rules), constants.py (kinds, statuses, the seed lists), mail.py,
                    products.json, reply_texts.json, mail_texts.json
   web/             the pages: storefront.py, account.py, console.py, operator.py, pay.py, promote.py, direct_ads.py (the form of a
                    direct ad, the places and prices, Ads to confirm), take_part.py (the invitations to publish and to
-                   advertise), news.py, reviews.py (an app's reviews), storage.py, storage_accounts.py, forms.py,
+                   advertise), news.py, reviews.py (an app's reviews), storage.py, storage_accounts.py, plans.py, forms.py,
                    seo.py (what a search engine reads: canonical links, noindex, structured data),
                    ui.py (a form's field with Bootstrap's classes), pictures.py ({% picture %}, {% zoom %})
   waiting.py       what waits for the operator, for the pages and the team's application
@@ -2601,7 +2650,7 @@ ultrastore_portal/
                    affiliates.py (the UltraAffiliates application), parcels.py (the buyer's parcels) and purchases.py (their purchases, with the licences),
                    both for the UltraStore application,
                    recovery.py (the account's: the recovery keys), feedback.py (the feedback board, under /feedback/),
-                   operators.py (the team's applications signing in, and what waits), news.py (ULTRA OS News, under /news/), storage.py (cloud storage), storage_admin.py (what it earns and costs, for UltraCloud Admin)
+                   operators.py (the team's applications signing in, and what waits), news.py (ULTRA OS News, under /news/), storage.py (cloud storage), storage_admin.py (what it earns and costs, for UltraCloud Admin), plans.py (everything that can be subscribed to)
   templates/       the pages; console/_*.html are the parts a page draws again in place
   static/portal/   portal.css (the look of Docs/UltraStore/design/README.md, on Bootstrap),
                    portal.js (dependent fields, forms sent in place, uploads), vendor/ (Bootstrap, Dropzone)
@@ -2647,8 +2696,8 @@ In the order the store needs it:
 7. **The provider, proven**: the OpenID Foundation's conformance suite and
    an outside review before a service that is not ours is registered;
    back-channel logout. A recovery code by text message, once the account has a verified phone number; a
-   subscription on the account for the paid services beside cloud storage
-   (`Docs/UltraAccount/PaidPlans.md`).
+   paid plan reaching the service behind it and the applications (*Paid
+   plans*; `Docs/UltraAccount/PaidPlans.md`, steps 1b to 1d).
 8. **The operator's staff, what is left** (*The operator's staff*): a rule
    that an operator must have a second factor before the operator's pages
    open; a page for an admin to make operators and set roles without the

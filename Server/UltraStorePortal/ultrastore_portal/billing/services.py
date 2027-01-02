@@ -482,6 +482,9 @@ def _settle(order: Order, report: Report) -> Order:
     if order.is_storage:
         from ..storage import services as storage
         storage.order_paid(order)
+    if order.is_plan:
+        from ..plans import services as plans
+        plans.order_paid(order)
     transaction.on_commit(lambda: send_receipt(order))
     return order
 

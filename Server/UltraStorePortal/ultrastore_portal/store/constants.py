@@ -36,7 +36,10 @@ PRODUCT_KINDS = [("goods", "Goods"), ("offer", "Trade offer"), ("video", "Video"
 # The store's own cloud storage (storage/): one row, which every storage order names. It is in no list, no
 # catalog and no checkout but its own page's, so it is neither software nor a product.
 STORAGE = "storage"
-KINDS = SOFTWARE_KINDS + PRODUCT_KINDS + [(STORAGE, "Cloud storage")]
+# The paid plans of our other services (plans/), one row in the same way.
+PLAN = "plan"
+SERVICES = (STORAGE, PLAN)
+KINDS = SOFTWARE_KINDS + PRODUCT_KINDS + [(STORAGE, "Cloud storage"), (PLAN, "Paid plan")]
 SOFTWARE = tuple(k for k, _ in SOFTWARE_KINDS)
 PRODUCTS = tuple(k for k, _ in PRODUCT_KINDS)
 SELLABLE_KINDS = ("app",) + PRODUCTS

@@ -13,6 +13,8 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from django.core.exceptions import ImproperlyConfigured
 
+from ultrastore_portal.plans.registry import PRODUCTS as _PLAN_PRODUCTS
+
 PACKAGE_DIR_ = Path(__file__).resolve().parent
 BASE_DIR = PACKAGE_DIR_.parent
 
@@ -129,6 +131,7 @@ INSTALLED_APPS = [
     "ultrastore_portal.feedback",
     "ultrastore_portal.news",
     "ultrastore_portal.storage",
+    "ultrastore_portal.plans",
     "ultrastore_portal.reviews",
 ]
 
@@ -387,6 +390,13 @@ if STORAGE_ENDPOINT:
                                    "without the bucket: that is ULTRASTORE_PORTAL_STORAGE_BUCKET")
     if _storage.scheme != "https" and not (_storage.scheme == "http" and _storage.hostname == "127.0.0.1" and (DEBUG or RUNNING_TESTS)):
         raise ImproperlyConfigured("ULTRASTORE_PORTAL_STORAGE_ENDPOINT begins with https://")
+# The products of plans/registry.py that are sold, such as "ai": one only
+# once the service behind it runs, because nobody else stops a person from
+# paying for what is not there. Empty: the operator prepares plans, and none
+# is offered.
+PLANS = env_list("PLANS")
+if _unknown := sorted(set(PLANS) - set(_PLAN_PRODUCTS)):
+    raise ImproperlyConfigured(f"ULTRASTORE_PORTAL_PLANS names no product of ours: {', '.join(_unknown)} (there are: {', '.join(_PLAN_PRODUCTS)})")
 # The store's fee: the percentage of what a buyer pays that the store keeps;
 # the rest is the publisher's share (billing/split.py). Written on each
 # payment when the money moves, so changing it here changes later sales only.

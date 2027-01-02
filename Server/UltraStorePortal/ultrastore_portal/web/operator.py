@@ -139,7 +139,7 @@ def package(request, pk: int):
 
 @operator_required
 def apps(request):
-    return render(request, "operator/apps.html", {"apps": App.objects.exclude(kind=constants.STORAGE).select_related("publisher").prefetch_related("releases").order_by("name")})
+    return render(request, "operator/apps.html", {"apps": App.objects.exclude(kind__in=constants.SERVICES).select_related("publisher").prefetch_related("releases").order_by("name")})
 
 
 @require_POST

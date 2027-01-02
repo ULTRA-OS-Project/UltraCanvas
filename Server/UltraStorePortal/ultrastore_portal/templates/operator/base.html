@@ -18,6 +18,7 @@
           <a class="nav-link{% if name == 'promote' or name == 'policy' %} active{% endif %}" href="{% url 'operator:promote' %}">Advertising</a>
           {% if promote_on %}<a class="nav-link d-flex align-items-center{% if name == 'ads' or name == 'ad' %} active{% endif %}" href="{% url 'operator:ads' %}">Ads to confirm{% if ads_waiting %} <span class="badge ms-auto bg-warning-subtle text-warning-emphasis">{{ ads_waiting }}</span>{% endif %}</a>{% endif %}
           <a class="nav-link{% if name == 'storage' or name == 'storage_accounts' or name == 'storage_account' %} active{% endif %}" href="{% url 'operator:storage' %}">Cloud storage</a>
+          <a class="nav-link{% if name == 'plans' %} active{% endif %}" href="{% url 'operator:plans' %}">Plans</a>
           <a class="nav-link{% if name == 'news' or name == 'news_new' or name == 'news_edit' %} active{% endif %}" href="{% url 'operator:news' %}">ULTRA OS News</a>
           <a class="nav-link{% if name == 'audit' %} active{% endif %}" href="{% url 'operator:audit' %}">Audit log</a>
           <div class="sub">Records</div>

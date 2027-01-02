@@ -18,6 +18,7 @@
     <div><a href="{% url 'account:password_change' %}">Change the password</a></div>
     <div><a href="{% url 'account:two_factor' %}">Two-factor sign-in</a>: {% if two_factor %}on{% else %}off{% endif %}</div>
     <div><a href="{{ console_url }}">Developer console</a></div>
+    {% if plans_url %}<div><a href="{{ plans_url }}">Paid plans</a>: {{ plans|join:", "|default:"none" }}</div>{% endif %}
     {% if storage_url %}<div><a href="{{ storage_url }}">Cloud storage</a>: {% if storage_used %}{{ storage_used|filesizeformat }} of {% endif %}{{ storage_limit }}</div>{% endif %}
     {% if user.state != "deleting" %}<div><a href="{% url 'account:leave' %}">Close or delete the account</a></div>{% endif %}
   </div>

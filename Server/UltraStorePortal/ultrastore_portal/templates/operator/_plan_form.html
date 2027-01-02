@@ -1,0 +1,18 @@
+{# One plan: `form` as web/plans.py makes it, `submit` the button. #}
+<form method="post" class="mt-3"><fieldset class="row g-2 align-items-end"{% if not may.money_manage %} disabled{% endif %}>
+  {% csrf_token %}<input type="hidden" name="action" value="plan"><input type="hidden" name="product" value="{{ form.product }}">{% if form.plan %}<input type="hidden" name="plan" value="{{ form.plan.pk }}">{% endif %}
+  {% if not form.plan %}<div class="col-md-3"><label class="form-label" for="{{ form.id }}-code">Code</label><input class="form-control" id="{{ form.id }}-code" name="code" value="{{ form.code }}" maxlength="40" required placeholder="pro" aria-describedby="{{ form.id }}-code-help"><div class="form-text" id="{{ form.id }}-code-help">In addresses and for programs; never changed.</div></div>{% endif %}
+  <div class="col-md-5"><label class="form-label" for="{{ form.id }}-name">Name, as the invoice says it</label><input class="form-control" id="{{ form.id }}-name" name="name" value="{{ form.name }}" maxlength="60" required></div>
+  <div class="col-md-12"><label class="form-label" for="{{ form.id }}-summary">What a buyer reads under it</label><input class="form-control" id="{{ form.id }}-summary" name="summary" value="{{ form.summary }}" maxlength="200"></div>
+  <div class="col-md-3"><label class="form-label" for="{{ form.id }}-monthly">A month, {{ currency }}</label><input class="form-control" id="{{ form.id }}-monthly" name="monthly" value="{{ form.monthly }}" inputmode="decimal"></div>
+  <div class="col-md-3"><label class="form-label" for="{{ form.id }}-yearly">A year, {{ currency }}</label><input class="form-control" id="{{ form.id }}-yearly" name="yearly" value="{{ form.yearly }}" inputmode="decimal"></div>
+  <div class="col-md-3"><label class="form-label" for="{{ form.id }}-rank">Place in the list</label><input class="form-control" id="{{ form.id }}-rank" name="rank" value="{{ form.rank }}" inputmode="numeric"></div>
+  {% for grant in form.grants %}
+  {% if grant.choices %}<fieldset class="col-md-12"><legend class="form-label fs-6 mb-1">{{ grant.about.label }}</legend>
+    {% for word, label, on in grant.choices %}<div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" id="{{ form.id }}-{{ grant.key }}-{{ word }}" name="{{ grant.name }}" value="{{ word }}"{% if on %} checked{% endif %}><label class="form-check-label" for="{{ form.id }}-{{ grant.key }}-{{ word }}">{{ label }}</label></div>{% endfor %}
+  </fieldset>
+  {% else %}<div class="col-md-6"><label class="form-label" for="{{ form.id }}-{{ grant.key }}">{{ grant.about.label }}</label><input class="form-control" id="{{ form.id }}-{{ grant.key }}" name="{{ grant.name }}" value="{{ grant.value|default_if_none:'' }}" inputmode="numeric" required{% if grant.about.help %} aria-describedby="{{ form.id }}-{{ grant.key }}-help"{% endif %}>{% if grant.about.help %}<div class="form-text" id="{{ form.id }}-{{ grant.key }}-help">{{ grant.about.help }}</div>{% endif %}</div>{% endif %}
+  {% endfor %}
+  <div class="col-md-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="{{ form.id }}-active" name="active"{% if form.active %} checked{% endif %}><label class="form-check-label" for="{{ form.id }}-active">Offered</label></div></div>
+  {% if may.money_manage %}<div class="col-md-12"><button class="btn btn-primary">{{ submit }}</button></div>{% endif %}
+</fieldset></form>

@@ -117,7 +117,9 @@ def _checkout_handoff(request, checkout):
 
 def _then(order: Order) -> str:
     """What becomes of a paid purchase by itself."""
-    return "Your account has the storage" if order.is_storage else "UltraStore picks the licence up on its own"
+    if order.is_service:
+        return "Your account has the storage" if order.is_storage else "Your account has the plan"
+    return "UltraStore picks the licence up on its own"
 
 
 def handoff(request, public_id: str):
@@ -176,7 +178,8 @@ def returned(request, public_id: str):
     if order.paid_at:
         text = f"{order.app_name} is yours. Receipt no. {order.receipt_no}, {billing.money(order.amount)} {order.currency}."
         if order.cycle:
-            text += f" The subscription renews every {order.cycle}; {'the storage page' if order.is_storage else 'UltraStore'} shows it and lets you cancel it."
+            where = "the storage page" if order.is_storage else "the plans page" if order.is_plan else "UltraStore"
+            text += f" The subscription renews every {order.cycle}; {where} shows it and lets you cancel it."
         text += f" {_then(order)}; you can close this page."
         return render(request, "pay/message.html", {"title": "Thank you", "order": order, "text": text, "ok": True})
     return render(request, "pay/message.html", {
@@ -217,7 +220,7 @@ def order_page(request, public_id: str):
     if order.buyer_id is None and request.user.is_authenticated and order.payer_email and order.payer_email.lower() == request.user.email.lower():
         order.buyer = request.user
         order.save(update_fields=["buyer"])
-    release = order.app.latest_release() if order.is_paid and not order.is_product and not order.is_storage else None
+    release = order.app.latest_release() if order.is_paid and not order.is_product and not order.is_service else None
     from .shops import order_context
     response = render(request, "pay/order.html", {
         "order": order, "app": order.app, "amount": billing.money(order.amount), "release": release,

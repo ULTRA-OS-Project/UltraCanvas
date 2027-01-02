@@ -37,6 +37,26 @@ class CountryForm(forms.Form):
             del self.fields["country"]
 
 
+def subscribe(request, order_now, *, title: str, price, currency: str, lead: str):
+    """The page before the payment, for the storage and for the plans
+    (plans.py): what it costs, the buyer's country, and on to the payment of
+    the order that `order_now(country)` makes."""
+    form = CountryForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        if too_many(request, "checkout", 30, 3600):
+            form.add_error(None, "Too many orders from this address. Try again later.")
+        else:
+            try:
+                order = order_now(form.cleaned_data.get("country", ""))
+            except (services.Refused, billing.BillingError) as refused:
+                form.add_error(None, str(refused))
+            else:
+                request.session.setdefault("orders", {})[order.public_id] = order.secret
+                request.session.modified = True
+                return redirect("pay:handoff", order.public_id)
+    return render(request, "form_page.html", {"form": form, "title": title, "submit": f"Continue to pay {price:.2f} {currency}", "lead": lead})
+
+
 @never_cache
 def home(request):
     """The free amount and the offers, for everybody; and what the account
@@ -64,25 +84,12 @@ def buy(request, gigabytes: int, pricing: str):
     if price is None:
         raise Http404
     cycle, currency = billing.CYCLES[pricing], services.setting("currency")
-    form = CountryForm(request.POST if request.method == "POST" else None)
-    if request.method == "POST" and form.is_valid():
-        if too_many(request, "checkout", 30, 3600):
-            form.add_error(None, "Too many orders from this address. Try again later.")
-        else:
-            try:
-                order = services.buy(request.user, plan, pricing, country=form.cleaned_data.get("country", ""))
-            except (services.Refused, billing.BillingError) as refused:
-                form.add_error(None, str(refused))
-            else:
-                request.session.setdefault("orders", {})[order.public_id] = order.secret
-                request.session.modified = True
-                return redirect("pay:handoff", order.public_id)
     lead = (f"For the account {request.user.email}. {plan.size} is all of the account's storage, the free amount included. It is a subscription: "
             f"{price:.2f} {currency} now and every {cycle} until you cancel it. You pay on the payment provider's page; the store never sees your card.")
     if any(p.renews for p in services.purchases(request.user)):
         lead += " The storage you pay for now is not renewed any more once this is paid; what is left of its paid time is not refunded."
-    return render(request, "form_page.html", {
-        "form": form, "title": f"Cloud storage: {plan.name}", "submit": f"Continue to pay {price:.2f} {currency}", "lead": lead})
+    return subscribe(request, lambda country: services.buy(request.user, plan, pricing, country=country),
+                     title=f"Cloud storage: {plan.name}", price=price, currency=currency, lead=lead)
 
 
 @operator_required(to="money.manage")

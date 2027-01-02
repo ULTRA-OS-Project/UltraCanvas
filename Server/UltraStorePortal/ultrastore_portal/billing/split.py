@@ -17,8 +17,8 @@ the net less the fee. A reversal returns the tax in the same proportion as
 the fee. While the store's tax details are not configured there is no tax
 in a payment and the fee is reckoned on the amount paid, as in 0.7.0.
 
-The store's own cloud storage (storage/) has no publisher behind it: the
-whole net is the store's.
+The store's own cloud storage (storage/) and paid plans (plans/) have no
+publisher behind them: the whole net is the store's.
 
 What is not here: the payment provider's fee.
 """
@@ -53,7 +53,7 @@ def sale_split(order, amount: Decimal) -> dict:
     from . import tax
 
     taxed = tax.sale_tax(order, amount)
-    percent = Decimal("100") if order.is_storage else fee_percent()
+    percent = Decimal("100") if order.is_service else fee_percent()
     return {**taxed, "fee_percent": percent, "store_fee": fee_of(amount - taxed["vat_amount"], percent)}
 
 

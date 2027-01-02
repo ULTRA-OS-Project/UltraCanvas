@@ -19,13 +19,14 @@ from .api import parcels as parcels_api
 from .api import promote as ads
 from .api import purchases as purchases_api
 from .api import recovery as recovery_keys
+from .api import plans as plans_api
 from .api import storage as storage_api
 from .api import storage_admin
 from .api import views as api
 from .identity import sso
 from .identity import views as oidc
 from .identity.hosts import account_page, on_account_host
-from .web import account, affiliates, console, direct_ads, news, operator, pay, promote, reviews, shops, shops_console, storage, storage_accounts, storefront
+from .web import account, affiliates, console, direct_ads, news, operator, pay, plans, promote, reviews, shops, shops_console, storage, storage_accounts, storefront
 
 
 class AppId:
@@ -131,6 +132,12 @@ storage_patterns = ([
     path("<int:gigabytes>/<slug:pricing>/", storage.buy, name="buy"),
 ], "storage")
 
+# The paid plans of our other services (plans/), and where all of them are listed.
+plans_patterns = ([
+    path("", plans.home, name="home"),
+    path("<slug:product>/<slug:code>/<slug:pricing>/", plans.buy, name="buy"),
+], "plans")
+
 shops_patterns = ([
     path("basket/", shops.basket, name="basket"),
     path("basket/add/", shops.basket_add, name="basket_add"),
@@ -214,6 +221,7 @@ operator_patterns = ([
     path("storage/accounts/", storage_accounts.operator_accounts, name="storage_accounts"),
     path("storage/accounts/<int:pk>/", storage_accounts.operator_account, name="storage_account"),
     path("storage/shared/", storage.operator_shared, name="storage_shared"),
+    path("plans/", plans.operator_plans, name="plans"),
     path("audit/", operator.audit, name="audit"),
     path("news/", news.operator_news, name="news"),
     path("news/new/", news.operator_news_edit, name="news_new"),
@@ -249,6 +257,7 @@ api_patterns = ([
     path("chatcube/plan-pass", chatcube_api.plan_pass, name="chatcube_plan_pass"),
     path("storage", storage_api.mine, name="storage"),
     path("storage/plans", storage_api.plans, name="storage_plans"),
+    path("plans", plans_api.plans, name="plans"),
     path("storage/list", storage_api.listing, name="storage_list"),
     path("storage/folder", storage_api.folder, name="storage_folder"),
     path("storage/upload", storage_api.upload, name="storage_upload"),
@@ -425,6 +434,7 @@ urlpatterns = [
     path("", include(store_patterns)),
     path("", include(shops_patterns)),
     path("storage/", include(storage_patterns)),
+    path("plans/", include(plans_patterns)),
     path("", include(pay_patterns)),
     path("account/", include(account_patterns)),
     path("", include(oidc_patterns)),
