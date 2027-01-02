@@ -129,8 +129,8 @@ endif()
 ```
 
 Image input flows through `PFXImage` (the libvips-backed image type
-already in PixelFX), so the OCR plugin gets deskew/binarize/upscale
-for free without pulling in OpenCV.
+already in PixelFX), so the OCR plugin finds a page's skew with PixelFX and
+needs no OpenCV.
 
 ---
 
@@ -173,7 +173,7 @@ struct OCRConfig {
     OCREngineKind       engine        = OCREngineKind::Auto;
     OCRPageSegmentation segmentation  = OCRPageSegmentation::Auto;
     std::vector<std::string> languages = {"eng"};  // ISO-639-2 / tessdata codes
-    bool                preprocess    = true;  // deskew + binarize + denoise
+    bool                preprocess    = true;  // straighten, even out, despeckle (5.)
     int                 dpiHint       = 0;     // 0 = auto from image metadata
     float               minConfidence = 0.0f;  // drop words below this score
     std::string         dataPath;              // tessdata / ONNX model dir; empty = bundled
@@ -193,7 +193,7 @@ struct OCRLine {
     std::string text;
     Rect2Di     box;
     std::vector<int> wordIndices;
-    float       baselineAngleDeg;
+    float       baselineAngleDeg;  // clockwise, when the page was straightened
 };
 
 struct OCRResult {
@@ -275,22 +275,27 @@ bool        OCRWriteSearchablePDF(const std::string& outPath,
 
 ## 5. Pre-processing (PixelFX)
 
-A single `OCRPreprocess(PFXImage&, const OCRConfig&)` step runs before
-each engine call when `cfg.preprocess` is true. It is a fixed pipeline,
-all libvips operations already exposed by PixelFX:
+With `cfg.preprocess`, which is on by default, a page is looked at before
+Tesseract reads it, and three things are put right (`OCRPagePreparation`). Each
+is done **only where it is found**: a clean page is read from the very picture that
+came in.
 
-1. **Auto-orient** (EXIF / Tesseract OSD).
-2. **Greyscale** (`colourspace → B_W`).
-3. **Up-sample** if DPI < 200 (bicubic to ~300 DPI equivalent).
-4. **Background normalisation** (`rank` filter, large radius) →
-   subtract from source to flatten lighting.
-5. **Binarize** (Sauvola threshold; libvips has `hist_local`).
-6. **Deskew** via Hough — 0.5° accuracy is enough.
-7. **Despeckle** (small connected components removed).
+| Found | Done | Words read wrongly or not at all, measured |
+|---|---|---|
+| The page lies askew, by 0.3 to 15 degrees | turned back, by `PixelFX::Page::FindSkew` | the demo picture turned by 9 degrees: all before, 4 % after |
+| A shadow across it | the paper evened out to one shade. A box of colour ends at an edge and is not taken for a shadow | three quarters dark at the side with the text: 75 % before, none after |
+| More specks than print | specks under three pixels painted over | 2 × 2 pixels all over: 71 % before, 15 % after |
 
-Steps 4–5 are skipped on photos handled by ONNX/Apple Vision engines,
-which prefer the original RGB. The pipeline is exposed as a separate
-function so apps can call it directly for "Clean up scan" UX.
+- **Boxes are in the picture passed in**, not in the one turned back. On a turned
+  page a word's box is the upright rectangle around it, and
+  `OCRLine::baselineAngleDeg` says how far its line is turned.
+- It is not done for `SingleLine`, `SingleWord` and `RawLine`: whoever cut that out
+  knew where it is.
+- Tesseract makes black and white itself, and turned out not to need help with it.
+- A page at 90 degrees, or upside down, is not recognised as such yet, and a small
+  picture is not enlarged.
+
+`Tests/OCRPreprocessTest` spoils the demo picture in these ways and compares.
 
 ---
 

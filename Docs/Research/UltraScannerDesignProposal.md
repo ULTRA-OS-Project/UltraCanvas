@@ -1,15 +1,17 @@
 # UltraScanner — a scanning application for ULTRA OS (Investigation and Proposal)
 
 **Date:** 2027-01-02
-**Status:** Proposal — investigation only, no implementation yet
+**Status:** Step 1 of §8 is done (2027-01-02); the application itself is not
+begun. Decisions 1 and 2 of §9 are made, 3 is open
 **Scope:** a new application, `Apps/UltraScanner`, that scans pages with the
 devices IODeviceManager finds, puts them in order, cleans them up, and saves
 them as PDF, pictures or text. Editing a page's picture is UltraPaint's job.
 
 What is said here about the repository was read in the tree on this date
-(`main` at `a33bf618`). What is said about other programs comes from the
+(`main` at `a33bf618`), before step 1: §3.2, §4 and §5.3 describe what was found
+then, and say so where it has been repaired since. What is said about other programs comes from the
 sources named in §3; what could not be checked from this environment is marked
-**[unverified]**. Nothing here was tried on a physical scanner.
+**[unverified]**. Nothing here, step 1 included, was tried on a physical scanner.
 
 ---
 
@@ -153,8 +155,13 @@ WIA and ImageCaptureCore are enough for a release; TWAIN can follow.
 
 ### 4.2 Faults in the scanner layer
 
-Found by reading, because no application has run it on a device. None is
-fixed by this document.
+Found by reading, because no application had run it on a device. **All of
+them are repaired**, the smaller points too, with tests that fail without the
+repair (`IODeviceScannerSaneTest`, `IODeviceScannerESCLTroubleTest`). How it
+works now is in
+[`Architecture.md`](../Modules/IODeviceManager/Architecture.md#scanners). One
+more came up while doing it: with no area set, SANE scanned its driver's default
+area, or that of the scan before, and not the whole glass.
 
 1. **Duplex through SANE loses the backs.** The backend calls `sane_cancel`
    after every page (`UltraCanvasLinuxIODeviceScanner.cpp:300`). In SANE that
@@ -198,6 +205,10 @@ Smaller points, same place:
   saving it as PDF compresses it a second time.
 
 ### 4.3 Page correction
+
+**`FindAngle` and page bounds are done** (`PixelFX::Page`), and
+`OCRConfig::preprocess` straightens, evens out a shadow and removes specks. Blank
+pages, the one-click clean-up and perspective are not begun. What was found:
 
 `PixelFX::Resample::Deskew` exists and does nothing: the function that should
 find the angle is `return 0.0;` (`PixelFX.cpp:1153`). The text recognition
@@ -268,6 +279,8 @@ updated separately. Started as a program, it is the one the user has.
 
 ### 5.3 What UltraPaint needs for it
 
+The first two are done; straightening by any angle is not.
+
 - **Keep the resolution.** A saved picture carries no dpi: the raster document
   has no such field. Cropping is harmless, since UltraScanner remembers the
   page's dpi. After *Scale Image* it cannot tell a smaller sheet from a
@@ -278,7 +291,9 @@ updated separately. Started as a program, it is the one the user has.
 
 Pull request
 [#1792](https://github.com/ULTRA-OS-Project/UltraCanvas/pull/1792) is changing
-UltraPaint's window now; these wait until it has merged.
+UltraPaint's window now; the command for the third waits until it has merged. It
+also rewrites how a `*.ucd` is saved, so that format alone does not hold the
+resolution and the profile yet.
 
 ### 5.4 Blacked-out text must really be gone
 
@@ -337,7 +352,7 @@ Apps/UltraScanner/
 
 | Step | Contents | Tested with |
 |---|---|---|
-| **1 — The layer** | §4.2, the new settings, `ScannedImage` to picture, straighten and page bounds | SANE's test device (a feeder of ten sheets, no hardware) and the eSCL scanner in `Tests/IODeviceScannerESCLLiveScanner.py`, taught to answer 503, "empty" and "jam" |
+| **1 — The layer** ✅ | §4.2, the new settings, `ScannedImage` to picture, straighten and page bounds | SANE's test device (a feeder of ten sheets, no hardware) and the eSCL scanner in `Tests/IODeviceScannerESCLLiveScanner.py`, taught to answer 503, "empty" and "jam" |
 | **2 — UltraScanner** | Window, profiles, page work, UltraPaint, PDF / pictures / TIFF, undo, crash recovery | the same two, and a window test |
 | **3 — USB on Windows and macOS** | WIA, ImageCaptureCore, plugging in noticed | **a person with a scanner** — no build machine has one |
 | **4 — Searchable and automatic** | Hidden text, PDF/A, clean-up, blank pages, separator sheets, auto save, copy, command line | a round trip: recognise, write, read the PDF's text again |
@@ -361,10 +376,10 @@ every text in all languages.
 
 ## 9. Decisions for the user
 
-1. **Documents first, photos and film later?** Recommended: yes. It decides
+1. **Documents first, photos and film later?** Decided: yes. It decides
    the whole window.
 2. **Is the first release held back until USB scanners work on Windows and
-   macOS?** Recommended: yes. The other way is to release for Linux and
+   macOS?** Decided: yes. The other way was to release for Linux and
    network scanners first and say so.
-3. **Who tries it on real scanners?** One USB flatbed, one duplex feeder and
+3. **Who tries it on real scanners?** Open. One USB flatbed, one duplex feeder and
    one network multifunction device would cover most of it.

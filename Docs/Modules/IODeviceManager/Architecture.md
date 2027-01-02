@@ -127,8 +127,15 @@ silently leave a platform with no devices at all.
   survives a rescan and a caller's `IODevicePtr` never goes stale.
 - A device that disappeared is disconnected and dropped, and the change
   callback fires `Removed`.
-- The first backend to claim a device id wins, so a device reachable through
-  two backends is registered once.
+- The first backend to claim a device id wins, so a device two backends name
+  alike is registered once.
+- Two backends usually name a device each in its own way - SANE's
+  `airscan:e0:Office Scanner` is our `http://192.168.1.50/eSCL` - so equal ids
+  do not catch it. `SetDuplicateFilter()` asks a backend about every pair one
+  enumeration found. SANE sets the scanners' filter: an entry of its `airscan`
+  or `escl` driver goes when the eSCL backend has the same scanner, by address
+  or by name (`SaneDeviceIsEsclScanner`). A device somebody is connected to is
+  never dropped.
 - One backend throwing does not hide the devices the others found; the
   result names the backend that failed.
 - Change callbacks fire with the registry lock **released**, so a callback
@@ -780,6 +787,16 @@ on a cancelled or failed run, so a caller knows what it got.
 `deviceMutex` for the whole run, so a cancel that waited for it could never
 arrive in time to cancel anything.
 
+A backend closes what it opened in `DoEndScan()`, called once at the end of
+every `Scan()` and `ScanPages()` however it went, on the scanning thread. What
+ends a page and what ends a run are two different things, and SANE and eSCL both
+had it wrong before there was a place for the second.
+
+Why a run stopped is a `ScanProblem` - empty feeder, jam, open cover, two sheets
+at once, busy - beside the text. A backend reports it with `ScanStoppedBy()`,
+which picks the result code as well. `backendCode` cannot carry it, as it holds
+the page count.
+
 ### Configuration
 
 Colour mode and paper source are enumerations — a scanner either has them or
@@ -790,18 +807,40 @@ does 300 helps nobody. `NearestResolution()` prefers the closest value at or
 *below* the request, because scanning higher costs time and memory
 quadratically and is not a substitution to make silently.
 
+Brightness, contrast and threshold are `std::optional`: not set is "leave the
+scanner's own", which 0 is not. They run from -100 to 100, and 0 to 100, and each
+backend puts them on its device's scale. One the scanner lacks is refused, because
+the caller can do the same to the page afterwards and has to know that it must.
+
+The largest area is kept for each source. No area asked for is all of it - a
+backend that passes nothing on gets the driver's default, or the area of the scan
+before.
+
 ### SANE backend
 
 Enumerates with `local_only` false so networked backends (`net`, `escl`,
 `airscan`) are included — a driverless network scanner is the common case now.
 Options are walked by name rather than index, because backends order them
-freely, and sources are matched by substring since "ADF Duplex", "Duplex ADF"
-and "Automatic Document Feeder" all mean the same thing. Geometry crosses from
+freely. What drivers call modes and sources is a table of its own,
+`UltraCanvasIODeviceScannerSaneNames`, which needs no libsane: Brother's colour is
+"24bit Color", its grey "True Gray", and "ADF Duplex", "Duplex ADF" and "Automatic
+Document Feeder(left aligned,Duplex)" all mean the same thing. A setting the driver
+refuses is an error; taken silently, the scanner stayed in grey and the page was
+described as colour. Geometry crosses from
 SANE's fixed-point millimetres to this module's hundredths of a millimetre in
 one place rather than at every call site. `sane_init`/`sane_exit` are
 process-global and not reference-counted by the library, so the count is kept
 in the backend: a second scanner opening must not re-init, and the first one
 closing must not tear the library out from under the others.
+
+`sane_cancel` ends a feeder's run, not a page, and comes in `DoEndScan()`. Called
+after each page it threw away the back of a duplex sheet, which the driver had read
+already, and made a Fujitsu start again at the next front. Between pages,
+`sane_start` alone asks for the next one.
+
+`Tests/IODeviceScannerSaneTest` is linked against a libsane of its own, in the
+test, that behaves as those drivers do. The backend has also run against SANE's
+simulated `test` device, where each run brought the number of sheets it should.
 
 ### eSCL backend — one file, every platform
 
@@ -827,6 +866,23 @@ a failure — but only once a page has arrived, so a 404 on the very first page
 stays the error it is. A job that produced nothing was a bad job, not an empty
 tray. The two protocols were designed apart and agree exactly, which is a good
 sign the rule was the right one.
+
+**A 503 is not an error, and a 404 alone is not the whole answer.** A scanner says
+503 while the page is still coming. It is asked again a second later, 30 times for
+a page and 10 for a job, and longer while `GET {base}/ScannerStatus` says that it is
+processing. That document is also where the reason is: `ScannerAdfEmpty`,
+`ScannerAdfJam`, `ScannerAdfHatchOpen`, `ScannerAdfMultipickDetected`
+(`ParseEsclScannerStatus`). `Tests/IODeviceScannerESCLTroubleTest` scans from a
+scanner that does all of these.
+
+The thread that scans reads the page with UltraNet's abort check set, so
+`CancelScan()` ends a transfer that is under way instead of waiting for its
+180-second limit. The job is closed in `DoEndScan()`.
+
+Brightness, contrast and threshold are sent when asked for. What a scanner reports
+about them (`scan:BrightnessSupport` and so on) was checked against SANE's own eSCL
+backend; the names they are sent by follow the same pattern and have **not been
+tried on a real scanner**.
 
 A job covers a *run*, not a page, so one is opened only when none is and the
 page fetch is what repeats. A flatbed's job is closed as soon as its one page
@@ -905,6 +961,15 @@ name (`FillInEsclIdentity`), as an IPP printer configured by address takes its
 
 Naming a scanner outright with `ULTRACANVAS_ESCL_SCANNERS` remains the way to
 reach one on another subnet, since mDNS does not cross routers.
+
+### The page as a picture
+
+`ScannedImage` is what the driver gave: one, eight or sixteen bits, rows padded.
+One bit is eight pixels a byte, the leftmost highest, **1 is black**. What makes a
+picture of it is in `UltraCanvasIODeviceScannerImage`, beside the types and not in
+them, so the types need no picture library. It makes a real copy: libvips'
+`copy_memory()` only refers to a picture that is in memory already, and the page is
+gone when the callback returns.
 
 ### Self-signed certificates: trust on first use
 

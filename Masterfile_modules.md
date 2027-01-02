@@ -2098,6 +2098,8 @@ engine; these classes hold the pixels being edited and hand them to it.
   FlipSelection`,
   `Undo/Redo/SetUndoMemoryLimit`, `GetCompositePixmap/Flatten`,
   `LoadFromFile/SaveToFile/SaveProject/LoadProject` (`.ucraster`),
+  `GetDpiX/GetDpiY/SetDpi` and `GetColourProfile` (a file's resolution and ICC
+  profile, kept from opening to saving),
   `SaveUCD/LoadUCD` (`.ucd`, the UCD 2.1 layered image: layers, blend modes,
   text layers as `UCTF` text frames, a PNG thumbnail; no libvips; password
   protection with `SetUCDPassword` / `LoadUCD(path, error, password)` /
@@ -4141,6 +4143,9 @@ pictures larger than memory are processed in tiles). Errors are reported as
 - `Resample` — `Resize` / `ResizeTo`, `Thumbnail` / `ThumbnailFile`,
   `Shrink` / `Reduce`, `Rotate` / `Rot` / `Autorot`, `Flip*`, `Affine`,
   `Similarity`, `Quadratic`, `Mapim`, `Deskew` / `FindAngle`
+- `Page` — a scanned page: `FindSkew` / `Straighten` (how far it is turned,
+  with a confidence, and back), `FindBounds` / `CropToBounds` (the sheet,
+  receipt or photo on a plain background, cut out upright)
 - `Morphology` — `Erode`, `Dilate`, `Open`, `Close`, `Rank`, `Median`,
   `Countlines`, structuring elements (`CreateDisk`, `CreateCross`, ...)
 - `Fourier` — `Fft` / `Invfft`, `Freqmult`, `Spectrum`, `Phase`
@@ -4182,7 +4187,12 @@ categories and platform backends are planned -
   `EnumerateDevices(category)` / `EnumerateAllDevices`, `RegisterDevice`,
   `UnregisterDevice`, `GetDevices` / `GetDeviceInfos` / `GetDeviceById` /
   `GetDevice(category, index)` / `GetDeviceCount`,
-  `SetDeviceChangeCallback` for hot-plug.
+  `SetDeviceChangeCallback` for hot-plug, `SetDuplicateFilter` (one device
+  that two backends find is listed once).
+- `ScannerDevice` — `GetCapabilities`, `SetConfiguration` (resolution, colour,
+  source, area, brightness, contrast, threshold), `Scan`, `ScanPages`,
+  `CancelScan`, `GetLastScanProblem` (empty feeder, jam, open cover, busy);
+  `ScannedImageToPixmap` / `ScannedImageToPixelFX` make a picture of a page.
 - Its user interface is the **DeviceExplorer** application
   (`Apps/DeviceExplorer`, `Docs/DeviceExplorer/README.md`): the registered
   devices as a tree grouped by category, connection or backend, with the

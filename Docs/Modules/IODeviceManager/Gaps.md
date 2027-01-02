@@ -59,7 +59,9 @@ backend now exist; the other four protocols do not.
 | Item | State |
 |---|---|
 | `ScannerDevice` + scanner types (resolution, colour mode, scan area, ADF, duplex) | ✅ |
-| SANE (Linux) | ✅ enumeration, option walk, page loop, cancellation |
+| SANE (Linux) | ✅ enumeration, option walk, page loop, cancellation. Feeder and duplex runs are read to the end, drivers' own names for modes and sources are known, and a refused setting is an error. Tested with a simulated driver and SANE's `test` device, **not on a real scanner**. |
+| Brightness, contrast, threshold; the largest area per source; why a scan stopped | ✅ on both backends. The names eSCL is sent the first three by are not confirmed on a real scanner. |
+| A page as a picture; straighten; find the sheet | ✅ `UltraCanvasIODeviceScannerImage`, `PixelFX::Page` |
 | WIA (Windows) | ❌ |
 | TWAIN (Windows) | ❌ |
 | ICA (macOS) | ❌ |
@@ -69,6 +71,7 @@ backend now exist; the other four protocols do not.
 | eSCL: PDF pages | ❌ JPEG and PNG are decoded; a scanner asked for `application/pdf` would need the PDF plugin to rasterise it. The backend asks for an image format it can decode rather than accepting one it cannot. |
 | eSCL: HTTPS with a self-signed certificate | ✅ trust on first use: the scanner's key is learned the first time its certificate fails verification and every later connection is pinned to it; a changed key is refused, not relearned. `Tests/IODeviceScannerESCLLiveTest` checks it on every Linux CI run against a TLS-only scanner the test starts (`Tests/IODeviceScannerESCLLiveScanner.py`), including a scanner restarted with a different certificate; CI runs it on Linux (OpenSSL), macOS (Apple's TLS) and Windows (Schannel), each with `ULTRACANVAS_TEST_ESCL_REQUIRED` set, which turns a skip (no Python 3 or `openssl`) into a failure. See [Architecture.md](Architecture.md#self-signed-certificates-trust-on-first-use). |
 | eSCL: one scanner, one entry | ✅ fixed. A scanner advertising both `_uscan._tcp` and `_uscans._tcp` was listed twice, because the device id is its URL and the two differ. It is now recognised by the TXT record's `uuid` (or its host when it has none) and listed once, over plain HTTP, with the TLS address in the `escl-tls-url` attribute. Checked against a scanner advertised both ways over Avahi: two entries before, one after. |
+| One scanner found by SANE *and* eSCL | ✅ listed once, by eSCL (`SetDuplicateFilter`). SANE's entry names the scanner but not its address in every version, so two scanners of one name are told apart only where it does. A scanner that a vendor's own SANE driver also reaches stays listed twice, as that driver may offer more. |
 | Multi-page ADF, capability detection | ✅ |
 | Preview mode | ❌ detected but not exposed |
 

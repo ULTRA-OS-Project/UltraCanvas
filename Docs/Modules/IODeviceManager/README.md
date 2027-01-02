@@ -50,7 +50,8 @@ is which.
   spooler or IPP did. Application code does not branch on the backend.
 - **Several backends per category** — each backend registers an *enumerator*
   for one category, and the manager merges them: on Linux, SANE and eSCL both
-  report scanners, and a scanner reachable through both is listed once.
+  report scanners, and a network scanner reachable through both is listed once,
+  by the framework's own backend.
 - **Discovery and hot-plug** — `EnumerateDevices()` finds what is there now;
   `StartMonitoring()` follows devices being plugged in and out where the
   platform has a watcher (Linux, with libudev).
@@ -109,6 +110,47 @@ if (scanner && scanner->Connect()) {
 }
 ```
 
+A feeder run reads every sheet, and both sides with `ScanSource::ADFDuplex`.
+When it stops early, `GetLastScanProblem()` says why, in a form a program can
+put into its own words: the feeder is empty, a sheet is jammed, the cover is
+open, two sheets went through at once, or the scanner is busy.
+
+```cpp
+#include "IODeviceManager/UltraCanvasIODeviceScanner.h"
+#include "IODeviceManager/UltraCanvasIODeviceScannerImage.h"
+
+void ScanStack(ScannerDevice& scanner) {
+    ScanConfiguration config;
+    config.source = ScanSource::ADFDuplex;
+    config.resolutionDpi = 300;
+    if (scanner.GetCapabilities().supportsBrightness == IOSupport::Yes) {
+        config.brightness = 10;                     // -100 to 100
+    }
+    config.area = scanner.GetCapabilities().MaxAreaFor(config.source);
+    scanner.SetConfiguration(config);
+
+    scanner.ScanPages([](const ScannedImage& page) {
+        PixelFX::PFXImage picture = ScannedImageToPixelFX(page);   // with its dpi
+        const PixelFX::Page::Skew skew = PixelFX::Page::FindSkew(picture);
+        if (skew.found) picture = PixelFX::Page::Straighten(picture, skew.angle);
+        PixelFX::FileIO::Save(picture, "page" + std::to_string(page.pageNumber) + ".png");
+        return true;                                // false ends the run
+    });
+    if (scanner.GetLastScanProblem() == ScanProblem::PaperJam) {
+        std::puts("Take out the jammed sheet and go on.");
+    }
+}
+```
+
+| Part | What it gives |
+|---|---|
+| `ScanConfiguration::area` | the part of the page to scan; not set is all of it, for the source chosen |
+| `brightness`, `contrast`, `threshold` | done by the scanner. Not set leaves its own setting; one it lacks is refused by `SetConfiguration()` and left out, with a note, by `ResolveConfiguration()` |
+| `ScanCapabilities::MaxAreaFor(source)` | a feeder takes longer sheets than the glass |
+| `ScannedImage::encoded` / `encodedFormat` | the scanner's own JPEG, where it sent one: put it into a PDF as it is rather than compress the page again |
+| `ScannedImageToPixmap` / `ScannedImageToPixelFX` | the page to draw, and to work on and save with its resolution |
+| `PixelFX::Page` | straighten a page, find the edges of a receipt or photo and crop to them (see [PixelFX](../PixelFX/README.md)) |
+
 ### Cameras
 
 A camera captures single frames or streams them to a callback, and exposes
@@ -160,6 +202,13 @@ comma-separated list of base URLs:
 ```sh
 ULTRACANVAS_ESCL_SCANNERS=http://192.168.1.50/eSCL ./MyApp
 ```
+
+On Linux, SANE finds the same scanners through its `airscan` and `escl`
+drivers. Such an entry is left out when the framework's own backend found the
+scanner too; a scanner only SANE reaches stays.
+
+A scanner that answers "not yet" while a page is on its way is asked again for
+up to half a minute, and for up to three while it says that it is busy.
 
 Every backend that serves a category is searched. To search only some - to
 leave out SANE, which probes every port it knows of, where only network

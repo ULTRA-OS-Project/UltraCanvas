@@ -16,6 +16,7 @@ PixelFX is UltraCanvas's comprehensive bitmap manipulation and analytics engine,
 -   **Morphological Processing** -- Erosion, dilation, opening, closing, and rank filters
 -   **Frequency Domain** -- FFT transforms and frequency-based filtering
 -   **Geometric Transforms** -- Resize, rotate, affine, and perspective corrections
+-   **Scanned Pages** -- `Page::FindSkew` measures how far a page is turned, to a few hundredths of a degree and up to 15 degrees either way (45 when asked), and how sure that is: a photo, which has no lines, is left alone. `Page::Straighten` turns it back at the same size, filling the corners with the colour of the paper; `Page::FindBounds` finds the sheet, receipt or photo on a plain background and `Page::CropToBounds` cuts it out, upright. `Resample::Deskew` is both steps in one
 -   **Drawing Operations** -- Shapes, lines, text, and flood fill with anti-aliasing
 -   **Colour Keying** -- `Colour::ColourToAlpha` turns a chosen colour into transparency with a tolerance, a soft ramp that keeps anti-aliased edges clean, a strength so the colour can be faded rather than only removed, and fringe removal
 -   **Tinting** -- `Colour::Tint(image, {40, 80, 220}, 0.5)` gives a picture the hue of one colour and keeps the lightness of every pixel (Rec. 601 luma) and its alpha: at strength 1 shades of that colour, below it a cast over the picture's own colours
