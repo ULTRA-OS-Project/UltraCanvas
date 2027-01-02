@@ -2817,9 +2817,10 @@ if (BUILD_ULTRAPAINT_APP)
     # pointer pictures (the eyedropper's) and the app icon preloaded at /share/
     # (GetResourcesDir() in the browser), and a shell page of its own. Built
     # when asked for (the root's WebAssembly defaults switch the app off):
-    # -DBUILD_ULTRAPAINT_APP=ON, as the baseline variant of .github/workflows/wasm-build.yml does. Open and
-    # Save are the browser's file picker and downloads, through the file
-    # loader (Docs/UltraCanvas/UltraCanvasWebAssembly.md).
+    # -DBUILD_ULTRAPAINT_APP=ON, as the baseline variant of
+    # .github/workflows/wasm-build.yml does. Open and Save are the browser's
+    # file picker and downloads, through the file loader
+    # (Docs/UltraCanvas/UltraCanvasWebAssembly.md).
     if(EMSCRIPTEN)
         # The tool icons are SVG, which the browser's libvips does not read:
         # the Vector plugin does. Linking it defines
