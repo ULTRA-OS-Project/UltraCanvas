@@ -15,7 +15,7 @@
   <div class="border rounded p-3 mb-3">
     <b><a href="{% url 'operator:affiliate' row.affiliate.pk %}" class="font-monospace">{{ row.affiliate.handle }}</a></b>, reported by {{ row.publisher.name }}{% if row.reported_by %} ({{ row.reported_by.display_name }}){% endif %} on {{ row.created|date:"j F Y" }}
     <div class="mt-2">{{ row.what|linebreaksbr }}</div>{% if row.evidence %}<div class="small text-secondary mt-1">Evidence: {{ row.evidence|linebreaksbr }}</div>{% endif %}
-    {% if may.reports_handle %}<form method="post" class="d-flex flex-wrap gap-2 mt-2">{% csrf_token %}<input type="hidden" name="action" value="close_report"><input type="hidden" name="report" value="{{ row.pk }}">
+    {% if may.programmes_manage %}<form method="post" class="d-flex flex-wrap gap-2 mt-2">{% csrf_token %}<input type="hidden" name="action" value="close_report"><input type="hidden" name="report" value="{{ row.pk }}">
       <input class="form-control" style="flex: 1 1 20rem" name="outcome" placeholder="What you found and did - the merchant reads it" aria-label="Outcome" required><button class="btn btn-outline-secondary">Close the report</button></form>{% endif %}
   </div>
   {% endfor %}
@@ -26,8 +26,10 @@
     {% for value, label in states %}<a class="nav-link{% if state == value %} active{% endif %}" href="?state={{ value }}">{{ label }}</a>{% endfor %}
     <a class="nav-link{% if state == 'all' %} active{% endif %}" href="?state=all">All</a>
     <a class="nav-link{% if state == 'flagged' %} active{% endif %}" href="?state=flagged">Flagged{% if flagged %} - {{ flagged }}{% endif %}</a>
+    {% if met_by %}<a class="nav-link{% if state == 'not_met' %} active{% endif %}" href="?state=not_met">Not met yet</a>{% endif %}
   </nav>
   <p class="small text-secondary">Flagged: the daily maintenance gave the affiliate {{ risk_flag }} points or more for patterns in the clicks and sales - a flood of clicks that sells nothing, a burst on one day, sales mostly given back, customers signed up at one address domain in a day, several sales to one payer. A score decides nothing; the affiliate's page says what was seen.</p>
+  {% if state == "not_met" %}<p class="small text-secondary">Affiliates whose identity the programme had checked itself, from a document. They were asked by mail to have it checked by UltraVerify in a video call by {{ met_by|date:"j F Y" }}. Nothing of theirs stops when they do not: their links count and they are paid.</p>{% endif %}
   <div class="table-responsive">
   <table class="table align-middle">
     <thead><tr><th>Affiliate</th><th>Account</th><th>State</th><th>Phone</th><th>Identity</th><th>Brought in by</th><th class="text-end">Risk</th><th class="text-end">Balance</th><th></th></tr></thead>

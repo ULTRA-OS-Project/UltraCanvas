@@ -134,6 +134,7 @@ std::string DesktopSettings::ToJson() const {
     root.Set("layout", layout);
     root.Set("taskbarEdge", TaskbarEdgeName(taskbarEdge));
     root.Set("taskbarShown", taskbarShown);
+    root.Set("taskbarShow", taskbarShow);
     root.Set("toolbarEdge", TaskbarEdgeName(toolbarEdge));
     root.Set("toolbarShown", toolbarShown);
     JSONValue otherScreens = JSONValue::MakeArray();
@@ -149,6 +150,12 @@ std::string DesktopSettings::ToJson() const {
     }
     root.Set("screens", std::move(otherScreens));
     root.Set("appsShown", appsShown);
+    JSONValue dockJson = JSONValue::MakeObject();
+    dockJson.Set("size", dock.size);
+    dockJson.Set("magnify", dock.magnify);
+    dockJson.Set("names", dock.names);
+    dockJson.Set("show", dock.show);
+    root.Set("dock", std::move(dockJson));
     root.Set("appOrder", appOrder);
     root.Set("appOrderVertical", appOrderVertical);
     root.Set("appOrderHorizontal", appOrderHorizontal);
@@ -341,6 +348,8 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     if (ParseTaskbarEdge(root.Get("toolbarEdge").GetString(), edge)) loaded.toolbarEdge = edge;
     loaded.taskbarShown = root.Get("taskbarShown").GetBoolean(true);
     loaded.toolbarShown = root.Get("toolbarShown").GetBoolean(true);
+    const std::string taskbarSeen = root.Get("taskbarShow").GetString(loaded.taskbarShow);
+    if (IsBarShow(taskbarSeen)) loaded.taskbarShow = taskbarSeen;
     const JSONValue& screenList = root.Get("screens");
     for (size_t i = 0; i < screenList.GetSize(); ++i) {
         const JSONValue& one = screenList.At(i);
@@ -358,6 +367,15 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     }
     const std::string which = root.Get("appsShown").GetString(loaded.appsShown);
     if (IsAppsShown(which)) loaded.appsShown = which;
+    if (const JSONValue& dockJson = root.Get("dock"); dockJson.IsObject()) {
+        const std::string size = dockJson.Get("size").GetString(loaded.dock.size);
+        if (DockSettings::IsSize(size)) loaded.dock.size = size;
+        const int magnify = static_cast<int>(dockJson.Get("magnify").GetInteger(loaded.dock.magnify));
+        if (DockSettings::IsMagnify(magnify)) loaded.dock.magnify = magnify;
+        loaded.dock.names = dockJson.Get("names").GetBoolean(loaded.dock.names);
+        const std::string show = dockJson.Get("show").GetString(loaded.dock.show);
+        if (IsBarShow(show)) loaded.dock.show = show;
+    }
     const std::string order = root.Get("appOrder").GetString(loaded.appOrder);
     if (IsAppOrder(order)) loaded.appOrder = order;
     const std::string upright = root.Get("appOrderVertical").GetString(loaded.appOrderVertical);
@@ -687,6 +705,43 @@ std::string DesktopLayoutLabel(const DesktopLayoutChoice& choice) {
     if (id == "dock") return Tr("Top strip and dock");
     if (id == "panel") return Tr("One panel with labels");
     return choice.label;
+}
+
+// ===== THE DOCK =====
+
+DockMeasures DockMeasures::Of(const std::string& size) {
+    if (size == "large") return {48, 64, 8, 10, 18};
+    if (size == "medium") return {32, 46, 5, 8, 14};
+    return {};
+}
+
+bool DockSettings::IsSize(const std::string& size) {
+    return std::any_of(std::begin(kDockSizes), std::end(kDockSizes), [&size](const char* s) { return size == s; });
+}
+
+bool DockSettings::IsMagnify(int percent) {
+    return percent >= 100 && percent <= 250;
+}
+
+bool IsBarShow(const std::string& show) {
+    return std::any_of(std::begin(kBarShows), std::end(kBarShows), [&show](const char* s) { return show == s; });
+}
+
+std::string DockSizeLabel(const std::string& size) {
+    if (size == "large") return Tr("Large icons");
+    if (size == "medium") return Tr("Medium icons");
+    return Tr("Small icons");
+}
+
+std::string DockMagnifyLabel(int percent) {
+    if (percent <= 100) return Tr("Icons keep their size");
+    return TrF("Icons grow to {0}% under the pointer", percent);
+}
+
+std::string BarShowLabel(const std::string& show) {
+    if (show == "hide") return Tr("Hide until the pointer is at the edge");
+    if (show == "dodge") return Tr("Hide when a window needs the space");
+    return Tr("Always visible");
 }
 
 // ===== KEYBOARD SHORTCUTS =====

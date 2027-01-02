@@ -1,0 +1,17 @@
+[Desktop Entry]
+# The freedesktop shortcut for UltraAdminSupport. `Icon=UltraAdminSupport`
+# is resolved through the icon themes; the install rules put
+# media/appicon/UltraAdminSupport.png and .svg into share/icons/hicolor.
+Type=Application
+Version=1.5
+Name=UltraAdminSupport
+GenericName=Support administration
+Comment=Help people: conversations, accounts, orders and reports
+Exec=UltraAdminSupport
+TryExec=UltraAdminSupport
+Icon=UltraAdminSupport
+Terminal=false
+StartupNotify=true
+StartupWMClass=UltraAdminSupport
+Categories=Development;
+Keywords=support;help;admin;orders;reports;

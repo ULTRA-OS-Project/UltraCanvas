@@ -66,5 +66,6 @@
     </table></div></div>
   </section>
   {% endif %}
+  <p class="text-secondary small mt-4">Something is wrong with it, or you have a question? <a href="{% url 'store:help' %}?about=order:{{ order.public_id }}">Get help</a></p>
 </div>
 {% endblock %}

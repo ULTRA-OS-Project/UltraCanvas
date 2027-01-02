@@ -679,7 +679,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `core/AppEntry/UltraCanvasSingleInstance.cpp` into the application and links
   UltraMessage where present. Used by the single-window applications (UltraMail,
   UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, UltraAlbum, FontFinder, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
-  UltraAuthenticator, UltraAccount, UltraAffiliates, UltraCleaner, EmailCleaner, UltraClaude, UltraAI,
+  UltraAuthenticator, UltraAccount, UltraAdminSupport, UltraAffiliates, UltraVerify, UltraCleaner, EmailCleaner, UltraClaude, UltraAI,
   UltraSocial, UltraFIBU, UltraWin Manager) and, with their files handed over,
   the document applications (Texter, UltraFiler, UltraViewer, UltraPaint,
   ArtCreator, UltraVideo, AnchorPoint). While it listens, scripts of other
@@ -1730,6 +1730,10 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `ToolbarOverflowMode::Scroll` keeps items at their size and scrolls a full
   bar with the mouse wheel, with a chevron over the edge the items continue
   past that scrolls a page when clicked (`SetScrollHints`).
+  `ToolbarAppearance::enableMagnification` has the items grow under the
+  pointer as a dock's do; a host with several toolbars in one dock gives each
+  its part (`Magnify`, with `ItemMagnification` from
+  `UltraCanvasItemMagnification.h`, the arithmetic of it).
   `WindowType::Desktop` (`UltraCanvasWindow.h`) is
   the screen-sized window at the bottom of the stack a desktop draws into;
   `WindowConfig::desktopArea` puts one on another monitor.

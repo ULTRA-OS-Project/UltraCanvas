@@ -42,6 +42,7 @@
   "Amount": "כמות",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "מסכת חידוד לאחר שינוי קנה המידה, כדי להחזיר חלק מהחדות שהגדלה מאבדת",
   "Anchor:": "עוגן:",
+  "and {0} more": "ועוד {0}",
   "Anti-aliased": "החלקת קצוות",
   "Anti-aliased edge": "קצה מוחלק",
   "Apply or reset the adjustments first": "יש להחיל או לאפס תחילה את ההתאמות",
@@ -226,6 +227,7 @@
     "many": "אף אחת מ-{n} הסיסמאות שהוזנו קודם אינה פותחת קובץ זה.",
     "other": "אף אחת מ-{n} הסיסמאות שהוזנו קודם אינה פותחת קובץ זה."
   },
+  "Not now": "לא עכשיו",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "דבר לא מולא: הצבע שקוף לחלוטין. כדי להפוך את האזור לשקוף יש להגדיר את המצב ל\"החלפה\"",
   "Nothing is selected": "לא נבחר דבר",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "לא נבחר דבר: יש לגרור תחילה אזור בכלי בחירה, או בכלי החיתוך",
@@ -241,6 +243,12 @@
   "Open in new tab": "פתיחה בכרטיסייה חדשה",
   "Open or Merge": "פתיחה או מיזוג",
   "Open {0}": "פתיחת {0}",
+  "Open {n} unsaved image again?": {
+    "one": "לפתוח שוב {n} תמונה שלא נשמרה?",
+    "two": "לפתוח שוב {n} תמונות שלא נשמרו?",
+    "many": "לפתוח שוב {n} תמונות שלא נשמרו?",
+    "other": "לפתוח שוב {n} תמונות שלא נשמרו?"
+  },
   "Opened {0}": "{0} נפתח",
   "Opened {0} (password-protected)": "{0} נפתח (מוגן בסיסמה)",
   "Outline (foreground)": "קו מתאר (קדמי)",
@@ -388,6 +396,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - שגיאה קריטית",
   "UltraPaint - Settings": "UltraPaint - הגדרות",
   "UltraPaint cannot open {0}": "אין אפשרות לפתוח את {0} ב-UltraPaint",
+  "UltraPaint was closed before these changes were saved:": "UltraPaint נסגר לפני שהשינויים האלה נשמרו:",
   "Undo (Ctrl+Z)": "ביטול פעולה (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "ביטול {0} (Ctrl+Z)",
   "Unhandled exception: {0}": "חריגה שלא טופלה: {0}",
@@ -408,6 +417,7 @@
     "other": "{0} ועוד {n} קבצים"
   },
   "{0} could not be applied": "לא ניתן היה להחיל את {0}",
+  "{0} has been changed since, so its unsaved version opens as a new image": "{0} השתנה מאז, ולכן הגרסה שלא נשמרה נפתחת כתמונה חדשה",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

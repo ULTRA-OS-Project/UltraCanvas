@@ -31,6 +31,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -598,7 +599,7 @@ void TestPinnedAndSuite() {
         Entry("UltraFiler", {"System"}, "/opt/other/UltraFiler"),
         Entry("Texter", {"Office", "TextEditor"}),
         Entry("SmartHome Center", {"Utility"}),
-        Entry("UltraFeedback Admin", {"Utility"}),
+        Entry("UltraStoreAdmin", {"Utility"}),
         Entry("UltraCanvas Demo", {"Development"}, "C:\\Programs\\UltraCanvasDemo.exe"),
         Entry("Thunderbird", {"Network", "Email"}),
     };
@@ -612,7 +613,7 @@ void TestPinnedAndSuite() {
     Check(UltraOSSuiteIndex(apps[8]) >= 0 && UltraOSSuite()[static_cast<size_t>(UltraOSSuiteIndex(apps[8]))] == "UltraTexter",
           "Texter is UltraTexter");
     Check(UltraOSSuiteIndex(apps[9]) >= 0, "SmartHome Center is, by its name with a space");
-    Check(UltraOSSuiteIndex(apps[10]) < 0, "UltraFeedback Admin is not UltraFeedback");
+    Check(UltraOSSuiteIndex(apps[10]) < 0, "UltraStoreAdmin is not UltraStore");
     Check(UltraOSSuiteIndex(apps[11]) == 20, "the UltraCanvas demo is, by its program, last");
     Check(UltraOSSuiteIndex(apps[0]) < 0, "Firefox is not one of the suite");
     Check(UltraOSSuiteIndex(apps[2]) == 0, "UltraFiler is, first");
@@ -649,7 +650,7 @@ void TestPinnedAndSuite() {
     // Recent beside the suite: the suite's applications are in the group
     // right below, so Recent leaves them out and shows who came before.
     options.recent = {"/usr/bin/UltraFiler", "/usr/bin/Thunderbird", "/usr/bin/Texter", "/usr/bin/Firefox",
-                      "/usr/bin/UltraFeedback Admin"};
+                      "/usr/bin/UltraStoreAdmin"};
     options.recentShown = 2;
     groups = GroupApplications(apps, options);
     Check(groups.size() >= 2 && groups[1].category == AppCategory::Recent &&
@@ -692,6 +693,66 @@ void TestPinnedAndSuite() {
 
 // The desktop's layout: kept across a save, "bars" when the file has none or
 // names one this version does not know, and each layout with its picture.
+// The dock of the "dock" layout: what it has as the desktop comes, kept
+// across a save, and nothing but what it can be taken from a file. What the
+// windows leave free for it is its own height - the gap around it was taken
+// from them as well - and nothing where it hides.
+void TestDockSettings() {
+    std::cout << "The dock's settings" << std::endl;
+    const DesktopSettings fresh;
+    Check(fresh.dock == DockSettings() && fresh.dock.size == "small" && fresh.dock.magnify == 200 && fresh.dock.names &&
+          fresh.dock.show == "always", "a new desktop: small icons that grow and say their names, always visible");
+    Check(fresh.dock.Reserves() == 44, "the windows leave it 44 px");
+    int before = 0;
+    bool larger = true;
+    for (const char* size : kDockSizes) {
+        DockSettings dock;
+        dock.size = size;
+        const DockMeasures measures = dock.Measures();
+        larger = larger && measures.icon > before && measures.button > measures.icon &&
+                 dock.Reserves() == measures.button + 2 * measures.pad;
+        before = measures.icon;
+        for (const char* show : {"dodge", "hide"}) {
+            dock.show = show;
+            larger = larger && dock.Reserves() == 0;
+        }
+    }
+    Check(larger, "each size larger than the one before, each its own height, and nothing where it hides");
+
+    DesktopSettings settings, loaded;
+    settings.dock.size = "large";
+    settings.dock.magnify = 150;
+    settings.dock.names = false;
+    settings.dock.show = "dodge";
+    Check(loaded.FromJson(settings.ToJson()) && loaded.dock == settings.dock, "a choice survives a save");
+    DesktopSettings odd;
+    Check(odd.FromJson(R"({"dock":{"size":"huge","magnify":900,"names":false,"show":"never"}})") &&
+          odd.dock.size == "small" && odd.dock.magnify == 200 && !odd.dock.names && odd.dock.show == "always",
+          "what a dock cannot be is left out, the rest taken");
+    DesktopSettings older;
+    Check(older.FromJson(R"({"layout":"dock"})") && older.dock == DockSettings(), "an older file has the dock as it comes");
+}
+
+// When the taskbar is seen: the dock's three ways, and always as it comes.
+void TestTaskbarShow() {
+    std::cout << "\nWhen the taskbar is seen\n";
+    Check(DesktopSettings().taskbarShow == "always", "a new desktop: always");
+    bool kept = true;
+    std::set<std::string> labels;
+    for (const char* show : kBarShows) {
+        DesktopSettings settings, loaded;
+        settings.taskbarShow = show;
+        kept = kept && IsBarShow(show) && loaded.FromJson(settings.ToJson()) && loaded.taskbarShow == show &&
+               loaded.dock.show == "always";
+        labels.insert(BarShowLabel(show));
+    }
+    Check(kept, "each way survives a save, and the dock keeps its own");
+    Check(labels.size() == std::size(kBarShows), "each has a name of its own");
+    DesktopSettings odd;
+    Check(odd.FromJson(R"({"taskbarShow":"never"})") && odd.taskbarShow == "always", "one that is not known is left out");
+    Check(odd.FromJson(R"({"taskbarEdge":"top"})") && odd.taskbarShow == "always", "a file without it has it always");
+}
+
 void TestLayout() {
     std::cout << "\nThe desktop's layout\n";
     DesktopSettings settings;
@@ -1237,6 +1298,8 @@ int main() {
     TestPinnedAndSuite();
     TestStartupDefaults();
     TestLayout();
+    TestDockSettings();
+    TestTaskbarShow();
     TestChooseLayoutIn();
     TestAppOrder();
     TestScreenBars();

@@ -103,6 +103,10 @@ namespace UltraCanvas {
         // Wakeup mechanism for cross-thread signaling
         HANDLE wakeupEvent = nullptr;
 
+        // ===== END OF THE SESSION =====
+        // Every window is told of it; the application answers once.
+        bool sessionEndAnswered = false;
+
         // ===== DOUBLE-CLICK TRACKING =====
         MouseClickInfo mouseClickInfo;
 
@@ -196,6 +200,11 @@ namespace UltraCanvas {
 
         // ===== WNDPROC =====
         static LRESULT CALLBACK StaticWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
+
+        // WM_ENDSESSION: runs onApplicationExitRequest before Windows ends the
+        // process. `closeOnly`: an installer wants the program closed, the
+        // session goes on (ENDSESSION_CLOSEAPP).
+        void AnswerSessionEnd(bool closeOnly);
 
         // ===== EVENT CONVERSION =====
         UCKeys ConvertVKToUCKey(WPARAM vk);

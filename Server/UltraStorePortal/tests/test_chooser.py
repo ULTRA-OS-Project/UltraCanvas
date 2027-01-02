@@ -12,6 +12,7 @@ from django.core import mail
 from django.core.cache import cache
 from django.test import Client as Browser
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
 from ultrastore_portal.identity import sessions
 from ultrastore_portal.identity.models import Client, SignIn
@@ -98,6 +99,23 @@ class ChooserCase(TestCase):
         self.password("dana@example.org")   # the one waiting gives the password again: the same sign-in, as of now
         self.assertEqual(self.who(), self.dana)
         self.assertEqual((SignIn.objects.count(), len(self.client.get("/account/choose/").context["accounts"])), (2, 2))
+
+    def test_a_sign_in_that_ended_elsewhere(self):
+        """The other account takes its place for the next page; what was sent
+        from a page of the first is not done as the other, and the first does
+        not wait here with a new sign-in."""
+        self.password("dana@example.org")
+        self.password("eve@example.org")
+        SignIn.objects.filter(user=self.eve).update(ended=timezone.now())     # "sign out everywhere", on another browser
+        answer = self.client.post("/account/", {"name": "Changed"})
+        self.assertRedirects(answer, "/account/", fetch_redirect_response=False)
+        self.dana.refresh_from_db()
+        self.assertEqual(self.dana.name, "Dana")
+        self.assertEqual(self.who(), self.dana)
+        self.assertEqual([entry["user"].email for entry in self.client.get("/account/choose/").context["accounts"]], ["dana@example.org"])
+        self.assertFalse(SignIn.objects.filter(user=self.eve, ended=None).exists())
+        SignIn.objects.filter(user=self.dana).update(ended=timezone.now())
+        self.assertFalse(self.who().is_authenticated)
 
     def test_a_browser_keeps_a_few_accounts_not_a_pile(self):
         people = [User.objects.create_user(f"p{n}@example.org", PASSWORD, email_verified=True) for n in range(sessions.MAX_ACCOUNTS + 1)]

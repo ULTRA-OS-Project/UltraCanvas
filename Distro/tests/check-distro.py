@@ -123,6 +123,21 @@ def check_helpers():
             problem(f"{path.relative_to(REPO)}: debian/rules does not install it")
 
 
+def check_device_rules():
+    """A udev rule gives a device to a group the installer puts the user into."""
+    groups = set(re.findall(r"\{ name: (\w+),", read(SYSTEM / "installer" / "modules" / "users.conf")))
+    if not groups:
+        problem("installer/modules/users.conf: its groups were not found; this check reads them")
+    for path in sorted((SYSTEM / "session" / "udev").glob("*.rules")):
+        text = "\n".join(line for line in read(path).splitlines() if not line.startswith("#"))
+        for name in re.findall(r'chgrp (\w+)|GROUP="(\w+)"', text):
+            group = name[0] or name[1]
+            if group not in groups:
+                problem(f"{path.relative_to(REPO)}: the installer puts nobody into the group {group}")
+    if "session/udev/*.rules" not in read(SYSTEM / "debian" / "rules"):
+        problem("debian/rules does not install session/udev/*.rules")
+
+
 def check_packages():
     """What one package depends on is Debian's or is built here."""
     ours = packages_of(SUITE / "debian" / "control") | packages_of(SYSTEM / "debian" / "control")
@@ -178,6 +193,7 @@ def main():
     check_default_programs(entries)
     check_key_bindings()
     check_helpers()
+    check_device_rules()
     check_packages()
     check_syntax()
     check_keys()

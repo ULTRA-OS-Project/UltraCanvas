@@ -41,6 +41,7 @@
   "Amount": "Míra",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "Maska rozostření po změně měřítka, která vrátí část ostrosti ztracené při zvětšení",
   "Anchor:": "Ukotvení:",
+  "and {0} more": "a dalších {0}",
   "Anti-aliased": "Vyhlazování",
   "Anti-aliased edge": "Vyhlazený okraj",
   "Apply or reset the adjustments first": "Nejprve úpravy použijte nebo resetujte",
@@ -225,6 +226,7 @@
     "many": "Žádné z {n} dříve zadaných hesel tento soubor neotevře.",
     "other": "Žádné z {n} dříve zadaných hesel tento soubor neotevře."
   },
+  "Not now": "Teď ne",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "Nic nevyplněno: barva je zcela průhledná. Nastavte režim Nahradit, aby byla oblast průhledná",
   "Nothing is selected": "Nic není vybráno",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "Nic není vybráno: nejprve táhněte oblast nástrojem výběru nebo nástrojem Oříznout",
@@ -240,6 +242,12 @@
   "Open in new tab": "Otevřít na nové kartě",
   "Open or Merge": "Otevřít nebo sloučit",
   "Open {0}": "Otevřít {0}",
+  "Open {n} unsaved image again?": {
+    "one": "Otevřít znovu {n} neuložený obrázek?",
+    "few": "Otevřít znovu {n} neuložené obrázky?",
+    "many": "Otevřít znovu {n} neuloženého obrázku?",
+    "other": "Otevřít znovu {n} neuložených obrázků?"
+  },
   "Opened {0}": "Otevřeno {0}",
   "Opened {0} (password-protected)": "Otevřeno {0} (chráněno heslem)",
   "Outline (foreground)": "Obrys (popředí)",
@@ -387,6 +395,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - Kritická chyba",
   "UltraPaint - Settings": "UltraPaint – Nastavení",
   "UltraPaint cannot open {0}": "UltraPaint nemůže otevřít {0}",
+  "UltraPaint was closed before these changes were saved:": "UltraPaint byl ukončen dříve, než byly tyto změny uloženy:",
   "Undo (Ctrl+Z)": "Zpět (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "Zpět: {0} (Ctrl+Z)",
   "Unhandled exception: {0}": "Neošetřená výjimka: {0}",
@@ -407,6 +416,7 @@
     "other": "{0} a ještě {n} souborů"
   },
   "{0} could not be applied": "{0} nelze použít",
+  "{0} has been changed since, so its unsaved version opens as a new image": "{0} se od té doby změnil, jeho neuložená verze se proto otevře jako nový obrázek",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

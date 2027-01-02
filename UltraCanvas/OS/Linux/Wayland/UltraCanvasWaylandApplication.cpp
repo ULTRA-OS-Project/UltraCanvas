@@ -568,9 +568,11 @@ namespace UltraCanvas {
         if (wakeupFd < 0) {
             debugOutput << "UltraCanvas Wayland: eventfd failed: " << std::strerror(errno) << std::endl;
         }
+        SetSignalWakeDescriptor(wakeupFd);
     }
 
     void UltraCanvasWaylandApplication::ShutdownWakeUp() {
+        SetSignalWakeDescriptor(-1);
         if (wakeupFd >= 0) {
             close(wakeupFd);
             wakeupFd = -1;
@@ -588,13 +590,16 @@ namespace UltraCanvas {
         if (display) wl_display_flush(display);
     }
 
+    void UltraCanvasWaylandApplication::ConnectionLost() {
+        debugOutput << "UltraCanvas Wayland: the connection to the compositor is gone ("
+                    << std::strerror(wl_display_get_error(display)) << ")" << std::endl;
+        running = false;
+        NotifyDisplayLost();
+    }
+
     void UltraCanvasWaylandApplication::DispatchPendingEvents() {
         if (!display) return;
-        if (wl_display_dispatch_pending(display) < 0 || wl_display_get_error(display) != 0) {
-            debugOutput << "UltraCanvas Wayland: the connection to the compositor is gone ("
-                        << std::strerror(wl_display_get_error(display)) << ")" << std::endl;
-            running = false;
-        }
+        if (wl_display_dispatch_pending(display) < 0 || wl_display_get_error(display) != 0) ConnectionLost();
     }
 
     void UltraCanvasWaylandApplication::CollectAndProcessNativeEvents() {
@@ -608,7 +613,7 @@ namespace UltraCanvas {
         //    still queued (prepare_read insists the queue is empty).
         while (wl_display_prepare_read(display) != 0) {
             if (wl_display_dispatch_pending(display) < 0) {
-                running = false;
+                ConnectionLost();
                 return;
             }
         }
@@ -637,8 +642,7 @@ namespace UltraCanvas {
         // 4. Read what the compositor sent, or give the lock back
         if (result > 0 && (fds[0].revents & (POLLIN | POLLERR | POLLHUP))) {
             if (wl_display_read_events(display) < 0) {
-                debugOutput << "UltraCanvas Wayland: reading from the compositor failed" << std::endl;
-                running = false;
+                ConnectionLost();
                 return;
             }
         } else {

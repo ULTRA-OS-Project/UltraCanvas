@@ -40,6 +40,7 @@
   "Amount": "Ποσότητα",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "Μάσκα όξυνσης μετά την κλιμάκωση, για να ανακτηθεί μέρος της ευκρίνειας που χάνεται σε μια μεγέθυνση",
   "Anchor:": "Άγκυρα:",
+  "and {0} more": "και {0} ακόμη",
   "Anti-aliased": "Εξομάλυνση",
   "Anti-aliased edge": "Εξομαλυμένο άκρο",
   "Apply or reset the adjustments first": "Εφαρμόστε ή επαναφέρετε πρώτα τις προσαρμογές",
@@ -222,6 +223,7 @@
     "one": "Κανένας από τους {n} κωδικούς που δόθηκαν πριν δεν ανοίγει αυτό το αρχείο.",
     "other": "Κανένας από τους {n} κωδικούς που δόθηκαν πριν δεν ανοίγει αυτό το αρχείο."
   },
+  "Not now": "Όχι τώρα",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "Δεν γέμισε τίποτα: το χρώμα είναι πλήρως διαφανές. Ορίστε τη Λειτουργία σε Αντικατάσταση για να γίνει διαφανής η περιοχή",
   "Nothing is selected": "Δεν υπάρχει επιλογή",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "Δεν υπάρχει επιλογή: σύρετε πρώτα μια περιοχή με ένα εργαλείο επιλογής ή με το εργαλείο Περικοπή",
@@ -237,6 +239,10 @@
   "Open in new tab": "Άνοιγμα σε νέα καρτέλα",
   "Open or Merge": "Άνοιγμα ή συγχώνευση",
   "Open {0}": "Άνοιγμα {0}",
+  "Open {n} unsaved image again?": {
+    "one": "Άνοιγμα ξανά {n} μη αποθηκευμένης εικόνας;",
+    "other": "Άνοιγμα ξανά {n} μη αποθηκευμένων εικόνων;"
+  },
   "Opened {0}": "Άνοιξε το {0}",
   "Opened {0} (password-protected)": "Άνοιξε το {0} (με κωδικό πρόσβασης)",
   "Outline (foreground)": "Περίγραμμα (προσκήνιο)",
@@ -384,6 +390,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - Κρίσιμο σφάλμα",
   "UltraPaint - Settings": "UltraPaint - Ρυθμίσεις",
   "UltraPaint cannot open {0}": "Το UltraPaint δεν μπορεί να ανοίξει το {0}",
+  "UltraPaint was closed before these changes were saved:": "Το UltraPaint έκλεισε πριν αποθηκευτούν αυτές οι αλλαγές:",
   "Undo (Ctrl+Z)": "Αναίρεση (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "Αναίρεση: {0} (Ctrl+Z)",
   "Unhandled exception: {0}": "Μη χειριζόμενη εξαίρεση: {0}",
@@ -402,6 +409,7 @@
     "other": "{0} και {n} ακόμη αρχεία"
   },
   "{0} could not be applied": "Δεν ήταν δυνατή η εφαρμογή: {0}",
+  "{0} has been changed since, so its unsaved version opens as a new image": "Το {0} έχει αλλάξει από τότε, γι' αυτό η μη αποθηκευμένη έκδοσή του ανοίγει ως νέα εικόνα",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

@@ -39,6 +39,7 @@
   "Amount": "量",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "拡大・縮小後にアンシャープマスクを適用し、拡大で失われたシャープさを取り戻します",
   "Anchor:": "基準点:",
+  "and {0} more": "ほか {0} 件",
   "Anti-aliased": "アンチエイリアス",
   "Anti-aliased edge": "エッジのアンチエイリアス",
   "Apply or reset the adjustments first": "先に色調補正を適用するかリセットしてください",
@@ -220,6 +221,7 @@
   "None of the {n} password given before opens this one.": {
     "other": "以前に入力した {n} 個のパスワードでは、どれもこのファイルを開けません。"
   },
+  "Not now": "今はしない",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "塗りつぶされませんでした: 色が完全に透明です。領域を透明にするには、モードを「置換」にしてください",
   "Nothing is selected": "何も選択されていません",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "何も選択されていません: 先に選択ツールまたは切り抜きツールで範囲をドラッグしてください",
@@ -235,6 +237,9 @@
   "Open in new tab": "新しいタブで開く",
   "Open or Merge": "開くまたは結合",
   "Open {0}": "{0} を開く",
+  "Open {n} unsaved image again?": {
+    "other": "未保存の画像 {n} 枚をもう一度開きますか?"
+  },
   "Opened {0}": "{0} を開きました",
   "Opened {0} (password-protected)": "{0} を開きました (パスワード保護)",
   "Outline (foreground)": "輪郭 (描画色)",
@@ -382,6 +387,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - 致命的なエラー",
   "UltraPaint - Settings": "UltraPaint - 設定",
   "UltraPaint cannot open {0}": "UltraPaint は {0} を開けません",
+  "UltraPaint was closed before these changes were saved:": "次の変更が保存される前に UltraPaint が終了しました:",
   "Undo (Ctrl+Z)": "元に戻す (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "{0} を元に戻す (Ctrl+Z)",
   "Unhandled exception: {0}": "未処理の例外: {0}",
@@ -399,6 +405,7 @@
     "other": "{0} ほか {n} 個のファイル"
   },
   "{0} could not be applied": "{0} を適用できませんでした",
+  "{0} has been changed since, so its unsaved version opens as a new image": "{0} はその後変更されているため、未保存の版は新規画像として開きます",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px、{2}"
 }

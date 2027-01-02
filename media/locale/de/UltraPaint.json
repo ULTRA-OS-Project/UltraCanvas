@@ -33,6 +33,7 @@
   "Amount": "Stärke",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "Unscharf maskieren nach dem Skalieren, um etwas von der Schärfe zurückzugewinnen, die eine Vergrößerung kostet",
   "Anchor:": "Anker:",
+  "and {0} more": "und {0} weitere",
   "Anti-aliased": "Kantenglättung",
   "Anti-aliased edge": "Geglättete Kante",
   "Arrow": "Pfeil",
@@ -205,6 +206,7 @@
     "one": "Keines der {n} zuvor eingegebenen Passwörter öffnet diese Datei.",
     "other": "Keines der {n} zuvor eingegebenen Passwörter öffnet diese Datei."
   },
+  "Not now": "Nicht jetzt",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "Nichts gefüllt: Die Farbe ist vollständig transparent. Modus auf Ersetzen stellen, um den Bereich transparent zu machen",
   "Nothing is selected": "Nichts ausgewählt",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "Nichts ausgewählt: zuerst mit einem Auswahlwerkzeug oder dem Zuschneiden-Werkzeug einen Bereich aufziehen",
@@ -220,6 +222,10 @@
   "Open in new tab": "In neuem Tab öffnen",
   "Open or Merge": "Öffnen oder zusammenfügen",
   "Open {0}": "{0} öffnen",
+  "Open {n} unsaved image again?": {
+    "one": "{n} ungespeichertes Bild wieder öffnen?",
+    "other": "{n} ungespeicherte Bilder wieder öffnen?"
+  },
   "Opened {0}": "{0} geöffnet",
   "Opened {0} (password-protected)": "{0} geöffnet (passwortgeschützt)",
   "Outline (foreground)": "Kontur (Vordergrund)",
@@ -362,6 +368,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - Schwerwiegender Fehler",
   "UltraPaint - Settings": "UltraPaint - Einstellungen",
   "UltraPaint cannot open {0}": "UltraPaint kann {0} nicht öffnen",
+  "UltraPaint was closed before these changes were saved:": "UltraPaint wurde beendet, bevor diese Änderungen gespeichert waren:",
   "Undo (Ctrl+Z)": "Rückgängig (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "{0} rückgängig machen (Ctrl+Z)",
   "Unhandled exception: {0}": "Unbehandelte Ausnahme: {0}",
@@ -380,6 +387,7 @@
     "other": "{0} und {n} weitere Dateien"
   },
   "{0} could not be applied": "{0} konnte nicht angewendet werden",
+  "{0} has been changed since, so its unsaved version opens as a new image": "{0} wurde seitdem geändert, die ungespeicherte Fassung wird deshalb als neues Bild geöffnet",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}",
   "1 adjustment": {

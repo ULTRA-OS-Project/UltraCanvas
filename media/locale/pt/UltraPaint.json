@@ -40,6 +40,7 @@
   "Amount": "Quantidade",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "Uma máscara de nitidez após o redimensionamento, para recuperar parte da nitidez que uma ampliação perde",
   "Anchor:": "Âncora:",
+  "and {0} more": "e mais {0}",
   "Anti-aliased": "Suavizado",
   "Anti-aliased edge": "Contorno suavizado",
   "Apply or reset the adjustments first": "Aplique ou reponha primeiro os ajustes",
@@ -222,6 +223,7 @@
     "one": "Nenhuma das {n} palavras-passe indicadas antes abre este ficheiro.",
     "other": "Nenhuma das {n} palavras-passe indicadas antes abre este ficheiro."
   },
+  "Not now": "Agora não",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "Nada preenchido: a cor é totalmente transparente. Defina Modo como Substituir para tornar a área transparente",
   "Nothing is selected": "Nada selecionado",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "Nada selecionado: arraste primeiro uma área com uma ferramenta de seleção ou com a ferramenta Recortar",
@@ -237,6 +239,10 @@
   "Open in new tab": "Abrir num novo separador",
   "Open or Merge": "Abrir ou fundir",
   "Open {0}": "Abrir {0}",
+  "Open {n} unsaved image again?": {
+    "one": "Abrir novamente {n} imagem não guardada?",
+    "other": "Abrir novamente {n} imagens não guardadas?"
+  },
   "Opened {0}": "{0} aberto",
   "Opened {0} (password-protected)": "{0} aberto (protegido por palavra-passe)",
   "Outline (foreground)": "Contorno (primeiro plano)",
@@ -384,6 +390,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - Erro fatal",
   "UltraPaint - Settings": "UltraPaint - Definições",
   "UltraPaint cannot open {0}": "O UltraPaint não consegue abrir {0}",
+  "UltraPaint was closed before these changes were saved:": "O UltraPaint foi fechado antes de estas alterações serem guardadas:",
   "Undo (Ctrl+Z)": "Anular (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "Anular {0} (Ctrl+Z)",
   "Unhandled exception: {0}": "Exceção não tratada: {0}",
@@ -402,6 +409,7 @@
     "other": "{0} e mais {n} ficheiros"
   },
   "{0} could not be applied": "Não foi possível aplicar {0}",
+  "{0} has been changed since, so its unsaved version opens as a new image": "{0} foi alterado entretanto, por isso a versão não guardada abre como nova imagem",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

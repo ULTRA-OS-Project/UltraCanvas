@@ -3,6 +3,7 @@
   <header class="review-by">
     <span class="mark tint-{{ review.tint }}" aria-hidden="true">{{ review.initials }}</span>
     <b>{{ review.name }}</b>
+    {% if review.checked_mark %}<a class="verify-mark" href="{{ review.checked_mark.url }}" title="What was checked, and when">&#10003; {{ review.checked_mark.mark }}</a>{% endif %}
     {% if mine.pk == review.pk %}<span class="badge bg-primary-subtle text-primary-emphasis">Your review</span>{% endif %}
     {% if review.bought %}<span class="bought">Verified purchase</span>{% endif %}
     <span class="text-secondary">· <time datetime="{{ review.written|date:"Y-m-d" }}">{{ review.written|date:"j M Y" }}</time>{% if review.edited_at %}, changed{% endif %}{% if review.version %} · Version {{ review.version }}{% endif %}</span>

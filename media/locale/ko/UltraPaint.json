@@ -39,6 +39,7 @@
   "Amount": "양",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "크기 조정 후 언샤프 마스크를 적용하여 확대로 잃은 선명도를 일부 되찾습니다",
   "Anchor:": "기준점:",
+  "and {0} more": "외 {0}개",
   "Anti-aliased": "앤티 앨리어싱",
   "Anti-aliased edge": "앤티 앨리어싱 가장자리",
   "Apply or reset the adjustments first": "먼저 조정을 적용하거나 재설정하세요",
@@ -220,6 +221,7 @@
   "None of the {n} password given before opens this one.": {
     "other": "이전에 입력한 암호 {n}개 중 어느 것으로도 이 파일을 열 수 없습니다."
   },
+  "Not now": "나중에",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "채워지지 않음: 색이 완전히 투명합니다. 영역을 투명하게 하려면 모드를 \"바꾸기\"로 설정하세요",
   "Nothing is selected": "선택 영역이 없습니다",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "선택 영역이 없습니다: 먼저 선택 도구나 자르기 도구로 영역을 드래그하세요",
@@ -235,6 +237,9 @@
   "Open in new tab": "새 탭에서 열기",
   "Open or Merge": "열기 또는 합치기",
   "Open {0}": "{0} 열기",
+  "Open {n} unsaved image again?": {
+    "other": "저장하지 않은 이미지 {n}개를 다시 여시겠습니까?"
+  },
   "Opened {0}": "{0}을(를) 열었습니다",
   "Opened {0} (password-protected)": "{0}을(를) 열었습니다 (암호로 보호됨)",
   "Outline (foreground)": "윤곽선 (전경색)",
@@ -382,6 +387,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - 치명적 오류",
   "UltraPaint - Settings": "UltraPaint - 설정",
   "UltraPaint cannot open {0}": "UltraPaint에서 {0}을(를) 열 수 없습니다",
+  "UltraPaint was closed before these changes were saved:": "다음 변경 내용이 저장되기 전에 UltraPaint가 종료되었습니다:",
   "Undo (Ctrl+Z)": "실행 취소 (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "{0} 실행 취소 (Ctrl+Z)",
   "Unhandled exception: {0}": "처리되지 않은 예외: {0}",
@@ -399,6 +405,7 @@
     "other": "{0} 외 파일 {n}개"
   },
   "{0} could not be applied": "{0}을(를) 적용할 수 없습니다",
+  "{0} has been changed since, so its unsaved version opens as a new image": "{0}이(가) 그 후 변경되어, 저장하지 않은 버전은 새 이미지로 열립니다",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

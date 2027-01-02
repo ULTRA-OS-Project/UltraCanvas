@@ -39,6 +39,7 @@
   "Amount": "数量",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "缩放后执行 USM 锐化，找回放大时损失的部分清晰度",
   "Anchor:": "锚点：",
+  "and {0} more": "另有 {0} 项",
   "Anti-aliased": "消除锯齿",
   "Anti-aliased edge": "边缘消除锯齿",
   "Apply or reset the adjustments first": "请先应用或重置调整",
@@ -220,6 +221,7 @@
   "None of the {n} password given before opens this one.": {
     "other": "之前输入的 {n} 个密码都无法打开此文件。"
   },
+  "Not now": "以后再说",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "未填充：颜色完全透明。要使区域透明，请将模式设为“替换”",
   "Nothing is selected": "未选择任何内容",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "未选择任何内容：请先用选区工具或裁剪工具拖出一个区域",
@@ -235,6 +237,9 @@
   "Open in new tab": "在新标签页中打开",
   "Open or Merge": "打开或并入",
   "Open {0}": "打开 {0}",
+  "Open {n} unsaved image again?": {
+    "other": "重新打开 {n} 张未保存的图像？"
+  },
   "Opened {0}": "已打开 {0}",
   "Opened {0} (password-protected)": "已打开 {0}（受密码保护）",
   "Outline (foreground)": "轮廓（前景色）",
@@ -382,6 +387,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - 严重错误",
   "UltraPaint - Settings": "UltraPaint - 设置",
   "UltraPaint cannot open {0}": "UltraPaint 无法打开 {0}",
+  "UltraPaint was closed before these changes were saved:": "UltraPaint 在保存以下更改之前已关闭：",
   "Undo (Ctrl+Z)": "撤销 (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "撤销 {0} (Ctrl+Z)",
   "Unhandled exception: {0}": "未处理的异常：{0}",
@@ -399,6 +405,7 @@
     "other": "{0} 及另外 {n} 个文件"
   },
   "{0} could not be applied": "无法应用 {0}",
+  "{0} has been changed since, so its unsaved version opens as a new image": "{0} 此后已被更改，因此其未保存的版本将作为新图像打开",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px，{2}"
 }

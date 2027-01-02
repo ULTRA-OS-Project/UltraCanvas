@@ -39,6 +39,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 #include <vector>
 #include "UltraCanvasPathUtf8.h"
 
@@ -1734,6 +1735,42 @@ static void TestLayeredUCD() {
 // A password-protected UCD layered image: saved with the document's
 // password, refused without it or with a wrong one (the open document left
 // as it was), opened with it - and saved again still protected, still private.
+// A copy taken for another thread to write: the image as it was then, whatever
+// becomes of the document meanwhile.
+static void TestTakeUCDCopy() {
+    std::printf("--- a copy of an image, written by another thread ---\n");
+    UCRasterDocument doc(60, 40, RasterPixel(10, 20, 30, 255));
+    doc.AddLayer("Ink");
+    doc.SetFilePath("/somewhere/picture.png");
+    doc.SetModified(true);
+    std::string err;
+    const auto copy = doc.TakeUCDCopy(err);
+    CHECK(copy != nullptr);
+    if (!copy) return;
+    doc.GetLayer(1)->SetPixel(5, 6, RasterPixel(200, 0, 0, 255));   // painted on
+    doc.RemoveLayer(0);
+
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ultracanvas-raster-copy";
+    std::filesystem::create_directories(dir);
+    const std::string path = (dir / "taken.ucd").string();
+    bool written = false;
+    std::thread([&]() { written = copy->WriteToFile(path, err); }).join();
+    CHECK(written);
+    CHECK(doc.IsModified() && doc.GetFilePath() == "/somewhere/picture.png" && doc.GetLayerCount() == 1);
+    UCRasterDocument back;
+    CHECK(back.LoadUCD(path, err) && back.GetLayerCount() == 2);
+    CHECK(back.GetLayer(0)->GetPixel(3, 3) == RasterPixel(10, 20, 30, 255));
+    CHECK(back.GetLayer(1)->name == "Ink" && back.GetLayer(1)->GetPixel(5, 6) == RasterPixel(0, 0, 0, 0));
+
+    // Other layers in place of the document's.
+    const auto shown = std::make_shared<UCRasterLayer>(60, 40, RasterPixel(1, 2, 3, 255), "Shown");
+    const auto other = doc.TakeUCDCopy(err, { doc.GetLayer(0), shown });
+    CHECK(other && other->WriteToFile(path, err) && back.LoadUCD(path, err));
+    CHECK(back.GetLayerCount() == 2 && back.GetLayer(1)->name == "Shown" && doc.GetLayerCount() == 1);
+    CHECK(back.GetLayer(1)->GetPixel(59, 39) == RasterPixel(1, 2, 3, 255));
+    std::filesystem::remove_all(dir);
+}
+
 static void TestProtectedUCD() {
     if (!UCD::EncryptionAvailable()) {
         std::printf("TestProtectedUCD: libsodium not available - skipped\n");
@@ -1941,6 +1978,7 @@ int main() {
     TestRunLetterSpacing();
     TestTextLineEndingInSpace();
     TestFontListFollowsTheFonts();
+    TestTakeUCDCopy();
     TestProtectedUCD();
 #ifdef HAS_LIBVIPS
     TestTextLayerProject();

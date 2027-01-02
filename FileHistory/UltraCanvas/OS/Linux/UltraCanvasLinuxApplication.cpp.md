@@ -1,5 +1,7 @@
 # UltraCanvas/OS/Linux/UltraCanvasLinuxApplication.cpp
 
+- **1.15.3** (2027-01-02) the X server gone: onDisplayLost before the process ends (XIOErrorHandler)
+- **1.15.2** (2027-01-02) a signal's exit request wakes the waiting loop (SetSignalWakeDescriptor)
 - **1.15.1** (2026-12-29) virtualKey of a letter key under a first layout without Latin letters ("ru,us"): the letter another layout has on it, so Ctrl+C is Ctrl+C
 - **1.15.0** a MouseMove carries the buttons held (UCEvent::heldButtons, from the state)
 - **1.14.1** a window that appeared (MapNotify) or that the window manager has framed (_NET_FRAME_EXTENTS) takes its position into its config: where it appeared is no move, and the frame's corner is not the content's

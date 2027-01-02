@@ -1,5 +1,6 @@
 # Tests/UltraDesktopAppCategoriesTest.cpp
 
+- **1.12.1** (2027-01-02) the example of an admin tool is UltraStoreAdmin
 - **1.12.0** (2026-12-12) a layout put into a settings file (ChooseLayoutIn)
 - **1.11.0** UltraToDo's board told from its window (IsToDoBoard)
 - **1.10.0** no upload and download items on the info bar; the traffic panel's checks went with it

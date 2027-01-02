@@ -32,7 +32,8 @@ PRIVATE = /usr/lib/ultraos
 # The administration tools never go into a public package (AGENTS.md), and
 # what cannot run in this session is not built either.
 LEFT_OUT = \
-	-DBUILD_ULTRAFEEDBACKADMIN=OFF \
+	-DBUILD_ULTRAADMINSUPPORT=OFF \
+	-DBUILD_ULTRACLOUDADMIN=OFF \
 	-DBUILD_ULTRANEWSADMIN=OFF \
 	-DBUILD_ULTRASTOREADMIN=OFF \
 	-DBUILD_ULTRAAISERVERADMIN=OFF \

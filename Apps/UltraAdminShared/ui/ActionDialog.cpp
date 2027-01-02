@@ -1,0 +1,253 @@
+// Apps/UltraAdminShared/ui/ActionDialog.cpp
+// Author: UltraCanvas Framework / ULTRA OS
+#include "ActionDialog.h"
+
+#include "UltraCanvasCheckbox.h"
+#include "UltraCanvasDatePicker.h"
+#include "UltraCanvasDropdown.h"
+#include "UltraCanvasFormLayout.h"
+#include "UltraCanvasModalDialog.h"
+#include "UltraCanvasTextArea.h"
+#include "UltraCanvasTextInput.h"
+#include "UltraCanvasUtils.h"
+#include "UltraLocalisation/UltraLocalisation.h"
+
+#include <algorithm>
+#include <cstdio>
+
+using namespace UltraCanvas;
+namespace Ui = UltraFeedback::Ui;
+
+namespace UltraAdmin {
+
+std::string Trimmed(const std::string& text) {
+    const auto first = text.find_first_not_of(" \t\r\n");
+    if (first == std::string::npos) return {};
+    const auto last = text.find_last_not_of(" \t\r\n");
+    return text.substr(first, last - first + 1);
+}
+
+Field CodeField() {
+    Field field;
+    field.name = "code";
+    field.caption = Tr("Your two-factor code");
+    field.hint = Tr("What your authenticator app shows now");
+    field.missing = Tr("Enter the code your authenticator app shows now.");
+    return field;
+}
+
+namespace {
+
+constexpr int kWidth = 560;
+
+// How tall a text is in the dialog, in lines: about, for the dialog's height.
+int LinesOf(const std::string& text) { return text.empty() ? 0 : 1 + static_cast<int>(text.size()) / 72; }
+
+// The fields as they stand in the dialog, each with the way to read it.
+struct Filled {
+    std::string name, missing;
+    std::function<std::string()> read;
+};
+
+} // namespace
+
+// ===========================================================================
+// A dialog and its foot
+// ===========================================================================
+std::shared_ptr<UltraCanvasModalDialog> MakeDialog(const std::string& title, int width, int height) {
+    DialogConfig config;
+    config.title = title;
+    config.width = width;
+    config.height = height;
+    config.dialogType = DialogType::Custom;
+    config.buttons = DialogButtons::NoButtons;
+    config.showIcon = false;
+    auto dialog = UltraCanvasDialogManager::CreateDialog(config);
+    dialog->layout.SetFlexColumn().SetFlexGap(Ui::kGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    dialog->SetPadding(18);
+    dialog->SetFollowTheme(true);
+    return dialog;
+}
+
+DialogFoot::DialogFoot(const std::shared_ptr<UltraCanvasModalDialog>& dialog, Async& async, const std::string& id) : dialog_(dialog), async_(async) {
+    auto error = Ui::MakeWrapped(id + "Error", "", Ui::SizeBody());
+    error->SetTextColor(Ui::Roles().danger);
+    error_ = error.get();
+    dialog->AddChild(error);
+    auto spacer = CreateContainer(id + "Space", 0, 0, 0, 0);
+    spacer->layoutItem.SetFlexGrow(1);
+    dialog->AddChild(spacer);
+
+    auto row = Ui::MakeRow(id + "Buttons", Ui::kControlHeight + 4);
+    auto group = [&row](const std::string& name) {
+        auto side = Ui::MakeRow(name);
+        side->size.width = CSSLayout::Dimension::Auto();
+        row->AddChild(side);
+        return side.get();
+    };
+    left_ = group(id + "Left");
+    row->AddStretchSpacer(1);
+    right_ = group(id + "Right");
+    auto cancel = Ui::MakePill(id + "Cancel", Tr("Cancel"), 90);
+    cancel->onClick = [dlg = dialog.get()]() { dlg->CloseDialog(DialogResult::Cancel); };
+    buttons_.push_back(cancel.get());
+    right_->AddChild(cancel);
+    dialog->AddChild(row);
+}
+
+std::shared_ptr<UltraCanvasButton> DialogFoot::Add(const std::string& id, const std::string& text, ButtonVariant variant, Begin begin, bool left) {
+    auto button = Ui::MakePill(id, text, 110, variant);
+    button->onClick = [self = shared_from_this(), begin = std::move(begin)]() { self->Run(begin); };
+    buttons_.push_back(button.get());
+    (left ? left_ : right_)->AddChild(button);
+    return button;
+}
+
+void DialogFoot::AddLink(const std::string& id, const std::string& text, const std::string& url) {
+    auto link = Ui::MakePill(id, text, 120, ButtonVariant::Ghost);
+    link->SetTextColors(Ui::Roles().accent, Ui::Roles().accentHover);   // the accent: it reads as a link
+    link->onClick = [url]() { OpenURL(url); };
+    left_->AddChild(link);
+}
+
+void DialogFoot::Say(const std::string& text) { error_->SetText(text); }
+
+void DialogFoot::SetRunning(bool running) {
+    running_ = running;
+    for (UltraCanvasButton* button : buttons_) button->SetDisabled(running);
+}
+
+void DialogFoot::Run(const Begin& begin) {
+    if (running_) return;   // asked already
+    std::string missing;
+    Work work = begin(missing);
+    Say(missing);
+    if (!work) return;
+    SetRunning(true);
+    async_.Run(std::move(work),
+               [self = shared_from_this()](const Error& refused) {
+                   self->SetRunning(false);
+                   if (!refused.code.empty()) {
+                       self->Say(refused.message);
+                       if (self->onRefused) self->onRefused(refused);
+                   } else if (const auto dialog = self->dialog_.lock()) dialog->CloseDialog(DialogResult::OK);
+               },
+               open_);
+}
+
+void DialogFoot::Show(UltraCanvasWindowBase* parent, UltraCanvasUIElement* first, std::function<void()> done) {
+    const auto dialog = dialog_.lock();
+    if (!dialog) return;
+    dialog->onWindowClosing = [self = shared_from_this()]() {
+        if (self->running_) self->Say(Tr("It is on its way: wait a moment, and you read what became of it."));
+        return !self->running_;
+    };
+    UltraCanvasDialogManager::ShowDialog(
+        dialog,
+        [open = open_, done = std::move(done)](DialogResult answer) {
+            *open = false;
+            if (answer == DialogResult::OK && done) done();
+        },
+        parent);
+    dialog->SetFocusedElement(first ? first : buttons_.back());
+}
+
+// ===========================================================================
+// A dialog of fields
+// ===========================================================================
+void Ask(UltraCanvasWindowBase* parent, Async& async, const Action& action, std::function<Error(const Values&)> work, std::function<void()> done) {
+    int height = 128 + LinesOf(action.intro) * 20;
+    for (const Field& field : action.fields) height += field.kind == FieldKind::Area ? 104 : 38;
+    auto dialog = MakeDialog(action.title, kWidth, height + 44);   // two lines for a refusal
+    const std::string id = action.id;
+    if (!action.intro.empty()) dialog->AddChild(Ui::MakeWrapped(id + "Intro", action.intro, Ui::SizeBody(), LabelVariant::Muted));
+
+    auto fields = std::make_shared<std::vector<Filled>>();
+    auto attempt = std::make_shared<std::function<void()>>();
+    UltraCanvasUIElement* first = nullptr;
+    auto grid = CreateFormGrid(id + "Grid");
+    for (const Field& field : action.fields) {
+        const std::string name = id + "-" + field.name;
+        std::shared_ptr<UltraCanvasUIElement> element;
+        std::function<std::string()> read;
+        if (field.kind == FieldKind::Area) {
+            auto area = std::make_shared<UltraCanvasTextArea>(name, 0, 0, 0, 92);
+            area->SetWordWrap(true);
+            area->SetShowLineNumbers(false);
+            area->SetHighlightSyntax(false);
+            area->SetPlaceholder(field.hint);
+            area->SetBorders(1, Ui::Roles().line, 4);
+            area->SetText(field.text, false);
+            read = [in = area.get()]() { return Trimmed(in->GetText()); };
+            element = area;
+        } else if (field.kind == FieldKind::Check) {
+            auto check = Ui::MakeCheck(name, field.hint, field.text == "1");
+            read = [in = check.get()]() { return in->IsChecked() ? std::string("1") : std::string(); };
+            element = check;
+        } else if (field.kind == FieldKind::Choice) {
+            auto choice = CreateDropdown(name, 0, 0, 0, Ui::kControlHeight);
+            int index = 0;
+            for (const auto& option : field.choices) {
+                if (option.first == field.text) index = choice->GetItemCount();
+                choice->AddItem(option.second, option.first);
+            }
+            choice->SetSelectedIndex(index, false);
+            read = [in = choice.get()]() {
+                const DropdownItem* item = in->GetSelectedItem();
+                return item ? item->value : std::string();
+            };
+            element = choice;
+        } else if (field.kind == FieldKind::Day) {
+            auto day = CreateDatePicker(name, 0, 0, 180, Ui::kControlHeight);
+            day->SetPlaceholder(field.hint);
+            read = [in = day.get()]() {
+                const auto chosen = in->GetSelectedDate();
+                if (!chosen.IsValid()) return std::string();
+                char text[16];
+                std::snprintf(text, sizeof text, "%04d-%02d-%02d", chosen.year, chosen.month, chosen.day);
+                return std::string(text);
+            };
+            element = day;
+        } else {
+            auto line = CreateTextInput(name, 0, 0, 0, Ui::kControlHeight);
+            if (field.kind == FieldKind::Email) line->SetInputType(TextInputType::Email);
+            if (field.kind == FieldKind::Password) line->SetInputType(TextInputType::Password);
+            line->SetText(field.text);
+            line->SetPlaceholder(field.hint);
+            line->onEnterPressed = [attempt](const std::string&) {
+                (*attempt)();
+                return true;
+            };
+            // A password keeps its blanks.
+            read = [in = line.get(), whole = field.kind == FieldKind::Password]() { return whole ? in->GetText() : Trimmed(in->GetText()); };
+            element = line;
+        }
+        // The cursor starts in the first field there is something to type into.
+        if (!first && field.text.empty() && field.kind != FieldKind::Check && field.kind != FieldKind::Choice && field.kind != FieldKind::Day) first = element.get();
+        if (field.caption.empty()) AddFormWideRow(grid, element);
+        else AddFormRow(grid, name + "Row", field.caption, element);
+        fields->push_back({field.name, field.missing, std::move(read)});
+    }
+    if (!action.fields.empty()) dialog->AddChild(grid);
+
+    auto foot = std::make_shared<DialogFoot>(dialog, async, id);
+    if (!action.helpUrl.empty()) foot->AddLink(id + "Help", action.helpText, action.helpUrl);
+    auto go = foot->Add(id + "Go", action.button, action.dangerous ? ButtonVariant::Standard : ButtonVariant::Primary,
+                        [fields, work = std::move(work)](std::string& missing) -> DialogFoot::Work {
+                            Values values;
+                            for (const Filled& field : *fields) {
+                                values[field.name] = field.read();
+                                if (values[field.name].empty() && !field.missing.empty()) {
+                                    missing = field.missing;
+                                    return nullptr;
+                                }
+                            }
+                            return [work, values]() { return work(values); };
+                        });
+    if (action.dangerous) go->SetStyle(UltraCanvasModalDialog::DestructiveOutlineStyle(UltraCanvasTheme::Current(), go->GetStyle()));
+    // The dialog's own elements hold `attempt`, so it holds nothing that holds them.
+    *attempt = [button = go.get()]() { button->onClick(); };
+    foot->Show(parent, first, std::move(done));
+}
+
+} // namespace UltraAdmin

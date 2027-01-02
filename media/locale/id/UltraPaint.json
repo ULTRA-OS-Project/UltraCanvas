@@ -39,6 +39,7 @@
   "Amount": "Jumlah",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "Unsharp mask setelah penskalaan, untuk mengembalikan sebagian ketajaman yang hilang saat pembesaran",
   "Anchor:": "Jangkar:",
+  "and {0} more": "dan {0} lagi",
   "Anti-aliased": "Anti-alias",
   "Anti-aliased edge": "Tepi anti-alias",
   "Apply or reset the adjustments first": "Terapkan atau atur ulang penyesuaian terlebih dahulu",
@@ -220,6 +221,7 @@
   "None of the {n} password given before opens this one.": {
     "other": "Tidak satu pun dari {n} kata sandi yang dimasukkan sebelumnya dapat membuka file ini."
   },
+  "Not now": "Jangan sekarang",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "Tidak ada yang diisi: warnanya sepenuhnya transparan. Atur Mode ke Ganti untuk membuat area transparan",
   "Nothing is selected": "Tidak ada yang dipilih",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "Tidak ada yang dipilih: seret sebuah area dengan alat pilihan, atau dengan alat Pangkas, terlebih dahulu",
@@ -235,6 +237,9 @@
   "Open in new tab": "Buka di tab baru",
   "Open or Merge": "Buka atau Gabungkan",
   "Open {0}": "Buka {0}",
+  "Open {n} unsaved image again?": {
+    "other": "Buka lagi {n} gambar yang belum disimpan?"
+  },
   "Opened {0}": "{0} dibuka",
   "Opened {0} (password-protected)": "{0} dibuka (dilindungi kata sandi)",
   "Outline (foreground)": "Garis tepi (latar depan)",
@@ -382,6 +387,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - Kesalahan Fatal",
   "UltraPaint - Settings": "UltraPaint - Pengaturan",
   "UltraPaint cannot open {0}": "UltraPaint tidak dapat membuka {0}",
+  "UltraPaint was closed before these changes were saved:": "UltraPaint ditutup sebelum perubahan ini disimpan:",
   "Undo (Ctrl+Z)": "Urungkan (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "Urungkan {0} (Ctrl+Z)",
   "Unhandled exception: {0}": "Pengecualian tak tertangani: {0}",
@@ -399,6 +405,7 @@
     "other": "{0} dan {n} file lainnya"
   },
   "{0} could not be applied": "{0} tidak dapat diterapkan",
+  "{0} has been changed since, so its unsaved version opens as a new image": "{0} telah berubah sejak itu, jadi versi yang belum disimpan dibuka sebagai gambar baru",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

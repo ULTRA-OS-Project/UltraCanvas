@@ -16,6 +16,7 @@
 #include <sstream>
 #include <sys/select.h>
 #include <sys/eventfd.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 #include <PixelFX/PixelFX.h>
 #include <errno.h>
@@ -377,9 +378,11 @@ namespace UltraCanvas {
         if (wakeupFd < 0) {
             debugOutput << "UltraCanvas: Failed to create eventfd for wakeup" << std::endl;
         }
+        SetSignalWakeDescriptor(wakeupFd);
     }
 
     void UltraCanvasLinuxApplication::ShutdownWakeUp() {
+        SetSignalWakeDescriptor(-1);
         if (wakeupFd >= 0) {
             close(wakeupFd);
             wakeupFd = -1;
@@ -1005,6 +1008,9 @@ namespace UltraCanvas {
 
     int UltraCanvasLinuxApplication::XIOErrorHandler(Display* display) {
         debugOutput << "X11 IO Error: Connection to X server lost" << std::endl;
+        // On the main thread only: the call that failed may be another one's,
+        // and what the application would write down is the main thread's.
+        if (instance && ::syscall(SYS_gettid) == ::getpid()) instance->NotifyDisplayLost();
         exit(1);
         return 0;
     }

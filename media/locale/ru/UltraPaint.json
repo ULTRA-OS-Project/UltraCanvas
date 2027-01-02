@@ -42,6 +42,7 @@
   "Amount": "Величина",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "Нерезкое маскирование после масштабирования, чтобы вернуть часть чёткости, теряемой при увеличении",
   "Anchor:": "Привязка:",
+  "and {0} more": "и ещё {0}",
   "Anti-aliased": "Сглаживание",
   "Anti-aliased edge": "Сглаженный край",
   "Apply or reset the adjustments first": "Сначала примените или сбросьте коррекции",
@@ -226,6 +227,7 @@
     "many": "Ни один из {n} введённых ранее паролей не открывает этот файл.",
     "other": "Ни один из {n} введённых ранее паролей не открывает этот файл."
   },
+  "Not now": "Не сейчас",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "Ничего не залито: цвет полностью прозрачен. Выберите режим «Замена», чтобы сделать область прозрачной",
   "Nothing is selected": "Ничего не выделено",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "Ничего не выделено: сначала выделите область инструментом выделения или кадрирования",
@@ -241,6 +243,12 @@
   "Open in new tab": "Открыть в новой вкладке",
   "Open or Merge": "Открыть или объединить",
   "Open {0}": "Открыть {0}",
+  "Open {n} unsaved image again?": {
+    "one": "Открыть снова {n} несохранённое изображение?",
+    "few": "Открыть снова {n} несохранённых изображения?",
+    "many": "Открыть снова {n} несохранённых изображений?",
+    "other": "Открыть снова {n} несохранённого изображения?"
+  },
   "Opened {0}": "Открыто: {0}",
   "Opened {0} (password-protected)": "Открыто: {0} (защищено паролем)",
   "Outline (foreground)": "Контур (основной цвет)",
@@ -388,6 +396,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - Критическая ошибка",
   "UltraPaint - Settings": "UltraPaint — Настройки",
   "UltraPaint cannot open {0}": "UltraPaint не может открыть {0}",
+  "UltraPaint was closed before these changes were saved:": "UltraPaint был закрыт до сохранения этих изменений:",
   "Undo (Ctrl+Z)": "Отменить (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "Отменить: {0} (Ctrl+Z)",
   "Unhandled exception: {0}": "Необработанное исключение: {0}",
@@ -408,6 +417,7 @@
     "other": "{0} и ещё {n} файла"
   },
   "{0} could not be applied": "Не удалось применить {0}",
+  "{0} has been changed since, so its unsaved version opens as a new image": "Файл {0} с тех пор изменился, поэтому его несохранённая версия открывается как новое изображение",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

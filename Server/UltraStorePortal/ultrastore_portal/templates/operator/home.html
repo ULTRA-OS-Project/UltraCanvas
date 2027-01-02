@@ -3,23 +3,24 @@
 {% block content %}
 <div class="page-head"><h1>Review queue</h1></div>
 <div class="panels">
-{% if upkeep.late %}<div class="alert alert-warning"><b>The daily maintenance is not running</b>{% if upkeep.last %}: the last time was {{ upkeep.last|date:"j F Y, H:i" }}{% else %}: it never has{% endif %}. Until it does, no commission is approved, no payout that waits is made up and no account is erased. Switch its timer on: <span class="font-monospace">systemctl enable --now ultrastore-portal-daily.timer</span></div>{% endif %}
-{% for run in upkeep.failed %}<div class="alert alert-warning"><b>Failed on {{ run.at|date:"j F Y, H:i" }}:</b> {{ run.parts|join:", " }}. The other parts are done. Why it failed: <span class="font-monospace">journalctl -u {{ run.unit }}</span></div>{% endfor %}
-{% if selling_missing %}<div class="alert alert-warning"><b>The store is not selling:</b> paid apps show their price and nothing can be bought. Missing: {{ selling_missing|join:", " }}</div>{% endif %}
-{% if still_charged %}<div class="alert alert-warning"><b>Buyers who may still be charged:</b> the licence is taken back and the payment provider has not ended the recurring payment.{% for order in still_charged %} <a href="{% url 'operator:order' order.pk %}">{{ order.app_name }}, {{ order.payer_email|default:order.public_id }}</a>{% if not forloop.last %},{% endif %}{% endfor %}</div>{% endif %}
-{% if ads_waiting %}<div class="alert alert-info"><b>{{ ads_waiting }} ad{{ ads_waiting|pluralize }} wait{{ ads_waiting|pluralize:"s," }} for a look before {{ ads_waiting|pluralize:"it is,they are" }} shown.</b> <a href="{% url 'operator:ads' %}">Ads to confirm</a></div>{% endif %}
+{% if may.staff_read %}{% if upkeep.late %}<div class="alert alert-warning"><b>The daily maintenance is not running</b>{% if upkeep.last %}: the last time was {{ upkeep.last|date:"j F Y, H:i" }}{% else %}: it never has{% endif %}. Until it does, no commission is approved, no payout that waits is made up and no account is erased. Switch its timer on: <span class="font-monospace">systemctl enable --now ultrastore-portal-daily.timer</span></div>{% endif %}
+{% for run in upkeep.failed %}<div class="alert alert-warning"><b>Failed on {{ run.at|date:"j F Y, H:i" }}:</b> {{ run.parts|join:", " }}. The other parts are done. Why it failed: <span class="font-monospace">journalctl -u {{ run.unit }}</span></div>{% endfor %}{% endif %}
+{% if selling_missing and may.money_read %}<div class="alert alert-warning"><b>The store is not selling:</b> paid apps show their price and nothing can be bought. Missing: {{ selling_missing|join:", " }}</div>{% endif %}
+{% if still_charged and may.orders_read %}<div class="alert alert-warning"><b>Buyers who may still be charged:</b> the licence is taken back and the payment provider has not ended the recurring payment.{% for order in still_charged %} <a href="{% url 'operator:order' order.pk %}">{{ order.app_name }}, {{ order.payer_email|default:order.public_id }}</a>{% if not forloop.last %},{% endif %}{% endfor %}</div>{% endif %}
+{% if may.programmes_read and ads_waiting %}<div class="alert alert-info"><b>{{ ads_waiting }} ad{{ ads_waiting|pluralize }} wait{{ ads_waiting|pluralize:"s," }} for a look before {{ ads_waiting|pluralize:"it is,they are" }} shown.</b> <a href="{% url 'operator:ads' %}">Ads to confirm</a></div>{% endif %}
+{% if may.feedback_read and questions_waiting %}<div class="alert alert-info"><b>{{ questions_waiting }} question{{ questions_waiting|pluralize }} wait{{ questions_waiting|pluralize:"s," }} for an answer.</b> They are answered in UltraAdminSupport, under Conversations.</div>{% endif %}
 {% for notice in notices %}<div class="alert alert-warning">{{ notice.text }} <a href="{{ notice.url }}">Look at it</a></div>{% endfor %}
 <div><div class="row row-cols-2 row-cols-md-4 g-3">
-  <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Releases in review</span><b>{{ queue|length }}</b></div></div></div>
-  <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">New products</span><b>{{ products|length }}</b></div></div></div>
-  <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Publisher applications</span><b>{{ applications|length }}</b></div></div></div>
-  <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Open reports</span><b>{{ reports|length }}</b></div></div></div>
-  <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Apps in the store</span><b>{{ counts.apps }}</b></div></div></div>
-  <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Publishers</span><b>{{ counts.publishers }}</b></div></div></div>
-  <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Suspended</span><b>{{ counts.suspended }}</b></div></div></div>
+  {% if may.store_read %}<div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Releases in review</span><b>{{ queue|length }}</b></div></div></div>{% endif %}
+  {% if may.store_read %}<div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">New products</span><b>{{ products|length }}</b></div></div></div>{% endif %}
+  {% if may.store_read %}<div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Publisher applications</span><b>{{ applications|length }}</b></div></div></div>{% endif %}
+  {% if may.reports_read %}<div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Open reports</span><b>{{ reports|length }}</b></div></div></div>{% endif %}
+  {% if may.store_read %}<div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Apps in the store</span><b>{{ counts.apps }}</b></div></div></div>{% endif %}
+  {% if may.store_read %}<div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Publishers</span><b>{{ counts.publishers }}</b></div></div></div>{% endif %}
+  {% if may.store_read %}<div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Suspended</span><b>{{ counts.suspended }}</b></div></div></div>{% endif %}
 </div></div>
 
-<div class="card"><div class="card-body">
+{% if may.store_read %}<div class="card"><div class="card-body">
   <h2>Releases waiting for review</h2>
   {% if queue %}
   <div class="table-responsive">
@@ -39,9 +40,9 @@
   </table>
   </div>
   {% else %}<p class="text-secondary mb-0">Nothing is waiting.</p>{% endif %}
-</div></div>
+</div></div>{% endif %}
 
-<div class="card" id="products"><div class="card-body">
+{% if may.store_read %}<div class="card" id="products"><div class="card-body">
   <div class="d-flex flex-wrap gap-2 align-items-center"><h2>New products waiting for a look</h2>
     {% if may.review_decide %}<form method="post" class="ms-auto">{% csrf_token %}<input type="hidden" name="product_review" value="{% if product_review %}0{% else %}1{% endif %}"><button class="btn btn-outline-secondary btn-sm">{% if product_review %}Let new products appear without a look{% else %}Look at new products first{% endif %}</button></form>{% endif %}</div>
   {% if products %}
@@ -62,9 +63,9 @@
   </table>
   </div>
   {% else %}<p class="text-secondary mb-0">{% if product_review %}Nothing is waiting.{% else %}New products appear without a look: the switch is off.{% endif %}</p>{% endif %}
-</div></div>
+</div></div>{% endif %}
 
-<div class="card"><div class="card-body">
+{% if may.store_read %}<div class="card"><div class="card-body">
   <h2>Publisher applications</h2>
   {% if applications %}
   <div class="table-responsive">
@@ -83,9 +84,9 @@
   </table>
   </div>
   {% else %}<p class="text-secondary mb-0">Nothing is waiting.</p>{% endif %}
-</div></div>
+</div></div>{% endif %}
 
-<div class="card"><div class="card-body">
+{% if may.reports_read %}<div class="card"><div class="card-body">
   <h2>Open reports</h2>
   {% if reports %}
   <div class="table-responsive">
@@ -100,9 +101,9 @@
   </table>
   </div>
   {% else %}<p class="text-secondary mb-0">No open report.</p>{% endif %}
-</div></div>
+</div></div>{% endif %}
 
-<div class="card"><div class="card-body">
+{% if may.store_read %}<div class="card"><div class="card-body">
   <h2>The catalog</h2>
   {% if snapshot %}
   <dl class="facts">
@@ -115,9 +116,9 @@
   {% else %}<p class="text-secondary">No catalog was published yet.</p>{% endif %}
   <p class="small text-secondary mt-3">The catalog is published by itself whenever a decision changes what is public. Publishing by hand makes a new one only if something changed.</p>
   {% if may.publish %}<form method="post" action="{% url 'operator:publish' %}">{% csrf_token %}<button class="btn btn-soft-primary">Publish the catalog now</button></form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
-</div></div>
+</div></div>{% endif %}
 
-<div class="card"><div class="card-body">
+{% if may.audit_read %}<div class="card"><div class="card-body">
   <h2>Latest actions</h2>
   <div class="table-responsive">
   <table class="table align-middle">
@@ -127,6 +128,6 @@
   </table>
   </div>
   <p class="mt-3 mb-0"><a href="{% url 'operator:audit' %}">The whole audit log</a></p>
-</div></div>
+</div></div>{% endif %}
 </div>
 {% endblock %}

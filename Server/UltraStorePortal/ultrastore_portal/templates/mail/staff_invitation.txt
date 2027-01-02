@@ -1,0 +1,20 @@
+{% autoescape off %}Hello,
+
+{{ by }} asks you to join the team that looks after the ULTRA OS store, with
+the role{% if roles|length > 1 %}s{% endif %} {{ roles|join:", " }}.
+
+{% if account %}Sign in with the account of this address and say yes here:{% else %}You need an account with this address first:
+
+   {{ signup }}
+
+Then say yes here:{% endif %}
+
+   {{ link }}
+
+The link is good for {{ days }} days and for this address alone. Every operator
+needs two-factor sign-in: have your phone at hand.
+
+If you did not expect this, there is nothing to do: nothing happens without
+your yes.
+
+UltraStore{% endautoescape %}

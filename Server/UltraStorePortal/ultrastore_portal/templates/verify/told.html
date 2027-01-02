@@ -1,0 +1,17 @@
+{% extends "verify/base_verify.html" %}
+{% block title %}Who was told - UltraVerify{% endblock %}
+{% block content %}
+<p class="mb-1"><a href="{% url 'verify:home' %}">My proofs</a></p>
+<h1>Who was told</h1>
+<p class="text-secondary">Every service UltraVerify told something about you, and what. We write down that it was told, and delete that {{ months }} months after the last time.</p>
+{% if rows %}
+<div class="card"><div class="card-body"><div class="table-responsive"><table class="table align-middle mb-0">
+  <thead><tr><th>Service</th><th>What</th><th>First</th><th>Last</th><th></th></tr></thead><tbody>
+  {% for item in rows %}<tr data-told="{{ item.row.scope }}"><td><b>{{ item.row.client_name }}</b></td><td>{{ item.what }}<div class="small text-secondary">{{ item.row.strength }}</div></td>
+    <td>{{ item.row.first_at|date:"j M Y, H:i" }}</td><td>{{ item.row.last_at|date:"j M Y, H:i" }}</td>
+    <td class="text-end">{% if item.row.ended_at %}<span class="small text-secondary">{% if item.row.ended_by_person %}Taken back{% else %}Over{% endif %} on {{ item.row.ended_at|date:"j M Y" }}</span>
+      {% else %}<form method="post">{% csrf_token %}<input type="hidden" name="row" value="{{ item.row.pk }}"><button class="btn btn-outline-danger btn-sm">Take it back<span class="visually-hidden">: {{ item.what }}, from {{ item.row.client_name }}</span></button></form>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div></div></div>
+<p class="small text-secondary mt-3">Taken back, a service is told it no more, from the moment you press the button. What it knows already it has to delete when you ask it to.</p>
+{% else %}<p>Nobody was told anything.</p>{% endif %}
+{% endblock %}

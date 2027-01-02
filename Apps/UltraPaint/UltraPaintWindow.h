@@ -36,6 +36,7 @@
 #include "UltraPaintFilters.h"
 #include "UltraPaintAdjustPanel.h"
 #include "UltraPaintDialogs.h"
+#include "UltraPaintRecovery.h"
 #include "UltraPaintSettings.h"
 #include "UltraPaintSettingsDialog.h"
 
@@ -67,6 +68,19 @@ public:
     // What a second start hands over: `paths` open as tabs of the window used
     // last (a window of their own when none is open), which comes forward.
     static std::shared_ptr<UltraPaintWindow> OpenInRunningWindow(const std::vector<std::string>& paths);
+    // UltraPaint has to quit and nobody can be asked (a logout, the display
+    // gone): a copy of every image with unsaved changes, in every window, for
+    // the next start to offer. Main thread; asks and shows nothing.
+    static void KeepUnsavedImages();
+    // The same while UltraPaint runs, against a crash or a power cut: every
+    // `everyMs` a copy of each image changed since its last one, written by a
+    // thread of its own, one image after the other. To be stopped before the
+    // application goes.
+    static void StartTimedCopies(unsigned int everyMs);
+    static void StopTimedCopies();
+    // At the start, once the window has drawn: the copies kept last time, if
+    // there are any - open them again, delete them, or not now.
+    void OfferKeptImages();
     static int WindowCount();
     // Opens each of `paths` in a tab of this window: the first may take the
     // place of a blank canvas nobody has touched, the others get new tabs.
@@ -134,6 +148,8 @@ private:
         std::shared_ptr<UltraCanvasPaintSurface> surface;
         UCRasterDocument::ListenerId listener = 0;   // the window's, on this document
         int untitledNumber = 0;                     // "Untitled 2" until it has a file
+        std::string keptCopy;                       // the image's copy in the recovery folder, if it has one
+        bool changedSinceCopy = true;               // or has none
     };
     // The strip of tabs over the canvas and the container their surfaces
     // live in (the tab strip shows the active one); the magnifying glass and
@@ -176,6 +192,26 @@ private:
     // A blank canvas nobody has touched: no file, no changes, no history.
     bool IsPristine(const DocumentTab& tab) const;
     int UnsavedTabCount() const;
+    void KeepUnsavedTabs();
+    // The image was saved or let go: its copy is not needed any more.
+    void ReleaseKeptCopy(DocumentTab& tab);
+    // ----- timed copies -----
+    // Queues every image that needs one and begins with the first.
+    static void QueueTimedCopies();
+    static void BeginNextTimedCopy();
+    // Takes the image and starts the thread that writes it; false when there
+    // was nothing to copy, or it could not be.
+    bool BeginTimedCopy(DocumentTab& tab);
+    // Waits for the copy being written and gives it to its image in place of
+    // the older one - or removes it, when the image was saved or let go since.
+    static void SettleTimedCopy();
+    bool HasUnsavedWork(const DocumentTab& tab) const;   // unsaved changes, or a text being typed
+    // The layers of the image on show as a copy should have them: with the
+    // text being typed, without the preview of a filter's window.
+    std::vector<std::shared_ptr<UCRasterLayer>> LayersForCopy() const;
+    // Opens the copies from `index` on, each in a tab, asking for a protected
+    // one's password. One that is not opened stays for the next start.
+    void OpenKeptCopies(std::shared_ptr<std::vector<PaintRecoveryCopy>> copies, size_t index);
     void CmdCloseTab();
     void CmdNextTab(int delta);
 
@@ -415,6 +451,11 @@ private:
     // Puts what was typed into the document and closes the editor. A new text
     // left empty adds nothing; an edited text emptied is removed.
     void CommitTextEdit();
+    // Whether the editor holds words the document does not have yet; the
+    // layer they make - on top of session.layer's place, or a new one.
+    bool TypedTextWaits() const;
+    std::shared_ptr<UCRasterLayer> RenderTypedText(const TextEditSession& session, const UCRichDocument& words,
+                                                   std::string& error) const;
     bool IsEditingText() const { return textSession != nullptr; }
     // Keeps the editor on the box as the view zooms and pans, and as tall as
     // what is typed.

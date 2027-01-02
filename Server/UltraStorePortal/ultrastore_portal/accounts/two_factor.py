@@ -9,9 +9,8 @@ which is used up - at the portal's sign-in page and at the sign-in of the
 team's applications (operators.py). A code is taken once: the time step of
 the last one is kept.
 
-Somebody who lost both the app and the codes asks an operator, who - after
-checking who is asking another way - removes the second factor in the admin
-site (the account's page there, *Second factor*).
+Somebody who lost both the app and the codes asks for help: two operators
+take it off, three days after the person was told (factor_removal.py).
 """
 
 from __future__ import annotations
@@ -25,6 +24,15 @@ from .models import TwoFactor
 
 def of(user) -> TwoFactor | None:
     return TwoFactor.objects.filter(user=user).first()
+
+
+def asked_at_sign_in(user) -> bool:
+    """Whether this sign-in needs the code. One whose removal is due is
+    taken off first, so that nobody waits for the daily maintenance."""
+    from . import factor_removal   # it uses this module
+
+    factor_removal.carry_out_due(user)
+    return is_on(user)
 
 
 def is_on(user) -> bool:
@@ -87,13 +95,18 @@ def check(user, code: str) -> bool:
     if record is None or not code:
         return False
     if len(code) == 6 and code.isdigit():
-        return _take(record, code)
-    hashed = totp.hash_recovery(code)
-    if hashed not in record.recovery:
-        return False
-    record.recovery = [kept for kept in record.recovery if kept != hashed]
-    record.save(update_fields=["recovery"])
-    return True
+        good = _take(record, code)
+    else:
+        hashed = totp.hash_recovery(code)
+        good = hashed in record.recovery
+        if good:
+            record.recovery = [kept for kept in record.recovery if kept != hashed]
+            record.save(update_fields=["recovery"])
+    if good:
+        from . import factor_removal   # it uses this module
+
+        factor_removal.has_it(user)
+    return good
 
 
 @transaction.atomic

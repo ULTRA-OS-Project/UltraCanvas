@@ -40,6 +40,7 @@
   "Amount": "Miktar",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "Büyütmenin kaybettiği netliğin bir kısmını geri kazanmak için ölçeklemeden sonra keskinlik maskesi",
   "Anchor:": "Bağlantı noktası:",
+  "and {0} more": "ve {0} tane daha",
   "Anti-aliased": "Kenar yumuşatma",
   "Anti-aliased edge": "Yumuşatılmış kenar",
   "Apply or reset the adjustments first": "Önce ayarlamaları uygulayın veya sıfırlayın",
@@ -222,6 +223,7 @@
     "one": "Daha önce girilen {n} parolanın hiçbiri bu dosyayı açmıyor.",
     "other": "Daha önce girilen {n} parolanın hiçbiri bu dosyayı açmıyor."
   },
+  "Not now": "Şimdi değil",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "Hiçbir şey doldurulmadı: renk tamamen saydam. Alanı saydam yapmak için Modu Değiştir olarak ayarlayın",
   "Nothing is selected": "Hiçbir şey seçili değil",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "Hiçbir şey seçili değil: önce bir seçim aracıyla veya Kırp aracıyla bir alan sürükleyin",
@@ -237,6 +239,10 @@
   "Open in new tab": "Yeni sekmede aç",
   "Open or Merge": "Aç veya birleştir",
   "Open {0}": "{0} aç",
+  "Open {n} unsaved image again?": {
+    "one": "Kaydedilmemiş {n} görüntü yeniden açılsın mı?",
+    "other": "Kaydedilmemiş {n} görüntü yeniden açılsın mı?"
+  },
   "Opened {0}": "{0} açıldı",
   "Opened {0} (password-protected)": "{0} açıldı (parola korumalı)",
   "Outline (foreground)": "Kontur (ön plan)",
@@ -384,6 +390,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - Ölümcül hata",
   "UltraPaint - Settings": "UltraPaint - Ayarlar",
   "UltraPaint cannot open {0}": "UltraPaint {0} dosyasını açamıyor",
+  "UltraPaint was closed before these changes were saved:": "UltraPaint, bu değişiklikler kaydedilmeden önce kapatıldı:",
   "Undo (Ctrl+Z)": "Geri al (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "Geri al: {0} (Ctrl+Z)",
   "Unhandled exception: {0}": "İşlenmeyen istisna: {0}",
@@ -402,6 +409,7 @@
     "other": "{0} ve {n} dosya daha"
   },
   "{0} could not be applied": "{0} uygulanamadı",
+  "{0} has been changed since, so its unsaved version opens as a new image": "{0} o zamandan beri değişti, bu yüzden kaydedilmemiş sürümü yeni görüntü olarak açılıyor",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

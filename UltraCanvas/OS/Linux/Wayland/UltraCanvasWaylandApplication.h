@@ -260,6 +260,8 @@ namespace UltraCanvas {
         void RemoveGlobal(uint32_t name);
         void UpdateSeatDevices();
         void DispatchPendingEvents();
+        // The compositor is gone: the main loop ends, after onDisplayLost.
+        void ConnectionLost();
         UCEvent MakeEvent(UltraCanvasWaylandWindow* window, UCEventType type) const;
         void FillModifiers(UCEvent& event) const;
     };

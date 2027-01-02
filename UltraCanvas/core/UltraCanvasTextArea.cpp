@@ -2932,6 +2932,13 @@ namespace UltraCanvas {
         }
     }
 
+    Size2Df UltraCanvasTextArea::MeasureOwnContent(std::optional<float> /*definiteContentWidth*/,
+                                                   const CSSLayout::LayoutContext& /*ctx*/) {
+        const double rows = kRowsWithoutHeight * ThemeLineHeight(style.fontStyle.fontSize) * style.lineHeight;
+        const float text = static_cast<float>(std::ceil(rows)) + 2.f * style.textPadding;
+        return Size2Df(0.f, std::max(0.f, text - GetTotalPaddingVertical()));
+    }
+
     float UltraCanvasTextArea::MeasureContentHeight() {
         auto ctx = GetRenderContext();
         if (!ctx) return GetContentHeight();
@@ -5592,6 +5599,7 @@ namespace UltraCanvas {
         style.fontStyle.fontSize = size;
         isNeedRecalculateVisibleArea = true;
         isNeedRebuildLineLayouts = true;
+        if (this->size.height.isAuto()) InvalidateLayout();   // rows of its text tall
         RequestRedraw();
     }
 
@@ -5600,6 +5608,7 @@ namespace UltraCanvas {
         style.fontStyle.fontSize = size;
         isNeedRecalculateVisibleArea = true;
         isNeedRebuildLineLayouts = true;
+        if (this->size.height.isAuto()) InvalidateLayout();   // rows of its text tall
         RequestRedraw();
     }
 

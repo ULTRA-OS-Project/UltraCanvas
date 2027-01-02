@@ -24,9 +24,12 @@ set(ULTRADESKTOP_UI_SOURCES
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopClipboardPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopClockPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopDevicePanel.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopDock.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopEarthArchive.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopEarthMovie.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopEarthPlayer.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopEdgeBar.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopHidingBar.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopPanelRow.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopLiveWallpaper.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopPanelTheme.cpp

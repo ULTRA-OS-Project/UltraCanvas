@@ -40,20 +40,41 @@
 <div class="card form-wide"><div class="card-body">
   <h2>The buyer may still be charged</h2>
   <p class="text-secondary">The licence is taken back, and {{ provider }} has not ended the recurring payment <span class="font-monospace">{{ order.rec_payment_id }}</span> yet. It is asked again every day; the notes say why it did not work.</p>
-  {% if may.money_manage %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="end_recurring"><button class="btn btn-primary">Ask {{ provider }} again now</button></form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
+  {% if may.orders_refund %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="end_recurring"><button class="btn btn-primary">Ask {{ provider }} again now</button></form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
 </div></div>
 {% endif %}
-{% if order.paid_at and left > 0 %}
+{% if asked %}
+<div class="card form-wide"><div class="card-body">
+  <h2>A refund is asked for</h2>
+  <dl class="facts">
+    <dt>Amount</dt><dd><b>{{ asked.amount }} {{ asked.currency }}</b></dd>
+    <dt>Asked by</dt><dd>{{ asked.asked_by.display_name|default:"somebody" }}, {{ asked.asked_at|date:"j F Y, H:i" }}</dd>
+    <dt>Why</dt><dd>{{ asked.note }}</dd>
+    {% if asked.revoke is not None %}<dt>The licence</dt><dd>{{ asked.revoke|yesno:"is taken back,is left" }}</dd>{% endif %}
+  </dl>
+  {% if asked.asked_by_id == user.pk %}<form method="post">{% csrf_token %}<input type="hidden" name="request" value="{{ asked.pk }}"><button class="btn btn-outline-secondary" name="action" value="withdraw">Take it back</button> <span class="text-secondary small">Somebody else decides on what you ask for.</span></form>
+  {% elif may.money_manage %}<form method="post">
+    {% csrf_token %}<input type="hidden" name="request" value="{{ asked.pk }}">
+    <div class="mb-3"><label class="form-label" for="answer">Your answer</label><input class="form-control" id="answer" type="text" name="answer" maxlength="300"><div class="form-text">For whoever asked; needed to decline.</div></div>
+    {% if factor %}<div class="mb-3"><label class="form-label" for="code">Your two-factor code</label><input class="form-control" id="code" type="text" name="code" maxlength="32" autocomplete="one-time-code">
+      <div class="form-text">Money that went back does not return: the code your authenticator app shows now.</div></div>{% endif %}
+    <div class="d-flex flex-wrap gap-2"><button class="btn btn-soft-danger" name="action" value="make">Give {{ asked.amount }} {{ asked.currency }} back</button><button class="btn btn-outline-secondary" name="action" value="decline">Decline</button></div>
+  </form>{% else %}<p class="text-secondary mb-0">It waits for whoever manages the money.</p>{% endif %}
+</div></div>
+{% endif %}
+{% if order.paid_at and left > 0 and not asked %}
 <div class="card form-wide"><div class="card-body">
   <h2>Refund</h2>
-  <p class="text-secondary">Through {{ provider }}, of the latest payment. {{ left }} {{ order.currency }} is left to give back.{% if order.cycle %} When the licence is taken back, the subscription ends and the buyer is charged no more.{% endif %}</p>
-  {% if may.money_manage %}<form method="post" onsubmit="return confirm('Give the money back?')">
+  <p class="text-secondary">Through {{ provider }}, of the latest payment. {{ left }} {{ order.currency }} is left to give back.{% if limit is not None %} You give back up to <b>{{ limit }} EUR</b> of it alone; more is asked for, and decided by whoever manages the money.{% endif %}{% if order.cycle %} When the licence is taken back, the subscription ends and the buyer is charged no more.{% endif %}</p>
+  {% if may.orders_refund %}<form method="post" onsubmit="return confirm('Give the money back?')">
     {% csrf_token %}<input type="hidden" name="once" value="{{ once }}">
     <div class="mb-3"><label class="form-label" for="amount">Amount</label><input class="form-control" id="amount" type="text" name="amount" placeholder="The whole payment" inputmode="decimal">
       <div class="form-text">Empty refunds what is left of it.</div></div>
     <div class="mb-3"><label class="form-label" for="revoke">The licence</label>
       <select class="form-select" id="revoke" name="revoke"><option value="">{% if order.cycle %}Take it back when the running period is refunded{% else %}Take it back when everything paid is refunded{% endif %}</option><option value="yes">Take it back now</option><option value="no">Leave it{% if order.cycle %}, and the subscription{% endif %}</option></select></div>
     <div class="mb-3"><label class="form-label" for="note">Note</label><input class="form-control" id="note" type="text" name="note" maxlength="250"></div>
+    {% if factor %}<div class="mb-3"><label class="form-label" for="code">Your two-factor code</label><input class="form-control" id="code" type="text" name="code" maxlength="32" autocomplete="one-time-code" required>
+      <div class="form-text">Money that went back does not return: the code your authenticator app shows now.</div></div>{% endif %}
     <button class="btn btn-soft-danger">Refund</button>
   </form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
 </div></div>

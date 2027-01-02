@@ -487,6 +487,14 @@ void AuthenticatorWindow::Lock(const std::string& reason) {
     if (window_ && !window_->IsMinimized()) ShowLockScreen();
 }
 
+bool AuthenticatorWindow::QuitLocked() {
+    if (!locked_) return false;
+    ClearClipboardIfOurs();
+    store_.Close();
+    app_.RequestExit();
+    return true;
+}
+
 void AuthenticatorWindow::ShowLockScreen() {
     if (lockDialog_) return;
 
@@ -502,11 +510,7 @@ void AuthenticatorWindow::ShowLockScreen() {
         if (!unlocked) return unlocked.message;
         return std::string();
     };
-    dialog->onQuit = [this]() {
-        ClearClipboardIfOurs();
-        store_.Close();
-        app_.RequestExit();
-    };
+    dialog->onQuit = [this]() { QuitLocked(); };
     dialog->onForgot = [this]() { OpenRecoverVaultDialog(); };
     dialog->onResult = [this](DialogResult result) {
         lockDialog_.reset();

@@ -40,6 +40,7 @@
   "Amount": "Quantità",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "Una maschera di contrasto dopo il ridimensionamento, per recuperare parte della nitidezza che un ingrandimento perde",
   "Anchor:": "Ancoraggio:",
+  "and {0} more": "e altri {0}",
   "Anti-aliased": "Anti-alias",
   "Anti-aliased edge": "Bordo anti-alias",
   "Apply or reset the adjustments first": "Applica o reimposta prima le regolazioni",
@@ -222,6 +223,7 @@
     "one": "Nessuna delle {n} password inserite prima apre questo file.",
     "other": "Nessuna delle {n} password inserite prima apre questo file."
   },
+  "Not now": "Non ora",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "Nulla è stato riempito: il colore è completamente trasparente. Imposta Modalità su Sostituisci per rendere trasparente l'area",
   "Nothing is selected": "Nessuna selezione",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "Nessuna selezione: trascina prima un'area con uno strumento di selezione o con lo strumento Ritaglia",
@@ -237,6 +239,10 @@
   "Open in new tab": "Apri in una nuova scheda",
   "Open or Merge": "Apri o unisci",
   "Open {0}": "Apri {0}",
+  "Open {n} unsaved image again?": {
+    "one": "Riaprire {n} immagine non salvata?",
+    "other": "Riaprire {n} immagini non salvate?"
+  },
   "Opened {0}": "Aperto {0}",
   "Opened {0} (password-protected)": "Aperto {0} (protetto da password)",
   "Outline (foreground)": "Contorno (primo piano)",
@@ -384,6 +390,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - Errore irreversibile",
   "UltraPaint - Settings": "UltraPaint - Impostazioni",
   "UltraPaint cannot open {0}": "UltraPaint non può aprire {0}",
+  "UltraPaint was closed before these changes were saved:": "UltraPaint è stato chiuso prima che queste modifiche fossero salvate:",
   "Undo (Ctrl+Z)": "Annulla (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "Annulla {0} (Ctrl+Z)",
   "Unhandled exception: {0}": "Eccezione non gestita: {0}",
@@ -402,6 +409,7 @@
     "other": "{0} e altri {n} file"
   },
   "{0} could not be applied": "Impossibile applicare {0}",
+  "{0} has been changed since, so its unsaved version opens as a new image": "{0} è cambiato nel frattempo, quindi la versione non salvata si apre come nuova immagine",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

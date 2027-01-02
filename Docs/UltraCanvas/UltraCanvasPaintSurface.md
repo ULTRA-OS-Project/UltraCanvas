@@ -98,7 +98,8 @@ extension (`IsProjectFile` is true for both, `IsUCDFile` for the first):
 - **`.ucd`, a UCD layered image** (`SaveUCD` / `LoadUCD`): the UltraCanvas
   Document container, revision 2.1, descriptor `UCBitmap`
   (`Docs/UltraCanvas/UCD-FileFormat-v2.md`, section 4.7). A `LAYR` section
-  holds the stack; each layer's pixels are a raw RGBA `BMAP` (deflated); each
+  holds the stack; each layer's pixels are a raw RGBA `BMAP` (deflated for
+  speed: a 24-megapixel photo is saved in about two seconds); each
   text layer's words are a `UCTF` text frame - the box, the default font, size
   and colour, and the rich text as an OpenDocument text. A PNG thumbnail of
   the composite (256 px on the longer side) sits right after the header, so a
@@ -108,6 +109,12 @@ extension (`IsProjectFile` is true for both, `IsUCDFile` for the first):
   read leaves its layer the bitmap it shows. The resolution (`GetDpiX`,
   `GetDpiY`) and the colour profile (`GetColourProfile`) are kept after the
   stack (UCD 2.3).
+
+  `TakeUCDCopy(error)` takes the image as it is now, for another thread to
+  write while the document goes on changing. It needs the memory of one more
+  image and leaves the thumbnail out; `UCD::Writer::WriteToFile` of what it
+  returns (`UltraCanvasUCDContainer.h`) packs and writes it. UltraPaint keeps
+  its copies of unsaved images this way.
 
   **Password-protected** (UCD 2.2): `SetUCDPassword(password, hidePreview)`
   makes every later `SaveUCD` encrypt the file (Argon2id key,

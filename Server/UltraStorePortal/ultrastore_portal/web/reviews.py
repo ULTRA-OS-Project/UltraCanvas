@@ -162,7 +162,7 @@ def answer(request, pk: int):
     return redirect(reverse("console:reviews") + f"#review-{review.pk}")
 
 
-@operator_required(to="reports.handle")
+@operator_required("reports", to="reports.handle")
 def operator_review(request, pk: int):
     review = get_object_or_404(AppReview.objects.select_related("app__publisher", "author"), pk=pk)
     form = RemoveForm(request.POST or None)

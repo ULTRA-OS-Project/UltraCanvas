@@ -1,3 +1,14 @@
+#### 2027-01-02 *1.107.71*
+- **An extension can bring a display type of its own.** `UltraFilerExtension`
+  is told of each folder display as it is made (`OnFilerCreated`) and when the
+  user chooses another display type (`OnViewChosen`); *Force-directed tree* and
+  *3D* are in the *View* box on every display that has a view for them. Without
+  an extension nothing changes, and a folder remembered in such a type opens
+  in the one shown before.
+- **UltraFiler no longer crashes or hangs when the system tells it to quit (Linux),**
+  at a logout for example. It closes its windows and ends in the usual order; a
+  copy left hanging kept the next start from opening.
+
 #### 2027-01-01 *1.107.70*
 - **The corners are the framework's, and the person's choice.** Buttons, fields,
   lists and menus have the corners of every other application, 4, 8 and 3 px,

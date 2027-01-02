@@ -39,6 +39,7 @@
   "Amount": "ปริมาณ",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "อันชาร์ปมาสก์หลังการปรับสเกล เพื่อเรียกความคมชัดบางส่วนที่สูญเสียไปจากการขยายกลับมา",
   "Anchor:": "จุดยึด:",
+  "and {0} more": "และอีก {0} รายการ",
   "Anti-aliased": "ลบรอยหยัก",
   "Anti-aliased edge": "ขอบลบรอยหยัก",
   "Apply or reset the adjustments first": "นำการปรับแต่งไปใช้หรือรีเซ็ตก่อน",
@@ -220,6 +221,7 @@
   "None of the {n} password given before opens this one.": {
     "other": "รหัสผ่าน {n} รายการที่ป้อนไว้ก่อนหน้าไม่มีรายการใดเปิดไฟล์นี้ได้"
   },
+  "Not now": "ไม่ใช่ตอนนี้",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "ไม่ได้เติมสี: สีโปร่งใสทั้งหมด ตั้งโหมดเป็น \"แทนที่\" เพื่อทำให้บริเวณนั้นโปร่งใส",
   "Nothing is selected": "ไม่มีส่วนที่เลือก",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "ไม่มีส่วนที่เลือก: ลากบริเวณด้วยเครื่องมือเลือกหรือเครื่องมือครอบตัดก่อน",
@@ -235,6 +237,9 @@
   "Open in new tab": "เปิดในแท็บใหม่",
   "Open or Merge": "เปิดหรือผสาน",
   "Open {0}": "เปิด {0}",
+  "Open {n} unsaved image again?": {
+    "other": "เปิดรูปภาพที่ยังไม่ได้บันทึก {n} รูปอีกครั้งหรือไม่"
+  },
   "Opened {0}": "เปิด {0} แล้ว",
   "Opened {0} (password-protected)": "เปิด {0} แล้ว (ป้องกันด้วยรหัสผ่าน)",
   "Outline (foreground)": "เส้นขอบ (สีพื้นหน้า)",
@@ -382,6 +387,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - ข้อผิดพลาดร้ายแรง",
   "UltraPaint - Settings": "UltraPaint - การตั้งค่า",
   "UltraPaint cannot open {0}": "UltraPaint เปิด {0} ไม่ได้",
+  "UltraPaint was closed before these changes were saved:": "UltraPaint ถูกปิดก่อนที่จะบันทึกการเปลี่ยนแปลงเหล่านี้:",
   "Undo (Ctrl+Z)": "เลิกทำ (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "เลิกทำ {0} (Ctrl+Z)",
   "Unhandled exception: {0}": "ข้อยกเว้นที่ไม่ได้จัดการ: {0}",
@@ -399,6 +405,7 @@
     "other": "{0} และอีก {n} ไฟล์"
   },
   "{0} could not be applied": "ใช้ {0} ไม่ได้",
+  "{0} has been changed since, so its unsaved version opens as a new image": "{0} มีการเปลี่ยนแปลงหลังจากนั้น เวอร์ชันที่ยังไม่ได้บันทึกจึงเปิดเป็นรูปภาพใหม่",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

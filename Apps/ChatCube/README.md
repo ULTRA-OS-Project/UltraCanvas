@@ -698,9 +698,10 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    Escape stops choosing. Its **Forward** button opens a window over
    ChatCube that asks where they go: first the network, when more than one
    is signed in with chats (with one, that step is skipped); then that
-   network's chats, each with a box and a search over their names. Under
-   the list it shows what is forwarded, and a field adds a message of your
-   own, which goes after them. **Send** sends the messages chosen, in the
+   network's chats, each with a box and its picture, and a search over
+   their names. Under the list it shows what is forwarded, a picture beside
+   its words, and a field adds a message of your own, which goes after
+   them. **Send** sends the messages chosen, in the
    chat's order, to every chat ticked, and then your words; a file not on
    this computer yet is fetched first. They go as new messages from you:
    the networks are not told they were forwarded.

@@ -26,8 +26,9 @@ from django.utils import timezone
 from ultrastore_portal import qr
 from ultrastore_portal import settings as portal_settings
 from ultrastore_portal.accounts import closure
-from ultrastore_portal.accounts.models import User
-from ultrastore_portal.affiliates import documents, services, stats, texts
+from ultrastore_portal.accounts.models import Counted, User
+from ultrastore_portal import texts
+from ultrastore_portal.affiliates import documents, services, stats, verification
 from ultrastore_portal.affiliates.models import (AffiliatePayout, AffiliateProfile, AffiliateReport, Attribution, Binding, Boost, Click, ClickDay,
                                                 Commission, Holdback, OrderVisit, Sanction, TextSent)
 from ultrastore_portal.billing import payouts
@@ -36,12 +37,16 @@ from ultrastore_portal.identity import provider
 from ultrastore_portal.identity.models import Client, Grant
 from ultrastore_portal.billing.models import Order, Payment
 from ultrastore_portal.store.models import AuditEntry, PublisherMember
+from ultrastore_portal.verify import people
+from ultrastore_portal.verify import services as verify
+from ultrastore_portal.verify.models import Proof
 
 from .test_billing import SKRILL, BillingCase
 from .test_portal import PASSWORD
 
 D = Decimal
 BORN = dt.date(1990, 5, 17)
+VERIFY = override_settings(VERIFY=True, VERIFY_KEY="5a" * 32)   # UltraVerify switched on, which the cases are set up without
 BUDGETSMS = {"BUDGETSMS_USERNAME": "ultraosdev", "BUDGETSMS_USERID": "123456", "BUDGETSMS_HANDLE": "s3cret"}
 
 
@@ -405,6 +410,8 @@ class ReversalTests(AffiliateCase):
 
 
 class IdentityTests(AffiliateCase):
+    databases = "__all__"
+
     def test_a_profile_is_active_once_the_phone_and_the_identity_are_proven(self):
         ben = self.affiliate("ben", active=False)
         self.assertEqual((ben.state, ben.identified), ("applied", False))
@@ -432,6 +439,135 @@ class IdentityTests(AffiliateCase):
             services.activate(twin, self.operator, id_name="anna example", id_birth_date=BORN, id_document="passport", id_country="de",
                               id_expires=None, phone_confirmed=True)
         self.assertIn("anna", str(refused.exception))
+
+    def verified(self, profile, name="Ben Example", strength=Proof.MET, **changes):
+        """UltraVerify's check of an affiliate, as a video call leaves it."""
+        people.take_over(profile.user_id, **{**dict(name=name, birthday=BORN, document="id_card", country="AT", expires=None, at=timezone.now(), by=None), **changes})
+        Proof.objects.filter(account=profile.user_id, kind=Proof.IDENTITY).update(strength=strength)
+
+    @VERIFY
+    def test_with_ultraverify_the_programme_asks_and_writes_nothing_down(self):
+        ben = self.affiliate("ben", active=False)
+        facts = dict(id_name="Ben Example", id_birth_date=BORN, id_document="id_card", id_country="at", id_expires=None)
+        with self.assertRaisesRegex(services.AffiliateError, "UltraVerify checks"):
+            services.activate(ben, self.operator, **facts)
+        with self.assertRaisesRegex(services.AffiliateError, "not checked yet"):
+            services.take_in(ben, self.operator, phone_confirmed=True)
+        self.verified(ben, strength=Proof.SEEN)
+        with self.assertRaisesRegex(services.AffiliateError, "not checked yet"):    # a look at a document is not enough for a new one
+            services.take_in(ben, self.operator, phone_confirmed=True)
+        Proof.objects.filter(kind=Proof.IDENTITY).update(strength=Proof.MET)
+        with self.assertRaisesRegex(services.AffiliateError, "phone number is not proven"):
+            services.take_in(ben, self.operator)
+        services.send_phone_code(ben)
+        number, text = texts.outbox[-1]
+        self.assertEqual(number, "+491701234567")
+        self.assertFalse(services.confirm_phone(ben, "nothing"))
+        self.assertTrue(services.confirm_phone(ben, text.split()[0]))
+        self.assertTrue(people.reached_at(ben.user_id, ben.phone))                  # proven once, for everybody
+        services.take_in(ben, self.operator)
+        ben.refresh_from_db()
+        self.assertEqual((ben.state, ben.identified, ben.id_name, ben.id_birth_date, ben.id_country, ben.id_checked_by), ("active", True, "", None, "", self.operator))
+        self.assertEqual(len(ben.person_hash), 64)
+
+    @VERIFY
+    def test_with_ultraverify_nobody_under_eighteen(self):
+        ben = self.affiliate("ben", active=False)
+        self.verified(ben, birthday=timezone.localdate() - dt.timedelta(days=17 * 365))
+        with self.assertRaisesRegex(services.AffiliateError, "eighteen or older"):
+            services.take_in(ben, self.operator, phone_confirmed=True)
+
+    def test_what_was_written_down_moves_and_is_gone_here(self):
+        day = dt.datetime(2026, 3, 4, 12, tzinfo=dt.timezone.utc)
+        AffiliateProfile.objects.filter(pk=self.anna.pk).update(id_checked_at=day)
+        before = AffiliateProfile.objects.get(pk=self.anna.pk)
+        self.assertEqual(services.maintain()["moved"], 0)                           # not before it is switched on
+        with VERIFY:
+            self.assertEqual((services.maintain()["moved"], services.maintain()["moved"]), (1, 0))
+            self.anna.refresh_from_db()
+            self.assertEqual((self.anna.id_name, self.anna.id_birth_date, self.anna.id_document, self.anna.id_country, self.anna.id_expires), ("", None, "", "", None))
+            self.assertEqual((self.anna.state, self.anna.identified, self.anna.id_checked_at), ("active", True, day))
+            proof = verify.checked(self.anna.user_id)
+            self.assertEqual((proof.strength, proof.at, proof.by, proof.method), (Proof.SEEN, day, before.id_checked_by_id, "affiliates"))
+            self.assertEqual(verify.opened_person(proof)["birthday"], BORN.isoformat())
+            self.assertEqual(verify.age_over(self.anna.user_id), 18)
+            self.assertTrue(people.reached_at(self.anna.user_id, self.anna.phone))
+            twin = self.affiliate("twin", active=False)                              # one person, one profile, as before
+            self.verified(twin, name="anna example", country=before.id_country)
+            with self.assertRaisesRegex(services.AffiliateError, "anna"):
+                services.take_in(twin, self.operator, phone_confirmed=True)
+
+    def test_who_was_checked_and_deleted_it_is_not_written_down_again(self):
+        """The programme's own record moves with the first daily run; the
+        person may have been met, and gone again, before it."""
+        with VERIFY:
+            self.verified(self.anna)
+            verify.withdraw_identity(self.anna.user)                # their age stays: it is proven
+            self.assertEqual(services.maintain()["moved"], 1)
+            self.assertEqual((verify.checked(self.anna.user_id), verify.age_over(self.anna.user_id)), (None, 18))
+            self.anna.refresh_from_db()
+            self.assertEqual((self.anna.id_name, self.anna.id_birth_date), ("", None))
+
+    def test_without_the_key_it_stays_where_it_is(self):
+        with VERIFY, override_settings(VERIFY_KEY=""), self.assertLogs("ultrastore_portal.affiliates.verification", "ERROR"):
+            self.assertEqual(services.maintain()["moved"], 0)
+        self.anna.refresh_from_db()
+        self.assertEqual(self.anna.id_name, "Anna Example")
+
+    def test_a_banned_person_stays_known_without_a_name(self):
+        services.sanction(self.anna, self.operator, "ban", rule="4", facts="Bought through their own links.")
+        closure.erase(User.objects.get(pk=self.anna.user_id))
+        with VERIFY:
+            services.maintain()
+            self.anna.refresh_from_db()
+            self.assertEqual((self.anna.id_name, self.anna.id_birth_date, len(self.anna.person_hash)), ("", None, 64))
+            self.assertFalse(Proof.objects.exists())
+            again = self.affiliate("again", active=False)
+            self.verified(again, name="Anna Example", country="DE")
+            with self.assertRaisesRegex(services.AffiliateError, "has an affiliate profile already"):
+                services.take_in(again, self.operator, phone_confirmed=True)
+        again.refresh_from_db()                                                      # nor with UltraVerify off again
+        with override_settings(VERIFY_KEY="5a" * 32), self.assertRaisesRegex(services.AffiliateError, "already"):
+            services.activate(again, self.operator, id_name="Anna Example", id_birth_date=BORN, id_document="passport", id_country="DE", id_expires=None, phone_confirmed=True)
+
+    def test_who_was_there_before_is_asked_and_goes_on(self):
+        with VERIFY:
+            mail.outbox.clear()
+            with self.captureOnCommitCallbacks(execute=True):
+                self.assertEqual(services.maintain()["asked"], 1)
+            self.assertEqual([(m.to, "go on being paid" in m.body) for m in mail.outbox], [([self.anna.user.email], True)])
+            self.assertTrue(mail.outbox[-1].body.rstrip().endswith("/verify/") or "/verify/\n" in mail.outbox[-1].body, mail.outbox[-1].body)   # the page with what to do
+            self.assertEqual(services.maintain()["asked"], 0)
+            last = verification.due()
+            self.anna.refresh_from_db()
+            self.assertEqual((verification.asked_by(self.anna), [p.handle for p in verification.not_met()]), (last, ["anna"]))
+            self.client.force_login(self.anna.user)
+            self.assertIn("go on being paid", self.client.get("/affiliate/").content.decode())
+            with mock.patch("ultrastore_portal.affiliates.verification.timezone.localdate", return_value=last - dt.timedelta(days=20)):
+                self.assertEqual((verification.remind(), verification.remind()), (1, 0))
+            Proof.objects.filter(account=self.anna.user_id, kind=Proof.IDENTITY).update(strength=Proof.MET)
+            self.assertEqual((verification.asked_by(self.anna), verification.not_met()), (None, []))
+
+    @VERIFY
+    def test_the_pages_say_what_ultraverify_says(self):
+        ben = self.affiliate("ben", active=False)
+        AffiliateProfile.objects.filter(pk=ben.pk).update(legal_name="Ben Example")
+        self.client.force_login(ben.user)
+        self.assertIn("Have your identity checked by UltraVerify", self.client.get("/affiliate/").content.decode())
+        address = f"/operator/affiliates/{ben.pk}/"
+        self.client.force_login(self.operator)
+        page = self.client.get(address).content.decode()
+        self.assertIn("meets them in a video call", page)
+        self.assertNotIn("review-id_birth_date", page)
+        self.verified(ben)
+        page = self.client.get(address).content.decode()
+        self.assertIn("is the one that was checked", page)
+        self.assertNotIn(BORN.isoformat(), page)
+        self.client.post(address, {"action": "activate"})
+        self.assertEqual(AffiliateProfile.objects.get(pk=ben.pk).state, "applied")   # the number is not proven, and nobody said it is
+        self.client.post(address, {"action": "activate", "phone_confirmed": "on"})
+        self.assertEqual(AffiliateProfile.objects.get(pk=ben.pk).state, "active")
+        self.assertEqual(self.client.get("/operator/affiliates/?state=not_met").content.decode().count('<td class="font-monospace">anna</td>'), 1)
 
     def test_few_texts_go_to_one_number_and_for_one_profile(self):
         """Every text is the operator's money: three a day to one number
@@ -533,7 +669,7 @@ class IdentityTests(AffiliateCase):
         self.sign_in("ben@example.org")
         for answer, why in ((b"ERR 1001", "not enough credit"), (b"ERR 2010", "2010"), (b"<html>maintenance</html>", "neither OK nor ERR"),
                             (b"", "neither OK nor ERR"), (URLError("connection refused"), "connection refused")):
-            cache.clear()                                                         # three texts an hour
+            Counted.objects.filter(what="affiliate-text").delete()                # three texts an hour
             with self.subTest(answer=answer), override_settings(**BUDGETSMS), budgetsms_answers(answer), \
                     self.assertLogs(texts.log, "WARNING") as logged:
                 self.client.post("/affiliate/phone/")

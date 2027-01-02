@@ -88,6 +88,10 @@ bool SoundMixer::Take(double until, std::vector<float>& out, double& at) {
     return true;
 }
 
+void SoundMixer::Restart(int source) {
+    if (source >= 0 && source < static_cast<int>(sources_.size())) sources_[static_cast<size_t>(source)].next = -1;
+}
+
 double SoundMixer::LastHeard(int source) const {
     if (source < 0 || source >= static_cast<int>(sources_.size())) return -1.0;
     return sources_[static_cast<size_t>(source)].lastHeard;
@@ -117,6 +121,10 @@ bool UltraSnipSound::StartSource(int source, std::string& error) {
     config.channels = SoundMixer::kChannels;      // a mono microphone is on both sides
     config.sampleType = AudioSampleType::PCM_F32;
     config.mode = AudioCaptureMode::Live;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        mixer_.Restart(source);
+    }
     recorder = std::make_unique<UltraCanvasAudioRecorder>(config);
     recorder->onLiveFrame = [this, source](const AudioLiveFrame& frame) {
         const double now = clock_ ? clock_() : -1.0;
@@ -135,20 +143,53 @@ bool UltraSnipSound::Open(bool computer, bool microphone, std::function<double()
     clock_ = std::move(clock);
     mixer_ = SoundMixer(2);
     computerMissing_ = false;
+    microphoneSince_ = 0.0;
     std::string reason;
-    if (microphone) {
-        const DesktopAudioInput input = UltraCanvasDesktopShell::ReadAudioInput();
-        // available is false too where the system does not say: then the
-        // recorder itself finds out
-        if (input.count == 0) reason = Tr("No microphone is connected.");
-        else if (input.available && input.muted) reason = Tr("The microphone is switched off.");
-        else if (!StartSource(kMicrophone, reason)) reason = TrF("The microphone could not be opened ({0}).", reason);
-        if (!microphone_) {
-            if (error) *error = reason + " " + Tr("To record without it, switch Microphone off in Settings > Videos > Recording.");
-            return false;
-        }
+    if (microphone && !StartMicrophone(reason)) {
+        if (error) *error = reason + " " + Tr("To record without it, switch Microphone off in Settings > Videos > Recording.");
+        return false;
     }
     if (computer) computerMissing_ = !CanRecordComputer() || !StartSource(kComputer, reason);
+    return true;
+}
+
+bool UltraSnipSound::StartMicrophone(std::string& reason) {
+    const DesktopAudioInput input = UltraCanvasDesktopShell::ReadAudioInput();
+    // available is false too where the system does not say: then the
+    // recorder itself finds out
+    if (input.count == 0) reason = Tr("No microphone is connected.");
+    else if (input.available && input.muted) reason = Tr("The microphone is switched off for every program.");
+    else if (!StartSource(kMicrophone, reason)) reason = TrF("The microphone could not be opened ({0}).", reason);
+    return microphone_ != nullptr;
+}
+
+bool UltraSnipSound::SwitchComputer(bool on, std::string* error) {
+    if (on == ComputerOn()) return true;
+    computerMissing_ = false;
+    if (!on) {
+        computer_->Close();
+        computer_.reset();
+        return true;
+    }
+    std::string reason;
+    if (StartSource(kComputer, reason)) return true;
+    if (error) *error = TrF("The computer's sound could not be opened ({0}).", reason);
+    return false;
+}
+
+bool UltraSnipSound::SwitchMicrophone(bool on, double now, std::string* error) {
+    if (on == MicrophoneOn()) return true;
+    if (!on) {
+        microphone_->Close();
+        microphone_.reset();
+        return true;
+    }
+    std::string reason;
+    if (!StartMicrophone(reason)) {
+        if (error) *error = reason;
+        return false;
+    }
+    microphoneSince_ = now;
     return true;
 }
 
@@ -168,7 +209,7 @@ bool UltraSnipSound::Take(double until, std::vector<float>& out, double& at) {
 double UltraSnipSound::MicrophoneStoppedAt(double end) {
     if (!microphone_) return -1.0;
     std::lock_guard<std::mutex> lock(mutex_);
-    const double last = std::max(0.0, mixer_.LastHeard(kMicrophone));
+    const double last = std::max(microphoneSince_, mixer_.LastHeard(kMicrophone));
     return end - last > 2.0 ? last : -1.0;
 }
 

@@ -1,5 +1,7 @@
 # Apps/UltraPaint/UltraPaintWindow.cpp
 
+- **2.19.3** (2027-01-02) StartTimedCopies: every few minutes a copy of each image changed since its last one, written by a thread of its own
+- **2.19.2** (2027-01-02) unsaved images survive a quit that cannot ask (KeepUnsavedImages): a copy of each, offered at the next start and kept until the image is saved or let go
 - **2.19.1** (2027-01-01) the corners are the theme's
 - **2.19.0** (2026-12-29) a window built is shown to the registered extensions (UltraPaintExtension.h); UltraPaint has none
 - **2.18.0** the Adjust panel's Tint: its picker as the Colour card's, its colour the foreground's

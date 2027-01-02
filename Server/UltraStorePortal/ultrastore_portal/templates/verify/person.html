@@ -1,0 +1,17 @@
+{% extends "verify/base_verify.html" %}
+{% block title %}{{ shown.name }}: identity checked - UltraVerify{% endblock %}
+{% block meta %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<div class="narrow-lg">
+  <p class="mb-2"><span class="verify-mark">&#10003; {{ shown.mark }}</span></p>
+  <h1 class="mb-3">{{ shown.name }}</h1>
+  <section class="card mb-4"><div class="card-body">
+    <dl class="row mb-0">
+      <dt class="col-sm-4">What was checked</dt><dd class="col-sm-8">That this is their name, and that they are an adult</dd>
+      <dt class="col-sm-4">How</dt><dd class="col-sm-8">{{ shown.how }}</dd>
+      <dt class="col-sm-4">When</dt><dd class="col-sm-8">{{ shown.at|date:"j F Y" }}</dd>
+      <dt class="col-sm-4">Good until</dt><dd class="col-sm-8 mb-0">{{ shown.until|date:"j F Y" }}</dd>
+    </dl></div></section>
+  <p class="text-secondary small">They chose to show this. It says who they are, and nothing about whether what they write is right - and that somebody has no mark says nothing about them. Look at the address of this page: a mark that leads elsewhere is not ours.</p>
+</div>
+{% endblock %}

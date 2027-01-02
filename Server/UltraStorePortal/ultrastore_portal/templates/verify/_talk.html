@@ -1,0 +1,6 @@
+{% if talk %}<section class="card mb-4"><div class="card-body">
+  <h2 class="h5">What was said</h2>
+  {% for message in talk %}<div class="border-start border-3 ps-3 mb-3{% if message.from_operator %} border-primary-subtle{% endif %}">
+    <div class="small text-secondary">{{ message.get_kind_display }}, {{ message.created|date:"j F Y, H:i" }}</div>
+    <div class="text-prewrap">{{ message.text }}</div></div>{% endfor %}
+</div></section>{% endif %}

@@ -134,6 +134,8 @@ Profile ProfileOf(const JSONValue& v) {
     p.phone = Text(v, "phone");
     p.phoneVerified = Yes(v, "phone_verified");
     p.identityChecked = Yes(v, "identity_checked");
+    p.identityUrl = Text(v, "identity_url");
+    p.identityBy = Text(v, "identity_by");
     p.leaving = Yes(v, "leaving");
     p.payoutsFrom = Text(v, "payouts_from");
     p.created = Text(v, "created");

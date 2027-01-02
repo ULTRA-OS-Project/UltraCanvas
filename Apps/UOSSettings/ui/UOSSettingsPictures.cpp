@@ -5,6 +5,7 @@
 #include "UOSSettingsPictures.h"
 
 #include "UltraCanvasHostAppearance.h"   // HexOfColor
+#include "UltraCanvasItemMagnification.h"
 #include "UltraCanvasTextUtils.h"        // FormatFloatClassic
 #include "UltraCanvasTheme.h"
 
@@ -131,6 +132,32 @@ double Recency(int age) {
 
 // ===== DESKTOP > TASKBAR =====
 
+std::string TaskbarShown(const std::string& show) {
+    constexpr int kBar = 18;
+    constexpr double kTop = kHeight - kBar;
+    Art art;
+    const std::string accent = AccentHex();
+    if (show == "dodge") {
+        // The window over the bar's place, and the bar on its way out.
+        art.Window(14, 8, 104, kHeight - 8, accent, 8);
+        art.Line("M0 " + N(kTop) + "H" + N(kWidth), "#17181b", 1.5, "stroke-dasharray=\"3 2.600\"");
+        art.Line("M66 32v15", "#17181b", 2.4);
+        ArrowHead(art, 66, 57, 0, 1, 9, "#17181b");
+    } else if (show == "hide") {
+        // Out of sight, called up by the pointer at the edge.
+        art.Window(30, 8, 72, 34, accent, 8);
+        art.Line("M0 " + N(kTop) + "H" + N(kWidth), "#ffffff", 1.5, "stroke-dasharray=\"3 2.600\"");
+        Pointer(art, 88, 65);
+        art.Line("M66 76v-10", "#ffffff", 2.2);
+        ArrowHead(art, 66, 58, 0, -1, 8, "#ffffff");
+    } else {
+        art.Window(14, 8, 104, kTop - 12, accent, 8);
+        art.Box(0, kTop, kWidth, kBar, kTaskbar);
+        for (int i = 0; i < 4; ++i) art.Box(8 + 15 * i, kTop + 4, 10, 10, i == 1 ? accent : kIcon, 2.5);
+    }
+    return Drawing(art, kWidth, kHeight, true);
+}
+
 std::string AppsShown(bool ownScreenOnly) {
     Art art;
     const std::string accent = AccentHex();
@@ -234,6 +261,103 @@ std::string ToolApps(bool onTaskbarToo) {
     art.Disc(kWidth - 10, 10, 5, kIcon, 0.8);
     art.Box(kWidth - 15, 23, 10, 10, kIcon, 2.5, 0.7).Box(kWidth - 15.5, 37.5, 11, 11, accent, 2.5)
        .Frame(kWidth - 15.5, 37.5, 11, 11, "#ffffff", 1.3, 2.5).Box(kWidth - 15, 53, 10, 10, kIcon, 2.5, 0.7);
+    return Drawing(art, kWidth, kHeight, true);
+}
+
+// ===== DESKTOP > DOCK =====
+
+namespace {
+
+constexpr int kDockIcons = 5;
+
+// The dock in the middle of the foot, its lower edge at `foot`, with icons of
+// `icon`; the one at `grown` (-1: none) under the pointer, as large as
+// `magnification` has it, and its neighbours with it. The top of the grown one.
+double Dock(Art& art, double foot, double icon, int grown = -1, float scale = 1.0f) {
+    const double gap = icon * 0.4, pad = icon * 0.35;
+    const double length = kDockIcons * icon + (kDockIcons - 1) * gap;
+    const double left = (kWidth - length) / 2;
+    ItemMagnification magnification;
+    magnification.scale = scale;
+    magnification.radius = static_cast<float>(2.2 * (icon + gap));
+    magnification.amount = grown >= 0 ? 1.0f : 0.0f;
+    magnification.pointer = static_cast<float>(left + std::max(grown, 0) * (icon + gap) + icon / 2);
+    const auto place = [&magnification](double x) { return static_cast<double>(magnification.Place(static_cast<float>(x))); };
+    art.Box(place(left - pad), foot - icon - 2 * pad, place(left + length + pad) - place(left - pad), icon + 2 * pad,
+            kTaskbar, icon * 0.45);
+    double top = foot - pad - icon;
+    for (int i = 0; i < kDockIcons; ++i) {
+        const double from = place(left + i * (icon + gap)), to = place(left + i * (icon + gap) + icon);
+        art.Box(from, foot - pad - (to - from), to - from, to - from, i == grown ? AccentHex() : kIcon, (to - from) * 0.24);
+        if (i == grown) top = foot - pad - (to - from);
+    }
+    return top;
+}
+
+// The middle of the dock's icon `i`, at rest and grown alike.
+double DockIconAt(double icon, int i) {
+    return kWidth / 2.0 + (i - (kDockIcons - 1) / 2.0) * icon * 1.4;
+}
+
+// Where the dock is when it is out of sight: an empty outline.
+void DockAway(Art& art, double top) {
+    art.Frame(36, top, 60, 13, "#ffffff", 1.5, 4.5, "stroke-dasharray=\"3 2.600\"");
+}
+
+} // namespace
+
+std::string DockShown(const std::string& show) {
+    Art art;
+    const std::string accent = AccentHex();
+    if (show == "dodge") {
+        // The window over the dock's place, and the dock on its way out.
+        art.Window(18, 10, 96, 66, accent, 8);
+        art.Frame(36, 61, 60, 13, "#17181b", 1.5, 4.5, "stroke-dasharray=\"3 2.600\"");
+        art.Line("M66 34v14", "#17181b", 2.4);
+        ArrowHead(art, 66, 57, 0, 1, 9, "#17181b");
+    } else if (show == "hide") {
+        // Out of sight, called up by the pointer at the edge.
+        art.Window(30, 10, 72, 34, accent, 8);
+        DockAway(art, 60);
+        Pointer(art, 104, 62);
+        art.Line("M116 58v-12", "#ffffff", 2.2);
+        ArrowHead(art, 116, 39, 0, -1, 8, "#ffffff");
+    } else {
+        art.Window(18, 10, 96, 46, accent, 8);
+        Dock(art, 77, 9);
+    }
+    return Drawing(art, kWidth, kHeight, true);
+}
+
+std::string DockSize(const std::string& size) {
+    Art art;
+    const double icon = size == "large" ? 17 : size == "medium" ? 12 : 8;
+    const double top = Dock(art, 77, icon) - icon * 0.35;
+    art.Window(18, 8, 96, top - 12, AccentHex(), 8);
+    return Drawing(art, kWidth, kHeight, true);
+}
+
+std::string DockMagnified(int percent) {
+    Art art;
+    constexpr double icon = 12;
+    constexpr int grown = 3;
+    Dock(art, 72, icon, grown, static_cast<float>(percent) / 100.0f);
+    Pointer(art, DockIconAt(icon, grown) + 1, 61);
+    return Drawing(art, kWidth, kHeight, true);
+}
+
+std::string DockNames(bool shown) {
+    Art art;
+    constexpr double icon = 12;
+    constexpr int grown = 3;
+    const double top = Dock(art, 74, icon, grown, 2.0f);
+    if (shown) {
+        // A name is a line: a picture has no letters.
+        const double at = DockIconAt(icon, grown);
+        art.Box(at - 24, top - 20, 48, 14, "#3a3c41", 4).Frame(at - 24, top - 20, 48, 14, "#8d939b", 1, 4)
+           .Box(at - 17, top - 15, 34, 4, "#ffffff", 2);
+    }
+    Pointer(art, DockIconAt(icon, grown) + 1, 62);
     return Drawing(art, kWidth, kHeight, true);
 }
 

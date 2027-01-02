@@ -82,6 +82,15 @@ project(UltraCanvasDemoApp
     LANGUAGES CXX
 )
 
+# Objective-C++ on macOS and iOS, here at the top because a language must be
+# enabled in the highest directory that compiles it: the tests' own sources
+# (Tests/SessionEndTest.mm, Tests/iOS/UltraCanvasIosUiCheck.mm) are this
+# directory's, and what UltraCanvas/CMakeLists.txt enables covers only the
+# core's.
+if(APPLE)
+    enable_language(OBJCXX)
+endif()
+
 # The floor again, now that the compiler has actually been probed. The block
 # above only steers the DEFAULT choice, so this is what catches an explicit
 # CC/CXX or -DCMAKE_CXX_COMPILER pointing at a Clang too old for the C++20 this
@@ -418,12 +427,6 @@ endif()
 # --with-gl), as Android's UltraNet does.
 if(IOS)
     add_compile_definitions(ULTRACANVAS_IOS=1)
-    # Objective-C++ for the simulator check's UI half
-    # (Tests/iOS/UltraCanvasIosUiCheck.mm), which talks to UIKit. Enabled
-    # here, at the top, because a language must be enabled in the highest
-    # directory that compiles it; the core's own (UltraCanvas/CMakeLists.txt)
-    # covers only its own sources.
-    enable_language(OBJCXX)
     # The bundle identifiers' prefix: a device build is signed with a
     # provisioning profile whose app id must match (OS/iOS/README.md,
     # "A device"), so a developer gives their own here.
@@ -1225,19 +1228,34 @@ if(BUILD_ULTRAAFFILIATES AND BUILD_ULTRAACCOUNT)
     add_subdirectory(Apps/UltraAffiliates)
 endif()
 
-# ===== ULTRAFEEDBACK ADMIN =====
-# The team's side of UltraFeedback: the inbox, an item's triage and its
-# conversation, duplicates merged, the numbers, the list of apps and
-# libraries. On UltraFeedback's core, so it is built where that is.
-option(BUILD_ULTRAFEEDBACKADMIN "Build the UltraFeedback Admin application" ON)
-if(BUILD_ULTRAFEEDBACKADMIN AND BUILD_ULTRAFEEDBACK AND BUILD_ULTRAACCOUNT)
-    add_subdirectory(Apps/UltraFeedbackAdmin)
+# ===== ULTRAVERIFY =====
+# What is proven of a person or an organisation: one's proofs and who was told,
+# a code to show, the check of somebody else's (which needs neither an account
+# nor a network), the way through a check. With UltraAffiliates' elements; the
+# service is the UltraStore portal's (Server/UltraStorePortal, under
+# /v1/verify).
+option(BUILD_ULTRAVERIFY "Build the UltraVerify application" ON)
+if(BUILD_ULTRAVERIFY AND BUILD_ULTRAAFFILIATES AND BUILD_ULTRAACCOUNT)
+    add_subdirectory(Apps/UltraVerify)
+endif()
+
+# ===== THE TEAM'S APPLICATIONS =====
+# UltraAdminSupport: where the team helps people - what waits for a decision,
+# the conversations and the team's side of UltraFeedback, a person's page,
+# orders and refunds, reports. What the team's applications share (the calls,
+# the sign-in, the conversation) is Apps/UltraAdminShared, on UltraFeedback's
+# core; the service is the UltraStore portal's (Server/UltraStorePortal, under
+# /v1/operators, /v1/support and /feedback).
+option(BUILD_ULTRAADMINSUPPORT "Build the UltraAdminSupport application" ON)
+if(BUILD_ULTRAADMINSUPPORT AND TARGET UltraFeedbackCore)
+    add_subdirectory(Apps/UltraAdminShared)
+    add_subdirectory(Apps/UltraAdminSupport)
 endif()
 
 # ===== ULTRA OS NEWS ADMIN =====
 # Where the team writes the posts of ULTRA OS News (the desktop's widget):
-# through the UltraStore portal's /news/v1/admin/, signed in as UltraFeedback
-# Admin is. On UltraFeedback's core, so it is built where that is.
+# through the UltraStore portal's /news/v1/admin/, signed in with an
+# operator's account. On UltraFeedback's core, so it is built where that is.
 option(BUILD_ULTRANEWSADMIN "Build the ULTRA OS News Admin application" ON)
 if(BUILD_ULTRANEWSADMIN AND BUILD_ULTRAFEEDBACK AND BUILD_ULTRAACCOUNT)
     add_subdirectory(Apps/UltraNewsAdmin)
@@ -1919,6 +1937,16 @@ if(ULTRACANVAS_BUILD_JXL_TESTS AND NOT BUILD_TESTS)
     include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/ImageJxlTests.cmake)
 endif()
 
+# ===== TEXT RENDER THREADS TEST WITHOUT THE FULL SUITE =====
+# TextRenderThreadsTest alone, for builds that leave BUILD_TESTS off (the
+# Windows and macOS CI rows): text drawn on several threads at once crashed on
+# Windows, and each system has font files, font maps and threads of its own.
+option(ULTRACANVAS_BUILD_TEXT_RENDER_TESTS "Build TextRenderThreadsTest without BUILD_TESTS" OFF)
+if(ULTRACANVAS_BUILD_TEXT_RENDER_TESTS AND NOT BUILD_TESTS)
+    enable_testing()
+    include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/TextRenderThreadsTests.cmake)
+endif()
+
 # ===== HEIF / AVIF TEST WITHOUT THE FULL SUITE =====
 # ImageHeifTest alone, for builds that leave BUILD_TESTS off (the macOS and
 # Windows CI rows): the libheif each of them ships has to decode and encode
@@ -1991,6 +2019,16 @@ option(ULTRACANVAS_BUILD_DESKTOPSHELL_TESTS "Build DesktopShellTest without BUIL
 if(ULTRACANVAS_BUILD_DESKTOPSHELL_TESTS AND NOT BUILD_TESTS)
     enable_testing()
     include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/DesktopShellTests.cmake)
+endif()
+
+# ===== SESSION END TESTS WITHOUT THE FULL SUITE =====
+# SessionEndTest, UltraPaintRecoveryTest and, on macOS, QuitRequestTest, for builds that leave
+# BUILD_TESTS off (the macOS and Windows CI rows): each system announces the
+# end of a session in its own way, and ends the process right after.
+option(ULTRACANVAS_BUILD_SESSION_END_TESTS "Build the session end tests without BUILD_TESTS" OFF)
+if(ULTRACANVAS_BUILD_SESSION_END_TESTS AND NOT BUILD_TESTS)
+    enable_testing()
+    include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/SessionEndTests.cmake)
 endif()
 
 # ===== DEVICE TLS TESTS WITHOUT THE FULL SUITE =====
@@ -2775,6 +2813,7 @@ if (BUILD_ULTRAPAINT_APP)
             Apps/UltraPaint/UltraPaintDialogs.cpp
             Apps/UltraPaint/UltraPaintAdjustments.cpp
             Apps/UltraPaint/UltraPaintAdjustPanel.cpp
+            Apps/UltraPaint/UltraPaintRecovery.cpp
             Apps/UltraPaint/UltraPaintSettingsDialog.cpp
     )
     if(NOT EMSCRIPTEN)
@@ -3558,6 +3597,37 @@ if (BUILD_TESTS)
                  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     endif()
 
+    # UltraVerify's core (Apps/UltraVerify/core): what it asks the service and
+    # makes of the answers, a shown code checked without a network - expired,
+    # changed, signed by a stranger - and the picture of a document, whose
+    # covered part is black in what is sent. Headless, no network.
+    if(TARGET UltraVerifyCore)
+        add_executable(UltraVerifyClientTests Tests/UltraVerifyClientTests.cpp)
+        target_include_directories(UltraVerifyClientTests PRIVATE ${ULTRACANVAS_INCLUDE_DIRS})
+        target_link_libraries(UltraVerifyClientTests PRIVATE UltraVerifyCore)
+        target_compile_features(UltraVerifyClientTests PRIVATE cxx_std_20)
+        set_target_properties(UltraVerifyClientTests PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME UltraVerifyClientTests COMMAND UltraVerifyClientTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+
+    # The client of the calls for the team (Apps/UltraAdminShared/core): who is
+    # signed in, what waits, people, orders and refunds, reports, and what the
+    # conversations tell the team. Headless, no network.
+    if(TARGET UltraAdminCore)
+        add_executable(UltraAdminPortalClientTests Tests/UltraAdminPortalClientTests.cpp)
+        target_include_directories(UltraAdminPortalClientTests PRIVATE ${ULTRACANVAS_INCLUDE_DIRS})
+        target_link_libraries(UltraAdminPortalClientTests PRIVATE UltraAdminCore)
+        target_compile_features(UltraAdminPortalClientTests PRIVATE cxx_std_20)
+        set_target_properties(UltraAdminPortalClientTests PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME UltraAdminPortalClientTests COMMAND UltraAdminPortalClientTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+
     # Password vault core: model, encrypted vault file / export round trips,
     # wrong-password refusal, tamper detection, CSV exchange and the
     # generator. Links only UltraCrypt and UltraLocalisation, so it runs headless.
@@ -3903,8 +3973,8 @@ if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")
             UltraCanvasDemo Texter UltraFiler UltraViewer UltraPaint ArtCreator
             UCFileManager UltraAIApp EmailCleaner UltraSocial UOSSettings
             UltraClipboard UltraNotifications UltraSnip UltraAuthenticator UltraPassword UltraVideo
-            UltraDBAdmin FontFinder UltraCharMap QRreader UltraNewsAdmin UltraCloudAdmin UltraFeedback UltraFeedbackAdmin
-            UltraAccount UltraAffiliates UltraAlbum UltraOffice UltraToDo UltraWinManager UOSLocalisation ChatCube)
+            UltraDBAdmin FontFinder UltraCharMap QRreader UltraNewsAdmin UltraCloudAdmin UltraFeedback UltraAdminSupport
+            UltraAccount UltraAffiliates UltraVerify UltraAlbum UltraOffice UltraToDo UltraWinManager UOSLocalisation ChatCube)
         if(TARGET ${_uc_gui_app})
             ultracanvas_windows_gui_app(${_uc_gui_app})
         endif()

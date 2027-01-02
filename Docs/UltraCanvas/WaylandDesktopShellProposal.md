@@ -272,7 +272,9 @@ to that parent:
   bars: `UltraDesktopPopupPanel` and the clipboard panel get the desktop
   window as their parent, in a Wayland build only) is a layer surface of
   its own on the *top* layer, anchored to the output's top-left corner
-  with the position as its margins, keyboard focus *on demand*: it takes
+  with the position as its margins - exclusive zone -1, or the compositor
+  would count them from what the desktop's reserved edges leave and move the
+  panel aside by the bars' own room -, keyboard focus *on demand*: it takes
   the keys when clicked and gives them back (a blur, which closes a panel)
   when the desktop is clicked, as the X11 panel does on focus loss;
 - a child of a toplevel is an `xdg_popup` with a positioner (anchored at

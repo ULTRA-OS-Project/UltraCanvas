@@ -219,6 +219,10 @@
   "Open in new tab": "Abrir em nova aba",
   "Open or Merge": "Abrir ou mesclar",
   "Open {0}": "Abrir {0}",
+  "Open {n} unsaved image again?": {
+    "one": "Abrir novamente {n} imagem não salva?",
+    "other": "Abrir novamente {n} imagens não salvas?"
+  },
   "Opened {0}": "{0} aberto",
   "Opened {0} (password-protected)": "{0} aberto (protegido por senha)",
   "Outline (foreground)": "Contorno (primeiro plano)",
@@ -356,6 +360,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - Erro fatal",
   "UltraPaint - Settings": "UltraPaint - Configurações",
   "UltraPaint cannot open {0}": "O UltraPaint não consegue abrir {0}",
+  "UltraPaint was closed before these changes were saved:": "O UltraPaint foi fechado antes que estas alterações fossem salvas:",
   "Undo (Ctrl+Z)": "Desfazer (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "Desfazer {0} (Ctrl+Z)",
   "Unhandled exception: {0}": "Exceção não tratada: {0}",
@@ -374,6 +379,7 @@
     "other": "{0} e mais {n} arquivos"
   },
   "{0} could not be applied": "Não foi possível aplicar {0}",
+  "{0} has been changed since, so its unsaved version opens as a new image": "{0} foi alterado desde então, por isso a versão não salva abre como nova imagem",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

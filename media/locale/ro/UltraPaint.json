@@ -41,6 +41,7 @@
   "Amount": "Cantitate",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "O mască de claritate după scalare, pentru a recâștiga o parte din claritatea pierdută la mărire",
   "Anchor:": "Ancoră:",
+  "and {0} more": "și încă {0}",
   "Anti-aliased": "Anti-aliasing",
   "Anti-aliased edge": "Margine cu anti-aliasing",
   "Apply or reset the adjustments first": "Mai întâi aplicați sau resetați ajustările",
@@ -224,6 +225,7 @@
     "few": "Niciuna dintre cele {n} parole introduse anterior nu deschide acest fișier.",
     "other": "Niciuna dintre cele {n} de parole introduse anterior nu deschide acest fișier."
   },
+  "Not now": "Nu acum",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "Nu s-a umplut nimic: culoarea este complet transparentă. Setați Mod la Înlocuire pentru a face zona transparentă",
   "Nothing is selected": "Nimic nu este selectat",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "Nimic nu este selectat: mai întâi trageți o zonă cu un instrument de selecție sau cu instrumentul Trunchiere",
@@ -239,6 +241,11 @@
   "Open in new tab": "Deschidere în filă nouă",
   "Open or Merge": "Deschidere sau îmbinare",
   "Open {0}": "Deschidere {0}",
+  "Open {n} unsaved image again?": {
+    "one": "Redeschideți {n} imagine nesalvată?",
+    "few": "Redeschideți {n} imagini nesalvate?",
+    "other": "Redeschideți {n} de imagini nesalvate?"
+  },
   "Opened {0}": "S-a deschis {0}",
   "Opened {0} (password-protected)": "S-a deschis {0} (protejat cu parolă)",
   "Outline (foreground)": "Contur (prim-plan)",
@@ -386,6 +393,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - Eroare fatală",
   "UltraPaint - Settings": "UltraPaint - Setări",
   "UltraPaint cannot open {0}": "UltraPaint nu poate deschide {0}",
+  "UltraPaint was closed before these changes were saved:": "UltraPaint a fost închis înainte ca aceste modificări să fie salvate:",
   "Undo (Ctrl+Z)": "Anulare acțiune (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "Anulare {0} (Ctrl+Z)",
   "Unhandled exception: {0}": "Excepție netratată: {0}",
@@ -405,6 +413,7 @@
     "other": "{0} și încă {n} de fișiere"
   },
   "{0} could not be applied": "{0} nu a putut fi aplicat",
+  "{0} has been changed since, so its unsaved version opens as a new image": "{0} s-a modificat între timp, așa că versiunea nesalvată se deschide ca imagine nouă",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

@@ -1,0 +1,22 @@
+{% extends "verify/base_verify.html" %}
+{% block title %}Check a code - UltraVerify{% endblock %}
+{% block content %}
+<div class="narrow-lg">
+{% if shown %}
+<p class="mb-2"><span class="verify-mark">&#10003; Signed by UltraVerify</span></p>
+<h1 class="mb-1" data-says>{{ shown.text }}</h1>
+<p class="lead">{{ shown.name }}</p>
+<p>Is that their name? Ask them, or look at something it stands on: a code can be shown on somebody else's telephone.</p>
+<p class="text-secondary small">{{ strength }}. Made on {{ at|date:"j F Y, H:i" }} UTC, and good for five minutes. Look at the address of this page: a page elsewhere that looks like this one says nothing.</p>
+<p><a class="btn btn-outline-secondary" href="{% url 'verify:check_page' %}">Check another one</a></p>
+{% else %}
+<h1>{% if problem %}This code is not good{% else %}Check a code{% endif %}</h1>
+{% if problem %}<div class="alert alert-danger" role="alert">{{ problem }}</div>{% endif %}
+<p>Somebody shows you a code of UltraVerify's: scan it with the camera of your telephone, and the page that opens says what it says. The application UltraVerify reads it without a network as well.</p>
+<form method="get" action="{% url 'verify:check_page' %}" class="form-narrow">
+  <label class="form-label" for="code">Or put in the address the camera read</label>
+  <input class="form-control mb-2" id="code" name="code" autocomplete="off" spellcheck="false" required>
+  <button class="btn btn-primary">Check it</button></form>
+{% endif %}
+</div>
+{% endblock %}
