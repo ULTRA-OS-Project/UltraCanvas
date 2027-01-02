@@ -3210,7 +3210,7 @@ jobs:
             DialogFooterWidthTest DialogStackingTest DocumentNavigatorElementTest EditMenuTest ElementPressTakenTest
             EmbeddedWindowFrameTest
             ExitDuringWarmUpTest FilerPaneDragTest FontPickerElementTest
-            FilerDeleteDialogTest FilerFollowsUploadsTest FilerRescanKeepsThumbnailsTest
+            FilerDeleteDialogTest FilerFollowsUploadsTest FilerLeavesWindowTest FilerRescanKeepsThumbnailsTest
             ImageFileWatchDisplayTest LabelNaturalTextWidthTest
             LabelSelectionTest MediaViewerLoadingTest MediaViewerPathMenuTest MediaViewerPhoneLayoutTest MediaViewerSwipeTest
             MediaViewerVideoEndTest

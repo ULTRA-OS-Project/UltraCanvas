@@ -2233,6 +2233,7 @@ namespace UltraCanvas {
         std::function<void(const std::string&)> onError;
 
         // ===== OVERRIDES =====
+        void SetWindow(UltraCanvasWindowBase* win) override;
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
         bool OnEvent(const UCEvent& event) override;
         // A wheel event's measured travel scrolls the files, a touchpad's

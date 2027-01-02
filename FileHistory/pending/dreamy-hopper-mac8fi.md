@@ -34,3 +34,10 @@ the pick's event filter is on the window only while a pick runs: it stayed there
 ## UltraCanvas/include/UltraCanvasWindow.h
 ## UltraCanvas/core/UltraCanvasWindow.cpp
 event filters may come and go while they run (HandleEventFilters goes through shared filters, not the live list)
+
+## UltraCanvas/core/UltraCanvasFilerWidget.cpp
+## UltraCanvas/include/UltraCanvasFilerWidget.h
+SetWindow: the compress dialog's key filter, a drag and the captured mouse go when the display leaves its window; they called the freed display
+
+## UltraCanvas/core/UltraCanvasUIElement.cpp
+SetWindow gives back the drag overlay the element drew over the window it leaves

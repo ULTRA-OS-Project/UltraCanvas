@@ -408,9 +408,10 @@ element taken out of its window (`RemoveChild`, `ClearChildren`) is given
 `SetWindow(nullptr)` first, so its destructor finds `GetWindow()` null here
 too. What it registered on the window with a callback that captures it - an
 event filter above all - is taken off in an override of `SetWindow`, before the
-base class's, as `UltraCanvasToolbar`, `UltraCanvasMediaViewer` and
-`UltraCanvasColorPicker` do; left on, it is called with the freed element on
-the next event.
+base class's, as `UltraCanvasToolbar`, `UltraCanvasMediaViewer`,
+`UltraCanvasFilerWidget` and `UltraCanvasColorPicker` do; left on, it is called
+with the freed element on the next event. The keyboard focus and a drag overlay
+(`SetDragOverlay`) name their element, so the base class gives those back.
 
 **The row is not optional.** `scripts/check_element_catalogue.py` fails when an
 element in the tree is not named on this page, because a page with holes in it

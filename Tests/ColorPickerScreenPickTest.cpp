@@ -217,11 +217,13 @@ int main() {
     // ----- A picker that is gone -----
     // Its filter stayed on the window and was called with it on every event.
     // The checks on `gone` only say that it is gone; what reads freed memory
-    // is the event after it (valgrind and AddressSanitizer name it).
+    // is the event after it (valgrind and AddressSanitizer name it), once the
+    // weak pointer no longer keeps the memory.
     std::weak_ptr<UltraCanvasColorPicker> gone = picker;
     window->RemoveChild(picker);
     picker.reset();
     TEST("a removed picker is not kept", gone.expired());
+    gone.reset();
     Send(app, window, UCEventType::MouseMove, OnCanvasX, OnCanvasY);
     Send(app, window, UCEventType::MouseDown, OnCanvasX, OnCanvasY);
     Send(app, window, UCEventType::MouseUp, OnCanvasX, OnCanvasY);
@@ -243,6 +245,7 @@ int main() {
     Send(app, window, UCEventType::MouseDown, OnCanvasX, OnCanvasY);
     TEST("a picker closed by its own pick hands the colour over first", closedWith == Picked);
     TEST("is gone after it", gone.expired());
+    gone.reset();
     TEST("and leaves no eyedropper", !window->IsMouseCursorHeld() && pointer() == UCMouseCursor::Cross);
     Send(app, window, UCEventType::MouseUp, OnCanvasX, OnCanvasY);
 

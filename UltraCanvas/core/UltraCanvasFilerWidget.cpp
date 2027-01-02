@@ -2657,7 +2657,8 @@ namespace UltraCanvas {
         // half-destroyed widget.
         DestroyRenameInput(false);
         // Same for the compress dialog's name editor and its window key filter:
-        // both hold callbacks bound to `this`.
+        // both hold callbacks bound to `this`. (A widget taken out of a window
+        // that stays gave the filter up in SetWindow.)
         RemoveCompressKeyFilter();
         DestroyCompressNameInput();
         DestroyCompressButtons();
@@ -2711,6 +2712,24 @@ namespace UltraCanvas {
             if (!run.process || !run.process->IsRunning())
                 RemoveArchiveRunFolder(run.folder);
         archiveRuns.clear();
+    }
+
+    void UltraCanvasFilerWidget::SetWindow(UltraCanvasWindowBase* win) {
+        if (win != GetWindow()) {
+            // What calls back into this widget from the window it leaves goes
+            // while that window is known; the destructor finds none.
+            RemoveCompressKeyFilter();
+            // The pointer, too: a display on its way out (a closed tab waiting
+            // for its workers) would take every click from the window.
+            CancelItemDrag();
+            if (compressDlg.draggingIcon) {
+                if (auto* app = UltraCanvasApplication::GetInstance()) app->ReleaseMouse();
+                compressDlg.draggingIcon = false;
+            }
+        }
+        UltraCanvasContainer::SetWindow(win);
+        // An open dialog comes along, and has the keys of the new window.
+        if (compressDlg.active) InstallCompressKeyFilter();
     }
 
     // ===== RETIRING =====

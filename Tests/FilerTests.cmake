@@ -1,6 +1,6 @@
 # Tests/FilerTests.cmake
 # FilerFolderPreviewTest, FilerTextPreviewTest, FilerNameEncodingTest,
-# FilerRetireTest,
+# FilerRetireTest, FilerLeavesWindowTest,
 # FilerHostIconsTest, FilerShortcutEntryTest, FilerHistoryTest, FilerFavoriteHighlightTest,
 # FilerPaneDragTest, FilerDeleteDialogTest, FilerRescanKeepsThumbnailsTest, FilerFollowsUploadsTest, FileRemovalTest, ElevatedFileOperationsTest and
 # FilerVanishedFolderTest, FilerFolderActivatedTest. Included by
@@ -296,6 +296,29 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: FilerPaneDragTest")
 else()
     message(STATUS "  FilerPaneDragTest skipped (UltraCanvas target not present)")
+endif()
+
+# FilerLeavesWindowTest - a file display taken out of a window that stays open
+# (a tab, or one half of a split view, closed) leaves neither the key filter of
+# its Compress / Extract dialog there nor the badge of a file being dragged:
+# both called the freed display. Opens windows, so it runs under Xvfb
+# (xvfb-run -a) and skips itself without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building FilerLeavesWindowTest...")
+    add_executable(FilerLeavesWindowTest
+        ${_FT_DIR}/FilerLeavesWindowTest.cpp
+    )
+    target_include_directories(FilerLeavesWindowTest PRIVATE ${_FT_INCLUDE_DIR})
+    target_compile_features(FilerLeavesWindowTest PRIVATE cxx_std_20)
+    target_link_libraries(FilerLeavesWindowTest PRIVATE UltraCanvas)
+    set_target_properties(FilerLeavesWindowTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${_FT_BIN_DIR}
+    )
+    add_test(NAME FilerLeavesWindowTest COMMAND FilerLeavesWindowTest
+             WORKING_DIRECTORY ${_FT_BIN_DIR})
+    message(STATUS "    Test registered: FilerLeavesWindowTest")
+else()
+    message(STATUS "  FilerLeavesWindowTest skipped (UltraCanvas target not present)")
 endif()
 
 # FilerDeleteDialogTest - the question a delete asks, in the progress window's

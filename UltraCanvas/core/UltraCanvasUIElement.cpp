@@ -377,10 +377,11 @@ namespace UltraCanvas {
 
     void UltraCanvasUIElement::SetWindow(UltraCanvasWindowBase *win) {
         // Leaving a window (detached, or moved to another one) gives up its
-        // focus there, so that window never points at an element it no
-        // longer contains.
+        // focus there, and the overlay it drew over it, so that window never
+        // points at an element it no longer contains.
         if (window && win != window) {
             SetFocus(false);
+            window->ClearDragOverlay(this);
         }
         window = win;
     }
