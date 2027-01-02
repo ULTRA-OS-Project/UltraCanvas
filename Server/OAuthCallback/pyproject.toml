@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,7 +8,7 @@ version = "1.0.2"
 description = "The ULTRA OS OAuth sign-in service: holds the mail providers' OAuth client registrations and receives their redirects for UltraMail"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
 dependencies = [
     "fastapi>=0.110",
     "uvicorn[standard]>=0.29",
