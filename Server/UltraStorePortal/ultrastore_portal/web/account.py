@@ -3,35 +3,6 @@
 With two hosts (identity/hosts.py) these pages are the account's own, at
 its address; what they link to and send people on to in the store is named
 by its whole address then.
-
-Version: 0.25.0 - the account's doors (accounts/shield.py): making an account, the
-                  confirmation link again and a new password are counted in the
-                  database and cost a network that asks often a puzzle (shield_ask);
-                  signing in is counted there too, and an account that has had
-                  wrong passwords costs every further try the puzzle
-Version: 0.24.0 - and how much of it is used; leaving says that the files go too
-Version: 0.22.0 - the profile says how much cloud storage the account has
-Version: 0.12.0 - the second factor: a sign-in with the password of an account
-                  that has one goes on to its code (signin_code), also when a
-                  closed account comes back; the account's page for setting
-                  it up, turning it off and new recovery codes (two_factor_page)
-Version: 0.11.0 - a sign-up a service's request started says so in the mailed
-                  link: opened where the browser cannot go back by itself
-                  (another browser, half an hour later), it says where to
-                  sign in instead of leaving the person in the store
-Version: 0.10.0 - several accounts signed in on one browser: signing in
-                  as someone else adds an account, `choose` picks the one to go
-                  on with; signing up while signed in, and with a way back
-                  (`next`) that the mailed link follows in the browser that
-                  signed up
-Version: 0.9.0 - the recovery keys applications left with the account, on its
-                 page, each with *Remove*
-Version: 0.8.0 - closing the account, deleting it, taking a deletion back,
-                 and reactivating a closed one from the sign-in page
-                 (accounts/closure.py)
-Version: 0.4.0 - the account at an address of its own; signing in again when
-                 a service asks for it; the services a person let in
-Version: 0.1.0
 """
 
 from __future__ import annotations
@@ -56,9 +27,10 @@ from django.views.decorators.http import require_http_methods, require_POST
 from django.conf import settings
 
 from .. import qr
-from ..accounts import closure, shield, two_factor
+from ..accounts import closure, factor_removal, shield, two_factor
 from ..identity import hosts, provider, recovery, sessions
 from ..identity.models import Client
+from ..verify import people
 from .forms import ClosedAccountResetForm, CodeForm, EmailForm, LeaveForm, PasswordForm, ProfileForm, SignInForm, SignUpForm
 from .utils import client_address
 
@@ -284,7 +256,7 @@ class SignIn(auth_views.LoginView):
     def form_valid(self, form):
         # An account with a second factor is not signed in by its password
         # alone: the code comes first (signin_code).
-        if two_factor.is_on(form.get_user()):
+        if two_factor.asked_at_sign_in(form.get_user()):
             return _owe_second_factor(self.request, form.get_user(), self.get_success_url())
         # Someone else signing in where a person is signed in: an account
         # more on this browser. The first one stays signed in beside it,
@@ -428,6 +400,7 @@ def profile(request):
     form = ProfileForm(request.POST or None, instance=request.user)
     if request.method == "POST" and form.is_valid():
         form.save()
+        people.renamed(request.user)
         messages.success(request, "Saved.")
         return redirect("account:profile")
     from ..affiliates import services as affiliates
@@ -464,6 +437,8 @@ def two_factor_page(request):
                 codes = two_factor.turn_on(user, code.cleaned_data["code"])
                 if codes is None:
                     code.add_error("code", "That is not the code the app shows now. Check the clock of the phone, and try the next code.")
+                else:
+                    factor_removal.changed_by_them(user)
         elif action in ("setup", "disable", "codes"):
             password = PasswordForm(request.POST, user=user, prefix="password")
             if shield.tries("two-factor", str(user.pk), client_address(request), 10, shield.QUARTER):
@@ -474,6 +449,7 @@ def two_factor_page(request):
                     two_factor.begin(user)
                 elif action == "disable":
                     two_factor.turn_off(user)
+                    factor_removal.changed_by_them(user)
                     messages.success(request, "Two-factor sign-in is off. The password alone signs this account in again.")
                 else:
                     codes = two_factor.new_recovery_codes(user)
@@ -488,6 +464,19 @@ def two_factor_page(request):
         "left": len(record.recovery) if record else 0, "codes": codes, "password": password, "code": code,
         "secret": " ".join(record.secret[i:i + 4] for i in range(0, len(record.secret), 4)) if waiting else "", "otpauth_url": url,
         "picture": qr.svg(qr.encode(url), size=220, title="The secret for the authenticator app") if waiting else ""})
+
+
+@never_cache
+def factor_not_me(request, token: str):
+    """*That was not me*: a second factor the team is about to take off stays
+    on (accounts/factor_removal.py). The link of the mail opens this page
+    without a sign-in, and the button stops it: a mail server that looks at
+    links first must not."""
+    row = factor_removal.of_link(token)
+    stopped = request.method == "POST" and row is not None and factor_removal.not_me(row.user)
+    response = render(request, "account/factor_removal.html", {"removal": row, "stopped": stopped})
+    response["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 @login_required

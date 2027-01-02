@@ -3,8 +3,6 @@
 // table: "half acht" is 7:30, "v půl osmé" too, "साढ़े सात बजे" too. German,
 // English, French, Portuguese, Russian and Spanish have rules of their own in
 // MarianClockTimes.cpp, which asks this for the others.
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 #pragma once
 

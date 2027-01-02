@@ -22,7 +22,6 @@
 // The Windows spooler backend borrows one piece of it: when a queue's driver
 // keeps its ink levels to itself, QueryIppSupplyLevels asks the printer
 // behind the queue directly.
-// Version: 0.3.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "IODeviceManager/UltraCanvasIODevicePrinterIPP.h"

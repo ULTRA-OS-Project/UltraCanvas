@@ -37,14 +37,6 @@
 // on its output: the application holds the one lock for all of them (the
 // first asks, the last releases); the compositor shows nothing else while
 // it is held. Without the protocol it is a fullscreen toplevel.
-// Version: 0.5.0 - SetBadgeCount: the number on the application's icon in the panel or dock
-//                  (the Unity launcher API, ../UltraCanvasLinuxLauncherEntry.h)
-// Version: 0.4.0 - panels of a layer-shell desktop as layer surfaces, popups of
-//                  a toplevel as xdg_popup; the session lock surface; file drags
-// Version: 0.3.0 - RaiseAndFocus through xdg-activation
-// Version: 0.2.0 - Desktop windows on the layer shell; the reserved edges
-// Version: 0.1.0
-// Last Modified: 2026-11-04
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVAS_WAYLAND_WINDOW_H
@@ -104,6 +96,8 @@ namespace UltraCanvas {
         void GetScreenSize(int& width, int& height) const override;
         void GetScreenBounds(int& x, int& y, int& width, int& height) const override;
         void SetTransientParent(UltraCanvasWindowBase* parent) override;
+        void SetNativeInputRegion(const std::vector<Rect2Di>& physicalRects) override;
+        bool TakesInputRegion() const override { return true; }
         bool StartNativeFileDrag(const std::vector<std::string>& filePaths,
                                  std::function<void(bool accepted, bool moved)> onFinished = nullptr) override;
         bool StartNativeSaveDrag(const std::string& fileName,

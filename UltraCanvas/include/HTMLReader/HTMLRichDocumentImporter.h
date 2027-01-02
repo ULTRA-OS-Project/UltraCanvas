@@ -26,13 +26,6 @@
 // its text kept. UCRichDocument::FromHTML - a rich paste - reads through it
 // too, with preAsCodeBlock and skipWordListLabels on.
 //
-// Version: 1.3.0 - fontInstalled: a run's font is the first installed entry of its
-//                  font-family list
-// Version: 1.2.0 - Word's list paragraphs are list items; a <pre>'s blank lines
-//                  are kept (only the newline right after <pre> is not content)
-// Version: 1.1.0 - dir="rtl" paragraphs; preAsCodeBlock and skipWordListLabels
-//                  (a paste: UCRichDocument::FromHTML reads through the importer)
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #pragma once
 

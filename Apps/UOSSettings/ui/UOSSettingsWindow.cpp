@@ -1,96 +1,6 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
-// Version: 0.43.0 - Appearance > Wallpaper: any file FileLoader makes a picture of - every bitmap type,
-//                  layered images, drawings, 3D models - in the dialog and the preview
-// Version: 0.42.0 - Look > Shape: the scrollbars' width, when they show, the corners; a list in the preview;
-//                  lines of Appearance.conf this version does not know are kept
-// Version: 0.41.0 - Desktop > Keyboard shortcuts: the desktop's key combinations, each taken by pressing it
-// Version: 0.40.1 - the logo over the page tree with its lettering, the version for the look in force;
-//                  no frame around the tree
-// Version: 0.40.0 - eight sections by subject, each with its icon, in place of ten: Appearance, Desktop, Apps,
-//                  Files, Power, Language, Notifications, Network; one subject to a page - the long
-//                  Desktop page is seven now - and the old page ids still open theirs (PageFor). What
-//                  can be shown is chosen by its picture (UOSSettingsPictureChoice); the settings
-//                  stand in cards. A choice writes itself alone (ChangeDesktop)
-// Version: 0.39.0 - Desktop: with a single screen its picture, name and size, too; the pictures and the names
-//                   are the framework's (UltraCanvasScreenPicture)
-// Version: 0.38.0 - Desktop: the picture of the screens shows what each is: a monitor on its stand, a
-//                  laptop with its keyboard, a tablet
-// Version: 0.37.0 - Desktop: a screen's size in inches and its DPI beside its resolution, which is the
-//                  monitor's own also where the system enlarges everything
-// Version: 0.36.0 - Desktop: a screen is called by the monitor's name ("DELL U2720Q"), a laptop's own
-//                  by the laptop's, in the picture of the screens and over the chosen one's settings
-// Version: 0.35.1 - Desktop: no wallpaper size to choose while a round Earth is shown, always whole
-// Version: 0.35.0 - Desktop: how the wallpaper fits the screen, and the live Earth in its place -
-//                  which picture, how often a new one, in high resolution or not
-// Version: 0.34.0 - Desktop: "Traffic graph" and "Traffic icons" removed, as the desktop's upload and
-//                  download icons are
-// Version: 0.33.0 - Handling > Taskbar: Apps shown - all on every taskbar, or on each its screen's
-//                  (appsShown_); the texts call the bar with the clock the toolbar, as the pages do
-// Version: 0.32.0 - Desktop: with more than one screen a picture of them on top, and under it the
-//                  chosen screen's own layout, taskbar and toolbar, each at an edge or not shown;
-//                  Handling > Taskbar: the running applications' order - last used first or manual
-// Version: 0.31.3 - Desktop: the note for a copy that cannot switch desktops (the MSIX one) is
-//                  translated, its "At sign-in" heading with it
-// Version: 0.31.2 - Desktop > At sign-in: "UltraDesktop instead of Explorer" only where Windows
-//                  can make that switch (not Windows 10), with the reason where it cannot; an
-//                  account that already runs instead keeps its choice in the list
-// Version: 0.31.1 - Desktop: the note under "At sign-in" says that Windows' Settings and the
-//                  other Store apps open instead of Explorer on Windows 11 only
-// Version: 0.31.0 - Desktop: "Tool order" - the right bar's tools most used first, or in a fixed
-//                  order (toolOrder_)
-// Version: 0.30.0 - Launcher > Display: Removed apps, and a button that shows them again
-// Version: 0.29.0 - Launcher > Display: Card style (classic, or the sub-categories in boxes) and
-//                  Card headings (the category names' size)
-// Version: 0.28.1 - Launcher > Display: Cards first in the Apps window's choices (the default)
-// Version: 0.28.0 - Desktop: "Dim the screen after", "Suspend on battery after", "Suspend on mains
-//                  power after", each a time or never (idleDim_, idleSuspendBattery_, idleSuspendMains_)
-// Version: 0.27.0 - Desktop: the two battery warnings, each at a level or off (batteryLow_, batteryCritical_)
-// Version: 0.26.0 - Launcher > Display: the Apps window's rows moved here from Desktop, and
-//                  App icons - each icon alone or on a background plate (appsIconPlate_)
-// Version: 0.25.0 - Desktop: the Apps window as group boxes, cards or a tree (appsDisplay_)
-// Version: 0.24.1 - Desktop > Info bar: the note names the switch in an icon's menu, not "Hide this icon"
-// Version: 0.24.0 - Desktop > Widgets: the weather's place, units and refresh, the stocks source and the Finnhub key
-// Version: 0.23.0 - Desktop: the span of the traffic panel's graph
-// Version: 0.22.0 - Desktop: the desktop's layout, chosen from three pictures
-// Version: 0.21.0 - Language > Formats: numbers, dates and times from the system's regional settings or the
-//                   language (Language.conf's formats=), with an example of each
-// Version: 0.20.0 - Language > Translations is gone: the localisation editor is
-//                  UOS-Localisation, a program of its own, which the Language
-//                  page's "Translate applications..." button starts
-// Version: 0.18.1 - the scrolled pages and tables take the theme's scrollbars
-//                  (ContainerStyle::FromTheme), not the light default
-// Version: 0.18.0 - Desktop > Theme is the system look (Appearance.conf), the
-//                  same as Appearance > Look: one look for every application
-// Version: 0.19.0 - the Desktop page's captions and the Global / Individual, folder and emoji switches go through Tr;
-//                  the caption column is as wide as its widest caption
-// Version: 0.18.0 - Appearance > Look: Light text, Firm or Plain (Appearance.conf's lighttext)
-// Version: 0.17.0 - Desktop > Info bar: a switch for each icon of the desktop's
-//                  info panel; --page opens the window on a page (ShowSettingsPage)
-// Version: 0.16.0 - Desktop: the battery's percentage badge, on or off
-// Version: 0.15.0 - every text through Tr / TrF / TrN; the window's colours and sizes are the theme's (the kit's functions)
-// Version: 0.14.0 - Appearance > Look: Appearance.conf (the look, accent, font, size, scale, contrast)
-//                  with a preview strip styled from the theme the choices give
-// Version: 0.13.0 - Network > Proxy: the proxy every ULTRA OS application connects
-//                  through (Proxy.conf, the shared proxy settings dialog)
-// Version: 0.12.0 - Desktop: where files dropped on the wallpaper go
-// Version: 0.11.0 - Desktop: the bars' theme (dark or light)
-// Version: 0.10.0 - on UltraCanvasSettingsPageKit (the window, the tree, the bottom bar,
-//                   the page switching, MakeLabel); the logo as the kit's sidebar header
-// Version: 0.9.0 - Desktop: the Sticker board's card display and hover preview size
-// Version: 0.8.1 - the Language and Translations pages, the page tree and the window's buttons go through Tr
-// Version: 0.8.0 - Language > Translations: the localisation editor (UltraCanvasLocalisationEditor)
-// Version: 0.7.0 - the Language page: the language every application shows, Language.conf
-// Version: 0.6.1 - the ULTRA OS logo over the page tree
-// Version: 0.6.0 - Desktop: "Start with the desktop" (ChatCube, UltraMail)
-// Version: 0.5.1 - Desktop: from an MSIX package, why "At sign-in" is missing
-// Version: 0.5.0 - Notifications > Registrations: listed, and removed with one button
-// Version: 0.4.0 - Appearance > Emoji: colour, black and white, or the system's
-// Version: 0.3.0 - Desktop: the Windows desktop, beside Explorer, or instead of it
-// Version: 0.2.0 - Desktop: UltraDesktop in place of the Windows desktop
-// Version: 0.1.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UOSSettingsWindow.h"
@@ -238,6 +148,7 @@ namespace {
     constexpr const char* kSectionDesktop    = "desktop";
     constexpr const char* kPageScreens       = "desktop/screens";
     constexpr const char* kPageTaskbar       = "desktop/taskbar";
+    constexpr const char* kPageDock          = "desktop/dock";
     constexpr const char* kPageToolbar       = "desktop/toolbar";
     constexpr const char* kPageWidgets       = "desktop/widgets";
     constexpr const char* kPageBoard         = "desktop/sticker-board";
@@ -755,6 +666,7 @@ bool UOSSettingsWindow::Create() {
     AddSection(kSectionDesktop, Tr("Desktop"), "settings/desktop.svg");
     AddTreeNode(kSectionDesktop, kPageScreens, Tr("Screens and layout"));
     AddTreeNode(kSectionDesktop, kPageTaskbar, Tr("Taskbar"));
+    AddTreeNode(kSectionDesktop, kPageDock, Tr("Dock"));
     AddTreeNode(kSectionDesktop, kPageToolbar, Tr("Toolbar"));
     AddTreeNode(kSectionDesktop, kPageWidgets, Tr("Widgets"));
     AddTreeNode(kSectionDesktop, kPageBoard, Tr("Sticker board"));
@@ -777,6 +689,7 @@ bool UOSSettingsWindow::Create() {
     BuildEmojiPage();
     BuildScreensPage();
     BuildTaskbarPage();
+    BuildDockPage();
     BuildToolbarPage();
     BuildWidgetsPage();
     BuildBoardPage();
@@ -799,6 +712,7 @@ bool UOSSettingsWindow::Create() {
         if (pageId == kPageEmoji) RefreshEmojiPage();
         if (pageId == kPageScreens) RefreshScreensPage();
         if (pageId == kPageTaskbar) RefreshTaskbarPage();
+        if (pageId == kPageDock) RefreshDockPage();
         if (pageId == kPageToolbar) RefreshToolbarPage();
         if (pageId == kPageWidgets) RefreshWidgetsPage();
         if (pageId == kPageBoard) RefreshBoardPage();
@@ -1177,8 +1091,22 @@ void UOSSettingsWindow::RefreshScreensPage() {
 
 void UOSSettingsWindow::BuildTaskbarPage() {
     auto page = MakeScrollPage("uos-page-handling", Tr("Taskbar"),
-            Tr("The icons of the running applications: in what order they stand, and which ones a taskbar shows."));
+            Tr("When a taskbar is in sight, in what order the icons of the running applications stand, and which "
+               "ones it shows."));
 
+    {
+        auto card = AddGroup(*page, "uos-hd-show-group", Tr("Visibility"));
+        taskbarShow_ = std::make_shared<PictureChoice>("uos-hd-show", kThirdTile);
+        std::vector<PictureOption> options;
+        for (const char* show : UltraDesktop::kBarShows) {
+            options.push_back({show, UltraDesktop::BarShowLabel(show), [show] { return Pictures::TaskbarShown(show); }, ""});
+        }
+        taskbarShow_->SetOptions(std::move(options));
+        taskbarShow_->onChosen = [this](const std::string& value) {
+            ChangeDesktop(kPageTaskbar, [&value](UltraDesktop::DesktopSettings& s) { s.taskbarShow = value; });
+        };
+        card->AddChild(taskbarShow_);
+    }
     {
         auto card = AddGroup(*page, "uos-hd-order-group", Tr("App order"));
         appOrder_ = std::make_shared<PictureChoice>("uos-hd-order");
@@ -1245,6 +1173,9 @@ void UOSSettingsWindow::BuildTaskbarPage() {
 
     AddStatus(page, kPageTaskbar);
     AddNotes(page, "uos-hd-note", {
+            Tr("Always visible: windows end at the taskbar. With the other two, windows have the whole screen, and "
+               "the pointer at the taskbar's edge of the screen brings it back. This is for the layout Taskbar and "
+               "toolbar; the dock has a choice of its own."),
             Tr("Automatic: the application you used last moves to the end of the bar chosen "
                "here. The icons keep their places while the pointer is on them. Manual: an "
                "icon stays where you drag it, and new applications join at the end."),
@@ -1263,12 +1194,87 @@ void UOSSettingsWindow::ShowPlacingUse(const std::string& order) {
 
 void UOSSettingsWindow::RefreshTaskbarPage() {
     const UltraDesktop::DesktopSettings settings = ReadDesktop(kPageTaskbar);
+    taskbarShow_->SetValue(settings.taskbarShow);
     appsShown_->SetValue(settings.appsShown);
     toolApps_->SetValue(settings.toolAppsOnTaskbar ? "taskbar" : "group");
     appOrder_->SetValue(settings.appOrder);
     appOrderVertical_->SetValue(settings.appOrderVertical);
     appOrderHorizontal_->SetValue(settings.appOrderHorizontal);
     ShowPlacingUse(settings.appOrder);
+}
+
+// ===== DESKTOP > DOCK =====
+
+void UOSSettingsWindow::BuildDockPage() {
+    auto page = MakeScrollPage("uos-page-dock", Tr("Dock"),
+            Tr("The dock at the foot of a screen in the layout Top strip and dock: how much room it takes, and "
+               "what its icons do under the pointer."));
+    {
+        auto card = AddGroup(*page, "uos-dk-show-group", Tr("Visibility"));
+        dockShow_ = std::make_shared<PictureChoice>("uos-dk-show", kThirdTile);
+        std::vector<PictureOption> options;
+        for (const char* show : UltraDesktop::kBarShows) {
+            options.push_back({show, UltraDesktop::BarShowLabel(show), [show] { return Pictures::DockShown(show); }, ""});
+        }
+        dockShow_->SetOptions(std::move(options));
+        dockShow_->onChosen = [this](const std::string& value) {
+            ChangeDesktop(kPageDock, [&value](UltraDesktop::DesktopSettings& s) { s.dock.show = value; });
+        };
+        card->AddChild(dockShow_);
+    }
+    {
+        auto card = AddGroup(*page, "uos-dk-size-group", Tr("Icon size"));
+        dockSize_ = std::make_shared<PictureChoice>("uos-dk-size", kThirdTile);
+        std::vector<PictureOption> options;
+        for (const char* size : UltraDesktop::kDockSizes) {
+            options.push_back({size, UltraDesktop::DockSizeLabel(size), [size] { return Pictures::DockSize(size); }, ""});
+        }
+        dockSize_->SetOptions(std::move(options));
+        dockSize_->onChosen = [this](const std::string& value) {
+            ChangeDesktop(kPageDock, [&value](UltraDesktop::DesktopSettings& s) { s.dock.size = value; });
+        };
+        card->AddChild(dockSize_);
+    }
+    {
+        auto card = AddGroup(*page, "uos-dk-magnify-group", Tr("Icons under the pointer"));
+        dockMagnify_ = std::make_shared<PictureChoice>("uos-dk-magnify", kThirdTile);
+        std::vector<PictureOption> options;
+        for (const int percent : UltraDesktop::kDockMagnify) {
+            options.push_back({std::to_string(percent), UltraDesktop::DockMagnifyLabel(percent),
+                               [percent] { return Pictures::DockMagnified(percent); }, ""});
+        }
+        dockMagnify_->SetOptions(std::move(options));
+        dockMagnify_->onChosen = [this](const std::string& value) {
+            ChangeDesktop(kPageDock, [&value](UltraDesktop::DesktopSettings& s) { s.dock.magnify = std::atoi(value.c_str()); });
+        };
+        card->AddChild(dockMagnify_);
+    }
+    {
+        auto card = AddGroup(*page, "uos-dk-names-group", Tr("Names"));
+        dockNames_ = std::make_shared<PictureChoice>("uos-dk-names", kThirdTile);
+        dockNames_->SetOptions({{"shown", Tr("Name over the icon"), [] { return Pictures::DockNames(true); }, ""},
+                                {"none", Tr("No names"), [] { return Pictures::DockNames(false); }, ""}});
+        dockNames_->onChosen = [this](const std::string& value) {
+            ChangeDesktop(kPageDock, [&value](UltraDesktop::DesktopSettings& s) { s.dock.names = value == "shown"; });
+        };
+        card->AddChild(dockNames_);
+    }
+    AddStatus(page, kPageDock);
+    AddNotes(page, "uos-dk-note", {
+            Tr("Always visible: windows end above the dock, and the gap under it closes while a window touches it. "
+               "With the other two, windows have the whole height of the screen; the pointer at the foot of the "
+               "screen brings the dock back."),
+            SavedAtOnceNote(), SettingsFileNote()});
+    AddPage(kPageDock, page);
+}
+
+void UOSSettingsWindow::RefreshDockPage() {
+    const UltraDesktop::DockSettings dock = ReadDesktop(kPageDock).dock;
+    dockShow_->SetValue(dock.show);
+    dockSize_->SetValue(dock.size);
+    // A file may hold another percentage: no picture is the chosen one then.
+    dockMagnify_->SetValue(std::to_string(dock.magnify));
+    dockNames_->SetValue(dock.names ? "shown" : "none");
 }
 
 // ===== DESKTOP > TOOLBAR =====
@@ -2973,8 +2979,8 @@ void UOSSettingsWindow::BuildLookPage() {
             Tr("Firm light text is drawn a little stronger on a dark ground, so it reads as "
                "clearly as dark text on a light one; Plain draws every text once."),
             Tr("Scrollbars shown only while pointing appear when the pointer is over a view and "
-               "while it scrolls; System does as this computer does. The corners shape the "
-               "scrollbars' ends for now; buttons and fields keep theirs."),
+               "while it scrolls; System does as this computer does. The corners are those of "
+               "buttons, fields, lists and menus, and of the scrollbars' ends."),
             Tr("Written to Appearance.conf in the UltraCanvas settings folder; a running "
                "application follows it within a moment, as it follows a change of the desktop."),
             Tr("ULTRACANVAS_HOST_APPEARANCE still overrules it for one run.")});
@@ -3082,7 +3088,7 @@ void UOSSettingsWindow::RefreshLookPreview() {
     AppearanceSettings::Load().ApplyTo(host);
     const UltraCanvasTheme theme = UltraCanvasTheme::FromHost(host);
     lookPreview_->SetBackgroundColor(theme.roles.panel);
-    lookPreview_->SetBorders(1, theme.roles.line, 6);
+    lookPreview_->SetBorders(1, theme.roles.line, ThemeRadius::Surface);
     previewLabel_->SetStyle(LabelStyle::FromTheme(theme, previewLabel_->GetStyle()));
     previewButton_->SetStyle(ButtonStyle::FromTheme(theme, previewButton_->GetStyle(), ButtonVariant::Primary));
     previewInput_->SetStyle(TextInputStyle::FromTheme(theme, previewInput_->GetStyle()));

@@ -6,22 +6,6 @@
 // UltraCanvasZoomPanImage, a recording in the media viewer). Until there is
 // a snip the window is the bar alone. The window hides itself while a snip
 // is taken, so it is never in the picture, and comes back with the result.
-// Version: 0.8.1 - the Print Screen key brings the bar up with every shape, Full screen too
-// Version: 0.8.0 - printKeyProblem_: why the Print Screen key could not be taken, for the settings page
-// Version: 0.7.0 - a whole-screen snip with more than one monitor asks which (OpenScreenChooser)
-// Version: 0.6.2 - screenScale_: the capture's scale, for what is placed from its pixels
-// Version: 0.6.1 - the bar over the selection on macOS too, at the top centre of its screen
-// Version: 0.6.0 - the Print Screen key brings the bar up over the dimmed screen, as a start
-//                  does (it opened the selection alone); the bar is kept above the selection
-// Version: 0.5.2 - the bar on the screen the mouse pointer is on
-// Version: 0.5.1 - the overlay is the framework's UltraCanvasScreenAreaPicker
-// Version: 0.5.0 - the picture zooms (the wheel, about the cursor) and moves
-//                  while zoomed (drag); a double-click fits it again
-// Version: 0.4.0 - ApplyLook: the bar, the ground and the status line from the theme, again on a change
-// Version: 0.3.0 - one bar at the top, icons, the bar alone until there is a snip
-// Version: 0.2.0 - the settings window; pictures written in the chosen type and folder;
-//                  the window stays hidden after a desktop snip when asked
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -120,6 +104,7 @@ private:
     void StopRecording();
     void OnRecordingFailed(const std::string& reason);
     void TickRecording();
+    void SwitchSound(UltraSnipRecordingBar::Sound sound, bool on);
     void ShowWindowAgain();
     void Fail(const std::string& message);
 

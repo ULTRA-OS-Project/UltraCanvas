@@ -9,13 +9,13 @@
 // Endpoints persist to a JSON file under the platform config directory
 // (UltraAIApp/endpoints.json). API keys are NOT stored here — they live in
 // UltraVault under the per-endpoint ref ai.endpoint.<id>.api_key.
-// Version: 0.1.1 - CapabilityTitle: a capability's label, translated
-// Version: 0.1.0
 // Author: UltraAI Module
 #pragma once
 
 #include "UltraAITextLLM.h"   // UltraAI::TextLLMConfig (= ProviderConfig)
 
+#include <cstdint>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -74,6 +74,11 @@ struct Endpoint {
     std::string baseUrl;       // optional self-hosted override
     std::string defaultModel;  // model id / GGUF path / checkpoint
     std::set<AICapability> modes;
+    // How many tokens an Ollama server drafts ahead with the model's drafting
+    // layers (its draft_num_predict; 0: none). Empty: UltraAI decides - none
+    // for Qwen4, the model's own setting for any other. Other servers do not
+    // take it.
+    std::optional<int64_t> draftTokens;
     // Models discovered from the server (/v1/model/info); may be empty. Cached
     // in endpoints.json so dialogs can offer them (and their translation
     // languages) without re-fetching.
@@ -86,6 +91,13 @@ struct Endpoint {
     // keep distinct keys.
     std::string VaultRef() const { return "ai.endpoint." + id + ".api_key"; }
 };
+
+// Reads what is typed for Endpoint::draftTokens: nothing leaves it empty, else
+// a whole number from 0 to kMaxDraftTokens. False when it is neither.
+inline constexpr int64_t kMaxDraftTokens = 64;
+bool ParseDraftTokens(const std::string& text, std::optional<int64_t>& out);
+// The field's text for a value: "" when it is empty.
+std::string DraftTokensText(const std::optional<int64_t>& value);
 
 // Process-wide store, backed by endpoints.json.
 class EndpointStore {
@@ -121,7 +133,9 @@ private:
 // provider id, base URL, default model and the vault ref for the key; the
 // network adapter resolves the key from UltraVault at call time. A colibri
 // endpoint also carries providerOptions["autostart"] when the user allowed
-// it (UltraAIAppSettings::colibriAutostart).
+// it (UltraAIAppSettings::colibriAutostart), and one that can be an Ollama
+// server ("openai", "qwen") its draftTokens, when set, as
+// providerOptions["draft_num_predict"].
 UltraAI::TextLLMConfig ToTextLLMConfig(const Endpoint& e);
 
 // Result of a /v1/model/info query against an endpoint's server.

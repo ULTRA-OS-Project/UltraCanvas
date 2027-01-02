@@ -25,18 +25,6 @@
 // UltraNet, HTTPS, redirects to https:// only. (The browser sign-in itself
 // listens on a real port and exchanges its code through UltraNet.)
 //
-// Version: 0.4.0 - the sign-in asks for the scope of UltraAffiliates as well
-//                  (`affiliate`), and for the one of UltraStore's parcels
-//                  (`purchases`).
-// Version: 0.3.0 - the browser sign-in says how it starts (SignInStart): the
-//                  account's chooser - one of the accounts signed in in the
-//                  browser, another, or a new one - or its sign-up page.
-// Version: 0.2.0 - the UltraStore portal's account: sign-in through the
-//                  browser (OpenID Connect), a session with a refresh token,
-//                  the recovery keys at <account>/v1. The earlier service's
-//                  password sign-in, phone number and subscription are gone
-//                  with that service.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ULTRAACCOUNTCLIENT_H
@@ -62,11 +50,12 @@ inline constexpr const char* kDefaultServiceUrl = "https://account.ultraos.eu";
 // one set of scopes, so that signing in once is enough whichever
 // application the person opens next: `affiliate` is what UltraAffiliates
 // reads and changes with it, `purchases` what UltraStore tells a buyer about
-// their parcels. An account that does not know a scope leaves it
+// their parcels, `verify` what UltraVerify shows a person about themselves.
+// An account that does not know a scope leaves it
 // out; a session from before it was asked for is refused by the service
 // ("insufficient_scope"), and the person signs in once more.
 inline constexpr const char* kClientId = "ultraaccount";
-inline constexpr const char* kScopes = "openid profile email offline_access recovery_keys affiliate purchases";
+inline constexpr const char* kScopes = "openid profile email offline_access recovery_keys affiliate purchases verify";
 // The folder under the platform's application data root
 // (UltraCanvasDataFolder.h) that holds the shared session.
 inline constexpr const char* kDataFolderName = "UltraAccount";
@@ -86,6 +75,11 @@ struct HttpReply {
 };
 using HttpCall = std::function<HttpReply(const HttpRequest& request)>;
 HttpCall UltraNetCall();
+
+// Whether a password or a session may be sent there, and the browser opened
+// on it: an https:// address, or http:// on this machine for a developer's
+// portal, and nothing in it an address is not written with.
+bool MayCarryASignIn(const std::string& url);
 
 // ----- what a call returns -----
 // `code` is the account's error ("bad_code", "code_sent", "no_such_key",

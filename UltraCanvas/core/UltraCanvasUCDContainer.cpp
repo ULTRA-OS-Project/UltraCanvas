@@ -2,9 +2,6 @@
 // The UCD v2 container: signature and header, raw thumbnail, length-prefixed
 // sections, INDX, the zlib / gzip section compression, and password
 // protection (SECU, XChaCha20-Poly1305 sections under an Argon2id key).
-// Version: 1.1.0 - password protection (spec 4.3.1, 4.3.2)
-// Version: 1.0.0
-// Last Modified: 2026-10-16
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasUCDContainer.h"
@@ -15,11 +12,17 @@
 #include "miniz.h"
 
 #include <algorithm>
+#include <cerrno>
 #include <climits>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <limits>
+#ifdef _WIN32
+#include <io.h>        // _commit
+#else
+#include <unistd.h>    // fsync
+#endif
 
 namespace UltraCanvas {
 namespace UCD {
@@ -499,7 +502,7 @@ bool Writer::WriteToBuffer(std::vector<uint8_t>& out, std::string& error) const 
         }
         Stored s{ p.type, {}, {}, p.payload.size() };
         if (p.compression == Compression::Deflate) {
-            if (!DeflateZlib(p.payload, s.bytes)) { error = "Could not compress section " + p.type; return false; }
+            if (!DeflateZlib(p.payload, s.bytes, p.type == "BMAP")) { error = "Could not compress section " + p.type; return false; }
         } else if (p.compression == Compression::Uncompressed) {
             s.bytes = p.payload;
         } else {
@@ -579,6 +582,21 @@ bool Writer::WriteToBuffer(std::vector<uint8_t>& out, std::string& error) const 
     return true;
 }
 
+namespace {
+// The bytes on the disk before the file gets its name: otherwise a power cut
+// soon after can leave the name with nothing in it, and the older file gone.
+bool FlushToDisk(std::FILE* f) {
+    if (std::fflush(f) != 0) return false;
+#ifdef _WIN32
+    _commit(_fileno(f));
+    return true;
+#else
+    // Not every file system can (EINVAL, ENOTSUP); that is no failed save.
+    return fsync(fileno(f)) == 0 || (errno != EIO && errno != ENOSPC);
+#endif
+}
+}
+
 bool Writer::WriteToFile(const std::string& path, std::string& error) const {
     std::vector<uint8_t> bytes;
     if (!WriteToBuffer(bytes, error)) return false;
@@ -586,7 +604,7 @@ bool Writer::WriteToFile(const std::string& path, std::string& error) const {
         errno = 0;
         std::FILE* f = OpenFileUtf8(staged, "wb");
         if (!f) return "Could not create the file. " + FileWriteFailureReason(staged, errno);
-        const bool written = std::fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size();
+        const bool written = std::fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size() && FlushToDisk(f);
         const bool closed = std::fclose(f) == 0;
         if (written && closed) return std::string();
         const int err = errno;
@@ -689,9 +707,9 @@ bool ByteReader::String16(std::string& text) {
 // COMPRESSION
 // ===========================================================================
 
-bool DeflateZlib(const std::vector<uint8_t>& in, std::vector<uint8_t>& out) {
+bool DeflateZlib(const std::vector<uint8_t>& in, std::vector<uint8_t>& out, bool fast) {
     mz_stream stream{};
-    if (mz_deflateInit(&stream, MZ_DEFAULT_LEVEL) != MZ_OK) return false;
+    if (mz_deflateInit(&stream, fast ? MZ_BEST_SPEED : MZ_DEFAULT_LEVEL) != MZ_OK) return false;
     out.clear();
     const uint8_t* next = in.data();
     size_t left = in.size();

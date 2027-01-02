@@ -1,6 +1,5 @@
 // Apps/UltraStore/core/UltraStoreTypes.cpp
 // Targets, versions, localized text and hex (UltraStoreTypes.h).
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraStoreTypes.h"
 

@@ -3,8 +3,6 @@
 // 127.0.0.1:<ephemeral>, serves a scripted list of responses in order, and
 // captures every request (start line, headers, body) for assertions.
 // Built on UltraNet sockets — no external network, CI-safe.
-// Version: 0.2.0 - status 0: the connection closed without an answer
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -447,6 +447,7 @@
   "Its copy in {0} is deleted too.": "其在 {0} 中的副本也會刪除。",
   "Its drafts kept on this computer are deleted as well.": "此帳號保留在這部電腦上的草稿也會一併刪除。",
   "Its list shows only the messages the filter lets through. Keep the filter, or show all of them again?": "其清單只顯示篩選條件允許的郵件。保留篩選，還是重新顯示全部郵件？",
+  "Its messages waiting in the outbox are deleted as well and will not be sent.": "此帳號在寄件匣中等待寄出的郵件也會一併刪除，不會寄出。",
   "its terms (\"{0}\")": "其條件（「{0}」）",
   "Junk and suspicious mail never load pictures by themselves; \"Show images\" above it still can, for that one message.": "垃圾郵件與可疑郵件絕不會自動載入圖片；其上方的「顯示圖片」仍可針對該封郵件載入。",
   "Keep filter": "保留篩選",

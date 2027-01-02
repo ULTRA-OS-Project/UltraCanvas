@@ -1,7 +1,6 @@
 // include/IODeviceManager/UltraCanvasIODeviceScannerTypes.h
 // Scanner vocabulary: scan area, colour mode, paper source, capabilities and
 // the image a scan produces.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

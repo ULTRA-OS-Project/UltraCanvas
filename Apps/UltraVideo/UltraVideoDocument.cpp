@@ -1,13 +1,5 @@
 // Apps/UltraVideo/UltraVideoDocument.cpp
 // The document and the .ultravideo file (UltraVideoDocument.h).
-// Version: 0.8.0 - "dark" written only once the look is the project's; read as chosen
-// Version: 0.7.0 - an overlay clip's effects (EffectTarget, EffectsOf), kept in
-//                 the file
-// Version: 0.6.1 - paths written with '/' on every system (FileText)
-// Version: 0.6.0 - DraftSettings
-// Version: 0.5.0 - KindOfPath from the engine's and FileLoader's lists (UltraVideoFormats)
-// Version: 0.4.0
-// Last Modified: 2026-11-11
 // Author: UltraCanvas Framework
 #include "UltraVideoDocument.h"
 #include "UltraVideoFormats.h"

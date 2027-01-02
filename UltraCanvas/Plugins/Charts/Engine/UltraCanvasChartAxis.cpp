@@ -1,13 +1,5 @@
 // Plugins/Charts/Engine/UltraCanvasChartAxis.cpp
 // Unified axis model implementation
-// Version: 1.7.0 - numbers in the person's regional format
-// Version: 1.5.0 - rangePadding
-// Version: 1.4.0 - one nice-number rounding for auto ranges and tick steps;
-//   the minus sign leads the unit prefix
-// Version: 1.3.0 - absoluteLabels
-// Version: 1.2.0 - the Sqrt scale
-// Version: 1.1.0 - sub-bands, symmetric ranges, cyclic category axes
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/UltraCanvasChartAxis.h"

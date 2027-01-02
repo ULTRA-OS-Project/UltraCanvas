@@ -1,7 +1,5 @@
 # VirtualFS/CMakeLists.txt
 # Build configuration for VirtualFS module
-# Version: 1.0.0
-# Last Modified: 2026-01-10
 # Author: ULTRA OS Framework
 
 cmake_minimum_required(VERSION 3.16)

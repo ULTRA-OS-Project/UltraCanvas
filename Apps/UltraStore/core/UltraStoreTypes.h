@@ -3,7 +3,6 @@
 // (os / arch / variants), versions and how they compare, localized text, and
 // Result<T>, which every fallible call returns - an error code and a message
 // a person can read, never an exception across the core boundary.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

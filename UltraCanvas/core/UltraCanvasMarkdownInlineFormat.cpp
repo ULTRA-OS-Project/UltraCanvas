@@ -1,7 +1,5 @@
 // UltraCanvasMarkdownInlineFormat.cpp
 // Bold, italic and the other formats inside a Markdown line: read, switched on and off
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #include "UltraCanvasMarkdownInlineFormat.h"
 #include "UltraCanvasMarkdownLineFormat.h"

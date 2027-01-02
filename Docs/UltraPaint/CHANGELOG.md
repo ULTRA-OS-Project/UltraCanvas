@@ -1,3 +1,24 @@
+#### 2027-01-02 *0.2.62*
+- **Unsaved images survive a crash, a power cut and a logout.** UltraPaint
+  keeps a copy of every image changed since its last copy, every three minutes
+  while the work goes on, and offers the copies at the next start: Open, Delete
+  or Not now. A copy has the image's layers, text and password protection, and
+  is removed once the image has been saved or let go.
+  - Told to quit when nobody can be asked - a logout, restart or shutdown on
+    Linux, Windows and macOS, a newer UltraPaint taking over, an installer on
+    Windows - it brings the copies up to date first.
+- **A `.ucd` is saved much faster:** a 24-megapixel photo takes about two
+  seconds instead of fourteen. The file is about a fifth larger.
+- **UltraPaint quits in the usual order when the system tells it to (Linux),** at a
+  logout for example. It left from inside the signal's handler, where a program
+  can crash or hang.
+
+#### 2027-01-01 *0.2.61*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
 #### 2026-12-30 *0.2.60*
 - **Another edition of UltraPaint can add to its menus.** `UltraPaintExtension.h`:
   a feature in a source file of its own is shown each window once it is built.

@@ -3,8 +3,6 @@
 // the framework's own, beside the core library: see GStreamerStart.cpp. And how
 // a pipeline that reads a file to its end is started and waited for, so that a
 // damaged file does not hold the application up.
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -15,6 +13,11 @@ namespace UltraCanvas {
 // True once GStreamer runs - started here, or by the application before. Call
 // it before any other gst_ function; from any thread, as often as you like.
 bool StartGStreamer();
+
+// False where GStreamer runs on the codecs beside the core library alone, the
+// system's being for another version: there a codec package the person installs
+// changes nothing for this program. Ask once StartGStreamer is through.
+bool UsesSystemPlugins();
 
 // gst_element_set_state for a pipeline that reads through `decoder`, a
 // uridecodebin: the file is read only once the call is through. Otherwise

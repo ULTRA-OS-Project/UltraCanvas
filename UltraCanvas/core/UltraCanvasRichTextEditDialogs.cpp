@@ -4,12 +4,6 @@
 // element's calls, so each change is one undo step where the editor keeps one
 // - and the form that shows them, built of the framework's own elements
 // (UltraCanvasFormLayout in an UltraCanvasModalDialog).
-// Version: 1.2.0 - the Table properties dialog's line style (solid, dashed, dotted, double; "As they are"
-//                  for a table whose lines differ)
-// Version: 1.1.1 - the Picture dialog shows a picture of its own size at that size (GetImageDisplaySize), not 0 x 0
-// Version: 1.1.0 - the Styles dialog's font from every installed font (UltraCanvasFontPicker), not nine
-// Version: 1.0.0
-// Last Modified: 2026-11-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRichTextEditDialogs.h"

@@ -980,8 +980,8 @@ An export reads files; a recording takes frames as they happen. A screen
 recorder, a window capture or a camera hands `VideoFXFrameRecorder` one
 frame at a time with the moment it was taken, and the recorder encodes it
 into the file at once - the file grows while the recording runs and is
-complete after `Close()`. No sound: the microphone and loudspeaker capture
-stay the application's for now.
+complete after `Close()`. Sound is recorded the same way, from samples the
+program hands over.
 
 ```cpp
 VideoFXFrameRecorder recorder;
@@ -1012,6 +1012,30 @@ short - the program killed, the machine off - still plays up to its last
 keyframe. `GetFrameCount`, `GetDuration`, `GetWidth` / `GetHeight` and
 `GetEncoderName` describe the recording so far. UltraSnip (`Apps/UltraSnip`)
 records the screen with it.
+
+**Sound.** Set `audioSampleRate` and the file gets a sound track; the
+microphone or the loudspeaker is captured by the program (UltraCanvas's
+`UltraCanvasAudioRecorder` in live mode does both), and the samples go to
+`PushAudio` with the time of the first one:
+
+```cpp
+settings.audioSampleRate = 48000;          // 48000 suits every container
+settings.audioChannels = 2;                // interleaved float samples
+recorder.Open("recording.mp4", settings);
+// on the thread that pushes the frames
+recorder.PushAudio(samples, framesInBlock, secondsOfTheFirst);
+```
+
+Time works as it does for the picture. Blocks that follow each other are
+joined without a seam, and a difference of up to a fiftieth of a second is the
+capture's jitter and is ignored; a longer gap is filled with silence, and
+samples for a time already written are left out. `Close` fills a track that
+ends before the picture with silence. The codec is the container's usual one
+(AAC for MP4, MOV and MKV, Opus for WebM, MP3 for AVI) unless `audioCodec`
+names another; `audioBitRate` 0 is the codec's usual rate. One recorder is
+used from one thread at a time, so sound captured on a device's own thread is
+queued and pushed from the recording's. `HasAudio` and `GetAudioDuration`
+describe the track.
 
 ## One-line helpers
 

@@ -4,7 +4,6 @@
 // and UTF-16 units, an HTML reference), and what the Find box was typed -
 // "€", "U+20AC", "20ac", "0x20AC", "&#8364;", "&#x20AC;", "€" - read
 // back as a code point. Tests/UltraCharMapTests.cpp pins every form.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

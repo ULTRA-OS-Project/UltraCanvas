@@ -4,7 +4,6 @@
 // saves nothing has to say so -, cursors, cancelling and introspection. The
 // splitter, the version rule and the missing library need no DuckDB; the rest
 // is skipped without one (test_duckdb.h).
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_duckdb.h"
 
@@ -744,6 +743,31 @@ TEST(duckdb_cursor_pages_through_a_result) {
     Must(UltraDb_FetchRows(cursor, 20000, page, exhausted));
     REQUIRE_EQ(page.Size(), (size_t)10000);
     UltraDb_CloseCursor(cursor);
+}
+
+// A row that fails in the middle of a result, read while DuckDB computes it:
+// DuckDB 1.5 answers one such cursor in twenty "Interrupted!", with nobody
+// interrupting, in place of the error. So not one cursor but two hundred, in
+// the shape that meets it, each to say what is wrong and with which value.
+TEST(duckdb_cursor_names_the_error_that_ended_it) {
+    if (!DuckdbHere()) return;
+    const std::string c = Memory("named");
+    for (int run = 0; run < 200; ++run) {
+        UltraDbResult r;
+        const UltraDbHandle cursor = UltraDb_OpenCursor(
+            c, "SELECT CASE WHEN range = ? THEN 'row ' || range ELSE '1' END::BIGINT AS a FROM range(1000000)", {150000 + run}, &r);
+        UltraDbResultSet page;
+        size_t rows = 0;
+        for (bool exhausted = false; r.success && !exhausted; rows += page.Size()) r = UltraDb_FetchRows(cursor, 50000, page, exhausted);
+        const std::string value = "'row " + std::to_string(150000 + run) + "'";
+        if (r.code != Code::TypeMismatch || r.message.find(value) == std::string::npos)
+            throw Failure{"cursor " + std::to_string(run) + ", after " + std::to_string(rows) + " rows: " + (r.success ? "no error" : r.message)};
+        // It has ended, and stays so.
+        bool exhausted = false;
+        Must(UltraDb_FetchRows(cursor, 10, page, exhausted));
+        REQUIRE(exhausted && page.Empty());
+        UltraDb_CloseCursor(cursor);
+    }
 }
 
 namespace {

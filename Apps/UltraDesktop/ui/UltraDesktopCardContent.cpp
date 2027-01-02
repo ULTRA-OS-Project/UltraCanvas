@@ -1,6 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopCardContent.cpp
 // What a paste brings to the Sticker board. See the header.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopCardContent.h"

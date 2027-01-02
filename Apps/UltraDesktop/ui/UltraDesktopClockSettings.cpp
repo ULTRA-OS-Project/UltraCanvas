@@ -1,6 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopClockSettings.cpp
 // The clock's settings window. See the header.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopClockSettings.h"

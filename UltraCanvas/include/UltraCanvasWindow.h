@@ -1,60 +1,5 @@
 // include/UltraCanvasWindowBase.h
 // Enhanced abstract base window interface inheriting from UltraCanvasContainer
-// Version: 2.22.1 - the size a window gave itself is told from one a person gave it (_fittedFrom, _fittedTo)
-// Version: 2.22.0 - MoveToScreenArea / MoveToScreenOfWindow; the first window opens on the monitor the
-//                   application was started from (UltraCanvasLaunchScreen.h), SetRequestedScreen
-// Version: 2.21.0 - a Standard or Dialog window made with a parentWindow and no position is centred
-//                   on its parent (it opened at the platform's default, often on another monitor);
-//                   CenterOnActiveWindow / FindActiveWindow for a window opened from another
-// Version: 2.20.0 - RequestAttention (the taskbar button flashes, the panel marks the window, the
-//                   Dock icon bounces) and SetBadgeCount (a number on the taskbar button or the Dock
-//                   icon): a window that wants the person without taking the focus
-// Version: 2.19.0 - IsAlive: whether a window's destruction has begun, told by the pointer alone,
-//                   for an element going down with its window
-// Version: 2.18.2 - GetWindowPosition and onWindowMove give the outer frame's corner on X11 as on
-//                   Windows and macOS (the content's corner is GetContentScreenOrigin), and a
-//                   move brings GetConfig()'s x and y along there too
-// Version: 2.18.1 - onWindowMove is told a move on X11 too (TellMoveWithResize: the backend's hook,
-//                   called once a resize event has been taken)
-// Version: 2.18.0 - SetAlwaysOnTop: WindowConfig::alwaysOnTop changed while the window lives (a bar
-//                   over the screen-area picker, which is itself kept above every window)
-// Version: 2.17.0 - HandlePopupEscapeKey: Escape closes one popup per press, and its release
-//                   closes nothing (it closed the next popup, a submenu's parent menu, too)
-// Version: 2.16.0 - WindowType::Popup with a parentWindow is kept above that window only;
-//                   PopupsAboveEveryWindow says which windows' popups have none
-// Version: 2.15.0 - a popup in its own window closes when another window of the application comes to the
-//                   front, and when its window is hidden or minimised (HandleWindowHidden); a menu closes
-//                   when its window is moved on X11 and macOS too (ClosePopupsIfWindowMoved)
-// Version: 2.14.0 - ClosePopupsOnFramePress: a press on the window's frame closes the popups that
-//                   close on a click outside; MovePopupHostsWithWindow for a platform's move loop
-// Version: 2.13.0 - IsOnCurrentDesktop / MoveToCurrentDesktop: a window on another virtual desktop
-//                   comes to the one in view; RaiseAndFocus does that first (X11)
-// Version: 2.12.4 - iOS: the UIKit backend in OS/iOS; tvOS, visionOS and watchOS stop with an #error
-// Version: 2.12.3 - WindowType::Overlay documented: the screen-area picker's window, keyable above the
-//                   menu bar on macOS
-// Version: 2.12.2 - alwaysOnTop and SetTransientParent say what each is for: a dialog is
-//                  kept above its parent, not above every application (on macOS too, as
-//                  the parent's child window)
-// Version: 2.12.1 - popups and the tooltip in windows of their own on macOS too; screen
-//                  coordinates are top-left there as everywhere
-// Version: 2.12.0 - every popup in a window of its own (WindowType::Popup) above every other
-//                  window: SetPopupsInOwnWindows, GetPopupWindow, IsPopupHost,
-//                  SetNativeWindowShape; FindElementAtPoint reaches a popup outside the window
-// Version: 2.11.0 - WindowType::Tooltip: the tooltip manager's own window, above every other,
-//                  never focused, the pointer passing through it
-// Version: 2.10.0 - WindowType::SessionLock: the lock screen a program draws
-// Version: 2.9.0 - UltraCanvasWindow is the Wayland backend under ULTRACANVAS_DISPLAY_WAYLAND
-// Version: 2.8.0 - WindowConfig::alwaysOnTop honoured on X11 and macOS (it was Windows only)
-// Version: 2.7.0 - WindowConfig::desktopArea: a Desktop window on any monitor
-// Version: 2.6.0 - RefreshAfterFontChange(): lays out and draws everything again
-// Version: 2.5.0 - popups composite with their alpha over the window, and a popup's
-//                  drop shadow (GetPopupShadow) is painted beneath it
-// Version: 2.4.1 - default bodies mark unused parameters (void): no -Wunused-parameter
-// Version: 2.4.0 - popup opacity (SetPopupOpacity): a popup composited over what lies
-//                  beneath it, so one can fade in or out as a whole
-// Version: 2.3.0 - WindowType::Notification (a toast: above everything, never focused)
-// Version: 2.2.0 - window drag overlay (content drawn above all elements)
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -206,6 +151,14 @@ namespace UltraCanvas {
         // Examples: "Dialog", "Tool", "Popup"
         std::string windowClassSuffix;
 
+        // WindowType::Popup only: the window of a popup that stays open
+        // (PopupElementSettings::standing), a dock. Above the applications'
+        // windows like any popup of a desktop, but as a panel is: a window
+        // shown fullscreen covers it, and it is on every virtual desktop. On
+        // X11 the window manager manages it (_NET_WM_WINDOW_TYPE_DOCK); on
+        // Wayland it is on the layer of the panels, below the menus.
+        bool standing = false;
+
         // WindowType::Desktop only: the part of the screen it covers, in
         // physical pixels of the whole virtual screen - one monitor of
         // UltraCanvasDesktopShell::ListScreens(), say. Empty (the default):
@@ -237,6 +190,10 @@ namespace UltraCanvas {
         std::shared_ptr<UltraCanvasWindowBase> host;
         bool hostFailed = false;
         Size2Di hostShapeFor;
+        bool hostCut = false;   // the window has an outline (SetNativeWindowShape)
+        // Where the popup takes the pointer (SetPopupInputRegion), in its
+        // own coordinates; empty, all of it.
+        std::vector<Rect2Di> inputRegion;
     };
 
     struct FilterFunction {
@@ -700,6 +657,35 @@ namespace UltraCanvas {
         // is beneath. The X11 shape extension; a window region on Windows; a
         // backend whose surface has an alpha channel (Wayland) needs none.
         virtual void SetNativeWindowShape(const std::vector<Rect2Di>& physicalRects) { (void)physicalRects; }
+        // Whether the window is shown with its pixels' own transparency: a
+        // Wayland surface and a macOS popup always, a dock's window on Windows
+        // (a layered one), and on X11 while a compositing manager runs. A
+        // popup's window without it is cut to an outline
+        // (SetNativeWindowShape) instead.
+        virtual bool ShowsTransparency() const {
+#if defined(ULTRACANVAS_DISPLAY_WAYLAND) || defined(__APPLE__)
+            return true;
+#else
+            return false;
+#endif
+        }
+        // The part of the window that takes the pointer (physical pixels,
+        // relative to its top-left corner); elsewhere the pointer goes to
+        // what is beneath. Empty: all of it. X11's input shape, Wayland's
+        // input region, a dock's layered window on Windows; on macOS the
+        // transparent part of a popup's window lets the pointer through by
+        // itself.
+        virtual void SetNativeInputRegion(const std::vector<Rect2Di>& physicalRects) { (void)physicalRects; }
+        // Whether it does: a transparent part of the window can have the
+        // pointer, as SetNativeInputRegion says.
+        virtual bool TakesInputRegion() const { return false; }
+        // Where an open popup takes the pointer, in the popup's own
+        // coordinates: a dock is made larger than it looks, for its items to
+        // grow into, and the rest of it must not stop a click. For a popup
+        // in a window of its own; the popup's Contains() decides for one
+        // composited onto this window. Empty: all of it, as at first. False
+        // when `popup` is not open here.
+        bool SetPopupInputRegion(UltraCanvasUIElement& popup, const std::vector<Rect2Di>& rects);
 
         // event filters
         void InstallEventFilter(const std::string& uniqueFilterId, const std::function<bool(const UCEvent&)>& filterFunc, const std::vector<UCEventType>& interestedEvents);
@@ -891,6 +877,8 @@ namespace UltraCanvas {
         bool SyncPopupHost(PopupElement& pe);
         // Cuts the popup's window to the popup's opaque pixels
         void UpdatePopupHostShape(PopupElement& pe);
+        // `pe`'s input region given to its window
+        void ApplyPopupInputRegion(PopupElement& pe);
         // Lets go of `pe`'s window: hidden now, closed now or on the next
         // turn of the loop (a popup closed from a click in its own window)
         void ReleasePopupHost(PopupElement& pe, bool closeNow);

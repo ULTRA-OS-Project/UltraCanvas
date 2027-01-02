@@ -1,7 +1,5 @@
 // ThreadProtocol.cpp
 // Thread, through the border routers already in the home
-// Version: 2.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 //
 // 2.0.0: OpenThread's host (a Thread radio driven by this program) is gone.

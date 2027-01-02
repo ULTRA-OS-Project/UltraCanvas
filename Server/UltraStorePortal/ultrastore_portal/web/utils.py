@@ -1,7 +1,4 @@
 """Small things the pages share.
-
-Version: 0.2.0 - the operator's pages hold to the role (operator_required(to=...), may, refuse_role)
-Version: 0.1.0
 """
 
 from __future__ import annotations
@@ -10,13 +7,13 @@ from functools import wraps
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 
-from ..accounts.roles import allowed
+from ..accounts import operators, shield
+from ..accounts.roles import AREAS, CHANGES
 from ..store import services
 from ..store.models import PublisherMember
 
@@ -32,15 +29,12 @@ def client_address(request) -> str:
 
 
 def too_many(request, what: str, limit: int, seconds: int, key: str = "") -> bool:
-    """Whether this address did `what` more than `limit` times in the
-    window. Counted per process, which is enough to slow a guesser down."""
-    name = f"throttle:{what}:{client_address(request)}:{key}"
-    if cache.add(name, 1, seconds):
-        return False
-    try:
-        return cache.incr(name) > limit
-    except ValueError:
-        return False
+    """Whether this address did `what` (at `key`: an account, a profile)
+    `limit` times in the window already; if not, this time is counted. In the
+    database (accounts/shield.py), so the limit is the same whichever of the
+    portal's worker processes answers - it was a counter in each one's memory,
+    and so as many times the limit as there were workers."""
+    return shield.over(what, shield.digest(f"{what} {client_address(request)} {key}"), limit, seconds)
 
 
 def publisher_required(view=None, *, approved: bool = True, roles: tuple | None = PublisherMember.APPS):
@@ -67,30 +61,49 @@ def publisher_required(view=None, *, approved: bool = True, roles: tuple | None 
     return decorate(view) if view else decorate
 
 
-def operator_required(view=None, *, to: str = ""):
-    """The operator's pages: staff only, and every operator reads them all.
-    A page that changes something names what (`to`, a permission of
-    accounts/roles.py): anything but reading it is refused to a role
-    without - an auditor's, most of all - with a line saying so."""
+ANY = "any"   # a page for whoever has a role at all: it shows each of them only their parts
+
+
+def operator_required(*areas: str, to: str = ""):
+    """The operator's pages. Each names the area it belongs to
+    (accounts/roles.py), and only who reads that area opens it; with
+    several, who reads one of them - the page shows each reader their part.
+    One that changes something names what (`to`, a permission): a role
+    without it reads the page and is refused the change, with a line saying
+    so. A page that names no area is an error of the program, seen when it
+    starts, never a page open to everybody."""
+    if not areas or not all(isinstance(area, str) and (area == ANY or area in AREAS) for area in areas) or (to and to not in CHANGES):
+        raise TypeError("operator_required names the area a page belongs to, and a change that is one (accounts/roles.py)")
+
     def decorate(inner):
         @wraps(inner)
         @login_required
         def wrapper(request, *args, **kwargs):
             if not request.user.is_staff:
                 raise PermissionDenied
+            if operators.factor_missing(request.user):
+                return render(request, "operator/two_factor.html", {"address": operators.factor_address()}, status=403)
+            if not (operators.opens(request.user, *areas) or (ANY in areas and request.user.roles)):
+                return refuse_area(request)
             if to and request.method not in ("GET", "HEAD", "OPTIONS") and not may(request, to):
                 return refuse_role(request)
             return inner(request, *args, **kwargs)
+        wrapper.operator_areas, wrapper.operator_change = areas, to
         return wrapper
-    return decorate(view) if view else decorate
+    return decorate
 
 
 def may(request, permission: str) -> bool:
-    return allowed(request.user.role, permission)
+    return request.user.may(permission)
+
+
+def refuse_area(request):
+    """A page none of this operator's roles opens."""
+    return render(request, "operator/closed.html", status=403)
 
 
 def refuse_role(request):
-    """What an operator is told whose role does not carry what they tried,
+    """What an operator is told whose roles do not carry what they tried,
     back on the page they tried it from."""
     messages.error(request, f"Your role, {request.user.role}, reads this and does not change it.")
     back = request.META.get("HTTP_REFERER", "")

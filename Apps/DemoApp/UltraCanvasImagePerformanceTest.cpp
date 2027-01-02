@@ -1,19 +1,5 @@
 // Apps/DemoApp/UltraCanvasImagePerformanceTest.cpp
 // Bitmap codec comparison benchmark: file size / encode time / decode time per format
-// Version: 2.7.0 - the shared page look (UltraCanvasDemoPageKit): the page fills the
-//                  area, toolbar, chart and status in one card, every label sized
-//                  to its text, the toolbar wraps
-// Version: 2.7.1 - HEIF and AVIF are charted only where this build can encode them
-// Version: 2.6.1 - JPEG XL is benchmarked again wherever libvips can write it
-// Version: 2.8.0 - the formats come from FileLoader's inventory and are chosen in
-//                  a Settings dialog (gear at the right of the toolbar); JP2K is
-//                  off by default; a popup on opening asks for an image
-// Version: 2.9.0 - QOI and BMP are written and read through FileLoader like every
-//                  other format; the page's own encoders and decoders are gone
-// Version: 2.9.1 - the format choice is kept between runs, in the demo's
-//                  settings file (UltraCanvasAppSettings "UltraCanvasDemo")
-// Version: 2.9.2 - JXL sits with JPG and JP2K, on the chart and in the settings
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 //
 // ================================================================================

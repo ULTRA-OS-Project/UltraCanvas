@@ -22,10 +22,6 @@
 // Also the end of a program (KillProcess: SIGTERM, SIGKILL two seconds
 // later), which no window system is needed for and both the X11 and the
 // Wayland backend share.
-// Version: 1.2.0 - OpenDisplaySettings: the desktop's display tool that is installed
-// Version: 1.1.0 - KillProcess, shared by the X11 and Wayland backends
-// Version: 1.0.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"

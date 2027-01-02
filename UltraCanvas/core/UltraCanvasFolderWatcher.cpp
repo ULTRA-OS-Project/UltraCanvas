@@ -3,11 +3,6 @@
 // folder" bookkeeping, and the fallback for platforms with no native backend.
 // Every operating system call lives in OS/<Platform>/, so nothing here needs
 // to know how a given system reports directory changes.
-// Version: 1.1.0 - the process's watchers are registered, so an
-//                  UltraCanvasFolderWatchHold can keep them off a folder
-//                  about to be deleted, renamed or moved
-// Version: 1.0.0
-// Last Modified: 2026-11-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFolderWatcher.h"

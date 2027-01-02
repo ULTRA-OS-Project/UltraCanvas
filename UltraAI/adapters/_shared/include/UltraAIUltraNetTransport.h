@@ -6,9 +6,6 @@
 //
 // What an adapter sends through it is the user's own use of AI and is marked
 // as such (UltraAIOwnUse.h) for as long as the exchange runs.
-// Version: 0.4.0 - OwnUse is marked; UltraNetTransport(false) for exchanges that ask no AI
-// Version: 0.3.0
-// Last Modified: 2026-12-26
 // Author: UltraAI Module
 #pragma once
 

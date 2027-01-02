@@ -2,8 +2,6 @@
 // How the album says when: the day, month and year headers over the photos,
 // the label beside the scroll handle, a video's length. In the interface
 // language, in the order the reader's formats give a date.
-// Version: 0.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

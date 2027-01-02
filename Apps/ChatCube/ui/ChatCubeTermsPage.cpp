@@ -1,8 +1,5 @@
 // Apps/ChatCube/ui/ChatCubeTermsPage.cpp
 // The terms and the house rules before a ChatCube ID - see the header.
-// Version: 0.1.1 - the room beside the cards is ScrollbarStyle::Gutter(), the theme's
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeTermsPage.h"
@@ -189,7 +186,7 @@ void ChatCubeTermsPage::AddRule(const HouseRule& rule) {
     OnLook(c.box, [](UltraCanvasCheckbox& box) {
         CheckboxVisualStyle style = box.GetVisualStyle();
         style.boxSize = 20.0f;
-        style.cornerRadius = 5.0f;
+        style.cornerRadius = ThemeRadius::Control;
         style.checkmarkThickness = 2.6f;
         box.SetVisualStyle(style);
     });

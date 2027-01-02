@@ -1,0 +1,24 @@
+# Server/UltraStorePortal/ultrastore_portal/settings.py
+
+- **0.30.3** (2027-01-02) Support for UltraAdminSupport: people, orders and reports under /v1/support/, refunds above a limit asked for, a lost second factor taken off by two operators and 72 hours
+- **0.30.2** (2027-01-02) Help: a question to the team as a conversation, from an application and from the help page, with its own statuses, trust and retention
+- **0.30.1** (2027-01-02) UltraVerify: VERIFY, VERIFY_URL, VERIFY_KEY, VERIFY_DB, VERIFY_VIES_URL, VERIFY_PUBLISHER_MONTHS
+- **0.30.0** what affiliates earn on the project's own products (AFFILIATE_OWN_...); the days payouts wait after new payout details (PAYOUT_DETAILS_HOLD_DAYS)
+- **0.29.0** text messages through BudgetSMS (BUDGETSMS_...), in place of TEXT_GATEWAY_...
+- **0.24.0** the object storage behind the cloud storage: STORAGE_ENDPOINT, STORAGE_BUCKET, STORAGE_REGION, STORAGE_ACCESS_KEY_ID, STORAGE_SECRET_ACCESS_KEY
+- **0.23.0** PAYMENT_PROVIDER=stripe and its settings
+- **0.22.0** the app storage (cloud storage; its settings are the operator's, in the database)
+- **0.20.0** the template library portal_pictures (web/pictures.py); MAX_PICTURE_WIDTH, MAX_PICTURE_HEIGHT
+- **0.19.0** the team's applications sign in at the portal (OPERATOR_SESSION_HOURS); FEEDBACK_OPERATOR_SESSION_SECRET went
+- **0.18.0** the feedback board (FEEDBACK_STAFF_TOKEN, FEEDBACK_MAX_ATTACHMENT_MB, FEEDBACK_MAX_ATTACHMENTS, FEEDBACK_ITEMS_PER_HOUR, FEEDBACK_COMMENTS_PER_HOUR)
+- **0.16.0** recovery keys (ESCROW_KEY, RECOVERY_CODE_MINUTES, RECOVERY_CODES_PER_DAY)
+- **0.12.0** the affiliates' holdback and payout minimum (AFFILIATE_HOLDBACK_..., _PAYOUT_MINIMUM)
+- **0.11.0** the binding's win-back (AFFILIATE_WINBACK_MONTHS, _WINBACK_DAYS)
+- **0.10.0** affiliates (AFFILIATES, AFFILIATE_..., TEXT_GATEWAY_...)
+- **0.9.0** tax and payouts (SELLER_..., INVOICE_PREFIX, PAYOUT_HOLD_DAYS, PAYOUT_MINIMUM)
+- **0.8.0** leaving an account (ACCOUNT_CLOSED_DAYS, ACCOUNT_DELETION_GRACE_DAYS)
+- **0.7.0** the store's fee (STORE_FEE_PERCENT)
+- **0.5.0** advertising (PROMOTE, PROMOTE_TOPUPS, PROMOTE_CURRENCY)
+- **0.4.0** the account's own address (ACCOUNT_URL) and the OpenID Connect provider's settings (OIDC_...)
+- **0.3.0** the portal_ui template library, messages as Bootstrap alerts; a password is 8 to 64 characters
+- **0.1.0**

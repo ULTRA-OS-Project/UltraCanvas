@@ -1,8 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeMarkdown.cpp
 // A message written in Markdown, read into its words and their styles
 // (ChatCubeMarkdown.h).
-// Version: 1.0.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "ChatCubeMarkdown.h"

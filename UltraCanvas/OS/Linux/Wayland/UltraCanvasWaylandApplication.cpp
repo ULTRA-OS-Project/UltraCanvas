@@ -1,19 +1,5 @@
 // OS/Linux/Wayland/UltraCanvasWaylandApplication.cpp
 // The Wayland windowing backend's application. See the header.
-// Version: 0.6.2 - the watch on the settings folder ends before the application does
-// Version: 0.6.1 - virtualKey of a letter key under a layout without Latin letters: the letter
-//                  another layout has on it, so Ctrl+C is Ctrl+C in Russian too
-// Version: 0.6.0 - smooth scrolling goes on as the travel it measured (UCEvent::wheelNotches, marked
-//                  wheelTouchpad from fingers) instead of being added up into whole notches here;
-//                  a wheel's discrete step carries its one notch
-// Version: 0.5.1 - an output's size in millimetres is kept
-// Version: 0.5.0 - the session lock (ext-session-lock-v1); xdg_wm_base at
-//                  version 3 for popups that move
-// Version: 0.4.0 - DetectHostAppearanceNative (LinuxHostAppearance) and the config folders' watch
-// Version: 0.3.0 - xdg-activation (RaiseAndFocus); the keyboard window
-// Version: 0.2.0 - the layer shell global; FindOutputAt
-// Version: 0.1.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWaylandApplication.h"
@@ -582,9 +568,11 @@ namespace UltraCanvas {
         if (wakeupFd < 0) {
             debugOutput << "UltraCanvas Wayland: eventfd failed: " << std::strerror(errno) << std::endl;
         }
+        SetSignalWakeDescriptor(wakeupFd);
     }
 
     void UltraCanvasWaylandApplication::ShutdownWakeUp() {
+        SetSignalWakeDescriptor(-1);
         if (wakeupFd >= 0) {
             close(wakeupFd);
             wakeupFd = -1;
@@ -602,13 +590,16 @@ namespace UltraCanvas {
         if (display) wl_display_flush(display);
     }
 
+    void UltraCanvasWaylandApplication::ConnectionLost() {
+        debugOutput << "UltraCanvas Wayland: the connection to the compositor is gone ("
+                    << std::strerror(wl_display_get_error(display)) << ")" << std::endl;
+        running = false;
+        NotifyDisplayLost();
+    }
+
     void UltraCanvasWaylandApplication::DispatchPendingEvents() {
         if (!display) return;
-        if (wl_display_dispatch_pending(display) < 0 || wl_display_get_error(display) != 0) {
-            debugOutput << "UltraCanvas Wayland: the connection to the compositor is gone ("
-                        << std::strerror(wl_display_get_error(display)) << ")" << std::endl;
-            running = false;
-        }
+        if (wl_display_dispatch_pending(display) < 0 || wl_display_get_error(display) != 0) ConnectionLost();
     }
 
     void UltraCanvasWaylandApplication::CollectAndProcessNativeEvents() {
@@ -622,7 +613,7 @@ namespace UltraCanvas {
         //    still queued (prepare_read insists the queue is empty).
         while (wl_display_prepare_read(display) != 0) {
             if (wl_display_dispatch_pending(display) < 0) {
-                running = false;
+                ConnectionLost();
                 return;
             }
         }
@@ -651,8 +642,7 @@ namespace UltraCanvas {
         // 4. Read what the compositor sent, or give the lock back
         if (result > 0 && (fds[0].revents & (POLLIN | POLLERR | POLLHUP))) {
             if (wl_display_read_events(display) < 0) {
-                debugOutput << "UltraCanvas Wayland: reading from the compositor failed" << std::endl;
-                running = false;
+                ConnectionLost();
                 return;
             }
         } else {

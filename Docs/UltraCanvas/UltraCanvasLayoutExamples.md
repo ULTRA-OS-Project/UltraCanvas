@@ -301,6 +301,11 @@ AddFormWideRow(accountForm, rememberMe);                    // across both colum
 window->AddChild(accountForm);
 ```
 
+None of these fields is given a height. A text input, a dropdown and a spinner
+are then one row tall - `ThemeRowHeight` of their own text, 28 px at 12 pt, so
+they match each other - and a text area three lines. Their width always comes
+from the layout: a stretch, a grow, or a width you give.
+
 The same grid by hand, as the demo page builds it — note that the inputs and
 the button have no width, so the grid's stretch reaches them:
 
@@ -422,6 +427,11 @@ or `boxConstraints` after the window has been shown needs `InvalidateLayout()`.
   custom-drawn element that does not report a content size measures 0 x 0 and
   is never drawn. Give it a size, or let the layout size it (`SetFlexGrow(1)`
   plus a stretching container).
+- **A field that nothing makes wide.** A text input, a dropdown, a spinner and a
+  text area have a height of their own but no width: `(id)` in a column that does
+  not stretch, or in a row without `SetFlexGrow`, is 0 px wide. Stretch it, let
+  it grow, or give it a width. (A dropdown can also take its items' width,
+  `SetFitWidthToItems(true)`.)
 - **`AddSpacer(n)` in a short row.** The spacer is n x n, so in a row it is also
   n px tall and can make an auto-height row taller.
 - **Changing children from inside an `Arrange()` override.** Report from

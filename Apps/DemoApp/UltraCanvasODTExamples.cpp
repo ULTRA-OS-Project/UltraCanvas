@@ -8,13 +8,6 @@
 // document's own page size, margins, headers and footers, like Writer's
 // print layout. A standard sample document is loaded from
 // media/docs/document.odt on entry.
-// Version: 1.5.1 - titled "Word Documents (.docx, .doc, .odt)", as its entry in the tree
-// Version: 1.5.0 - the shared page look (UltraCanvasDemoPageKit): the view
-//                  fills the page area and scrolls inside, the button and the
-//                  status sized to their text
-// Version: 1.4.0 - Open offers what LoadTextDocument reads (AddTextDocumentLoadTypes)
-// Version: 1.3.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

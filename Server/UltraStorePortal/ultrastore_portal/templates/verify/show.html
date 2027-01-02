@@ -1,0 +1,37 @@
+{% extends "verify/base_verify.html" %}
+{% block title %}Show - UltraVerify{% endblock %}
+{% block content %}
+<div class="narrow-lg">
+<p class="mb-1"><a href="{% url 'verify:home' %}">My proofs</a></p>
+{% if made %}
+<h1>{{ made.text }}</h1>
+<p class="lead mb-2">{{ made.name }}</p>
+<div class="verify-code" data-shown>{{ qr|safe }}</div>
+<p class="mt-2" data-left role="status">Good for five minutes.</p>
+<p class="text-secondary small">Let them scan it with UltraVerify, or with the camera of any telephone. It says what stands above, and nothing else about you.</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="what" value="{{ made.what }}"><button class="btn btn-primary">A new code</button> <a class="btn btn-outline-secondary" href="{% url 'verify:show' %}">Something else</a></form>
+{% elif choices %}
+<h1>What do you want to show?</h1>
+<p class="text-secondary">One thing at a time. The code has your first name and an initial on it, so that it is worth nothing in somebody else's hand.</p>
+<form method="post">{% csrf_token %}
+  <div class="d-grid gap-2 form-narrow">{% for choice in choices %}<button class="btn btn-outline-primary btn-lg text-start" name="what" value="{{ choice.what }}{% if choice.organisation %}:{{ choice.organisation }}{% endif %}">{{ choice.text }}</button>{% endfor %}</div></form>
+{% else %}
+<h1>Nothing to show yet</h1>
+<p>A code says something UltraVerify checked. Get your identity checked first.</p>
+<a class="btn btn-primary" href="{% url 'verify:home' %}#proofs">What can be checked</a>
+{% endif %}
+</div>
+{% endblock %}
+{% block scripts %}{{ block.super }}{% if made %}<script>
+(function () {
+  "use strict";
+  var box = document.querySelector("[data-shown]"), left = document.querySelector("[data-left]");
+  var until = Date.now() + {{ seconds }} * 1000, said = "";
+  var timer = setInterval(function () {
+    var seconds = Math.round((until - Date.now()) / 1000);
+    var text = seconds > 60 ? "Good for " + Math.ceil(seconds / 60) + " minutes." : seconds > 0 ? "Good for less than a minute." : "This code is over. Make a new one.";
+    if (text !== said) { left.textContent = text; said = text; }
+    if (seconds <= 0) { box.hidden = true; clearInterval(timer); }
+  }, 1000);
+})();
+</script>{% endif %}{% endblock %}

@@ -15,9 +15,6 @@
 //   const bool native = watcher.Start(UltraCanvasSettingsFolder(), [&](std::function<void()> f) { app.PostToUIThread(std::move(f)); });
 //   // not native: a timer calls watcher.Poll() every five seconds
 //
-// Version: 1.0.1 - a check posted to the UI thread does nothing once the watcher is gone
-// Version: 1.0.0
-// Last Modified: 2026-11-11
 // Author: UltraCanvas Framework
 #pragma once
 

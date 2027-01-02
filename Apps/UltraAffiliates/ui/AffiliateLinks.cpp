@@ -3,7 +3,6 @@
 // code, the products and what a link to each pays, and saving what the store
 // hands out as a file.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "AffiliateWindow.h"
 

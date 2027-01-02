@@ -1,3 +1,55 @@
+#### 2027-01-02 *0.1.110*
+- **The Forward window shows who each chat is.** Every chat in its list has
+  its picture beside the box - the profile or group picture, else the
+  initials in the person's colour or the group's mark, as in the chat list.
+  So two chats of one name are told apart.
+- **The picture being forwarded is shown before it is sent**, small, beside
+  its words in the *Forwarding* box - as the bar over the message field shows
+  the picture replied to.
+
+#### 2027-01-02 *0.1.109*
+- **Copy in the bar over a message copies it at once.** It started the
+  choosing of several messages, so one message took a second click. Several are
+  chosen from the message's menu alone: right click, *Copy text*, then a click
+  on each of the others. The switch for the bar's Copy in *Settings > Handling >
+  Copy messages* is gone; the one for the menu stays.
+
+#### 2027-01-02 *0.1.108*
+- **Your spelling is checked while you write, and corrected if you like.**
+  A misspelled word in the message field is underlined; a right click on it, or
+  F7, offers what was meant. Two controls are new at the right end of the
+  status line:
+  - *Auto-correct* corrects a word as soon as it is typed. It is off until you
+    tick it; Ctrl+Z takes a correction back.
+  - Beside it stands the language. *Auto: Deutsch (Germany)* is the one ChatCube found you
+    writing in, and it changes by itself after about four words in another. A
+    click opens the list to choose one that stays, or *Detect Language
+    Automatically* again. *Check spelling* there switches it all off.
+  - Code, addresses, @names, #tags and a command such as `/join` are left alone.
+  - The languages are the dictionaries the computer has. On a phone the
+    keyboard checks and corrects, as before.
+
+#### 2027-01-02 *0.1.107*
+- **A lost connection is explained in the system's language** when the cloud
+  storage cannot be reached, no longer in the network library's English.
+
+#### 2027-01-01 *0.1.106*
+- **The rows of an opened list grow with the text.** The lists of the profile
+  and of the main window had 28 px whatever the text size; they take the row
+  height of every other application's now. The lists, menus and dialogs follow
+  the person's *Corners* (UOS-Settings > Appearance > Look); the chats keep
+  their own.
+- **A newly linked device gets your earlier chats whole.** While a device
+  copied them from another of yours, a chat could stop part of the way: the
+  device had its last messages, the older ones were missing, and it said that
+  everything was there. Two things did that, and both are put right:
+  - The device could ask for the same part of a chat twice, when something
+    else kept it busy just as the first was being saved. It took the second
+    for the end of the chat.
+  - *The last 30 days*, and then *Everything* before the first answer was
+    there: the newest chat could be taken for complete with what it had of
+    the last 30 days.
+
 #### 2027-01-01 *0.1.105*
 - **Your earlier chats are given to another of your devices only by your
   word.** A linked device could fetch all your chats from any of your other

@@ -1807,6 +1807,7 @@ jobs:
             -DULTRACANVAS_BUILD_ULTRASTORE_TESTS=ON \
             -DULTRACANVAS_BUILD_ULTRACLEANER_TESTS=ON \
             -DULTRACANVAS_BUILD_VECTOR_FORMAT_TESTS=ON \
+            -DULTRACANVAS_BUILD_TEXT_RENDER_TESTS=ON \
             -DULTRACANVAS_BUILD_JXL_TESTS=ON \
             -DULTRACANVAS_BUILD_HEIF_TESTS=ON \
             -DULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS=ON \
@@ -1818,6 +1819,7 @@ jobs:
             -DULTRACANVAS_BUILD_VAULT_TESTS=ON \
             -DULTRACANVAS_BUILD_CRYPT_TESTS=ON \
             -DULTRACANVAS_BUILD_DEVICE_TLS_TESTS=ON \
+            -DULTRACANVAS_BUILD_SESSION_END_TESTS=ON \
             -DULTRACANVAS_BUILD_DATABASE_TESTS=ON \
             ${{ needs.gate.outputs.app_cmake }} 2>&1 | tee configure.log
 
@@ -1853,11 +1855,13 @@ jobs:
             -DULTRACANVAS_BUILD_CRYPT_TESTS=ON \
             -DULTRACANVAS_BUILD_DATABASE_TESTS=ON \
             -DULTRACANVAS_BUILD_VECTOR_FORMAT_TESTS=ON \
+            -DULTRACANVAS_BUILD_TEXT_RENDER_TESTS=ON \
             -DULTRACANVAS_BUILD_JXL_TESTS=ON \
             -DULTRACANVAS_BUILD_HEIF_TESTS=ON \
             -DULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS=ON \
             -DULTRACANVAS_BUILD_STARTPAGE_TESTS=ON \
             -DULTRACANVAS_BUILD_DEVICE_TLS_TESTS=ON \
+            -DULTRACANVAS_BUILD_SESSION_END_TESTS=ON \
             -DBUILD_TESTS=${{ runner.os == 'Linux' && 'ON' || 'OFF' }} \
             ${{ needs.gate.outputs.app_cmake }} 2>&1 | tee configure.log
 
@@ -2092,6 +2096,14 @@ jobs:
           cmake --install build --prefix "$PWD/$SDK" > install.log
           test -f "$SDK/lib/cmake/UltraCanvas/UltraCanvasConfig.cmake" \
             || { echo "::error::cmake --install wrote no UltraCanvasConfig.cmake"; tail -20 install.log; exit 1; }
+          # A vendored libcurl is installed beside the core, and the core has
+          # to find that one by itself: the runs below set LD_LIBRARY_PATH,
+          # which would hide a run path that is missing.
+          if [ "${{ runner.os }}" = "Linux" ] && compgen -G "$SDK/lib/libcurl*.so.4" > /dev/null; then
+            env -u LD_LIBRARY_PATH ldd "$SDK/lib/libUltraCanvas.so" | grep libcurl | tee curl-found.txt
+            grep -qF "=> $PWD/$SDK/lib/libcurl" curl-found.txt \
+              || { echo "::error::the installed libUltraCanvas.so does not find the libcurl installed beside it"; exit 1; }
+          fi
           # Windows and macOS: add the headers, import libraries / dylibs
           # and .pc files of the libraries the framework uses, so the SDK
           # builds an application on a machine without MSYS2's or
@@ -2524,6 +2536,23 @@ jobs:
           UC_AUDIO_EXPECT: ${{ runner.os == 'macOS' && 'load=m4a,aac,alac,aiff,ogg,opus' || runner.os == 'Windows' && 'load=m4a,aac,wma,aiff,ogg,opus' || 'load=m4a,aac,alac,aiff,ogg,opus' }} save=mp3,flac,ogg,opus
         run: ctest --output-on-failure --no-tests=error -V -R "^(AudioDecodeTest|AudioCodecTests)$"
 
+      # Text drawn on five threads at once, as a window does while its workers
+      # make thumbnails: UltraFiler and ChatCube crashed in it on Windows,
+      # while only Linux ran the test (in the full pass below). Here it runs on
+      # Windows' threads, heap and font files, and on macOS, where text goes
+      # through CoreText. The bundled fonts come from the build tree; the test
+      # fails without them, and a skip (no drawing surface, no SVG) is made a
+      # failure too. A thread that waits for ever is what the timeout is for;
+      # it is long because Windows' fonts are read first, which takes a while
+      # on a runner that has no font cache yet. -V shows how much each part
+      # drew. ULTRACANVAS_BUILD_TEXT_RENDER_TESTS builds it without BUILD_TESTS.
+      - name: Run the text render threads test (macOS/Windows)
+        if: runner.os != 'Linux'
+        working-directory: build
+        env:
+          ULTRACANVAS_TEST_TEXT_RENDER_REQUIRED: 1
+        run: ctest --output-on-failure --no-tests=error --timeout 600 -V -R "^TextRenderThreadsTest$"
+
       # UltraCleaner's engine suite: the path guard, the rule table, the
       # scanner, the remover and the album logic, over temporary trees only
       # (no display, no network, nothing outside the temp folder removed).
@@ -2607,7 +2636,7 @@ jobs:
         run: |
           set -eu
           ./UltraDatabaseTests duckdb
-          ctest --output-on-failure --no-tests=error -R "^(UltraDatabaseDuckdbExit(Handler|Beginning)?|UltraDBAdminDuckdb)$"
+          ctest --output-on-failure --no-tests=error -R "^(UltraDatabaseDuckdbExit(Handler|Beginning|Working)?|UltraDBAdminDuckdb)$"
 
       # Trusting a device's self-signed certificate on first use rests on
       # libcurl pinning a public key and handing back the server's
@@ -2627,6 +2656,21 @@ jobs:
         env:
           ULTRACANVAS_TEST_ESCL_REQUIRED: 1
         run: ctest --output-on-failure --no-tests=error -R "^IODeviceScannerESCLLiveTest$"
+
+      # The end of a session on the two systems that announce it in their own
+      # way (WM_ENDSESSION, the "quit" Apple event) and end the process right
+      # after the answer: an application is asked in time to write down what
+      # must not be lost, and the copies UltraPaint keeps then come back whole.
+      # SessionEndTest opens windows on the runner's desktop and tells them of
+      # a logout; nothing is logged out. macOS runs QuitRequestTest too: Quit
+      # in its application menu and the Dock asks about unsaved work.
+      # ULTRACANVAS_BUILD_SESSION_END_TESTS builds them without BUILD_TESTS;
+      # Linux, where the end of a session is a signal, runs
+      # ExitFromSignalTest, QuitRequestTest and the copies' test.
+      - name: Run the session end tests (macOS/Windows)
+        if: runner.os != 'Linux'
+        working-directory: build
+        run: ctest --output-on-failure --no-tests=error -R "^(SessionEndTest|UltraPaintRecoveryTest|QuitRequestTest)$"
 
       # The file display against Thai, CJK and emoji names, on Windows: the
       # name-encoding test writes such files to a real folder and lists it
@@ -2790,6 +2834,8 @@ jobs:
       # CrashReporterTest: a copy of itself per way a program can crash -
       # abort(), an exception nothing catches, a corrupted heap, a stack
       # overflow - each of which has to leave one dump and a report.
+      # WindowsLayeredPixelsTest: a window with soft edges, as a dock has,
+      # read back from the screen, and where it takes the pointer.
       - name: Run DesktopShellTest (Windows)
         if: runner.os == 'Windows'
         working-directory: build
@@ -2798,6 +2844,7 @@ jobs:
           ctest --output-on-failure --no-tests=error -R "^DesktopShellTest$"
           ctest --output-on-failure --no-tests=error -R "^ConsoleCompanionTest$"
           ctest --output-on-failure --no-tests=error -R "^CrashReporterTest$"
+          ctest --output-on-failure --no-tests=error -R "^WindowsLayeredPixelsTest$"
 
       # EmailCleaner's and UltraMail's engine suites on Windows. Both were
       # built here (see the note above "Run UltraNet tests") but only Linux
@@ -2942,20 +2989,28 @@ jobs:
           ULTRADB_TEST_TUNNEL_REQUIRED: 1
         run: ctest --output-on-failure 2>&1 | tee ctest.log
 
-      # DuckDB 1.5 ran in the full pass above. The driver takes 1.4 as well,
-      # which differs in what it reports, so its tests run again on that.
-      - name: Run the DuckDB tests against the oldest version supported (Linux)
+      # DuckDB 2.0 ran in the full pass above. The driver takes 1.4 and 1.5 as
+      # well, which differ in what they report - and what it does about 1.5's
+      # false "Interrupted!" (DuckdbCursor) only 1.5 puts to use - so its
+      # tests run again on each: a few seconds a version.
+      - name: Run the DuckDB tests against the older versions supported (Linux)
         if: runner.os == 'Linux'
         run: |
           set -euo pipefail
-          library="$(scripts/ci-fetch-duckdb.sh --oldest "$RUNNER_TEMP/duckdb-oldest")"
-          export ULTRADATABASE_DUCKDB_LIBRARY="$library" ULTRADB_TEST_DUCKDB_REQUIRED=1
-          cd build
-          ./UltraDatabaseTests duckdb 2>&1 | tee ultradatabase-duckdb-oldest.log
-          ./UltraDatabaseDuckdbExit
-          ./UltraDatabaseDuckdbExit handler
-          ./UltraDatabaseDuckdbExit beginning
-          (cd bin && ./UltraDBAdminDuckdbTests) 2>&1 | tee ultradbadmin-duckdb-oldest.log
+          export ULTRADB_TEST_DUCKDB_REQUIRED=1
+          for version in previous oldest; do
+            library="$(scripts/ci-fetch-duckdb.sh "--$version" "$RUNNER_TEMP/duckdb-$version")"
+            export ULTRADATABASE_DUCKDB_LIBRARY="$library"
+            (
+              cd build
+              ./UltraDatabaseTests duckdb 2>&1 | tee "ultradatabase-duckdb-$version.log"
+              ./UltraDatabaseDuckdbExit
+              ./UltraDatabaseDuckdbExit handler
+              ./UltraDatabaseDuckdbExit beginning
+              ./UltraDatabaseDuckdbExit working
+              (cd bin && ./UltraDBAdminDuckdbTests) 2>&1 | tee "ultradbadmin-duckdb-$version.log"
+            )
+          done
 
       # The MySQL / MariaDB driver's tests ran above against the runner's
       # MySQL 8; the driver's MariaDB-only paths (sequences, RETURNING, the
@@ -3202,21 +3257,22 @@ jobs:
           tests=(
             AlbumTouchScrollTest AppLookChoiceTest ArtCreatorScriptTest
             CaretStackingTest ClipboardIncrTest ClipboardTargetsTest
+            ChatCubeSpellingTest
             ColorPaletteManagerTest ColorPickerAutoHeightTest
             ColorPickerDesignSelectorTest ColorPickerDragTest
             ColorPickerSaveSpaceTest ColorPickerTransparentTileTest
             ColorPickerModelDropdownTest DialogCloseAllTest DialogEscapeTest
             DialogFooterWidthTest DialogStackingTest DocumentNavigatorElementTest EditMenuTest ElementPressTakenTest
             EmbeddedWindowFrameTest
-            ExitDuringWarmUpTest FilerPaneDragTest FontPickerElementTest
+            ExitDuringWarmUpTest ExitFromSignalTest FilerPaneDragTest FontPickerElementTest
             FilerDeleteDialogTest FilerFollowsUploadsTest FilerRescanKeepsThumbnailsTest
             ImageFileWatchDisplayTest LabelNaturalTextWidthTest
             LabelSelectionTest MediaViewerLoadingTest MediaViewerPathMenuTest MediaViewerPhoneLayoutTest MediaViewerSwipeTest
             MediaViewerVideoEndTest
             MediaViewerWordDocumentTest MouseClickBubblingTest
-            QRreaderWindowTest
+            QRreaderWindowTest QuitRequestTest
             PopupOwnWindowTest RichTextEditElementTest ScriptWindowTest SessionLockTest
-            SliderKeyboardTest
+            ControlShapeTest SliderKeyboardTest
             TabDesignTest TabPillStyleScreenshotTest TableFormatBoxTest TableSizePickerTest TagInputGrowTest
             TextAccessibilityWindowTest
             TextAreaAppendUndoTest TextAreaAutoCompleteTest TextAreaDetachedTest
@@ -3231,7 +3287,7 @@ jobs:
             TimecodeFieldElementTest ToolGroupButtonTest
             ToolPanelStackElementTest TooltipOwnWindowTest TouchHoldTest TouchScrollTest
             VideoTimelineElementTest WindowCurrentDesktopTest WindowExposeTest WindowPositionX11Test
-            WindowPlacementTest
+            WindowPlacementTest UltraDesktopDockTest
             UltraOfficeTemplateWindowTest UltraOfficeSettingsWindowTest
             UltraOfficeToolTableTest UltraOfficePanelsWindowTest
             SpreadsheetEntryWindowTest

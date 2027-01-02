@@ -180,8 +180,9 @@ plugged in again. A screen `screens` does not name shows the wallpaper alone.
   primary monitor. Alt+Tab, the Super key and Super+V open on the monitor the
   mouse pointer is on (on Wayland, which does not say where that is, the
   primary one).
-- **Desktop layout** and **Taskbar position** on the right-click menus of a
-  bar or the wallpaper change the screen they were opened on.
+- **Desktop layout** and the edge under **Taskbar** on the right-click menus of
+  a bar or the wallpaper change the screen they were opened on; whether the
+  taskbar hides is the same on all.
 - Beside Explorer (Windows) a screen without bars keeps Explorer's desktop;
   one that is given bars is covered by UltraDesktop.
 
@@ -348,6 +349,7 @@ stands for all UltraFiler windows.
   | red dot | a device is on, or a link is down | webcam in use, microphone recording, Bluetooth powered; Internet/LAN with no link, Wi-Fi present but not joined |
   | green dot | a link is up | Wi-Fi joined |
   | yellow dot | activity | loudspeaker playing, VPN up |
+  | struck-through symbol | switched off | all microphones, all cameras |
   | grey pill | a count or a value | Email unread (from UltraMail), chat messages unread (from ChatCube, while it runs), notifications unread (from UltraNotifications, while it runs), USB devices attached, battery percentage (green while charging, red from the first warning level down - 25 % unless changed), keyboard layout - a wide pill grows inward, so "100" stays on the screen |
 
   The battery's icon itself shows the charge, read every 2 seconds: its
@@ -438,6 +440,30 @@ stands for all UltraFiler windows.
   keyboard, webcam, microphone and battery a panel saying what is attached
   or in use with a button on to Device Explorer or the Task Manager, the
   loudspeaker its volume panel, and the last icon the Task Manager.
+- **Microphone and webcam, switched off**: their panels begin with *All
+  microphones* / *All cameras* and a *Switch off* button (*Switch on* once they
+  are off). It is for every program and every device at once, and the icon is
+  struck through for as long as it lasts. While a panel is open it follows what
+  happens: a program that starts or stops listening shows within three seconds.
+  - *Microphones* are muted in the sound server - PulseAudio or PipeWire on
+    Linux, every capture endpoint on Windows. A program that is listening goes
+    on and hears silence. What the loudspeaker plays is no microphone and is
+    left alone, so a recording of the computer's sound still has it.
+  - *Cameras* on Linux are taken from the system through the USB device's
+    `authorized` switch: gone for every program, one that is filming included,
+    until they are switched on, plugged in again or the computer restarts. The
+    switch belongs to the administrator, so the panel says that it *asks for
+    the administrator's password* (`pkexec`) unless the distribution has made
+    it writable. ULTRA OS has, for the group `video`: the udev rule
+    `70-ultraos-camera-switch.rules` of its package `ultraos-session`
+    ([Distro](../../Distro/README.md#the-session)). A camera's built-in microphone goes with it, and a camera that is
+    not connected by USB cannot be switched: the panel says so.
+  - On Windows the cameras' switch is the person's own privacy setting
+    (Settings > Privacy & security > Camera); a program that is already filming
+    may keep its picture until it is restarted. Where an administrator has
+    switched the cameras off for the whole computer, or UltraDesktop runs from
+    the Microsoft Store, the panel says why it cannot switch them.
+  - Not on macOS, where UltraDesktop is no shell.
 - **USB**: the USB panel lists the drives plugged in (USB sticks, external
   disks, memory cards - never the system's own) with their size and where
   they are mounted, each with *Safely remove*: its volumes are unmounted once
@@ -560,9 +586,9 @@ already.
   arandr and lxrandr. Where there is none the entry is left out.
 - **The bars** (right click on a group, where the button under the pointer
   has no menu of its own - between buttons, the Applications button, a
-  virtual desktop, a service icon): the taskbar's edge, the theme and
-  *Desktop settings...*. The ⚙ button's menu has *Taskbar position* and
-  *Theme* as submenus.
+  virtual desktop, a service icon): the taskbar's edge, when it is seen
+  ([A taskbar that hides](#a-taskbar-that-hides)), the theme and *Desktop
+  settings...*. The ⚙ button's menu has *Taskbar* and *Theme* as submenus.
 
 **The background** is a picture file (`wallpaper`) or the *live Earth*
 (`liveEarth`): the newest picture of one of the Earth widget's ten views,
@@ -692,7 +718,7 @@ UOS-Settings is followed within a second.
     their own. An application is recognised by its name ("Ultra Store" too)
     or its program (`UltraStore`, `UltraAIApp.exe`, `Texter.exe` for
     UltraTexter), not by one of its actions (*Snip an area*) and not by a
-    name that merely begins the same (UltraFeedback Admin); it stays in its
+    name that merely begins the same (UltraStoreAdmin); it stays in its
     own category as well. *Recent* leaves the suite's applications out
     while this group is shown - they would stand twice, one row apart - and
     fills their places with the applications started before them. Like
@@ -849,7 +875,8 @@ UOS-Settings is followed within a second.
   and since 1880, and a graph of every year since 1880 - `Co2History`: from ice
   cores up to 1958, measured in the air after it, the newest years from NOAA's
   daily file - or of the last ten years with and without the seasons), an
-  internet radio (the stations of a country or a language, or found by name, in
+  internet radio (the stations of a country, of a country in one language, or of a
+  language, or found by name, in
   the Radio Browser directory - radio-browser.info, open, no key - the most
   listened to first; a click plays one, with the title of what is on under its
   name; an MP3 stream, a stream's address typed in too; it goes on playing while
@@ -879,7 +906,10 @@ UOS-Settings is followed within a second.
   card after four pixels) and sized at a grip in its bottom-right corner;
   the first drag gives every card a place of its own (`position: absolute`
   in the board's padding box), a card added after that gets the first free
-  spot at its kind's `UsualHeight` and is scrolled to, and **Arrange** puts them back in the flex rows. A card follows the
+  place (`WidgetSettings::FindPlace`) at its kind's `UsualHeight` - for a list, when that is not in sight, the
+  tallest place that is, down to `LeastHeight` - and is scrolled to, and **Arrange** puts them back in the flex
+  rows. Added to a board in rows whose end is out of sight while there is room among the cards, it has the
+  others keep their places too (`MakeRoomFor`). A card follows the
   pointer and settles on a 16 px grid, the board's gap, on the release
   (Shift held then: where it was let go); the standard card is
   336 px, 21 steps, so the rows already sit on it. A card given a
@@ -1020,17 +1050,106 @@ and panels are the ones described above - only where they sit differs.
 | `layout` | What is where |
 |---|---|
 | `bars` | The taskbar on its edge and the right bar, as above. |
-| `dock` | **Top strip and dock.** A strip along the top, as thick as a horizontal taskbar: the ULTRA OS settings, the desktop organiser, the info panel (anchored to the right, folding into its chevron when the strip is too short) and the clock. The Applications button, the running applications and the pins are a dock with rounded corners floating 12 px above the screen's foot, with 48 px buttons and 32 px icons; it is as long as what it holds and stays centred (`PlaceDock`), and when it would be wider than the screen the running band takes what is left and scrolls. Window pictures open above the dock, the bars' panels under the icon that opens them. |
+| `dock` | **Top strip and dock.** A strip along the top, as thick as a horizontal taskbar: the ULTRA OS settings, the desktop organiser, the info panel (anchored to the right, folding into its chevron when the strip is too short) and the clock. The Applications button, the running applications and the pins are a dock with rounded corners floating above the screen's foot - see [The dock](#the-dock). Window pictures open above the dock, the bars' panels under the icon that opens them. |
 | `panel` | **One panel with labels.** One panel 264 px wide on the left: the ULTRA OS settings and the clock; an **Applications** row; **Desktops** - the desktops as wide buttons over the organiser's tools; **Running** - a row per application with its icon and its window's title (the application's name and a count for several), taking the room left and scrolling; **Pinned**; Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their state (the words of their tooltips, `SyncInfoRows`); the other services as small icons, the least used in the chevron's menu. Window pictures and the panels open to the right of the panel. |
 
 In `dock` and `panel`, and on a toolbar along the top or the bottom, the clock
 lies: a dial has the name of the day and the date beside it, figures have them
-in one line under the time (`ClockPlace`). **Taskbar position** is
+in one line under the time (`ClockPlace`). **Taskbar** is
 there in `bars` only; `dock` keeps `taskbarEdge` for the return, and `panel`
 reads *right* from it. `RoomOfBars` says how much room each layout's bars
-take - the strip and the dock's band (top 52, bottom 88), the panel's 264 px -
-which `ReserveBarEdges` reserves, so maximised windows stop short of them, and
+take - the strip's 52 px at the top and the dock's own height at the bottom
+(`DockSettings::Reserves`: 44 px with small icons, nothing where the dock
+hides), nothing for a taskbar that hides, the panel's 264 px - which `ReserveBarEdges` reserves, so maximised windows stop short of them, and
 `PlaceNotifications` keeps the toasts clear of.
+
+### The dock
+
+`UltraDesktopDock` (`ui/UltraDesktopDock.h`) is the dock of the `dock` layout,
+in a window of its own above the programs' windows: a standing popup of the
+desktop's window (`PopupElementSettings::standing`). It is as long as what it
+holds and stays centred.
+
+**Many programs.** A dock that would be wider than the screen takes less for
+each icon, in this order: the icons stand closer together (6 px apart, down to
+2), then the room around each goes, then the icons themselves get smaller, down
+to 16 px. The dock keeps its height, and an icon under the pointer grows to the
+size it always grows to. On a screen 1000 px wide small icons keep their 24 px
+with 22 programs, and are 18 px with 30 and 16 px with 34. Only where that is not enough
+does the running band take what is left and scroll; its icons grow under the
+pointer then too. The room the icons need to grow in is part of the sum, so the
+outermost ones never leave the screen.
+
+What a person can choose is `DesktopSettings::dock` (`DockSettings`), the same
+on every screen with a dock - in *UOS-Settings > Desktop > Dock*, and under
+**Dock** in the right-click menu of the dock and of the wallpaper:
+
+| `dock` | What it does |
+|---|---|
+| `size` | `small` (the default): 24 px icons, the dock 44 px high. `medium`: 32 px icons, 56 px. `large`: 48 px icons, 80 px. `DockMeasures` has the numbers. |
+| `magnify` | How large the icon under the pointer grows, in percent of its size, the ones beside it less: 100 (they keep their size) to 250; the menus offer 100, 150 and 200 (the default). They begin to grow as the pointer comes near on the wallpaper, and grow upwards, out of the dock - over the windows, which lose nothing for it. |
+| `names` | The application's name over the icon pointed at (`true`, the default); else the tooltip says it after the usual wait. |
+| `show` | `always` (the default): the windows end above the dock. `dodge`: it goes below the edge while a window is where it would be. `hide`: it is seen while the pointer is on it, called by the pointer at the screen's foot where the dock is. In the last two the windows have the whole height. |
+
+**What it takes from the windows.** With `always` the windows leave the dock
+its own height and nothing for the gap under it. While no window reaches down
+to it, it floats (6 px above the edge with small icons); one that does - a
+maximised one - has it lie down on the edge as a bar across the whole width,
+until none is there. Up to version 0.4.71 the dock was part of the desktop's
+window and both gaps were kept free of windows as well: 88 px of the screen.
+
+**What takes the pointer.** The dock's window is as wide as the screen, with
+room above the dock for grown icons and the name. Only what is seen of it
+takes the pointer (`UltraCanvasWindowBase::SetPopupInputRegion`); a click
+beside or above it goes to the window there. A hidden dock keeps a 3 px strip
+at the screen's edge: the pointer resting there for 0.12 s calls it, and it
+goes 0.45 s after the pointer left. Without a compositing manager on X11 the
+window is cut to the dock's outline instead, and a hidden dock leaves a 2 px
+line in sight to be called by. Where popups have no window of their own
+(Android) the dock is drawn on the desktop, under the windows, and never hides.
+
+A program with the whole screen (a film, a game) has the dock hidden. The
+icons stay as they are while a menu or the window pictures opened from the
+dock are open. With the system's *reduce motion* on, everything changes at
+once rather than gradually.
+
+### A taskbar that hides
+
+`taskbarShow` - UOS-Settings, *Desktop > Taskbar > Visibility*, and under
+**Taskbar** in the right-click menu of the bars, of the wallpaper and of the ⚙
+button - gives the taskbar of the `bars` layout the choices the dock has, the
+same on every screen with a taskbar and on each of the four edges:
+
+| `taskbarShow` | What it does |
+|---|---|
+| `always` (the default) | The windows end at the taskbar. It is part of the desktop's window. |
+| `dodge` | It goes out of sight while a window is where it would be. |
+| `hide` | It is seen while the pointer is on it or something it opened is open. |
+
+In the last two the windows have the whole screen but for the toolbar, and the
+taskbar is a window of its own above them (`UltraDesktopHidingBar`,
+`ui/UltraDesktopHidingBar.h`), a standing popup as the dock is. What the two
+have in common - the window, the strip at the screen's edge that calls it, what
+is in front of it, sliding out and in - is their base `UltraDesktopEdgeBar`
+(`ui/UltraDesktopEdgeBar.h`); `DeskScreen::EdgeBar` is the one a screen has.
+
+- **Calling it.** The pointer resting at the taskbar's edge of the screen for
+  0.12 s, anywhere along the edge; it goes 0.45 s after the pointer left.
+- **Toolbar on the same edge.** The taskbar lies beside the toolbar, never over
+  it, and comes out from behind it. The pointer at the edge calls it there too.
+- **While a menu, a panel or the window pictures it opened are open** it stays.
+- **Desktop icons, notes and boards** keep clear of the place with `dodge`,
+  where the bar lies over the wallpaper whenever no window is there
+  (`RoomOverWorkArea`, `FreeWorkArea`).
+- A program with the whole screen has it hidden, and the pointer at the edge
+  does not call it there.
+- Without a compositing manager on X11 a hidden taskbar leaves a 2 px line in
+  sight. Where popups have no window of their own (Android) it does not hide.
+
+**On Windows** the dock's and the hiding taskbar's window is a layered one
+(`WS_EX_LAYERED`): its pixels have their own transparency, so the dock's corners
+and the names over its icons have soft edges over whatever is behind them. Only
+if Windows refuses that is the window cut to an outline.
 
 The pictures UOS-Settings shows are `media/images/desktop/layout-bars.svg`,
 `layout-dock.svg` and `layout-panel.svg`, named by
@@ -1098,12 +1217,14 @@ earlier versions kept under `~/.config` is moved on the first start):
 {
   "taskbarEdge": "left",
   "taskbarShown": true,
+  "taskbarShow": "always",
   "toolbarEdge": "right",
   "toolbarShown": true,
   "layout": "bars",
   "screens": [ { "screen": "HDMI-1", "layout": "bars", "taskbar": true, "taskbarEdge": "bottom",
                  "toolbar": false, "toolbarEdge": "right" } ],
   "appsShown": "all",
+  "dock": { "size": "small", "magnify": 200, "names": true, "show": "always" },
   "appOrder": "automatic",
   "appOrderVertical": "top",
   "appOrderHorizontal": "right",
@@ -1222,8 +1343,8 @@ converted, the others in `symbols`, all by their three-letter codes, and the sam
 how far back its slider goes, `week`, the default, `day` or `month`), `co2`
 (`display` `history`, the default, every year since 1880, or `recent`),
 `radio` (the `station` last played, by its stream's address, with its `stationName`
-and `stationId` in the directory; which stations are listed, by `country`, `language`
-or `search`; and the `volume`, 0 to 1),
+and `stationId` in the directory; which stations are listed, by `country`, `language`,
+both or `search`; and the `volume`, 0 to 1),
 `clock` (`display` one of the designs of the toolbar's clock, `classic` by
 default, and `seconds`), `system` (the system monitor), `memory`
 (what the memory is used for), `ultranews` (ULTRA OS News) and `air` (air
@@ -1447,6 +1568,6 @@ same.
 | Super+V | taken by Windows' own clipboard history while Explorer runs, so the clipboard panel opens from its bar button instead; free instead of Explorer |
 | Other monitors | beside Explorer, Explorer's desktop shows there; instead of Explorer, UltraDesktop's wallpaper; either way UltraDesktop's bars on the monitors that are given some |
 | RAM disc | UltraFiler's RAM disc - an ImDisk drive, or a folder in `%TEMP%` without ImDisk, which UltraFiler's dialog says |
-| Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
+| Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, switching the microphones off through their endpoints' mute and the cameras through the account's privacy setting, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |

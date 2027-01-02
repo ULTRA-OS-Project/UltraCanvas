@@ -1,11 +1,5 @@
 // Apps/UltraSnip/ui/UltraSnipRecordingBar.cpp
 // See the header.
-// Version: 0.2.2 - placed in the units a window is placed in: the area and the screen over the
-//                  capture's scale, the bar's size in those units (points on macOS, where the
-//                  bar was placed at twice the distance on a Retina display)
-// Version: 0.2.1 - the bar is as wide as its content at its widest in the language shown
-// Version: 0.2.0 - the texts go through Tr (UltraLocalisation)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraSnipRecordingBar.h"
@@ -15,6 +9,8 @@
 #include "UltraCanvasButton.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasLabel.h"
+#include "UltraCanvasSettingsPageKit.h"
+#include "UltraCanvasTooltipManager.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
@@ -31,6 +27,8 @@ constexpr int kBarHeight = 44;
 constexpr int kGap = 12;
 constexpr int kPauseWidth = 76;
 constexpr int kStopWidth = 64;
+constexpr int kSoundWidth = 34;
+constexpr int kItemGap = 8;
 const Color kBarBackground(28, 28, 30, 255);
 const Color kRecording(230, 60, 60, 255);
 const Color kPausedMark(180, 180, 180, 255);
@@ -60,7 +58,7 @@ bool UltraSnipRecordingBar::Open(const Rect2Di& area, const Rect2Di& screen, flo
     window_->SetBackgroundColor(kBarBackground);
 
     UltraCanvasWindow* window = window_.get();
-    window->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    window->layout.SetFlexRow().SetFlexGap(kItemGap).SetFlexAlignItems(CSSLayout::AlignItems::Center);
     window->SetPadding(6, 12, 6, 12);
 
     mark_ = CreateLabel("snip.bar.mark", "\xE2\x97\x8F");       // ●
@@ -75,6 +73,9 @@ bool UltraSnipRecordingBar::Open(const Rect2Di& area, const Rect2Di& screen, flo
     time_->SetTextColor(kText);
     time_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     window->AddChild(time_);
+
+    if (offersComputer_) window->AddChild(computer_ = MakeSoundButton(Sound::Computer));
+    if (offersMicrophone_) window->AddChild(microphone_ = MakeSoundButton(Sound::Microphone));
 
     pause_ = CreateButton("snip.bar.pause", 0, 0, kPauseWidth, 30, Tr("Pause"));
     pause_->SetTooltip(Tr("Pause the recording; Resume goes on where it stopped"));
@@ -112,15 +113,55 @@ bool UltraSnipRecordingBar::Open(const Rect2Di& area, const Rect2Di& screen, flo
     window_->SetWindowPosition(at.x, at.y);
 
     paused_ = false;
-    window_->onWindowClosed = [this]() {
-        window_.reset();
-        mark_.reset();
-        time_.reset();
-        pause_.reset();
-        stop_.reset();
-    };
+    window_->onWindowClosed = [this]() { Forget(); };
     window_->Show();
     return true;
+}
+
+// On: the symbol; off: the same one struck out, so the two are told apart
+// without their colour
+std::shared_ptr<UltraCanvasButton> UltraSnipRecordingBar::MakeSoundButton(Sound sound) {
+    const bool microphone = sound == Sound::Microphone;
+    auto button = CreateButton(microphone ? "snip.bar.microphone" : "snip.bar.computer", 0, 0, kSoundWidth, 30, "");
+    button->SetIconSize(18, 18);
+    button->SetIconSpacing(0);
+    button->SetUseIconAsMask(true);
+    button->layoutItem.SetFlexShrink(0);
+    button->onClick = [this, sound]() {
+        // A hint still waiting to be shown would say what was true before
+        UltraCanvasTooltipManager::HideTooltipImmediately();
+        if (onSound) onSound(sound, !(sound == Sound::Microphone ? microphoneOn_ : computerOn_));
+    };
+    return button;
+}
+
+void UltraSnipRecordingBar::ShowSoundState(Sound sound) {
+    const bool microphone = sound == Sound::Microphone;
+    const bool on = microphone ? microphoneOn_ : computerOn_;
+    UltraCanvasButton* button = (microphone ? microphone_ : computer_).get();
+    if (!button) return;
+    const char* icon = microphone ? (on ? "desktop/mic.svg" : "desktop/mic-off.svg")
+                                  : (on ? "volume-2.svg" : "volume-x.svg");
+    button->SetIcon(SettingsPageKit::IconPath(icon));
+    button->SetTooltip(microphone ? (on ? Tr("The microphone is recorded. Click to switch it off.")
+                                        : Tr("The microphone is not recorded. Click to switch it on."))
+                                  : (on ? Tr("The computer's sound is recorded. Click to switch it off.")
+                                        : Tr("The computer's sound is not recorded. Click to switch it on.")));
+}
+
+void UltraSnipRecordingBar::SetSound(bool computer, bool microphone) {
+    computerOn_ = computer;
+    microphoneOn_ = microphone;
+    ShowSoundState(Sound::Computer);
+    ShowSoundState(Sound::Microphone);
+}
+
+void UltraSnipRecordingBar::ShowSoundProblem(Sound sound, const std::string& reason) {
+    UltraCanvasButton* button = (sound == Sound::Microphone ? microphone_ : computer_).get();
+    if (!window_ || !button) return;
+    const Rect2Df at = button->GetBoundsInWindow();
+    UltraCanvasTooltipManager::UpdateAndShowTooltipImmediately(
+        window_.get(), reason, Point2Di(static_cast<int>(at.x + at.width / 2), static_cast<int>(at.y + at.height / 2)));
 }
 
 int UltraSnipRecordingBar::BarWidth() const {
@@ -145,8 +186,9 @@ int UltraSnipRecordingBar::BarWidth() const {
     time_->SetText(shown);
     const float markWidth = mark_->GetNaturalTextWidth() + mark_->GetTotalPaddingHorizontal();
     const float padding = window_->GetTotalPaddingHorizontal();
-    const float gaps = 3 * 8.0f;
-    const float needed = padding + gaps + markWidth + timeWidth +
+    const int soundButtons = (computer_ ? 1 : 0) + (microphone_ ? 1 : 0);
+    const float gaps = (3 + soundButtons) * static_cast<float>(kItemGap);
+    const float needed = padding + gaps + markWidth + timeWidth + static_cast<float>(soundButtons * kSoundWidth) +
                          buttonWidth(*pause_, kPauseWidth, {Tr("Pause"), Tr("Resume")}) +
                          buttonWidth(*stop_, kStopWidth, {Tr("Stop")});
     return std::max(kBarWidth, static_cast<int>(std::ceil(needed)) + 2);
@@ -166,9 +208,15 @@ void UltraSnipRecordingBar::Close() {
     if (!window_) return;
     window_->onWindowClosed = nullptr;
     window_->Close();
+    Forget();
+}
+
+void UltraSnipRecordingBar::Forget() {
     window_.reset();
     mark_.reset();
     time_.reset();
+    computer_.reset();
+    microphone_.reset();
     pause_.reset();
     stop_.reset();
 }

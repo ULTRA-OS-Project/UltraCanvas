@@ -1,6 +1,4 @@
 // libspecific/Cairo/StbRasterDecode.h
-// Version: 1.0.0 - JPEG, BMP and GIF decoded by the bundled stb_image, for a
-//                  build without libvips
 //
 // What UCImageRaster reads when there is no libvips to read it: the bytes
 // of a JPEG, BMP or GIF (first frame) become a cairo ARGB32 surface through

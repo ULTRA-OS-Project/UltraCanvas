@@ -1,8 +1,4 @@
 // Apps/UltraStoreAdmin/core/PackageStore.cpp
-// Version: 0.4.0 - the variants at the HTML store's slots and its detail view, within MediaMaxSize; heights
-// Version: 0.3.1 - SuggestEntry takes the launcher beside bin/ on Linux
-// Version: 0.3.0 - ImportMediaVariants
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "PackageStore.h"
 

@@ -1,7 +1,5 @@
 // UltraAI/adapters/_shared/src/Base64.cpp
 // Implementation of the shared base64 helpers.
-// Version: 0.1.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 
 #include "UltraAIBase64.h"

@@ -1,7 +1,5 @@
 // UltraCanvasRenderInterface.cpp - Enhanced Implementation
 // Cross-platform rendering interface with improved context management
-// Version: 2.2.0
-// Last Modified: 2025-07-11
 // Author: UltraCanvas Framework
 
 #include "../include/UltraCanvasRenderContext.h"

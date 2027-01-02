@@ -1,8 +1,6 @@
 // core/DataFormats/UltraCanvasModelStorage.cpp
 // Implementation of the universal 3D scene structure declared in
 // include/DataFormats/UltraCanvasModelStorage.h.
-// Version: 1.1.0
-// Last Modified: 2026-10-05
 // Author: UltraCanvas Framework
 
 #include "DataFormats/UltraCanvasModelStorage.h"

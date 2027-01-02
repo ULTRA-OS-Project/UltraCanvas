@@ -11,68 +11,6 @@
 // second start hands over add a tab rather than a window. The class also
 // holds the registry of open windows - File > New Window still opens one -
 // and the application exits with the last of them.
-// Version: 2.15.0 - GetMenuBar, GetActiveDocument, GetHostWindow: what an extension works with (UltraPaintExtension.h)
-// Version: 2.14.0 - StyleTabStrip: the tab strip in the design of Settings > Display > Tab style
-// Version: 2.13.0 - AimMagnifier: the glass has the pointer's whole pixel at its centre
-// Version: 2.12.0 - zoomBar: the zoom buttons at the right end of the status bar
-// Version: 2.11.0 - ToolAction: the main toolbar's buttons that go with the active tool
-//                  (RebuildToolActions); CmdFlip mirrors the selection, CmdSwapColours, CmdDefaultColours
-// Version: 2.10.0 - ShowStartTab: the tab strip's "+" shows the start page in a tab; LiftPreview
-// Version: 2.9.0 - the Adjust panel (UltraPaintAdjustPanel) in the right panel's place: CmdAdjust,
-//                  its preview, Apply and Reset, its histogram; CmdCurves and CmdColourToAlpha are gone
-// Version: 2.8.0 - ApplyLook: what the window styled by hand follows a change of the look
-// Version: 2.7.0 - ImageSizeOf: the size of the image open from a file (MobilePC's emulator
-//                  test asks it after handing UltraPaint a picture)
-// Version: 2.6.0 - DocumentFonts: the image's fonts for the text bar's font list
-// Version: 2.5.0 - closing the window and Quit ask Save / Don't save / Cancel for each unsaved
-//                  image in turn (ReviewUnsavedTabs); files dropped on the start page open
-// Version: 2.4.0 - closing a tab with unsaved changes asks Save / Don't save / Cancel
-//                  (AskSaveBeforeClosing); CmdSave / CmdSaveAs take what to do once saved
-// Version: 2.3.0 - the start page (Create new bitmap, Paste image, Clipboard history) in place of
-//                  a blank canvas while no image is open; CmdClipboardHistory
-// Version: 2.2.0 - PastedFrom / PastedText: a paste's status line as one translatable sentence per source
-// Version: 2.1.0 - lastScaleOptions: Scale Image offers the resampling method and sharpening chosen last
-// Version: 2.0.0 - images in tabs: DocumentTab (document + its own surface), the tab strip
-//                  over the canvas, AddDocumentTab / SwitchToTab / CloseTab, OpenPaths,
-//                  OpenInRunningWindow; New, Open and a new image go to a tab
-// Version: 1.9.0 - the user's own palettes kept (picker.userpalettes); a hovered palette
-//                  swatch floods the picker
-// Version: 1.8.5 - DropPasswords forgets its passwords when the desktop session locks
-//                  (UltraCanvasSessionLock); a drop's first file then asks again
-// Version: 1.8.4 - DropPasswords: every password given in a drop (up to eight, newest
-//                  first) is tried on each protected file after it, not only the last
-// Version: 1.8.3 - DropPassword: the password given for one file of a drop is tried first
-//                  on the next protected file of it, and forgotten when the drop is done;
-//                  PasteAsNewImage says what it pasted
-// Version: 1.8.2 - LoadDocumentAsking: a protected file asks for its password wherever a
-//                  file is read - each of a multi-file drop in turn (ApplyImports), a
-//                  pasted one; AskForFilePassword's notOpened
-// Version: 1.8.1 - AskForFilePassword: one password question for a protected *.ucd and a
-//                  protected PDF; ImportFile takes the PDF's password on to the rasterizer
-// Version: 1.8.0 - password-protected *.ucd: CmdPassword (File > Password Protection...),
-//                  OpenProtectedFile asks for a file's password, SaveLossQuestion
-// Version: 1.7.0 - the palette rows under the picker (UltraCanvasColorPaletteManager):
-//                  palettes added from a gallery, an entry set with a right click;
-//                  RememberPalettes keeps them between starts
-// Version: 1.6.2 - RememberColourPicker: the picker opens as it was left
-// Version: 1.7.0 - the text bar (UltraCanvasTextFormatBar) under the toolbar with the Text tool:
-//                  strikethrough, line and letter spacing join the font, size, style and
-//                  alignment; ReturnKeyboardToText is the bar's onControlDone
-// Version: 1.6.1 - ReturnKeyboardToText: a Text option's list closed without a choice gives
-//                  the keyboard back to the text being typed
-// Version: 1.6.0 - the Text tool types on the canvas: an UltraCanvasRichTextEdit over the
-//                  canvas at its zoom edits a text layer; Layer > Edit Text / Rasterize Layer
-// Version: 1.5.0 - the right panel's sections are group boxes (optionsPanel, layersPanel)
-// Version: 1.4.0 - BringForward: restores and raises the window (a file handed over by a
-//                  second start opens in a window of its own and comes to the front)
-// Version: 1.3.0 - toolSlots: the palette's tools in groups, one slot each, with a fold-out bar
-// Version: 1.2.0 - the mouse pointer magnification glass (a loupe over the canvas while the
-//                  rectangle selection is active) and Edit > Settings... with its page
-// Version: 1.1.3 - StartLayerRename / FinishLayerRename: a layer is renamed in the list
-// Version: 1.1.2 - ScheduleLayerPanelRebuild: the layer list is rebuilt after the event that changed it
-// Version: 1.1.1 - ToolIconPath / MenuIconPath: the palette's 28 px and the menus' 16 px icons
-// Version: 1.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -98,6 +36,7 @@
 #include "UltraPaintFilters.h"
 #include "UltraPaintAdjustPanel.h"
 #include "UltraPaintDialogs.h"
+#include "UltraPaintRecovery.h"
 #include "UltraPaintSettings.h"
 #include "UltraPaintSettingsDialog.h"
 
@@ -129,6 +68,19 @@ public:
     // What a second start hands over: `paths` open as tabs of the window used
     // last (a window of their own when none is open), which comes forward.
     static std::shared_ptr<UltraPaintWindow> OpenInRunningWindow(const std::vector<std::string>& paths);
+    // UltraPaint has to quit and nobody can be asked (a logout, the display
+    // gone): a copy of every image with unsaved changes, in every window, for
+    // the next start to offer. Main thread; asks and shows nothing.
+    static void KeepUnsavedImages();
+    // The same while UltraPaint runs, against a crash or a power cut: every
+    // `everyMs` a copy of each image changed since its last one, written by a
+    // thread of its own, one image after the other. To be stopped before the
+    // application goes.
+    static void StartTimedCopies(unsigned int everyMs);
+    static void StopTimedCopies();
+    // At the start, once the window has drawn: the copies kept last time, if
+    // there are any - open them again, delete them, or not now.
+    void OfferKeptImages();
     static int WindowCount();
     // Opens each of `paths` in a tab of this window: the first may take the
     // place of a blank canvas nobody has touched, the others get new tabs.
@@ -196,6 +148,8 @@ private:
         std::shared_ptr<UltraCanvasPaintSurface> surface;
         UCRasterDocument::ListenerId listener = 0;   // the window's, on this document
         int untitledNumber = 0;                     // "Untitled 2" until it has a file
+        std::string keptCopy;                       // the image's copy in the recovery folder, if it has one
+        bool changedSinceCopy = true;               // or has none
     };
     // The strip of tabs over the canvas and the container their surfaces
     // live in (the tab strip shows the active one); the magnifying glass and
@@ -238,6 +192,26 @@ private:
     // A blank canvas nobody has touched: no file, no changes, no history.
     bool IsPristine(const DocumentTab& tab) const;
     int UnsavedTabCount() const;
+    void KeepUnsavedTabs();
+    // The image was saved or let go: its copy is not needed any more.
+    void ReleaseKeptCopy(DocumentTab& tab);
+    // ----- timed copies -----
+    // Queues every image that needs one and begins with the first.
+    static void QueueTimedCopies();
+    static void BeginNextTimedCopy();
+    // Takes the image and starts the thread that writes it; false when there
+    // was nothing to copy, or it could not be.
+    bool BeginTimedCopy(DocumentTab& tab);
+    // Waits for the copy being written and gives it to its image in place of
+    // the older one - or removes it, when the image was saved or let go since.
+    static void SettleTimedCopy();
+    bool HasUnsavedWork(const DocumentTab& tab) const;   // unsaved changes, or a text being typed
+    // The layers of the image on show as a copy should have them: with the
+    // text being typed, without the preview of a filter's window.
+    std::vector<std::shared_ptr<UCRasterLayer>> LayersForCopy() const;
+    // Opens the copies from `index` on, each in a tab, asking for a protected
+    // one's password. One that is not opened stays for the next start.
+    void OpenKeptCopies(std::shared_ptr<std::vector<PaintRecoveryCopy>> copies, size_t index);
     void CmdCloseTab();
     void CmdNextTab(int delta);
 
@@ -475,6 +449,11 @@ private:
     // Puts what was typed into the document and closes the editor. A new text
     // left empty adds nothing; an edited text emptied is removed.
     void CommitTextEdit();
+    // Whether the editor holds words the document does not have yet; the
+    // layer they make - on top of session.layer's place, or a new one.
+    bool TypedTextWaits() const;
+    std::shared_ptr<UCRasterLayer> RenderTypedText(const TextEditSession& session, const UCRichDocument& words,
+                                                   std::string& error) const;
     bool IsEditingText() const { return textSession != nullptr; }
     // Keeps the editor on the box as the view zooms and pans, and as tall as
     // what is typed.

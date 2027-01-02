@@ -24,18 +24,6 @@
 // as an external executable (never linked).
 //
 // "(bundled)" = vendored in-tree, "(optional)" = built only when present.
-// Version: 5.6.4 - DuckDB, which UltraDatabase loads at run time
-// Version: 5.6.3 - offline translation is the demo app's too
-// Version: 5.6.2 - AudioFX compiles KissFFT in, for its noise reduction
-// Version: 5.6.1 - AudioFX is built, on no library of its own
-// Version: 5.6.0 - checked against the build: the translation models, UltraIM, UltraRTC, UltraSite,
-//                  the database drivers, fonts, applications, servers and online data sources are in;
-//                  AudioFX's FFmpeg, libsndfile and FFTW3 are out (no code uses them), FFTW3 is libvips';
-//                  a purpose longer than its column wraps instead of ending in "..."
-// Version: 5.5.0 - the shared page look (UltraCanvasDemoPageKit): the table in a
-//                  card filling the page area, the description wraps
-// Version: 5.4.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"
@@ -272,6 +260,7 @@ namespace UltraCanvas {
         {"Boost",             "https://www.boost.org/", "https://github.com/boostorg/boost", "BSL 1.0"},
         {"tessdata_fast",     "https://tesseract-ocr.github.io/tessdoc/Data-Files.html", "https://github.com/tesseract-ocr/tessdata_fast", "Apache 2"},
         {"dingbat-to-unicode", "https://github.com/mwilliamson/dingbat-to-unicode", "https://github.com/mwilliamson/dingbat-to-unicode", "BSD 2"},
+        {"ECMA-376 preset shapes", "https://ecma-international.org/publications-and-standards/standards/ecma-376/", "", "Ecma"},
         // --- UltraAI ---
         {"Firefox Translations models", "https://github.com/mozilla/translations", "https://github.com/mozilla/translations", "MPL 2.0"},
         {"llama.cpp",         "https://github.com/ggml-org/llama.cpp", "https://github.com/ggml-org/llama.cpp", "MIT"},
@@ -884,6 +873,7 @@ namespace UltraCanvas {
             "GPGME (LGPL 2.1) (optional)\nGnuPG (GPL 3) (runtime only)\nThunderbird ISPDB (mail servers)",
             "GPGME (LGPL 2.1) (optional)\nGnuPG (GPL 3) (runtime only)\nThunderbird ISPDB (mail servers)");
         same(Tr("Symbol fonts in Word documents"), "dingbat-to-unicode (BSD 2)\n(tables only, bundled)");
+        same(Tr("Shapes on slides"), "ECMA-376 preset shapes (Ecma)\n(tables only, bundled)");
 
         header(Tr("Servers"));
         dep("ChatCube Relay, OAuth,\nUltraAI Model Server", "FastAPI (MIT)\nUvicorn (BSD 3)\ncryptography (Apache 2)", "–", "–");

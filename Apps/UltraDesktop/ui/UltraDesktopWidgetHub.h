@@ -17,20 +17,6 @@
 // short history of the processor's load and of what the memory is used for,
 // for the cards' graphs. The pictures of the Earth are kept on the disk
 // (UltraDesktopEarthArchive.h), so the card can look back at them.
-// Version: 0.11.0 - the pictures of the Earth are kept (EarthTimes, EarthPictures)
-// Version: 0.10.0 - the weather of more than one place (Weather(card)); nothing is read for a board
-//                  nobody has opened yet
-// Version: 0.9.0 - currencies, each against the dollar, and the daily rates of central banks (EcbRates, BankRates)
-// Version: 0.8.0 - the logo of each news feed's website (NewsLogo)
-// Version: 0.7.0 - commodities, the pictures of the Earth (Earth) and the CO2 level (Co2), asked
-//                  for every few hours
-// Version: 0.6.0 - stock indexes: quotes asked for with their past closes, from Yahoo Finance first
-// Version: 0.5.0 - what the memory is used for, over the last readings (MemoryHistory)
-// Version: 0.4.0 - ULTRA OS News (UltraNews), read from the store's server
-// Version: 0.3.0 - air quality (AirQuality) and the system monitor (System, CpuHistory)
-// Version: 0.2.0 - share prices from the settings' source, the Finnhub key read
-//                  from its vault on a worker thread; read again when either changes
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

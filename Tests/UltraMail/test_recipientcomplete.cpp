@@ -1,8 +1,5 @@
 // Tests/UltraMail/test_recipientcomplete.cpp
 // Address completion for the compose window's To / Cc / Bcc fields.
-// Version: 0.3.0 - no-reply addresses are left out; RecipientAddress
-// Version: 0.2.0 - ranked by how often - and how lately - each address is written to
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "test_framework.h"

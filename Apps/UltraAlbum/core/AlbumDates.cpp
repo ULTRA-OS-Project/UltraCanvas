@@ -1,7 +1,5 @@
 // Apps/UltraAlbum/core/AlbumDates.cpp
 // See AlbumDates.h.
-// Version: 0.1.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #include "AlbumDates.h"
 

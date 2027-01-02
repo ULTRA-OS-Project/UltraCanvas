@@ -1,17 +1,4 @@
 // core/UltraCanvasTheme.cpp
-// Version: 1.9.0 - ThemeShape::FromHost, FromHost with the shape
-// Version: 1.8.0 - AdaptDocumentColorToPage
-// Version: 1.7.0 - IsStockBlue / Accented
-// Version: 1.6.0 - DeriveAccent: the dark accentSoft stands out from panel (1.4:1)
-// Version: 1.5.0 - DeriveAccent: white text on any mid-tone accent (never black on Windows blue)
-// Version: 1.4.0 - ForDarkLook
-// Version: 1.3.0 - TakeHostFonts, FromHost through it
-// Version: 1.3.0 - ThemeFonts and the text roles' sizes; LightHighContrast / DarkHighContrast;
-//                  FromHost with DeriveAccent and the contrast measure (T3 of the host theme proposal)
-// Version: 1.2.0 - Light's lineStrong meets 3:1 on panel and raised (a mid grey, not ButtonShadow)
-// Version: 1.1.0 - change handlers
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #include "UltraCanvasTheme.h"
 
@@ -176,6 +163,23 @@ FontStyle UltraCanvasTheme::Font(ThemeTextRole role) const {
     return font;
 }
 
+int UltraCanvasTheme::RowHeight() const {
+    return ThemeRowHeight(FontSize(ThemeTextRole::Body));
+}
+
+double ThemeLineHeight(double points) {
+    return points * 96.0 / 72.0 * 1.15;   // points to the line's pixels
+}
+
+int ThemeRowHeight(double points) {
+    return static_cast<int>(std::lround(ThemeLineHeight(points) + 10.0));
+}
+
+float ThemeCorners(float stated, double width, double height) {
+    const double most = std::max(0.0, std::min(width, height) / 2.0);
+    return static_cast<float>(std::min<double>(ThemeCorners(stated), most));
+}
+
 // ===== FROM THE HOST =====
 
 double UltraCanvasTheme::Luminance(const Color& color) {
@@ -253,12 +257,19 @@ void UltraCanvasTheme::TakeHostFonts(const HostAppearance& host) {
     if (host.textScale > 0) fonts.scale = host.textScale;
 }
 
+void ThemeShape::SetCorners(CornerStyle choice) {
+    corners = choice;
+    scrollbar.round = choice != CornerStyle::Square;
+    controlRadius = choice == CornerStyle::Square ? 0.0f : choice == CornerStyle::Round ? 8.0f : 4.0f;
+    surfaceRadius = choice == CornerStyle::Square ? 0.0f : choice == CornerStyle::Round ? 12.0f : 8.0f;
+    markRadius = choice == CornerStyle::Square ? 0.0f : choice == CornerStyle::Round ? 5.0f : 3.0f;
+}
+
 ThemeShape ThemeShape::FromHost(const HostAppearance& host) {
     ThemeShape shape;
-    shape.corners = host.corners;
+    shape.SetCorners(host.corners);
     ThemeScrollbar& bar = shape.scrollbar;
     bar.thumb = host.scrollbarWidth == ScrollbarWidth::Slim ? 6 : host.scrollbarWidth == ScrollbarWidth::Wide ? 12 : 8;
-    bar.round = host.corners != CornerStyle::Square;
     bar.alwaysShown = host.scrollbarShow == ScrollbarShow::Shown
                       || (host.scrollbarShow == ScrollbarShow::AsDesktop && !host.overlayScrollbars);
     return shape;

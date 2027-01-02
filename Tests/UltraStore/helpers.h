@@ -3,7 +3,6 @@
 // made with python3's zipfile, a static HTTP server over a folder (python3
 // -m http.server), both forked and reaped; SKIP where there is no python3
 // or no fork (Windows), and where VirtualFS has no archive provider.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

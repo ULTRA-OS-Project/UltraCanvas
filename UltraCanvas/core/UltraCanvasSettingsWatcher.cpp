@@ -1,10 +1,6 @@
 // core/UltraCanvasSettingsWatcher.cpp
 // The settings folder watched, the handlers run once per burst for the files
 // that changed (UltraCanvasSettingsWatcher.h).
-// Version: 1.0.2 - a check posted to the UI thread does nothing once the watcher is gone
-// Version: 1.0.1 - the file name joined through PathFromUtf8 (UTF-8 on Windows)
-// Version: 1.0.0
-// Last Modified: 2026-11-11
 // Author: UltraCanvas Framework
 #include "UltraCanvasSettingsWatcher.h"
 #include "UltraCanvasPathUtf8.h"

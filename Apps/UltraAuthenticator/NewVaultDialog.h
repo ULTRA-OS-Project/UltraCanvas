@@ -18,9 +18,6 @@
 // meter, a checklist of what makes a safe password ticks off as it is typed —
 // recommendations only; Create never requires them (PasswordAdvice.h).
 //
-// Version: 0.4.0 - a FormDialog: as tall as its texts are in the person's language
-// Version: 0.3.0 - wider: the password advice's second column was cut off
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef NEWVAULTDIALOG_H

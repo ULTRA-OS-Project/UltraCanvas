@@ -1,10 +1,5 @@
 // Apps/UltraFiler/UltraFilerRamDisks.cpp
 // The RAM discs behind "+ Drive > RAM disc...". See UltraFilerRamDisks.h.
-// Version: 1.2.3 - why a disc was refused is translated (VirtualFSResultText)
-// Version: 1.2.2 - the messages go through Tr (UltraLocalisation)
-// Version: 1.2.1 - FormatSize as the person's formats write it (FormatFileSize)
-// Version: 1.2.0 - HasOwnSize; 0 to Create for a disc without a size
-// Version: 1.1.0 - BuiltIn
 // Author: UltraCanvas Framework
 
 #include "UltraFilerRamDisks.h"

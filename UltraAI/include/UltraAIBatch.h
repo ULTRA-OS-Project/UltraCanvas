@@ -22,8 +22,6 @@
 //   BatchJob job = batch->Submit(items);
 //   ... later: job = batch->Get(job.id);  if (IsFinished(job.state)) batch->Results(job.id);
 //
-// Version: 0.1.0 - first version
-// Last Modified: 2026-11-09
 // Author: UltraAI Module
 #pragma once
 

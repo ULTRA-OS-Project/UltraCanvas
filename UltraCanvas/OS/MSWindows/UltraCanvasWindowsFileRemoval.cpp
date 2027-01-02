@@ -25,8 +25,6 @@
 // with delete sharing, so the folder can go straight after. Elsewhere - FAT,
 // exFAT, network shares, older Windows - the classic disposition, after
 // lifting the read-only attribute, which is put back if the delete fails.
-// Version: 1.0.0
-// Last Modified: 2026-11-04
 // Author: UltraCanvas Framework
 #include "UltraCanvasFileRemoval.h"
 

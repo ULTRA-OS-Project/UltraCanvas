@@ -6,8 +6,6 @@
 // drawn with the context's own text layout, which is also what measures
 // them during layout (MathContextTextFallback).
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-09
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,7 +1,5 @@
 // ZigbeePairing.cpp
 // UltraCanvas SmartHome - Zigbee Device Pairing Example
-// Version: 1.0.0
-// Last Modified: 2025-12-08
 // Author: UltraCanvas Framework
 
 /**

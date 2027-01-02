@@ -1,40 +1,4 @@
 // Apps/UltraCanvasStart/ui/UltraCanvasStartWindow.cpp
-// Version: 0.8.1 - "Newest SDK" says when the server did not answer
-// Version: 0.8.0 - the Framework step warns where the prebuilt SDK is not for this
-//                  system (a Linux other than Ubuntu 22.04), and Download asks first
-// Version: 0.7.2 - the checks' scrollbar is the theme's
-// Version: 0.7.1 - "Newest SDK" offers the newest version that has this machine's
-//                  archive while the newest of all lacks it (a Mac's, mostly)
-// Version: 0.7.0 - a dark look: the window, the panes, the stepper, the dialogs and the Tools step's rows
-//                  take the look in force (UltraCanvasStartTheme.h) and follow a change of it
-// Version: 0.6.0 - a Theme button in the header: System, Light or Dark for UltraCanvasStart alone
-// Version: 0.5.0 - the Framework step's "Newest SDK" row: the server's pub/LATEST
-//                  against the SDK in use, Download <version> for a newer one,
-//                  the matching UltraCanvasStart linked; Move a project...
-//                  points an existing project at the SDK in the prefix field
-// Version: 0.4.6 - Download fetches the SDK from start.ultraos.eu into a chosen
-//                  folder, checks it against SHA256SUMS and unpacks it there;
-//                  the download page row is the archive's address
-// Version: 0.4.5 - the install and build output reach the console in batches,
-//                  one UI update per 100 ms drain, not one per line
-// Version: 0.4.4 - Windows without MSYS2: Install sets it up with winget, updates
-//                  it and installs the missing with its pacman, then finds it
-//                  again; any stage of the stepper can be clicked; the install
-//                  and build output as it comes
-// Version: 0.4.3 - the Tools step: a missing row's switch can be flipped,
-//                  off leaves that package out of the install
-// Version: 0.4.2 - the SDK from the UltraOS download page: Download page opens it in
-//                  the browser, Unpack... unpacks the archive the user fetched
-// Version: 0.4.1 - None (a local IDE or compiler) first among the AI assistants,
-//                  in red; it turns the instruction file and the cloud option off
-// Version: 0.4.0 - step 6, Build: the skeleton compiled from the window (StartBuild),
-//                  the first prompt and the report after it
-// Version: 0.3.1 - the Tools step: a row per check with a switch for whether
-//                  it is there, and what Install will do above them
-// Version: 0.3.0 - the stepper: five steps, Back / Next, the Guide and the
-//                  Report as dialogs (the workflow proposal, implemented)
-// Version: 0.2.0 - UltraMail's look: theme header, cards, Markdown views
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCanvasStartWindow.h"
 

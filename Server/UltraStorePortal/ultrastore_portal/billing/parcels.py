@@ -22,8 +22,6 @@ nothing.
 Goods are the marketplace's (App.kind "goods"). Of a trade offer the store
 knows no delivery: it counts from the payment, like everything that is
 downloaded.
-
-Version: 0.30.0
 """
 
 from __future__ import annotations

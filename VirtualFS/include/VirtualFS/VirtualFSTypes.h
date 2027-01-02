@@ -1,19 +1,5 @@
 // VirtualFS/include/VirtualFSTypes.h
 // Core types, enumerations, and structures for VirtualFS
-// Version: 1.4.0 - VirtualFSResult::TooLarge: data over the in-memory limit
-//                  (VirtualFS_SetMaxDecompressedSize)
-// Version: 1.3.0 - VirtualFSExtractOptions::onExistingFile: ExtractAll asks what to do with an
-//                  entry whose file exists already (overwrite, skip, or write under another name)
-// Version: 1.2.0 - compressionMethod (ZIP / 7-Zip method; refused when it cannot
-//                  be written) and followSymlinks (links inside an archive are
-//                  followed when reading) are honoured
-// Version: 1.1.1 - compressionLevel is honoured when creating: the level
-//                  preset of ZIP / 7-Zip and of a stream compressor
-// Version: 1.1.0 - VirtualFSArchiveWriteOptions (VirtualFSOpenOptions::archiveWrite):
-//                  compressor level, threads, zstd long mode, TAR header
-//                  format, what of a file is kept, symlinks, exclusions
-// Version: 1.0.0
-// Last Modified: 2026-12-05
 // Author: ULTRA OS Framework
 #pragma once
 

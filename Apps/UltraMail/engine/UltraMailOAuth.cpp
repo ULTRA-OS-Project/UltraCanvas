@@ -1,16 +1,11 @@
 // Apps/UltraMail/engine/UltraMailOAuth.cpp
-// Version: 0.7.0 - every text goes through Tr
-// Version: 0.6.2 - OAuthSignInFailureText words an unreachable service as FriendlyMessage does
-// Version: 0.6.1 - OAuthSignInFailureText; the trace says which way a sign-in goes
-// Version: 0.6.0 - the sign-in service: no client secret in the application, Yahoo redirects
-// Version: 0.5.0 - Yahoo takes an app password again, beside the browser sign-in
-// Version: 0.4.0 - ExtractOAuthCode, OAuthUsesPastedCode (https redirects pasted back)
-// Version: 0.3.0 - OAuthApps is a profile of UltraNet's shared OAuth2 app registry
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailOAuth.h"
 #include "UltraMailResultText.h"
 #include "UltraMailTrace.h"
 #include "UltraLocalisation/UltraLocalisation.h"
+
+#include <UltraNet/UltraNetResultText.h>
 
 #include <cctype>
 #include <cstdlib>
@@ -231,7 +226,7 @@ std::string OAuthSignInFailureText(const std::string& providerId, const UltraNet
     }
     // The provider's own refusal, or a sign-in straight to the provider with
     // a client of its own: the framework's reason, in sentence case.
-    return AsSentence(result.message.empty() ? Tr("the sign-in did not complete") : result.message);
+    return AsSentence(result.message.empty() ? Tr("the sign-in did not complete") : UltraNet_SignInText(result));
 }
 
 bool OAuthUsesPastedCode(const std::string& redirectUri) {

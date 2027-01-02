@@ -1,0 +1,24 @@
+# UltraCanvas/Plugins/Documents/Word/UltraCanvasOdtFormat.cpp
+
+- **1.18.0** (2026-12-22) tables are written with a collapsing border model: the line between two cells is one line, not one of each cell beside the other
+- **1.17.0** a regular word in a heading (notBold) is written as fo:font-weight="normal" and read back so
+- **1.16.1** a cell shaded in a table on the view's own grid keeps its fill (fo:background-color)
+- **1.16.0** an OpenDocument text template (.ott) is written as one: its template media type
+- **1.15.1** chart objects written and read by UltraCanvasOdfChart (core, shared with the .odp writer)
+- **1.15.0** a password-protected .odt opened with its password (UltraCanvasOdfEncryption.h)
+- **1.14.0** chart objects: radar, bubble and stock charts; smoothed lines (chart:interpolation)
+- **1.13.0** charts as chart objects ("Object N/content.xml", chart:chart): written and read
+- **1.12.3** a heading's own font, size and spacing read and written
+- **1.12.2** a turned picture in the line (as-char with draw:transform) read and written
+- **1.12.1** a cell paragraph's own proportional line height (70%); a file by Word sets it on every line
+- **1.12.0** table cells: a paragraph per line, line heights, nested tables read as tables, the font a picture in a line stands in, a negative table indent; Writer's proportional line height in cells; settings items of our own
+- **1.11.0** fo:break-before="column" read and written; a table nested in a cell written as a table; as-char drawings stand in the line
+- **1.10.0** a turned picture (draw:transform) read and written; drawn shapes in table cells read, and written in the line (as-char) where text stops above and below them
+- **1.9.0** paragraph spacing in cells, the kerning, line-gap and cell-spacing settings read and written
+- **1.8.0** a section's own header, footer and margins (master pages) read and written; a table's room above and below; an empty cell's font; page-anchored shapes placed from the sheet
+- **1.7.0** a letter laid out in a table: row heights, a cell's empty paragraphs, the default paragraph style's font and spacing, negative float offsets, draw:transform in order
+- **1.6.0** Pattern fills: draw:hatch read and written, other patterns as their tile (an inline draw:fill-image, read too); picture fills: draw:fill-image read and written
+- **1.5.0** Gradient fills (draw:gradient) read and written
+- **1.4.0** Drawn shapes: draw:rect, ellipse, line, path, polygon, polyline, custom-shape and g read and written; a text frame's height and its words' vertical place written
+- **1.3.0** fo:letter-spacing: a run's (and a named text style's) letter spacing, read and written
+- **1.2.0**

@@ -1,3 +1,7 @@
+#### 2027-01-02 *0.8.11*
+- **A lost connection is explained in the system's language** on the error page
+  and in the list of downloads, no longer in the network library's English.
+
 #### 2026-12-28 *0.8.10*
 - **Readable in the dark look.** The downloads panel's states ("Saved - 146 KB",
   the progress, a failure), the title of an error, and an app's question for the

@@ -13,8 +13,6 @@
 // PostScript has no transparency and the plain operator set has no
 // gradients, so opacity is flattened toward white and gradients fall back to
 // the blend of their end stops (each with a warning).
-// Version: 1.0.0
-// Last Modified: 2026-08-26
 // Author: UltraCanvas Framework
 #pragma once
 

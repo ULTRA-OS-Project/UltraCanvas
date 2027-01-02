@@ -3,7 +3,6 @@
 // is meant to be seen - a picture as a picture, anything else as a hex dump -
 // and offer to save it under a fitting extension. Nothing here trusts a file
 // name or a column's declared type: the bytes decide.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

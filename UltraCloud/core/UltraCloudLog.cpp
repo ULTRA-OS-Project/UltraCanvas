@@ -1,6 +1,4 @@
 // UltraCloud/core/UltraCloudLog.cpp
-// Version: 1.0.0
-// Last Modified: 2026-10-09
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudLog.h>
 #include <UltraCloud/UltraCloudWebDav.h>   // WebDavErrorMessage

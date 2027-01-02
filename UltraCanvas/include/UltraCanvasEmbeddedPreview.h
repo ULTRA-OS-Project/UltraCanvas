@@ -17,10 +17,6 @@
 //
 // The extraction is pure file parsing - no graphics plugin, no render
 // context - so it is safe to call from a worker thread.
-// Version: 1.3.0 - OpenDocument drawings (.odg / .otg)
-// Version: 1.2.0 - UltraCanvas Documents (*.ucd)
-// Version: 1.1.0
-// Last Modified: 2026-10-16
 // Author: UltraCanvas Framework
 #pragma once
 

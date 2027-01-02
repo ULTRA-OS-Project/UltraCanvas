@@ -15,7 +15,6 @@
 // (StructureEdit::Plan, RenameObjectPlan). A renamed table's foreign keys go
 // on naming the old one, which breaks the table they refer to: a table with
 // one is not renamed here.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

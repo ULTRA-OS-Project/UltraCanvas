@@ -1,6 +1,4 @@
 // Apps/UltraDBAdmin/ui/DbAdminTheme.cpp
-// Version: 0.2.0 - the dark look; the colours set here kept with UltraCanvasThemeFollow
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminTheme.h"
 
@@ -29,8 +27,8 @@ const Color kListGrid(236, 239, 244);
 const Color kListStripe(250, 251, 253);
 const Color kRowHover(243, 246, 252);
 
-constexpr float kCornerRadius = 6.0f;
-constexpr float kCardRadius   = 8.0f;
+constexpr float kCornerRadius = ThemeRadius::Control;
+constexpr float kCardRadius   = ThemeRadius::Surface;
 constexpr int   kIconSize     = 16;
 
 ButtonStyle Shape() {

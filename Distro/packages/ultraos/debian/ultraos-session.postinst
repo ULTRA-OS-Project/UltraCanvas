@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = configure ]; then
+    # The cameras that are connected already get their rule now, not at the
+    # next start (not in a container, nor while the live medium is built).
+    if [ -e /run/udev/control ] && command -v udevadm >/dev/null 2>&1; then
+        udevadm control --reload || true
+        udevadm trigger --action=change --subsystem-match=usb \
+            --property-match='ID_USB_INTERFACES=*:0e01*' || true
+    fi
+fi
+
+#DEBHELPER#

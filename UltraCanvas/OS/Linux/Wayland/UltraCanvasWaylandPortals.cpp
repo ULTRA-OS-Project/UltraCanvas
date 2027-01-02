@@ -10,8 +10,11 @@
 //     portal writes a PNG and answers with its URI; CaptureScreen moves it
 //     to the caller's path, CaptureScreenImage reads it into memory and
 //     deletes it at once (the portal cannot hand pixels over, so the file
-//     exists for the moment between the two), CaptureScreenArea crops
-//     that. A portal that asks the user is waited for, up to a minute.
+//     exists for the moment between the two). CaptureScreenArea asks the
+//     compositor itself first (UltraCanvasWaylandScreenCopy.cpp: a few
+//     milliseconds, and the mouse pointer where it is wanted) and crops the
+//     portal's picture where it has no such protocol. A portal that asks
+//     the user is waited for, up to a minute.
 //   - A global shortcut is org.freedesktop.portal.GlobalShortcuts: a
 //     session, one shortcut bound with the accelerator as its preferred
 //     trigger ("Ctrl+Alt+V" -> "CTRL+ALT+v", the shortcuts specification's
@@ -25,12 +28,10 @@
 // needs the application's loop and every call works from any thread.
 // Without a portal (no xdg-desktop-portal, no session bus) every call
 // fails with the reason.
-// Version: 1.1.0 - keys by the names KeyShortcut writes ("PageUp", "Left", ";"), "Ctrl++"
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"
+#include "UltraCanvasWaylandScreenCopy.h"
 #include "../UltraCanvasLinuxKeys.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasDebug.h"
@@ -377,7 +378,13 @@ bool CaptureScreenImage(DesktopScreenImage& out, std::string& error) {
     return ReadAndDelete(portalFile, out, error);
 }
 
-bool CaptureScreenArea(int x, int y, int width, int height, DesktopScreenImage& out, std::string& error) {
+bool CanCapturePointer() { return WaylandScreenCopy::IsAvailable(); }
+
+bool CaptureScreenArea(int x, int y, int width, int height, DesktopScreenImage& out, std::string& error,
+                       bool withPointer) {
+    bool offScreen = false;
+    if (WaylandScreenCopy::Capture(x, y, width, height, withPointer, out, error, &offScreen)) return true;
+    if (offScreen) return false;
     DesktopScreenImage whole;
     if (!CaptureScreenImage(whole, error)) return false;
     // The portal's picture starts at the screen's origin; the area is

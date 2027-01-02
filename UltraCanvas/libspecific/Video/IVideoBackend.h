@@ -1,8 +1,5 @@
 // libspecific/Video/IVideoBackend.h
 // Abstract video backend interface (one impl per platform media framework)
-// Version: 0.2.0 - a capture session's light and zoom; SetCameraBackend
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -46,6 +43,12 @@ public:
     virtual double GetPosition() const = 0;     // seconds
     virtual double GetDuration() const = 0;     // seconds
     virtual const VideoStreamInfo& GetStreamInfo() const = 0;
+
+    // The tracks nothing on this computer decodes. Found out while the file
+    // opens, so the list may grow until then; from any thread. The rest still
+    // plays - a picture without its sound, a sound without its picture - and
+    // onError comes only when nothing is left to play.
+    virtual std::vector<MissingVideoDecoder> GetMissingDecoders() const { return {}; }
 
     virtual void SetVolume(float v) = 0;        // 0..1
     virtual void SetMute(bool mute) = 0;

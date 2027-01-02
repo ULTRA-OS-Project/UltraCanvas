@@ -35,10 +35,6 @@
 //   std::string provider;
 //   if (UltraAI::FindSpeechProvider(provider)) { /* provider transcribes */ }
 //
-// Version: 1.1.1 - whisper-server on every platform (comment)
-// Version: 1.1.0 - the local runtime's whisper engine
-// Version: 1.0.0
-// Last Modified: 2026-11-13
 // Author: UltraAI Module
 #pragma once
 

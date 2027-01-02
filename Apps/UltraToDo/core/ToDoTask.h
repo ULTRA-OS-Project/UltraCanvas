@@ -25,10 +25,6 @@
 // Times are seconds since the epoch; a planned end without a time of day is
 // the end of that day (23:59:59, local time). Nothing here reads a clock or
 // touches a file: `now` is always handed in, so the tests run on fixed times.
-// Version: 0.4.0 - any number of reminders and alarms (ToDoSignal), in place of one of each
-// Version: 0.3.0 - the daily check: TasksToWarnOf, DailyCheckDue, ReturnCheckDue
-// Version: 0.2.0 - started (Start / Pause), UrgencyLevel for the marker; a started task is not reminded to start
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

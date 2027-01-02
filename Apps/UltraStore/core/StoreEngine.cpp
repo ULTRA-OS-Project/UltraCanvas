@@ -1,11 +1,5 @@
 // Apps/UltraStore/core/StoreEngine.cpp
 // Install, update, remove, collect (StoreEngine.h).
-// Version: 0.5.0 - the installed apps in the application menu
-// Version: 0.4.0 - SyncLicences
-// Version: 0.3.1 - the messages a person reads through Tr, as whole sentences
-// Version: 0.3.0 - the update terms of a purchase, the licence file
-// Version: 0.2.0 - the URL signer for restricted packages
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "StoreEngine.h"
 

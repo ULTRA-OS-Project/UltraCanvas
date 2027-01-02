@@ -195,7 +195,7 @@ Glyph drawn inside the step buttons.
 | `glyphDisabledColor` | `Color glyphDisabledColor = Color(185, 185, 190)` |  |
 | `buttonThickness` | `float buttonThickness = 18.0f` | width of the button column / side buttons |
 | `borderWidth` | `float borderWidth = 1.0f` |  |
-| `cornerRadius` | `float cornerRadius = 3.0f` |  |
+| `cornerRadius` | `float cornerRadius = ThemeRadius::Control` | of the whole spinner, or a number of pixels |
 | `glyphSize` | `float glyphSize = 8.0f` | The glyph's extent in px at a 12-size text; it is drawn in proportion to the field's text size (6 px at 9, 8 px at 12), in whole pixels and inside its button. |
 | `textPaddingH` | `float textPaddingH = 6.0f` | horizontal padding inside the value field |
 | `glyph` | `SpinnerButtonGlyph glyph = SpinnerButtonGlyph::Triangle` |  |

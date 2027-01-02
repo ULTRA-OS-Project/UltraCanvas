@@ -4,8 +4,6 @@
 // gives the bundled Ubuntu 12 (what a CI runner under Xvfb must see, not the
 // GNOME schema's compiled default), settings.ini and kdeglobals are read,
 // and a KDE session reads kdeglobals first.
-// Version: 1.0.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 #include "UltraCanvasLinuxFonts.h"
 #include "UltraCanvasPathUtf8.h"

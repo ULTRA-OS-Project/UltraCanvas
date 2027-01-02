@@ -1,7 +1,4 @@
 // Apps/ChatCube/ui/ChatCubeCloud.cpp
-// Version: 0.2.0 - AskPlanPass
-// Version: 0.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeCloud.h"
@@ -171,7 +168,7 @@ std::string AccountTrouble(const Result& r) {
         default:
             break;
     }
-    return TrF("The ULTRA OS Cloud said no: {0}", r.message);
+    return TrF("The ULTRA OS Cloud said no: {0}", r.ShownMessage());
 }
 
 // Why a file somebody sent did not come.
@@ -188,7 +185,7 @@ std::string FetchTrouble(const Result& r) {
         default:
             break;
     }
-    return TrF("The ULTRA OS Cloud said no: {0}", r.message);
+    return TrF("The ULTRA OS Cloud said no: {0}", r.ShownMessage());
 }
 
 // An encrypted file is a little larger than the file: what the store allows

@@ -11,8 +11,6 @@
 //
 // Every query goes through bound parameters; no caller-supplied string is ever
 // concatenated into SQL.
-// Version: 0.2.0 - sent mail and the correspondence counts (schema 6)
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

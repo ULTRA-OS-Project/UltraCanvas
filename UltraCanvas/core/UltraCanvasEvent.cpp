@@ -1,7 +1,5 @@
 // core/UltraCanvasEvent.cpp - Enhanced Version
 // Event system for UltraCanvas Framework with Linux optimizations
-// Version: 2.2.0
-// Last Modified: 2026-04-21
 // Author: UltraCanvas Framework
 #include "UltraCanvasEvent.h"
 #include <iterator>   // std::size

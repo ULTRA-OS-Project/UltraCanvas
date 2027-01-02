@@ -1,7 +1,4 @@
 // Apps/DeviceExplorer/ui/DeviceExplorerPanel.cpp
-// Version: 0.4.0 - AddToolbarElement: a place in the toolbar for the host's own control
-// Version: 0.3.0 - DeviceExplorerWindow's contents as a container of their own
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCanvasHardwareInfo.h"
 

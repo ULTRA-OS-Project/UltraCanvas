@@ -23,8 +23,6 @@
 //
 // Usage: SpreadsheetWorkbookRoundTripTest
 // Exit code is the number of failed checks.
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPathUtf8.h"

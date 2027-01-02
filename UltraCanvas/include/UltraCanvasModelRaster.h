@@ -20,9 +20,6 @@
 // colour, no material and no texture. A build with GL still uses the real
 // viewer for interaction.
 //
-// Version: 2.1.0 - RenderMeshFramed: a view enlarged until the model fills the picture
-// Version: 2.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 

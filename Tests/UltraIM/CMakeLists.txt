@@ -193,7 +193,7 @@ if(TARGET UltraIMTelegramCore)
     target_link_libraries(TelegramProviderTests PRIVATE UltraIMTelegramCore)
     target_compile_definitions(TelegramProviderTests PRIVATE ULTRAIM_TEST_FAKE_TDJSON="$<TARGET_FILE:FakeTdJson>")
     add_dependencies(TelegramProviderTests FakeTdJson)
-    # Under a static core (BUILD_DEMO_APP=OFF, say) libfaketdjson holds no
+    # Under a static core (ULTRACANVAS_BUILD_SHARED=OFF) libfaketdjson holds no
     # copy of the core's JSON it is written with: it resolves those symbols
     # against the executable that loads it, so the executable exports them -
     # the ENABLE_EXPORTS every other module host sets. Without it the library

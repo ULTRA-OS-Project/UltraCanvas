@@ -35,8 +35,6 @@
 // structure lives in UltraCanvas/{include,core} so that every format reader can
 // fill it without depending on any other format's plugin.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 #pragma once
 

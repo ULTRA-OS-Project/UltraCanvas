@@ -1,6 +1,5 @@
 // Apps/AnchorPoint/net/RawSocketTransport.cpp
 // AnchorPoint - raw POSIX / Winsock implementation of the Transport interface.
-// Version: 0.1.0
 // Author: AnchorPoint
 //
 // Cross-platform (Linux + Windows). This is the "today" backend; it will be

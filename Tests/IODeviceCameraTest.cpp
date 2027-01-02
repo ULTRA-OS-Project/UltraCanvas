@@ -10,8 +10,6 @@
 // reaches an already-destroyed derived object. Both are asserted here.
 //
 // Driven by a fake camera, so it runs on a machine with no /dev/video* at all.
-// Version: 1.0.0
-// Last Modified: 2026-09-14
 // Author: UltraCanvas Framework
 
 #include "IODeviceManager/UltraCanvasIODeviceCamera.h"

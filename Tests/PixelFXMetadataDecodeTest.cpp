@@ -9,8 +9,6 @@
 // formatting (HumanizeExif), fed the strings libvips 8.15 actually produces,
 // the display names (FriendlyTagName), XMP value tidying, ImageMagick's PNG
 // raw profiles and libvips' own fields (TidyOtherValue).
-// Version: 1.3.0
-// Last Modified: 2026-09-23
 // Author: UltraCanvas Framework
 
 #include "PixelFX/PixelFXMetadataDecode.h"

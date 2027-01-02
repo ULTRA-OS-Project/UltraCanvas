@@ -2,7 +2,6 @@
 // Where UltraDBAdmin keeps its own files: the connection list, the vault that
 // holds their passwords, the SQL history. One directory per user, readable by
 // that user alone.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

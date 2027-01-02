@@ -1,7 +1,6 @@
 // Tests/UltraStore/test_platform.cpp
 // os-release parsing, architecture names, variants, and that Detect() says
 // something sensible about the machine the tests run on.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

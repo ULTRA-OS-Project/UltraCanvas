@@ -1,11 +1,6 @@
 // core/UltraCanvasAccessibilityBridge.cpp
 // The tree, ids, geometry and text helpers the platform accessibility bridges
 // share (see UltraCanvasAccessibilityBridge.h).
-// Version: 1.2.0 - parts as objects: PartIdMap, Part, PartCount, PartAt, PartScreenBounds
-// Version: 1.1.2 - nor is a popup's own window
-// Version: 1.1.1 - the tooltip's own window is not one of the accessible windows
-// Version: 1.1.0
-// Last Modified: 2026-11-09
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAccessibilityBridge.h"

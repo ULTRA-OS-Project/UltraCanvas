@@ -11,8 +11,6 @@
       /operator/promote/ads/        what waits, the longest waiting first, and one of them opened:
                                     its card, the facts, what the portal could tell, the decision
       /operator/promote/ads/<n>/    one of them, by its campaign's number
-
-Version: 0.2.0 - Ads to confirm holds products' too
 """
 
 from __future__ import annotations
@@ -236,7 +234,7 @@ def change(request, pk: int):
 
 # ---------------------------------------------------------------- the operator's
 
-@operator_required(to="programmes.manage")
+@operator_required("programmes", to="programmes.manage")
 def operator_ads(request, pk: int | None = None):
     """Ads to confirm: the direct ads and the products' (listing_ads.py),
     in one queue. A decision names the version that was on the page: what

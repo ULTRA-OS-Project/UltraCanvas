@@ -1,8 +1,5 @@
 // Apps/UltraMail/engine/UltraMailContacts.cpp
 // ContactSection <-> string mapping and section ordering.
-// Version: 0.3.0 - every text goes through Tr
-// Version: 0.2.0 - EditableEmailIndex, ReplaceContactEmail
-// Version: 0.1.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailContacts.h"
 #include "UltraLocalisation/UltraLocalisation.h"

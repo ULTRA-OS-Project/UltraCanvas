@@ -7,8 +7,6 @@
 // therefore embeds a small PostScript interpreter — scanner, operand /
 // dictionary / execution stacks, procedures, control flow, the graphics and
 // path operators — and plays the program back through IRenderContext.
-// Version: 1.0.1 - a warning is at most 300 characters
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 

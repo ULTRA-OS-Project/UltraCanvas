@@ -1,7 +1,8 @@
 # UltraAI/adapters/_shared/CMakeLists.txt
 # Infrastructure shared by network-using adapters: credential resolution,
 # HTTP error mapping, retry policy, stream-handle base, base64, multipart
-# bodies, the asynchronous-job poll loop, conversation-history
+# bodies, an encoded picture's kind, size and made-by-AI note
+# (UltraAIImageBytes.h), the asynchronous-job poll loop, conversation-history
 # normalisation (MergeSameRoleTurns), whether the user's own AI works
 # (OwnUse, which an Ultra AI Pool gives way to), and the transport seam
 # (ScriptedTransport for tests; UltraNetTransport when UltraNet is in the
@@ -11,6 +12,7 @@ add_library(UltraAI_AdapterShared STATIC
     src/Base64.cpp
     src/Credentials.cpp
     src/HttpError.cpp
+    src/ImageBytes.cpp
     src/JobPoll.cpp
     src/MessageHistory.cpp
     src/Multipart.cpp
@@ -59,6 +61,12 @@ if(ULTRAAI_HAS_ULTRANET)
     target_sources(UltraAI_AdapterShared PRIVATE src/UltraNetTransport.cpp)
     target_link_libraries(UltraAI_AdapterShared PUBLIC UltraNet)
     target_compile_definitions(UltraAI_AdapterShared PUBLIC ULTRAAI_HAS_ULTRANET=1)
+    # Why a call failed is said in the person's language; a build of UltraAI
+    # alone has no translations and keeps the transport's own words.
+    if(TARGET UltraLocalisation)
+        target_link_libraries(UltraAI_AdapterShared PUBLIC UltraLocalisation)
+        target_compile_definitions(UltraAI_AdapterShared PRIVATE ULTRAAI_HAS_LOCALISATION=1)
+    endif()
     # Debug builds dump every HTTP request/response (URL, body, status) from
     # UltraNetTransport::Request to stderr; zero-cost in Release.
     target_compile_definitions(UltraAI_AdapterShared PRIVATE

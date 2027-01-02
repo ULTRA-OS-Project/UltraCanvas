@@ -1,3 +1,9 @@
+#### 2027-01-01 *0.4.11*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
 #### 2027-01-01 *0.4.10*
 - **On Ubuntu 24.04 it warns before it downloads an SDK that does not work
   there.** The Linux SDK links the library versions of Ubuntu 22.04. On 24.04

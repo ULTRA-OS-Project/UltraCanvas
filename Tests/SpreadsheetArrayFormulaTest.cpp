@@ -12,8 +12,6 @@
 //   * .xlsx (t="array" with ref, cm and xl/metadata.xml) and .ods
 //     (table:number-matrix-*-spanned) round trips, and - where soffice is
 //     installed - LibreOffice opening our .xlsx with the same values.
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPathUtf8.h"

@@ -13,8 +13,6 @@
 // target's outline with the arrowhead before it, the cloud as one shape; with
 // ULTRACANVAS_SCREENSHOT_DIR set they also write the pictures there as PNGs.
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasNodeDiagram.h"

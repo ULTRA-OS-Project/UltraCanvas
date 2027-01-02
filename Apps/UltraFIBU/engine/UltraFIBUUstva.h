@@ -31,7 +31,6 @@
 // for manual upload in Mein ELSTER. The ERiC transport is an interface with a
 // soft-failing stub until somebody supplies the SDK.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

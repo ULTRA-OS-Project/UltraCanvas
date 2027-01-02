@@ -14,8 +14,6 @@
  *
  * (wasi-sdk builds it too, as the apps in Docs/UltraWeb/UltraWeb.md.)
  *
- * Version: 0.1.0
- * Last Modified: 2026-10-27
  * Author: UltraCanvas Framework / ULTRA OS
  */
 #include "ultraweb.h"

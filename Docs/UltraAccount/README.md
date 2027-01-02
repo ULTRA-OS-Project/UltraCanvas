@@ -144,7 +144,8 @@ The applications share one OpenID Connect client, `ultraaccount`, which the
 portal registers itself (`identity/migrations/0002_recovery_keys.py`), and
 one set of scopes (`kScopes`), so that one sign-in serves them all: beside
 who the person is, `recovery_keys` for UltraAuthenticator, `affiliate` for
-UltraAffiliates and `purchases` for the parcels UltraStore shows. A session from before a scope was asked for is refused
+UltraAffiliates, `purchases` for the parcels UltraStore shows and `verify`
+for what UltraVerify shows and changes. A session from before a scope was asked for is refused
 by that service with `insufficient_scope`; the application asks the person
 to sign in once more, and the new session carries it for all.
 

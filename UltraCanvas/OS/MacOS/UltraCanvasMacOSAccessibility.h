@@ -1,8 +1,6 @@
 // OS/MacOS/UltraCanvasMacOSAccessibility.h
 // The NSAccessibility bridge: VoiceOver and other macOS assistive technology
 // read a window's elements through the window's content view.
-// Version: 1.0.0
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
 #pragma once
 

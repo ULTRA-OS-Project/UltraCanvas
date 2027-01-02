@@ -4,9 +4,6 @@
 // words of that notification. UltraMail posts it through UltraMessage
 // (FeedPublisher::Notify), and the desktop's notification server draws it.
 // Headless, so the rules are tested without a server or a screen.
-// Version: 0.2.0 - NewMailTarget and its launch string: where a click on the
-//                 notification leads, carried by the notification itself
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -2,24 +2,20 @@
 link before the first sign-in. A publisher's people and the operator's
 staff are the same kind of account; what one may do comes from the
 publisher memberships (store.PublisherMember) and, for the operator's
-staff, from is_staff and the role (roles.py).
-
-Version: 0.9.0 - the operator's role; the second factor (TwoFactor,
-                 two_factor.py) and the sign-ins of the team's applications
-                 (OperatorSession, operators.py); a new password ends those too
-Version: 0.8.0 - closed, deleting and erased (closure.py)
-Version: 0.4.0 - a new password ends every grant and sign-in (save)
-Version: 0.1.0
+staff, from is_staff and the roles (roles.py).
 """
 
 from __future__ import annotations
 
+import datetime as dt
+
+from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.core import signing
 from django.db import models
 from django.utils import timezone
 
-from .roles import ROLES
+from .roles import named, permissions_of
 
 VERIFY_SALT = "ultrastore-portal.verify-email"
 VERIFY_MAX_AGE = 2 * 24 * 3600
@@ -44,6 +40,7 @@ class UserManager(BaseUserManager):
     def create_superuser(self, email: str, password: str | None = None, **extra):
         extra["is_staff"] = True
         extra["is_superuser"] = True
+        extra.setdefault("operator_roles", ["admin"])
         extra.setdefault("email_verified", True)
         return self._create(email, password, **extra)
 
@@ -56,11 +53,13 @@ class User(AbstractBaseUser, PermissionsMixin):
     name = models.CharField(max_length=120, blank=True)
     email_verified = models.BooleanField(default=False)
     is_staff = models.BooleanField("operator", default=False, help_text="May open the operator's pages and the admin site.")
-    # What an operator may change (roles.py). It says
-    # nothing on an account that is not the operator's.
-    operator_role = models.CharField("operator's role", max_length=16, blank=True, choices=[(role, role) for role in ROLES],
-                                     help_text="What an operator may change: an admin everything, a reviewer the review and the publish, "
-                                               "support the reports and suspensions, an auditor nothing. Empty on an operator: admin.")
+    # What an operator opens and may change (roles.py). They say nothing on an
+    # account that is not the operator's; an operator without one opens nothing.
+    operator_roles = models.JSONField("operator's roles", default=list, blank=True, help_text="What an operator opens and may change: see accounts/roles.py.")
+    # Beside the team's answers, where people read them; empty: the account's name.
+    operator_name = models.CharField("name shown to people", max_length=80, blank=True)
+    # From this day on an operator without the second factor opens nothing but the page where it is set up.
+    second_factor_due = models.DateField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
     date_joined = models.DateTimeField(default=timezone.now)
     # Leaving (closure.py): closed by the person and kept to be reactivated;
@@ -90,6 +89,10 @@ class User(AbstractBaseUser, PermissionsMixin):
         service's grant with its tokens, and every sign-in (but the one the
         change is made in, which a page names in `keep_sign_in`)."""
         changed = self._password is not None and self.pk is not None
+        if self.is_staff and self.second_factor_due is None:   # whoever becomes an operator, wherever it was said
+            self.second_factor_due = timezone.localdate() + dt.timedelta(days=settings.OPERATOR_TWO_FACTOR_DAYS)
+            if kwargs.get("update_fields") is not None:
+                kwargs["update_fields"] = {*kwargs["update_fields"], "second_factor_due"}
         super().save(*args, **kwargs)
         if changed:
             from ..identity import provider   # the identity app's models name this one
@@ -97,13 +100,28 @@ class User(AbstractBaseUser, PermissionsMixin):
             OperatorSession.objects.filter(user=self, ended__isnull=True).update(ended=timezone.now())
 
     @property
+    def roles(self) -> list[str]:
+        """The operator's roles; none for everybody else, and none for an
+        operator who was given none: they open nothing."""
+        return named(self.operator_roles or []) if self.is_staff and self.is_active else []
+
+    @property
     def role(self) -> str:
-        """The operator's role, empty for everybody else. An operator with
-        no role named is an admin - what every operator was before there
-        were roles."""
-        if not (self.is_staff and self.is_active):
-            return ""
-        return self.operator_role or "admin"
+        """The roles in words, empty for everybody who has none."""
+        return ", ".join(self.roles)
+
+    @property
+    def permissions(self) -> frozenset[str]:
+        return permissions_of(self.roles)
+
+    def may(self, permission: str) -> bool:
+        return permission in self.permissions
+
+    @property
+    def shown_to_people(self) -> str:
+        """Who an answer of the team is from, as its reader sees it: never
+        the address; empty where the account has no name."""
+        return (self.operator_name or self.name).strip()
 
     @property
     def state(self) -> str:
@@ -171,6 +189,34 @@ class TwoFactor(models.Model):
         return f"{self.user}: {'on' if self.enabled_at else 'being set up'}"
 
 
+class FactorRemoval(models.Model):
+    """A second factor somebody lost, on its way off the account
+    (factor_removal.py): asked for by one operator, confirmed by another,
+    and then the person's to stop until `due_at`."""
+
+    PERSON, FACTOR, TEAM = "person", "factor", "team"
+    STOPPED_BY = [(PERSON, "The person: that was not me"), (FACTOR, "A sign-in with the second factor"), (TEAM, "The team")]
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="factor_removals")
+    conversation = models.PositiveBigIntegerField(help_text="The conversation it came from, by its number.")
+    again = models.BooleanField(default=False, help_text="Asked for within a day of the person stopping the one before.")
+    started_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name="+")
+    started_at = models.DateTimeField(default=timezone.now)
+    confirmed_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    due_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    stopped_at = models.DateTimeField(null=True, blank=True)
+    stopped_by = models.CharField(max_length=8, choices=STOPPED_BY, blank=True)
+    done_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-id"]
+        constraints = [models.UniqueConstraint(fields=["user"], condition=models.Q(stopped_at__isnull=True, done_at__isnull=True), name="one_open_factor_removal")]
+
+    def __str__(self) -> str:
+        return f"{self.user}: {'over' if self.stopped_at or self.done_at else 'waiting'}"
+
+
 class OperatorSession(models.Model):
     """An operator signed in at one of the team's applications
     (operators.py). The application holds the token; here is its hash. What
@@ -179,6 +225,8 @@ class OperatorSession(models.Model):
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="operator_sessions")
     token_hash = models.CharField(max_length=64, unique=True)
+    # What it calls itself ("UltraAdminSupport 0.1.0"), for whoever looks where they are signed in.
+    application = models.CharField(max_length=80, blank=True)
     created = models.DateTimeField(default=timezone.now)
     expires = models.DateTimeField()
     ended = models.DateTimeField(null=True, blank=True)
@@ -188,6 +236,34 @@ class OperatorSession(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user} since {self.created:%Y-%m-%d %H:%M}"
+
+
+class StaffInvitation(models.Model):
+    """Somebody asked to become an operator (staff.py): the address the mail
+    went to, the roles they get with their yes, and who asked."""
+
+    email = models.EmailField(db_index=True)
+    roles = models.JSONField(default=list)
+    invited_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name="+")
+    created = models.DateTimeField(default=timezone.now)
+    accepted = models.DateTimeField(null=True, blank=True)
+    withdrawn = models.DateTimeField(null=True, blank=True)
+
+    DAYS = 7
+
+    class Meta:
+        ordering = ["-id"]
+
+    def __str__(self) -> str:
+        return f"{self.email}: {', '.join(self.roles)}"
+
+    @property
+    def until(self) -> dt.datetime:
+        return self.created + dt.timedelta(days=self.DAYS)
+
+    @property
+    def good(self) -> bool:
+        return self.accepted is None and self.withdrawn is None and self.until > timezone.now()
 
 
 class Counted(models.Model):

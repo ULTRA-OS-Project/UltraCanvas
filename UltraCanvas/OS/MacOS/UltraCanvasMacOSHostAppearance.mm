@@ -17,10 +17,6 @@
 // motion) and NSPreferredScrollerStyleDidChangeNotification (a mouse plugged
 // in, the setting changed); each calls ScheduleHostAppearanceRefresh, which reads all of
 // this again once per burst and tells the handlers when something differs.
-// Version: 1.1.0 - NSScroller.preferredScrollerStyle and its change: whether macOS hides scrollbars that are
-//                  not in use
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #include "UltraCanvasMacOSApplication.h"
 #include "UltraCanvasHostAppearance.h"

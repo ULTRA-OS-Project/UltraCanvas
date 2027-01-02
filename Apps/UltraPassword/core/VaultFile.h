@@ -34,7 +34,6 @@
 //  - **The derived key is held in locked, wiped memory** for the session, so
 //    a save does not re-run Argon2id; it is wiped on lock and on close.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ULTRAPASSWORD_VAULTFILE_H

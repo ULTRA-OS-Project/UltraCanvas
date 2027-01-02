@@ -4,7 +4,6 @@
 // wrong. The parcels (Parcels.h) and the purchases (Purchases.h) ask with
 // it. The token is the machine's session's (Apps/UltraAccount), and goes to
 // a store PaymentServiceIsTheAccounts (Purchase.h) answers for alone.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

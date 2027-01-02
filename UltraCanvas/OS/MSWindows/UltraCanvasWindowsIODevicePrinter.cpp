@@ -15,7 +15,6 @@
 // the printer's is read from the WSD device Plug and Play keeps beside the
 // queue. The same addresses tell the IPP backend which printers it found
 // over DNS-SD are already queues here, so it does not list them twice.
-// Version: 0.4.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #ifdef _WIN32

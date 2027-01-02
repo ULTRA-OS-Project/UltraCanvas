@@ -1,15 +1,6 @@
 // Plugins/Documents/Word/UltraCanvasWordFormatInternal.h
 // Small helpers shared by the ODT and DOCX readers/writers. Internal to the
 // Word document module — not installed, not part of the public API.
-// Version: 1.4.0 - ApplyOfficeArtShapeType through OfficeArt::PresetOfShapeType (UltraCanvasOfficeArt.h):
-//                  the shape types the .doc and .ppt readers share, more of them
-// Version: 1.3.0 - FindDocxMainPart: the main document part named by the package's
-//                  relationships, not only word/document.xml
-// Version: 1.2.0 - ApplyOfficeArtShapeType: Word 97 / VML shape types as RichShape geometry;
-//                  ReadNumberAt / ReadNumbers: dot-decimal shape geometry; ApplyOfficeShade
-// Version: 1.1.1 - <cstdlib> for std::strtof, which libc++ no longer brings in
-//                  through <string> (MSYS2 CLANG64, 2026-10-09)
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -19,6 +10,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "UltraCanvasOfficeArt.h"
@@ -36,6 +28,24 @@ namespace WordFormatInternal {
 // files that went through Word for the web can have word/document2.xml.
 // UltraCanvasDocxFormat.cpp.
 std::string FindDocxMainPart(const UCZipPackageReader& zip);
+
+// A file says some things once that many parts of the document then hold a
+// copy of: a link's target is in every run of the link, a list level's number
+// text in every item, a section's header in every section after it. So that a
+// small file cannot ask for more than any computer has, such a text is taken
+// up to kMaxSharedText bytes - Word's own limits are far lower: 2083
+// characters for a link, 255 for a number text, 40 for a bookmark - and the
+// headers and footers of all sections up to kMaxFurnitureBytes.
+constexpr size_t kMaxSharedText = 8192;
+constexpr size_t kMaxFurnitureBytes = 128u * 1024u * 1024u;
+
+// The text, or none when it is longer than kMaxSharedText.
+inline std::string SharedText(std::string text) {
+    return text.size() <= kMaxSharedText ? std::move(text) : std::string();
+}
+
+// About how many bytes of memory a copy of a header and footer takes.
+size_t ApproximateSize(const RichPageFurniture& furniture);
 
 inline std::string EscapeXml(const std::string& text) {
     std::string out;

@@ -1,7 +1,5 @@
 /* ultracanvas_vtracer.h
  * C ABI for the vtracer_c Rust shim crate.
- * Version: 0.1.0
- * Last Modified: 2026-05-21
  * Author: UltraCanvas Framework
  *
  * Memory rule: any non-NULL pointer written into UCVectorizerOutput by

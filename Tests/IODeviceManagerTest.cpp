@@ -12,8 +12,6 @@
 //
 // It uses a fake backend rather than hardware, so it runs the same everywhere
 // — including on a CI runner with no scanner, camera or printer attached.
-// Version: 1.0.0
-// Last Modified: 2026-09-14
 // Author: UltraCanvas Framework
 
 #include "IODeviceManager/UltraCanvasIODeviceManager.h"

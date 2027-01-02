@@ -20,8 +20,6 @@
 //
 // The jar can be kept in a file: the cookies with an expiry, one per line,
 // tab-separated (session cookies are never written). Thread-safe.
-// Version: 1.0.0
-// Last Modified: 2026-10-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -1,14 +1,16 @@
 // Apps/UltraSocial/engine/connectors/UltraSocialBlueskyConnector.cpp
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialBlueskyConnector.h"
 
 #include "../UltraSocialComposer.h"
 #include "../UltraSocialWebUtil.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <ctime>
 
 using UltraCanvas::JSONValue;
+
+using UltraCanvas::Tr;
 
 namespace UltraSocial {
 
@@ -84,8 +86,7 @@ UltraNetResult TryPublish(const std::string& server,
             return up;
         }
         if (!uploaded.Contains("blob")) {
-            return UltraNetResult::Error(UltraNetResultCode::HttpError,
-                                         "uploadBlob returned no blob ref");
+            return UnexpectedAnswer(SocialNetwork::Bluesky, "uploadBlob returned no blob ref");
         }
         images.Append(JSONValue::MakeObject()
                           .Set("image", uploaded["blob"])
@@ -127,7 +128,7 @@ UltraNetResult BlueskyConnector::Authenticate(const AuthInput& input,
     outCredentialJson.clear();
     if (input.identifier.empty() || input.secret.empty()) {
         return UltraNetResult::Error(UltraNetResultCode::InvalidState,
-            "Bluesky sign-in needs the handle (or email) and an app password");
+            Tr("Bluesky needs your handle or e-mail address and an app password."));
     }
     const std::string server = NormalizeServer(input.server);
 
@@ -144,8 +145,7 @@ UltraNetResult BlueskyConnector::Authenticate(const AuthInput& input,
     const std::string did    = session["did"].GetString();
     const std::string handle = session["handle"].GetString(input.identifier);
     if (did.empty() || session["accessJwt"].GetString().empty()) {
-        return UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
-                                     "createSession returned no session");
+        return UnexpectedAnswer(SocialNetwork::Bluesky, "createSession returned no session");
     }
 
     outAccount.network     = SocialNetwork::Bluesky;
@@ -181,8 +181,7 @@ UltraNetResult BlueskyConnector::PublishPost(const Account& account,
     std::string refreshJwt   = credentials["refresh_jwt"].GetString();
     const std::string handle = credentials["handle"].GetString(account.handle);
     if (did.empty() || accessJwt.empty()) {
-        return UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
-                                     "account has no stored session");
+        return NoStoredSignIn();
     }
 
     JSONValue created, errorDoc;
@@ -199,8 +198,7 @@ UltraNetResult BlueskyConnector::PublishPost(const Account& account,
         accessJwt  = refreshed["accessJwt"].GetString();
         refreshJwt = refreshed["refreshJwt"].GetString(refreshJwt);
         if (accessJwt.empty()) {
-            return UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
-                                         "refreshSession returned no session");
+            return UnexpectedAnswer(SocialNetwork::Bluesky, "refreshSession returned no session");
         }
         credentials.Set("access_jwt", accessJwt);
         credentials.Set("refresh_jwt", refreshJwt);

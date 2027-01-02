@@ -110,7 +110,10 @@ the virtual desktops and the tools, and the info panel at the bottom. The
 tools sort themselves: the ones you use most move to the top (section 5,
 *Tool order*).
 
-Maximised windows stop beside the bars instead of covering them.
+Maximised windows stop beside the bars instead of covering them. The taskbar
+can also hide and leave them its place: right-click it and choose **Hide when
+a window needs the space** or **Hide until the pointer is at the edge**
+(section 5).
 
 This is the **Taskbar and toolbar** layout, the one UltraDesktop starts
 with. There are two more, with the same buttons in other places:
@@ -118,7 +121,13 @@ with. There are two more, with the same buttons in other places:
 - **Top strip and dock**: the ULTRA OS settings, the desktops, the tools,
   the service icons and the clock on a strip along the top; **Applications**,
   the running applications and your pins on a dock at the foot of the
-  screen, which grows and shrinks with what is running.
+  screen, which grows and shrinks with what is running. Its icons are small
+  and grow as the pointer comes to them, with the program's name over the
+  one you point at. When a window comes down to the dock, the dock lies down
+  on the screen's edge; it floats again when the window is gone. With many
+  programs its icons get smaller, so that all of them fit. Right-click
+  it and choose **Dock** for larger icons, icons that keep their size, no
+  names, or a dock that hides (section 5).
 - **One panel with labels**: everything in one panel on the left, with
   words - each running application as a row with its window's title, and
   Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their
@@ -414,6 +423,7 @@ Webcam, Microphone, Loudspeaker, Battery and Task Manager.
 |---|---|---|
 | red dot | a device is on, or a link is down | the webcam is in use, the microphone is recording, Bluetooth is on; no network link; Wi-Fi present but not joined |
 | yellow dot | activity | the loudspeaker is playing, the VPN is up |
+| struck-through symbol | switched off | the microphones or the cameras are switched off for every program |
 | grey pill | a count or a value | unread mail, attached USB devices, the battery level (green while charging, red at 15 % and below), the keyboard layout |
 
 The tooltips say it in words, such as "Wi-Fi: HomeNet" or
@@ -425,9 +435,24 @@ A click opens the program for that icon:
 |---|---|
 | Email | UltraMail |
 | Internet/LAN, VPN, Wi-Fi | UltraNetMonitor |
-| USB, Keyboard, Webcam | DeviceExplorer |
+| USB, Keyboard | DeviceExplorer |
+| Webcam, Microphone | a panel that says what is connected and in use, with a switch (below) |
 | Loudspeaker | the volume panel (section 4.9) |
-| Bluetooth, Microphone, Battery, Task Manager | the Task Manager |
+| Bluetooth, Battery, Task Manager | the Task Manager |
+
+**Switching the microphone or the camera off.** Click the icon; the panel
+begins with *All microphones* or *All cameras* and the button *Switch off*.
+The icon is then struck through, and the same button switches them on again.
+
+- With the microphones off, every program hears silence. A call goes on, but
+  nobody hears you.
+- With the cameras off, no program can use one. On Linux the camera disappears
+  from the system until you switch it on again; a camera's built-in microphone
+  goes with it. ULTRA OS switches at once; other Linux systems ask for the
+  administrator's password first, and so does ULTRA OS for an account that is
+  not in the group `video` (the one made by the installer is). Only cameras connected by USB can be switched, which most built-in ones are.
+  On Windows a program that is already filming may keep its picture until you
+  close it.
 
 When there are many virtual desktops on a small screen, the panel scrolls: a
 chevron marks where more icons are, and a click on it or the mouse wheel
@@ -511,9 +536,13 @@ Right-click the **wallpaper** for the desktop's menu:
   pictures - follow it.
 - **Desktop layout**: **Taskbar and toolbar**, **Top strip and dock** or
   **One panel with labels** (section 3).
-- **Taskbar position**: on the left, at the top, at the bottom or on the
-  right (with the taskbar and toolbar layout). With several screens, this
-  and the layout are the choice of the screen you right-clicked.
+- **Dock** (with the top strip and dock layout): when the dock is seen, the
+  size of its icons, how far they grow under the pointer, and the names over
+  them (section 5). Also on the dock's own right-click menu.
+- **Taskbar** (with the taskbar and toolbar layout): on the left, at the top,
+  at the bottom or on the right, and whether it is always visible or hides
+  (section 5). With several screens, the edge and the layout are the choice of
+  the screen you right-clicked; hiding is the same on all.
 - **Drop files**: where files you drag onto the wallpaper go.
   - **Drop on sticker board** (the default): they join the Sticker board's
     **Unsorted** category, which is added when the board has none, and the
@@ -555,8 +584,8 @@ Right-click the **wallpaper** for the desktop's menu:
 
 Right-click the **taskbar or the right bar** where a button has no menu of
 its own - between the buttons, on the Applications button, a virtual
-desktop or a service icon - to move the taskbar to another edge or change
-the theme. The ⚙ button's menu has **Taskbar position** and **Theme** too.
+desktop or a service icon - to move the taskbar to another edge, have it hide,
+or change the theme. The ⚙ button's menu has **Taskbar** and **Theme** too.
 
 ### 4.14 The weather and the widget board
 
@@ -763,6 +792,10 @@ its name. The round green **+** is **Add widget**, then come **Refresh**,
     world. You can also paste the address of a stream there, and it plays.
   - The **globe** lists the stations of another country, or the ones in a
     language.
+  - With a country chosen, the same menu has its languages: *Switzerland*, then
+    *Deutsch*, lists the Swiss stations in German. The languages its most
+    listened-to stations use are there at once, every other one is under
+    **Other languages**, and **All languages** shows all of them again.
   - The radio goes on playing when you close the board. It stops when you
     press the button or remove the card. It does not start by itself when you
     turn the computer on.
@@ -833,8 +866,10 @@ kept, and if the board was open when you signed out it opens again.
 
 **Moving and sizing the cards.** Drag a card by its title - or anywhere on it that is not
 a button, a headline or a field - to put it where you want it; from then on
-every card stays where it is, and a card you add goes to the first free
-spot - below the others where the board is full, and the board scrolls to it.
+every card stays where it is. A card you add goes to the first free
+place on the screen that it fits in; a card with a list (news, radio, prices) is made a
+little lower for a smaller one. Only when there is no such place does it go further
+down, and the board scrolls to it.
 Drag the grip in a card's bottom-right corner, where the pointer becomes a
 diagonal arrow, to make it wider, narrower, taller or shorter: what it shows is laid out again for the new
 width, and a card you gave a height scrolls what does not fit - a taller news
@@ -867,10 +902,23 @@ its picture.
 
 | Setting | What it does |
 |---|---|
+| **Visibility** | For the layout **Taskbar and toolbar**, the same on every screen. **Always visible** (the default): windows end at the taskbar. **Hide when a window needs the space**: the taskbar goes out of the way of a window that would lie under it. **Hide until the pointer is at the edge**: it comes when you move the pointer to the edge of the screen it is on. With the last two, windows have the whole screen but for the toolbar. Also on the taskbar's right-click menu. |
 | **App order** | **Automatic**, the program used last first, or **Manual**, the order you drag the buttons into. |
 | **Horizontal bar**, **Vertical bar** | Where the one used last goes under **Automatic**: on the right or the left of a horizontal bar, on top or at the bottom of a vertical one. |
 | **Apps shown** | **All apps** on every taskbar, or on each **Only apps on the same screen**. |
 | **Tool applications** | *Only on the tool group* (the default): UltraClipboard, UltraSnip and UltraToDo keep their windows off the taskbar and show only on their buttons under the desktop numbers. *On the taskbar too*: their windows are listed on the taskbar as well. Also on the wallpaper's right-click menu. |
+
+**Desktop > Dock**
+
+For the dock of the layout **Top strip and dock**, on every screen that has
+one. The desktop takes a choice over at once.
+
+| Setting | What it does |
+|---|---|
+| **Visibility** | **Always visible** (the default): windows end above the dock. **Hide when a window needs the space**: the dock goes out of the way of a window that would lie under it. **Hide until the pointer is at the edge**: it comes when you move the pointer to the foot of the screen, where the dock is. With the last two, windows have the whole height. |
+| **Icon size** | **Small icons** (the default), **Medium icons** or **Large icons**. The small dock takes 44 pixels of the screen's height, the medium one 56, the large one 80. |
+| **Icons under the pointer** | They grow to twice their size (the default) or to one and a half times, the ones beside them a little less, or keep their size. |
+| **Names** | The program's name over the icon you point at (the default), or none - its tooltip says it then, a moment later. |
 
 **Desktop > Toolbar**
 

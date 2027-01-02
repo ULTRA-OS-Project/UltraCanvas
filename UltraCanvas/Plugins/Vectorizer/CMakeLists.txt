@@ -1,7 +1,5 @@
 # UltraCanvas/Plugins/Vectorizer/CMakeLists.txt
 # Vectorizer Plugin (VTracer via Rust shim) - Builds as separate static library
-# Version: 0.1.3
-# Last Modified: 2026-10-21
 # Author: UltraCanvas Framework
 
 cmake_minimum_required(VERSION 3.22)

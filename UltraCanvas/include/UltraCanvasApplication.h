@@ -1,45 +1,5 @@
 // include/UltraCanvasBaseApplication.h
 // Main UltraCanvas Framework Entry Point - Unified System
-// Version: 1.26.0 - WindowDecoratedBy: whose title bar a window is, so a modal window's is not blocked
-// Version: 1.25.0 - the views the pointer enters and leaves are drawn again (RedrawPointedViews); another
-//                  shape of the theme lays the windows out again
-// Version: 1.24.0 - SetOpenFilesHandler / DeliverOpenFiles: the files another app opens with this one or
-//                  shares with it (Android, iOS)
-// Version: 1.23.0 - DispatchMeasuredWheel: a wheel event that measured its travel goes to the
-//                  elements that take travel as it is, to the others as whole steps
-// Version: 1.22.1 - EndTouchPressForGesture: a second finger ends the first one's press, no click;
-//                  IsTouchHeld: a finger's hold that an element took is still down
-// Version: 1.22.0 - ShowEditMenuNative: the platform's own Cut / Copy / Paste menu for a text element
-//                  (iOS); TouchDragSlop: how far a finger moves before its press is a drag
-// Version: 1.21.0 - press and hold: a finger resting on one spot gets what a right click gets there
-//                  (a context menu), and the press it ended clicks nothing (TouchHoldFired)
-// Version: 1.20.0 - finger-drag scrolling: a press a finger made that drags over a scroll view
-//                  scrolls it, and flings on when let go (HandleTouchScroll)
-// Version: 1.19.2 - GetInstalledFontFamilies on the installed fonts' catalogue's enumeration
-//                  (UltraCanvasInstalledFonts.h)
-// Version: 1.19.1 - iOS: the UIKit backend in OS/iOS; fontconfig paths compiled for iOS too
-// Version: 1.20.0 - the application's own look (GetAppLook / SetAppLook): light or dark for this
-//                  application alone, kept in Appearance.<App>.conf and applied over the host
-// Version: 1.19.0 - Appearance.conf over the host, the settings watcher (a change reaches a running application)
-// Version: 1.18.0 - under FollowHost, Light and Dark the elements follow the theme by default
-// Version: 1.17.0 - the theme policy (SetThemePolicy / SetThemeProvider): the theme built
-//                  from the host at start and on every host change, a window's ground from it
-// Version: 1.16.0 - GetHostAppearance: the desktop's look (dark, contrast, accent, fonts,
-//                  text scale) from the platform, refreshed on its change event, the
-//                  ULTRACANVAS_HOST_APPEARANCE override; the system fonts served from it
-// Version: 1.15.0 - SetSystemFontStyle / SetDefaultMonospacedFontStyle pin the system fonts
-// Version: 1.14.0 - UltraCanvasApplication is the Wayland backend under ULTRACANVAS_DISPLAY_WAYLAND
-// Version: 1.13.0 - RunAfterMainLoop(): the platform's step once the main loop has ended
-// Version: 1.12.0 - GenerateBitmapScalingConfig: fontconfig's bitmap-font scaling rules
-// Version: 1.12.0 - DestroyWindows(), so a window is destroyed while its application lives
-// Version: 1.11.0 - CloseAllWindows(), and ULTRACANVAS_CLOSE_AFTER_MS for a test that must end
-// Version: 1.10.0 - GenerateFontAliasConfig: the generic family aliases as a fontconfig document
-// Version: 1.9.0 - ClosingEndsApplication: whether a window's close ends Run()
-// Version: 1.8.1 - IsKeyPressed checks the key code against the table (KeyStateCount)
-// Version: 1.8.0 - keys aimed at a blocked window go to the modal
-// Version: 1.7.0 - a theme change reaches every window
-// Version: 1.6.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -249,6 +209,7 @@ namespace UltraCanvas {
     friend UltraCanvasWindowBase;
     protected:
         bool volatile running = false;
+        bool displayLost = false;      // NotifyDisplayLost has run
         bool volatile initialized = false;
         std::string appName;
         std::string defaultWindowIconPath;
@@ -294,6 +255,12 @@ namespace UltraCanvas {
         // pointer went out of or into. Nothing where bars always show.
         void RedrawPointedViews(UltraCanvasUIElement* left, UltraCanvasUIElement* entered);
         std::vector<std::weak_ptr<UltraCanvasWindowBase>> activeModalWindows;
+
+        // RequestQuit(): the window whose question is open, and that the
+        // next window's turn comes when it has closed.
+        bool quitUnderWay_ = false;
+        std::weak_ptr<UltraCanvasWindowBase> quitAsks_;
+        void AskNextWindowToQuit();
 
         // Non-owning references to transient UI state. Stored as weak_ptr so a
         // destroyed window/element simply lock()s to nullptr instead of dangling.
@@ -794,9 +761,19 @@ namespace UltraCanvas {
         // the exit-request callback, neither of which is async-signal-safe;
         // this only sets a lock-free flag that the next loop iteration
         // (RunOnce) turns into a RequestExit() on the main thread, so main
-        // returns and the application's own destructors run in order.
+        // returns and the application's own destructors run in order. It wakes
+        // a loop that waits (Linux), whichever thread the signal arrived on.
+        // A second signal SignalPatience or more after one that is still not
+        // answered - the main thread is stuck, or its clean-up is - ends the
+        // process at once, with EXIT_FAILURE and no clean-up. Signals closer
+        // together count as one: a shell and `timeout` send two in a row.
         // Static: a handler has no instance to reach safely.
         static void RequestExitFromSignal();
+        // That a signal asked and the main loop has not seen it yet: for a
+        // loop of someone else's that holds the main thread meanwhile, a
+        // native dialog's, which ends itself then.
+        static bool IsExitSignalled();
+        static constexpr std::chrono::milliseconds SignalPatience{3000};
 
         bool IsInitialized() const { return initialized; }
         bool IsRunning() const { return running; }
@@ -821,8 +798,46 @@ namespace UltraCanvas {
         // logical pixels: Android's touch slop is 8 dp, iOS's about 10 points.
         static constexpr int TouchDragSlop = 10;
         
+        // The application is asked to end, by RequestExit() or by the system,
+        // and nobody may be there to answer a question: the moment to write
+        // down what must not be lost. False refuses. Who asks:
+        //   - RequestExit() itself: the program, a signal
+        //     (RequestExitFromSignal), a newer copy that takes over
+        //     (UltraCanvasSingleInstance).
+        //   - Windows: the session ends (WM_ENDSESSION), too late to refuse,
+        //     and the process ends with this call, without onApplicationExit;
+        //     or an installer wants the program closed, a RequestExit().
+        //   - macOS: a logout, restart or shutdown. The process ends after this
+        //     call, perhaps before onApplicationExit, unless it refuses, which
+        //     calls the logout off. Quit in the Dock or the application menu is a
+        //     RequestQuit().
         std::function<bool()> onApplicationExitRequest;
+
+        // Quit as the person at the screen means it: everything unsaved is
+        // asked about first. macOS calls it for Quit in the application menu
+        // (Cmd+Q) and the Dock; RequestExit() asks nobody.
+        // The windows are asked to close one after the other, the last opened
+        // first and as by their close button (UltraCanvasWindow::Close). One
+        // that refuses stops it; when it refused to ask a question, the next
+        // window's turn comes once the answer has closed it, and an answer
+        // that keeps it open ends the matter. One that hides instead of
+        // closing stays in the background, which Quit is there to end: it
+        // counts as closed. With none left that refuses, RequestExit().
+        // A modal dialog that is open already is to be answered first: it
+        // comes to the front, and nothing else happens.
+        void RequestQuit();
+        // RequestQuit() answered in the application's own way: true. False
+        // leaves it to the above. Called with a modal dialog open too.
+        std::function<bool()> onQuitRequest;
         std::function<void()> onApplicationExit;
+        // The display server closed the connection, and the application ends
+        // right after this call: the end of a session often takes the display
+        // away before the programs are told to quit, and then there is no
+        // onApplicationExitRequest. Nothing can be shown or asked any more; it
+        // is the moment to write down what must not be lost. Called once, on
+        // the main thread. X11 and Wayland - elsewhere a program has no such
+        // connection.
+        std::function<void()> onDisplayLost;
     protected:
         virtual bool InitializeNative() = 0;
         virtual void ShutdownNative() = 0;
@@ -831,6 +846,9 @@ namespace UltraCanvas {
         // At the end of Run(), once the main loop has ended and the windows
         // are gone.
         virtual void RunAfterMainLoop() {};
+        // For the backend that finds its connection closed: calls onDisplayLost,
+        // the first time only.
+        void NotifyDisplayLost();
         virtual void CaptureMouseNative() = 0;
         virtual void ReleaseMouseNative() = 0;
 
@@ -881,6 +899,10 @@ namespace UltraCanvas {
         virtual void InitializeWakeUp() = 0;
         virtual void ShutdownWakeUp() = 0;
 
+        // The eventfd WakeUpEventLoop() writes to, for RequestExitFromSignal(),
+        // which may call write() and no virtual of ours. Set once it is open,
+        // -1 before it is closed.
+        static void SetSignalWakeDescriptor(int fd);
     };
 }
 

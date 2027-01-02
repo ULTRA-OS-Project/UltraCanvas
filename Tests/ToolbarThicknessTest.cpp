@@ -23,8 +23,6 @@
 //
 // And a toolbar draws its buttons' icons at the size its appearance names
 // (ToolbarIconSize), not at 20 px whatever it said.
-// Version: 1.2.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasToolbar.h"

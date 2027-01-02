@@ -1,19 +1,5 @@
 // UltraCanvas/core/UltraCanvasStartPage.cpp
 // See include/UltraCanvasStartPage.h.
-// Version: 1.7.2 - the title set smaller for its column: a quarter point less until it fits
-// Version: 1.7.1 - a caption, a heading and a title too long for their line go on to more lines; the
-//                  hint, the notes and the status line break inside a word wider than their column
-// Version: 1.7.0 - the page keeps its parts and lays them out again: every text at the theme's size,
-//                  every part as tall as its text needs; onHeightChanged; AddTiles' texts whole
-// Version: 1.6.0 - a recent tile's name in the theme's font, whole at any length: a row of tiles is as
-//                  tall as its longest name needs, and fitted again when the theme changes
-// Version: 1.5.0 - SetLogo: the application's logo above the title
-// Version: 1.4.0 - SetRecentTiles with StartPageRecentTiles (nameFor)
-// Version: 1.3.0 - AddActionBeside; recent tiles in a scrolled box past visibleRows
-// Version: 1.2.0 - the title and hint in a column at the left; SetRecentTiles (pictures drawn one per tick), AddTiles
-// Version: 1.1.1 - a recent entry too long for its button loses its middle, not its end
-// Version: 1.1.0 - AddField, AddNote and AddButton; a section grows with its rows
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #include "UltraCanvasStartPage.h"
 
@@ -432,7 +418,6 @@ void UltraCanvasStartPage::SetRecent(const std::string& heading, const std::vect
         auto button = CreateButton(GetIdentifier() + ".recent" + std::to_string(i), ContentLeft(), 0, ContentWidth(), kRow,
                                    (last.empty() ? entry : last) + "  \xE2\x80\x93  " + entry);
         button->SetBorder(1, Colors::Transparent);
-        button->SetCornerRadius(6);
         button->SetTextAlign(TextAlignment::Left);
         // A path too long for the button loses its middle, so the last part
         // and the drive or root stay readable; the tooltip has it whole.
@@ -609,7 +594,6 @@ std::shared_ptr<UltraCanvasButton> UltraCanvasStartPage::AddActionBeside(const s
     auto button = CreateButton(GetIdentifier() + ".beside" + std::to_string(next_++), static_cast<float>(ContentLeft()),
                                action.element->GetY(), 60.0f, action.element->GetHeight(), text);
     button->SetBorder(1, Colors::Transparent);
-    button->SetCornerRadius(6);
     Follow(button, ButtonVariant::Standard);
     button->onClick = std::move(onClick);
     AddChild(button);
@@ -677,7 +661,6 @@ std::shared_ptr<UltraCanvasButton> UltraCanvasStartPage::AddAction(const std::st
         button->SetStyle(style);
     }
     button->SetBorder(primary ? 0 : 1, Colors::Transparent);
-    button->SetCornerRadius(6);
     Follow(button, primary ? ButtonVariant::Primary : ButtonVariant::Standard);
     button->onClick = std::move(onClick);
     AddChild(button);
@@ -811,7 +794,6 @@ std::shared_ptr<UltraCanvasButton> UltraCanvasStartPage::AddButton(const std::st
     const int buttonWidth = width > 0 ? std::min(width, ContentWidth()) : ContentWidth();
     auto button = CreateButton(GetIdentifier() + ".button" + std::to_string(next_++), 0, 0, buttonWidth, kRow, text);
     button->SetBorder(1, Colors::Transparent);
-    button->SetCornerRadius(6);
     Follow(button, ButtonVariant::Standard);
     button->onClick = std::move(onClick);
     sections_[static_cast<size_t>(section_)].box->AddChild(button);

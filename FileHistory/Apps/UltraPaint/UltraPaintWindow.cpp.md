@@ -1,0 +1,52 @@
+# Apps/UltraPaint/UltraPaintWindow.cpp
+
+- **2.19.3** (2027-01-02) StartTimedCopies: every few minutes a copy of each image changed since its last one, written by a thread of its own
+- **2.19.2** (2027-01-02) unsaved images survive a quit that cannot ask (KeepUnsavedImages): a copy of each, offered at the next start and kept until the image is saved or let go
+- **2.19.1** (2027-01-01) the corners are the theme's
+- **2.19.0** (2026-12-29) a window built is shown to the registered extensions (UltraPaintExtension.h); UltraPaint has none
+- **2.18.0** the Adjust panel's Tint: its picker as the Colour card's, its colour the foreground's
+- **2.17.1** the layer opacity slider is reached by Tab; dragging it leaves the keys with the canvas
+- **2.17.0** the image tabs in a design of the settings (Settings > Display > Tab style), the open one a filled capsule by default; every window takes a change at once
+- **2.16.0** the magnification glass has the pointer's whole pixel at its centre (AimMagnifier)
+- **2.15.0** the zoom buttons sit at the status bar's right end, the zoom between them (zoomBar)
+- **2.14.0** the main toolbar ends with the active tool's commands (ToolActionIds): Crop to Selection, mirror, Feather and more beside a selection tool; mirroring there turns the selected pixels over; what does not fit is in the bar's overflow menu
+- **2.13.0** the tab strip's "+" shows the start page, in a tab of its own that the image made, pasted or opened there takes over, in place of asking for a new image's size; a preview (Adjust, a filter) leaves the image with its own pixels when its tab is left
+- **2.12.0** Export writes a copy: the image keeps its own file and its unsaved changes, so Save goes on writing there; a layered image's export is proposed as .png
+- **2.11.0** Export asks for its settings in FileLoader's window, with the preview, in place of an export window of its own; Save as does after the system's save window
+- **2.10.0** Save as and Export give the picture to the dialog's Settings, which show a preview of the file
+- **2.9.0** the Adjust menu shows the adjustments' panel in the right panel's place (every adjustment in one column, previewed live, a histogram of all channels above them); the Adjust submenu, the Curves and the Colour to Alpha windows are gone
+- **2.8.1** Save as proposes a name in a type the build writes: .ucd where no PNG is written (a browser page without libvips), not "untitled.png.ucd"
+- **2.8.0** a dark look: the desk, the bars, the right panel, the colour picker, the start page and the layer rows take the look in force, and follow a change of it (ApplyLook)
+- **2.7.0** ImageSizeOf (a host asks whether a file it handed over was read)
+- **2.6.0** the text bar's font list (the framework's font picker): the fonts of the image's text layers under "In this document", the recent fonts kept in the settings
+- **2.5.0** closing a tab with unsaved changes asks Save / Don't save / Cancel; Save closes the tab once the image is written (Save As for an untitled one)
+- **2.4.0** the start page in place of a blank canvas while no image is open: Create new bitmap, Paste image and Clipboard history (the 20 images copied last, as thumbnails to pick from); the window runs with no image, the commands that need one doing nothing
+- **2.3.1** the pasted layers' names in the person's language
+- **2.3.0** the blend mode on a row of its own beside "Blend mode", the list as wide as the panel
+- **2.2.0** every text a person reads goes through Tr / TrF / TrN (UltraLocalisation): whole sentences with placeholders, the undo labels too; the filters' DisplayName / DisplayCategory / DisplayTitle and the dialogs' BlendModeDisplayName
+- **2.1.0** Scale Image: the resampling method and Sharpen after scaling, remembered for next time
+- **2.0.1** Curves counts its histogram backdrop with UltraCanvasHistogramModel, as the image viewer's Curves dialog does; the RGB backdrop adds the three channels
+- **2.0.0** images in tabs: one window holds several, each with its own paint surface under the tab strip; New, Open, Paste as New Image, "Open in new tab" on a drop and a second start's files add a tab instead of a window; File > Close Tab (Ctrl+W), Ctrl+Tab / Ctrl+Shift+Tab; closing the window or a tab asks about the unsaved images in it
+- **1.11.0** selected words take a letter spacing of their own (the text bar's, while typing); a size typed into the text bar (or a font looked up by its letters) no longer runs the window's shortcuts - Ctrl+A finished the text
+- **1.10.0** the text bar (UltraCanvasTextFormatBar) under the toolbar with the Text tool, in place of the Text card: strikethrough, line spacing (per paragraph, of its largest letters) and letter spacing besides the font, size, style and alignment
+- **1.9.5** a drop's passwords are forgotten when the desktop session locks; the drop's first file is read through LoadDocumentAsking, so a password forgotten while its import dialog was up is asked for again
+- **1.9.4** every password given in a drop is tried on the files after it, the one that last opened a file first, before asking (DropPasswords)
+- **1.9.3** a drop's files share a password: the one given for a file is tried first on the next protected one, forgotten when the drop is done; Paste as New Image says what it pasted, as Paste as New Layer does
+- **1.9.2** every file that is read asks for its password when it is protected: each of a multi-file drop in turn, the next waiting for the answer (ApplyImports), and a file pasted (LoadDocumentAsking)
+- **1.9.1** a password-protected PDF imports: its password is asked for (again when it is wrong) before the import dialog, and rasterizes it
+- **1.9.0** password-protected *.ucd: File > Password Protection... sets, changes or removes it; opening one asks for its password (again when it is wrong); Save / Save As to anything but a *.ucd says it drops the protection
+- **1.8.2** the colour picker opens with the design and channels it was left with (settings: picker.design, picker.channels)
+- **1.8.1** the colour picker offers its design list, folds its channels and is as tall as its content (SetAutoHeight)
+- **1.8.0** Open / Save As offer FileLoader's layered images: *.ucd (UCD 2.1, layers and text kept) beside *.ucraster, from the inventory, not a list of our own
+- **1.7.1** the Text tool's Font and Align lists closed with Escape give the keyboard back to the text being typed (ReturnKeyboardToText)
+- **1.7.0** text typed on the canvas: an UltraCanvasRichTextEdit over the canvas edits a text layer; Layer > Edit Text / Rasterize Layer; the layer list marks text layers
+- **1.6.0** the right panel in UltraMail's look: Colour, the tool's options and Layers are the framework's SectionCard group boxes on its page colour, the colour picker is ColorPickerStyle::Light, the layer list reads as a list
+- **1.5.0** BringForward: restores and raises the window
+- **1.4.0** Open / Import / Save As / Export offer FileLoader's format lists (every bitmap type this build reads / writes), not the editor's own
+- **1.3.1** Shift+X picks the Eraser: a tool key can need Shift (it never matched with it)
+- **1.3.0** the tool palette groups its tools: tools of a kind share one slot (UltraCanvasToolGroupButton) that shows the last one picked (adaptive) or the group's main one (static, Settings > Display > Tool palette), and a bar with the whole group folds out while the pointer rests on it
+- **1.2.0** the mouse pointer magnification glass: a loupe in a corner of the canvas while the rectangle selection is active, that keeps out of the pointer's way; Edit > Settings... (Display > Mouse pointer magnification glass)
+- **1.1.3** a double-click on a layer's name renames it in the list (a text field in its place: Enter or a click elsewhere keeps the name, Escape the old one); the name buttons say so in their tooltip
+- **1.1.2** the layer list is rebuilt after the click that changed it has been handled (ScheduleLayerPanelRebuild): rebuilding it under the clicked row's button freed the button mid-click and crashed
+- **1.1.1** the tool palette shows its tools' 28 px icons (media/icons/ultrapaint/28) at 28 px, the grid they are drawn on, in 36 px buttons; flat buttons in the palette and the toolbar; every menu entry has an icon from the 16 px menu set (media/icons/ultrapaint/16)
+- **1.1.0**

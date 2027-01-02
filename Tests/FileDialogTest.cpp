@@ -57,14 +57,6 @@
 // where a skip would read as a pass and fails instead. Plain ctest has no
 // display, so until that step ran it nothing did: "its rows scaled down with
 // the type" failed on every display from 0.9.541 to 2026-11-15 unseen.
-// Version: 1.11.0 - Keep transparency for every format that can hold it, honoured by the writer
-// Version: 1.10.0 - the settings dialog's last row is whole, for every type and type size
-// Version: 1.9.0 - a skip fails under ULTRACANVAS_TEST_DISPLAY_REQUIRED, and keeps earlier failures
-// Version: 1.8.1 - the settings-window check asks for the window's type size, not
-//                 for one below the dialog's own: since the kit follows the theme
-//                 the two are the same where no desktop names a font
-// Version: 1.8.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"
@@ -790,7 +782,7 @@ int main() {
                 // The selected segment's light glyph is looked for inside its
                 // rounded corners, outside which the light panel shows.
                 const bool selected = i == views->GetSelectedIndex();
-                const int inset = selected ? static_cast<int>(std::ceil(st.cornerRadius)) : 0;
+                const int inset = selected ? static_cast<int>(std::ceil(ThemeCorners(static_cast<float>(st.cornerRadius)))) : 0;
                 const InkBox ink = FindInk(dialog.get(), left + 1 + inset, y0, right - inset, y1,
                                            selected ? IsOffAccent : IsInk);
                 const std::string name = "View " + std::to_string(i + 1);

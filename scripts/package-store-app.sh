@@ -108,14 +108,6 @@
 #   ARCH=<label>      the architecture label (default as the suite packagers
 #                     derive it: x86_64 or arm64)
 #
-# Version: 1.5.0 - THIRD_PARTY_LICENSES.md in every package
-# Version: 1.4.0 - Linux: the application's desktop entry, for the menu
-# Version: 1.3.0 - --installer: the Windows installer of the application on
-#                  its own, from the same folder as the archive
-# Version: 1.2.0 - the companions (UltraFeedback) beside the application
-# Version: 1.1.0 - the runtime (--runtime) and an app on it (--on-runtime);
-#                  macOS from package-macos.sh --store-app
-# Version: 1.0.0 - the first version: Linux and Windows
 # Author: UltraCanvas Framework / ULTRA OS
 set -euo pipefail
 

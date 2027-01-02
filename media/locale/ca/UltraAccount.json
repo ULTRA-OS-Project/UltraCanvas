@@ -7,6 +7,7 @@
   "Continue in your browser": "Continueu al navegador",
   "Create an account": "Crea un compte",
   "Created the account, but this window did not go on? Choose Sign in with the browser.": "Heu creat el compte, però aquesta finestra no ha continuat? Trieu Inicia la sessió amb el navegador.",
+  "Get help": "Obtén ajuda",
   "No account service is set": "No s'ha definit cap servei de comptes",
   "No account yet?": "Encara no teniu cap compte?",
   "No application has left a recovery key with this account.": "Cap aplicació no ha deixat una clau de recuperació en aquest compte.",
@@ -41,9 +42,11 @@
   "The sign-in was declined in the browser": "L'inici de sessió s'ha rebutjat al navegador",
   "The sign-in was not finished in the browser in time": "L'inici de sessió no s'ha completat a temps al navegador",
   "This machine": "Aquesta màquina",
+  "UltraFeedback could not be started.": "No s'ha pogut iniciar UltraFeedback.",
   "verified": "verificat",
   "Waiting for the sign-in in your browser…": "S'està esperant l'inici de sessió al vostre navegador…",
   "You are signed out of your UltraAccount: sign in again": "S'ha tancat la sessió del vostre UltraAccount: torneu a iniciar la sessió",
+  "You cannot sign in?": "No podeu iniciar la sessió?",
   "You sign in on the account's own page, in your browser. The password is typed there, never into an application.": "La sessió s'inicia a la pàgina pròpia del compte, al vostre navegador. La contrasenya s'escriu allà, mai en una aplicació.",
   "Your UltraAccount": "El vostre UltraAccount"
 }

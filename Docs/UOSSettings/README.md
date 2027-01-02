@@ -26,7 +26,7 @@ UOS-Settings opens on *Desktop > Screens and layout*.
 | Section | Pages (`--page`) |
 |---|---|
 | **Appearance** | Look (`appearance/look`), Wallpaper (`appearance/wallpaper`), Emoji (`appearance/emoji`) |
-| **Desktop** | Screens and layout (`desktop/screens`), Taskbar (`desktop/taskbar`), Toolbar (`desktop/toolbar`), Widgets (`desktop/widgets`), Sticker board (`desktop/sticker-board`), Keyboard shortcuts (`desktop/shortcuts`) |
+| **Desktop** | Screens and layout (`desktop/screens`), Taskbar (`desktop/taskbar`), Dock (`desktop/dock`), Toolbar (`desktop/toolbar`), Widgets (`desktop/widgets`), Sticker board (`desktop/sticker-board`), Keyboard shortcuts (`desktop/shortcuts`) |
 | **Apps** | Apps window (`apps/window`), Startup (`apps/startup`) |
 | **Files** | File manager (`files/file-manager`), File dialogs (`files/file-dialogs`) |
 | **Power** | (`power`) |
@@ -86,7 +86,7 @@ The look every UltraCanvas application takes, over what the computer says:
 | **Light text** | *Firm* (light text on a dark ground drawn a little stronger, the default) or *Plain* |
 | **Scrollbars** | *Slim* (6 px), *Normal* (8 px, the default), *Wide* (12 px: for a touch screen, or a hand that is not steady) |
 | **Show scrollbars** | *Always* (the default), *While pointing at the view* (and for a second after it scrolled), *System*: as the computer does - hidden on a Mac with a trackpad, on Windows 11 unless *Always show scrollbars* is on, and where GNOME's overlay scrolling is |
-| **Corners** | *Square*, *Soft* (the default) or *Round*; for now they shape the scrollbars' ends |
+| **Corners** | *Square*, *Soft* (the default) or *Round*: buttons, fields, lists, menus, dialogs, and the ends of the scrollbars |
 
 *System* follows the computer - Windows' and macOS' light or dark mode and
 accent, the desktop's theme and fonts on Linux; a choice here comes before
@@ -155,8 +155,15 @@ Apple's emoji whatever the setting says.
 
 ### Desktop > Taskbar
 
-Which running applications the desktop's taskbars show, and in which order.
+When the desktop's taskbars are in sight, which running applications they show,
+and in which order.
 
+- **Visibility** (`taskbarShow`), for the layout *Taskbar and toolbar*: *Always
+  visible* (`always`, the default), *Hide when a window needs the space*
+  (`dodge`) or *Hide until the pointer is at the edge* (`hide`) - the dock's
+  three, from `kBarShows` in `UltraDesktopSettings.h`, for the taskbar on any
+  edge of any screen. See
+  [A taskbar that hides](../UltraDesktop/README.md#a-taskbar-that-hides).
 - **App order** (`appOrder`): *Automatic* (the default) - the application
   used last comes first - or *Manual* - the order the icons are dragged into.
 - Where the one used last goes, for *Automatic*, in two groups beside each
@@ -172,6 +179,24 @@ Which running applications the desktop's taskbars show, and in which order.
   the toolbar's tool group - are listed on the taskbar as well: *Only on the
   tool group* (the default) or *On the taskbar too*. A running desktop
   re-reads its window list at once.
+
+### Desktop > Dock
+
+The dock of the layout *Top strip and dock* (`dock` in the desktop's settings
+file), the same on every screen that has one. Each choice is a picture; the
+choices themselves come from `kBarShows`, `kDockSizes` and `kDockMagnify` in
+`UltraDesktopSettings.h`, so the page and the desktop's **Dock** menu offer
+the same. See [The dock](../UltraDesktop/README.md#the-dock).
+
+- **Visibility** (`dock.show`): *Always visible* (`always`, the default),
+  *Hide when a window needs the space* (`dodge`) or *Hide until the pointer
+  is at the edge* (`hide`).
+- **Icon size** (`dock.size`): *Small icons* (the default), *Medium icons* or
+  *Large icons*.
+- **Icons under the pointer** (`dock.magnify`): *Icons keep their size*
+  (100), or they grow to 150 % or 200 % (the default). A file with another
+  percentage shows none of the three as chosen and keeps it until one is.
+- **Names** (`dock.names`): *Name over the icon* (the default) or *No names*.
 
 ### Desktop > Toolbar
 

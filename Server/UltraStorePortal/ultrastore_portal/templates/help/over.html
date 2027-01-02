@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}This link is over - Help - ULTRA OS{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>This link is not good any more</h1>
+  <p>Links to write to us are good for one day.</p>
+  <a class="btn btn-primary" href="{% url 'store:help' %}">Get a new one</a>
+</div>
+{% endblock %}

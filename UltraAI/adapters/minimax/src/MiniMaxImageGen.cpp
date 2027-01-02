@@ -2,8 +2,6 @@
 // MiniMax IImageGen adapter (POST {baseUrl}/v1/image_generation). Unlike
 // video generation this endpoint answers synchronously, so GenerateJob is
 // the blocking call wrapped in the Queued/Completed event pair.
-// Version: 0.1.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 
 #include "UltraAIMiniMax.h"
@@ -198,7 +196,7 @@ private:
         outNet.timeoutMs = config_.timeoutMs;
         outNet.headers   = {{"content-type", "application/json"},
                             {"authorization", "Bearer " + key}};
-        outNet.body      = body.dump();
+        outNet.body      = Dump(body);
         return true;
     }
 

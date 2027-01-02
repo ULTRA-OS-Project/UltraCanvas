@@ -1,0 +1,32 @@
+# UltraCanvas/core/UltraCanvasTextArea.cpp
+
+- **3.25.2** (2027-01-01) the completion list has an opened list's corners and rows
+- **3.25.1** (2026-12-31) a key with Super held types nothing (Super+Space typed a space), in the hex view too
+- **3.25.0** the scrollbars are UltraCanvasScrollbarPainter's, in the text views and in hex mode; the arrow pointer over them
+- **3.24.0** OnWheelTravel: a wheel event's measured travel scrolls the text, a touchpad's fraction as it comes
+- **3.23.1** lines are laid out again whenever the visible width is another one than they were laid out for (FitLinesToVisibleArea): an area a container resized through SetBounds kept the old line breaks, and the ends of the lines were cut off. The line at the top of the view stays there
+- **3.23.0** a Markdown task list shows checkboxes, ticked when a press is let go on one; a press dragged off it selects text; they are read as part of the line
+- **3.22.0** error and warning markers are drawn (they were only kept)
+- **3.21.0** typing asks for the correction of the word it completed; F7, the context-menu key and Shift+F10 open the context menu; undoing a correction keeps the word as typed
+- **3.20.0** a right press on an editable area nobody has a menu for opens the edit menu (ShowEditContextMenu); a finger's press on the selection keeps it, its tremor selects nothing
+- **3.19.0** 2026-12-05 - ApplyDarkTheme and ApplyTheme set the punctuation, assembly and register colours (black, unreadable on a dark ground, until now); ApplyLightTheme puts them and the default colour back to black after the dark preset
+- **3.18.1** AppendText records no undo step and drops the history it made wrong: a build log saved a full copy of its text per line appended, up to 100
+- **3.18.0** accessibility: in Markdown mode the text is read as rendered (markup gone, list markers, cells between tabs, alt text), headings and list items as attributes; spelling errors are misspelled runs; the text change is told with the caret, at the end of the frame
+- **3.17.0** accessibility: GetAccessibleName, the text interface (AccessibleText) in characters over the lines; SetText and RebuildText announce the text, Render the caret and selection moves since the last frame
+- **3.16.0** a finger's drag scrolls the text, as far as the wheel can; one on a thumb is the thumb's
+- **3.15.0** the caret's line in Markdown is formatted like the rendered lines (StyleMarkdownCaretLine, after the tables are sized)
+- **3.14.2** a selection or a search match paints inside a Markdown table's cells, and a selected rule, picture or display formula is tinted across its row; the empty ApplySelectionAttributes / ClearSelectionAttributes are gone
+- **3.14.1** GetActualLineLayout: the caret's layout only for the line it was laid out for (a press moving the caret, then the release hit-tested before a frame, missed the line)
+- **3.14.0** GetLineSpans: a subclass's own styled ranges on a plain line
+- **3.13.1** Render lays the lines out again when tables were sized before the visible width was known (no word wrap: the first frame, a resize, a scrollbar)
+- **3.13.0** a right-click on a read-only or display-only area the host and the spell checker leave alone opens Copy / Select All
+- **3.12.1** Markdown tables: the grid in the border colour on pixel centres, the header fill meeting the rule under it
+- **3.12.0** hidden characters: spaces, tabs, no-break and zero-width characters and line ends marked over the text (SetShowHiddenCharacters); a tooltip over a mark gives the character's name and code
+- **3.11.0** auto-completion: a list of suggestions at the caret, chosen with the keys or a click, replacing the word before the caret
+- **3.10.0** search matches marked in the line layouts and on the scrollbar, re-found after edits (deferred in large documents)
+- **3.9.1** onFocusGained / onFocusLost fired after the area's own focus handling
+- **3.9.0** ApplyTheme
+- **3.8.0** an input method's composition is laid out in the caret's line at the caret, underlined, with the caret inside it; the view follows that caret. Composing over a selection replaces it; committed text, an empty composition or losing the focus ends it. It never enters the text, callbacks or undo stack.
+- **3.7.5** scrolling down to the caret puts a whole line at the top of the view, not the tail of one (consoles that append); a line ending at the viewport's top edge is not drawn
+- **3.7.4** list bullets "•" "◦" "▪" are drawn as shapes; an image placeholder says "Remote image:" / "Missing image:" instead of "🌐" / "⚠"
+- **3.7.3** style.scrollbarWidth / scrollbarCornerRadius / scrollbarThumbInset replace the fixed 15px square scrollbar

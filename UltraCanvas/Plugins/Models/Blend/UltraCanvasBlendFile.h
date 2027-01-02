@@ -30,8 +30,6 @@
 // decide. Reading it and naming the modifiers that are not applied beats
 // returning nothing, which is indistinguishable from a corrupt file.
 //
-// Version: 2.0.0
-// Last Modified: 2026-09-11
 // Author: UltraCanvas Framework
 #pragma once
 

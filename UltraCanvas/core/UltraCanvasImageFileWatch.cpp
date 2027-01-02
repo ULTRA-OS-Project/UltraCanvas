@@ -1,8 +1,6 @@
 // core/UltraCanvasImageFileWatch.cpp
 // Keeps the pictures a view keeps drawing in step with their files. See
 // UltraCanvasImageFileWatch.h for why the check is not made on the paint path.
-// Version: 1.0.0
-// Last Modified: 2026-10-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasImageFileWatch.h"

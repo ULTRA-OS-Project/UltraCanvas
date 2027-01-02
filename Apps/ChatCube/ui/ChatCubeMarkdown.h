@@ -2,8 +2,6 @@
 // A message written in Markdown - pasted from a document or an assistant's
 // answer - shown formatted: its words without the marks, and where each
 // style lies in them.
-// Version: 1.0.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 

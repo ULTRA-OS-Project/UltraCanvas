@@ -28,8 +28,6 @@
 //     numbers and is warned about; a 3DS read back out is unrotated, so a
 //     round trip is identity.
 //
-// Version: 1.1.0
-// Last Modified: 2026-09-13
 // Author: UltraCanvas Framework
 #pragma once
 

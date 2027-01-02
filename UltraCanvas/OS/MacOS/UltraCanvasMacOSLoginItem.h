@@ -2,8 +2,6 @@
 // The application itself as the system's login item, SMAppService's
 // mainAppService (macOS 13+): UltraCanvasLaunchAtLogin's backend in the
 // macOS App Sandbox (UltraCanvasMacOSLaunchAtLogin.cpp). Not for callers.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 

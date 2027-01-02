@@ -2,11 +2,6 @@
 // ChatCube Direct - DirectProvider's part in files that go through an online
 // storage (DirectCloudFiles.h): whether one may go, the message that carries
 // it, and the one that arrives
-// Version: 0.1.2 - the message carries the words as they are when it leaves: they may have been changed while
-//                  the file was being stored (LeavesLater)
-// Version: 0.1.1 - a file whose message went while it was fetched does not stay on the disk
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"

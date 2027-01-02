@@ -1,8 +1,5 @@
 // Plugins/Charts/UltraCanvasNestedAreaChart.cpp
 // Nested Proportional Area Chart - Implementation
-// Version: 1.3.0
-// Last Modified: 2026-08-20
-// V1.3.0: legend: migrated to the shared ChartLegend component
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasNestedAreaChart.h"

@@ -11,9 +11,6 @@
 // API: measured at 7 ns per empty call against 82 ns for the checked one
 // (Docs/UltraWeb/Feasibility/results.md).
 //
-// Version: 1.0.1 - the no-engine message names the Windows remedy
-// Version: 1.0.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "WasmHost/UltraCanvasWasmHost.h"

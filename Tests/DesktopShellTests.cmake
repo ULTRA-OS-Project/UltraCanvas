@@ -16,6 +16,9 @@
 #
 # And CrashReporterTest (Windows): every way a program can crash leaves a
 # dump and a report, those the unhandled-exception filter never hears of too.
+#
+# And WindowsLayeredPixelsTest (Windows): a dock's soft edges on the screen,
+# and the pointer where its window is to take it.
 
 set(_DST_DIR "${CMAKE_CURRENT_LIST_DIR}")
 set(_DST_INCLUDE_DIR "${CMAKE_CURRENT_LIST_DIR}/../UltraCanvas/include")
@@ -46,6 +49,10 @@ if(TARGET UltraCanvas)
         # UltraCanvasWindowsPackage.h, internal and header-only: what kind of
         # window a package's application shows (KindOfApplication).
         target_include_directories(DesktopShellTest PRIVATE ${_DST_DIR}/../UltraCanvas/OS/MSWindows)
+    endif()
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        # UltraCanvasLinuxDeviceProbes.h, internal: the cameras' switch.
+        target_include_directories(DesktopShellTest PRIVATE ${_DST_DIR}/../UltraCanvas/OS/Linux)
     endif()
     target_compile_features(DesktopShellTest PRIVATE cxx_std_20)
     target_link_libraries(DesktopShellTest PRIVATE UltraCanvas)
@@ -139,6 +146,21 @@ if(TARGET UltraCanvas)
         add_test(NAME CrashReporterTest COMMAND CrashReporterTest
                  WORKING_DIRECTORY ${_DST_BIN_DIR})
         message(STATUS "    Test registered: CrashReporterTest")
+    endif()
+
+    # ===== LAYERED PIXELS TEST (Windows) =====
+    # A window shown with its pixels' own transparency, read back from the
+    # screen (OS/MSWindows/UltraCanvasWindowsLayeredPixels.h). Win32 alone.
+    if(WIN32)
+        add_executable(WindowsLayeredPixelsTest ${_DST_DIR}/WindowsLayeredPixelsTest.cpp)
+        target_include_directories(WindowsLayeredPixelsTest PRIVATE ${_DST_DIR}/../UltraCanvas/OS/MSWindows)
+        target_compile_features(WindowsLayeredPixelsTest PRIVATE cxx_std_20)
+        target_link_libraries(WindowsLayeredPixelsTest PRIVATE gdi32 user32)
+        set_target_properties(WindowsLayeredPixelsTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${_DST_BIN_DIR})
+        add_test(NAME WindowsLayeredPixelsTest COMMAND WindowsLayeredPixelsTest
+                 WORKING_DIRECTORY ${_DST_BIN_DIR})
+        set_tests_properties(WindowsLayeredPixelsTest PROPERTIES TIMEOUT 120)
+        message(STATUS "    Test registered: WindowsLayeredPixelsTest")
     endif()
 
     # ===== CONSOLE COMPANION TEST (Windows Release) =====

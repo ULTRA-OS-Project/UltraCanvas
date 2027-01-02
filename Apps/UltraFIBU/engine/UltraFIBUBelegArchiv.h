@@ -35,7 +35,6 @@
 // extension is a courtesy, which is why a lookup by hash tries each known one
 // rather than assuming.
 //
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

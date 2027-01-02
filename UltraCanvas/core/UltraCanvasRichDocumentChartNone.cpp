@@ -6,9 +6,6 @@
 // UltraCanvas/CMakeLists.txt builds this file in place of
 // UltraCanvasRichDocumentChart.cpp there; the engine's charts that file calls
 // are not in that core, and no program could link it.
-// Version: 1.1.0 - IsRichChartEngineKind, CreateRichChartElement and DrawRichChart: none either
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRichDocumentChart.h"

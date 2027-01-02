@@ -15,8 +15,6 @@
 // Backends: POSIX flock() (Linux, the BSDs, macOS) and Windows LockFileEx.
 // Android and WebAssembly have none: Acquire() answers Unsupported there, and
 // InstanceLockAvailable() is false, so the caller runs as if no lock existed.
-// Version: 1.0.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 #pragma once
 

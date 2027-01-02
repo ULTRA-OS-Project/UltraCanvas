@@ -1,13 +1,6 @@
 // core/UltraCanvasColorPaletteManager.cpp
 // The palette rows under a colour picker, the palette manager (the gallery),
 // the palette-entry editor and the palette creator.
-// Version: 1.2.1 - the cards end before the theme's scrollbar, whatever its width
-// Version: 1.2.0 - Make/Register descriptor: "color-palette-manager" in the element registry, bundled or as a runtime module
-// Version: 1.1.0 - popups with a title bar to drag them by; the palette
-//                  creator and the user's own palettes; the hovered swatch
-//                  floods the rows; fuller presets
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasColorPaletteManager.h"
@@ -41,7 +34,7 @@ namespace {
     constexpr float kGalleryWidth = 320.0f;
     constexpr float kGalleryMaxHeight = 520.0f;
     constexpr float kCardPadding = 8.0f;
-    constexpr float kCardRadius = 6.0f;
+    constexpr float kCardRadius = ThemeRadius::Surface;
     constexpr float kCardHeaderHeight = 22.0f;
     constexpr float kSubtitleHeight = 16.0f;
     constexpr float kSectionHeight = 16.0f;
@@ -181,7 +174,7 @@ public:
                                     const ColorPaletteManagerStyle& st)
         : UltraCanvasContainer(identifier, 0, 0, w, kTitleBarHeight), popup_(popup) {
         SetBackgroundColor(st.cardBackground);
-        SetBorders(1.0f, st.cardBorder, std::max(0.0f, st.popupRadius - 2.0f));
+        SetBorders(1.0f, st.cardBorder, ThemeRadius::Mark);
         SetPadding(0.0f, 8.0f, 0.0f, 8.0f);
         layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Center);
         layoutItem.SetFlexGrow(0).SetFlexShrink(0);
@@ -262,7 +255,7 @@ public:
         SetPadding(kFramePadding);
         layout.SetFlexColumn().SetFlexGap(kFramePadding)
               .SetFlexAlignItems(CSSLayout::AlignItems::Start);
-        radius = st.popupRadius;
+        radius = ThemeCorners(st.popupRadius);
 
         const float frameInner = width - 2.0f * (1.0f + kFramePadding);
         titleBar = std::make_shared<UltraCanvasColorPaletteTitleBar>(identifier + "-titlebar", this,

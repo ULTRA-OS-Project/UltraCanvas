@@ -1,7 +1,5 @@
 """What the store's pages and the JSON service list: one search, so the
 web page and a buyer's client see the same apps in the same order.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

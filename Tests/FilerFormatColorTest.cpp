@@ -16,8 +16,6 @@
 //     colours. The ink is a property of the family, so no ramp may switch ink
 //     halfway down itself, and every rung must clear 3.2:1 against the ink
 //     its family uses.
-// Version: 1.0.0
-// Last Modified: 2026-09-17
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFilerWidget.h"

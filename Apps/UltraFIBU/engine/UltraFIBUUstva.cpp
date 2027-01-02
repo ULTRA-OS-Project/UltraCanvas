@@ -3,7 +3,6 @@
 // mapping is data, why an unmapped amount stops the return, and why the return
 // checks itself against the ledger.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUUstva.h"
 

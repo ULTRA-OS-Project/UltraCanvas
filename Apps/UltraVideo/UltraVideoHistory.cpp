@@ -1,7 +1,5 @@
 // Apps/UltraVideo/UltraVideoHistory.cpp
 // The undo history (UltraVideoHistory.h).
-// Version: 0.5.0
-// Last Modified: 2026-10-14
 // Author: UltraCanvas Framework
 #include "UltraVideoHistory.h"
 

@@ -1,10 +1,5 @@
 // core/UltraCanvasPresentationPages.cpp
 // A presentation's slides as a document's pages - see UltraCanvasPresentationPages.h.
-// Version: 1.1.0 - read through UltraCanvasFileLoader::LoadPresentation: a PowerPoint 97-2003 deck
-//                  (.ppt, .pps, .pot) too
-// Version: 1.0.1 - an .odp deck is read with its pictures, so they show on its slides
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPresentationPages.h"

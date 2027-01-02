@@ -1,8 +1,6 @@
 // include/Plugins/Diagrams/UltraCanvasVennDiagram.h
 // Interactive Venn/Euler diagram element with circular or rectangular sets,
 // overlapping and nested (containment) layouts, and intersection calculations
-// Version: 2.1.0
-// Last Modified: 2026-07-24
 // Author: UltraCanvas Framework
 #pragma once
 

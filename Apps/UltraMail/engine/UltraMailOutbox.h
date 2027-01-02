@@ -7,22 +7,6 @@
 // on the server (ServerCopies): it is there on every device until the message
 // has gone out, and is deleted from Drafts once it has - when a copy goes to
 // the Sent folder instead (unless the server files sent mail itself).
-// Version: 0.12.0 - signed and encrypted mail (schema 5): made once at the send, and
-//                  that is what goes to Drafts, out and to Sent - never the plain text
-// Version: 0.11.0 - Open takes the key outbox.db is encrypted with
-// Version: 0.10.0 - Flush with a plug-in per account (PluginResolver): a JMAP
-//                   account sends through the JMAP plug-in, the rest through SMTP
-// Version: 0.9.0 - ServerFolders::mailbox: the copies of a JMAP account go
-//                  through the JMAP plug-in
-// Version: 0.8.0 - withdrawn messages: a Drafts copy that cannot be deleted
-//                  now is deleted by a later pass; copies are expunged
-// Version: 0.7.0 - a copy in the Sent folder once sent; ServerCopies (was
-//                  DraftsKeeper); DeleteMessage and held messages for the
-//                  outbox window
-// Version: 0.6.0 - OutboxRetryClock: when the outbox tries again by itself
-// Version: 0.5.0 - a copy in the Drafts folder until the message is sent; the
-//                  message keeps its Message-ID and its reply headers
-// Version: 0.4.0 - Flush with per-account session options (credentials, username, TLS)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -127,6 +111,15 @@ public:
     // (without their attachments: they are never sent).
     UltraDbResult ListWithdrawn(std::vector<OutboxItem>& out) const;
     UltraDbResult Remove(int64_t id);
+    // Every message of an account that is removed from UltraMail, waiting or
+    // withdrawn. Its copies on the server stay. Safe while a pass is running:
+    // it sends none of them that it has not begun, and no later message gets
+    // the id of one of them.
+    UltraDbResult RemoveAccount(const std::string& accountId);
+    // Adds every account id a message, waiting or withdrawn, is filed under.
+    UltraDbResult AddOwners(std::set<std::string>& accountIds) const;
+    // Still to be sent: not sent, withdrawn or removed meanwhile.
+    bool IsWaiting(int64_t id) const;
     UltraDbResult MarkFailed(int64_t id, const std::string& error);
     // Gives a message queued before migration 3 its Message-ID.
     UltraDbResult SetMessageId(int64_t id, const std::string& messageId);
@@ -135,6 +128,7 @@ public:
     // It will not be sent; the row stays until its Drafts copy is deleted.
     UltraDbResult MarkWithdrawn(int64_t id);
     UltraDbResult PendingCount(int& out) const;     // waiting to be sent
+    UltraDbResult PendingCount(const std::string& accountId, int& out) const;
     UltraDbResult WithdrawnCount(int& out) const;   // copies still to delete
 
     // A message being corrected in a compose window (the outbox window's
@@ -151,7 +145,11 @@ private:
     UltraDbResult Count(int& out, bool withdrawn) const;
     std::string connection_;
     // Behind a pointer so the store stays movable.
-    struct Held { std::mutex mutex; std::set<int64_t> ids; };
+    struct Held {
+        std::mutex        mutex;
+        std::set<int64_t> ids;
+        int64_t           lastRemoved = 0;   // the highest id RemoveAccount may have freed
+    };
     std::shared_ptr<Held> held_ = std::make_shared<Held>();
 };
 

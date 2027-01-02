@@ -1,9 +1,6 @@
 // OS/Android/UltraCanvasAndroidPermissions.cpp
 // Android runtime permissions over JNI. See the header.
 //
-// Version: 1.2.0 - HasAllFilesAccess, RequestAllFilesAccess, SharedStoragePath
-// Version: 1.1.0
-// Last Modified: 2026-11-24
 // Author: UltraCanvas Framework
 
 // The public headers first: they define the base classes and then pull in the

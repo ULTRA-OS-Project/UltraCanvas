@@ -15,8 +15,6 @@
 //     plain OCR text.
 //
 // Headless.
-// Version: 1.0.0
-// Last Modified: 2026-11-06
 // Author: UltraCanvas Framework
 
 #include "UltraAIRouting.h"

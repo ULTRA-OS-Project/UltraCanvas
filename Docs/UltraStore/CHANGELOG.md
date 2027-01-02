@@ -1,3 +1,68 @@
+#### 2027-01-02 *0.1.62*
+- **Get help on a purchase.** Each purchase on the account's page has the button, which opens UltraFeedback with the purchase already chosen; without
+  UltraFeedback on the machine it opens the purchase's own page, which has the same.
+- **Every limit of the portal counts the same whichever worker process
+  answers.** Orders, reports, reviews, quotes, affiliate links, codes and
+  texts, uploads, shared files, recovery keys, advertisement events: each
+  was "so many in an hour for one address", counted in the memory of the
+  worker process that happened to answer - so, in practice, as many times
+  the limit as there were workers. They are counted in the database now, as
+  the sign-in and the sign-up already were, and the limit is the number it
+  says. The wrong secrets of a service at the sign-in service and the burst
+  of clicks on one advertisement moved with them.
+- What is refused leaves nothing behind: a flood writes at most as many rows
+  for an address as its limit allows in the window.
+- A try that the API refuses stays counted. A refused request writes
+  nothing, which took its count away too; it is counted again after.
+- **Several people can run the store, each with their part** (`Server/UltraStorePortal` 0.37.0, its README's *The operator's staff*). An operator has one or
+  more of nine roles - new are *moderator*, *programmes*, *finance* and *analyst* - and each opens only its parts; before, every operator read everything.
+  **After the update: `migrate`. Operators keep their role, but every operator now needs two-factor sign-in within 14 days**
+  (`ULTRASTORE_PORTAL_OPERATOR_TWO_FACTOR_DAYS`): then neither the operator's pages nor the team's applications open without it.
+  - An admin invites operators by mail and changes their roles on the new *Staff* page; the admin site is not needed for it any more.
+  - Who has the role *support* gives back up to 50 euros on one order alone (`ULTRASTORE_PORTAL_SUPPORT_REFUND_LIMIT`); above it somebody with the role
+    *finance* or *admin* decides.
+  - A lost second factor is taken off by two operators, and only 72 hours after the person was told, who can stop it.
+- **People ask the team for help, and get one conversation with an answer.** On the new page `/help/`, from UltraFeedback, or from *Get help* on a purchase, a
+  suspended app or stopped storage. Who cannot sign in, or has no account, proves their email address with a link. Two years after it was solved, or after
+  the last word in it, the words are removed (`ULTRASTORE_PORTAL_HELP_KEEP_DAYS`).
+- **An account's storage is opened with its exact address and a reason**, which the audit log keeps; the list of who stores how much is for admins and auditors.
+- A refund whose answer was lost on the way is not made a second time.
+- **The team finds a conversation by any word in it**, its answers and notes included, and by a short word alone (*VM*). UltraFeedback Admin, which
+  UltraAdminSupport replaces, is marked as retired in the list of apps.
+- **Two figures are kept by the day from now on**: when a subscription stopped being renewed and by whom, and how often an app was downloaded on the store's
+  pages.
+- **UltraVerify, its first phase: who is behind a publisher is checked** (`Server/UltraStorePortal` 0.35.0, its README's *UltraVerify*). A company, a sole
+  trader, an association, a school, a university or a public authority is confirmed when three questions are answered: does it exist, is it really them, may
+  this person act for it. **Off until `ULTRASTORE_PORTAL_VERIFY=1`**; until then nothing of the store is different. After the update: `migrate`.
+  - The operator's staff look up the official entry, print a letter with a code to the address *in that entry*, and meet the person in a video call. A VAT id
+    is looked up at the EU's VIES and a website is proven by a file on it. A university and an authority need two operators; a refusal has a reason and is
+    answered once.
+  - A new operator role, `verifier`, decides and is the only one that opens what is sealed: names, birthdays, papers and the notes about people. It needs
+    two-factor sign-in, and an admin does not have it. No number and no picture of an identity document is kept.
+  - A confirmed organisation has a public page and a mark, on its publisher's pages and in the shops, and an answer at `GET /v1/verify/organisations/<id>`.
+  - With it on, a new publisher is approved once it is verified. Those there before have six months; after that their new apps and products wait, and what is
+    on sale stays on sale.
+- **The shops' *Verified* badge meant only that something was typed into the VAT id field.** With UltraVerify on, the mark of a real check takes its place.
+- **UltraVerify, its second phase: people** (`Server/UltraStorePortal` 0.36.0, its README's *UltraVerify*). Anybody from 16 on can have checked who they are
+  and how old, in a video call or with a picture of their document. **Still off until `ULTRASTORE_PORTAL_VERIFY=1`.** After the update: `migrate`, and
+  `migrate --database verify` where UltraVerify has a database of its own; and the two new parts of `deploy/nginx.conf`, for the papers under the store's address
+  and for the page that checks a code.
+  - The picture is prepared on the person's device: what it is for and the date across it, its number covered. It is encrypted as it arrives and gone with
+    the decision, after 14 days at the latest; the daily job looks for one that is left and fails when it finds one.
+  - Our services can ask at the sign-in whether somebody is 16 or 18 or older, for their checked name and for the organisations they act for. The person
+    says yes first, sees who was told what and can end it. **A service never learns a "no"**, nor that somebody is too young.
+  - One statement can be shown as a QR code that is good for five minutes and checked without a network.
+  - An adult who wants it has *Identity checked* beside their name under reviews, as long as the account shows the name that was checked.
+  - A telephone number is proven with a code by text; the number itself is not kept.
+  - The new application [UltraVerify](../UltraVerify/README.md) does all of this in a window; its calls are under `/v1/verify/`.
+- **Affiliates are checked by UltraVerify where it is on.** The programme learns whether somebody was met and is an adult, not their name or birthday; what it
+  had written down of a document itself is moved there and deleted. Affiliates who were there before are asked to be met within six months, and nothing of theirs stops for it.
+
+#### 2027-01-02 *0.1.61*
+- **A lost connection is explained in the system's language** - while the
+  catalogue, a picture or a download is fetched and while paying, no longer in
+  the network library's English.
+
 #### 2027-01-01 *0.1.60*
 - **Making an account, the confirmation link again and a new password have
   limits that hold, and a price for asking often (UltraShield).** The three

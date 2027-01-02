@@ -1,10 +1,6 @@
 // UltraAI/include/UltraAI.h
 // Umbrella header for the UltraAI module — a sibling of UltraCanvas.
 // Pulls in every capability interface so applications can `#include <UltraAI.h>`.
-// Version: 0.1.2 - includes UltraAIBatch.h
-// Version: 0.1.1 - includes UltraAIAgent.h
-// Version: 0.1.0
-// Last Modified: 2026-11-09
 // Author: UltraAI Module
 #pragma once
 

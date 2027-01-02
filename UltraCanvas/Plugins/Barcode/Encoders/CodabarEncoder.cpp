@@ -10,8 +10,6 @@
 // Patterns sourced from Zint's CodaTable (BSD-3), trailing inter-char
 // element stripped — we add the gap explicitly between characters.
 //
-// Version: 1.0.0
-// Last Modified: 2026-05-19
 // Author: UltraCanvas Framework
 
 #include "../EncoderUtils.h"

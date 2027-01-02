@@ -8,10 +8,6 @@ GET /news/feed.atom
 
 and the team's side, /news/v1/admin/..., for the ULTRA OS News Admin
 application (below).
-
-Version: 0.3.0 - a post's pictures: its cover in the feeds, the team's picture calls
-Version: 0.2.0 - the team's JSON service (/news/v1/admin/...) for ULTRA OS News Admin
-Version: 0.1.0
 """
 
 from __future__ import annotations
@@ -74,7 +70,7 @@ def atom(request):
 #
 # The ULTRA OS News Admin application (Apps/UltraNewsAdmin) writes the posts
 # through these, with an operator's session from POST <root>/v1/operators/signin
-# (api/operators.py) as its bearer - the same session UltraFeedback Admin
+# (api/operators.py) as its bearer - the same session UltraAdminSupport
 # uses. Every operator reads; writing is the role's news.post. What is
 # done is audited as on the operator's pages (news/services.py).
 #
@@ -106,7 +102,9 @@ def _who(request, *, writing: bool = False):
     user = operators.operator_of(bearer(request))
     if user is None:
         raise Refused(401, "unauthorized", "The session is over: sign in again")
-    if writing and not operators.allowed(user.role, "news.post"):
+    if not operators.opens(user, "news"):
+        raise Refused(403, "forbidden", f"The role {user.role} does not open the news")
+    if writing and not user.may("news.post"):
         raise Refused(403, "forbidden", f"The role {user.role} reads the news and changes nothing")
     return user
 
@@ -179,7 +177,7 @@ def _write(request, post: Post, user, body: dict) -> Post:
 
 def admin_me(request):
     user = _who(request)
-    return {**operators.describe(user), "may_write": operators.allowed(user.role, "news.post")}
+    return {**operators.describe(user), "may_write": user.may("news.post")}
 
 
 def admin_posts(request):

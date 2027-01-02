@@ -1,14 +1,4 @@
 // Apps/UltraMail/ui/UltraMailSignatureDialog.cpp
-// Version: 0.6.0 - every text goes through Tr; captions as wide as their widest word
-// Version: 0.5.0 - the HTML editor is the message's white page in either look (Theme::StyleMessagePaper)
-// Version: 0.4.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
-// Version: 0.3.0 - a header with the signature icon; the HTML editor's tools
-//                  and page share one framed card; HTML source / Design and
-//                  Save carry icons
-// Version: 0.2.1 - the editor shows no missing-fonts notice, as in the composer
-// Version: 0.2.0 - the formatting tools moved to UltraMailFormatBar (shared with
-//                  the compose window)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailSignatureDialog.h"
 

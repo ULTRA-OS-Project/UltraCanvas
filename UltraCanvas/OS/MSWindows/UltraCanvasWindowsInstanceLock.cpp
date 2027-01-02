@@ -6,8 +6,6 @@
 // backup program that opens it is never mistaken for a second copy; only the
 // byte-range lock decides. Windows releases it when the handle closes, which
 // the system does at process exit however the process ends.
-// Version: 1.0.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasInstanceLock.h"

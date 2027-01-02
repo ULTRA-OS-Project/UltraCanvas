@@ -4,7 +4,6 @@
 // size it promises, and no two choices of one setting look the same. And a
 // wallpaper that ships with ULTRA OS, kept by its name
 // (DesktopSettings::WallpaperFile). No display.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UOSSettingsPictures.h"
 #include "UltraCanvasImage.h"
@@ -49,6 +48,18 @@ void TestPictures() {
     CheckChoice("placing", {Pictures::PlacingHorizontal(false), Pictures::PlacingHorizontal(true),
                             Pictures::PlacingVertical(false), Pictures::PlacingVertical(true)});
     CheckChoice("tool applications", {Pictures::ToolApps(false), Pictures::ToolApps(true)});
+    std::vector<std::string> taskbar, shown, sizes, magnified;
+    for (const char* show : UltraDesktop::kBarShows) {
+        taskbar.push_back(Pictures::TaskbarShown(show));
+        shown.push_back(Pictures::DockShown(show));
+    }
+    for (const char* size : UltraDesktop::kDockSizes) sizes.push_back(Pictures::DockSize(size));
+    for (const int percent : UltraDesktop::kDockMagnify) magnified.push_back(Pictures::DockMagnified(percent));
+    CheckChoice("when the taskbar is seen", taskbar);
+    CheckChoice("when the dock is seen", shown);
+    CheckChoice("the dock's icons", sizes);
+    CheckChoice("the dock's icons under the pointer", magnified);
+    CheckChoice("the dock's names", {Pictures::DockNames(true), Pictures::DockNames(false)});
     CheckChoice("a bar's place", {Pictures::BarAt(Edge::Left, true), Pictures::BarAt(Edge::Right, true),
                                   Pictures::BarAt(Edge::Top, true), Pictures::BarAt(Edge::Bottom, true),
                                   Pictures::BarAt(Edge::Left, false)});

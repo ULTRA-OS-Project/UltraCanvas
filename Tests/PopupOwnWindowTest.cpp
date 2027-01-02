@@ -23,16 +23,6 @@
 // X11 only (it reads the X server's stacking order, shapes and the screen's
 // pixels); runs headless under Xvfb. Skips - rather than fails - without a
 // display.
-// Version: 1.6.0 - a click on a row with a submenu open beside it runs the row's own action
-// Version: 1.5.0 - a long menu's scrollbar dragged, and the menu turned by the wheel, with a
-//                  submenu open beside it
-// Version: 1.4.0 - a menu of a window at a negative place on the screen has its own window under it
-// Version: 1.3.0 - its window's parent is the window it belongs to; none for an always-on-top window
-// Version: 1.2.0 - closes when another window of the application takes the focus (not a dialog of its
-//                  own), when its window is hidden, and when its window is moved
-// Version: 1.1.0 - Escape sent to the menu's own window closes it (the keyboard goes to the window it belongs to)
-// Version: 1.0.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -315,7 +305,7 @@ int main() {
     TEST("shown again, so is its window", MapState(display, menuX) == IsViewable);
 
     // A click in its own window is a click on the menu: the second item
-    const int secondRowY = style.paddingTop + style.itemHeight + style.itemHeight / 2;
+    const int secondRowY = style.paddingTop + style.RowHeight() + style.RowHeight() / 2;
     Click(app, menuWindowPtr, Point2Di(menuSize.width / 2, secondRowY));
     Frames(app);
     TEST("a click in the menu's window runs the item under it", secondRan && !firstRan);
@@ -641,7 +631,7 @@ int main() {
         file->OpenMenu(Point2Di(20, 0), *target, settings);
         Frames(app);
         auto fileWindow = Shared(app, target->GetPopupWindow(*file));
-        const Point2Di row(40, style.paddingTop + style.itemHeight / 2);
+        const Point2Di row(40, style.paddingTop + style.RowHeight() / 2);
         TEST("the menu with \"Open with\" has a window of its own", fileWindow != nullptr);
         if (fileWindow) {
             Pointer(app, fileWindow, UCEventType::MouseMove, row);
@@ -656,6 +646,84 @@ int main() {
         file->CloseAllSubmenus();
         file->CloseMenu();
         Frames(app);
+    }
+
+    // A standing popup - a dock: part of its window for good, in a window of
+    // its own above the others
+    {
+        auto dock = std::make_shared<UltraCanvasContainer>("TestDock", 0, 0, 200, 60);
+        dock->SetBackgroundColor(kMenuColor);
+        PopupElementSettings standing;
+        standing.standing = true;
+        dock->SetBounds(Rect2Df(60, 40, 200, 60));
+        target->OpenPopup(Point2Di(60, 40), *dock, standing);
+        XRaiseWindow(display, static_cast<Window>(cover->GetNativeHandle()));
+        Frames(app);
+        UltraCanvasWindowBase* dockWindow = target->GetPopupWindow(*dock);
+        TEST("a standing popup has a window of its own", dockWindow && dockWindow->GetConfig().standing);
+        TEST("it is not the popup a click or Escape closes", !target->GetActivePopupElement());
+        if (dockWindow) {
+            auto dockPtr = Shared(app, dockWindow);
+            const Window dockX = static_cast<Window>(dockWindow->GetNativeHandle());
+
+            // With no window manager here to keep a dock over the others, the
+            // order of the two is the one they were raised in.
+            XRaiseWindow(display, dockX);
+            Frames(app);
+            int dockWindowX = 0, dockWindowY = 0;
+            dockWindow->GetWindowPosition(dockWindowX, dockWindowY);
+            const Color there = ScreenPixel(display, dockWindowX + 100, dockWindowY + 30);
+            std::cerr << "  standing popup at " << dockWindowX << "," << dockWindowY << ", the screen there: " << int(there.r)
+                      << "," << int(there.g) << "," << int(there.b) << std::endl;
+            TEST("the screen shows it over the window in front",
+                 NearlyEqual(there, kMenuColor));
+
+            Click(app, target, Point2Di(300, 250));
+            Frames(app);
+            TEST("a click elsewhere leaves it open", target->GetPopupWindow(*dock) == dockWindow);
+            UCEvent escape;
+            escape.type = UCEventType::KeyDown;
+            escape.virtualKey = UCKeys::Escape;
+            escape.targetWindow = target;
+            escape.nativeWindowHandle = target->GetNativeHandle();
+            app.DispatchEvent(escape);
+            Frames(app);
+            TEST("so does Escape", target->GetPopupWindow(*dock) == dockWindow && dock->IsPopupElement());
+
+            // Only a part of it takes the pointer: what is beside that part
+            // is the window under it.
+            target->SetPopupInputRegion(*dock, {Rect2Di(0, 30, 200, 30)});
+            Frames(app);
+            int count = 0, ordering = 0;
+            XRectangle* rects = XShapeGetRectangles(display, dockX, ShapeInput, &count, &ordering);
+            TEST("its input region is what it was told",
+                 count == 1 && rects && rects[0].y == 30 && rects[0].height == 30 && rects[0].width == 200);
+            if (rects) XFree(rects);
+            dock->SetBackgroundColor(Color(31, 161, 61));   // drawn anew
+            dock->RequestRedraw();
+            Frames(app);
+            rects = XShapeGetRectangles(display, dockX, ShapeInput, &count, &ordering);
+            TEST("and stays so when it is drawn again", count == 1 && rects && rects[0].y == 30);
+            if (rects) XFree(rects);
+
+            // A menu opens over it, and closing that leaves it
+            menu->OpenMenu(Point2Di(60, 40), *target, settings);
+            Frames(app);
+            UltraCanvasWindowBase* over = target->GetPopupWindow(*menu);
+            TEST("a menu opens above it",
+                 over && StackIndex(display, static_cast<Window>(over->GetNativeHandle())) > StackIndex(display, dockX));
+            TEST("the menu is the popup that closes", target->GetActivePopupElement() &&
+                                                       target->GetActivePopupElement()->element == menu.get());
+            Click(app, target, Point2Di(300, 250));
+            Frames(app);
+            TEST("the click that closes the menu leaves it open",
+                 !menu->IsVisible() && target->GetPopupWindow(*dock) == dockWindow);
+
+            target->ClosePopup(*dock, ClosePopupReason::Manual);
+            Frames(app);
+            TEST("its owner closes it", !target->GetPopupWindow(*dock) && dockPtr &&
+                                         dockPtr->GetState() == WindowState::Closed);
+        }
     }
 
     // A popup's window is no application window: with the other window

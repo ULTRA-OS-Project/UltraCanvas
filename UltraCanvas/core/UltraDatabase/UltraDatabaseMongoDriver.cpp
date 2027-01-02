@@ -30,12 +30,6 @@
 //
 // Built only when libmongoc is found (ULTRADATABASE_HAS_MONGO); without it
 // the driver is not registered, and a "mongodb" connection says so.
-// Version: 0.2.2 - a filter, projection, sort, command or index keys that is a JSON array is refused;
-//                 only an update may be one (a pipeline)
-// Version: 0.2.1 - a replace refuses a JSON array as its replacement, as an insert does
-// Version: 0.2.0 - InsertBatch: one insertMany, ordered or not, each document refused reported;
-//                 a JSON array is not taken as a document to insert
-// Version: 0.1.1
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDatabase/UltraDatabaseCore.h"

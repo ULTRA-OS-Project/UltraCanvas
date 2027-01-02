@@ -1,9 +1,5 @@
 // UltraCanvasWaterfallChart.cpp
 // Waterfall chart element implementation with cumulative flow visualization
-// Version: 1.1.0 - WaterfallChartDataVector::LoadFromCSV and
-//                  LoadFromArray(ChartDataPoint) load steps instead of nothing
-// Version: 1.0.1
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasWaterfallChart.h"

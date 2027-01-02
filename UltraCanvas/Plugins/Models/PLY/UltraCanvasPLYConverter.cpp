@@ -1,8 +1,6 @@
 // Plugins/Models/PLY/UltraCanvasPLYConverter.cpp
 // Stanford PLY reading and writing. Declared in UltraCanvasPLYConverter.h.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 
 #include "Models/PLY/UltraCanvasPLYConverter.h"

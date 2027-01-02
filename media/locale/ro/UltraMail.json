@@ -467,6 +467,7 @@
   "Its copy in {0} is deleted too.": "Se șterge și copia lui din {0}.",
   "Its drafts kept on this computer are deleted as well.": "Se șterg și ciornele sale păstrate pe acest computer.",
   "Its list shows only the messages the filter lets through. Keep the filter, or show all of them again?": "Lista sa arată doar mesajele pe care filtrul le lasă să treacă. Păstrați filtrul sau le afișați din nou pe toate?",
+  "Its messages waiting in the outbox are deleted as well and will not be sent.": "Se șterg și mesajele sale aflate în așteptare în Mesaje de trimis și nu vor fi trimise.",
   "its terms (\"{0}\")": "condițiile lui („{0}”)",
   "Junk and suspicious mail never load pictures by themselves; \"Show images\" above it still can, for that one message.": "Poșta nedorită și suspectă nu încarcă niciodată imagini de la sine; „Afișare imagini” de deasupra o poate face totuși, pentru acel mesaj.",
   "Keep filter": "Păstrare filtru",

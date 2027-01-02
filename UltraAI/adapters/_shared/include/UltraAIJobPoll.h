@@ -7,8 +7,6 @@
 // Pure control flow: the caller supplies the one-shot poll and the
 // cancellation predicate, so the same loop serves blocking Generate() and
 // the worker thread behind GenerateJob().
-// Version: 0.1.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 #pragma once
 

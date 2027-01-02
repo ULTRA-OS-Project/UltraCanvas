@@ -1,7 +1,5 @@
 // Plogins/Charts/UltraCanvasPopulationChart.cpp
 // Population pyramid chart implementation
-// Version: 1.0.0
-// Last Modified: 2025-01-19
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasPopulationChart.h"

@@ -1,13 +1,11 @@
 // Apps/ChatCube/ui/ChatCubeLinks.cpp
-// The web addresses in a message's words, and the word a double-click
-// selects (ChatCubeLinks.h).
-// Version: 1.1.0 - WordAt
-// Version: 1.0.0
-// Last Modified: 2026-12-17
+// The web addresses in a message's words, the word a double-click selects,
+// and the parts that are not spelled (ChatCubeLinks.h).
 // Author: UltraCanvas Framework
 
 #include "ChatCubeLinks.h"
 
+#include <algorithm>
 #include <cctype>
 
 namespace {
@@ -219,4 +217,57 @@ std::vector<TextLink> FindLinks(const std::string& text) {
         i = end;
     }
     return links;
+}
+
+std::vector<WordSpan> PartsNotSpelled(const std::string& text) {
+    std::vector<WordSpan> parts;
+    for (const TextLink& link : FindLinks(text)) parts.push_back({link.begin, link.end});
+
+    // Where the name that starts at `from` ends: letters, digits and what
+    // joins them in an address ("anna.m-k", "user:example.org").
+    const auto nameEnd = [&text](size_t from) {
+        size_t i = from;
+        while (i < text.size()) {
+            size_t n = 0;
+            const char32_t c = CharAt(text, i, n);
+            if (!IsWordChar(c) && c != '.' && c != '-' && c != ':') break;
+            i += n;
+        }
+        return i;
+    };
+    for (size_t i = 0; i < text.size();) {
+        size_t length = 0;
+        const char32_t c = CharAt(text, i, length);
+        size_t end = i;                                     // of the part that starts here; i: none does
+        if (c == '`') {
+            if (text.compare(i, 3, "```") == 0) {
+                const size_t close = text.find("```", i + 3);
+                end = close == std::string::npos ? text.size() : close + 3;
+            } else {
+                const size_t close = text.find_first_of("`\n", i + 1);
+                if (close != std::string::npos && text[close] == '`') end = close + 1;
+            }
+        } else if (c == '@' || c == '#' || c == ':' || (c == '/' && i == 0)) {
+            size_t n = 0;
+            const bool joined = i > 0 && IsWordChar(CharAt(text, CharBefore(text, i), n));   // "me@home", "12:30"
+            if (!joined && c == ':') {
+                size_t k = i + 1;
+                while (k < text.size() && (std::isalnum(static_cast<unsigned char>(text[k])) || text[k] == '_' ||
+                                           text[k] == '-' || text[k] == '+'))
+                    ++k;
+                if (k > i + 1 && k < text.size() && text[k] == ':') end = k + 1;
+            } else if (!joined) {
+                end = nameEnd(i + 1);
+                if (end == i + 1) end = i;                  // the sign alone
+            }
+        }
+        if (end > i) {
+            parts.push_back({i, end});
+            i = end;
+        } else {
+            i += length;
+        }
+    }
+    std::sort(parts.begin(), parts.end(), [](const WordSpan& a, const WordSpan& b) { return a.begin < b.begin; });
+    return parts;
 }

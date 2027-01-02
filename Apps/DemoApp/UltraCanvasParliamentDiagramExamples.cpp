@@ -1,11 +1,6 @@
 // Apps/DemoApp/UltraCanvasParliamentDiagramExamples.cpp
 // Parliament diagram examples: hemicycle, horseshoe, circle, Westminster
 // benches, seat grid and an interactive coalition builder
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): controls,
-//                  diagram tabs and chamber statistics as three cards in a row
-//                  that wraps, every label, panel and button sized to its text
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

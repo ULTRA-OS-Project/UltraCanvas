@@ -3,9 +3,6 @@
 // preselected), browse it, upload a local file into the current folder, and
 // get a share link for the selected file. Offers the add-account dialog when
 // no account exists yet. One dialog for every app that links UltraCloudUI.
-// Version: 0.2.0 - a shared_ptr form, whose worker threads hold the service
-//                  until they end
-// Last Modified: 2026-10-14
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

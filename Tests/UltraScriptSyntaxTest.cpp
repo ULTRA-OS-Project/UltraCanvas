@@ -3,8 +3,6 @@
 // a script into another syntax: what sentences mean to an object, what they
 // say when they mean nothing, and that a script does the same in each of the
 // three. Part of UltraScriptTest.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraScript/UltraScriptExecutor.h"

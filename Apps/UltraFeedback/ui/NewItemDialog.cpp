@@ -1,10 +1,9 @@
 // Apps/UltraFeedback/ui/NewItemDialog.cpp
-// Version: 0.1.1 - the "between me and the team" checkbox wraps where its text is longer than the line
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NewItemDialog.h"
 
 #include "FeedbackFiles.h"
+#include "UltraAccountClient.h"
 
 #include "UltraCanvasCheckbox.h"
 #include "UltraCanvasDropdown.h"
@@ -55,6 +54,7 @@ std::string BodyCaption(const std::string& kind) {
     if (kind == "error") return Tr("What goes wrong");
     if (kind == "feature") return Tr("What you would like");
     if (kind == "proposal") return Tr("What it does");
+    if (kind == kHelp) return Tr("Your question");
     return Tr("The task");
 }
 
@@ -95,8 +95,10 @@ struct FieldRow {
 // close handler holds it; nothing in here owns the dialog.
 struct Form {
     std::vector<Product> products;
-    std::shared_ptr<UltraCanvasDropdown> kind, product, component;
-    std::shared_ptr<UltraCanvasLabel> otherCaption, componentCaption, bodyCaption, similar, visibility, error, fileNames;
+    std::shared_ptr<UltraCanvasDropdown> kind, about, product, component;
+    std::shared_ptr<UltraCanvasLabel> aboutCaption, productCaption, otherCaption, componentCaption, bodyCaption, similar, visibility, error, fileNames;
+    std::shared_ptr<UltraCanvasContainer> answers;   // what may answer a question already
+    int64_t continues = 0;
     std::shared_ptr<UltraCanvasButton> clearFiles, send;
     std::vector<PickedFile> files;         // what goes with the item
     std::string problem;                   // the files that did not go with it
@@ -109,10 +111,12 @@ struct Form {
     Item sent;
 
     std::string Kind() const {
-        const int index = kind->GetSelectedIndex();
-        const auto& kinds = Kinds();
-        return index >= 0 && static_cast<size_t>(index) < kinds.size() ? kinds[static_cast<size_t>(index)] : kinds.front();
+        const DropdownItem* item = kind->GetSelectedItem();
+        return item ? item->value : Kinds().front();
     }
+    bool IsHelp() const { return Kind() == kHelp; }
+    // What is typed of a question, for the answers that may fit it.
+    std::string Question() const { return Trimmed(Trimmed(title->GetText()) + "\n" + Trimmed(body->GetText())); }
     std::string ProductId() const {
         const DropdownItem* item = product->GetSelectedItem();
         return item ? item->value : std::string();
@@ -122,9 +126,18 @@ struct Form {
     // The rows that belong to the kind and the product chosen, and no others.
     void Arrange() {
         const std::string kindNow = Kind();
-        const Product* chosen = ChosenProduct();
+        // A question names what it is about; an app or a library only when it is nothing of the list.
+        const bool help = kindNow == kHelp;
+        aboutCaption->SetVisible(help);
+        about->SetVisible(help);
+        const DropdownItem* topic = about->GetSelectedItem();
+        const bool asksProduct = !help || (topic && topic->value.empty());
+        productCaption->SetText(help ? Tr("App or library") : TrC("feedback", "About"));
+        productCaption->SetVisible(asksProduct);
+        product->SetVisible(asksProduct);
+        const Product* chosen = asksProduct ? ChosenProduct() : nullptr;
         const bool library = chosen && chosen->kind == "library";
-        const bool isOther = ProductId() == kOtherProduct;
+        const bool isOther = asksProduct && ProductId() == kOtherProduct;
         otherCaption->SetVisible(isOther);
         other->SetVisible(isOther);
         const bool hasParts = chosen && !chosen->components.empty();
@@ -139,7 +152,8 @@ struct Form {
         for (const FieldRow& row : fields) row.Show(Asks(kindNow, library, row.name));
         bodyCaption->SetText(BodyCaption(kindNow));
         hidden->SetVisible(kindNow == "error");
-        visibility->SetText(kindNow == "inquiry" ? Tr("Only you and the team read an inquiry.")
+        visibility->SetText(help ? Tr("Only you and the team read this. The answer comes to \"My items\" here.")
+                            : kindNow == "inquiry" ? Tr("Only you and the team read an inquiry.")
                             : kindNow == "error" ? Tr("A report is on the public board under your display name. What your machine says "
                                                       "about itself and any output are read by the team only.")
                                                  : Tr("This goes on the public board under your display name, where others can vote for it."));
@@ -148,13 +162,23 @@ struct Form {
     // The form as the service takes it, or the reason it is not ready.
     bool Collect(NewItem& out, std::string& problem) const {
         out.kind = Kind();
-        out.product = ProductId();
+        const bool help = out.kind == kHelp;
+        if (help) {
+            const DropdownItem* topic = about->GetSelectedItem();
+            if (!topic) {
+                problem = Tr("Choose what your question is about.");
+                return false;
+            }
+            out.about = topic->value;
+            out.continues = continues;
+        }
+        if (product->IsVisible()) out.product = ProductId();
         out.productOther = out.product == kOtherProduct ? Trimmed(other->GetText()) : std::string();
         if (const DropdownItem* part = component->IsVisible() ? component->GetSelectedItem() : nullptr) out.component = part->value;
         out.title = Trimmed(title->GetText());
         out.body = Trimmed(body->GetText());
         out.language = UltraLocalisation::CurrentLanguage();
-        out.isPrivate = out.kind == "inquiry" || (out.kind == "error" && hidden->IsChecked());
+        out.isPrivate = help || out.kind == "inquiry" || (out.kind == "error" && hidden->IsChecked());
         const Product* chosen = ChosenProduct();
         const bool library = chosen && chosen->kind == "library";
         for (const FieldRow& row : fields)
@@ -195,6 +219,22 @@ DropdownItem GroupHeading(const std::string& text) {
     return heading;
 }
 
+// The answers that may fit a question, each in a frame of its own.
+void ShowAnswers(Form& form, const std::vector<FittingAnswer>& found) {
+    form.answers->ClearChildren();
+    if (!found.empty())
+        form.answers->AddChild(Ui::MakeWrapped("nfAnswersCaption", Tr("This may answer it already:"), Ui::SizeBody(), LabelVariant::Body, FontWeight::Bold));
+    for (size_t i = 0; i < found.size(); ++i) {
+        const std::string id = "nfAnswer" + std::to_string(i);
+        auto box = Ui::MakeColumn(id, 2);
+        box->SetPadding(8, 10, 8, 10);
+        box->SetBorders(1, Ui::Roles().line, 8);
+        box->AddChild(Ui::MakeWrapped(id + "Text", found[i].text, Ui::SizeBody()));
+        form.answers->AddChild(box);
+    }
+    form.answers->SetVisible(!found.empty());
+}
+
 } // namespace
 
 void NewItemDialog::Show(UltraCanvasWindowBase* parent, Async& async, const Client& client, const std::string& token,
@@ -217,18 +257,39 @@ void NewItemDialog::Show(UltraCanvasWindowBase* parent, Async& async, const Clie
 
     auto scroll = Ui::MakeScrollColumn("nfScroll");
     auto grid = CreateFormGrid("nfGrid");
+    if (preset.continues > 0)
+        scroll->AddChild(Ui::MakeWrapped("nfContinues", Tr("Your question was solved a while ago. This starts a new one, and the team sees which one it goes on with."),
+                                         Ui::SizeBody(), LabelVariant::Muted));
     scroll->AddChild(grid);
     dialog->AddChild(scroll);
 
     // ----- what kind of item -----
     form->kind = CreateDropdown("nfKind", 0, 0, 0, Ui::kControlHeight);
+    std::vector<std::string> kinds = Kinds();
+    kinds.push_back(kHelp);   // the board does not know it: nobody else reads it
     int kindIndex = 0;
-    for (size_t i = 0; i < Kinds().size(); ++i) {
-        form->kind->AddItem(KindLabel(Kinds()[i]), Kinds()[i]);
-        if (Kinds()[i] == preset.kind) kindIndex = static_cast<int>(i);
+    for (size_t i = 0; i < kinds.size(); ++i) {
+        form->kind->AddItem(KindLabel(kinds[i]), kinds[i]);
+        if (kinds[i] == preset.kind) kindIndex = static_cast<int>(i);
     }
     form->kind->SetSelectedIndex(kindIndex, false);
     AddFormRow(grid, "nfKindCaption", Tr("This is"), form->kind);
+
+    // ----- what a question is about; the one the person came from first -----
+    form->continues = preset.continues;
+    form->about = CreateDropdown("nfAbout", 0, 0, 0, Ui::kControlHeight);
+    form->about->SetPlaceholderText(Tr("Choose what it is about"));
+    const std::string topic = preset.about.substr(0, preset.about.find(':'));
+    if (topic.size() < preset.about.size() && (topic == "order" || topic == "app" || topic == "decision")) {
+        form->about->AddItem(topic == "order" ? Tr("The purchase you came from") : topic == "app" ? Tr("The app you came from") : Tr("The decision you came from"),
+                             preset.about);
+        form->about->SetSelectedIndex(0, false);
+    }
+    for (const Choice& choice : AboutChoices()) {
+        form->about->AddItem(choice.label, choice.value);
+        if (!preset.about.empty() && choice.value == preset.about) form->about->SetSelectedIndex(form->about->GetItemCount() - 1, false);
+    }
+    form->aboutCaption = AddFormRow(grid, "nfAboutCaption", TrC("feedback", "About"), form->about);
 
     // ----- what it is about: the apps, the framework and the libraries, Other -----
     form->product = CreateDropdown("nfProduct", 0, 0, 0, Ui::kControlHeight);
@@ -250,7 +311,7 @@ void NewItemDialog::Show(UltraCanvasWindowBase* parent, Async& async, const Clie
     if (preset.product == kOtherProduct) productIndex = form->product->GetItemCount();
     form->product->AddItem(Tr("Other"), kOtherProduct);
     if (productIndex >= 0) form->product->SetSelectedIndex(productIndex, false);
-    AddFormRow(grid, "nfProductCaption", TrC("feedback", "About"), form->product);
+    form->productCaption = AddFormRow(grid, "nfProductCaption", TrC("feedback", "About"), form->product);
 
     form->other = CreateTextInput("nfOther", 0, 0, 0, Ui::kControlHeight);
     form->other->SetPlaceholder(Tr("The app, library or service"));
@@ -262,13 +323,18 @@ void NewItemDialog::Show(UltraCanvasWindowBase* parent, Async& async, const Clie
     // ----- the title, and what resembles it -----
     form->title = CreateTextInput("nfTitle", 0, 0, 0, Ui::kControlHeight);
     form->title->SetPlaceholder(Tr("In a few words"));
+    form->title->SetText(preset.title);
     AddFormRow(grid, "nfTitleCaption", Tr("Title"), form->title);
     form->similar = Ui::MakeWrapped("nfSimilar", "", Ui::SizeSmall(), LabelVariant::Muted);
     form->similar->SetVisible(false);
     AddFormWideRow(grid, form->similar);
 
     form->body = MakeArea("nfBody", 110);
+    form->body->SetText(preset.body, false);
     form->bodyCaption = AddFormRow(grid, "nfBodyCaption", BodyCaption(preset.kind), form->body);
+    form->answers = Ui::MakeColumn("nfAnswers");
+    form->answers->SetVisible(false);
+    AddFormWideRow(grid, form->answers);
 
     // ----- the kind's own questions -----
     for (const FieldSpec& spec : kFields) {
@@ -299,13 +365,7 @@ void NewItemDialog::Show(UltraCanvasWindowBase* parent, Async& async, const Clie
         form->fields.push_back(std::move(row));
     }
 
-    form->hidden = UltraCanvasCheckbox::CreateCheckbox("nfHidden", 0, 0, 0, Ui::kControlHeight,
-                                                       Tr("Keep this report between me and the team (a security problem)"), false);
-    form->hidden->SetLabelWrap(true);   // longer than the line in Greek and Russian
-    form->hidden->size.height = CSSLayout::Dimension::Auto();
-    CSSLayout::BoxConstraints hiddenLimits = form->hidden->boxConstraints.value_or(CSSLayout::BoxConstraints{});
-    hiddenLimits.minHeight = CSSLayout::Dimension::Px(Ui::kControlHeight);
-    form->hidden->boxConstraints = hiddenLimits;
+    form->hidden = Ui::MakeCheck("nfHidden", Tr("Keep this report between me and the team (a security problem)"), false);
     AddFormWideRow(grid, form->hidden);
     form->visibility = Ui::MakeWrapped("nfVisibility", "", Ui::SizeSmall(), LabelVariant::Muted);
     AddFormWideRow(grid, form->visibility);
@@ -343,18 +403,59 @@ void NewItemDialog::Show(UltraCanvasWindowBase* parent, Async& async, const Clie
     form->Arrange();
     // The callbacks hold the form weakly: the form owns the elements they sit on.
     std::weak_ptr<Form> weak = form;
-    form->kind->onSelectionChanged = [weak](int, const DropdownItem&) {
+    form->about->onSelectionChanged = [weak](int, const DropdownItem&) {
         if (auto f = weak.lock()) f->Arrange();
     };
     form->product->onSelectionChanged = [weak](int, const DropdownItem&) {
         if (auto f = weak.lock()) f->Arrange();
     };
 
-    // While the title is typed: once it has rested for a moment, the board is
-    // asked what resembles it.
-    form->title->onTextChanged = [weak, &async, client](const std::string& text) {
+    // While a question is written: once it has rested for a moment, the
+    // service is asked which of the team's answers may fit it. The board is
+    // not searched for it, and what is typed of anything else is not sent here.
+    auto findAnswers = [weak, &async, client]() {
         auto f = weak.lock();
         if (!f) return;
+        const int turn = ++*f->typed;
+        const std::string question = f->Question();
+        if (question.size() < 8) {
+            ShowAnswers(*f, {});
+            return;
+        }
+        async.Run(
+            [client, question, typed = f->typed, turn]() {
+                std::this_thread::sleep_for(std::chrono::milliseconds(700));
+                if (*typed != turn) return std::vector<FittingAnswer>{};
+                const auto found = client.Answers(question, UltraLocalisation::CurrentLanguage());
+                return found ? found.Value() : std::vector<FittingAnswer>{};
+            },
+            [weak, turn](const std::vector<FittingAnswer>& found) {
+                if (auto f = weak.lock(); f && *f->typed == turn) ShowAnswers(*f, found);
+            },
+            f->open);
+    };
+    form->body->onTextChanged = [weak, findAnswers](const std::string&) {
+        if (auto f = weak.lock(); f && f->IsHelp()) findAnswers();
+    };
+    form->kind->onSelectionChanged = [weak, findAnswers](int, const DropdownItem&) {
+        auto f = weak.lock();
+        if (!f) return;
+        ++*f->typed;   // what was looked up for the other kind is not shown any more
+        f->similar->SetVisible(false);
+        ShowAnswers(*f, {});
+        f->Arrange();
+        if (f->IsHelp()) findAnswers();
+    };
+
+    // While the title is typed: once it has rested for a moment, the board is
+    // asked what resembles it.
+    form->title->onTextChanged = [weak, &async, client, findAnswers](const std::string& text) {
+        auto f = weak.lock();
+        if (!f) return;
+        if (f->IsHelp()) {
+            findAnswers();
+            return;
+        }
         const int turn = ++*f->typed;
         const std::string title = Trimmed(text);
         if (title.size() < 6) {
@@ -428,7 +529,10 @@ void NewItemDialog::Show(UltraCanvasWindowBase* parent, Async& async, const Clie
         f->error->SetText(f->files.empty() ? Tr("Sending") : Tr("Sending the item and its files"));
         f->send->SetDisabled(true);
         async.Run(
-            [client, token, item, files = f->files]() {
+            [client, opened = token, item, files = f->files]() {
+                // The access token of when the form opened may have run out since: the machine's session, renewed when it has.
+                const auto session = UltraAccount::CurrentSession();
+                const std::string token = session ? session.Value().token : opened;
                 Sent out{client.AddItem(token, item), {}};
                 if (!out.item) return out;
                 for (const PickedFile& file : files) {
@@ -443,7 +547,10 @@ void NewItemDialog::Show(UltraCanvasWindowBase* parent, Async& async, const Clie
                 if (!sent.item) {
                     f->send->SetDisabled(false);
                     f->error->SetTextColor(Ui::Roles().danger);
-                    f->error->SetText(sent.item.error.message);
+                    const Error& error = sent.item.error;
+                    f->error->SetText(f->IsHelp() && error.code == "bad_kind"   ? Tr("This service does not take questions yet.")
+                                      : error.code == "no_such_thing" ? Tr("That is not on your account. Choose from the list what your question is about.")
+                                                                      : error.message);
                     return;
                 }
                 f->sent = sent.item.Value();

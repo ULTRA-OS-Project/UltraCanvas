@@ -1,9 +1,5 @@
 // Tests/UltraCanvasStart/test_project.cpp
 // The project scaffold and the assistant texts, over a temporary folder.
-// Version: 0.2.0 - RepointPresets / RepointProjectSdk, SdkPrefixVersion
-// Version: 0.1.2 - the skeleton is compiled against the SDK ULTRACANVAS_SDK_PREFIX names
-// Version: 0.1.1 - main.cpp uses the framework's CreateWindow
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

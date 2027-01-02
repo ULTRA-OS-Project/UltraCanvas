@@ -1,19 +1,5 @@
 // OS/Linux/UltraCanvasX11Window.h
 // Linux platform implementation for UltraCanvas Framework
-// Version: 1.9.0 - the window's picture is a pixmap of its own, copied to the window (picture,
-//                  CopyPictureToWindow), instead of the X server's backing store
-// Version: 1.8.0 - SetBadgeCount: the number on the application's icon in the panel or dock
-//                  (the Unity launcher API, UltraCanvasLinuxLauncherEntry.h)
-// Version: 1.7.0 - RequestAttention (the urgency hint and _NET_WM_STATE_DEMANDS_ATTENTION)
-// Version: 1.6.0 - GetWindowPosition is the frame's corner, GetContentScreenOrigin the content's;
-//                  RefreshConfigPosition keeps config_.x / config_.y with the window
-// Version: 1.5.1 - TellMoveWithResize: onWindowMove hears a move (ConfigureNotify)
-// Version: 1.5.0 - SetAlwaysOnTop (_NET_WM_STATE_ABOVE while the window lives)
-// Version: 1.4.0 - IsOnCurrentDesktop / MoveToCurrentDesktop (_NET_WM_DESKTOP)
-// Version: 1.3.0 - a destructor, which releases the native half
-// Version: 1.2.0 - SetNativeWindowShape
-// Version: 1.1.0 - per-monitor HiDPI (deviceScale) support
-// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -77,6 +63,15 @@ namespace UltraCanvas {
         int pictureWidth = 0, pictureHeight = 0;   // physical px
         bool pictureDrawn = false;   // a frame was put in it since it was made
         GC pictureGC = nullptr;
+        // A dock's window (IsDock) has a visual with an alpha channel where
+        // the screen has one, its pixels' transparency shown while a
+        // compositing manager runs; null: the application's visual.
+        Visual* alphaVisual = nullptr;
+        Colormap alphaColormap = 0;
+        mutable bool compositorRuns = false;
+        mutable std::chrono::steady_clock::time_point compositorAsked;
+        bool IsDock() const { return config_.type == WindowType::Popup && config_.standing; }
+        void FindAlphaVisual(Display* display, int screen);
         void FreePicture(Pixmap& pixmap);
         void CopyPictureToWindow(int x, int y, int width, int height);
 
@@ -125,6 +120,9 @@ namespace UltraCanvas {
         // manager has framed it (_NET_FRAME_EXTENTS): neither is a move
         void RefreshConfigPosition();
         void SetNativeWindowShape(const std::vector<Rect2Di>& physicalRects) override;
+        bool ShowsTransparency() const override;
+        void SetNativeInputRegion(const std::vector<Rect2Di>& physicalRects) override;
+        bool TakesInputRegion() const override { return true; }
         void GetScreenSize(int& width, int& height) const override;
         // Bounds of the XRandR monitor this window is on (physical px, root
         // coords); primary monitor when the window isn't on any, whole X screen

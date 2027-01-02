@@ -1,7 +1,5 @@
 // Apps/Texter/UltraCanvasMarkdownSpellRanges.h
 // Markdown regions that must not be spell checked
-// Version: 1.0.0
-// Last Modified: 2026-08-28
 // Author: UltraCanvas Framework
 #pragma once
 

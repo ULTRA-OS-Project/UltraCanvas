@@ -10,14 +10,6 @@
 // tools" matrix that drove the 5/3/1 preset: its printed row totals are the
 // arithmetic these tests pin down.
 //
-// Version: 1.6.0 - the C shape: cube cells keyed by depth, their scores, validation, CSV refusal and JSON
-// Version: 1.5.0 - attribute columns: lookup, validation and JSON
-// Version: 1.4.0 - competitive assessment: ratings, their validation and their JSON
-// Version: 1.3.0 - JSON interchange: every sample round-trips, failures leave the model untouched
-// Version: 1.2.0 - symmetric panels, House validation, relative weights, the importance column, ImportMatrixTable, the House sample
-// Version: 1.1.0 - X and Y panel validation, form header fields, the X and Y samples
-// Version: 1.0.0
-// Last Modified: 2026-10-19
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasMatrixModel.h"

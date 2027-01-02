@@ -10,11 +10,6 @@
 # (MobilePCHostedApps.cpp); Texter's window manager is in TexterWindowManager.h
 # for that.
 #
-# Version: 0.3.2 - UltraNet for the desktop's widgets (ULTRADESKTOP_HAVE_NET)
-# Version: 0.3.1 - UltraDesktop's sources from its own list (UltraDesktopSources.cmake)
-# Version: 0.3.0 - the Vector plug-in: ArtCreator opens and saves drawings
-# Version: 0.2.0 - UltraFiler
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT ANDROID)
@@ -117,6 +112,7 @@ if("ColorPaletteManager" IN_LIST _mpc_widgets)
         ${_mpc_root}/UltraPaint/UltraPaintDialogs.cpp
         ${_mpc_root}/UltraPaint/UltraPaintAdjustments.cpp
         ${_mpc_root}/UltraPaint/UltraPaintAdjustPanel.cpp
+        ${_mpc_root}/UltraPaint/UltraPaintRecovery.cpp
         ${_mpc_root}/UltraPaint/UltraPaintSettingsDialog.cpp)
     target_include_directories(MobilePC PRIVATE ${_mpc_root}/UltraPaint)
     target_compile_definitions(MobilePC PRIVATE MOBILEPC_WITH_ULTRAPAINT=1

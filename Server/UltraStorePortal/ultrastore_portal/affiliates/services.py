@@ -31,7 +31,8 @@ owner's decisions in its section 9:
   boost alike.
 - **Identified.** A profile is active once its phone number is proven and
   the operator has checked an identity document and written down what it
-  says - one profile per person.
+  says - one profile per person. With UltraVerify switched on, both are
+  proven there and the programme gets a yes or a no (verification.py).
 - **Blocked or banned** affiliates earn nothing; each has a record.
 
 Phase 2, the binding (0.11.0) - it needs the buyer's account on the order,
@@ -75,20 +76,6 @@ so it works for a buyer who is signed in:
   maintenance **scores the risk** of each affiliate (stats.py).
 
 Not built: fixed boosts for hardware; codes; sales made outside the portal.
-
-Version: 0.30.0 - own rates for the project's own products (own_percent); a
-                  commission leaves the delivery charge out; no payout to
-                  payout details that are new (billing/paid_to.py); the days
-                  until a commission on hardware is approved count from its
-                  delivery (approval_day, delivery_moved)
-Version: 0.14.0 - Skrill pays a payout whichever provider the store sells through
-Version: 0.13.0 - the rest of phase 3: settle_ban, the document with the
-                  payout, pay_through_skrill, reports, the risk score in
-                  maintain, a click recorded for the native store
-Version: 0.12.0 - phase 3, the money: the holdback and its release, payouts
-                  made for a day and marked paid, the statement
-Version: 0.11.0 - phase 2: the binding, the win-back, the bound customer's base
-Version: 0.10.0
 """
 
 from __future__ import annotations
@@ -101,19 +88,21 @@ import logging
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
-from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
+from .. import texts
 from ..billing import paid_to, parcels, split
 from ..billing.providers import skrill
 from ..billing.models import Payment
 from ..store import constants
-from ..store.models import App, AuditEntry, PublisherMember
+from ..store.models import App, PublisherMember
 from ..store.services import audit
-from . import documents, stats, texts
+from ..verify import people, seal
+from ..verify import services as verify
+from . import documents, stats, verification
 from .models import (AffiliatePayout, AffiliateProfile, AffiliateReport, Attribution, Binding, Boost, Click, ClickDay, Commission, Holdback,
                      OrderVisit, Sanction, TextSent)
 
@@ -188,22 +177,6 @@ def _number_digest(number: str) -> str:
     return hmac.new(settings.SECRET_KEY.encode(), ("text to " + digits).encode(), hashlib.sha256).hexdigest()
 
 
-def _texts_paused(sent: int) -> None:
-    """The day's texts are used up: the operator is told, once a day."""
-    since = timezone.now() - dt.timedelta(days=1)
-    if AuditEntry.objects.filter(action="affiliate.texts_paused", created__gt=since).exists():
-        return
-    audit(None, "affiliate.texts_paused", "affiliate", "texts", sent=sent, limit=settings.TEXTS_PER_DAY)
-    log.error("No more texts for now: %d went out in the last 24 hours (ULTRASTORE_PORTAL_TEXTS_PER_DAY)", sent)
-    if settings.TEXTS_ALERT_EMAIL:
-        send_mail("UltraStore: no more text messages for now",
-                  f"The store has sent {sent} text messages in the last 24 hours, which is all it may "
-                  "(ULTRASTORE_PORTAL_TEXTS_PER_DAY). Until some of them are a day old it sends none: an affiliate's "
-                  "phone number is not proven by a code.\n\nIf that many people really asked, raise the number. If "
-                  "not, somebody is making the store send: the audit log has this entry, and the BudgetSMS account "
-                  "the countries the numbers are in.", None, [settings.TEXTS_ALERT_EMAIL], fail_silently=True)
-
-
 def _count_text(profile: AffiliateProfile) -> TextSent:
     """Writes down that a text goes to the profile's number - or refuses it
     (TooManyTexts): few to one number in a day whoever asks, few for one
@@ -227,15 +200,24 @@ def _count_text(profile: AffiliateProfile) -> TextSent:
         else:
             row = TextSent.objects.create(affiliate=profile, number_digest=digest, sent=now)
     if paused:
-        _texts_paused(paused)       # outside the transaction: what is written of it stays
+        texts.used_up(paused)       # outside the transaction: what is written of it stays
         raise TooManyTexts("No text can be sent at the moment. Try again tomorrow.")
     return row
 
 
 def send_phone_code(profile: AffiliateProfile) -> None:
-    """A six-digit code to the profile's number, good for ten minutes."""
+    """A six-digit code to the profile's number, good for ten minutes. With
+    UltraVerify it is UltraVerify's: the number is proven once, for both."""
     if not profile.phone:
         raise AffiliateError("Give a phone number first")
+    if verification.enabled():
+        try:
+            people.send_phone_code(profile.user, profile.phone)
+        except people.NoMoreTexts as refused:
+            raise TooManyTexts(str(refused)) from refused
+        except verify.Refused as refused:
+            raise AffiliateError(str(refused)) from refused
+        return
     counted = _count_text(profile)
     code = f"{secrets.randbelow(1_000_000):06d}"
     try:
@@ -251,6 +233,12 @@ def send_phone_code(profile: AffiliateProfile) -> None:
 
 def confirm_phone(profile: AffiliateProfile, code: str) -> bool:
     """Whether the code is the one sent, in time and within five tries."""
+    if verification.enabled():
+        people.confirm_phone(profile.user, code or "")
+        if good := people.reached_at(profile.user_id, profile.phone):   # a code for another number proves that one
+            profile.phone_verified_at = timezone.now()
+            profile.save(update_fields=["phone_verified_at"])
+        return good
     if not profile.phone_code_hash or not profile.phone_code_expires or profile.phone_code_expires < timezone.now():
         return False
     if profile.phone_code_tries >= CODE_TRIES:
@@ -266,6 +254,10 @@ def confirm_phone(profile: AffiliateProfile, code: str) -> bool:
 
 def same_person(profile: AffiliateProfile, name: str, birth_date: dt.date, country: str) -> AffiliateProfile | None:
     """Another profile whose identity check says the same person."""
+    if seal.configured():   # one that was moved to UltraVerify
+        moved = verification.same_person(profile, seal.person_hash(name, birth_date, country))
+        if moved is not None:
+            return moved
     return (AffiliateProfile.objects.filter(id_name__iexact=name.strip(), id_birth_date=birth_date, id_country__iexact=country.strip())
             .exclude(pk=profile.pk).first())
 
@@ -275,7 +267,9 @@ def activate(profile: AffiliateProfile, operator, *, id_name: str, id_birth_date
              id_expires: dt.date | None, phone_confirmed: bool = False) -> AffiliateProfile:
     """The review's end: the operator has seen an identity document and
     writes down what it says. One profile per person, of age, with a
-    proven phone number."""
+    proven phone number. With UltraVerify it is take_in() instead."""
+    if verification.enabled():
+        raise AffiliateError("UltraVerify checks who somebody is, not the programme")
     if profile.state not in (AffiliateProfile.APPLIED, AffiliateProfile.PAUSED):
         raise AffiliateError(f"The profile is {profile.get_state_display().lower()}, not waiting for a review")
     today = timezone.localdate()
@@ -299,6 +293,31 @@ def activate(profile: AffiliateProfile, operator, *, id_name: str, id_birth_date
     profile.save()
     audit(operator, "affiliate.activate", "affiliate", profile.handle, document=id_document, country=profile.id_country)
     return profile
+
+
+def take_in(profile: AffiliateProfile, operator, *, phone_confirmed: bool = False) -> AffiliateProfile:
+    """The review's end with UltraVerify: whoever they are was checked there,
+    and the operator has looked at where they advertise."""
+    verification.move()   # so a profile that is still written down here is compared too
+    with transaction.atomic():
+        profile = AffiliateProfile.objects.select_for_update().get(pk=profile.pk)
+        if profile.state not in (AffiliateProfile.APPLIED, AffiliateProfile.PAUSED):
+            raise AffiliateError(f"The profile is {profile.get_state_display().lower()}, not waiting for a review")
+        if missing := verification.missing(profile):
+            raise AffiliateError(missing)
+        person = verification.person_of(profile)
+        other = verification.same_person(profile, person)
+        if other is not None:
+            raise AffiliateError(f"This person has an affiliate profile already: {other.handle}")
+        if not verification.phone_proven(profile) and not phone_confirmed:
+            raise AffiliateError("The phone number is not proven: have the code entered, or confirm the number yourself")
+        now = timezone.now()
+        profile.person_hash, profile.id_checked_at, profile.id_checked_by = person, now, operator
+        profile.phone_verified_at = profile.phone_verified_at or now
+        profile.state, profile.activated_at = AffiliateProfile.ACTIVE, profile.activated_at or now
+        profile.save()
+        audit(operator, "affiliate.activate", "affiliate", profile.handle, by="ultraverify")
+        return profile
 
 
 @transaction.atomic
@@ -454,6 +473,7 @@ def account_erased(user) -> None:
         setattr(profile, name, "")
     if not banned:   # a banned person stays known by what the check said, so a second profile is refused
         profile.id_name, profile.id_birth_date, profile.id_country, profile.id_document, profile.id_expires = "", None, "", "", None
+        profile.person_hash = ""
     profile.handle = f"erased.{profile.pk}"
     profile.superaffiliate = profile.payout_waits = None
     profile.state = AffiliateProfile.BANNED if banned else AffiliateProfile.CLOSED
@@ -852,7 +872,7 @@ def tidy_clicks(today: dt.date | None = None) -> int:
 
 def maintain(today: dt.date | None = None) -> dict:
     return {"blocks_ended": end_blocks(today), "approved": approve_due(today), "released": release_due(today), "clicks_counted": tidy_clicks(today),
-            "made_up": len(make_up()), "scored": stats.score_all(today)}
+            "made_up": len(make_up()), "scored": stats.score_all(today), "moved": verification.move(), "asked": verification.remind()}
 
 
 # The balance is made of three things no payout has taken yet:

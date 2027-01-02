@@ -4,12 +4,6 @@
 // Search and the SQL log; DbAdminWindowSchema.cpp, Relations, Routines and
 // Server): its sizes, its tab order and the small layout
 // helpers its pages are built with. Internal to the window.
-// Version: 0.5.0 - MakeToolbar wraps the buttons that do not fit on to a further line (wrap, the default)
-// Version: 0.4.0 - the splitters, a bar's status and the lists follow the look (StylePanes, MessageInk);
-//                  KindWord in the person's language
-// Version: 0.3.0 - ProductionNote shared
-// Version: 0.2.0 - the Relations, Routines and Server tabs
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -2,7 +2,6 @@
 // The CUPS raster page header, written field by field in the order the format
 // fixes. Platform-neutral and pure arithmetic, so the whole thing is testable
 // without a printer, a filter or GutenPrint installed.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "IODeviceManager/UltraCanvasIODevicePrinterRaster.h"

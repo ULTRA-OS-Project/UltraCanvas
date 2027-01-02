@@ -1,9 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeLinks.h
 // The web addresses in a message's words: where each lies, and what opens it;
-// and the word a double-click selects.
-// Version: 1.1.0 - WordAt (WordSpan): the word a double-click on a message's words selects
-// Version: 1.0.0
-// Last Modified: 2026-12-17
+// the word a double-click selects; and what of a message no dictionary knows.
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -48,3 +45,10 @@ struct WordSpan {
 // space, or past the end: nothing (begin == end). `at` inside a character's
 // UTF-8 bytes counts as that character.
 WordSpan WordAt(const std::string& text, size_t at);
+
+// The parts of a message whose words are in no dictionary and right as they
+// are: `code` in a line and a fenced block (```, to the end while it is not
+// closed yet), web addresses, the name in "@name" and "@name:server", the tag
+// in "#tag", ":smiley:", and the command a message starts with ("/join").
+// In the order they begin; they may overlap.
+std::vector<WordSpan> PartsNotSpelled(const std::string& text);

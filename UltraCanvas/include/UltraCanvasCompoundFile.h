@@ -9,9 +9,6 @@
 // UCCompoundFileWriter builds one, for the password-protected Office files
 // UltraCanvasOfficeEncryption.h writes.
 // Specification: [MS-CFB] Compound File Binary File Format.
-// Version: 1.2.0 - ReadStreamAt / HasStreamAt / StreamNamesAt / StorageNamesAt: below the root
-// Version: 1.1.0
-// Last Modified: 2026-10-30
 // Author: UltraCanvas Framework
 #pragma once
 

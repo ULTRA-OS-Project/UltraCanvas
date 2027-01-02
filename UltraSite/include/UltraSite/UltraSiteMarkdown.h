@@ -13,8 +13,6 @@
 //     "::tab[Label]" line per tab, ":::" - each readable without script;
 //   - every link and picture passed through the caller, which turns
 //     "other.md" into a page's address and a picture into an asset.
-// Version: 0.1.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

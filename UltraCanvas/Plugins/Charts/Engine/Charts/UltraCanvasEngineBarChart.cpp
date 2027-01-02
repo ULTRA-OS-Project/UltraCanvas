@@ -1,7 +1,5 @@
 // Plugins/Charts/Engine/Charts/UltraCanvasEngineBarChart.cpp
 // Column and bar chart on the chart engine - see the header.
-// Version: 1.0.0
-// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasEngineBarChart.h"

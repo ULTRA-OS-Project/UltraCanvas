@@ -2,13 +2,6 @@
 have more (/storage/), buying one, and the operator's page where the free
 amount and the offers are set (/operator/storage/). What the operator
 decides for one account is storage_accounts.py.
-
-Version: 0.6.0 - an offer has a first and a last day
-Version: 0.5.0 - the offers' names; no column for a price that no offer has
-Version: 0.4.0 - an account's own amount, and one that is stopped
-Version: 0.3.0 - how large a file ChatCube sends through the cloud; a shared file stopped (/operator/storage/shared/)
-Version: 0.2.0 - how much is used; the page is there as soon as there is a storage
-Version: 0.1.0
 """
 
 from __future__ import annotations
@@ -92,7 +85,7 @@ def buy(request, gigabytes: int, pricing: str):
         "form": form, "title": f"Cloud storage: {plan.name}", "submit": f"Continue to pay {price:.2f} {currency}", "lead": lead})
 
 
-@operator_required(to="money.manage")
+@operator_required("plans", to="money.manage")
 def operator_storage(request):
     """The variables: the free amount, the currency, the offers."""
     if request.method == "POST":
@@ -123,7 +116,7 @@ def operator_storage(request):
         "plans": [{"plan": plan, "offered": plan.pk in offered, "paying": paying.get(plan.pk, 0)} for plan in StoragePlan.objects.all()]})
 
 
-@operator_required(to="reports.handle")
+@operator_required("reports", to="reports.handle")
 def operator_shared(request):
     """A file that was reported: nobody fetches it any more, or again."""
     if request.method == "POST":
@@ -137,4 +130,5 @@ def operator_shared(request):
                 messages.success(request, "Stopped: nobody can fetch this file any more.")
         except services.Refused as refused:
             messages.error(request, str(refused))
-    return redirect("operator:storage")
+        return redirect("operator:storage_shared")
+    return render(request, "operator/shared.html")

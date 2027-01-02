@@ -1,81 +1,5 @@
 // UltraCanvasTextArea.h
 // Advanced text area component with syntax highlighting and full UTF-8 support
-// Version: 3.33.0 - the scrollbars are the theme's (TextAreaStyle::scrollbarStyle for the two colours, the width,
-//                  the radius and the inset): stronger under the pointer, a click on the track turns a page
-// Version: 3.32.0 - OnWheelTravel: a wheel event's measured travel scrolls the text
-// Version: 3.31.1 - lineLayoutsWidth (was tablesLaidOutWidth): every line, not only a table, is laid out
-//                  again when the area has another width than it was laid out for
-// Version: 3.31.0 - Markdown task lists show real checkboxes that a click ticks (ToggleMarkdownCheckbox,
-//                  MarkdownHybridStyle::checkbox...); ToggleMarkdownInlineFormat /
-//                  HasMarkdownInlineFormat: bold, italic, strike-through, super- and subscript of the
-//                  selection or the word at the caret switched on and off; ToggleMarkdownCodeBlock;
-//                  InsertTextAroundSelection; formats inside one another are shown
-// Version: 3.30.0 - ToggleMarkdownLineFormat / HasMarkdownLineFormat: lists, quotes and headings of
-//                  the selected lines switched on and off (ApplyMarkdownLinePrefix only ever adds);
-//                  in Markdown mode a selection over several lines shows the caret's line rendered
-//                  like the others
-// Version: 3.29.0 - SetAccessibleValueText: assistive technology and scripts replace the text
-// Version: 3.28.0 - error and warning markers show: a wavy line, a bar beside the line number, the
-//                  message as a tooltip (GetMarkerMessageAt, TextAreaStyle::errorMarkerColor /
-//                  warningMarkerColor)
-// Version: 3.27.0 - a misspelled word is corrected once it has been typed (SetAutoCorrectEnabled, with
-//                 UltraCanvasSpellChecker's SpellAutoCorrectOptions); F7 opens the suggestions at a
-//                 misspelled word (OpenSpellSuggestions), the context-menu key and Shift+F10 the
-//                 context menu at the caret (OpenContextMenuAtCaret); a correction leaves the caret
-//                 and the view where they were
-// Version: 3.26.0 - an edit menu (Cut, Copy, Paste, Select All) at a right-click or where a finger rests on
-//                 an editable area nobody else has a menu for (ShowEditContextMenu, SetEditContextMenu);
-//                 a finger on the selection keeps it until it lifts
-// Version: 3.25.0 - 2026-12-07 - one action is one undo step (typing over a selection, Replace, a spelling
-//                  correction were two or three); typing and deleting join into a step per word; each
-//                  step knows its kind and text: GetUndoSteps / GetRedoSteps, Undo(n) / Redo(n);
-//                  Undo / Redo report the caret where they put it (onCursorPositionChanged)
-// Version: 3.24.0 - 2026-12-05 - ApplyDarkTheme and ApplyTheme colour punctuation, assembly and
-//                 registers: left at TokenStyle's black, ',' ';' '?' ':' vanished on a dark ground;
-//                 ApplyLightTheme puts them and the default colour back after the dark preset
-// Version: 3.23.1 - AppendText records no undo step (a full copy of the text per line appended,
-//                  up to 100, in a build log) and drops the history the append made wrong
-// Version: 3.23.0 - accessibility: a Markdown area reads as rendered, with headings, list items and
-//                  misspelled words as attributes; a text change is told at the end of the frame
-// Version: 3.22.0 - accessibility: role TextArea, named by SetAccessibleName() or the placeholder;
-//                  IAccessibleText gives a screen reader the text, caret, selection, character
-//                  boxes and laid-out lines (none in hex mode), and it hears them change
-// Version: 3.21.0 - a finger's drag scrolls the text (CanScrollByTouch / ScrollByTouch)
-// Version: 3.20.0 - MarkdownHybridStyle::styleCaretLine / markupColor: the caret's line is
-//                 formatted like the rendered lines, its markup dimmed, a table row's
-//                 cells under their columns (StyleMarkdownCaretLine)
-// Version: 3.19.2 - a selection shows over rendered Markdown: in table cells (GetLineSelectionRange)
-//                 and as a tint over a rule, a picture or a formula (DrawBlockSelection);
-//                 the empty ApplySelectionAttributes / ClearSelectionAttributes are removed
-// Version: 3.19.1 - a click is hit-tested against the line it lands on when the caret
-//                 moved there before the next frame (currentLineIndex)
-// Version: 3.19.0 - GetLineSpans: a subclass styles ranges of a plain line (colour,
-//                 bold, italic, underline) - a mail reader's links, say;
-//                 InvalidateLineSpans lays the lines out again when they change
-// Version: 3.18.2 - tablesLaidOutWidth: tables are sized again once the visible width is known
-// Version: 3.18.1 - a font change keeps the top line in view and the scroll offset inside the content
-// Version: 3.18.0 - the SetStyle rule and the constructor tail of an area that follows by default
-// Version: 3.17.0 - a read-only or display-only area opens a Copy / Select All menu on a
-//                 right-click (ShowReadOnlyContextMenu, SetReadOnlyContextMenu)
-// Version: 3.16.0 - SetShowHiddenCharacters: spaces, tabs, no-break and zero-width
-//                 characters and line ends drawn as faint marks (hiddenCharacterColor),
-//                 their name and code in a tooltip over each. HandleMarkdownHover takes the
-//                 event, so its tooltips are placed in window coordinates (they were
-//                 drawn up and left of the pointer by the element's offset in the window)
-// Version: 3.15.0 - auto-completion: ShowAutoComplete opens a list of suggestions at the
-//                 caret (it was a placeholder); IsAutoCompleteOpen, GetAutoCompletePrefix
-// Version: 3.14.0 - every search match is marked in the text views and on the scrollbar
-//                 (searchHighlightColor, HighlightMatches(text, caseSensitive))
-// Version: 3.13.0 - MarkdownHeadingSlug: GitHub-style heading anchors in markdown mode
-// Version: 3.12.0 - onFocusGained / onFocusLost, as the text input has them
-// Version: 3.11.0 - ApplyTheme: the light or dark preset, the surfaces and ink from the theme roles
-// Version: 3.10.0 - an input method's composition is drawn in the caret's line,
-//                 underlined, instead of in the input method's own window
-//                 (DrawsTextComposition, GetCompositionText)
-// Version: 3.9.2 - SetCursorPosition(pos, true) extends the selection from its anchor
-//                 (the flag was ignored); GetCursorPosition() is const
-// Version: 3.9.1 - TextAreaStyle: scrollbarWidth, scrollbarCornerRadius, scrollbarThumbInset
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -638,8 +562,13 @@ namespace UltraCanvas {
         // Render method
         virtual void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
 
-        // CSS layout: externally sized (explicit size or parent stretch). The engine sets
-        // finalBounds via Arrange; we flag the visible-area cache for recompute on resize.
+        // CSS layout: sized from outside (explicit size, parent stretch or grow). Given no
+        // height it is kRowsWithoutHeight lines tall, whatever it holds - it scrolls;
+        // MeasureContentHeight is for a parent that wants it as tall as its text.
+        static constexpr int kRowsWithoutHeight = 3;
+        Size2Df MeasureOwnContent(std::optional<float> definiteContentWidth,
+                                  const CSSLayout::LayoutContext& ctx) override;
+        // The engine sets finalBounds via Arrange; we flag the visible-area cache for recompute on resize.
         // (UpdateLineLayouts/CalculateVisibleArea still run lazily in Render via the flag.)
         void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override;
 
@@ -971,7 +900,11 @@ namespace UltraCanvas {
         std::string_view GetLineContentView(int lineIndex) const;
 
         // Style access
-        void SetStyle(const TextAreaStyle& newStyle) { StyleSetByHand(); style = newStyle; }
+        void SetStyle(const TextAreaStyle& newStyle) {
+            StyleSetByHand();
+            style = newStyle;
+            if (size.height.isAuto()) InvalidateLayout();   // rows of its text tall
+        }
         TextAreaStyle& GetStyle() { return style; }
         const TextAreaStyle& GetStyle() const { return style; }
 

@@ -16,9 +16,6 @@
 //     checks the Origin header and the subprotocol (POSIX only), and two
 //     UltraRTC peers that connect in this process and exchange data-channel
 //     messages, then video pictures (when the build has the engine).
-// Version: 0.2.0 - calls: tracks, devices, permissions, VideoTile, real video
-// Version: 0.1.0
-// Last Modified: 2026-11-12
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "host/UltraWebFetch.h"

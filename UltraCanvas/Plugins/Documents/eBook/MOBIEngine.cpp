@@ -1,8 +1,6 @@
 // Plugins/Documents/eBook/MOBIEngine.cpp
 // Mobipocket / Kindle engine: PDB records → PalmDOC-decompressed HTML →
 // chapters + images, fed to HTML::ElementBuilder like every other engine.
-// Version: 1.3.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework
 
 #include "MOBIEngine.h"

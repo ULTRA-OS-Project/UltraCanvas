@@ -22,8 +22,6 @@
 // too: argv[1] is the .x3d and argv[2] the .wrl. Without them only the
 // synthetic cases run.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 
 #include "Models/X3D/UltraCanvasX3DConverter.h"

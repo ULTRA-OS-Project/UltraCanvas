@@ -14,8 +14,6 @@
 //   GET  /view?filename=...        the produced image bytes
 //   POST /interrupt                cancellation
 //   GET  /object_info/...          checkpoint, sampler and scheduler lists
-// Version: 0.2.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 #pragma once
 

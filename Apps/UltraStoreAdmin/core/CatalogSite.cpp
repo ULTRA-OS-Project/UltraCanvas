@@ -1,7 +1,5 @@
 // Apps/UltraStoreAdmin/core/CatalogSite.cpp
 // The HTML store built from a published catalog (CatalogSite.h).
-// Version: 0.1.1 - the mark names what the marketplace has, and the dark look
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "CatalogSite.h"
 

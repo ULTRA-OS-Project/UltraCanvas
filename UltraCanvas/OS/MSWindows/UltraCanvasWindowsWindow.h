@@ -1,12 +1,5 @@
 // OS/MSWindows/UltraCanvasWindowsWindow.h
 // Windows platform window implementation for UltraCanvas Framework
-// Version: 1.6.0 - RequestAttention (FlashWindowEx) and SetBadgeCount (the taskbar's overlay icon)
-// Version: 1.5.0 - SetAlwaysOnTop: topmost or not, while the window lives
-// Version: 1.4.0 - a destructor, which releases the native half
-// Version: 1.3.0 - SetTransientParent: the parent becomes the owner window
-// Version: 1.2.0 - SetNativeWindowShape
-// Version: 1.1.0 - Per-Monitor HiDPI (deviceScale) support
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -27,6 +20,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include "UltraCanvasWindowsLayeredPixels.h"
 #include <cairo/cairo.h>
 #include <cairo/cairo-win32.h>
 
@@ -110,6 +104,12 @@ namespace UltraCanvas {
         void GetWindowPosition(int& x, int& y) const override;
         void GetContentScreenOrigin(int& x, int& y) const override;
         void SetNativeWindowShape(const std::vector<Rect2Di>& physicalRects) override;
+        // A standing popup's window - a dock's, the hiding taskbar's - has an
+        // alpha channel (WS_EX_LAYERED, UltraCanvasWindowsLayeredPixels.h);
+        // every other popup is cut to an outline.
+        bool ShowsTransparency() const override { return layered; }
+        bool TakesInputRegion() const override { return layered; }
+        void SetNativeInputRegion(const std::vector<Rect2Di>& physicalRects) override;
 
         void GetScreenSize(int& width, int& height) const override;
         void GetScreenBounds(int& x, int& y, int& width, int& height) const override;
@@ -137,6 +137,8 @@ namespace UltraCanvas {
         bool CreateNativeCairoSurface();
         void DestroyNativeCairoSurface();
         void BlitSurfaceToHDC(HDC targetDC);
+        // Gives the surface to Windows with its transparency (`layered`).
+        void ShowLayeredSurface();
         void SetWindowStyle();
 
         void HandleResizeEventWindows(int w, int h);
@@ -152,6 +154,9 @@ namespace UltraCanvas {
         // Adjust a client RECT to a full window RECT honoring per-monitor DPI
         // (AdjustWindowRectExForDpi when available, else AdjustWindowRectEx).
         void AdjustWindowRectForDpi(RECT* rect, DWORD style, DWORD exStyle) const;
+
+        bool layered = false;
+        WindowsLayeredPixels layeredPixels;
     };
 
 } // namespace UltraCanvas

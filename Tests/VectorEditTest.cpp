@@ -11,16 +11,6 @@
 //
 // Usage: VectorEditTest
 // Exit code is the number of failed checks.
-// Version: 1.5.1 - VectorHistory::LastEditJoined, for a coalesced edit and an edit in a group
-// Version: 1.5.0 - VectorHistory groups: many edits as one undo step, given up as one
-// Version: 1.4.1 - VectorHistory::LastChange: edit, undo, redo, and a click's cancelled edit
-// Version: 1.4.0 - the canvas's scrollbars: shown while the page is not all in view, scrolled by
-//                  position, by the thumb and by the wheel, off the tool's hands
-// Version: 1.3.1 - ConvertToPath keeps the effects
-// Version: 1.3.0 - PaintBounds: a line's width in the box, caps, joins, transforms
-// Version: 1.2.0 - the canvas's turned frame, rotation handle and kept rotation centre
-// Version: 1.1.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasBezierPath.h"

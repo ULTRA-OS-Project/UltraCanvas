@@ -16,14 +16,6 @@
 // Axis indices: 0 = value axis (pane 0), 1 = domain axis (categories or
 // numeric x), 2.. = the value axes of panes 1.. (ValueAxisOfPane).
 //
-// Version: 1.3.0 - bands between two series, onPointClick, a series without a line;
-//                  ShowControlChart draws varying limits, stages, excluded points,
-//                  notes and specification limits
-// Version: 1.2.0 - per-series line shape, marker, legend and tooltip switches;
-//                  per-point marker styles and tooltip notes; stacked panes
-// Version: 1.1.0 - SetValueAtLeast
-// Version: 1.0.0
-// Last Modified: 2026-11-06
 // Author: UltraCanvas Framework
 #pragma once
 

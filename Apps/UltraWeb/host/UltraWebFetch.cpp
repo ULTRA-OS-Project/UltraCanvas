@@ -2,9 +2,6 @@
 // An app's fetch: the rules (UltraWebFetch.h). The UltraNet service is in
 // UltraWebNetworkFetch.cpp, so the browser runtime (Apps/UltraWeb/browser),
 // which has no UltraNet, builds the rules alone.
-// Version: 0.2.1 - the network service moved to UltraWebNetworkFetch.cpp
-// Version: 0.2.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebFetch.h"

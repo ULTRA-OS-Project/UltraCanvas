@@ -16,15 +16,6 @@ The rules:
   campaign, placement, country and day. A click row holds no account and no
   address, and goes after a month. An order names its click only through
   the token its buyer's store kept and sent with the checkout.
-
-Version: 0.9.0 - put_policy_in_force; a product's campaign waits (listing_ads.py)
-Version: 0.8.0 - a shop's places opened by the operator (set_placement,
-                 open_area); direct ads in the library
-Version: 0.7.0 - a top-up through any payment provider (topup_reported)
-Version: 0.6.0 - search words and what was searched, an offer per place,
-                 the policy, who of a publisher may do what, suggestions,
-                 the public library, a report as CSV
-Version: 0.5.0
 """
 
 from __future__ import annotations
@@ -42,6 +33,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import F, Max, Min, Sum
 from django.utils import timezone
 
+from ..accounts import shield
 from ..store import constants as store_constants
 from ..store.models import Publisher, PublisherMember, Setting
 from ..store.services import audit
@@ -438,13 +430,9 @@ def clicked(token: str, *, address: str = "", own: bool = False) -> Click | None
     elif campaign.standing()[0] != "running":
         reason = "ended"
     elif address:
-        name = f"promote-burst:{campaign.pk}:{address}"
-        if not cache.add(name, 1, 600):
-            try:
-                if cache.incr(name) > int(number("burst_clicks")):
-                    reason = "burst"
-            except ValueError:
-                pass
+        # In the database, the same for every worker process (accounts/shield.py).
+        if shield.over("promote-burst", shield.digest(f"promote-burst {campaign.pk} {address}"), max(1, int(number("burst_clicks"))), 600):
+            reason = "burst"
     try:
         with transaction.atomic():
             click = Click.objects.create(jti=data["j"], campaign=campaign, placement=placement, country=data.get("k", ""), price=price,

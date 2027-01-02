@@ -2,12 +2,6 @@
 // The framework's elements in ChatCube's look (ChatCubeTheme): a label, a
 // button and an icon button, a text field, the logo, a row - what the main
 // window and the Edit profile window are built of, so both look the same.
-// Version: 0.3.0 - MakeCheckbox and MakeChoice (out of the main and the Settings window), MakeIcon and
-//                  MakeScrollPage, for the terms, the report and those two windows
-// Version: 0.2.0 - the look follows a change while ChatCube runs: every element styled here is
-//                  styled again (OnLook, ChatCubeTheme.h); a label's colour is a role
-// Version: 0.1.0 - out of ChatCubeWindow.cpp, for the Edit profile window too
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

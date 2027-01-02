@@ -16,8 +16,6 @@
 // too, on an unsecured session made for it. The tests' simulated device works
 // that way.
 //
-// Version: 1.1.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #pragma once

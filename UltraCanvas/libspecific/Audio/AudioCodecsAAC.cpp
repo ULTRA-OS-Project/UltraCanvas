@@ -13,12 +13,6 @@
 //      on a desktop with no AAC library installed at all -, on Windows Media
 //      Foundation (AudioDecoderWindows.cpp), on macOS and iOS AudioToolbox
 //      (AudioDecoderApple.cpp), on Android MediaCodec (AudioDecoderAndroid.cpp).
-// Version: 0.2.1 - GStreamer is started in one place (GStreamerStart), with the codecs that came
-//                  with the framework; a damaged file ends at once on a busy computer too
-// Version: 0.2.0 - the system decoder of Windows, macOS, iOS and Android; what the
-//                  system decodes is asked, not assumed (PlatformDecodes);
-//                  a file GStreamer cannot read fails at once, not in 10 s
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_ENABLE_AUDIO

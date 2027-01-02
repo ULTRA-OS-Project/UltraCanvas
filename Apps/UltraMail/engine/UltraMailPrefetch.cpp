@@ -1,6 +1,4 @@
 // Apps/UltraMail/engine/UltraMailPrefetch.cpp
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailPrefetch.h"
 

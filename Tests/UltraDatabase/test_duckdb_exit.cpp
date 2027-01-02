@@ -8,11 +8,14 @@
 // DuckDB uses its own after that, and crashed about one time in two. With
 // "beginning", queries that begin just as the program ends: DuckDB forgets a
 // stop that comes before the statement does, and the exit waited for the
-// query's end. Its own program, since all of it happens after main - and
+// query's end. With "working", other threads that go on running statements as
+// the program ends, on databases the main thread never touched: DuckDB 2
+// builds tables of its own as it first runs a statement, which the exit
+// destroys before any handler registered by then, and who still used them
+// crashed. Its own program, since all of it happens after main - and
 // against the core's DLL on Windows, where a DLL's own exit handlers come too
 // late for any of it. 0: closed; 77: no DuckDB here
 // (a failure where ULTRADB_TEST_DUCKDB_REQUIRED is set).
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraDatabase/UltraDatabase.h>
 
@@ -116,6 +119,66 @@ int EndingAsQueriesBegin() {
     return 0;
 }
 
+constexpr int kWorkers = 4;
+std::atomic<int> working{0};
+std::atomic<int> stoppedWorking{0};
+std::atomic<int> endedOtherwise{0};
+
+// Registered after the driver's handler and before the first statement, so
+// DuckDB's tables of then are gone as this runs, and the driver's handler is
+// still to come.
+void Linger() { std::this_thread::sleep_for(std::chrono::milliseconds(300)); }
+
+void AfterTheWorkers() {
+    for (int i = 0; i < 1000 && stoppedWorking < kWorkers; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    if (stoppedWorking < kWorkers) Fail("a thread still runs statements after the end");
+    if (endedOtherwise > 0) Fail("a statement was not stopped but failed");
+    std::printf("UltraDatabaseDuckdbExit: stopped while working\n");
+}
+
+// Statements and cursors, one after the other, until one is turned away.
+void WorkOn(const std::string& name) {
+    UltraDbResult r = UltraDb_Exec(name, "CREATE TABLE t(a BIGINT, b VARCHAR)");
+    for (bool first = true; r; first = false) {
+        r = UltraDb_Exec(name, "INSERT INTO t SELECT range, 'text ' || range FROM range(500)");
+        UltraDbResultSet rows;
+        if (r) r = UltraDb_Query(name, "SELECT b, count(*) FROM t WHERE b > 'text 2' GROUP BY b ORDER BY b", {}, rows);
+        if (r) {
+            const UltraDbHandle cursor = UltraDb_OpenCursor(name, "SELECT a, b FROM t WHERE b <> 'text 7'", {}, &r);
+            for (bool exhausted = false; r && !exhausted;) r = UltraDb_FetchRows(cursor, 1000, rows, exhausted);
+            UltraDb_CloseCursor(cursor);
+        }
+        if (r && first) ++working;
+    }
+    if (r.code != UltraDbResultCode::Cancelled && r.code != UltraDbResultCode::Misuse) {
+        std::fprintf(stderr, "UltraDatabaseDuckdbExit: %s\n", r.message.c_str());
+        ++endedOtherwise;
+    }
+    ++stoppedWorking;
+}
+
+int EndingWhileOthersWork() {
+    (void)UltraDb_HasConnection("app");
+    std::atexit(AfterTheWorkers);
+    std::thread([] {
+        if (const UltraDbResult loaded = UltraDb_LoadDuckdb(); !loaded) NoDuckdb(loaded);
+        for (int i = 0; i < kWorkers; ++i) {
+            UltraDbConnectionConfig cfg;
+            cfg.driver = "duckdb";
+            cfg.name = "worker" + std::to_string(i);
+            cfg.database = ":memory:";
+            cfg.options["threads"] = "2";
+            Must(UltraDb_RegisterConnection(cfg), "register");
+            Must(UltraDb_OpenConnection(cfg.name), "open");
+        }
+    }).join();
+    std::atexit(Linger);
+    for (int i = 0; i < kWorkers; ++i) std::thread(WorkOn, "worker" + std::to_string(i)).detach();
+    while (working + stoppedWorking < kWorkers) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    return 0;
+}
+
 constexpr int kLeftOpen = 4;
 
 void CloseTheRest() {
@@ -141,6 +204,7 @@ int ClosedByAHandler() {
 int main(int argc, char** argv) {
     if (argc > 1 && std::strcmp(argv[1], "handler") == 0) return ClosedByAHandler();
     if (argc > 1 && std::strcmp(argv[1], "beginning") == 0) return EndingAsQueriesBegin();
+    if (argc > 1 && std::strcmp(argv[1], "working") == 0) return EndingWhileOthersWork();
 
     (void)UltraDb_HasConnection("app");   // the manager's tables, for AfterTheDriver
     // A name of its own, so two runs at once do not meet.

@@ -11,7 +11,6 @@
 // Point ULTRANET_PROBE_FTP_URL at a writable directory on a real FTP server
 // (e.g. ftp://user:pass@host/probe/) to upgrade this whole area to verified
 // WORKING entries.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ApiStatus.h"

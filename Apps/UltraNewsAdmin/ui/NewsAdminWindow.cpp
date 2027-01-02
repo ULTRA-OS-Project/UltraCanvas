@@ -1,7 +1,4 @@
 // Apps/UltraNewsAdmin/ui/NewsAdminWindow.cpp
-// Version: 0.4.0 - a post's picture is any picture, drawing or 3D model (FileLoader's list); what the
-//                  service does not take is sent as PNG or JPEG
-// Version: 0.3.1
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NewsAdminWindow.h"
 
@@ -175,7 +172,7 @@ void SignInDialog(UltraCanvasWindowBase* parent, const NewsAdminSettings& settin
             errorOut->SetText(Tr("Enter the email and the password of your operator account."));
             return;
         }
-        // The operator's session is the portal's, the one UltraFeedback Admin signs in with.
+        // The operator's session is the portal's, the one UltraAdminSupport signs in with.
         const auto session = UltraFeedback::AdminClient::SignIn(next.signInUrl, next.email, passwordIn->GetText(), Trimmed(codeIn->GetText()));
         if (!session) {
             errorOut->SetText(session.error.code == "two_factor_required"
@@ -676,7 +673,7 @@ void NewsAdminWindow::ShowPreview() {
     pane.AddChild(Ui::MakeLine("napDesktopCaption", Tr("On the desktop"), Ui::SizeSmall(), LabelVariant::Muted, FontWeight::Bold));
     auto widget = Ui::MakeColumn("napWidget", 4);
     widget->SetBackgroundColor(roles.panel);
-    widget->SetBorders(1, roles.line, 8);
+    widget->SetBorders(1, roles.line, ThemeRadius::Surface);
     widget->SetPadding(10);
     widget->AddChild(Ui::MakeLine("napWidgetTitle", "ULTRA OS News", Ui::SizeBody(), LabelVariant::Body, FontWeight::Bold));
     widget->AddChild(Ui::MakeLine("napWidgetFrom", Tr("From the ULTRA OS team"), Ui::SizeSmall(), LabelVariant::Muted));
@@ -708,7 +705,7 @@ void NewsAdminWindow::ShowPreview() {
     pane.AddChild(Ui::MakeLine("napPageCaption", Tr("On the news page"), Ui::SizeSmall(), LabelVariant::Muted, FontWeight::Bold));
     auto page = Ui::MakeColumn("napPage", 8);
     page->SetBackgroundColor(roles.well);
-    page->SetBorders(1, roles.line, 8);
+    page->SetBorders(1, roles.line, ThemeRadius::Surface);
     page->SetPadding(12);
     std::string line = CategoryLabel(post.category) + "  ·  " + day;
     if (post.pinned) line = Tr("Pinned") + "  ·  " + line;

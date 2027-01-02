@@ -1,8 +1,5 @@
 // Apps/ChatCube/ui/ChatCubeForwardWindow.cpp
 // Where forwarded messages go - see the header.
-// Version: 0.1.1 - the search ignores capitals in every script; an accent may be left out
-// Version: 0.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeForwardWindow.h"
@@ -13,6 +10,7 @@
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCheckbox.h"
 #include "UltraCanvasContainer.h"
+#include "UltraCanvasImageElement.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasTextUtils.h"
@@ -30,7 +28,10 @@ namespace {
 constexpr int kWindowWidth = 440;
 constexpr int kWindowHeight = 600;
 constexpr int kContentWidth = 392;
-constexpr int kChatRow = 30;
+constexpr int kChatRow = 34;
+constexpr float kAvatarRadius = 13.0f;
+constexpr float kAvatarGap = 8.0f;      // the box, the picture, the name: between each two
+constexpr int kPreviewPicture = 32;     // as in the bar over the field that says what is replied to
 
 std::shared_ptr<UltraCanvasContainer> Column(const std::string& id, int gap) {
     auto c = std::make_shared<UltraCanvasContainer>(id);
@@ -51,6 +52,27 @@ void StyleScrollingBox(const std::shared_ptr<UltraCanvasContainer>& box) {
         c.SetBorders(1.0f, L().line, kControlRadius);
     });
 }
+
+// A chat to tick: its picture - or the initials, or the group's mark, as the
+// chat list has them - between the box and the name.
+class ChatChoice : public UltraCanvasCheckbox {
+public:
+    ChatChoice(const std::string& label, const ChatCubeForwardWindow::Chat& chat)
+        : UltraCanvasCheckbox("cc-forward-chat", 0, 0, static_cast<float>(kContentWidth - 30), kChatRow, label),
+          chat_(chat) {}
+
+    void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override {
+        UltraCanvasCheckbox::Render(ctx, dirtyRect);
+        ctx->PushState();
+        const Point2Dd centre(indicatorRect.x + indicatorRect.width + kAvatarGap + kAvatarRadius, GetHeight() / 2.0);
+        PaintAvatar(ctx, centre, kAvatarRadius, chat_.title, chat_.colourKey, chat_.isGroup, chat_.avatarPath,
+                    CurrentLook());
+        ctx->PopState();
+    }
+
+private:
+    const ChatCubeForwardWindow::Chat chat_;
+};
 
 } // namespace
 
@@ -77,7 +99,7 @@ std::string ChatCubeForwardWindow::NetworkName(const std::string& providerId) co
 }
 
 void ChatCubeForwardWindow::Show(UltraCanvasWindowBase* host, std::vector<Network> networks,
-                                 const std::string& preview) {
+                                 const std::string& preview, const std::string& picture) {
     networks_ = std::move(networks);
     if (networks_.empty()) return;
     if (!IsOpen()) {
@@ -88,6 +110,7 @@ void ChatCubeForwardWindow::Show(UltraCanvasWindowBase* host, std::vector<Networ
         window_->RaiseAndFocus();
     }
     preview_->SetText(preview);
+    previewPicture_->SetVisible(!picture.empty() && previewPicture_->LoadFromFile(picture));
     note_->SetText("");
     // One network: no question which.
     if (networks_.size() == 1) ShowChats(networks_.front().providerId);
@@ -164,19 +187,30 @@ void ChatCubeForwardWindow::Build(UltraCanvasWindowBase* host) {
     noChats_ = MakeLabel("cc-forward-no-chats", "", kTextFont, &Look::inkMuted);
     noChats_->SetWrap(TextWrap::WrapWord);
     chatPage_->AddChild(noChats_);
-    // What goes: on a tint, as a quote is.
-    auto what = std::make_shared<UltraCanvasContainer>("cc-forward-what");
-    what->layout.SetFlexColumn().SetFlexGap(2).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    what->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    // What goes: on a tint, its picture beside its words, as a quote is.
+    auto what = MakeRow("cc-forward-what", 8);
     OnLook(what, [](UltraCanvasContainer& c) {
         c.SetBackgroundColor(L().well);
         c.SetBorders(1.0f, L().line, kControlRadius);
     });
     what->SetPadding(6, 10, 6, 10);
-    what->AddChild(MakeLabel("cc-forward-what-caption", Tr("Forwarding"), 9.0f, &Look::inkMuted));
+    previewPicture_ = std::make_shared<UltraCanvasImageElement>("cc-forward-preview-picture", 0, 0, kPreviewPicture,
+                                                                kPreviewPicture);
+    previewPicture_->SetFitMode(ImageFitMode::Cover);
+    previewPicture_->SetBorderRadius(5.0f);
+    previewPicture_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    previewPicture_->size.width = CSSLayout::Dimension::Px(static_cast<float>(kPreviewPicture));
+    previewPicture_->size.height = CSSLayout::Dimension::Px(static_cast<float>(kPreviewPicture));
+    previewPicture_->SetVisible(false);
+    what->AddChild(previewPicture_);
+    auto words = std::make_shared<UltraCanvasContainer>("cc-forward-what-words");
+    words->layout.SetFlexColumn().SetFlexGap(2).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    words->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    words->AddChild(MakeLabel("cc-forward-what-caption", Tr("Forwarding"), 9.0f, &Look::inkMuted));
     preview_ = MakeLabel("cc-forward-preview", "", kTextFont);
     preview_->SetWrap(TextWrap::WrapWord);
-    what->AddChild(preview_);
+    words->AddChild(preview_);
+    what->AddChild(words);
     chatPage_->AddChild(what);
     note_ = MakeInput("cc-forward-note", Tr("Add a message (optional)"), kContentWidth);
     note_->onEnterPressed = [this](const std::string&) {
@@ -239,12 +273,12 @@ void ChatCubeForwardWindow::FillChats() {
         const std::string title = chat.title.empty() ? chat.conversationId : chat.title;
         if (!UltraLocalisation::ContainsText(title, words)) continue;
         const std::string label = chat.isGroup ? TrF("{0} (group)", title) : title;
-        auto box = std::make_shared<UltraCanvasCheckbox>("cc-forward-chat", 0, 0,
-                                                         static_cast<float>(kContentWidth - 30), kChatRow, label);
+        auto box = std::make_shared<ChatChoice>(label, chat);
         box->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         OnLook(box, [](UltraCanvasCheckbox& b) {
             CheckboxVisualStyle st = CheckboxVisualStyle::FromTheme(UltraCanvasTheme::Current(), b.GetVisualStyle());
             st.base.fontSize = kTextFont;
+            st.base.textSpacing = static_cast<int>(2 * kAvatarGap + 2 * kAvatarRadius);   // the picture's room
             st.base.textColor = L().ink;
             st.boxColor = L().panel;
             st.boxBorderColor = L().lineStrong;

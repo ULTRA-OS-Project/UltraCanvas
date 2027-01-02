@@ -4,11 +4,6 @@
 # library: routes in, a folder of pages, a hashed stylesheet and hashed
 # script modules out. The stylesheet and the scripts under resources/ are
 # compiled into the library, so it needs no file beside it at run time.
-# Version: 0.5.0 - swap.js, the swap navigation
-# Version: 0.4.0 - the preview server, Brotli (optional) for the .br copies
-# Version: 0.2.0 - the Markdown docs, the search, toc, tabs and copy modules
-# Version: 0.1.0
-# Last Modified: 2026-11-17
 # Author: UltraCanvas Framework / ULTRA OS
 
 # resources/<file> -> a byte array in generated/UltraSiteResources.h. Done

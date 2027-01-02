@@ -1,5 +1,4 @@
 // Apps/UltraDBAdmin/relay/RelayWebSocket.cpp
-// Version: 0.3.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "RelayWebSocket.h"
 

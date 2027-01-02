@@ -34,9 +34,6 @@
 // element tells a test what happened: data-ultracanvas-runtime-source
 // ("extension" or "site") and data-ultracanvas-state ("running" or "failed").
 //
-// Version: 0.3.0 - data-runtime-threads: an app for the threaded runtime (libvips)
-// Version: 0.2.0 - data-files: the app's file package
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 (function () {
     "use strict";

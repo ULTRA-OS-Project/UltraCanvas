@@ -13,8 +13,6 @@
 #     the library's uninstrumented copies of them (an archive member whose
 #     every symbol is already defined is never linked). html-fuzz.yml runs
 #     them.
-# Version: 1.0.1
-# Last Modified: 2026-12-31
 # Author: UltraCanvas Framework
 
 set(UC_FUZZ_DIR ${CMAKE_CURRENT_LIST_DIR})

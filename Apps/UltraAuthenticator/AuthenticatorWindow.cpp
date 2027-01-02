@@ -1,8 +1,4 @@
 // Apps/UltraAuthenticator/AuthenticatorWindow.cpp
-// Version: 0.6.0 - every text in the person's language; band, actions and cards are flex rows, so a longer text makes
-//                  room for itself (the Recovery button lay over the settings icon)
-// Version: 0.5.0 - the colours follow the look (Theme.h)
-// Version: 0.4.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "AuthenticatorWindow.h"
@@ -491,6 +487,14 @@ void AuthenticatorWindow::Lock(const std::string& reason) {
     if (window_ && !window_->IsMinimized()) ShowLockScreen();
 }
 
+bool AuthenticatorWindow::QuitLocked() {
+    if (!locked_) return false;
+    ClearClipboardIfOurs();
+    store_.Close();
+    app_.RequestExit();
+    return true;
+}
+
 void AuthenticatorWindow::ShowLockScreen() {
     if (lockDialog_) return;
 
@@ -506,11 +510,7 @@ void AuthenticatorWindow::ShowLockScreen() {
         if (!unlocked) return unlocked.message;
         return std::string();
     };
-    dialog->onQuit = [this]() {
-        ClearClipboardIfOurs();
-        store_.Close();
-        app_.RequestExit();
-    };
+    dialog->onQuit = [this]() { QuitLocked(); };
     dialog->onForgot = [this]() { OpenRecoverVaultDialog(); };
     dialog->onResult = [this](DialogResult result) {
         lockDialog_.reset();

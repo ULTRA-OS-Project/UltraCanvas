@@ -1,9 +1,5 @@
 // Apps/UltraPress/ui/UltraPressSettings.cpp
 // See UltraPressSettings.h.
-// Version: 0.9.0 - the look is system, light or dark
-// Version: 0.8.7 - NormalPath public
-// Version: 0.8.5 - over the framework's UltraCanvasAppSettings
-// Version: 0.8.4
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressSettings.h"
 

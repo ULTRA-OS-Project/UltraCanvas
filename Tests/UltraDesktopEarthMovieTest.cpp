@@ -8,8 +8,6 @@
 //
 // `--movie <collection folder> <view> <file>` makes a movie of the last week
 // of a real collection (its folder holds one folder per view).
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopEarthArchive.h"

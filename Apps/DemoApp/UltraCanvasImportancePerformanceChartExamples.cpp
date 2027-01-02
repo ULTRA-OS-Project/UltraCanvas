@@ -1,10 +1,6 @@
 // Apps/DemoApp/UltraCanvasImportancePerformanceChartExamples.cpp
 // Importance-performance chart examples: Slack's zones, smooth and stepped,
 // over the service factors of an invented parcel carrier
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the chart and its
-//                  controls in cards, every text wraps, the listing as tall as it needs
-// Version: 1.0.0
-// Last Modified: 2026-10-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

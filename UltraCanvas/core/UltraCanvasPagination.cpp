@@ -1,7 +1,5 @@
 // core/UltraCanvasPagination.cpp
 // Platform-independent pagination control implementation.
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPagination.h"
@@ -292,7 +290,8 @@ namespace UltraCanvas {
         }
 
         ctx->DrawFilledRectangle(item.rect, fill, style.borderWidth,
-                                 style.cellBorderColor, style.cornerRadius);
+                                 style.cellBorderColor,
+                                 ThemeCorners(style.cornerRadius, item.rect.width, item.rect.height));
 
         if (item.type == ItemType::PageNumber) {
             drawCentered(std::to_string(item.page), textCol);

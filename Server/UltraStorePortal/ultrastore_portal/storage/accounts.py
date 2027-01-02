@@ -12,9 +12,6 @@ nothing new.
 - **What the staff sees** is how much an account keeps and in how many files;
   no name of a file.
 - Every change is in the audit log, with its reason.
-
-Version: 0.2.0 - the mail names the address to write to
-Version: 0.1.0
 """
 
 from __future__ import annotations
@@ -32,6 +29,7 @@ from django.utils import timezone
 
 from ..accounts.models import User
 from ..billing.models import Order
+from ..feedback import conversations
 from ..identity import hosts
 from ..store.models import AuditEntry
 from ..store.services import audit
@@ -140,7 +138,7 @@ def stop(user, why: str, actor) -> None:
     row.save(update_fields=["stopped", "because"])
     files.end_uploads(user)
     audit(actor, "storage.account.stop", "account", str(user.pk), message=why)
-    _tell(user, "your cloud storage takes no new files", because=why, stopped=True)
+    _tell(user, "your cloud storage takes no new files", because=why, stopped=True, answer=_conversation(user, why, actor))
 
 
 @transaction.atomic
@@ -172,12 +170,22 @@ def _keep(row: AccountStorage) -> None:
         row.save()
 
 
+def _conversation(user, why: str, actor) -> str:
+    """The decision as a conversation of the person's with the team, where
+    they can answer it (feedback/conversations.py): its address."""
+    item = conversations.begin_by_team(
+        who={"id": str(actor.pk), "name": actor.shown_to_people or hosts.brand()}, author=user, about="decision:storage", mailed=False, title="Your cloud storage takes no new files",
+        body=f"From now on your account stores nothing new.\n\nThe reason: {why}\n\nNothing is deleted: you can fetch, move and delete every file you keep. "
+             "If you think this is a mistake, or have a question, answer here.")
+    return conversations.link(item.help)
+
+
 def _tell(user, subject: str, **context) -> None:
     """The mail about what happened, once it did. If it cannot be sent, it
     still happened, and the storage page says so too."""
     def send() -> None:
         try:
-            body = render_to_string("mail/storage_stopped.txt", {"user": user, "brand": hosts.brand(), "page": hosts.store_url("storage:home"), "support": settings.SUPPORT_EMAIL, **context})
+            body = render_to_string("mail/storage_stopped.txt", {"user": user, "brand": hosts.brand(), "page": hosts.store_address("storage:home"), "support": settings.SUPPORT_EMAIL, **context})
             EmailMessage(f"{hosts.brand()}: {subject}", body, None, [user.email], reply_to=[settings.SUPPORT_EMAIL]).send()
         except Exception:   # noqa: BLE001 - the mail server, whatever it says
             log.exception("The mail about the cloud storage could not be sent to account %s", user.pk)

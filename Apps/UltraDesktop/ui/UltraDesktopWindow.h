@@ -41,70 +41,6 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
-// Version: 0.29.0 - a drawing or a 3D model as the wallpaper (wallpaperPictures_, TickWallpaperPictures,
-//                  DeskScreen::wallpaperSize)
-// Version: 0.28.0 - DeskScreen::speakerSymbol: the loudspeaker's item shows a headset while the sound goes to one
-// Version: 0.27.0 - ApplyShortcuts, RunShortcut, ShortcutText in place of a member per shortcut
-// Version: 0.26.0 - the monitor in use (usedArea_, UseScreenAt, UsePointerScreen, FollowWindow)
-// Version: 0.25.0 - ToggleToDoBoard in place of OpenToDo
-// Version: 0.24.0 - BuildClock(place), OpenClockSettings, SetClock: the toolbar's clock and its window
-// Version: 0.23.1 - the network rates over the time between two readings (pendingAt_, lastActivityAt_)
-// Version: 0.23.0 - the live Earth as the background (liveWallpaper_), how a background fits the screen
-// Version: 0.20.0 - OpenTrafficPanel, ApplyTrafficIcons removed with the upload and download icons;
-//                  traffic_ is the newest rates
-// Version: 0.19.0 - a taskbar shows every running application or its own screen's (appsShown):
-//                  TaskbarScreens, windowScreens_, CheckWindowScreens
-// Version: 0.18.0 - bars on every screen, each screen's own (DeskScreen, ForEachScreen, OpenScreen); the
-//                  toolbar on any edge (BuildToolbar, BuildStrip); the running applications ordered by
-//                  last use (ArrangeRunning)
-// Version: 0.17.0 - a program's number from its desktop notice too (PublishNotice: ChatCube, UltraMail
-//                  on every system), on a pinned button while the program has no running one
-//                  (UpdatePinnedBadges); the info panel's Chat item (ChatCube's notice)
-// Version: 0.16.0 - the running buttons show the number a program puts on its icon (unread messages:
-//                  UltraCanvasLauncherCounts, launcherCounts_), in red; the count of windows in grey
-// Version: 0.15.0 - SwitchWindows: Alt+Tab's overview of the open windows (UltraDesktopWindowSwitcher),
-//                  the most recently used first (recentWindows_), where the desktop owns the session
-// Version: 0.14.0 - WatchIdle: the screen dimmed and the computer suspended while nobody is at it,
-//                  where the desktop is the one that has to (UltraDesktopIdleWatch.h)
-// Version: 0.13.0 - WatchBattery: the battery warnings at two levels
-// Version: 0.12.0 - OpenTrayPanel: the other programs' tray icons behind the info bar's "Other" button
-// Version: 0.11.1 - InfoItemHeader: an info-bar icon's menu titled with its name, with an on/off switch
-// Version: 0.11.0 - the widgets: the weather beside the clock (BuildWeatherItem), the weather
-//                  panel, the widget board (ToggleWidgetBoard), widgetHub_ feeding all three
-// Version: 0.10.1 - OpenTrafficPanel, traffic_: the download and upload icons open the traffic panel
-// Version: 0.10.0 - the layouts: BuildBarsLayout / BuildDockLayout / BuildPanelLayout from shared group builders, PlaceDock, OpenBeside
-// Version: 0.9.1 - OpenToDo, SetToolAppsOnTaskbar, OnDesktopButton
-// Version: 0.9.0 - files dropped on the wallpaper go to the Sticker board's
-//                  "Unsorted" category or into the Desktop folder, shown as
-//                  icons (DropFiles, SetDropTarget, UltraDesktopDesktopIcons)
-// Version: 0.8.0 - context menus on the wallpaper (wallpaper, theme, the
-//                  taskbar's edge, display settings) and on the bars (the
-//                  taskbar's edge); a light theme (BarPalette, Bars); the
-//                  clock back at the top of the right bar
-// Version: 0.7.0 - an application's windows share one taskbar button with a
-//                  count; resting the pointer on it shows the windows'
-//                  pictures to choose from (UltraDesktopWindowPreviews)
-// Version: 0.5.2 - the screenshot button opens UltraSnip (OpenSnip, its menu of
-//                  shapes and the recording, Super+Shift+S), the plain capture as the fallback
-// Version: 0.6.0 - the Wi-Fi and Bluetooth panels (join, pair, connect),
-//                  and the USB, keyboard, webcam, microphone and battery
-//                  panels behind the info panel's icons; the USB drives'
-//                  "Safely remove"; on a short screen the info panel's items
-//                  shrink and the least used fold into a menu (FitInfoPanel);
-//                  programs that start with the desktop (StartStartupPrograms)
-// Version: 0.5.1 - on X11 the desktop covers the primary monitor and puts
-//                  wallpaper windows on the others, as it does as the
-//                  Windows shell; panels and toasts follow it, and so does
-//                  the desktop itself when the primary moves
-// Version: 0.5.0 - the clock and the date, the clock panel; pinned
-//                  applications; the volume panel; the lock; sign out,
-//                  restart and shut down wherever the platform can; the
-//                  Super tap and Super+L on Linux; tray icons' menus
-// Version: 0.4.0 - Windows: instead of Explorer - the tray icons, sign out,
-//                  restart and shut down, the Win key, every screen
-// Version: 0.3.0 - Windows: in place of the Windows desktop and back
-// Version: 0.2.0 - the notification toasts
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -163,6 +99,9 @@ class UltraDesktopStickerboard;
 class UltraDesktopDesktopIcons;
 class UltraDesktopCategoryBoard;
 class UltraDesktopTasksWindow;
+class UltraDesktopDock;
+class UltraDesktopEdgeBar;
+class UltraDesktopHidingBar;
 class UltraDesktopPopupPanel;
 class UltraDesktopWindowPreviews;
 class UltraDesktopWindowSwitcher;
@@ -363,18 +302,36 @@ private:
     struct EdgeRoom {
         int left = 0, top = 0, right = 0, bottom = 0;
     };
-    static EdgeRoom RoomOfBars(const ScreenBars& bars);
+    EdgeRoom RoomOfBars(const ScreenBars& bars) const;
+    // ... and what a bar in a window of its own covers of the work area while
+    // it is in sight, which the windows do not leave free: the dock, a
+    // taskbar that goes out of their way. Nothing for one that shows at the
+    // pointer's call alone.
+    EdgeRoom RoomOverWorkArea(const ScreenBars& bars) const;
+    // The work area of a screen without that, in its window: where the boards
+    // go, and a panel that no item of the bars opened.
+    UltraCanvas::Rect2Df FreeWorkArea(const DeskScreen& screen) const;
     int  DesiredDesktopCount() const;
     // The layouts (ScreenBars::layout): "bars" - the taskbar and the
     // toolbar, each on its edge; "dock" - a strip along the top and a dock
-    // floating over the wallpaper's foot; "panel" - one panel with words.
+    // at the screen's foot; "panel" - one panel with words.
     bool DockLayout() const;
     bool PanelLayout() const;
     void BuildBarsLayout();
     void BuildDockLayout();
     void BuildPanelLayout();
-    // Centres the dock in the work area for the applications it holds now.
-    void PlaceDock();
+    void NameDockItems(const std::shared_ptr<UltraCanvas::UltraCanvasToolbar>& group);
+    std::string ApplicationName(const UltraCanvas::DesktopWindowInfo& window);
+    // The bar of the screen in use that has a window of its own - the dock,
+    // the hiding taskbar - or none; opened at its place in the desktop's
+    // window, `width` x `height`; and told what the windows do on its screen:
+    // one in its place, a program that has the whole screen.
+    UltraDesktopEdgeBar* EdgeBar() const;
+    void PlaceEdgeBar(int width, int height);
+    void CheckEdgeBar();
+    // Whether something the running applications' buttons opened is open on
+    // the screen in use: its bar stays then (UltraDesktopEdgeBar::staysOpen).
+    std::function<bool()> PreviewsOpenHere();
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildTaskbar(bool vertical);
     // The toolbar: upright, the clock at its head; or lying (BuildStrip),
     // the clock at its right end. `withSystem`: the ULTRA OS settings lead
@@ -413,18 +370,20 @@ private:
     // left of a toolbar on the right, `width` the menu's.
     int ToolbarMenuX(int windowX, int width) const;
     std::vector<UltraCanvas::MenuItemData> LayoutItems();
+    std::vector<UltraCanvas::MenuItemData> DockItems();
     void SetLayout(const std::string& screen, const std::string& layout);
     // The bars' colours in the settings' theme (dark or light).
     const BarPalette& Bars() const;
-    // The menu entries that move the taskbar to another edge, and the
-    // theme's; shared by the desktop's menu and the bars'.
-    std::vector<UltraCanvas::MenuItemData> TaskbarEdgeItems();
+    // The menu entries that move the taskbar to another edge and say when it
+    // is seen, and the theme's; shared by the desktop's menu and the bars'.
+    std::vector<UltraCanvas::MenuItemData> TaskbarItems();
     std::vector<UltraCanvas::MenuItemData> ThemeItems();
     // A right click on the bars' ground (not on a button): the taskbar's
     // edge, the theme and the desktop's settings.
     void ShowBarMenu(int windowX, int windowY);
     void InstallBarMenu(const std::shared_ptr<UltraCanvas::UltraCanvasToolbar>& group);
     void SetTaskbarEdge(const std::string& screen, TaskbarEdge edge);
+    void SetTaskbarShow(const std::string& show);   // kBarShows
     // The look of every application ("dark", "light", "system"), written to
     // Appearance.conf; FollowLook rebuilds the bars when the look in force
     // changes, wherever it was changed.
@@ -911,12 +870,11 @@ private:
         // The panel layout's services with words (Wi-Fi, Bluetooth, ...).
         std::shared_ptr<UltraCanvas::UltraCanvasToolbar> infoRows;
         std::string speakerSymbol;   // the icon the loudspeaker's item shows: "speaker.svg" or "headset.svg"
-        // The dock layout's dock, where PlaceDock last put it, the width it
-        // gave the running band (-1: its own) and the number of pins.
-        std::shared_ptr<UltraCanvas::UltraCanvasContainer> dock;
-        float dockLeft = -1.0f;
-        float dockRunningWidth = -1.0f;
-        int dockPinnedCount = 0;
+        std::string microphoneSymbol;   // ... and the microphone's: "mic.svg" or "mic-off.svg"
+        std::string webcamSymbol;       // ... and the webcam's: "webcam.svg" or "webcam-off.svg"
+        // The dock layout's dock; the bars layout's taskbar while it hides
+        std::shared_ptr<UltraDesktopDock> dock;
+        std::shared_ptr<UltraDesktopHidingBar> hidingTaskbar;
         // The clock with the day and the date, as DesktopSettings::clock says.
         std::unique_ptr<UltraDesktopToolbarClock> clock;
         std::shared_ptr<UltraCanvas::UltraCanvasContainer> weatherItem;
@@ -970,6 +928,12 @@ private:
     bool idleOnBattery_ = false;
     bool idleInhibited_ = false;
     std::map<uint64_t, std::string> runningTitles_;
+    // The windows on the screens now, of this desktop (CheckEdgeBar)
+    struct FrontWindow {
+        uint64_t id = 0;
+        bool active = false, maximized = false;
+    };
+    std::vector<FrontWindow> frontWindows_;
     uint64_t nextRunningItem_ = 0;
     std::shared_ptr<UltraDesktopWindowPreviews> previews_;
     std::unique_ptr<UltraDesktopWindowSwitcher> switcher_;
@@ -1025,6 +989,21 @@ private:
     bool speakerPending_ = false;
     UltraCanvas::DesktopAudioOutput pendingSpeaker_;
     int pollsSinceSpeaker_ = 0;
+    // Every microphone / every camera switched off: read by the poll, shown
+    // by ShowDeviceActivity.
+    bool pendingMicrophonesOff_ = false;
+    bool pendingCamerasOff_ = false;
+    bool microphonesOff_ = false;
+    bool camerasOff_ = false;
+    bool devicePollNow_ = false;        // the next reading at once, not after the wait
+    // Shared with the panels' worker threads, which may outlive the window:
+    // whether a program uses them now, and that one has just been switched.
+    struct DeviceUse {
+        std::atomic<bool> webcam{false};
+        std::atomic<bool> microphone{false};
+    };
+    std::shared_ptr<DeviceUse> deviceUse_ = std::make_shared<DeviceUse>();
+    std::shared_ptr<std::atomic<bool>> deviceSwitched_ = std::make_shared<std::atomic<bool>>(false);
     UltraCanvas::DesktopDeviceActivity lastActivity_;
     bool haveLastActivity_ = false;
     std::chrono::steady_clock::time_point lastActivityAt_;   // when lastActivity_ was read

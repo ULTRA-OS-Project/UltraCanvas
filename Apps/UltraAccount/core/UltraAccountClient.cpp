@@ -1,6 +1,4 @@
 // Apps/UltraAccount/core/UltraAccountClient.cpp
-// Version: 0.2.0 - the UltraStore portal's account (UltraAccountClient.h)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraAccountClient.h"
 
@@ -13,6 +11,7 @@
 #include "UltraNet/UltraNetCore.h"
 #include "UltraNet/UltraNetHttp.h"
 #include "UltraNet/UltraNetOAuth2.h"
+#include "UltraNet/UltraNetResultText.h"
 
 #include <cctype>
 #include <chrono>
@@ -78,28 +77,6 @@ Error ParseError() {
 
 constexpr const char* kJson = "application/json";
 constexpr const char* kForm = "application/x-www-form-urlencoded";
-
-// The addresses a token-carrying request may go to, and a page the browser
-// is sent to: https, or http on this machine for a developer's portal. And
-// nothing but the characters an address is written with: the account's
-// document names some of these, and one that is opened in the browser is
-// handed to the system - where a quote, a dollar sign or a backslash would
-// mean something else than an address.
-bool Allowed(const std::string& url) {
-    for (unsigned char c : url) {
-        if (c <= 0x20 || c >= 0x7F || c == '"' || c == '\'' || c == '$' || c == '`' || c == '\\' || c == '<' || c == '>' ||
-            c == '{' || c == '}' || c == '|' || c == '^') {
-            return false;
-        }
-    }
-    if (url.rfind("https://", 0) == 0) return url.size() > 8;
-    for (const char* local : {"http://127.0.0.1", "http://localhost"}) {
-        const std::string prefix = local;
-        if (url.rfind(prefix, 0) != 0) continue;
-        if (url.size() == prefix.size() || url[prefix.size()] == ':' || url[prefix.size()] == '/') return true;
-    }
-    return false;
-}
 
 int64_t Now() {
     return static_cast<int64_t>(std::time(nullptr));
@@ -167,6 +144,28 @@ Result<Done> Nothing(const Result<std::string>& body) {
 
 } // namespace
 
+// The addresses a token-carrying request may go to, and a page the browser
+// is sent to: https, or http on this machine for a developer's portal. And
+// nothing but the characters an address is written with: the account's
+// document names some of these, and one that is opened in the browser is
+// handed to the system - where a quote, a dollar sign or a backslash would
+// mean something else than an address.
+bool MayCarryASignIn(const std::string& url) {
+    for (unsigned char c : url) {
+        if (c <= 0x20 || c >= 0x7F || c == '"' || c == '\'' || c == '$' || c == '`' || c == '\\' || c == '<' || c == '>' ||
+            c == '{' || c == '}' || c == '|' || c == '^') {
+            return false;
+        }
+    }
+    if (url.rfind("https://", 0) == 0) return url.size() > 8;
+    for (const char* local : {"http://127.0.0.1", "http://localhost"}) {
+        const std::string prefix = local;
+        if (url.rfind(prefix, 0) != 0) continue;
+        if (url.size() == prefix.size() || url[prefix.size()] == ':' || url[prefix.size()] == '/') return true;
+    }
+    return false;
+}
+
 // ===========================================================================
 // The HTTP call, the machine
 // ===========================================================================
@@ -190,8 +189,8 @@ HttpCall UltraNetCall() {
         const UltraNetResult r = UltraNet_HttpRequest(request, response);
         out.status = response.statusCode;
         out.body = response.GetBodyAsString();
-        if (!r && r.code != UltraNetResultCode::HttpError) out.error = r.message.empty() ? "no answer" : r.message;
-        if (!response.IsComplete()) out.error = response.transferError;
+        if (!r && r.code != UltraNetResultCode::HttpError) out.error = UltraNet_FailureText(r);
+        if (!response.IsComplete()) out.error = UltraNet_FailureText(response);
         return out;
     };
 }
@@ -272,7 +271,7 @@ Result<std::string> Client::Ask(const std::string& method, const std::string& ur
                                 const std::string& body, const std::string& contentType) const {
     using R = Result<std::string>;
     if (url_.empty()) return R::Fail(Error{"network", Tr("No account service is set"), 0});
-    if (!Allowed(url_) || !Allowed(url)) {
+    if (!MayCarryASignIn(url_) || !MayCarryASignIn(url)) {
         // The session's tokens travel in these requests.
         return R::Fail(Error{"network", Tr("The account service must be an https:// address"), 0});
     }
@@ -329,12 +328,12 @@ Result<Service> Client::Discover() const {
     // The document is the account's only if it names the address it was
     // read from (OpenID Connect Discovery, 4.3), and what it names must be
     // as safe to send a token to as the account itself.
-    if (s.issuer != url_ || !Allowed(s.authorizationEndpoint) || !Allowed(s.tokenEndpoint) || !Allowed(s.userinfoEndpoint)) {
+    if (s.issuer != url_ || !MayCarryASignIn(s.authorizationEndpoint) || !MayCarryASignIn(s.tokenEndpoint) || !MayCarryASignIn(s.userinfoEndpoint)) {
         return R::Fail(ParseError());
     }
-    if (!s.revocationEndpoint.empty() && !Allowed(s.revocationEndpoint)) s.revocationEndpoint.clear();
-    if (!s.signupPage.empty() && !Allowed(s.signupPage)) s.signupPage.clear();
-    if (!s.accountPage.empty() && !Allowed(s.accountPage)) s.accountPage.clear();
+    if (!s.revocationEndpoint.empty() && !MayCarryASignIn(s.revocationEndpoint)) s.revocationEndpoint.clear();
+    if (!s.signupPage.empty() && !MayCarryASignIn(s.signupPage)) s.signupPage.clear();
+    if (!s.accountPage.empty() && !MayCarryASignIn(s.accountPage)) s.accountPage.clear();
     std::lock_guard<std::mutex> lock(remembered_->mutex);
     remembered_->service = s;
     return R::Succeed(s);
@@ -373,7 +372,7 @@ Result<Session> Client::SignIn(const std::function<void(const std::string& url)>
         if (flow.message.find("access_denied") != std::string::npos) {
             return R::Fail(Error{"denied", Tr("The sign-in was declined in the browser"), 0});
         }
-        return R::Fail(Error{"sign_in_failed", TrF("The sign-in did not work: {0}", flow.message), flow.httpStatus});
+        return R::Fail(Error{"sign_in_failed", TrF("The sign-in did not work: {0}", UltraNet_SignInText(flow)), flow.httpStatus});
     }
     if (!token.IsValid()) return R::Fail(ParseError());
 

@@ -4,9 +4,6 @@
 // choice, and Export, which hands the settings back to the window to run the
 // job. Also the unsaved-changes question. The story wizard and the project
 // settings come in a later release.
-// Version: 0.2.0 - no palette parameter
-// Version: 0.1.0
-// Last Modified: 2026-10-11
 // Author: UltraCanvas Framework
 #pragma once
 

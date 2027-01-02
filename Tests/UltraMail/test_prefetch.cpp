@@ -3,8 +3,6 @@
 // rows around the one being read, a message file prepared like the reading
 // pane reads it, what is kept of it and for how long, the worker that
 // prepares them and the queue that downloads them.
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

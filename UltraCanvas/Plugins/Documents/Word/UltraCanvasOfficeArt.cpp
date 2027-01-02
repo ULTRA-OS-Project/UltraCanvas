@@ -1,9 +1,5 @@
 // Plugins/Documents/Word/UltraCanvasOfficeArt.cpp
 // OfficeArt records shared by the .doc and .ppt readers (UltraCanvasOfficeArt.h).
-// Version: 1.1.0 - a freeform's formulas (pGuides) worked out; an unstated geometry space;
-//                  LibreOffice's arcs
-// Version: 1.0.0 - moved here from the .doc reader, for the .ppt reader
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasOfficeArt.h"
@@ -151,10 +147,15 @@ void ReadProperties(const std::vector<uint8_t>& data, size_t from, size_t to, si
             case 0x0141: shape.geoTop = static_cast<int32_t>(value); break;
             case 0x0142: shape.geoRight = static_cast<int32_t>(value); break;
             case 0x0143: shape.geoBottom = static_cast<int32_t>(value); break;
-            case 0x0147: shape.adjust = static_cast<int32_t>(value); shape.adjustValues[0] = shape.adjust; break;
+            case 0x0147:
+                shape.adjust = static_cast<int32_t>(value);
+                shape.adjustValues[0] = shape.adjust;
+                shape.adjustStated |= 1;
+                break;
             case 0x0148: case 0x0149: case 0x014A: case 0x014B: case 0x014C:                    // adjust2Value ..
             case 0x014D: case 0x014E: case 0x014F: case 0x0150:                                 // adjust10Value
                 shape.adjustValues[id - 0x0147] = static_cast<int32_t>(value);
+                shape.adjustStated |= static_cast<uint16_t>(1u << (id - 0x0147));
                 break;
             case 0x0180: shape.fillType = static_cast<int>(value); break;                      // fillType
             case 0x0181: shape.fillColor = value; break;                                        // fillColor
@@ -256,6 +257,10 @@ bool ReadBlipRecord(const std::vector<uint8_t>& data, size_t at, size_t end, std
             return false;
         }
         if (compression == 0x00) {
+            // No more than deflate could have packed into the bytes there are:
+            // the size is a claim, and the room for it is made before the first
+            // of them is looked at.
+            if (rawSize / 1032 > savedSize) return false;
             image.resize(rawSize);
             mz_ulong out = static_cast<mz_ulong>(rawSize);
             if (mz_uncompress(image.data(), &out, data.data() + start, static_cast<mz_ulong>(savedSize)) != MZ_OK) {
@@ -280,14 +285,16 @@ bool ReadBlipRecord(const std::vector<uint8_t>& data, size_t at, size_t end, std
     } else {
         return false;
     }
-    if (header >= length) return false;
-    image.assign(data.begin() + static_cast<std::ptrdiff_t>(record.body + header),
-                 data.begin() + static_cast<std::ptrdiff_t>(record.end));
-    const bool png = image.size() > 4 && image[0] == 0x89 && image[1] == 'P';
-    const bool jpeg = image.size() > 3 && image[0] == 0xFF && image[1] == 0xD8;
-    if ((mimeType == "image/png" && png) || (mimeType == "image/jpeg" && jpeg)) return true;
     image.clear();
-    return false;
+    if (header >= length) return false;
+    // Its signature before its bytes are copied: the .doc reader tries every
+    // place a picture could begin.
+    const size_t start = record.body + header, size = length - header;
+    const bool png = size > 4 && data[start] == 0x89 && data[start + 1] == 'P';
+    const bool jpeg = size > 3 && data[start] == 0xFF && data[start + 1] == 0xD8;
+    if (!(mimeType == "image/png" ? png : jpeg)) return false;
+    image.assign(data.begin() + static_cast<std::ptrdiff_t>(start), data.begin() + static_cast<std::ptrdiff_t>(record.end));
+    return true;
 }
 
 bool ReadPatternBlip(const std::vector<uint8_t>& data, size_t at, size_t end, std::string& tile) {

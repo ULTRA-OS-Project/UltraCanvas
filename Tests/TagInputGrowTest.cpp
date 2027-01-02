@@ -13,10 +13,6 @@
 //
 // Runs headless under Xvfb. Skips - rather than fails - when there is no
 // display, so it stays usable on a bare CI machine.
-// Version: 1.1.0 - the field starts at one row's height (OneRowHeight), and
-//                  keeps it on its first frame
-// Version: 1.0.0
-// Last Modified: 2026-10-10
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

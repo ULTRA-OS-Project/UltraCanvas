@@ -16,7 +16,6 @@
 //     into the user's documents;
 //   * it is a regular file, a directory or a symlink — never a socket, a
 //     fifo or a device node.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

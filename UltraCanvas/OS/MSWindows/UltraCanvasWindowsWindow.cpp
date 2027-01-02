@@ -1,46 +1,5 @@
 // OS/MSWindows/UltraCanvasWindowsWindow.cpp
 // Complete Windows window implementation with Cairo rendering
-// Version: 1.18.0 - SetBadgeCount: the number up to 99, above it a plus; the digits as large as the
-//                   badge allows, two of them on a rounded square
-// Version: 1.17.0 - RequestAttention: the taskbar button flashes and stays lit until the window is
-//                   activated (FlashWindowEx); SetBadgeCount: a red disc with the number as the
-//                   taskbar button's overlay icon (ITaskbarList3::SetOverlayIcon)
-// Version: 1.16.0 - SetAlwaysOnTop (HWND_TOPMOST / HWND_NOTOPMOST while the window lives); RaiseAndFocus
-//                   keeps a topmost window at the top of the topmost ones, takes the foreground with
-//                   an empty input of its own when Windows still refuses it, and lifts a window that
-//                   was refused over the foreground window all the same
-// Version: 1.15.0 - RaiseAndFocus restores a minimised window and puts it on top of the others
-//                   even where Windows refuses this program the foreground, then asks for the
-//                   foreground through the foreground window's thread
-// Version: 1.14.0 - hiding or destroying a window takes down the system's tooltip of its caption
-//                   buttons ("Maximise", "Close"), which Windows otherwise leaves on the screen
-// Version: 1.13.0 - a popup's own window with a parent is owned by it and not topmost: a window put
-//                   over its window covers the menu too
-// Version: 1.12.0 - a press on the frame (title bar, border) or a move / size loop closes the menus and
-//                   other popups that close on a click outside; WM_MOVE: the popups' own windows follow
-//                   the window (they stayed where it had been), GetConfig / onWindowMove learn the move
-// Version: 1.11.0 - the destructor releases the native half, so a window never closed
-//                   does not leave its HWND, DC and icons behind
-// Version: 1.10.0 - SetTransientParent makes the parent the window's owner, so a dialog
-//                   stays above its own window without WS_EX_TOPMOST
-// Version: 1.9.0 - WindowType::Popup: a popup's own window - topmost, out of the taskbar, never
-//                  activated, shown without activation; SetNativeWindowShape (a window region)
-// Version: 1.8.0 - WindowType::Tooltip: topmost, out of the taskbar, never activated, and
-//                  layered and transparent to the mouse, which passes through it
-// Version: 1.7.0 - WindowType::SessionLock: a topmost borderless window (not enforced)
-// Version: 1.6.0 - WM_SETTINGCHANGE, WM_THEMECHANGED and the DWM colour change
-//                  schedule a read of the host appearance
-// Version: 1.5.0 - WindowType::Desktop on any monitor (config.desktopArea)
-// Version: 1.4.0 - WindowType::Desktop: undecorated, the primary monitor's
-//                  size, out of the taskbar and Alt+Tab, on every virtual
-//                  desktop, kept below every other window
-// Version: 1.3.0 - never shown black: the first frame is drawn before the
-//                  window appears, and a new surface starts in the window's
-//                  background colour instead of black
-// Version: 1.2.0 - WindowType::Notification: topmost, out of the taskbar, never activated
-// Version: 1.1.1 - window icon pixels converted to straight alpha
-// Version: 1.1.0 - Per-Monitor HiDPI: physical surface/window, WM_DPICHANGED
-// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 #include "../../include/UltraCanvasWindow.h"
@@ -49,6 +8,7 @@
 #include "UltraCanvasWindowsApplication.h"
 #include "UltraCanvasWindowsAccessibility.h"
 #include "../../libspecific/Cairo/ImageCairo.h"
+#include "../../libspecific/Cairo/TextEngineLock.h"
 #include <shobjidl.h>   // ITaskbarList3
 #include <cairo.h>
 #include <algorithm>
@@ -352,6 +312,11 @@ namespace {
             style &= ~WS_THICKFRAME;
         }
 
+        // A dock has soft edges over whatever is behind it: its surface goes
+        // to Windows with its alpha channel (ShowLayeredSurface).
+        layered = config_.type == WindowType::Popup && config_.standing;
+        if (layered) exStyle |= WS_EX_LAYERED;
+
         // Calculate window rect to get correct client area size (physical px)
         RECT rect = {0, 0, LogicalToPhysical(config_.width), LogicalToPhysical(config_.height)};
         AdjustWindowRectForDpi(&rect, style, exStyle);
@@ -428,7 +393,7 @@ namespace {
         // window DC outside of BeginPaint/EndPaint is not reliably displayed.
         // The image surface data is blitted to the window DC in WM_PAINT.
         // Allocate at PHYSICAL px so fonts/vectors rasterize at full DPI detail.
-        nativeSurface = cairo_image_surface_create(CAIRO_FORMAT_RGB24, pixW, pixH);
+        nativeSurface = cairo_image_surface_create(layered ? CAIRO_FORMAT_ARGB32 : CAIRO_FORMAT_RGB24, pixW, pixH);
         if (!nativeSurface) {
             debugOutput << "UltraCanvas Windows: cairo_image_surface_create failed" << std::endl;
             return false;
@@ -447,7 +412,8 @@ namespace {
         // A new image surface is all zeros - black - and WM_PAINT blits it as
         // it is. Start it in the window's background colour, so whatever is
         // shown before a frame has been drawn into it is never a black window.
-        if (cairo_surface_status(static_cast<cairo_surface_t *>(nativeSurface)) == CAIRO_STATUS_SUCCESS) {
+        // (A layered window's zeros are transparent.)
+        if (!layered && cairo_surface_status(static_cast<cairo_surface_t *>(nativeSurface)) == CAIRO_STATUS_SUCCESS) {
             cairo_t* fill = cairo_create(static_cast<cairo_surface_t *>(nativeSurface));
             const Color& bg = config_.backgroundColor;
             cairo_set_source_rgb(fill, bg.r / 255.0, bg.g / 255.0, bg.b / 255.0);
@@ -616,11 +582,21 @@ namespace {
             case WM_PAINT: {
                 PAINTSTRUCT ps;
                 HDC paintDC = BeginPaint(h, &ps);
-                // Blit the Cairo image surface to the window
-                BlitSurfaceToHDC(paintDC);
+                // Blit the Cairo image surface to the window; Windows has a
+                // layered one's picture already.
+                if (!layered) BlitSurfaceToHDC(paintDC);
                 EndPaint(h, &ps);
                 return 0;
             }
+
+            case WM_NCHITTEST:
+                // Seen, and not for the pointer: the name over a dock's icon
+                if (layered) {
+                    POINT at = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+                    ScreenToClient(h, &at);
+                    return layeredPixels.TakesPointerAt(at.x, at.y) ? HTCLIENT : HTTRANSPARENT;
+                }
+                break;
 
             case WM_SIZE: {
                 // LOWORD/HIWORD are PHYSICAL client px (Per-Monitor-V2 aware).
@@ -880,6 +856,36 @@ namespace {
         if (!SetWindowRgn(hwnd, region, TRUE)) DeleteObject(region);
     }
 
+    void UltraCanvasWindowsWindow::SetNativeInputRegion(const std::vector<Rect2Di>& physicalRects) {
+        if (!layered) return;
+        std::vector<RECT> parts;
+        parts.reserve(physicalRects.size());
+        for (const auto& r : physicalRects) {
+            parts.push_back({r.x, r.y, r.x + r.width, r.y + r.height});
+        }
+        layeredPixels.SetPointerParts(std::move(parts));
+        // A part that takes the pointer unseen is in the picture's pixels.
+        if (_windowVisible) ShowLayeredSurface();
+    }
+
+    void UltraCanvasWindowsWindow::ShowLayeredSurface() {
+        auto* surface = static_cast<cairo_surface_t*>(nativeSurface);
+        if (!layered || !hwnd || !surface) return;
+        cairo_surface_flush(surface);
+        if (layeredPixels.Show(hwnd, cairo_image_surface_get_data(surface), cairo_image_surface_get_stride(surface),
+                               cairo_image_surface_get_width(surface), cairo_image_surface_get_height(surface))) {
+            return;
+        }
+        // Refused: an ordinary popup's window, cut to its outline, as it is
+        // without an alpha channel (ShowsTransparency).
+        debugOutput << "UltraCanvas Windows: UpdateLayeredWindow failed: " << GetLastError() << std::endl;
+        layered = false;
+        layeredPixels.Release();
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & ~static_cast<LONG_PTR>(WS_EX_LAYERED));
+        RequestWindowComposition();
+        ::InvalidateRect(hwnd, nullptr, FALSE);
+    }
+
     void UltraCanvasWindowsWindow::RaiseAndFocus() {
         if (!_created || !hwnd) return;
 
@@ -963,6 +969,7 @@ namespace {
             const int side = std::max(16, GetSystemMetrics(SM_CXSMICON));
             UCPixmapCairo pixmap(side, side);
             if (!pixmap.IsValid()) return nullptr;
+            TextEngineLock textEngine;   // for the number
             cairo_t* cr = cairo_create(pixmap.GetSurface());
             cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
             cairo_paint(cr);
@@ -1237,6 +1244,10 @@ namespace {
 
     void UltraCanvasWindowsWindow::InvalidateWindowNative() {
         if (!renderContext || !nativeSurface || !hwnd) return;
+        if (layered) {
+            ShowLayeredSurface();
+            return;
+        }
         // Trigger a synchronous WM_PAINT to blit the image surface to the window
         ::InvalidateRect(hwnd, NULL, FALSE);
         UpdateWindow(hwnd);

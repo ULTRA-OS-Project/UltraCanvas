@@ -1,10 +1,5 @@
 // Apps/DemoApp/UltraCanvasClassDiagramExamples.cpp
 // UML class diagram demo - five scenarios reproducing the reference notation
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): one card with
-//                  wrapping button rows, the diagram as wide as the page, the
-//                  status line sized to its text
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 //
 // Scenarios:

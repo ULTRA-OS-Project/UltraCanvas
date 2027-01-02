@@ -24,8 +24,6 @@
 // WASI preview 1 is the same small set wasmtime grants (clocks, random,
 // stdout / stderr to the console, no files, no environment).
 //
-// Version: 0.1.0 - first version
-// Last Modified: 2026-10-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "WasmHost/UltraCanvasWasmHost.h"

@@ -1,34 +1,5 @@
 // core/UltraCanvasVideoPlayerElement.cpp
 // Composite UI control wrapping UltraCanvasVideoPlayer: video surface + transport bar
-// Version: 0.2.3 - what the player reports from its own threads reaches the element and its listeners on the UI
-//                  thread: a media viewer that moved on at a clip's end changed its window and closed the decoder
-//                  from inside that decoder's own callback
-// Version: 0.2.2 - the placeholder text is centred in the stage: at a fixed offset only the English sat in the middle
-// Version: 0.2.1 - the placeholder texts ("Buffering...", "No video loaded") and the open dialog's title and
-//          filter names go through Tr
-// Version: 0.2.0 - full screen: the button at the bar's end, a double click on the picture, the keys of a player
-//                  that has the whole screen
-// Version: 0.1.10
-// Last Modified: 2026-12-31
-// V0.1.10: The title-safe guide (VideoPlayerStyle::showSafeArea), dashed over
-//   the picture; a Pixels zoom relative to zoomReferenceHeight.
-// V0.1.9: The picture is placed by VideoPlayerStyle::videoFit (Contain, Cover,
-//   Pixels with zoomPercent) inside videoInset; Cover and Pixels are clipped to
-//   the element.
-// V0.1.8: A seek or volume drag captures the mouse, so its release arrives
-//   even off the player (the scrub stayed on before), and that release is
-//   reported as the player's.
-// V0.1.7: Loading a source resets the per-file frame state (shown frame, scrub
-//   throttle, time readout). The surface previously kept displaying the last
-//   frame of the previous file until the new one delivered a frame — which,
-//   with a paused still preview, could be never — so switching files in the
-//   UltraFiler preview appeared to do nothing.
-// V0.1.6: The transport bar is greyed out and non-interactive when no media is
-//   loaded — controls draw in VideoPlayerStyle::disabledColor with no seek knob,
-//   and OnEvent ignores control clicks/hover in that state.
-// V0.1.5: A replay after end-of-stream shows video again: the frame timer is no
-//   longer stopped on EOS (Play also re-arms it), so frame uploads resume when
-//   playback restarts instead of leaving a frozen surface with audio only.
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVideoPlayerElement.h"
@@ -121,6 +92,8 @@ void UltraCanvasVideoPlayerElement::ResetFrameState() {
     // still pending from the old timeline, and the time readout.
     shownFrame.reset();
     haveFrame = false;
+    failure.clear();
+    shownMissing = 0;
     lastShownSecond = -1;
     pendingScrubSeek = false;
     draggingSeek = draggingVolume = false;
@@ -131,11 +104,11 @@ void UltraCanvasVideoPlayerElement::ShowOpenDialog() {
     opts.SetTitle(Tr("Open Video File"))
         .AddFilter(Tr("Video files"),
                    std::vector<std::string>{"mp4", "m4v", "mov", "mkv", "webm", "avi"})
-        .AddFilter(TrF("MP4 video ({0})", "*.mp4"), "mp4")
-        .AddFilter("Matroska (*.mkv)", "mkv")
-        .AddFilter("WebM (*.webm)", "webm")
-        .AddFilter("QuickTime (*.mov)", "mov")
-        .AddFilter(TrF("All files ({0})", "*.*"), "*")
+        .AddFilter(TrF("{0} Video", "MP4"), "mp4")
+        .AddFilter(TrF("{0} Video", "Matroska"), "mkv")
+        .AddFilter(TrF("{0} Video", "WebM"), "webm")
+        .AddFilter(TrF("{0} Video", "QuickTime"), "mov")
+        .AddFilter(Tr("All files"), "*")
         .SetParentWindow(GetWindow());
 
     auto self = this;
@@ -177,6 +150,7 @@ void UltraCanvasVideoPlayerElement::Unload() {
     player->Stop();
     LetGoOfSource();       // the decoder closes the file; Stop() would not
     haveFrame = false;
+    failure.clear();
     RequestRedraw();
 }
 void UltraCanvasVideoPlayerElement::Seek(double s) {
@@ -223,10 +197,16 @@ void UltraCanvasVideoPlayerElement::HookPlayerCallbacks() {
             if (source->load() == turn) task();
         });
     };
-    player->onPlaybackStateChanged = [this, report](VideoPlaybackState) {
+    player->onPlaybackStateChanged = [this, report](VideoPlaybackState state) {
         // Timer lifetime is tied to a loaded source (see LoadFrom*), not state.
-        // Here we only refresh the play/pause icon.
-        report([this]() { RequestRedraw(); });
+        // Here we only refresh the play/pause icon - and keep why a source
+        // failed: the state does not stay at Error when Play() follows.
+        std::string why;
+        if (state == VideoPlaybackState::Error) why = player->GetLastError();
+        report([this, why]() {
+            if (!why.empty()) failure = why;
+            RequestRedraw();
+        });
     };
     player->onEnded = [this, report]() {
         // Keep the frame timer running: it's tied to the loaded source, and a
@@ -273,7 +253,10 @@ void UltraCanvasVideoPlayerElement::OnFrameTick() {
     int sec = static_cast<int>(player->GetPosition());
     bool timeChanged = (sec != lastShownSecond);
     lastShownSecond = sec;
-    if (frameChanged || timeChanged) RequestRedraw();
+    const size_t missing = player->GetMissingDecoders().size();
+    const bool missingChanged = (missing != shownMissing);
+    shownMissing = missing;
+    if (frameChanged || timeChanged || missingChanged) RequestRedraw();
 }
 
 void UltraCanvasVideoPlayerElement::UploadCurrentFrame() {
@@ -396,7 +379,40 @@ void UltraCanvasVideoPlayerElement::Render(IRenderContext* ctx, const Rect2Df& /
     if (!ctx) return;
     Relayout();
     DrawVideoSurface(ctx);
-    if (ControlsVisible()) DrawControlBar(ctx);
+    if (ControlsVisible()) {
+        DrawSoundNote(ctx);
+        DrawControlBar(ctx);
+    }
+}
+
+std::string UltraCanvasVideoPlayerElement::GetStageMessage() const {
+    if (haveFrame) return {};
+    if (!player->IsLoaded()) return Tr("No video loaded");
+    // Before any failure: with its sound still playing there is none
+    const auto missing = player->GetMissingDecoders();
+    for (const MissingVideoDecoder& one : missing) {
+        if (!one.sound) return DescribeMissingVideoDecoders(missing);
+    }
+    if (!failure.empty()) return Tr("This video cannot be played.") + "\n" + failure;
+    return Tr("Buffering...");
+}
+
+void UltraCanvasVideoPlayerElement::DrawSoundNote(IRenderContext* ctx) {
+    if (!haveFrame || shownMissing == 0) return;
+    const std::string text = DescribeMissingVideoDecoders(player->GetMissingDecoders());
+    if (text.empty()) return;
+    auto layout = ctx->CreateTextLayout(text, false);
+    FontStyle font;
+    font.fontSize = 12;
+    layout->SetFontStyle(font);
+    layout->SetWrap(TextWrap::WrapWordChar);
+    layout->SetExplicitWidth(std::max(1, videoRect.width - 2 * kPadding));
+    const int height = static_cast<int>(std::ceil(layout->GetLayoutSize().height)) + 2 * kGap;
+    if (height > controlBarRect.y - videoRect.y) return;    // no room: the picture goes first
+    ctx->DrawFilledRectangle(Rect2Dd(videoRect.x, videoRect.y, videoRect.width, height),
+                             style.controlBarColor, 0.0f, Color(0, 0, 0, 0), 0);
+    ctx->SetTextPaint(style.textColor);
+    ctx->DrawTextLayout(*layout, Point2Dd(videoRect.x + kPadding, videoRect.y + kGap));
 }
 
 void UltraCanvasVideoPlayerElement::DrawVideoSurface(IRenderContext* ctx) {
@@ -445,16 +461,23 @@ void UltraCanvasVideoPlayerElement::DrawVideoSurface(IRenderContext* ctx) {
         ctx->PopState();
     } else {
         // No-signal placeholder
-        std::string msg = player->IsLoaded() ? Tr("Buffering...") : Tr("No video loaded");
+        const std::string msg = GetStageMessage();
+        ctx->PushState();
+        ctx->ClipRect(Rect2Dd(videoRect.x, videoRect.y, videoRect.width, videoRect.height));
         ctx->SetFontSize(14);
         ctx->SetTextPaint(Color(160, 160, 160));
         // Centred in the stage whatever its length: at a fixed 50 px left of
         // the middle, only the English "Buffering..." sat in the middle.
         ctx->SetTextAlignment(TextAlignment::Center);
         ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
-        ctx->DrawTextInRect(msg, Rect2Dd(videoRect.x, videoRect.y, videoRect.width, videoRect.height));
-        ctx->SetTextAlignment(TextAlignment::Left);
-        ctx->SetTextVerticalAlignment(VerticalAlignment::Top);
+        // A reason is a sentence or two: on as many lines as it takes, clear
+        // of the edges and of the bar
+        const int barH = style.showControls ? controlBarRect.height : 0;
+        ctx->SetTextWrap(TextWrap::WrapWordChar);
+        ctx->DrawTextInRect(msg, Rect2Dd(videoRect.x + 2 * kPadding, videoRect.y,
+                                         std::max(1, videoRect.width - 4 * kPadding),
+                                         std::max(1, videoRect.height - barH)));
+        ctx->PopState();
     }
 }
 
@@ -463,10 +486,10 @@ void UltraCanvasVideoPlayerElement::DrawControlBar(IRenderContext* ctx) {
                                      controlBarRect.width, controlBarRect.height),
                              style.controlBarColor, 0.0f, Color(0, 0, 0, 0), 0);
 
-    // With no media loaded the transport bar is inert: draw every control in the
-    // muted "disabled" colour and skip the progress fill / seek knob. OnEvent
-    // ignores control interactions in the same state.
-    const bool loaded = player->IsLoaded();
+    // With no media loaded, or none that plays, the transport bar is inert:
+    // draw every control in the muted "disabled" colour and skip the progress
+    // fill / seek knob. OnEvent ignores control interactions in the same state.
+    const bool loaded = IsPlayable();
     const Color iconCol  = loaded ? (hoverPlay ? style.iconHoverColor : style.iconColor)
                                   : style.disabledColor;
     const Color fillCol  = loaded ? style.progressFillColor : style.disabledColor;
@@ -577,7 +600,7 @@ bool UltraCanvasVideoPlayerElement::OnEvent(const UCEvent& event) {
             if (!style.showFullScreenButton || event.button != UCMouseButton::Left) return false;
             lastInteractionTime = NowSeconds();
             if (!Hit(videoRect, p) || (ControlsVisible() && Hit(controlBarRect, p))) return false;
-            if (player->IsLoaded()) TogglePlayPause();
+            if (IsPlayable()) TogglePlayPause();
             RequestFullScreen(!fullScreen);
             return true;
         }
@@ -588,8 +611,8 @@ bool UltraCanvasVideoPlayerElement::OnEvent(const UCEvent& event) {
             const bool barShown = ControlsVisible();
             lastInteractionTime = NowSeconds();
             if (barShown && Hit(fullScreenRect, p)) { RequestFullScreen(!fullScreen); return true; }
-            if (!player->IsLoaded()) {
-                // Controls are disabled with no media: swallow clicks on the
+            if (!IsPlayable()) {
+                // Controls are disabled with nothing to play: swallow clicks on the
                 // (greyed) bar so they don't fall through, but act on nothing.
                 return ControlsVisible() && Hit(controlBarRect, p);
             }
@@ -629,7 +652,7 @@ bool UltraCanvasVideoPlayerElement::OnEvent(const UCEvent& event) {
         case UCEventType::MouseMove: {
             lastInteractionTime = NowSeconds();
             // No hover highlight on the disabled (no-media) play button.
-            bool nh = player->IsLoaded() && Hit(playButtonRect, p);
+            bool nh = IsPlayable() && Hit(playButtonRect, p);
             if (nh != hoverPlay) { hoverPlay = nh; RequestRedraw(); }
             const bool nf = Hit(fullScreenRect, p);
             if (nf != hoverFullScreen) { hoverFullScreen = nf; RequestRedraw(); }
@@ -683,7 +706,7 @@ bool UltraCanvasVideoPlayerElement::HandleKey(const UCEvent& event) {
         RequestFullScreen(false);
         return true;
     }
-    if (!player->IsLoaded()) return false;
+    if (!IsPlayable()) return false;
     const double duration = player->GetDuration();
     switch (event.virtualKey) {
         case UCKeys::Space:

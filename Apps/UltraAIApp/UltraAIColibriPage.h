@@ -33,12 +33,6 @@
 //
 // WatchColibriWait, below, is the chat and translation dialogs': what a
 // request to colibri is waiting for, while it waits.
-// Version: 0.3.1 - installRow_: Install colibri hidden while the models are listed
-// Version: 0.3.0 - Install colibri: Python, colibri's release, a model picked from the
-//                  ones that fit, with progress and Cancel
-// Version: 0.2.0 - WatchColibriWait
-// Version: 0.1.0
-// Last Modified: 2026-12-14
 // Author: UltraAI Module
 #pragma once
 

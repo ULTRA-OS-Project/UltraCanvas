@@ -1,7 +1,5 @@
 // Plugins/Charts/UltraCanvasMarchingSquares.cpp
 // Isoline / isoband extraction from a ContourGrid.
-// Version: 1.0.0
-// Last Modified: 2026-07-29
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasMarchingSquares.h"
 

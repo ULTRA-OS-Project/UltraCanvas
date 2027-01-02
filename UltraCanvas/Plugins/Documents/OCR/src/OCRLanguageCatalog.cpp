@@ -9,10 +9,6 @@
 // means in practice: every catalogue language is selectable and is fetched the
 // first time it is used, then cached forever.
 //
-// Version: 0.1.1 - the pack folder is the framework's machine-local data root
-//                  (UltraCanvasLocalDataFolderRoot); every variable read as UTF-8
-// Version: 0.1.0
-// Last Modified: 2026-07-20
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasOCRPlugin.h"

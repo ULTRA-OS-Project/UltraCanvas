@@ -2,69 +2,6 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
-// Version: 0.49.2 - the first board leaves room for the widest scrollbar
-// Version: 0.49.1 - the Earth card's "asia-globe"
-// Version: 0.50.0 - ChooseLayoutIn
-// Version: 0.49.0 - shortcuts (ShortcutActions), HoldShortcuts
-// Version: 0.48.0 - an Earth card's period (DesktopWidget::period), and room for its slider on the first board
-// Version: 0.47.0 - ShippedWallpapers, WallpaperFile
-// Version: 0.46.0 - IsToDoBoard
-// Version: 0.45.0 - clock (ClockSettings) in place of clockStyle, taken over from an older file
-// Version: 0.44.0 - a widget kind "radio": the station, the stations listed and the volume
-// Version: 0.43.0 - a first board that fills the screen (DefaultBoard, LayOutFirstBoard, firstBoard); a
-//                  weather card's own place; the clock card's designs; news with their text at first
-// Version: 0.42.0 - a widget kind "currencies": the currency the others are worth and an amount of it
-// Version: 0.41.0 - how a news card shows its headlines ("short", "full", "summary"); the Earth
-//                  card's "europe-globe"
-// Version: 0.40.0 - wallpaperFit, liveEarth and its interval and resolution; the Earth card's
-//                  "europe-closeup" and "india"
-// Version: 0.39.0 - the Earth card's "europe" and "asia"
-// Version: 0.38.0 - widget kinds "commodities", "earth" and "co2"; display checked against its kind
-// Version: 0.37.0 - a widget kind "indexes" (stock indexes) and how it shows them (display)
-// Version: 0.36.0 - the info bar has no upload and download icons; trafficMinutes, trafficIconColors gone
-// Version: 0.35.0 - appsShown; the "bars" layout is called "Taskbar and toolbar"
-// Version: 0.34.0 - appOrder and its two places; the bars of each screen (screens, toolbarEdge,
-//                  taskbarShown, toolbarShown), DesktopScreenKey
-// Version: 0.33.0 - a widget kind "memory" (what the memory is used for)
-// Version: 0.32.0 - an info item "chat": ChatCube's unread messages
-// Version: 0.31.0 - a widget kind "ultranews" (ULTRA OS News), on the first board
-// Version: 0.30.0 - toolOrder, toolUses, NoteToolUsed, OrderTools
-// Version: 0.29.0 - a widget card's place and size (x, y, width, height)
-// Version: 0.28.0 - hiddenApps, addedApps, appStartOptions
-// Version: 0.27.0 - appsCardStyle ("classic" or "boxed"), appsCardHeadingSize
-// Version: 0.26.0 - idleDimMinutes, idleSuspendBatteryMinutes, idleSuspendMainsMinutes
-// Version: 0.25.0 - batteryLowPercent, batteryCriticalPercent
-// Version: 0.23.0 - appsIconPlate
-// Version: 0.22.0 - appsDisplay ("groups", "cards" or "tree"; an old appsView "tree" is the tree)
-// Version: 0.21.0 - two more widget kinds: "system" (the system monitor) and "air" (air quality)
-// Version: 0.24.0 - trayOnBar
-// Version: 0.20.1 - InfoItemTitle
-// Version: 0.20.0 - widgets.stocksSource and stocksKeyStamp; the Finnhub key in a vault
-// Version: 0.19.0 - widgets (the weather on the bars, the widget board)
-// Version: 0.18.0 - appsView neither written nor read
-// Version: 0.16.0 - trafficMinutes
-// Version: 0.15.0 - layout, Layouts
-// Version: 0.14.0 - toolAppsOnTaskbar, IsToolApplication
-// Version: 0.13.0 - lookMigrated
-// Version: 0.12.0 - hiddenInfoItems, InfoItems
-// Version: 0.11.0 - batteryPercent
-// Version: 0.10.0 - ramDiscPath: "/dev/shm", the earlier default, read as
-//                  kRamDiscFromFiler
-// Version: 0.9.0 - UltraSnip among the StartupPrograms, on once by default (startupDefaults 2)
-// Version: 0.8.0 - startupDefaults: UltraNotifications added once to
-//                  startWithDesktop
-// Version: 0.7.0 - dropFilesOn, desktopIcons
-// Version: 0.6.0 - theme ("dark" | "light")
-// Version: 0.5.0 - categoryBoard.display and hoverPreview (the Sticker board's cards)
-// Version: 0.4.0 - appsView, appsSplitAbove, recentAppsShown, recentApps (NoteAppStarted), appMoves
-// Version: 0.4.0 - UltraClipboard, UltraNotifications and the Sticker board
-//                  among the StartupPrograms
-// Version: 0.3.0 - startWithDesktop, StartupPrograms
-// Version: 0.2.0 - the pinned applications
-// Version: 0.1.1 - the file lives in the framework's desktop settings folder
-//                  (UltraCanvasDesktopSettingsFolder): Application Support on macOS,
-//                  moved there from ~/.config once; every variable read as UTF-8
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopSettings.h"
@@ -87,6 +24,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <sstream>
 #include <utility>
 
@@ -196,6 +134,7 @@ std::string DesktopSettings::ToJson() const {
     root.Set("layout", layout);
     root.Set("taskbarEdge", TaskbarEdgeName(taskbarEdge));
     root.Set("taskbarShown", taskbarShown);
+    root.Set("taskbarShow", taskbarShow);
     root.Set("toolbarEdge", TaskbarEdgeName(toolbarEdge));
     root.Set("toolbarShown", toolbarShown);
     JSONValue otherScreens = JSONValue::MakeArray();
@@ -211,6 +150,12 @@ std::string DesktopSettings::ToJson() const {
     }
     root.Set("screens", std::move(otherScreens));
     root.Set("appsShown", appsShown);
+    JSONValue dockJson = JSONValue::MakeObject();
+    dockJson.Set("size", dock.size);
+    dockJson.Set("magnify", dock.magnify);
+    dockJson.Set("names", dock.names);
+    dockJson.Set("show", dock.show);
+    root.Set("dock", std::move(dockJson));
     root.Set("appOrder", appOrder);
     root.Set("appOrderVertical", appOrderVertical);
     root.Set("appOrderHorizontal", appOrderHorizontal);
@@ -403,6 +348,8 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     if (ParseTaskbarEdge(root.Get("toolbarEdge").GetString(), edge)) loaded.toolbarEdge = edge;
     loaded.taskbarShown = root.Get("taskbarShown").GetBoolean(true);
     loaded.toolbarShown = root.Get("toolbarShown").GetBoolean(true);
+    const std::string taskbarSeen = root.Get("taskbarShow").GetString(loaded.taskbarShow);
+    if (IsBarShow(taskbarSeen)) loaded.taskbarShow = taskbarSeen;
     const JSONValue& screenList = root.Get("screens");
     for (size_t i = 0; i < screenList.GetSize(); ++i) {
         const JSONValue& one = screenList.At(i);
@@ -420,6 +367,15 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     }
     const std::string which = root.Get("appsShown").GetString(loaded.appsShown);
     if (IsAppsShown(which)) loaded.appsShown = which;
+    if (const JSONValue& dockJson = root.Get("dock"); dockJson.IsObject()) {
+        const std::string size = dockJson.Get("size").GetString(loaded.dock.size);
+        if (DockSettings::IsSize(size)) loaded.dock.size = size;
+        const int magnify = static_cast<int>(dockJson.Get("magnify").GetInteger(loaded.dock.magnify));
+        if (DockSettings::IsMagnify(magnify)) loaded.dock.magnify = magnify;
+        loaded.dock.names = dockJson.Get("names").GetBoolean(loaded.dock.names);
+        const std::string show = dockJson.Get("show").GetString(loaded.dock.show);
+        if (IsBarShow(show)) loaded.dock.show = show;
+    }
     const std::string order = root.Get("appOrder").GetString(loaded.appOrder);
     if (IsAppOrder(order)) loaded.appOrder = order;
     const std::string upright = root.Get("appOrderVertical").GetString(loaded.appOrderVertical);
@@ -749,6 +705,43 @@ std::string DesktopLayoutLabel(const DesktopLayoutChoice& choice) {
     if (id == "dock") return Tr("Top strip and dock");
     if (id == "panel") return Tr("One panel with labels");
     return choice.label;
+}
+
+// ===== THE DOCK =====
+
+DockMeasures DockMeasures::Of(const std::string& size) {
+    if (size == "large") return {48, 64, 8, 10, 18};
+    if (size == "medium") return {32, 46, 5, 8, 14};
+    return {};
+}
+
+bool DockSettings::IsSize(const std::string& size) {
+    return std::any_of(std::begin(kDockSizes), std::end(kDockSizes), [&size](const char* s) { return size == s; });
+}
+
+bool DockSettings::IsMagnify(int percent) {
+    return percent >= 100 && percent <= 250;
+}
+
+bool IsBarShow(const std::string& show) {
+    return std::any_of(std::begin(kBarShows), std::end(kBarShows), [&show](const char* s) { return show == s; });
+}
+
+std::string DockSizeLabel(const std::string& size) {
+    if (size == "large") return Tr("Large icons");
+    if (size == "medium") return Tr("Medium icons");
+    return Tr("Small icons");
+}
+
+std::string DockMagnifyLabel(int percent) {
+    if (percent <= 100) return Tr("Icons keep their size");
+    return TrF("Icons grow to {0}% under the pointer", percent);
+}
+
+std::string BarShowLabel(const std::string& show) {
+    if (show == "hide") return Tr("Hide until the pointer is at the edge");
+    if (show == "dodge") return Tr("Hide when a window needs the space");
+    return Tr("Always visible");
 }
 
 // ===== KEYBOARD SHORTCUTS =====
@@ -1329,6 +1322,13 @@ float WidgetSettings::UsualHeight(const std::string& kind) {
     return 304;
 }
 
+float WidgetSettings::LeastHeight(const std::string& kind) {
+    for (const char* list : {"news", "ultranews", "radio", "stocks", "indexes", "commodities", "currencies"}) {
+        if (kind == list) return std::min(UsualHeight(kind), 304.0f);   // three prices, five stations
+    }
+    return UsualHeight(kind);
+}
+
 std::vector<DesktopWidget> WidgetSettings::DefaultBoard() {
     // A first board to show what there is, in the order LayOutFirstBoard puts
     // the cards down: on a full-HD screen the clock over the air, the weather
@@ -1358,7 +1358,7 @@ void WidgetSettings::LayOutFirstBoard(float width, float height) {
     constexpr float kScrollbar = 16;   // a board longer than the screen shows one
     const float step = kCardWidth + kCardGrid;
     const int columns = std::max(1, static_cast<int>(std::floor((width - kCardGrid - kScrollbar) / step)));
-    const float bottom = std::floor((height - kCardGrid) / kCardGrid) * kCardGrid;
+    const float bottom = BoardBottom(height);
     std::vector<float> ends(static_cast<size_t>(columns), kCardGrid);   // where each column's next card goes
     const auto shortest = [&ends]() { return std::min_element(ends.begin(), ends.end()); };
     const auto put = [&](DesktopWidget& w, float tall) {
@@ -1380,6 +1380,43 @@ void WidgetSettings::LayOutFirstBoard(float width, float height) {
     for (DesktopWidget& w : board) {
         if (isLast(w)) put(w, toBottom(w));
     }
+}
+
+float WidgetSettings::BoardBottom(float height) { return std::floor((height - kCardGrid) / kCardGrid) * kCardGrid; }
+
+WidgetSettings::CardRect WidgetSettings::FindPlace(const std::vector<CardRect>& taken, float cardWidth, float usual,
+                                                   float least, float width, float height) {
+    const float bottom = BoardBottom(height);
+    // How much is free downwards from a point for a card this wide, the gap round each card left.
+    const auto room = [&](float x, float y) {
+        float free = std::numeric_limits<float>::max();
+        for (const CardRect& r : taken) {
+            if (x >= r.x + r.width + kCardGrid || r.x >= x + cardWidth + kCardGrid) continue;   // beside it
+            if (y >= r.y + r.height + kCardGrid) continue;                                      // under it
+            free = std::min(free, std::max(0.0f, r.y - kCardGrid - y));
+        }
+        return free;
+    };
+    float lowest = kCardGrid;   // nothing is taken from here down
+    for (const CardRect& r : taken) {
+        lowest = std::max(lowest, std::ceil((r.y + r.height + kCardGrid) / kCardGrid) * kCardGrid);
+    }
+    CardRect first{kCardGrid, lowest, cardWidth, usual};
+    CardRect lower{0, 0, cardWidth, 0};
+    bool found = false;
+    for (float y = kCardGrid; y <= lowest && !found; y += kCardGrid) {
+        for (float x = kCardGrid; x + cardWidth + kCardGrid <= width && !found; x += kCardGrid) {
+            const float free = room(x, y);
+            if (free >= usual) {
+                first = {x, y, cardWidth, usual};
+                found = true;
+            }
+            const float inSight = std::floor(std::min({free, bottom - y, usual}) / kCardGrid) * kCardGrid;
+            if (inSight > lower.height) lower = {x, y, cardWidth, inSight};
+        }
+    }
+    if (first.y + usual <= bottom) return first;
+    return lower.height >= least ? lower : first;
 }
 
 DesktopWidget* WidgetSettings::FindWidget(const std::string& id) {

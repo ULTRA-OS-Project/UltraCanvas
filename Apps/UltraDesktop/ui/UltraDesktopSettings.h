@@ -5,78 +5,6 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
-// Version: 0.47.0 - ChooseLayoutIn: a layout put into a settings file without opening the desktop
-// Version: 0.46.0 - shortcuts: the key combinations that work from any program (ShortcutActions), and
-//                  HoldShortcuts, which lets them go while UOS-Settings waits for a new one
-// Version: 0.45.0 - DesktopWidget::period: how far back an Earth card looks
-// Version: 0.44.0 - ShippedWallpapers, WallpaperFile: a picture that came with ULTRA OS is kept by its name
-// Version: 0.43.0 - IsToDoBoard
-// Version: 0.42.0 - ClockSettings: the toolbar clock's design, seconds, 12 or 24 hours, the date and the
-//                  name of the day, in place of clockStyle (an older file's is taken over); a clock
-//                  card has the framework's designs (GaugeClockDesign), with or without the seconds
-// Version: 0.41.0 - widget kind "radio" (DesktopWidget::station, stationName, stationId, country, language,
-//                  search, volume)
-// Version: 0.40.0 - WidgetSettings::firstBoard, LayOutFirstBoard, UsualHeight, kCardGrid, kCardWidth; a weather card's
-//                  own place (DesktopWidget::ownPlace); DesktopWidget::display of a clock
-// Version: 0.39.0 - widget kind "currencies" (DesktopWidget::base, amount)
-// Version: 0.38.0 - DesktopWidget::display of a news card, and the Earth card's "europe-globe"
-// Version: 0.37.0 - wallpaperFit; the live Earth as the background: liveEarth, liveEarthMinutes,
-//                  liveEarthHighResolution
-// Version: 0.36.0 - widget kinds "commodities", "earth" and "co2"; what a card shows by its kind (DefaultDisplay)
-// Version: 0.35.0 - widget kind "indexes": stock indexes as values or as graphs (DesktopWidget::display)
-// Version: 0.34.0 - trafficMinutes, trafficIconColors removed with the upload and download icons
-// Version: 0.33.0 - appsShown: every running application on every taskbar, or on each its own screen's
-// Version: 0.32.0 - appOrder, appOrderVertical, appOrderHorizontal: the running applications ordered
-//                  by last use; ScreenBars, screens: each screen's own layout, taskbar and toolbar,
-//                  shown or not and on which edge (toolbarEdge, TaskbarEdge::Right)
-// Version: 0.31.0 - widget kind "memory": what the memory is used for
-// Version: 0.30.0 - widget kind "ultranews": ULTRA OS News, on the first board
-// Version: 0.29.0 - toolOrder, toolUses: the organiser's tools ordered by how often they are used
-// Version: 0.28.0 - DesktopWidget::x, y, width, height: a widget card moved and sized by hand
-// Version: 0.27.0 - the Apps window: hiddenApps, addedApps, appStartOptions
-// Version: 0.26.0 - appsCardStyle, appsCardHeadingSize: the cards' look
-// Version: 0.25.0 - appsDisplay: cards is the default
-// Version: 0.24.0 - trayOnBar: the other programs' tray icons that have a place of their own on the info bar
-// Version: 0.23.0 - appsIconPlate: the Apps window's icons on a plate, or (the default) without one
-// Version: 0.22.0 - appsDisplay: the Apps window as group boxes (the default), cards or a tree
-// Version: 0.21.0 - widget kinds "system" (processor, memory, disk, network) and "air" (air quality
-//                  at the weather's place)
-// Version: 0.20.1 - InfoItemTitle: an info-bar icon's short name, the title of its menu
-// Version: 0.20.0 - widgets: stocksSource, stocksKeyStamp, the Finnhub key in a
-//                  device-key vault (LoadStocksKey / SaveStocksKey), kWidgetRefreshChoices
-// Version: 0.19.0 - widgets: the weather on the bars and the widget board
-// Version: 0.18.0 - appsView is gone: the Apps window has one view
-// Version: 0.17.0 - trafficIconColors
-// Version: 0.16.0 - trafficMinutes: the span of the traffic panel's graph
-// Version: 0.15.0 - layout: the desktop's arrangement ("bars", "dock" or "panel")
-// Version: 0.14.0 - theme follows the system look (Appearance.conf); lookMigrated:
-//                  the desktop's earlier choice handed to it once
-// Version: 0.13.0 - hiddenInfoItems, InfoItems: each icon of the info bar on or off
-// Version: 0.14.0 - idleDimMinutes, idleSuspendBatteryMinutes, idleSuspendMainsMinutes: what the
-//                  desktop does while nobody is at the computer
-// Version: 0.13.0 - batteryLowPercent, batteryCriticalPercent: the two battery warnings
-// Version: 0.12.0 - batteryPercent: the battery's percentage badge, on or off
-// Version: 0.11.0 - ramDiscPath "ultrafiler" (kRamDiscFromFiler, the default
-//                  everywhere): the button asks UltraFiler for its RAM disc
-// Version: 0.10.0 - UltraSnip starts with the desktop by default (startupDefaults 2)
-// Version: 0.9.0 - UltraNotifications starts with the desktop by default
-//                  (startupDefaults: added once to a settings file older
-//                  than that, so unticking it afterwards holds)
-// Version: 0.8.0 - where files dropped on the wallpaper go (dropFilesOn) and
-//                  the desktop icons' places (desktopIcons)
-// Version: 0.7.0 - the bars' theme (theme: "dark" or "light")
-// Version: 0.6.0 - the Sticker board's card display and hover preview size
-// Version: 0.5.0 - StartupProgram::arguments and ::builtIn: UltraClipboard
-//                  and UltraNotifications start in the background
-//                  (--background), the Sticker board is made ready unseen
-// Version: 0.4.0 - the Apps window's view, split threshold, Recent count and
-//                  history (appsView, appsSplitAbove, recentAppsShown, recentApps);
-//                  the applications dragged to another category (appMoves)
-// Version: 0.3.0 - the programs that start with the desktop (startWithDesktop,
-//                  StartupPrograms)
-// Version: 0.2.0 - the pinned applications (pinnedApps)
-// Version: 0.1.1 - no RAM disc by default on Windows
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -176,9 +104,9 @@ struct DesktopWidget {
     double longitude = 0;
     // radio: the station last played - its stream's address, its name and the
     // directory's id of it ("" for an address typed in) -, which stations the
-    // card lists - a country's ("DE"), a language's ("de"), those with
-    // `search` in their name, or with none of the three the most popular of
-    // all -, and how loud it is, 0 to 1.
+    // card lists - a country's ("DE"), a language's ("de"), a country's in
+    // one language with both, those with `search` in their name, or with none
+    // of the three the most popular of all -, and how loud it is, 0 to 1.
     std::string station;
     std::string stationName;
     std::string stationId;
@@ -272,6 +200,9 @@ struct WidgetSettings {
     static std::vector<DesktopWidget> DefaultBoard();
     // How tall a card is that shows all of what a new one has in it.
     static float UsualHeight(const std::string& kind);
+    // How low a new one may be made to fit between others: a card that holds a
+    // list scrolls it; for every other kind it is the usual height.
+    static float LeastHeight(const std::string& kind);
     // The grid a card is moved and sized on, which is also the gap between two
     // and the board's padding, and a card's standard width: 21 steps of it.
     static constexpr float kCardGrid = 16;
@@ -282,6 +213,19 @@ struct WidgetSettings {
     // stock indexes, commodities and the system monitor too; one with too
     // little scrolls. The board is no first one afterwards.
     void LayOutFirstBoard(float width, float height);
+    // Where the lowest card in sight ends on a board `height` tall.
+    static float BoardBottom(float height);
+    // A card's place on the board, from its top left.
+    struct CardRect {
+        float x = 0, y = 0, width = 0, height = 0;
+    };
+    // Where a new card goes among the `taken` places of a board `width` x
+    // `height`: the first free one from the top left, row by row, for a card
+    // `usual` tall. When that is not in sight, the tallest free place that is,
+    // of at least `least`; without one of those either, the first after all -
+    // on a full board under the others.
+    static CardRect FindPlace(const std::vector<CardRect>& taken, float cardWidth, float usual, float least,
+                              float width, float height);
     bool HasPlace() const { return !placeName.empty(); }
     DesktopWidget* FindWidget(const std::string& id);
     // Adds a card of `kind` at the end with a new id, and returns it.
@@ -388,6 +332,64 @@ struct ShortcutAction {
 // ShortcutAction::label in the person's language, for showing.
 std::string ShortcutActionLabel(const ShortcutAction& action);
 
+// How large the dock of the "dock" layout is, in logical px, by
+// DockSettings::size.
+struct DockMeasures {
+    int icon = 24;
+    int button = 36;            // an item: the icon and the ground around it
+    int pad = 4;                // the dock's ground above, below and beside its items
+    int gap = 6;                // from the dock to the screen's edge, while it floats
+    int radius = 12;
+    int Thickness() const { return button + 2 * pad; }
+    static DockMeasures Of(const std::string& size);   // "small" | "medium" | "large"
+};
+
+// When a bar at the screen's edge is seen - the dock (DockSettings::show), and
+// the taskbar of the "bars" layout (DesktopSettings::taskbarShow):
+//   "always" - the windows end at it
+//   "dodge"  - it goes out of the way of a window that would be under it
+//   "hide"   - it shows while the pointer is at the edge
+// The windows have the whole screen with the last two, and the pointer at the
+// edge brings back a bar that is out of sight.
+inline constexpr const char* kBarShows[] = {"always", "dodge", "hide"};
+bool IsBarShow(const std::string& show);
+std::string BarShowLabel(const std::string& show);   // in the person's language
+
+// The dock of the "dock" layout, the same on every screen that has one.
+// Chosen in UOS-Settings > Desktop > Dock, and under Dock in the menu of the
+// dock and of the desktop.
+struct DockSettings {
+    std::string size = "small";          // DockMeasures::Of
+    // How large an icon grows under the pointer, in percent, the ones beside
+    // it less; 100: they keep their size.
+    int magnify = 200;
+    // The name of the application over the icon the pointer is on; else its
+    // tooltip says it, after the usual wait.
+    bool names = true;
+    // When the dock is seen (kBarShows). Always: a window that comes down to
+    // it has it lie down as a bar along the edge, and it floats again when
+    // none does.
+    std::string show = "always";
+
+    DockMeasures Measures() const { return DockMeasures::Of(size); }
+    // The height the windows leave free for it.
+    int Reserves() const { return show == "always" ? Measures().Thickness() : 0; }
+
+    static bool IsSize(const std::string& size);
+    static bool IsMagnify(int percent);
+    bool operator==(const DockSettings& o) const {
+        return size == o.size && magnify == o.magnify && names == o.names && show == o.show;
+    }
+    bool operator!=(const DockSettings& o) const { return !(*this == o); }
+};
+
+// The choices the menus and UOS-Settings offer for DockSettings, in their
+// order, and one in the person's language.
+inline constexpr const char* kDockSizes[] = {"small", "medium", "large"};
+inline constexpr int kDockMagnify[] = {100, 150, 200};
+std::string DockSizeLabel(const std::string& size);
+std::string DockMagnifyLabel(int percent);
+
 struct DesktopSettings {
     // How the desktop is arranged:
     //   "bars"  - the taskbar on an edge (taskbarEdge) and the right bar with
@@ -412,6 +414,10 @@ struct DesktopSettings {
     TaskbarEdge toolbarEdge = TaskbarEdge::Right;
     bool taskbarShown = true;
     bool toolbarShown = true;
+    // When the taskbar of the "bars" layout is seen (kBarShows), the same on
+    // every screen that has one. Chosen in UOS-Settings > Desktop > Taskbar,
+    // and under Taskbar in the menu of the bar and of the desktop.
+    std::string taskbarShow = "always";
     // The other screens' bars, one entry per screen that was given any; a
     // screen without an entry shows the wallpaper alone. An entry of a
     // screen that is not connected is kept for when it is again. Chosen in
@@ -435,6 +441,7 @@ struct DesktopSettings {
     // one: "all" (the default), or "screen" - those with a window on its own
     // screen. Chosen on the same page.
     std::string appsShown = "all";
+    DockSettings dock;
     static bool IsAppsShown(const std::string& which);
     static bool IsAppOrder(const std::string& order);
     static bool IsAppOrderVertical(const std::string& place);

@@ -27,9 +27,6 @@
 // libvips has no HEIF loader at all.
 //
 // Headless.
-// Version: 1.1.0 - encoder= / no-encoder=: libheif's encoders by name
-// Version: 1.0.0
-// Last Modified: 2026-10-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasImage.h"

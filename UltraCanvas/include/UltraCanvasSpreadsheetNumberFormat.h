@@ -1,8 +1,6 @@
 // include/UltraCanvasSpreadsheetNumberFormat.h
 // Number format codes for UltraCanvasSpreadsheet ("#,##0.00;[Red]-#,##0.00", "0.0 \"kg\"",
 // "DD/MM/YYYY") and the numbers a person types into a cell ("-1481.11 €", "$1,234.50").
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 

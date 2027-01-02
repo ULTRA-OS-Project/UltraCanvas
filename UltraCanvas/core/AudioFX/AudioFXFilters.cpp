@@ -1,10 +1,6 @@
 // core/AudioFX/AudioFXFilters.cpp
 // AudioFX: the second-order filters (Robert Bristow-Johnson's audio EQ
 // cookbook formulas) and the equalisers, which are rows of them.
-// Version: 1.1.1 - the row of filters is AudioFXInternal.h's, for the loudness meter too
-// Version: 1.1.0 - high shelf, parametric and graphic equaliser
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "AudioFXInternal.h"

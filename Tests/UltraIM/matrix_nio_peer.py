@@ -7,8 +7,6 @@
 # one of its own. One line of JSON per step on stdout:
 #   {"ready": true} {"joined": room} {"received": text} {"sent": text}
 #   {"imported": true} {"exported": path}   or   {"error": why}
-# Version: 0.1.0
-# Last Modified: 2026-10-21
 # Author: UltraCanvas Framework
 
 import argparse

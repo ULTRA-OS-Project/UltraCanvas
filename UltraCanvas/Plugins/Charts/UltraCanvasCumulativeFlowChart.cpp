@@ -3,9 +3,6 @@
 // the standard Kanban analytics chart. Binds directly to a KanbanDataSource
 // (deriving daily stage counts from its move history) or takes manual series,
 // and draws the classic Lead Time / Cycle Time / WIP span annotations.
-// Version: 1.1.0
-// Last Modified: 2026-08-20
-// V1.1.0: legend: migrated to the shared ChartLegend component
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasCumulativeFlowChart.h"

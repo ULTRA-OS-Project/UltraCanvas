@@ -467,6 +467,7 @@
   "Its copy in {0} is deleted too.": "Odstraní se i její kopie ve složce {0}.",
   "Its drafts kept on this computer are deleted as well.": "Odstraní se také jeho koncepty uložené v tomto počítači.",
   "Its list shows only the messages the filter lets through. Keep the filter, or show all of them again?": "Jeho seznam zobrazuje jen zprávy, které filtr propustí. Ponechat filtr, nebo znovu zobrazit všechny?",
+  "Its messages waiting in the outbox are deleted as well and will not be sent.": "Odstraní se také jeho zprávy čekající v poště k odeslání a nebudou odeslány.",
   "its terms (\"{0}\")": "její podmínky („{0}“)",
   "Junk and suspicious mail never load pictures by themselves; \"Show images\" above it still can, for that one message.": "Nevyžádaná a podezřelá pošta nikdy sama nenačítá obrázky; „Zobrazit obrázky“ nad ní to u dané zprávy stále umožní.",
   "Keep filter": "Ponechat filtr",

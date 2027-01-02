@@ -15,7 +15,7 @@
   </div>
 </div>
 <div class="panels">
-{% if app.suspended %}<div class="alert alert-danger"><b>The operator suspended this product.</b> {{ app.suspend_reason }}</div>{% endif %}
+{% if app.suspended %}<div class="alert alert-danger"><b>The operator suspended this product.</b> {{ app.suspend_reason }} <a href="{% url 'store:help' %}?about=decision:app:{{ app.app_id }}">Write to us</a> if you think this is a mistake.</div>{% endif %}
 {% if product.waiting %}<div class="alert alert-info"><b>It waits for the store.</b> Sent {{ product.submitted_at|date:"j M Y, H:i" }}. Somebody looks at every new product before it is in the shop; we mail you then, and nothing more is to do. What you change meanwhile is looked at too.</div>
 {% elif product.review_message %}<div class="alert alert-warning"><b>The store asks for a change.</b> {{ product.review_message|linebreaksbr }}<div class="mt-1">Change it, save, and send it again.</div></div>
 {% elif review_first and not problems %}<div class="alert alert-secondary">A new product is looked at once before it is in the {{ product.shop_name|lower }}. After that you publish it and take it down yourself.</div>{% endif %}

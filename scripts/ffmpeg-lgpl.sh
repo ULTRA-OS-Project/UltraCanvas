@@ -19,7 +19,6 @@
 # the core read the files. Needs git, a C compiler, make, pkg-config, nasm on
 # x86-64, and libvpx's, zlib's, bzip2's and lzma's -dev packages.
 #
-# Version: 1.0.0
 # Author: UltraCanvas Framework / ULTRA OS
 set -euo pipefail
 

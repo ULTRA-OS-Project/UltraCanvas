@@ -30,8 +30,6 @@
 // with the script, or when the other application is gone.
 //
 // NOT part of the core library, which does not link UltraMessage.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -5,8 +5,6 @@
 // The Java side does the work on threads of its own, so nothing here attaches
 // a thread to the Java machine: the answers arrive on Java's threads with an
 // environment of theirs, are read there, and are posted.
-// Version: 1.1.0 - Perform
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 // The public headers first, as in UltraCanvasAndroidPermissions.cpp.

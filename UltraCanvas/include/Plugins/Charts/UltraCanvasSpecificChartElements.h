@@ -1,9 +1,5 @@
 // include/Plugins/Charts/UltraCanvasSpecificChartElements.h
 // Specific chart element implementations inheriting from UltraCanvasChartElementBase
-// Version: 1.1.0 - line dots follow SetPointRadius; line/area/scatter zoom and
-//                  pan the x axis when enabled (off by default); bars rise from 0
-// Version: 1.0.0
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 #pragma once
 

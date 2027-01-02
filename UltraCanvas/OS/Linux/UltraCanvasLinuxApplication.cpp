@@ -1,20 +1,5 @@
 // OS/Linux/UltraCanvasLinuxApplication.cpp
 // Complete Linux application implementation with all methods
-// Version: 1.15.1 - virtualKey of a letter key under a first layout without Latin letters ("ru,us"):
-//                   the letter another layout has on it, so Ctrl+C is Ctrl+C
-// Version: 1.15.0 - a MouseMove carries the buttons held (UCEvent::heldButtons, from the state)
-// Version: 1.14.1 - a window that appeared (MapNotify) or that the window manager has framed
-//                   (_NET_FRAME_EXTENTS) takes its position into its config: where it appeared is
-//                   no move, and the frame's corner is not the content's
-// Version: 1.14.0 - the destructor destroys the windows first, while the display still stands
-// Version: 1.13.0 - the desktop's look (DetectHostAppearanceNative): XSETTINGS fetched and
-//                   its manager's PropertyNotify heard, the config folders watched
-// Version: 1.12.0 - the system fonts are the desktop's (UltraCanvasLinuxSystemFont.cpp), not Ubuntu 12
-// Version: 1.11.0 - the fonts and the keysym table shared with the Wayland backend (UltraCanvasLinuxFonts, UltraCanvasLinuxKeys)
-// Version: 1.10.0 - a held key is one press, its repeats, and one release: detectable
-//                   auto-repeat, and the fake releases dropped where the server lacks it
-// Version: 1.9.0 - Property events of a clipboard copy sent in pieces go to the clipboard
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLinuxAccessibility.h"
@@ -31,6 +16,7 @@
 #include <sstream>
 #include <sys/select.h>
 #include <sys/eventfd.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 #include <PixelFX/PixelFX.h>
 #include <errno.h>
@@ -392,9 +378,11 @@ namespace UltraCanvas {
         if (wakeupFd < 0) {
             debugOutput << "UltraCanvas: Failed to create eventfd for wakeup" << std::endl;
         }
+        SetSignalWakeDescriptor(wakeupFd);
     }
 
     void UltraCanvasLinuxApplication::ShutdownWakeUp() {
+        SetSignalWakeDescriptor(-1);
         if (wakeupFd >= 0) {
             close(wakeupFd);
             wakeupFd = -1;
@@ -1020,6 +1008,9 @@ namespace UltraCanvas {
 
     int UltraCanvasLinuxApplication::XIOErrorHandler(Display* display) {
         debugOutput << "X11 IO Error: Connection to X server lost" << std::endl;
+        // On the main thread only: the call that failed may be another one's,
+        // and what the application would write down is the main thread's.
+        if (instance && ::syscall(SYS_gettid) == ::getpid()) instance->NotifyDisplayLost();
         exit(1);
         return 0;
     }

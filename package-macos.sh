@@ -380,6 +380,7 @@ generate_icns() {
 camera_usage() {
     case "$1" in
         UltraAuthenticator) echo "UltraAuthenticator uses the camera to read the QR code of an account you add. No picture is saved." ;;
+        UltraVerify)        echo "UltraVerify uses the camera to read the code somebody shows you. No picture is saved or sent." ;;
         UltraCanvasDemo)    echo "The UltraCanvas Demo shows and records the camera in its video examples." ;;
         ChatCube)           echo "ChatCube uses the camera for video calls and for the video messages you record. Nothing is sent unless you send it." ;;
     esac
@@ -388,6 +389,7 @@ camera_usage() {
 microphone_usage() {
     case "$1" in
         UltraCanvasDemo) echo "The UltraCanvas Demo records from the microphone and shows its level in its audio and video examples." ;;
+        UltraSnip)       echo "UltraSnip records the microphone with a video of the screen when you switch it on in its settings." ;;
         ChatCube)        echo "ChatCube uses the microphone for calls and for the voice and video messages you record. Nothing is sent unless you send it." ;;
     esac
 }
@@ -2471,6 +2473,16 @@ package_if_built "UltraAffiliates" build_app_bundle \
     "com.cloverleaf.UltraAffiliates" \
     "media/appicon/UltraAffiliates.png" \
     "public.app-category.business" \
+    ""
+
+# Package UltraVerify: who somebody is, how old they are and whom they act for,
+# proven once; and the check of a code somebody shows
+package_if_built "UltraVerify" build_app_bundle \
+    "UltraVerify" \
+    "UltraVerify" \
+    "com.cloverleaf.UltraVerify" \
+    "media/appicon/UltraVerify.png" \
+    "public.app-category.utilities" \
     ""
 
 # Package UltraFeedback: error reports, feature wishes, proposals and

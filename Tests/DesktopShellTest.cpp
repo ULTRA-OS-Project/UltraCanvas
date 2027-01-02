@@ -38,9 +38,10 @@
 // where not), a window's RaiseAndFocus (xdg-activation) makes it the
 // active one, a SessionLock window locks the session (ext-session-lock)
 // and unlocks it when closed, a child of a toplevel is an xdg_popup put
-// where asked and a child of a layer-shell desktop a panel beside it, a
-// file drag starts (or says why not) and a GL surface gets a context from
-// EGL on the compositor's connection. Without a Wayland display the section is skipped
+// where asked, also a second time after it was hidden, and a child of a
+// layer-shell desktop a panel beside it, a file drag starts (or says why
+// not) and a GL surface gets a context from EGL on the compositor's
+// connection. Without a Wayland display the section is skipped
 // (ULTRACANVAS_TEST_DISPLAY_REQUIRED=1 fails it instead); the window list's
 // checks are skipped under a compositor without the manager (weston).
 //
@@ -72,49 +73,6 @@
 // StatusNotifierItem the test exports itself over GDBus, with a pixmap, a
 // tooltip and a dbusmenu, is listed by UltraCanvasTrayHost with its PNG and
 // its menu as data, clicked, hidden and dropped when its connection closes.
-// Version: 1.20.0 - a headset or a loudspeaker, by Bluetooth or not (DescribeAudioOutput)
-// Version: 1.19.0 - X11: the Super key's tap told from Super+Space and Super+click, also where a
-//                  window manager holds the Super key; shortcuts by the keys' names
-// Version: 1.18.0 - Wayland: a window hidden and shown again keeps its application id and title
-// Version: 1.17.0 - how large a monitor is: from its EDID, turned with the picture, no made-up size taken
-// Version: 1.16.0 - what a monitor is called: from its EDID, from a compositor's make and model, on
-//                  a RandR output; a panel inside the computer by its connection
-// Version: 1.15.1 - Windows: the bytes the network received and sent are read
-// Version: 1.15.0 - a notice says whether its count is the publisher's own or a total of
-//                  other programs' counts (DesktopNoticeKind), and it comes back as published
-// Version: 1.14.3 - Windows: a desktop instead of Explorer only where Windows has
-//                  ShellAppRuntime.exe; elsewhere refused with the reason, nothing written, and
-//                  an account that already runs instead still goes beside and back
-// Version: 1.14.2 - Windows: the kind of a package's application by its manifest (Settings is
-//                  drawn by the shell's host, a packaged desktop program by itself), and no
-//                  Settings started where nobody would draw it
-// Version: 1.14.1 - Windows: the display settings are offered exactly while someone holds the
-//                  shell window (Settings is a Store application)
-// Version: 1.14.0 - Wayland: UltraCanvasSystemPower's idle time from the compositor counts and
-//                  goes back to 0 with a key press
-// Version: 1.13.2 - every screen of ListScreens has a scale
-// Version: 1.13.1 - the Wayland GL check waits 45 s for the child's first frame and reports its
-//                  exit code, so a slow runner and a child that died read apart
-// Version: 1.13.0 - KeepMinimizedWindowsHidden: beside Explorer nothing, on a desktop without it
-//                  a minimized window off the screen
-// Version: 1.12.0 - ShowWindowThumbnail: a minimized window's live thumbnail (Windows), none elsewhere
-// Version: 1.11.1 - Windows: SetVirtualDesktopCount adds desktops now (Win+Ctrl+D); the test checks the
-//                  current count is accepted and a smaller one refused, and adds none
-// Version: 1.11.0 - the session lock, a popup and a panel placed by their parent,
-//                   a file drag and a GL surface on Wayland
-// Version: 1.10.0 - the portals (--portals, a fake portal of this test's own), the
-//                   virtual desktops and RaiseAndFocus on Wayland
-// Version: 1.9.0 - the Wayland backend under a compositor: the window list, the
-//                  monitor, activation and closing, the layer shell's reserved edges
-// Version: 1.8.1 - the X11 checks are left out of a Wayland build of the framework
-// Version: 1.8.0 - two RandR monitors under Xvfb: ListScreens and the per-monitor struts;
-//                  the lock, session and loudspeaker calls
-// Version: 1.7.0 - the Linux notification area (--tray)
-// Version: 1.6.0 - the X11 backend on a real display; Stop() within seconds
-// Version: 1.5.0 - ListScreens, Microsoft Store applications, the Win key's tap
-// Version: 1.4.0 - instead of Explorer, the shell guard, the tray host
-// Version: 1.3.0 - ReplaceSystemDesktop / RestoreSystemDesktop
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShell.h"
@@ -145,6 +103,9 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasUtils.h"   // GetExecutableDir
 #include "DisplayRequired.h"
+#if defined(__linux__) && !defined(__ANDROID__)
+#include "UltraCanvasLinuxDeviceProbes.h"   // the cameras' switch (OS/Linux, internal)
+#endif
 
 #if defined(_WIN32)
 // Shell_NotifyIconGetRect and NOTIFYICONDATAW's newest fields are declared
@@ -833,7 +794,10 @@ int WaylandLockChild(const std::string& title) {
 
 // --wayland-popup <title>: a toplevel, and a borderless child of it asked
 // for at 40,30 inside it; a second and a half later "popup=<x>,<y> <w>x<h>"
-// as the compositor placed and sized it, then both close.
+// as the compositor placed and sized it. Then the child is hidden and shown
+// again, as the tooltip's window is for every tooltip after the first: a
+// second later "again=1" when the compositor configured it anew (and did not
+// end the program over the surface used twice), and both close.
 int WaylandPopupChild(const std::string& title) {
     UltraCanvasApplication app;
     if (!app.Initialize("DesktopShellTest")) return 2;
@@ -861,8 +825,17 @@ int WaylandPopupChild(const std::string& title) {
         popup->GetWindowPosition(x, y);
         std::printf("popup=%d,%d %dx%d\n", x - px, y - py, popup->GetConfig().width, popup->GetConfig().height);
         std::fflush(stdout);
-        popup->Close();
-        parent->Close();
+        popup->Hide();
+        popup->SetWindowPosition(px + 60, py + 50);
+        popup->Show();
+        app.StartTimer(1000, false, [&](TimerId) {
+            int x = 0, y = 0;
+            popup->GetWindowPosition(x, y);
+            std::printf("again=%d\n", x - px == 60 && y - py == 50 ? 1 : 0);
+            std::fflush(stdout);
+            popup->Close();
+            parent->Close();
+        });
     });
     SetEnv("ULTRACANVAS_CLOSE_AFTER_MS", "60000");
     app.Run();
@@ -2281,6 +2254,89 @@ int main(int argc, char** argv) {
         Check(match("ultraos.kate", "") == "(none)", "a two-part name is not split (no domain to drop)");
     }
 
+    // ===== THE MOUSE POINTER OVER A CAPTURE =====
+    {
+        DesktopScreenImage shot;            // 4 x 3, mid-grey, its corner at (10, 20) on the screen
+        shot.x = 10;
+        shot.y = 20;
+        shot.width = 4;
+        shot.height = 3;
+        shot.stride = 4 * 4 + 8;            // padded rows
+        shot.pixels.assign(static_cast<size_t>(shot.stride) * 3, 0x80);
+        auto at = [&shot](int x, int y) { return shot.pixels[static_cast<size_t>(y) * shot.stride + x * 4]; };
+        // 2 x 2: opaque white, nothing, half black (premultiplied), opaque blue
+        const uint32_t pointer[] = {0xFFFFFFFFu, 0x00000000u, 0x12345678u, 0x80000000u, 0xFF0000FFu, 0x12345678u};
+        DesktopShellBackend::DrawPointerImage(shot, 11, 21, 2, 2, pointer, 3);
+        Check(at(1, 1) == 0xFF && at(2, 1) == 0x80, "the pointer: an opaque pixel covers, a transparent one does not");
+        Check(at(1, 2) >= 0x3E && at(1, 2) <= 0x41, "a half transparent one is blended");
+        Check(at(2, 2) == 0xFF && shot.pixels[2 * shot.stride + 2 * 4 + 1] == 0x00, "blue is blue");
+        bool untouched = at(0, 0) == 0x80 && at(3, 2) == 0x80 && at(0, 1) == 0x80 && at(3, 1) == 0x80;
+        for (int y = 0; y < 3; ++y)
+            for (int b = 16; b < shot.stride; ++b)
+                untouched = untouched && shot.pixels[static_cast<size_t>(y) * shot.stride + b] == 0x80;
+        Check(untouched, "and nothing else is touched, a row's padding neither");
+        const std::vector<uint8_t> before = shot.pixels;
+        DesktopShellBackend::DrawPointerImage(shot, 14, 21, 2, 2, pointer, 3);
+        DesktopShellBackend::DrawPointerImage(shot, -500, 21, 2, 2, pointer, 3);
+        DesktopShellBackend::DrawPointerImage(shot, 11, 23, 2, 2, pointer, 3);
+        Check(shot.pixels == before, "a pointer outside the capture draws nothing");
+        DesktopShellBackend::DrawPointerImage(shot, 9, 19, 2, 2, pointer, 3);
+        Check(shot.pixels[0] == 0xFF && shot.pixels[1] == 0x00 && at(1, 0) == 0x80, "one over the corner is cut there");
+    }
+
+#if defined(__linux__) && !defined(__ANDROID__)
+    // ===== THE CAMERAS' SWITCH =====
+    // sysfs as the kernel shows two USB cameras and a mouse, in a folder of
+    // this test's own.
+    {
+        namespace Probes = DesktopShellBackend::LinuxProbes;
+        Probes::CameraPaths paths;
+        const fs::path usb = scratch / "usb";
+        paths.usbDevices = PathToUtf8(usb);
+        paths.videoDevices = PathToUtf8(scratch / "video4linux");
+        paths.nodes = PathToUtf8(scratch / "nodes");
+        const DesktopCameras none = Probes::ReadCameras(paths);
+        std::string why;
+        Check(none.count == 0 && !none.off && !none.switchable && !none.error.empty(), "no camera: " + none.error);
+        Check(!Probes::SwitchCameras(true, why, paths) && !why.empty(), "and none to switch");
+
+        const std::string device = {18, 1, 0, 2, '\xEF', 2, 1, 64, 0x6D, 4, 0x25, 8, 0, 1, 1, 2, 3, 1};
+        const std::string configuration = {9, 2, 40, 0, 2, 1, 0, '\x80', '\xFA'};
+        const std::string video = {9, 4, 0, 0, 1, 14, 1, 0, 0};         // video control
+        const std::string keys = {9, 4, 0, 0, 1, 3, 1, 1, 0};           // a keyboard's
+        auto plug = [&usb](const char* port, const std::string& descriptors, const char* name) {
+            fs::create_directories(usb / port);
+            WriteFile(usb / port / "descriptors", descriptors);
+            WriteFile(usb / port / "authorized", "1\n");
+            WriteFile(usb / port / "product", std::string(name) + "\n");
+        };
+        auto authorized = [&usb](const char* port) {
+            std::ifstream in(usb / port / "authorized");
+            return in.get();
+        };
+        plug("1-2", device + configuration + video, "HD Webcam");
+        plug("1-4.1", device + configuration + keys + video, "Another Webcam");
+        plug("1-3", device + configuration + keys, "A Keyboard");
+        plug("1-2:1.0", device + configuration + video, "an interface, not a device");
+        DesktopCameras cameras = Probes::ReadCameras(paths);
+        Check(cameras.count == 2 && !cameras.off && cameras.switchable && !cameras.asksForPassword &&
+                  cameras.device == "HD Webcam",
+              "two cameras among four entries, switched on, no password where the file may be written");
+        Check(Probes::SwitchCameras(true, why, paths), "the cameras are switched off");
+        cameras = Probes::ReadCameras(paths);
+        Check(cameras.off && cameras.count == 2 && authorized("1-2") == '0' && authorized("1-4.1") == '0',
+              "and read back as off, still counted");
+        Check(authorized("1-3") == '1' && authorized("1-2:1.0") == '1', "the keyboard is not touched");
+        WriteFile(usb / "1-2" / "authorized", "1\n");
+        Check(!Probes::ReadCameras(paths).off, "one of them on again: they are not off");
+        Check(Probes::SwitchCameras(false, why, paths) && authorized("1-2") == '1' && authorized("1-4.1") == '1',
+              "and both are switched on again");
+        Check(!Probes::DescriptorsAreCamera("") && !Probes::DescriptorsAreCamera(std::string("\x00\x04", 2)) &&
+                  !Probes::DescriptorsAreCamera(video.substr(0, 6)),
+              "descriptors that are empty, broken or cut short are no camera");
+    }
+#endif
+
     // ===== THE SCREENSHOT NAME =====
     {
         const std::string path = UltraCanvasDesktopShell::DefaultScreenshotPath();
@@ -2544,6 +2600,32 @@ int main(int argc, char** argv) {
             Check(UltraCanvasDesktopShell::CaptureScreenImage(shot, &captureError) && shot.width == rootWidth &&
                       shot.height == rootHeight,
                   "the screen is captured at the root window's size " + captureError);
+
+            // ===== THE MOUSE POINTER IN AN AREA =====
+            if (UltraCanvasDesktopShell::CanCapturePointer()) {
+                XWarpPointer(display, None, DefaultRootWindow(display), 0, 0, 0, 0, 200, 150);
+                XSync(display, False);
+                DesktopScreenImage without, with, elsewhere, elsewhereWithout;
+                const bool taken =
+                    UltraCanvasDesktopShell::CaptureScreenArea(150, 100, 100, 100, without, &captureError) &&
+                    UltraCanvasDesktopShell::CaptureScreenArea(150, 100, 100, 100, with, &captureError, true) &&
+                    UltraCanvasDesktopShell::CaptureScreenArea(0, 0, 100, 60, elsewhere, &captureError, true) &&
+                    UltraCanvasDesktopShell::CaptureScreenArea(0, 0, 100, 60, elsewhereWithout, &captureError);
+                // Where the two differ, in the area's own pixels
+                int changed = 0;
+                bool closeToIt = true;
+                for (int y = 0; taken && y < 100; ++y) {
+                    for (int x = 0; x < 100; ++x) {
+                        const size_t p = static_cast<size_t>(y) * with.stride + x * 4;
+                        if (std::equal(with.pixels.begin() + p, with.pixels.begin() + p + 3, without.pixels.begin() + p)) continue;
+                        ++changed;
+                        closeToIt = closeToIt && std::abs(x - 50) <= 40 && std::abs(y - 50) <= 40;
+                    }
+                }
+                Check(taken && changed > 4 && closeToIt, "the mouse pointer is in an area captured with it, where it stands (" +
+                                                        std::to_string(changed) + " pixels) " + captureError);
+                Check(taken && elsewhere.pixels == elsewhereWithout.pixels, "and not in one it is not over");
+            }
 
             // ===== TWO MONITORS (RandR 1.5 virtual monitors) =====
             // A left one and a right, primary, one that takes the screen's
@@ -3235,10 +3317,12 @@ int main(int argc, char** argv) {
             {
                 const pid_t child = SpawnSelf({"--wayland-popup", "DesktopShellTest Popup"}, scratch / "popup.out");
                 const std::string verdict = FirstLine(scratch / "popup.out", 15000, "popup=");
+                const std::string again = FirstLine(scratch / "popup.out", 5000, "again=");
                 const int exit = WaitChild(child, 10000);
                 if (exit < 0) EndChild(child);
                 Check(verdict == "popup=40,30 100x80" && exit == 0,
                       "a child of a toplevel is an xdg_popup placed and sized as asked (" + verdict + ")");
+                Check(again == "again=1", "hidden, it can be shown again, as the tooltip's window is (" + again + ")");
             }
 
             // ----- a panel placed by its layer-shell desktop -----

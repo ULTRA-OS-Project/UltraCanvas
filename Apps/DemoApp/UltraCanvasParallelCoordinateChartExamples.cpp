@@ -3,11 +3,6 @@
 // client. Three examples mirror the reference images from the proposal: the
 // Iris common-scale z-score look, a dense hyper-parameter sweep with brushes
 // and value colouring, and curved group bundles.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                  example, the two small charts side by side while they fit,
-//                  the curved chart as wide as the page
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

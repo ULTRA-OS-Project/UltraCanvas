@@ -7,8 +7,6 @@
 // catalog announces (trusted_keys, schema 2) are remembered with the cache
 // and trusted beside the configured ones for the next catalog, which is how
 // a signing key is rotated without a new store binary.
-// Version: 0.2.0 - the announced keys
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

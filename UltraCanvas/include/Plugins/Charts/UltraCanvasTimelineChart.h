@@ -9,9 +9,6 @@
 //
 // See Docs/UltraCanvas/UltraCanvasTimelineDiagramProposal.md for the research.
 //
-// Version: 1.0.1 - InvalidateLayout() overrides the layout engine's and calls it; the cache alone is DropLayoutCache()
-// Version: 1.0.0
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
 #pragma once
 

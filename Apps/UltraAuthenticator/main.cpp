@@ -28,12 +28,6 @@
 // One UltraAuthenticator per user: a second start brings the running one
 // forward and quits (UltraCanvasSingleInstance.h).
 //
-// Version: 0.4.0 - the message for a vault that cannot be opened is translated
-// Version: 0.3.1 - the default vault folder comes from VaultLocation.h: Application
-//                  Support on macOS, %APPDATA% ahead of HOME on Windows, moved there once
-// Version: 0.3.0 - one UltraAuthenticator per user: a second start brings the
-//                  first one's window forward instead of opening another copy
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "AccountStore.h"
@@ -236,6 +230,15 @@ int main(int argc, char* argv[]) {
         // Use the framework's own dialogs: the native ones cannot be given a
         // password field on every platform.
         UltraCanvasDialogManager::SetUseNativeDialogs(false);
+
+        // The lock screen and the new vault's dialog refuse to be closed, and
+        // Quit in the system's menu ends the application from behind them as
+        // their own Quit does.
+        app.onQuitRequest = [&app, &window]() {
+            if (!g_newVaultDialog) return window && window->QuitLocked();
+            app.RequestExit();
+            return true;
+        };
 
         OpenVaultThen(app, store, vaultPath, window);
 

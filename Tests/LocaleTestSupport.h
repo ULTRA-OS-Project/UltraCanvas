@@ -17,7 +17,6 @@
 //     sets it with std::locale::global(std::locale("")) when it honours the
 //     desktop's language, and it then applies to every writer in the process.
 //
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #pragma once
 

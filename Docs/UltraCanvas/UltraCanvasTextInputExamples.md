@@ -137,7 +137,10 @@ explicit UltraCanvasTextInput(const std::string& id);
 **Parameters:**
 - `id`: Unique string identifier for the control
 - `x, y`: Position coordinates (in pixels)
-- `w, h`: Width and height dimensions (in pixels)
+- `w, h`: Width and height dimensions (in pixels). Without a height (0, or the
+  identifier alone) the field is one row of its text tall: 28 px at 12 pt, more
+  for a larger font or a style with more padding. Without a width it has none of
+  its own - the layout's stretch or grow gives it one
 
 ## Input Types
 
@@ -685,7 +688,7 @@ struct TextInputStyle {
     
     // Dimensions
     int borderWidth;
-    int borderRadius;
+    int borderRadius;      // ThemeRadius::Control: the theme's; or a number of pixels
     int paddingLeft;
     int paddingRight;
     int paddingTop;

@@ -27,9 +27,6 @@
 //         int row = 0, column = 0;
 //         if (table->GetFocusedCell(row, column)) say(table->GetCell(row, column).name);   // "B3 42"
 //     }
-// Version: 1.3.0 - parts an element draws itself (IAccessibleParts, AccessiblePart), a grid of cells
-//                  (IAccessibleTable); roles TableRow, TableCell and Canvas; AccessibilityEvent::part
-// Version: 1.2.0
 // Author: UltraCanvas Framework
 #pragma once
 

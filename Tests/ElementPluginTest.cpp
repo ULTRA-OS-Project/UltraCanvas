@@ -8,10 +8,6 @@
 // (TestElementPlugin and the ones it must refuse) is passed; the CMake registration
 // builds them and passes the directory.
 //
-// Version: 1.0.2 - plugins compiled against other framework headers, or not saying, are not called
-// Version: 1.0.1 - a plugin built for a newer host table is refused (TestNewerPlugin)
-// Version: 1.0.0
-// Last Modified: 2026-08-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasElementPlugins.h"

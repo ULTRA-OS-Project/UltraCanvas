@@ -18,15 +18,6 @@
 //     ... draw the chart into plotArea ...
 //     legend.Render(ctx, consumed);
 //
-// Version: 1.2.1
-// Last Modified: 2026-10-24
-// V1.2.1: ChartLegendStyle::fontFamily defaults to the default face (empty),
-//   the chart's own, instead of "Arial" and whatever the system put for it.
-// V1.2.0: LegendSizeScale::areaScaled and explicit sample values, so the size
-//   key of an area-proportional bubble chart matches its bubbles.
-// V1.1.0: Paint-mirroring swatches (Outline, Hatched, Image + a real Gradient
-//   ramp) lifted from the chart engine's private legend, which now delegates
-//   to this component.
 // Author: UltraCanvas Framework
 #pragma once
 

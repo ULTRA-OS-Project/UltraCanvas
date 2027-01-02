@@ -4,10 +4,6 @@
 // surface, a labelled field and a table. Nothing here paints; the elements
 // do. (The same look as UltraStoreAdmin's AdminTheme.h, so the two admin
 // tools read alike.)
-// Version: 0.2.0 - a dark look: each colour is a function (PageBackground(), TextSecondary() ...) - the
-//                  design's under a light look, the theme's role under a dark one - and every element
-//                  styled here is styled again when the look changes
-// Version: 0.1.0
 // Author: UltraAI Module
 #pragma once
 
@@ -91,7 +87,7 @@ constexpr float kPagePadding   = 16.0f;
 constexpr float kGap           = 10.0f;
 constexpr float kInnerGap      = 6.0f;
 constexpr float kControlHeight = 26.0f;
-constexpr float kControlRadius = 5.0f;
+constexpr float kControlRadius = UltraCanvas::ThemeRadius::Control;
 constexpr float kStatusHeight  = 24.0f;
 constexpr float kLabelWidth    = 150.0f;
 
@@ -206,7 +202,7 @@ inline std::shared_ptr<UltraCanvas::UltraCanvasContainer> Column(const std::stri
 inline std::shared_ptr<UltraCanvas::UltraCanvasContainer> Surface(const std::string& id, float gap = kInnerGap) {
     auto col = Column(id, gap);
     UltraCanvas::UltraCanvasThemeFollow::Fill(col, Panel);
-    UltraCanvas::UltraCanvasThemeFollow::Frame(col, 1.0f, Border, 8.0f);
+    UltraCanvas::UltraCanvasThemeFollow::Frame(col, 1.0f, Border, UltraCanvas::ThemeRadius::Surface);
     col->SetPadding(12.0f);
     return col;
 }

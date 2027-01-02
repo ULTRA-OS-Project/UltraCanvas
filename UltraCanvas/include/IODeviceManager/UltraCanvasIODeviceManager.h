@@ -2,7 +2,6 @@
 // Single entry point for discovering and holding I/O devices. Owns the
 // device registry; the devices themselves are created by per-backend
 // enumerators registered into the manager.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

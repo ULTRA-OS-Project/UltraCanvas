@@ -19,8 +19,6 @@
 # Needs numpy (gguf-py's own dependency); the gguf package is taken from the
 # llama.cpp checkout the adapter is built from, so the file matches the
 # engine that reads it.
-# Version: 0.1.0
-# Last Modified: 2026-11-12
 # Author: UltraAI Module
 
 import argparse

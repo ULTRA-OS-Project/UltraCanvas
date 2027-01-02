@@ -29,36 +29,6 @@
 // fills it from a ToolbarLayout - groups of command ids - and a command
 // registry, and RefreshCommandStates re-reads each command's enabled, checked
 // and label state into its button.
-// Version: 1.18.1 - 2026-12-27 - removing an item that is in the overflow menu takes it off the menu's list
-// Version: 1.18.0 - 2026-12-15 - SetItemBadgeGrowInward: every item badge of the bar grows
-//                  towards its item's middle when it is wider than tall ("99+", "100"), so a
-//                  count on a bar at the screen's edge is not cut off
-// Version: 1.17.0 - 2026-12-13 - an item reorder ends when its press ended elsewhere (a move
-//                  with no button held, a new press): an item no longer sticks to the pointer
-// Version: 1.16.0 - 2026-12-05 - a theme change re-styles the buttons' faces, pressed fills and
-//                  borders too: the toolbar's own SetStyle on them stops their following, and
-//                  after a switch from dark to light they kept a dark face under dark text
-// Version: 1.10.1 - re-applying the appearance keeps a button's useIconAsMask (an icon in its own colours stays
-//                  so) and an icon size the host set itself
-// Version: 1.16.0 - GetOverflowMode
-// Version: 1.15.1 - a dragged item is placed by where the items are drawn, not by where they
-//                  are in the list: a move changes the list at once and the rectangles only at
-//                  the next layout, so two drag steps inside one frame put the item back where
-//                  it started and the drop reordered nothing (ItemAtLocal / ItemSlotAtLocal)
-// Version: 1.15.0 - the SetAppearance rule and the constructor tail of a bar that follows by default
-// Version: 1.14.0 - RefreshCommandStates: a folded group of check commands shows the
-//                   checked one, pressed
-// Version: 1.13.0 - SetOnContextMenu: a right click on the bar or an item, with the item's id
-// Version: 1.12.0 - AddWidget; SetCommandRegistry / RefreshCommandStates for a bar built
-//                   from commands (MaterializeToolbar)
-// Version: 1.11.0 - groupSpacing is the gap across a separator (it was never read);
-//                   ToolbarOverflowMode::Menu works (it did nothing): the items past the
-//                   end go into a menu behind a chevron button
-// Version: 1.10.0 - ToolbarAppearance::FromTheme, ApplyTheme
-// Version: 1.9.0 - ToolbarAppearance::IconPixelSize(); buttons use it
-// Version: 1.8.0 - AddToolGroup: several tools sharing one slot, with a fold-out bar
-// Version: 1.7.0
-// Last Modified: 2026-12-13
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -77,8 +47,12 @@
 #include "UltraCanvasSeparator.h"
 #include "UltraCanvasBadge.h"
 #include "UltraCanvasMenu.h"
+#include "UltraCanvasItemMagnification.h"
+#include "UltraCanvasTimer.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasEvent.h"
+#include <chrono>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -217,7 +191,13 @@ namespace UltraCanvas {
         bool showIconLabels = true;
         bool centerIcons = false;
 
-        // Dock-style effects (for ToolbarStyle::Docked)
+        // The items grow under the pointer as those of a dock do: the one
+        // it is on magnificationScale times its size, the ones beside it
+        // less, up to magnificationRadius px away. They grow away from the
+        // edge the bar lies on (SetToolbarPosition), past the bar's own box,
+        // which keeps its size - so leave room there, and nothing over it.
+        // The movement is the one enableAnimations and animationDuration
+        // describe. Not while a scrolling bar has items out of view.
         bool enableMagnification = false;
         float magnificationScale = 1.5f;
         float magnificationRadius = 100.0f;
@@ -342,9 +322,16 @@ namespace UltraCanvas {
         // The registry the items came from (SetCommandRegistry).
         const UltraCanvasCommandRegistry* commandRegistry = nullptr;
 
-        // Magnification (for dock-style toolbars)
-        int hoveredItemIndex = -1;
-        Point2Di mousePosition;
+        // Magnification (ToolbarAppearance::enableMagnification, Magnify):
+        // what it is now, and where every child was laid out at rest.
+        ItemMagnification magnification;
+        bool magnificationFollowed = false;   // the host moves the bar's own ends too
+        bool magnified = false;               // the children are not at rest
+        std::unordered_map<const UltraCanvasUIElement*, Rect2Df> restBounds;
+        // The bar's own easing in and out: a timer while it runs.
+        bool pointerNear = false;
+        TimerId magnificationTimer = 0;
+        std::chrono::steady_clock::time_point magnificationStep;
 
     public:
         // ===== ACCESSIBILITY =====
@@ -360,7 +347,7 @@ namespace UltraCanvas {
         explicit UltraCanvasToolbar(const std::string& identifier)
             : UltraCanvasToolbar(identifier, -1, -1, -1, -1) {}
 
-        virtual ~UltraCanvasToolbar() = default;
+        virtual ~UltraCanvasToolbar();
 
         // ===== CONFIGURATION =====
         void SetOrientation(ToolbarOrientation orient);
@@ -438,6 +425,21 @@ namespace UltraCanvas {
         // middle instead (UltraCanvasBadge::SetGrowInward). Off by default.
         void SetItemBadgeGrowInward(bool on);
         bool GetItemBadgeGrowInward() const { return badgeGrowInward; }
+
+        // ===== MAGNIFICATION =====
+        // ToolbarAppearance::enableMagnification makes the bar follow the
+        // pointer by itself. A host that puts several bars together - a
+        // dock's groups - drives them instead, all with one pointer: `by`
+        // along this bar, 0 at its leading edge at rest. `hostMovesBar`:
+        // the host puts the bar's own ends through the same magnification,
+        // as the ground the bars share grows with them; else the bar stays
+        // where it is and its items spread past its ends. An inactive one
+        // puts the items back. No layout runs; one that does puts the items
+        // where they belong afterwards.
+        void Magnify(const ItemMagnification& by, bool hostMovesBar = false);
+        bool IsMagnified() const { return magnified; }
+        // Where the layout put an item, whatever it has grown to since.
+        Rect2Df GetItemRestBounds(const UltraCanvasUIElement& item) const;
 
         // Convenience builders — each creates a real widget, adds it as a child,
         // and returns the typed shared_ptr for inline configuration.
@@ -660,8 +662,14 @@ namespace UltraCanvas {
         float badgeOffsetY = 7.0f;
         bool badgeGrowInward = false;
         std::shared_ptr<UltraCanvasBadge> EnsureItemBadge(const std::string& id);
-        void CalculateMagnification();
-        void RenderDockMagnification(IRenderContext* ctx);
+        // The pointer over or beside the bar, and away from it.
+        bool HandleMagnificationEvent(const UCEvent& event);
+        bool CanMagnify() const;
+        void SetPointerNear(bool isNear);
+        void StepMagnification();
+        void StopMagnificationTimer();
+        void KeepRestBounds();
+        void ApplyMagnification();
         void RenderShadow(IRenderContext* ctx);
     };
 

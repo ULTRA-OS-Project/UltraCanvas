@@ -12,8 +12,6 @@
 // arguments, icon location) and finally the extra-data blocks, of which two
 // matter here: the environment-variable block and the icon-environment
 // block, the un-expanded forms of the target and the icon path.
-// Version: 1.0.0
-// Last Modified: 2026-09-05
 // Author: UltraCanvas Framework
 #include "UltraCanvasShellLink.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8

@@ -10,11 +10,6 @@
 // "Alien Caterpillar" point cloud are drawn as native 2D GL geometry rather
 // than fragment shaders). The generating source for each effect is shown
 // in a GLSL-syntax-highlighted text area below.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the title spans the tab
-//                  and wraps, the source viewer and the control panel are columns
-//                  of labels and controls sized to their text; the surface keeps its
-//                  absolute placement
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

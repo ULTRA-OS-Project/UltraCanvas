@@ -14,8 +14,6 @@
 //
 // Skips itself without a DISPLAY, unless ULTRACANVAS_TEST_DISPLAY_REQUIRED=1
 // (CI's virtual-display step), where a skip fails instead.
-// Version: 1.0.0
-// Last Modified: 2026-11-15
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

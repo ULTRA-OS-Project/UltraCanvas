@@ -1,14 +1,4 @@
 // Apps/UltraStoreAdmin/core/CatalogPublisher.cpp
-// Version: 0.6.2 - no account_url: the store signs in with the UltraAccount
-// Version: 0.6.1 - web.navigation
-// Version: 0.6.0 - the mark for the pages under go/
-// Version: 0.5.0 - a restricted package on an app with a trial
-// Version: 0.4.2 - account_url from the settings
-// Version: 0.4.1 - market_url from the settings
-// Version: 0.4.0 - payment_url and licence_key from the settings
-// Version: 0.3.0 - the codes, their landing pages
-// Version: 0.2.0 - trusted_keys from the active keys
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "CatalogPublisher.h"
 

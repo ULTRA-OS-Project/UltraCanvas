@@ -1,111 +1,5 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
-// Version: 0.28.0 - "history-wait": the history given later than at linking is the owner's to allow
-// Version: 0.27.3 - somebody who let the owner in while the contacts were being read stays online: the older list no
-//                   longer undoes the news (PresenceNews, TakePresence)
-// Version: 0.27.2 - a file is put together once (assembleMutex_): opened as its last part came, it was written by
-//                   both threads, and read while the second had just emptied it (TryAssemble); a part whose message
-//                   came in the same moment by another way looks for it too (HandleChunkBody)
-// Version: 0.27.1 - a file asked for in the moment it became whole is told of too: it was here, and whoever had asked
-//                   waited for good (DownloadAttachment)
-// Version: 0.27.0 - an ID whose e-mail address is not confirmed does not chat (relay 1.20): what is for others stays in
-//                   the outbox until it is (Pump, PostToRelay), and the relay says at once when it was
-//                   ("profile.update"); the ID's e-mail address and phone number are the relay's: a device sends
-//                   what was changed on it, not all it knows (TakeRelayProfile)
-// Version: 0.26.0 - CancelRecovery: the computer that asked for a recovery gives it up and forgets it
-// Version: 0.25.0 - UltraShield (relay 1.19): a relay that asks a puzzle before it makes an ID gets it solved
-//                   (RegisterWithPuzzle, DirectPuzzle.h), on the worker thread and once
-// Version: 0.24.0 - what an SMS costs (relay 1.19): ShowPlanPass hands the relay the pass for a paid plan; an ID
-//                   back by the link texted to its number (StartRecovery with the number), kept in the start file
-//                   while it waits (GetPendingRecovery), stopped from any of its devices (StopRecovery)
-// Version: 0.20.1 - Shutdown ends a connection begun after an earlier Shutdown too: it did nothing the second
-//                   time, and the provider was destroyed under the answers still coming in
-// Version: 0.20.0 - the terms the owner accepted, reports to the operator of the relay, deleting the ID (relay 1.18;
-//                   DirectAccount.cpp): FetchAccountProfile, SignInNow
-// Version: 0.19.3 - AddContact: they may be adding the owner in the same moment; SignOut closes calls and links
-//                   once more when nobody can signal any longer
-// Version: 0.19.2 - the worker leaves the identity alone while a sign-in is writing it (identitySettled_); the
-//                   owner's name is a SharedText
-// Version: 0.19.1 - an edit of a message that has not left yet waits for it: a copy of the edit goes to a device
-//                   once the message's own has (Pump), and a large file still being stored takes the new words
-//                   along (LeavesLater)
-// Version: 0.19.0 - StartRecovery, FinishRecovery on a device that holds the ID and is not on its list: it becomes
-//                   the main device and keeps what it has, also with recovery off (AskForRecovery: the ID's key
-//                   signs what it asks for)
-// Version: 0.18.3 - an e-mail address's link and a phone number's code the relay could not send (relay 1.16): in
-//                   the profile, and told by a ProfileChange event when the profile was sent (SendProfileToRelay)
-// Version: 0.18.2 - each copy knows by which list of devices it was written, and what takes it says how far the
-//                  list is (NoteLeftBy): the relay's answer to a post, "devices" in a link's "ack"
-// Version: 0.18.1 - a copy for a device that is logged out as far as is known is held back, not left out (HoldBack:
-//                  QueueBody, QueueForOwnDevices, Pump); OwnCopyOf
-// Version: 0.18.0 - SendMedia looks at a file's size before it reads it, and gives one over 64 MiB to a storage
-//                  (DirectLargeFiles.cpp); FileArrived, ArrivedPath, TakeMediaWaiters: what TryAssemble shares with it
-// Version: 0.17.3 - MayLinkTo (tests)
-// Version: 0.17.2 - a signal from a device of the owner's that is not on the list here yet: the own list is read
-//                   first (ReadOwnDevicesThen), not dropped
-// Version: 0.17.1 - TryOwnLinksAfresh
-// Version: 0.17.0 - a file of an earlier message is fetched from another of the owner's devices when it is asked
-//                   for (DirectOwnFiles.cpp): DownloadAttachment, "file-request" / "file-part"; a device that
-//                   was away for long catches up (NoteOnline at sign-in, sign-out and now and then)
-// Version: 0.16.0 - the history from another of the owner's devices (DirectOwnHistory.cpp): its bodies, TendHistory;
-//                   ReadHistoryPreview, KeepHistoryPreview
-// Version: 0.15.0 - LinkWithOwnDevice: two devices of the owner link through the relay too (relay 1.15)
-// Version: 0.10.1 - signing in again after the relay was not reached leaves the local network as it is and goes on
-//                   with the same relay client; what one that is replaced had under way is sent again
-// Version: 0.10.0 - a call rings on every device of the person called: a signal to a person names no device
-//                   ("*", for calls alone), a call is taken from any device of theirs, and a linked device
-//                   calls (SendSignal, TakeSignal, CanCall)
-// Version: 0.9.0 - the local network is between devices (DirectLan 0.2.0): peers by address, a linked device
-//                  takes part, the owner's own devices link to each other at home (StartLan, OnLanPeerUp,
-//                  OnLanFrame, AcceptsLanDevice; Pump and TakeSignal know the owner's own devices)
-// Version: 0.8.0 - a direct link is between two devices (LinkManager by address): a copy goes over the link
-//                  to the device it is for; signalling is signed by the device that sends it and names
-//                  both (SendSignal, TakeSignal); a linked device links directly, too
-// Version: 0.7.1 - a chat read here, and a message deleted for oneself, are told to the owner's other devices
-//                  (MarkRead, DeleteMessage); what they did comes back as "state" (HandleOwnBody)
-// Version: 0.7.0 - a device that is out: asked for when the connection ends (CheckSession), not sealed for when
-//                  its owner had it logged out (IsSkipped); the record knows whose chats it holds (OpenContent);
-//                  the spare key read from the vault
-// Version: 0.6.0 - a linked device: opened from the vault's "linked", signed in without registering, and with
-//                  no local network, links or calls; what the owner writes goes to their other devices (own
-//                  copies: QueueOwnCopies, HandleOwnBody); a confirmation that comes before its message
-// Version: 0.5.0 - the device signs in, not the ID; copies are kept and sealed by device (an outbox row's
-//                  recipient is an address); an envelope is for this device, from a device on its sender's
-//                  list; what was sealed before devices is asked for again
-// Version: 0.4.0 - this device's own key, made at the first sign-in and kept in the vault (EnsureDeviceKey); the
-//                  owner's device list read and tended at sign-in (DirectOwnDevices.cpp)
-// Version: 0.3.1 - sharing the screen in a call: CanShareScreen, SetCallScreenShare, SendCallScreenFrame
-// Version: 0.3.0 - messages sealed in sessions with forward secrecy (DirectSessions.h, DirectKeys.cpp); what the
-//                  relay took kept until its arrival is confirmed; PartBody
-// Version: 0.2.0 - whoever is no contact asks first: a few words, and nothing goes back until the owner accepts
-//                  (requests, blocking: DirectPeople.cpp); a group's members are those its signed list names
-//                  (DirectGroups.cpp); a file's parts count only from who sent it; an old edit changes nothing;
-//                  the database encrypted with a key from the vault, opened at the sign-in
-// Version: 0.1.14 - last online: the relay's last_seen on contacts and presence, SetLastSeenShared; a presence
-//                   that changed while the relay's socket was closed is told when the contacts are read again
-// Version: 0.1.13 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
-// Version: 0.1.12 - MediaPath with the data, MoveMediaOutOfCache: the files that arrived are no cache
-// Version: 0.1.11 - RefreshContacts: the contacts (and the groups) read again whenever the relay's socket
-//                  opens, so an add pushed while it was closed is not missed; PicturePath,
-//                  MovePicturesOutOfCache: the profile pictures kept with the data; PlausiblePhone as the
-//                  relay's rule (at most 25 characters)
-// Version: 0.1.10 - the profile picture checked for: a copy counts as sent once it has left (NotePictureLeft),
-//                  "pv" on what is written and "picture-request" for a newer or lost one (CheckContactPicture,
-//                  HandlePictureRequest); a conversation handed back by AddContact has its picture; a request
-//                  the relay refuses is split (Attempt::relaySplit), one bad copy no longer drops the rest
-// Version: 0.1.9 - SignOut sets Disconnected before it answers the pending contact adds, outside the lock
-// Version: 0.1.8 - the profile picture: SetOwnPicture, SharePicture, HandlePictureBody; the contacts' pictures
-//                  filled in on every conversation and message the host is given
-// Version: 0.1.7 - TransferProgress while a picture, video or file goes out or comes in
-// Version: 0.1.6 - a contact added by someone else (the relay's contact.added, the local network's
-//                  "contact" frame): their chat appears before their first message
-// Version: 0.1.5 - the e-mail and phone confirmed by the relay's codes; account recovery
-// Version: 0.1.4 - the account's profile (name, e-mail, phone); a password and/or an authenticator code to sign in
-// Version: 0.1.3 - a file that is a picture (an SVG drawing) goes with a preview picture, as a photo does
-// Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
-// Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
-// Version: 0.1.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -976,7 +870,10 @@ void DirectProvider::AfterLogin() {
         if (!linked && (!email_.empty() || !phone_.empty())) {
             profileUnsent_ |= ProfileName;
             if (profileRelay_ != relay->GetBaseUrl()) {
-                if (!email_.empty()) profileUnsent_ |= ProfileEmail;
+                if (!email_.empty()) {
+                    profileUnsent_ |= ProfileEmail;
+                    addressRefused_ = false;
+                }
                 if (!phone_.empty()) profileUnsent_ |= ProfilePhone;
             }
         }
@@ -999,12 +896,27 @@ void DirectProvider::Enqueue(std::function<void()> job) {
     Wake();
 }
 
+bool DirectProvider::AddressGoesFirst() const {
+    std::lock_guard<std::mutex> lock(accountMutex_);
+    return (profileUnsent_ & ProfileEmail) != 0 && !addressRefused_;
+}
+
+void DirectProvider::TendProfile(int64_t nowMs) {
+    const int64_t lost = profileLostMs_;
+    std::shared_ptr<RelayClient> relay = Relay();
+    if (lost == 0 || !relay || !HasRelaySession()) return;
+    if (nowMs - lost < (relay->IsSocketOpen() ? timings_.profileRetryMs : timings_.sessionCheckMs)) return;
+    SendProfileToRelay(nullptr);
+}
+
 void DirectProvider::SendProfileToRelay(std::function<void(const UltraIMResult&)> onDone) {
     std::shared_ptr<RelayClient> relay = Relay();
     if (!relay || !HasRelaySession()) {
-        if (onDone) onDone(UltraIMResult::Ok());     // the next sign-in sends it
+        profileLostMs_ = NowMs();
+        if (onDone) onDone(UltraIMResult::Ok());     // the sign-in sends it, or TendProfile
         return;
     }
+    profileLostMs_ = 0;
     JSONValue body = JSONValue::MakeObject();
     unsigned sent = 0;
     const std::string name = displayName_;
@@ -1021,8 +933,12 @@ void DirectProvider::SendProfileToRelay(std::function<void(const UltraIMResult&)
     // Nothing to send: what the relay has is read instead - whether the
     // address's link went out, and whether another device changed it.
     const std::string url = relay->GetBaseUrl();
-    relay->Request(sent ? "PUT" : "GET", "/v1/profile", sent ? &body : nullptr, [this, onDone, sent, name, email, phone, url](const RelayResponse& r) {
+    const uint64_t asked = AskWhetherItWaits();
+    relay->Request(sent ? "PUT" : "GET", "/v1/profile", sent ? &body : nullptr, [this, onDone, sent, name, email, phone, url, asked](const RelayResponse& r) {
         if (r.Ok()) {
+            // Before the address counts as sent: what waits for others is
+            // held back by the one until it is by the other (Pump).
+            NoteWaitsForEmail(r.body["waits_for_email"].GetBoolean(false), asked);
             {
                 // Taken - unless it was changed again meanwhile: that is still to go.
                 std::lock_guard<std::mutex> lock(accountMutex_);
@@ -1031,10 +947,16 @@ void DirectProvider::SendProfileToRelay(std::function<void(const UltraIMResult&)
                 if ((sent & ProfilePhone) && phone_ == phone) profileUnsent_ &= ~static_cast<unsigned>(ProfilePhone);
             }
             SaveProfile();
-            TakeRelayProfile(r.body, url);      // first: a changed address is to be confirmed before the ID chats
+            TakeRelayProfile(r.body, url, asked);
+        } else if (WasAnswered(r)) {
+            std::lock_guard<std::mutex> lock(accountMutex_);
+            if ((sent & ProfileEmail) && email_ == email) addressRefused_ = true;
+        } else {
+            profileLostMs_ = NowMs();           // TendProfile sends it again
         }
+        if (sent & ProfileEmail) Wake();        // what waited for it
         // Out of reach (no answer at all) is no refusal: the profile is
-        // stored here, and the next sign-in sends it - as with no session.
+        // stored here, and goes again (TendProfile) - as with no session.
         if (onDone)
             onDone(r.Ok() || r.status == 0 ? UltraIMResult::Ok() : RelayError(r, UltraIMResultCode::InvalidArgument));
         // Saved, but the address's link or the number's code did not go out:
@@ -1052,7 +974,7 @@ void DirectProvider::SendProfileToRelay(std::function<void(const UltraIMResult&)
     });
 }
 
-void DirectProvider::TakeRelayProfile(const JSONValue& body, const std::string& relayUrl) {
+void DirectProvider::TakeRelayProfile(const JSONValue& body, const std::string& relayUrl, uint64_t asked) {
     bool changed = false;
     {
         std::lock_guard<std::mutex> lock(accountMutex_);
@@ -1065,7 +987,7 @@ void DirectProvider::TakeRelayProfile(const JSONValue& body, const std::string& 
         take(profileRelay_, relayUrl);
     }
     if (changed) SaveProfile();
-    NoteWaitsForEmail(body["waits_for_email"].GetBoolean(false));
+    NoteWaitsForEmail(body["waits_for_email"].GetBoolean(false), asked);
 }
 
 void DirectProvider::FetchAccountProfile(UltraIMAccountProfileCallback onResult) {
@@ -1092,9 +1014,10 @@ void DirectProvider::FetchAccountProfile(UltraIMAccountProfileCallback onResult)
         return;
     }
     const std::string url = relay->GetBaseUrl();
-    relay->Request("GET", "/v1/profile", nullptr, [this, onResult, profile, url](const RelayResponse& r) mutable {
+    const uint64_t asked = AskWhetherItWaits();
+    relay->Request("GET", "/v1/profile", nullptr, [this, onResult, profile, url, asked](const RelayResponse& r) mutable {
         if (r.Ok()) {
-            TakeRelayProfile(r.body, url);
+            TakeRelayProfile(r.body, url, asked);
             {
                 std::lock_guard<std::mutex> lock(accountMutex_);
                 profile.email = email_;
@@ -1588,7 +1511,10 @@ void DirectProvider::UpdateAccountProfile(const UltraIMAccountProfile& profile, 
     {
         std::lock_guard<std::mutex> lock(accountMutex_);
         if (renamed) profileUnsent_ |= ProfileName;
-        if (email != email_) profileUnsent_ |= ProfileEmail;
+        if (email != email_) {
+            profileUnsent_ |= ProfileEmail;
+            addressRefused_ = false;
+        }
         if (phone != phone_) profileUnsent_ |= ProfilePhone;
         email_ = email;
         phone_ = phone;
@@ -4496,11 +4422,12 @@ void DirectProvider::PostToRelay(const std::vector<OutboxEntry>& copies) {
     }
     JSONValue body = JSONValue::MakeObject();
     body.Set("messages", list);
-    relay->Request("POST", "/v1/messages", &body, [this, sealed, kept](const RelayResponse& r) {
+    const uint64_t asked = AskWhetherItWaits();
+    relay->Request("POST", "/v1/messages", &body, [this, sealed, kept, asked](const RelayResponse& r) {
         // The ID's address is to be confirmed first - one that was changed on
         // another device just now, say: nothing is lost, it goes after that.
         const bool waits = r.status == 403 && r.body["error"].GetString() == "email_not_confirmed";
-        if (waits) NoteWaitsForEmail(true);
+        if (waits) NoteWaitsForEmail(true, asked);
         const bool retry = r.status == 0 || r.status >= 500 || r.status == 401 || r.status == 429 || waits;
         // The relay refuses a request as a whole - for one recipient it does
         // not know (someone met on the local network, an ID of another
@@ -4612,6 +4539,12 @@ void DirectProvider::Pump() {
     TendSessions(now);
     AskAgain(now);
     AskAboutWithheld(now);
+    // The ID's address was changed and the relay does not know it yet: that
+    // goes first. Out of the relay's reach the local network goes on, as it
+    // does without a relay. (Read before waitsForEmail_ below, which is set
+    // before this ends.)
+    const bool addressFirst = relay && AddressGoesFirst();
+    const bool nothingYet = addressFirst && relay->IsSocketOpen();
 
     // Whom a copy can be sealed for now, and whose prekeys the relay is to be
     // asked for first; a group's copies wait for all of theirs.
@@ -4644,7 +4577,7 @@ void DirectProvider::Pump() {
             if (stillHere.count(AttemptKey(edit["id"].GetString(), entry.recipient))) continue;
         }
         const std::string user = UserOfAddress(entry.recipient);
-        if (waitsForEmail_ && user != identity_.userId) continue;       // until the address is confirmed
+        if ((nothingYet || waitsForEmail_) && user != identity_.userId) continue;   // until the address is confirmed
         if (KeyOf(user).empty()) {
             FetchUser(user, [this](bool known) { if (known) Wake(); });
             continue;
@@ -4678,7 +4611,7 @@ void DirectProvider::Pump() {
         if (relay && attempt.postedBy.lock() == relay) continue;
 
         if (IsGroupId(entry.conversation)) {
-            const Sealing how = relay ? sealingFor(entry.recipient) : Sealing::Held;
+            const Sealing how = relay && !addressFirst ? sealingFor(entry.recipient) : Sealing::Held;
             if (how == Sealing::Now) groupCopies[entry.clientId].push_back(entry);
             else if (how == Sealing::Asking) waitingGroups.insert(entry.clientId);
             continue;
@@ -4723,7 +4656,8 @@ void DirectProvider::Pump() {
             links_.Ensure(entry.recipient);
         }
         // Without a relay a message waits in the outbox until the link is up.
-        if (relay && (!online || now - entry.timestampMs > timings_.relayFallbackMs) &&
+        if (relay && (!addressFirst || user == identity_.userId) &&
+            (!online || now - entry.timestampMs > timings_.relayFallbackMs) &&
             sealingFor(entry.recipient) == Sealing::Now) {
             if (attempt.relaySplit == 0) relayCopies.push_back(entry);
             else if (attempt.relaySplit == 1) splitCopies[user].push_back(entry);
@@ -4768,6 +4702,7 @@ void DirectProvider::WorkerLoop() {
         jobs.clear();
         TendLinking(NowMs());
         TendSession(NowMs());
+        TendProfile(NowMs());
         if (HasRelaySession()) NoteOnline(NowMs(), false);
         TendHistory(NowMs());
         TendHistoryAsks(NowMs());

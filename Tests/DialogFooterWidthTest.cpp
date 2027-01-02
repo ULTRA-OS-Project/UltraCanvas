@@ -15,8 +15,6 @@
 //
 // Needs a display: the buttons measure their labels with the window's
 // render context. Skips without one, unless a display was required.
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

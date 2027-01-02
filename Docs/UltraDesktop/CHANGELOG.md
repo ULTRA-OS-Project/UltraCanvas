@@ -1,3 +1,39 @@
+#### 2027-01-02 *0.4.74*
+- **The microphone and the camera can be switched off from the bar.** The
+  microphone's and the webcam's panel begin with a *Switch off* button for all of
+  them at once, for every program; the icon is struck through until they are
+  switched on again. Linux and Windows. On Linux the camera's switch asks for the
+  administrator's password, reaches cameras connected by USB and takes the
+  camera's built-in microphone with it; on Windows a program that is already
+  filming may keep its picture.
+- The microphone's and the webcam's panels follow what happens while they are
+  open.
+
+#### 2027-01-02 *0.4.73*
+- **A lost connection is explained in the system's language** in the radio and
+  in the widgets that read a feed, no longer in the network library's English.
+
+#### 2027-01-01 *0.4.72*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*. The tiles, the dock and the cards keep the desktop's own.
+
+#### 2027-01-01 *0.4.71*
+- **Radio stations' names have their umlauts again.** A few stood in the list as
+  "WDR 4 S�dwestfalen": the directory the stations come from had lost the letter
+  itself. The desktop now puts it back where another station's name or the
+  station's own address tells which it was ("Südwestfalen", "Münsterland", "Köln").
+- **A new widget goes where there is room for it on the screen**, before it goes
+  under the others. On a board in rows - after *Arrange*, or from an earlier
+  version - it always went to the end, below the edge, whatever room was in sight;
+  it now takes the first gap it fits in, and the other cards stay where they are.
+  A card with a list (news, radio, prices) is made a little lower when the gap is
+  not as tall as it usually is.
+- **The radio's stations of a country can be filtered by language.** With a country
+  chosen, the globe's menu lists the languages its stations use: *Switzerland*,
+  then *Deutsch*.
+
 #### 2027-01-01 *0.4.70*
 - **The clock settings' preview shows the day's name whole.** "Donnerstag" was cut
   to "Donnerst…" there, although the bar showed it in full.

@@ -4,11 +4,6 @@
 // hand-checked data, the within-subgroup sigma on a shifted process, and
 // every Western Electric rule on its minimal pattern and a near miss. UI-free.
 //
-// Version: 1.1.0 - Phase 2: X-bar-S with equal and unequal subgroups, the p, np,
-//   c and u charts, the Nelson rules, rules on the dispersion pane, stages,
-//   excluded points, baselines and capability
-// Version: 1.0.0
-// Last Modified: 2026-11-06
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/UltraCanvasControlLimits.h"

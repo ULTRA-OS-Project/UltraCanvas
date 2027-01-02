@@ -9,8 +9,6 @@ that fails is written to the log and named at the end; the others run all the
 same: a storage that does not answer must not keep an affiliate's payout from
 being made up. When a run was and what failed in it is kept, so that the
 operator's first page can say that nothing has run for days.
-
-Version: 0.30.0
 """
 
 from __future__ import annotations
@@ -20,6 +18,7 @@ import io
 import json
 import logging
 
+from django.conf import settings
 from django.core.management import call_command
 from django.db import close_old_connections, connection
 from django.utils import timezone
@@ -32,7 +31,7 @@ DAILY, MONTHLY = "daily", "monthly"
 PARTS = {
     # Money first, what is only tidied up last.
     DAILY: [("money", "maintain"), ("affiliates", "maintain"), ("shops", "remind"), ("accounts", "maintain"), ("storage", "maintain"),
-            ("reviews", "maintain"), ("oidc", "cleanup"), ("promote", "cleanup")],
+            ("reviews", "maintain"), ("oidc", "cleanup"), ("promote", "cleanup"), ("verify", "maintain"), ("feedback", "maintain")],
     # Made out for the operator, who pays them: no money moves.
     MONTHLY: [("money", "payouts"), ("affiliates", "payouts")],
 }
@@ -41,10 +40,13 @@ LATE = dt.timedelta(hours=48)   # a day left out is no alarm yet
 
 def parts(which: str) -> list[tuple[str, str]]:
     """The parts this store has: without a bucket there is no storage to
-    look after."""
+    look after, and no check while UltraVerify is off - but what was sent to
+    it before is deleted in time."""
     from ..storage import objects
+    from ..verify import services as verify
 
-    return [part for part in PARTS[which] if part[0] != "storage" or not objects.missing_settings()]
+    here = {"storage": lambda: not objects.missing_settings(), "verify": lambda: settings.VERIFY or verify.papers_there()}
+    return [part for part in PARTS[which] if part[0] not in here or here[part[0]]()]
 
 
 def run(which: str = DAILY, say=lambda line: None) -> list[str]:

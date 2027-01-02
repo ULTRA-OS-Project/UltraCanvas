@@ -3,8 +3,6 @@
 // (UltraScriptParser.cpp) and the one of Natural and Classic
 // (UltraScriptEnglish.cpp): words, texts, numbers and signs out of the text,
 // and the making of nodes. Internal to UltraScript.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 

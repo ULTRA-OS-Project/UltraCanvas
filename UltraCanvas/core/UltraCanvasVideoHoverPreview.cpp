@@ -1,7 +1,5 @@
 // core/UltraCanvasVideoHoverPreview.cpp
 // Reusable hover-triggered inline video preview engine
-// Version: 0.1.0
-// Last Modified: 2026-07-11
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVideoHoverPreview.h"

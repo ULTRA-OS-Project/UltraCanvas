@@ -42,6 +42,7 @@
   "Amount": "Величина",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "Нерізке маскування після масштабування, щоб повернути частину чіткості, втраченої під час збільшення",
   "Anchor:": "Прив'язка:",
+  "and {0} more": "і ще {0}",
   "Anti-aliased": "Згладжування",
   "Anti-aliased edge": "Згладжений край",
   "Apply or reset the adjustments first": "Спершу застосуйте або скиньте корекції",
@@ -225,6 +226,7 @@
     "many": "Жоден із {n} введених раніше паролів не відкриває цей файл.",
     "other": "Жоден із {n} введених раніше паролів не відкриває цей файл."
   },
+  "Not now": "Не зараз",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "Нічого не залито: колір повністю прозорий. Виберіть режим «Заміна», щоб зробити область прозорою",
   "Nothing is selected": "Нічого не виділено",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "Нічого не виділено: спершу виділіть область інструментом виділення або кадрування",
@@ -240,6 +242,12 @@
   "Open in new tab": "Відкрити в новій вкладці",
   "Open or Merge": "Відкрити або об'єднати",
   "Open {0}": "Відкрити {0}",
+  "Open {n} unsaved image again?": {
+    "one": "Відкрити знову {n} незбережене зображення?",
+    "few": "Відкрити знову {n} незбережені зображення?",
+    "many": "Відкрити знову {n} незбережених зображень?",
+    "other": "Відкрити знову {n} незбереженого зображення?"
+  },
   "Opened {0}": "Відкрито: {0}",
   "Opened {0} (password-protected)": "Відкрито: {0} (захищено паролем)",
   "Outline (foreground)": "Контур (основний колір)",
@@ -385,6 +393,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - Критична помилка",
   "UltraPaint - Settings": "UltraPaint — Налаштування",
   "UltraPaint cannot open {0}": "UltraPaint не може відкрити {0}",
+  "UltraPaint was closed before these changes were saved:": "UltraPaint було закрито до збереження цих змін:",
   "Undo (Ctrl+Z)": "Скасувати (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "Скасувати: {0} (Ctrl+Z)",
   "Unhandled exception: {0}": "Необроблений виняток: {0}",
@@ -405,6 +414,7 @@
     "other": "{0} і ще {n} файлу"
   },
   "{0} could not be applied": "Не вдалося застосувати {0}",
+  "{0} has been changed since, so its unsaved version opens as a new image": "Файл {0} відтоді змінився, тому його незбережена версія відкривається як нове зображення",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

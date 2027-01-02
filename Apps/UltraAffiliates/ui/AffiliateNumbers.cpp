@@ -3,7 +3,6 @@
 // campaign and product brought, the commissions), the payouts with their
 // statements, and the affiliates brought in.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "AffiliateWindow.h"
 
@@ -96,6 +95,7 @@ void AffiliateWindow::BuildOverview() {
     }
     if (profile.state == "paused")
         pane.AddChild(Ui::MakeWrapped("uaPausedText", Tr("Your links win nothing until you go on. What you have earned stays yours."), Ui::SizeBody()));
+    if (!profile.identityBy.empty()) AddIdentity(pane);      // somebody from before UltraVerify, who was not met yet
 
     // ----- the money, a line for each currency it was earned in -----
     auto money = Ui::MakeSection("uaMoney", Tr("Your money"));

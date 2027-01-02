@@ -4,6 +4,7 @@
     "Computer"
   ],
   "@inherited": [
+    "3D",
     "Access",
     "Add a drive",
     "All files",
@@ -48,6 +49,7 @@
     "Folder:",
     "Folders",
     "Fonts",
+    "Force-directed tree",
     "Hidden",
     "Hidden files",
     "History",

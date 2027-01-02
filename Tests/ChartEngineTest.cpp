@@ -6,15 +6,6 @@
 // Exercises the real engine sources with no UI stack; links UltraLocalisation
 // for the regional number formats.
 //
-// Version: 1.4.0 - the numbers in the person's regional format
-// Version: 1.3.0 - axis distributions: histogram binning (Freedman-Diaconis, the
-//   inclusive top edge), kernel density, the Tukey box summary, ChartAxis::Samples
-// Version: 1.2.0 - the ternary projection: corners, equal sides, centroid, round trip,
-//   height-limited fit, apex down
-// Version: 1.1.0 - axis bands / symmetric / cyclic, line and area series,
-//   stacking, marker polygons, the analysis helpers
-// Version: 1.0.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/UltraCanvasChartAxis.h"

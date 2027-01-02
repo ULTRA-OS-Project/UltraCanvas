@@ -5,8 +5,6 @@
 // a first of a month are in, and the page's height. Built where the UI
 // library is (unlike the engine suite), so it runs on the Linux CI build
 // and on a developer's machine, with no display.
-// Version: 1.1.0 - the files opened last as tiles; two of one name told apart by their folders
-// Version: 1.0.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUStart.h"
 

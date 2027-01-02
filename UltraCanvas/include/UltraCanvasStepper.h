@@ -13,10 +13,6 @@
 //   * Marker style     — NumberedCircle, IconCheck, Dot, or Custom (SVG/image)
 //   * Navigation       — Linear, NonLinear, or Display-only
 //
-// Version: 1.1.0 - StepperStyle::FromTheme, ApplyTheme: the stepper follows the theme;
-//                  a SetStyle by hand stops the following
-// Version: 1.0.1
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #pragma once
 

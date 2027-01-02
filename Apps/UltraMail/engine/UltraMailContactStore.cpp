@@ -1,8 +1,4 @@
 // Apps/UltraMail/engine/UltraMailContactStore.cpp
-// Version: 0.6.0 - every text goes through Tr
-// Version: 0.5.0 - schema 4: correspondents' S/MIME certificates; Open with a key
-// Version: 0.3.0 - RemoveAll; forgotten_addresses (schema 3): Forget, ForgottenAddresses
-// Version: 0.1.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailContactStore.h"
 #include "UltraLocalisation/UltraLocalisation.h"

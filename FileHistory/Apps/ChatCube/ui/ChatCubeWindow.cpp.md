@@ -1,0 +1,109 @@
+# Apps/ChatCube/ui/ChatCubeWindow.cpp
+
+- **0.3.92** (2027-01-02) the Forward window is given each chat's picture and the picture of the first message forwarded
+- **0.3.91** (2027-01-02) the hover bar's Copy copies its message at once; several are chosen from Copy text in the menu alone
+- **0.3.90** (2027-01-02) the status line has the message field's spelling at its right end: Auto-correct and the language (ChatCubeSpelling)
+- **0.3.89** (2027-01-01) the corners are the theme's
+- **0.3.88** (2026-12-31) a device that asks this one for the earlier chats later than at linking: the owner is asked here first (ShowHistoryAsks, AskAboutHistory), and the device that asked says that it waits
+- **0.3.87** an ID whose e-mail address is not confirmed cannot chat yet: said over the chats, with Send again and Edit profile (UpdateBanner, WhyNoChat); the notice about an ID that is not here comes first
+- **0.3.86** a recovery by phone number, which takes about a day, goes on with its window closed: the notice above the chats says when the ID arrives, and Cancel the recovery is a button of its own
+- **0.3.85** recovering the ID and linking this device in a window of their own beside the chats, with Cancel at every step (OpenIdWindow, LeaveSignInForm); a device without an ID shows the other messengers' chats (ShowChatsWithoutId); the call bar's buttons as icons where their words do not fit, Hang up last (FitCallBar)
+- **0.3.84** an ID back by the link texted to its phone number: the recovery form takes the number, says when the ID is handed over and asks again after a restart (ResumeRecovery); every device of the ID asks its owner whether to stop such a recovery (OnProfileChanged)
+- **0.3.83** Translate is in a message's menu before it is turned on: it opens Settings > Handling > Translation then
+- **0.3.82** the message field's scrollbar is the theme's
+- **0.3.81** a new ID in four steps: the terms of service and the house rules, each one ticked, between the name and the rest (ChatCubeTermsPage); an ID that is here already is asked once the terms are in force (AskForTerms). Report on ChatCube's own network goes to the relay's operator, from a chat, a message, a request or a public group (ReportToRelay). An ID deleted at the relay says so over the chats, with the way to delete it here
+- **0.3.80** a headset unplugged during a call is said at once: a strip under the call bar tells that nobody hears us, or that we hear nothing, and its button looks for the devices again (WatchCallDevices); what would not open at the start of a call is said there too
+- **0.3.79** the + menu and a message's menu take the registered extensions' entries (ChatCubeExtension.h), of which ChatCube has none
+- **0.3.78** devices changed during a call: a microphone, speaker or camera that will not open is said in the status line and in Settings, with what the call uses instead, and the call bar's "No microphone" comes and goes with it; a device whose id changed is found by its name
+- **0.3.77** an open chat that gets earlier messages (a history copy, what a device missed) keeps the reader's place: its newest page is put in the place of what is shown, not opened anew (RefreshMessages)
+- **0.3.76** sounds: someone calling rings and the caller hears the calling tone until the call is answered or over, a call that ended and a message sent are heard too (ChatCubeSounds, each event's sound chosen in Settings); someone calling brings the window to the front and shows a notification with Accept and Decline while ChatCube is not in front (AnnounceCall), a missed call leaves one; the microphone, speaker and camera chosen in Settings are the calls' (ApplyCallSettings)
+- **0.3.75** Up in the empty message field edits our last message; a message can be changed while it is still being sent, a picture's or a video's caption as well (CanEdit asks UltraIM, SendText and SendAttachment announce the message); a change the network refused is taken back and told
+- **0.3.74** a device that holds the ID and is not among its devices says so over the chats, with "Link this device" and "Recover my ChatCube ID" there: the sign-in page's two ways, which only a computer without an ID reached (BringIdHere); such a device recovers its ID also with recovery off (UltraIMRecoveryChallenge::linkSent)
+- **0.3.73** "What do you share?" shows each screen as the monitor or the laptop it is, with its name and its size
+- **0.3.72** the status line says when the e-mail with the address's link, or the SMS with the phone number's code, could not be sent, which the sign-in asks the relay for (OnProfileChanged)
+- **0.3.71** a file larger than the relay takes goes through the owner's ULTRA OS Cloud; when it cannot, a question says why and leads to the settings page or the store
+- **0.3.70** a device that was linked asks "Copy your chats to this device?" - everything, the last 30 days, or not now - and says where the copying stands; a chat that is open shows the earlier messages it got; a picture of an earlier message is fetched on a click, and a file that cannot be fetched says where it is (FetchFailure)
+- **0.3.69** ChatCube's own network that cannot connect keeps nobody from the others: they start as soon as the ID is open, the chats show after a few seconds at the latest, and a notice over them says why ChatCube is not connected while it is tried again (OnOwnFailed, ScheduleOwnRetry)
+- **0.3.68** Translate in a message's menu, once Settings > Handling > Translation says so: on this device, the translation under the words; a language is downloaded only after asking
+- **0.3.67** earlier messages come when the reader scrolls up to the oldest ones shown, a page at a time (LoadEarlierMessages), where a chat showed its newest 200 and no more
+- **0.3.66** no "Edit in UltraPaint" in the macOS App Sandbox (RunsInMacAppSandbox): a program from the Mac App Store starts no other program
+- **0.3.65** a device that is being linked may choose "Also find people on this network" as well: a linked device takes part on the local network now
+- **0.3.64** Add members: a window with the people of the chat list on the group's network who are not in it, to tick, and the field for anyone else - over the group's editor when it asked
+- **0.3.63** Copy on a message chooses messages the way Forward does - a box beside each, more ticked by a click - and the bar in the field's place has Copy, which puts the words of them all on the clipboard: several each with its time and who wrote it. Where Settings > Handling > Copy messages says so; otherwise it copies the one message at once
+- **0.3.62** a device taken out and the spare key: the hooks of Settings > Networks > Devices; the ID gone from this device - removed, replaced as the main device, signed out - back to the first page (OnAccountGone)
+- **0.3.61** "Link this device to my ChatCube ID" on the sign-in card: its name, the pairing code and its QR code, the number both devices show; every device says when one is linked
+- **0.3.60** "verified" over the chat with someone whose security code was compared
+- **0.3.59** a call answered or declined on another of our ChatCubes said so, not missed
+- **0.3.58** a video call that goes on as a voice call (the other ChatCube, or this one, cannot show video) shown as one; a microphone or speaker that would not open said in the call bar; "No camera" found in the provider's English words in every language
+- **0.3.57** a double-click on the other side's picture shows it across the whole window (Escape, or a double-click, brings the chat back); a window shared is followed when it moves
+- **0.3.56** sharing the screen in a call: Share screen in the call bar - a whole monitor, or a window or an area through the screenshot's picker - sent about ten times a second (ChatCubeScreenShare); the other side's screen shown large, in a voice call too
+- **0.3.55** words written in Markdown shown formatted in their bubble; one too tall for it cut, with "Show the whole message" under it, which opens it in a window of its own; the message menu's Show the whole message and Save as Markdown
+- **0.3.54** a picture: Copy (the hover bar's, and Copy picture in its menu) puts the picture on the clipboard; Edit in UltraPaint opens a copy of it there
+- **0.3.53** a new message's chime and notification come in the loop's next turn, after the window was drawn with the message in it (before, the chime could ring a second before it showed)
+- **0.3.52** Report (the chat's menu, a message's menu): to the network's moderators, the reason from the network's own list, the words it asks for
+- **0.3.51** a group's Block (the member menu, the group editor) on Telegram too, where it is a ban (BlocksMembers)
+- **0.3.50** chat requests: Accept, Delete and Block in place of the field (BuildRequestBar); Block in a chat's menu; the people blocked for Settings > Messages > Blocked people
+- **0.3.49** the account window opens over the main window, centred on it and on its monitor (its parent), not at a place worked out by hand
+- **0.3.48** a click on the picture or the name over the chat shows who it is with (OpenConversationInfo): the group editor, or ChatCubeUserWindow for a person
+- **0.3.47** Select text in the menu a finger opens in the wide layout too (an iPad, a tablet), not only a phone's
+- **0.3.46** a video played in the chat is large (a split pane, its share dragged and kept) and goes full screen; the message played, or the newest one, stays in sight as the room changes
+- **0.3.45** reactions given: a click on a reaction under a message gives the same one or takes ours back, React on the hover bar and in the message menu lists what it can be given
+- **0.3.44** a click on a reply's quote goes to the message it answers, lit for a moment (JumpToMessage; older history fetched for one not loaded: LookForMessage), one on the picture in it opens that picture, video or file; the message menu's "Go to the replied message"; the picture in the bar over the field; every context menu with icons (MenuIconPath), red for what deletes, blocks or leaves
+- **0.3.43** Telegram's mark on its chats (the list, the header) is its logo in its colours (media/icons/chatcube/telegram-logo.png), as ChatCube's own is
+- **0.3.42** video previews: a video without a preview picture fetched in the background for one as Handling > Video previews allows (FetchVideoForPreview, two at a time, the open chat's only); a preview picture that is a clip itself (Telegram's MPEG-4 ones) made a picture of (IsVideoClip); turning the setting up asks for the open chat's videos again
+- **0.3.41** forwarding messages: Forward in the message menu and the hover bar chooses messages (StartForwarding, the bar in the field's place), ChatCubeForwardWindow asks where to, ForwardMessages sends them (files fetched first) and the words typed after
+- **0.3.40** the unread count published as a desktop notice too ("ChatCube", UltraCanvasDesktopShell::PublishNotice) for UltraDesktop, taken back on closing
+- **0.3.39** a click on a message that was not sent shows its report after the double-click time (ShowSendFailureSoon), so a double-click there selects a word and opens no report; cc-message-word, cc-select-bar and the selected words logged for the emulator test
+- **0.3.38** a double-click on someone else's words selects the word under it (a finger's double tap starts Select text with it); our own still open the editor. The emulator test's cc-message-link place and "ChatCube: link opened" line
+- **0.3.37** a link in a message opens in the browser (a click, a tap); a drag across a message's words selects part of them, Ctrl+C or Copy copies that part; a phone's Select text
+- **0.3.36** the Chats page's empty-state hint: "No chats yet" and what to do (a phone's Start a chat), or "No chats match" when the search or the messengers chosen hide them all
+- **0.3.35** LogTestPlaces says whether a tooltip is up (the emulator test: a tap leaves none)
+- **0.3.34** a new ID in two steps: the name and Next first, then the e-mail and phone, the network box and how this device signs in, with Create my ChatCube ID and Back
+- **0.3.33** the drafts kept on disk with the chats (encrypted, not with a password or a code) and back after a restart; the Add messenger menu opens at once (it read every network's kept sign-in first); a messenger row's count says the new messages alone; Android: with the debug log on, where the controls the emulator test taps are
+- **0.3.32** a chat keeps what its composer held (the words, a reply, the files waiting) while another is open, its row saying "Draft:"; an edit gives the words back when it ends; the chat's network beside its name, and on each row of a mixed list
+- **0.3.31** the sign-in page fits a phone's width, and says "this device" on a phone or tablet
+- **0.3.30** the phone layout: the compact list's pages (Chats with a bar, the banner and a search of the chats; Me; New chat; Messengers), the conversation's search behind the header's magnifier, the composer's microphone turning into Send and the rest behind the +, every menu a sheet from the bottom edge (MenuSheet)
+- **0.3.29** Handling > Transfer images: a picture is sent as an optimized copy (a JPEG of at most 2560 pixels a side, when that is smaller), after asking with both sizes shown, or as the original file - OptimizePicture, AskPictureTransfer, UltraIMSendOptions::picture
+- **0.3.28** Edit profile is told when ChatCube's own connection comes or goes (ConnectionChanged)
+- **0.3.27** a sender's picture beside a group message follows the chat list (senderPicture): the messages of someone who changed their picture showed their initials until the chat was opened again
+- **0.3.26** a click on a messenger's count of new messages (the pill in its row) switches to its chats, as a click on its name does
+- **0.3.25** the new group's members ticked from the people in the chat list, one network at a time; the ID field stays for anyone else
+- **0.3.24** the new group's form has Cancel, closes on Escape, and the Group button reads "Chats" (an arrow back) while it is open: the form looked like a place there was no way back from
+- **0.3.23** Mute / Unmute in the chat list's menu: a muted chat announces nothing and is not counted on the taskbar; during a call nothing is announced, the count goes on
+- **0.3.22** a new message from someone else, while ChatCube is not in front or in another chat: a chime, a notification on the desktop (a click opens the chat; opening it takes the notification away), the taskbar button flashing; the number of new messages on the taskbar button and in the title
+- **0.3.21** Pause on a sound's bubble holds it where it is, and Play goes on from there (it started again from the beginning)
+- **0.3.20** the hover action bar has Download on a message with a file: Save as, fetching the file first when it is not here yet
+- **0.3.19** my profile picture beside my ID in place of the logo (the logo while there is none); a click on either opens Edit profile
+- **0.3.18** a message that was not sent says why: the network's words in the status line and its tooltip, and on a click on its bubble (or "Why was it not sent?" in its menu) a report of what, where, when and why, to read or copy
+- **0.3.17** the kept chats are saved to disk, encrypted, and read again at the start, so chats open at once after a restart; none on disk with a password or code sign-in, and a messenger's go when it is signed out of
+- **0.3.16** switching chats is instant: the messages of the chats opened lately and of the newest few of the list are kept and shown at once, a chat not kept shows its newest 40 before the rest; the history fetched behind them replaces them
+- **0.3.15** the hover action bar over a message: Reply, Edit, Copy and Delete as icons over the bubble's top right corner (OnMessageAction; Delete asks for me or for everyone when both can be done)
+- **0.3.14** the screenshot's selection shows the magnification glass as Settings > Display says
+- **0.3.13** a chat scrolled up is not pulled down by a message received or sent; a round Down button over the messages' bottom right corner goes back to the newest, and blinks while messages came below (FollowNewMessage, OnMessagesScrolled, UpdateJumpDown); those stay unread until scrolled down to (SeeMessagesBelow)
+- **0.3.12** the search and the kinds in one row: the kinds a segmented control (All, then pictures, videos, audio, files and links as icons with tooltips), the field narrower
+- **0.3.11** the feature icons (ApplyFeatureIcons): the + menu, smileys & stickers with the list of sets, a location from OpenStreetMap, each placed by Settings > Display > Feature icons
+- **0.3.10** the screenshot button beside the paperclip: an area of the screen into the composer (UltraCanvasScreenAreaPicker); hidden where the screen is not captured
+- **0.3.9** the composer's text one row high, growing with its text to four rows, then scrolling
+- **0.3.8** the compact layout (a phone, a narrow window): the list and the conversation take turns, a back arrow and Android's back key return to the list; network buttons only for the networks this build reaches; the microphone and camera asked for on Android
+- **0.3.7** who is typing: per conversation, in the list's row and the header, named in a group
+- **0.3.6** a network's module loaded on demand, from its button; names of networks not loaded
+- **0.3.5** a Mastodon account (the server, then its sign-in page in the browser); the network buttons in two rows; @user@server and https://server/@user go to Mastodon
+- **0.3.4** sending in the background, a file's progress in its bubble, a video's preview picture and length at once, songs played in their bubble, videos played in the chat, filter chips over the chat (pictures, videos, audio, files, links)
+- **0.3.3** Reply and Edit in a message's menu (Edit also by a double click), a bar over the field for either; the search field over the chat; voice messages recorded with the microphone and played in their bubble; video messages recorded over the field
+- **0.3.2** files dropped on the window: on a chat in the list (it opens) or on the open chat, into the strip; the paperclip's dialog shows every file, not only pictures
+- **0.3.1** a group's whole member count (MemberCount) in its menu and under its name: a Telegram supergroup lists only its most active members
+- **0.3.0** the chat list's menu (a right-click): read / unread, pinned, calls, the ID, a group's members, adding, renaming and leaving; a chat deleted; "1 member" in the singular
+- **0.2.9** the relay from the settings (Networks > Relay) instead of a field on the sign-in page; a Connecting page while ChatCube Direct signs in, with Try again on a failure
+- **0.2.8** a message's right-click menu: its file opened or saved, the message deleted for oneself or for everyone, as its messenger allows
+- **0.2.7** recovery by the link e-mailed to the ID's address: the window waits for it and signs in
+- **0.2.6** Tr("Recover my ChatCube ID"): the codes sent to the e-mail and phone bring an ID back
+- **0.2.5** an e-mail address and a phone number for a new ID, a password and/or an UltraAuthenticator code to sign in; the Edit profile window
+- **0.2.4** the Settings window (the gear beside the copy button): the send key, typing either way, the nearby list, 12-hour times and other date orders, signing out of a network
+- **0.2.3** a picture or a file waits in a strip above the field, with a x to drop it, and goes with Enter or the send button; Ctrl+V pastes a picture or a file into it
+- **0.2.2** pictures: avatars from the person's photo, photos and videos in the bubbles and a viewer for them, a paperclip that sends a picture, a video or a file
+- **0.2.1** Telegram signs in by a QR code too, scanned from the phone's Telegram app
+- **0.2.0** the look from ChatCubeTheme: a card on the sign-in page, avatars, icon buttons, a rounded composer, soft selection, a light and a dark theme (--dark)
+- **0.1.3** the Telegram form says where the code went and asks for it another way
+- **0.1.2** the status line shows every network's state, one entry each, beside the last action
+- **0.1.1** the Telegram application's keys from the relay; TDLib's connection on the status line
+- **0.1.0**

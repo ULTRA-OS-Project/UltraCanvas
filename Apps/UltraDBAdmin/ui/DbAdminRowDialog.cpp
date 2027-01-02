@@ -1,10 +1,4 @@
 // Apps/UltraDBAdmin/ui/DbAdminRowDialog.cpp
-// Version: 0.5.1 - the notes are as tall as their lines
-// Version: 0.5.0 - the texts in the person's language (Tr / TrF / TrN)
-// Version: 0.4.0 - how the form works under its buttons
-// Version: 0.3.0 - a staged new row opened again with its values
-// Version: 0.2.0 - a field per type, NULL / Default / a value function per column, checked before staging
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminRowDialog.h"
 

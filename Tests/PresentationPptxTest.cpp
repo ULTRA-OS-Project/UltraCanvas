@@ -23,18 +23,16 @@
 //     document saved as .odp; a password refused;
 //   * the .odp reader's look: Tests/fixtures/pptx-features.odp, LibreOffice's
 //     conversion of the fixture (make-odp-fixtures.py), read field by field
-//     against the .pptx reader and drawn as the .pptx is.
+//     against the .pptx reader and drawn as the .pptx is;
+//   * preset geometry (UltraCanvasDrawingMLPresets): presets worked out, a
+//     shape's adjust values drawn (a corner, a shaft, a tail, a can's lighter
+//     top) and kept through the .pptx and .odp writers and readers.
 // UC_PPTX_TEST_DUMP=<dir> writes the drawn slides there as .ppm, and the
 // written decks as .pptx, to look at (or open in PowerPoint / LibreOffice).
-// Version: 1.3.0 - the .odp reader's look: LibreOffice's pptx-features.odp against the .pptx; the
-//                  writer's .odp read back with its look and drawn as the original
-// Version: 1.2.0 - the OpenDocument writer: .odp, .fodp and .otp read back, a document saved as .odp
-// Version: 1.1.0 - the writer: round trips, a password, the package kinds, a document as a deck
-// Version: 1.0.0
-// Last Modified: 2026-11-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPptxSlideRender.h"
+#include "UltraCanvasDrawingMLPresets.h"
 #include "UltraCanvasPresentationPptx.h"
 #include "UltraCanvasPresentationOdp.h"
 #include "UltraCanvasRichDocumentChart.h"   // IsRichChartEngineKind: is there a chart engine
@@ -42,6 +40,7 @@
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasOfficeEncryption.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraCanvasImage.h"
 
 #include <filesystem>
 
@@ -525,6 +524,110 @@ void TestWriterFeatures() {
     }
 }
 
+// An SVG picture: a PNG copy the blip names, which a program without SVG
+// draws, the SVG in the blip's extension; read back as the SVG.
+void TestSvgPicture() {
+    std::cout << "\n=== Writer: an SVG picture with its PNG copy ===\n";
+    PptxPresentation deck;
+    std::string error;
+    if (!ReadPptxPresentation(Fixture("pptx-features.pptx"), deck, error, "", true) || deck.slides.size() != 3) {
+        Check(false, "the fixture reads (" + error + ")");
+        return;
+    }
+    PptxShape* picture = nullptr;
+    for (PptxShape& shape : deck.slides[2].shapes)
+        if (shape.kind == PptxShapeKind::Picture) picture = &shape;
+    if (!picture) {
+        Check(false, "the fixture's picture");
+        return;
+    }
+    const std::string svgText =
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"20\">"
+        "<rect width=\"40\" height=\"20\" fill=\"#00C000\"/></svg>";
+    const std::vector<uint8_t> svg(svgText.begin(), svgText.end());
+    picture->pictureTarget = "ppt/media/drawing.svg";
+    picture->cropLeft = picture->cropTop = picture->cropRight = picture->cropBottom = 0;
+    deck.pictures[picture->pictureTarget] = svg;
+
+    std::vector<uint8_t> package;
+    Check(WritePptxPresentationToPackage(deck, package, error, "pptx"), "written (" + error + ")");
+    UCZipPackageReader zip;
+    std::string slide, rels, types, svgPart, pngPart;
+    Check(zip.OpenFromMemory(package) && zip.ReadEntry("ppt/slides/slide3.xml", slide) &&
+              zip.ReadEntry("ppt/slides/_rels/slide3.xml.rels", rels) && zip.ReadEntry("[Content_Types].xml", types),
+          "the package's third slide and its relationships");
+    // The blip names the PNG; its extension the SVG.
+    const size_t blip = slide.find("<a:blip ");
+    const size_t svgBlip = slide.find("<asvg:svgBlip ");
+    Check(blip != std::string::npos && svgBlip != std::string::npos && svgBlip > blip &&
+              Contains(slide, "uri=\"{96DAC541-7B7A-43D3-8B79-37D633B846F1}\""),
+          "the blip holds the SVG extension");
+    auto target = [&](const std::string& element) {
+        const size_t at = slide.find("r:embed=\"", element == "blip" ? blip : svgBlip);
+        const std::string id = at == std::string::npos ? "" : slide.substr(at + 9, slide.find('"', at + 9) - at - 9);
+        const size_t rel = rels.find("Id=\"" + id + "\"");
+        const size_t to = rel == std::string::npos ? rel : rels.find("Target=\"../media/", rel);
+        return to == std::string::npos ? std::string() : rels.substr(to + 17, rels.find('"', to + 17) - to - 17);
+    };
+    const std::string pngName = target("blip"), svgName = target("svgBlip");
+    Check(pngName.size() > 4 && pngName.substr(pngName.size() - 4) == ".png" && svgName.size() > 4 &&
+              svgName.substr(svgName.size() - 4) == ".svg",
+          "the blip names a PNG (" + pngName + "), its extension the SVG (" + svgName + ")");
+    Check(zip.ReadEntry("ppt/media/" + svgName, svgPart) && svgPart == svgText, "the SVG kept as it was");
+    Check(zip.ReadEntry("ppt/media/" + pngName, pngPart) && pngPart.size() > 8 &&
+              pngPart.compare(0, 8, "\x89PNG\r\n\x1A\n") == 0,
+          "the PNG copy is a PNG (" + std::to_string(pngPart.size()) + " bytes)");
+    Check(Contains(types, "Extension=\"svg\" ContentType=\"image/svg+xml\"") &&
+              Contains(types, "Extension=\"png\" ContentType=\"image/png\""),
+          "both types are declared");
+    // The copy, drawn as the picture is shown, is green.
+    const std::shared_ptr<UCImage> copy = UCImage::LoadFromMemory(std::vector<uint8_t>(pngPart.begin(), pngPart.end()));
+    const int64_t shownW = picture->width * 192 / 914400, shownH = picture->height * 192 / 914400;
+    Check(copy && copy->IsValid() && std::abs(copy->GetWidth() - shownW) <= 1 && std::abs(copy->GetHeight() - shownH) <= 1,
+          "the copy is drawn as large as it is shown, at 192 pixels an inch (" +
+              (copy ? std::to_string(copy->GetWidth()) + " x " + std::to_string(copy->GetHeight()) : std::string("none")) +
+              ", shown " + std::to_string(shownW) + " x " + std::to_string(shownH) + ")");
+    if (copy && copy->IsValid()) {
+        const auto pixmap = copy->GetPixmap(copy->GetWidth(), copy->GetHeight());
+        Check(pixmap && Near(PixelAt(*pixmap, copy->GetWidth() / 2, copy->GetHeight() / 2), 0, 192, 0, 10),
+              "...and green, as the SVG");
+    }
+
+    PptxPresentation back;
+    Check(ReadPptxPresentationFromPackage(package, back, error, true) && back.slides.size() == 3, "read back");
+    const PptxShape* read = back.slides.size() == 3 ? OfKind(back.slides[2], PptxShapeKind::Picture) : nullptr;
+    Check(read && back.pictures.count(read->pictureTarget) &&
+              back.pictures[read->pictureTarget] == svg && read->pictureTarget.find(".svg") != std::string::npos,
+          "read back as the SVG, not its copy (" + (read ? read->pictureTarget : std::string("no picture")) + ")");
+
+    // A program that kept the PNG and dropped the SVG's part: the PNG.
+    std::string dropped = rels;
+    const size_t svgRel = dropped.find("Target=\"../media/" + svgName + "\"");
+    if (svgRel != std::string::npos) {
+        const size_t open = dropped.rfind("<Relationship ", svgRel);
+        dropped.erase(open, dropped.find("/>", svgRel) + 2 - open);
+    }
+    UCZipPackageWriter rewritten;
+    std::vector<uint8_t> edited;
+    bool copied = rewritten.OpenInMemory();
+    for (const std::string& name : zip.EntryNames()) {
+        std::string data;
+        if (name == "ppt/slides/_rels/slide3.xml.rels") data = dropped;
+        else if (!zip.ReadEntry(name, data)) copied = false;
+        copied = copied && rewritten.AddEntry(name, data, true);
+    }
+    copied = copied && rewritten.Finalize();
+    if (copied) edited = rewritten.TakeBytes();
+    PptxPresentation pngOnly;
+    Check(copied && ReadPptxPresentationFromPackage(edited, pngOnly, error, true) && pngOnly.slides.size() == 3,
+          "a copy without the SVG's relationship reads");
+    const PptxShape* fallback = pngOnly.slides.size() == 3 ? OfKind(pngOnly.slides[2], PptxShapeKind::Picture) : nullptr;
+    Check(fallback && pngOnly.pictures.count(fallback->pictureTarget) &&
+              std::string(pngOnly.pictures[fallback->pictureTarget].begin(), pngOnly.pictures[fallback->pictureTarget].end()) ==
+                  pngPart,
+          "...its picture the PNG copy");
+}
+
 void TestWriterSample() {
     std::cout << "\n=== Writer: the python-pptx sample, notes, a hidden slide, a password ===\n";
     PptxPresentation deck, back;
@@ -711,9 +814,11 @@ void TestOdpWriter() {
         Check(ReadOdpPresentationFromMemory(bytes, drawn, error, "", true) && drawn.pictures.size() == 1,
               "read back withPictures: the picture's bytes");
         const PptxShape* star = Named(back.slides[1], "5-Point Star 2");
-        Check(star && std::abs(star->rotationDeg - 30.0) < 0.01 && !star->customPath.empty() &&
-                  star->gradientStops.size() == 2 && star->line == "202020" && star->dash == RichShape::Dash::Dashed,
-              "the star: turned, its mirrored outline, its gradient and dashed outline");
+        Check(star && std::abs(star->rotationDeg - 30.0) < 0.01 && star->customPath.empty() && star->geometry == "star5" &&
+                  star->flipH && !star->flipV && star->gradientStops.size() == 2 && star->line == "202020" &&
+                  star->dash == RichShape::Dash::Dashed,
+              "the star: turned, its preset kept and mirrored (ooxml-star5, draw:mirror-horizontal), its gradient and "
+              "dashed outline");
         const PptxShape* box2 = Named(back.slides[0], "TextBox 2");
         Check(box2 && box2->paragraphs.size() == 4 && box2->paragraphs[0].runs.size() == 6 &&
                   box2->paragraphs[0].runs[0].font == "DejaVu Serif" && box2->paragraphs[0].runs[1].strike &&
@@ -749,9 +854,10 @@ void TestOdpWriter() {
         if (before != after) std::cout << "--- before\n" << before << "\n--- after\n" << after << "\n";
     }
 
-    // A mirrored shape: mirrored in its own outline (and its gradient), as
-    // PowerPoint mirrors it before turning it - not with ODF's mirror, which
-    // comes after the turn and leaves the fill alone.
+    // A mirrored preset: written as LibreOffice writes one - its own outline
+    // with ODF's mirror, the turn the other way round (ODF mirrors after the
+    // turn) - and its gradient mirrored by the writer, as ODF's mirror leaves
+    // the fill alone.
     {
         PptxPresentation flipped;
         PptxSlide slide;
@@ -771,11 +877,18 @@ void TestOdpWriter() {
         UCZipPackageReader package;
         Check(WriteOdpPresentationToMemory(flipped, bytes, error) && package.OpenFromMemory(bytes) &&
                   package.ReadEntry("content.xml", content) && package.ReadEntry("styles.xml", common) &&
-                  !Contains(content, "draw:mirror-horizontal") &&
-                  Contains(content, "draw:enhanced-path=\"M 21600 5400") && Contains(common, "draw:angle=\"240deg\"") &&
-                  Contains(content, "draw:transform=\"rotate (-0.523599)"),
-              "a mirrored arrow: its outline mirrored, its gradient turned the other way and with the shape, "
-              "then the shape turned");
+                  Contains(content, "draw:type=\"ooxml-rightArrow\"") && Contains(content, "draw:mirror-horizontal=\"true\"") &&
+                  Contains(content, "draw:enhanced-path=\"M 0 5400") && Contains(common, "draw:angle=\"240deg\"") &&
+                  Contains(content, "draw:transform=\"rotate (-5.759587)"),
+              "a mirrored arrow: its preset mirrored by ODF, turned the other way, its gradient turned the other way "
+              "and with the shape");
+        PptxPresentation read;
+        const PptxShape* back = ReadOdpPresentationFromMemory(bytes, read, error) && !read.slides.empty() &&
+                                        !read.slides[0].shapes.empty() ? &read.slides[0].shapes[0] : nullptr;
+        Check(back && back->geometry == "rightArrow" && back->flipH && !back->flipV &&
+                  std::abs(back->rotationDeg - 30.0) < 0.01 && std::llabs(back->x - arrow.x) < 400 &&
+                  std::llabs(back->y - arrow.y) < 400,
+              "the mirrored arrow read back: mirrored, turned 30 degrees, in its place");
     }
 
     // Flat, and a template.
@@ -912,15 +1025,135 @@ void TestOdpLook() {
     }
 }
 
+// A shape's preset worked out as ECMA-376 defines it (UltraCanvasDrawingMLPresets):
+// every preset evaluates, a shape's own adjust values move its features (a
+// corner, an arrow's shaft, a callout's tail), a can's top is lighter, and
+// the values survive the .pptx and .odp writers and readers.
+void TestPresetGeometry() {
+    std::cout << "\n=== Preset geometry and adjust values ===\n";
+    // The evaluator itself.
+    const char* names[] = {"roundRect", "hexagon", "star5", "cloud", "wedgeRectCallout", "circularArrow", "gear9",
+                           "bentConnector3", "actionButtonHelp", "leftRightRibbon", "swooshArrow", "can"};
+    for (const char* name : names) {
+        DrawingMLPresetGeometry g;
+        bool sane = EvaluateDrawingMLPreset(name, 300, 200, {}, g) && !g.paths.empty();
+        for (const DrawingMLPresetPath& path : g.paths)
+            for (const RichShape::PathPoint& point : path.points)
+                sane = sane && std::isfinite(point.x) && std::isfinite(point.y) && point.x > -1.0f && point.x < 2.0f &&
+                       point.y > -1.0f && point.y < 2.0f;
+        Check(sane, std::string("the preset ") + name + " worked out, inside reach of its box");
+    }
+    DrawingMLPresetGeometry unknown;
+    Check(!IsDrawingMLPreset("notAPreset") && !EvaluateDrawingMLPreset("notAPreset", 10, 10, {}, unknown),
+          "a name that is no preset is refused");
+    const std::vector<DrawingMLAdjustValue> arrowDefaults = DrawingMLPresetAdjustDefaults("rightArrow");
+    Check(arrowDefaults.size() == 2 && arrowDefaults[0].name == "adj1" && arrowDefaults[0].value == 50000 &&
+              arrowDefaults[1].name == "adj2",
+          "the right arrow's adjust values and their defaults, in order");
+    DrawingMLPresetGeometry round;
+    Check(EvaluateDrawingMLPreset("roundRect", 200, 100, {{"adj", 50000}}, round) && !round.paths.empty() &&
+              std::abs(round.paths[0].points[0].x) < 0.001f && std::abs(round.paths[0].points[0].y - 0.5f) < 0.001f,
+          "a rounded rectangle at adj 50000: its corners half the shorter side");
+    DrawingMLPresetGeometry hexagon;
+    Check(EvaluateDrawingMLPreset("hexagon", 200, 100, {}, hexagon) && std::abs(hexagon.textLeft - 0.125) < 0.001 &&
+              std::abs(hexagon.textBottom - 0.875) < 0.001,
+          "a hexagon's text rectangle");
+
+    // A deck: 1000 px wide at 12192 EMU a pixel.
+    const int64_t px = 12192;
+    PptxPresentation deck;
+    deck.slideWidth = 12192000;
+    deck.slideHeight = 6858000;
+    PptxSlide slide;
+    slide.number = 1;
+    auto add = [&](const char* name, const char* preset, int x, int y, int w, int h,
+                   std::vector<DrawingMLAdjustValue> adjust) {
+        PptxShape shape;
+        shape.name = name;
+        shape.geometry = preset;
+        shape.adjustValues = std::move(adjust);
+        shape.x = x * px;
+        shape.y = y * px;
+        shape.width = w * px;
+        shape.height = h * px;
+        shape.fill = "4472C4";
+        slide.shapes.push_back(shape);
+    };
+    add("Square", "roundRect", 100, 100, 200, 100, {{"adj", 0}});
+    add("Round", "roundRect", 350, 100, 200, 100, {{"adj", 50000}});
+    add("Thin arrow", "rightArrow", 100, 250, 200, 100, {{"adj1", 20000}});
+    add("Can", "can", 350, 250, 100, 200, {});
+    add("Callout", "wedgeRectCallout", 600, 100, 200, 100, {});
+    deck.slides.push_back(slide);
+
+    auto look = [&](const PptxPresentation& d, const std::string& which) {
+        const auto pixmap = RenderPptxSlide(d, 0, 1000);
+        if (!pixmap) {
+            Check(false, which + ": drawn");
+            return;
+        }
+        Dump(*pixmap, "presets-" + which);
+        auto blue = [&](int x, int y) { return Near(PixelAt(*pixmap, x, y), 0x44, 0x72, 0xC4, 30); };
+        auto white = [&](int x, int y) { return Near(PixelAt(*pixmap, x, y), 255, 255, 255, 10); };
+        Check(blue(102, 102), which + ": adj 0 gives the rounded rectangle square corners");
+        Check(white(353, 103) && blue(450, 150), which + ": adj 50000 rounds them off to the middle of its sides");
+        Check(white(120, 275) && blue(120, 300), which + ": the arrow's shaft a fifth of its height (adj1 20000)");
+        const Rgb top = PixelAt(*pixmap, 400, 262), body = PixelAt(*pixmap, 400, 350);
+        Check(blue(400, 350) && top.r > body.r + 30 && top.g > body.g + 30,
+              which + ": the can's top filled lighter than its body");
+        Check(blue(660, 205), which + ": the callout's tail reaches below its box, to where its adjust values put it");
+    };
+    look(deck, "drawn");
+
+    std::vector<uint8_t> package;
+    std::string error;
+    PptxPresentation pptx;
+    Check(WritePptxPresentationToPackage(deck, package, error, "pptx") && ReadPptxPresentationFromPackage(package, pptx, error, true) &&
+              pptx.slides.size() == 1,
+          "written as .pptx and read back (" + error + ")");
+    if (pptx.slides.size() == 1) {
+        const PptxShape* square = Named(pptx.slides[0], "Square");
+        const PptxShape* arrow = Named(pptx.slides[0], "Thin arrow");
+        const PptxShape* can = Named(pptx.slides[0], "Can");
+        Check(square && square->adjustValues.size() == 1 && square->adjustValues[0].name == "adj" &&
+                  square->adjustValues[0].value == 0,
+              ".pptx: the corner's adjust value kept (a:avLst)");
+        Check(arrow && arrow->adjustValues.size() == 1 && arrow->adjustValues[0].name == "adj1" &&
+                  arrow->adjustValues[0].value == 20000,
+              ".pptx: the arrow's shaft kept");
+        Check(can && can->geometry == "can" && can->adjustValues.empty(), ".pptx: a preset with none stated keeps none");
+        look(pptx, "pptx");
+    }
+    std::vector<uint8_t> bytes;
+    PptxPresentation odp;
+    Check(WriteOdpPresentationToMemory(deck, bytes, error) && ReadOdpPresentationFromMemory(bytes, odp, error) &&
+              odp.slides.size() == 1,
+          "written as .odp and read back (" + error + ")");
+    DumpDeck(bytes, "presets.odp");
+    if (odp.slides.size() == 1) {
+        const PptxShape* square = Named(odp.slides[0], "Square");
+        const PptxShape* arrow = Named(odp.slides[0], "Thin arrow");
+        Check(square && square->geometry == "roundRect" && square->adjustValues.size() == 1 &&
+                  square->adjustValues[0].value == 0,
+              ".odp: the preset and its corner kept (ooxml-roundRect, draw:modifiers)");
+        Check(arrow && arrow->geometry == "rightArrow" && arrow->adjustValues.size() == 2 &&
+                  arrow->adjustValues[0].value == 20000 && arrow->adjustValues[1].value == 50000,
+              ".odp: the arrow's values, the default one written out beside the stated one");
+        look(odp, "odp");
+    }
+}
+
 int main() {
     TestNumberLabels();
     TestFixture();
     TestRebuilt();
     TestWriterFeatures();
     TestWriterSample();
+    TestSvgPicture();
     TestDocumentAsDeck();
     TestOdpWriter();
     TestOdpLook();
+    TestPresetGeometry();
     std::cout << "\n" << (g_failures == 0 ? "All checks passed" : "FAILURES: " + std::to_string(g_failures)) << "\n";
     return g_failures == 0 ? 0 : 1;
 }

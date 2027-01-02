@@ -1,8 +1,5 @@
 // Plugins/Diagrams/UltraCanvasClassDiagram.cpp
 // UML class diagram element
-// Version: 1.1.0 - selection, hover and viewport in the theme's accent where the style keeps the stock blue
-// Version: 1.0.0
-// Last Modified: 2026-08-02
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasClassDiagram.h"

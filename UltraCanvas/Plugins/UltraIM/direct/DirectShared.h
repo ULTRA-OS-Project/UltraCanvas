@@ -1,15 +1,6 @@
 // Plugins/UltraIM/direct/DirectShared.h
 // ChatCube Direct - the small helpers the provider's source files share
 // (DirectProvider.cpp, DirectPeople.cpp, DirectGroups.cpp, DirectKeys.cpp)
-// Version: 0.3.1 - kMaxFileInPartsBytes
-// Version: 0.3.0 - a file's parts and ids for more than one source file: kFilePartBytes, FilePartCount, IsFileId
-// Version: 0.1.5 - OlderRelayForGroups: what a linked device answers with a relay before 1.14 (in MainDeviceOnly's place)
-// Version: 0.1.4 - ReadMarkWithin: how far a read mark from another device may reach
-// Version: 0.1.3 - kOwnDevicesSetting
-// Version: 0.1.2 - MainDeviceOnly
-// Version: 0.1.1 - AttemptKey; RelayLacksIt knows a relay's plain 404
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -80,6 +71,14 @@ inline UltraIMResult RelayError(const RelayResponse& r, UltraIMResultCode fallba
     else if (r.status == 403) code = UltraIMResultCode::PermissionDenied;
     else if (r.status == 429) code = UltraIMResultCode::RateLimited;
     return UltraIMResult::Error(code, r.error.empty() ? "The relay refused the request" : r.error);
+}
+
+// Whether the relay answered a request, with a yes or a no. Otherwise it got
+// lost on the way - no answer, a sign-in that ended, a relay that is being
+// started again behind its web server or has no time now - and is to be sent
+// again.
+inline bool WasAnswered(const RelayResponse& r) {
+    return r.status != 0 && r.status != 401 && r.status != 429 && (r.status < 502 || r.status > 504);
 }
 
 // What a linked device answers when its relay does not take a group's entry

@@ -1,6 +1,5 @@
 // core/UltraDatabase/UltraDatabaseValue.cpp
 // UltraDbValue coercion rules and UltraDbRow / UltraDbResultSet column access.
-// Version: 0.1.2
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDatabase/UltraDatabaseValue.h"
 

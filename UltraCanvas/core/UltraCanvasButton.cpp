@@ -1,37 +1,9 @@
 // core/UltraCanvasButton.cpp
 // Interactive button component implementation with secondary icon support
-// Version: 2.18.1 - Super+Space, Ctrl+Return and the like are no press of the button: a keyboard layout
-//                  switched with Super+Space clicked whichever button had the focus
-// Version: 2.18.0 - a wrapped text's height is that of all its lines when the button is given no height
-// Version: 2.17.0 - SetToggleOnRelease: the toggle changes on a release over the button
-// Version: 2.16.0 - Selected: the ink as the label where the accent does not read on the soft fill
-// Version: 2.15.1 - the one-character centring is the shared DrawTextCentredOnInk
-// Version: 2.15.0 - a one-character label ("+", "x", a check mark) is centred on its ink, across and down:
-//                  centred on its line box, a "+" sat 2.5 px low in a round 48 px button
-// Version: 2.14.0 - SetColors / SetTextColors with fewer than four colours derive the others for the look:
-//                  under a dark theme the disabled face and text sink toward the ground instead of
-//                  turning light grey; a font size or family set by hand survives ApplyTheme
-// Version: 2.13.1 - a width grown during a layout pass asks for one more pass at the next frame:
-//                  the parent read the given width before the button measured its text
-// Version: 2.13.0 - ButtonStyle::wrap: the text wrapped onto the lines its area holds, from the top
-// Version: 2.12.4 - a split button's two captions are centred on their capitals, not their line box
-// Version: 2.12.3 - SetText fits the width to the new text at once, so a parent
-//                  breaking a row into lines reads the new width
-// Version: 2.12.2 - that layout is an UltraCanvasTextLayoutCache
-// Version: 2.12.1 - that layout is kept from draw to draw and rebuilt only when its inputs change
-// Version: 2.12.0 - ButtonStyle::ellipsize: a text shortened in the middle or at the start goes through a layout
-// Version: 2.11.1 - OnEvent's switch says the events it ignores (default; -Wswitch)
-// Version: 2.11.0 - FromTheme by ButtonVariant
-// Version: 2.10.0 - ButtonStyle::FromTheme
-// Version: 2.9.1 - SetTextAlign is honoured: DrawText aligns as style.textAlign says
-// Version: 2.9.0 - onDoubleClick takes a left double-click instead of a second press
-// Version: 2.8.0 - icons are drawn on whole pixels (SnapToPixelGrid): an icon
-//                  centred half a pixel off was resampled and blurred
-// Version: 2.7.0
-// Last Modified: 2026-12-13
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasButton.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasImage.h"
 #include "CSSLayout/LayoutUtils.h"
@@ -271,6 +243,19 @@ namespace UltraCanvas {
         RequestRedraw();
     }
     
+    void UltraCanvasButton::SetIconScale(float scale, float largest) {
+        scale = std::max(0.0f, scale);
+        largest = std::max(largest, scale);
+        const bool same = scale == iconScale && largest == iconScaleLargest;
+        iconScale = scale;
+        iconScaleLargest = largest;
+        // The icon's place in the button follows at once - no layout, which
+        // the scale is no part of - and in any case: a caller that animates
+        // the scale has moved the button itself (SetBounds), too.
+        CalculateLayout();
+        if (!same) RequestRedraw();
+    }
+
     void UltraCanvasButton::SetUseIconAsMask(bool useAsMask) {
         style.useIconAsMask = useAsMask;
         RequestRedraw();
@@ -612,7 +597,10 @@ namespace UltraCanvas {
             return;
         }
 
-        // Regular button layout calculation
+        // Regular button layout calculation, with the icon as large as it is
+        // drawn (SetIconScale)
+        const float iconWidth = static_cast<float>(this->iconWidth) * iconScale;
+        const float iconHeight = static_cast<float>(this->iconHeight) * iconScale;
         Rect2Df bounds = GetLocalBounds();
         float contentX = GetPaddingLeft();
         float contentY = GetPaddingTop();
@@ -914,6 +902,26 @@ namespace UltraCanvas {
         // follow the text color so the icon tracks the button state.
         Color maskColor = (style.iconMaskColor.a != 0) ? style.iconMaskColor : textColor;
 
+        // Growing or shrinking (SetIconScale): one picture, drawn at the size
+        // it has now.
+        if (iconScale != 1.0f) {
+            auto picture = icon->GetPixmap(
+                    std::max(1, static_cast<int>(std::lround(iconWidth * iconScaleLargest))),
+                    std::max(1, static_cast<int>(std::lround(iconHeight * iconScaleLargest))),
+                    ImageFitMode::Contain, ctx->GetDeviceScale());
+            if (picture) {
+                const bool disabled = GetPrimaryState() == ElementState::Disabled;
+                if (disabled) {
+                    ctx->PushState();
+                    ctx->SetAlpha(0.35f);
+                }
+                if (style.useIconAsMask) ctx->DrawMask(maskColor, *picture, iconRect, ImageFitMode::Contain);
+                else ctx->DrawPixmap(*picture, iconRect, ImageFitMode::Contain);
+                if (disabled) ctx->PopState();
+                return;
+            }
+        }
+
         const Rect2Df rect = SnapToPixelGrid(ctx, iconRect);
 
         // Dim icon when disabled
@@ -1000,7 +1008,9 @@ namespace UltraCanvas {
 
         ctx->SetTextPaint(textColor);
         ctx->SetFontFace(style.fontFamily, style.fontWeight, FontSlant::Normal);
-        ctx->SetFontSize(style.fontSize);
+        // Text in place of an icon grows as the icon would (SetIconScale)
+        const float fontSize = HasIcon() ? style.fontSize : style.fontSize * iconScale;
+        ctx->SetFontSize(fontSize);
         // Underlining one character needs markup. Labels without a mnemonic stay
         // on the literal path so text containing & or < renders as typed.
         const bool useMarkup = HasMnemonic();
@@ -1038,7 +1048,7 @@ namespace UltraCanvas {
             key.text = drawnText;
             key.markup = useMarkup;
             key.font.fontFamily = style.fontFamily;
-            key.font.fontSize = style.fontSize;
+            key.font.fontSize = fontSize;
             key.font.fontWeight = style.fontWeight;
             key.wrap = TextWrap::WrapNone;
             key.align = style.textAlign;
@@ -1056,7 +1066,7 @@ namespace UltraCanvas {
         if (!useMarkup && style.textAlign == TextAlignment::Center && IsSingleCharacterText(text)) {
             FontStyle font;
             font.fontFamily = style.fontFamily;
-            font.fontSize = style.fontSize;
+            font.fontSize = fontSize;
             font.fontWeight = style.fontWeight;
             if (DrawTextCentredOnInk(ctx, shortenedLayout, text, font, rect)) return;
         }
@@ -1078,6 +1088,8 @@ namespace UltraCanvas {
         bounds.width  -= style.shadowOffset.x;
         bounds.height -= style.shadowOffset.y;
 
+        const float radius = ThemeCorners(style.cornerRadius, bounds.width, bounds.height);
+
         // Get colors for both sections
         Color primaryBg, primaryText, secondaryBg, secondaryText;
         GetSplitColors(primaryBg, primaryText, secondaryBg, secondaryText);
@@ -1089,10 +1101,18 @@ namespace UltraCanvas {
             shadowBounds.y += style.shadowOffset.y;
 
             ctx->DrawFilledRectangle(shadowBounds, style.shadowColor, 0,
-                                     Colors::Transparent, style.cornerRadius);
+                                     Colors::Transparent, radius);
         }
 
         Rect2Df drawBounds = bounds;
+
+        // The sections are cut to the button's corners, so a corner shows no
+        // section behind the border's.
+        ctx->PushState();
+        if (radius > 0) {
+            ctx->ClipRoundedRectangle(Rect2Dd(drawBounds.x, drawBounds.y, drawBounds.width, drawBounds.height),
+                                      radius, radius, radius, radius);
+        }
 
         // Draw primary and secondary sections
         if (split.horizontal) {
@@ -1110,13 +1130,12 @@ namespace UltraCanvas {
                 primaryDraw.x += 1;
                 primaryDraw.y += 1;
             }
-            ctx->DrawFilledRectangle(primaryDraw, primaryBg, 0, Colors::Transparent,
-                                     style.cornerRadius);
+            ctx->DrawFilledRectangle(primaryDraw, primaryBg, 0, Colors::Transparent);
 
             Rect2Df secondaryDraw = secondarySectionRect;
-            ctx->DrawFilledRectangle(secondaryDraw, secondaryBg, 0, Colors::Transparent,
-                                     style.cornerRadius);
+            ctx->DrawFilledRectangle(secondaryDraw, secondaryBg, 0, Colors::Transparent);
         }
+        ctx->PopState();
 
         // Draw separator if enabled
         if (split.showSeparator) {
@@ -1203,12 +1222,13 @@ namespace UltraCanvas {
         }
 
         // Draw border around entire button
-        if (style.borderWidth > 0) {
-            ctx->SetStrokePaint(IsFocused() ? style.focusedColor : style.borderColor);
-            ctx->SetStrokeWidth(IsFocused() ? style.borderWidth + 1 : style.borderWidth);
-            ctx->DrawRoundedRectangle(drawBounds, style.cornerRadius);
-        }
-
+        ControlFrame frame;
+        frame.border = style.borderColor;
+        frame.borderWidth = style.borderWidth;
+        frame.radius = style.cornerRadius;
+        frame.focused = IsFocused();
+        frame.focusColor = style.focusedColor;
+        DrawControlFrame(ctx, Rect2Dd(drawBounds.x, drawBounds.y, drawBounds.width, drawBounds.height), frame);
     }
 
     void UltraCanvasButton::Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) {
@@ -1251,6 +1271,7 @@ namespace UltraCanvas {
             Rect2Df bounds = GetLocalBounds();
             bounds.width  -= style.shadowOffset.x;
             bounds.height -= style.shadowOffset.y;
+            const float radius = ThemeCorners(style.cornerRadius, bounds.width, bounds.height);
 
             // Draw shadow if enabled and not pressed
             if (style.hasShadow && GetPrimaryState() != ElementState::Pressed) {
@@ -1259,12 +1280,18 @@ namespace UltraCanvas {
                 shadowBounds.y += style.shadowOffset.y;
 
                 ctx->DrawFilledRectangle(shadowBounds, style.shadowColor, 0,
-                                         Colors::Transparent, style.cornerRadius);
+                                         Colors::Transparent, radius);
             }
 
             // Draw button background
-            ctx->DrawFilledRectangle(bounds, bgColor, IsFocused() ? style.borderWidth + 1 : style.borderWidth,
-                                     (IsFocused() ? style.focusedColor : style.borderColor), style.cornerRadius);
+            ControlFrame frame;
+            frame.face = bgColor;
+            frame.border = style.borderColor;
+            frame.borderWidth = style.borderWidth;
+            frame.radius = style.cornerRadius;
+            frame.focused = IsFocused();
+            frame.focusColor = style.focusedColor;
+            DrawControlFrame(ctx, Rect2Dd(bounds.x, bounds.y, bounds.width, bounds.height), frame);
 
             // Optional background gradient overlay (e.g. "unsaved" indicator)
             if (!style.backgroundGradient.empty()) {
@@ -1272,8 +1299,8 @@ namespace UltraCanvas {
                 auto pattern = ctx->CreateLinearGradientPattern(
                         bounds.x, bounds.y, bounds.x, bounds.y + bounds.height,
                         style.backgroundGradient);
-                if (style.cornerRadius > 0) {
-                    ctx->RoundedRect(bounds.x, bounds.y, bounds.width, bounds.height, style.cornerRadius);
+                if (radius > 0) {
+                    ctx->RoundedRect(bounds.x, bounds.y, bounds.width, bounds.height, radius);
                 } else {
                     ctx->Rect(bounds.x, bounds.y, bounds.width, bounds.height);
                 }

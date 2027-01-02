@@ -11,7 +11,6 @@
 // Kept out of UltraCanvasIODevicePrinterPage.h, where the page sources
 // themselves live, because decoding an image pulls in the imaging stack and
 // that header is linked by the printer tests, which need no such thing.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

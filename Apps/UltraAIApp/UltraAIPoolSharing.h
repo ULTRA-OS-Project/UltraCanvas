@@ -12,9 +12,6 @@
 //
 // Everything here is the UI thread's. Reading the models and stopping a
 // worker happen on a thread of their own.
-// Version: 0.2.0 - in the background; the settings and the worker are in UltraAIPoolWorker
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraAI Module
 #pragma once
 

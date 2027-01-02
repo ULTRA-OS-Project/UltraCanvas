@@ -6,9 +6,6 @@
 // through UltraCanvasWindowsIcons.h: the "Open with" service reuses it for
 // the icon locations that IAssocHandler reports, and it and the desktop
 // shell write the results out as PNG files through WriteSurfacePng.
-// Version: 1.3.0 - PixmapFromBitmap
-// Version: 1.2.0 - WriteSurfacePng, moved here from the "Open with" backend
-// Last Modified: 2026-10-15
 // Author: UltraCanvas Framework
 #include "UltraCanvasNativeFileIcons.h"
 #include "UltraCanvasWindowsIcons.h"

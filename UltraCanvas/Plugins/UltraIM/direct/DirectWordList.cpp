@@ -13,8 +13,6 @@
 // Never changed: a list with one word more or less would still open the
 // spare keys made before, but would stop telling a typing mistake from a word.
 //
-// Version: 0.1.0
-// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "DirectSpareKey.h"

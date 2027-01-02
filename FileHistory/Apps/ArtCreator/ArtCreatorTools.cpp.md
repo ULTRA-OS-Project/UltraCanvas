@@ -1,0 +1,23 @@
+# Apps/ArtCreator/ArtCreatorTools.cpp
+
+- **1.14.2** (2027-01-01) the corners are the theme's
+- **1.14.1** (2026-12-28) a slider of the options is reached by Tab; dragging it leaves the keys with the canvas
+- **1.14.0** the Selector's arrange, align and distribute buttons are the menus' commands
+- **1.13.0** the line width field is a list of widths (0 to 36 pt) and a field to type any other in, applied as it is typed; with the drawing tools it changes the selected shapes too; 0 is no line
+- **1.12.2** the wave forms Triangle and Square have their own catalogue entries, apart from the arrowhead shapes of the same English names (a square wave is no "Quadrat")
+- **1.12.1** the line gallery's own logic moved to ArtCreatorLineGallery.h (header-only, tested)
+- **1.12.0** options shown as what they do: the line's arrowheads, profile, brush and dashes (a new option) as rendered samples in their lists, a bevel's profile and a colour run likewise; a choice of a few as a switch of icons, a yes-or-no as an icon that stays pressed
+- **1.11.0** cropping as the Selector's middle handles: a click on the selected picture steps Scale, Crop, Rotate, the handles switch (three icons) stands in both tools' options, and the Crop tool's handles are crop marks, not squares
+- **1.10.0** the tools' options are cells of the option bar (ArtOptionBar), two rows of them, not rows of a card: every ArtOptionWidgets helper makes either
+- **1.9.1** the Speech Bubble's Tail option adds Swept and Flush (the flush tail's first tip straight down from the body's left side; no bend grip)
+- **1.9.0** option dropdowns, checkboxes and length fields in the labels' 11 pt (SetFontSize, kept through a theme change); the line width row (a field from 0.25 pt and a sample at the zoom); the Spiral and Wave tools, whose options reshape the selected spirals and waves, and a wave's grip that sets the length of a full wave; the Speech Bubble tool, its tail's tip a grip, its tail straight, curved (a second grip bends it) or a thought bubble's shrinking dots (how many an option), its body rounded, oval or a cloud of puffs; the Crop tool (a picture's crop as a ClipView keyhole, eight handles, the whole picture faint while dragging); a double-click on a picture with the Selector crops it
+- **1.8.0** rounded corners: Rectangle and Quick Shape share a Rounded corners section (a switch and the radius in the page's unit) that rounds new shapes and the selected ones, and two round grips on a shape's first corner that round its corners when dragged along its sides
+- **1.7.0** the Text tool types on the page (requestText at a point or in the clicked text), its options on the window's text bar instead of a card; a double-click on a text with the Selector opens it for typing
+- **1.6.1** the icon bars' dividers take their room from the toolbar's groupSpacing
+- **1.6.0** the Selector turns the selection by the rotation handle (the frame hidden while it turns, the angle in the status line), a Dial / Stem switch for that handle, a moved rotation centre goes with a moved selection, and the edge handles skew along the frame's own edges
+- **1.5.0** the Selector's sections each in a rounded framed group box, captioned small at the right of its top line; Scale / Rotate with icons; 1 px above and below the icon bars
+- **1.4.0** the Selector's panel: a Scale / Rotate switch that follows the handles, Arrange, Align and Distribute as flat icon bars greyed until the selection is large enough; quieter captions with air above them, and text buttons sharing their row's width equally
+- **1.3.0** the selector's handles keep the aspect ratio under the transform bar's lock (an edge handle scales both ways about its middle; shift frees a corner)
+- **1.2.2** the arrow keys nudge by one icon pixel in icon mode
+- **1.2.1** the Shape Editor button reads "Line / curve", not "Line ⇄ curve"
+- **1.2.0**

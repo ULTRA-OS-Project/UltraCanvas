@@ -1,53 +1,5 @@
 // UltraCanvasWindowBase.cpp
 // Fixed implementation of cross-platform window management system
-// Version: 1.17.1 - a window that follows its content (autoResizeToContent) goes on doing so on X11: the late report
-//                  of the size before its own resize was taken for a person's drag, and its next, taller content
-//                  was cut off; a size the window manager refuses is asked for a few times, not at every frame
-// Version: 1.17.0 - the first window on the monitor the application was started from (OpenOnStartScreen);
-//                  MoveToScreenArea, MoveToScreenOfWindow, FollowRequestedScreen
-// Version: 1.16.0 - Create() centres a Standard or Dialog window that has a parentWindow and no
-//                  position on that parent: unplaced, it opened at the platform's default (the
-//                  primary monitor on Windows, the main screen on macOS), not on the parent's
-//                  monitor; FindActiveWindow and CenterOnActiveWindow
-// Version: 1.15.1 - a popup's own window at a negative place on the screen (its window on a monitor
-//                  left of or above the primary one) is put there when made: Windows and macOS read a
-//                  negative configured position as none given, and the menu opened elsewhere
-// Version: 1.15.0 - IsAlive: the registry of live windows, asked by pointer; the destructor has
-//                  its elements forget the window before it releases them (ForgetDestroyedWindow)
-// Version: 1.14.1 - a resize event ends with TellMoveWithResize: on X11 a move comes as one, and
-//                  onWindowMove never heard it
-// Version: 1.14.0 - Tab skips the elements inside a hidden container (a closed tool panel's controls)
-// Version: 1.13.0 - HandlePopupEscapeKey: one popup per Escape press; the release closes nothing
-// Version: 1.12.0 - a popup's own window is kept above its window only (its parent), not above every
-//                  window: another program's window put in front covers the menu too; above every
-//                  window still for a desktop's, a notification's, an overlay's or an always-on-top one
-// Version: 1.11.0 - a window that moved with a menu open closes it (ClosePopupsIfWindowMoved: X11, where
-//                  the window manager keeps the title-bar press, and macOS); popups in their own windows
-//                  close when the focus goes to another window of the application too (not only to
-//                  another program), unless to a dialog of their window; and when their window is
-//                  hidden or minimised
-// Version: 1.10.0 - ClosePopupsOnFramePress (a press on the frame is a click outside the popups);
-//                  MovePopupHostsWithWindow puts the popups' windows beside a moved window at once
-// Version: 1.9.0 - a popup in its own window: its outline keeps pixels from a quarter opaque, and they are
-//                  shown at full strength in their own colour (ShowPopupOpaque) - the border round a
-//                  menu's corners no longer breaks off, washed white on Windows or dark on X11
-// Version: 1.8.2 - a layout a frame invalidated while drawing is laid out and drawn at the next frame
-// Version: 1.8.1 - on macOS too
-// Version: 1.8.0 - every popup in a window of its own (WindowType::Popup), above every other
-//                  window: made as it opens, placed, sized and cut to its outline as it is
-//                  drawn, closed with it; the popup stays this window's in every other way
-// Version: 1.7.1 - a change of scale goes to the tooltip manager, which draws the tooltip
-//                  again in its own window rather than hiding it
-// Version: 1.7.0 - Close() kept back by onWindowClosing restores a minimized
-//                  window, so the question it asks is seen
-// Version: 1.6.0 - RefreshAfterFontChange(): a new layout and a full repaint, popups too
-// Version: 1.5.0 - popups are blended over the window with their alpha (rounded corners
-//                  show what is beneath) and a popup's drop shadow is painted under it
-// Version: 1.4.1 - IsWindowFocused() without an application is false, not a crash
-// Version: 1.4.0 - popups composite at their opacity (SetPopupOpacity), mixed with
-//                  the window content beneath, so a popup can fade as a whole
-// Version: 1.3.3 - PerformClose() closes transient child windows so no orphaned modal survives its parent
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWindow.h"
@@ -1023,6 +975,9 @@ namespace UltraCanvas {
                 for (const auto& rect : popupRects) {
                     p->renderContext->PushState();
                     p->renderContext->ClipRect(Rect2Dd(rect.x, rect.y, rect.width, rect.height));
+                    // A dock leaves most of itself transparent, and what it
+                    // draws moves: where it was must be empty again.
+                    if (pe.settings.standing) p->renderContext->Clear(Colors::Transparent);
                     p->Render(p->renderContext.get(), rect);
                     p->renderContext->PopState();
                 }
@@ -1035,7 +990,9 @@ namespace UltraCanvas {
             if (pe.host && (repainted || _needsPopupHostSync || _needsPopupGeometry ||
                             !pe.host->IsWindowVisible() || pe.hostShapeFor != want)) {
                 if (SyncPopupHost(pe)) {
-                    if (pe.hostShapeFor != want) UpdatePopupHostShape(pe);
+                    // One that stays open changes its outline while it is
+                    // open, as a dock's icons grow; a menu only its size.
+                    if (pe.hostShapeFor != want || (repainted && pe.settings.standing)) UpdatePopupHostShape(pe);
                     pe.host->RequestWindowComposition();
                     continue;
                 }
@@ -1108,16 +1065,16 @@ namespace UltraCanvas {
         // the caret of a field in it; nothing of its own.
         if (_needsWindowComposition && hostedPopup) {
             if (hostedPopup->renderContext) {
-#if !defined(ULTRACANVAS_DISPLAY_WAYLAND) && !defined(__APPLE__)
-                // Cut to an outline (UpdatePopupHostShape): the edge pixels
-                // kept are shown opaque, in their own colour.
-                int physicalWidth = 0, physicalHeight = 0;
-                GetNativeWindowSize(physicalWidth, physicalHeight);
-                ShowPopupOpaque(*hostedPopup->renderContext, nativeSurface, physicalWidth, physicalHeight,
-                                hostedPopup->GetSize());
-#else
-                hostedPopup->renderContext->FlushToSurface(nativeSurface, {0, 0});
-#endif
+                if (ShowsTransparency()) {
+                    hostedPopup->renderContext->FlushToSurface(nativeSurface, {0, 0});
+                } else {
+                    // Cut to an outline (UpdatePopupHostShape): the edge
+                    // pixels kept are shown opaque, in their own colour.
+                    int physicalWidth = 0, physicalHeight = 0;
+                    GetNativeWindowSize(physicalWidth, physicalHeight);
+                    ShowPopupOpaque(*hostedPopup->renderContext, nativeSurface, physicalWidth, physicalHeight,
+                                    hostedPopup->GetSize());
+                }
             }
             if (hostedPopupOwner && caret.IsOnWindow(hostedPopupOwner) &&
                 caret.GetPopupLayer() == hostedPopup) {
@@ -1361,12 +1318,18 @@ namespace UltraCanvas {
                 break;
             }
         }
-        popupElements.push_back({&elem, settings, {}, 1.0f});   // opens opaque
+        PopupElementSettings opened = settings;
+        if (opened.standing) {
+            opened.closeByEscapeKey = false;
+            opened.closeByClickOutside = false;
+        }
+        popupElements.push_back({&elem, opened, {}, 1.0f});   // opens opaque
         AddChild(elem.shared_from_this());
         elem.SetElementAbsolutePosition(pos);
         //elem.SetPosition(pos);
         elem.SetVisible(true);
-        elem.SetZIndex(OverlayZOrder::Popups);
+        // One that stays open is below the ones that come and go
+        elem.SetZIndex(settings.standing ? OverlayZOrder::Popups - 1 : OverlayZOrder::Popups);
         elem.isPopup = true;
 
         // Allocate the popup's own off-screen render context. Size guard handles the
@@ -1416,6 +1379,8 @@ namespace UltraCanvas {
         WindowConfig config;
         config.title = "Popup";
         config.type = WindowType::Popup;
+        config.standing = pe.settings.standing;
+        if (config.standing) config.title = "Dock";
         config.width = std::max(1, size.width);
         config.height = std::max(1, size.height);
         config.minWidth = 1;
@@ -1463,6 +1428,7 @@ namespace UltraCanvas {
         host->SelectMouseCursor(currentMouseCursor);
         pe.host = window;
         pe.hostShapeFor = Size2Di(0, 0);
+        ApplyPopupInputRegion(pe);
         return true;
     }
 
@@ -1519,7 +1485,15 @@ namespace UltraCanvas {
         if (!pe.host || !p || !p->renderContext) return;
         const Size2Di size = p->GetSize();
         if (size.width <= 0 || size.height <= 0) return;
+        if (pe.hostShapeFor != size) ApplyPopupInputRegion(pe);   // another scale, maybe
         pe.hostShapeFor = size;
+        if (pe.host->ShowsTransparency()) {
+            // The pixels' own transparency is the outline. One cut before,
+            // while no compositing manager ran, goes.
+            if (pe.hostCut) pe.host->SetNativeWindowShape({});
+            pe.hostCut = false;
+            return;
+        }
 #if !defined(ULTRACANVAS_DISPLAY_WAYLAND) && !defined(__APPLE__)
         // The popup's pixels at the window's physical size: its outline is
         // where they are opaque. (A Wayland surface and a macOS popup window
@@ -1542,14 +1516,44 @@ namespace UltraCanvas {
                                                  cairo_image_surface_get_stride(image),
                                                  physicalWidth, physicalHeight);
         cairo_surface_destroy(image);
-        // Opaque all over: no outline of its own. Nothing opaque (a popup
-        // not drawn yet): the whole window too, rather than none of it.
-        if (rects.empty() ||
-            (rects.size() == 1 && rects[0] == Rect2Di(0, 0, physicalWidth, physicalHeight))) {
-            rects.clear();
-        }
+        // Nothing opaque (a popup not drawn yet): the whole window, rather
+        // than none of it - but a dock that is out of sight for now is seen
+        // by a pixel only, not as a black box.
+        if (rects.empty() && pe.settings.standing) rects.emplace_back(0, 0, 1, 1);
+        // Opaque all over: no outline of its own.
+        if (rects.size() == 1 && rects[0] == Rect2Di(0, 0, physicalWidth, physicalHeight)) rects.clear();
+        pe.hostCut = !rects.empty();
         host->SetNativeWindowShape(rects);
 #endif
+    }
+
+    bool UltraCanvasWindowBase::SetPopupInputRegion(UltraCanvasUIElement& popup, const std::vector<Rect2Di>& rects) {
+        for (auto& pe : popupElements) {
+            if (pe.element != &popup) continue;
+            if (pe.inputRegion != rects) {
+                pe.inputRegion = rects;
+                ApplyPopupInputRegion(pe);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    void UltraCanvasWindowBase::ApplyPopupInputRegion(PopupElement& pe) {
+        if (!pe.host || !pe.element || !pe.host->IsCreated()) return;
+        int physicalWidth = 0, physicalHeight = 0;
+        pe.host->GetNativeWindowSize(physicalWidth, physicalHeight);
+        const int width = pe.host->GetConfig().width;
+        const double scale = width > 0 && physicalWidth > 0 ? static_cast<double>(physicalWidth) / width : 1.0;
+        std::vector<Rect2Di> rects;
+        rects.reserve(pe.inputRegion.size());
+        for (const Rect2Di& r : pe.inputRegion) {
+            const int left = static_cast<int>(std::floor(r.x * scale));
+            const int top = static_cast<int>(std::floor(r.y * scale));
+            rects.emplace_back(left, top, static_cast<int>(std::ceil((r.x + r.width) * scale)) - left,
+                               static_cast<int>(std::ceil((r.y + r.height) * scale)) - top);
+        }
+        pe.host->SetNativeInputRegion(rects);
     }
 
     void UltraCanvasWindowBase::ReleasePopupHost(PopupElement& pe, bool closeNow) {
@@ -1767,11 +1771,12 @@ namespace UltraCanvas {
     }
 
     PopupElement* UltraCanvasWindowBase::GetActivePopupElement() {
-        if (!popupElements.empty()) {
-            return &popupElements.back();
-        } else {
-            return nullptr;
+        // The newest. Not one that stays open (a dock): it is a part of the
+        // window, which goes on taking its events beside it.
+        for (auto it = popupElements.rbegin(); it != popupElements.rend(); ++it) {
+            if (!it->settings.standing) return &*it;
         }
+        return nullptr;
     }
 
     void UltraCanvasWindowBase::CloseAllPopups() {

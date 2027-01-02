@@ -3,8 +3,6 @@
 // translates the run layer's events and outputs into ImageJobEvent /
 // ImageGenResponse. Submitting, progress and retrieval live in
 // ComfyUIRun.cpp, which the video adapter shares.
-// Version: 0.2.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 
 #include "UltraAIComfyUI.h"

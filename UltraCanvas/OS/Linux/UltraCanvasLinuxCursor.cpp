@@ -1,9 +1,5 @@
 // OS/Linux/UltraCanvasLinuxCursor.cpp
 // Linux X11/XCursor implementation for custom cursor support
-// Version: 1.2.1 - the diagonal resize cursors by their theme names: both were XC_sizing, which is
-//                  no double arrow and the same for either diagonal
-// Version: 1.2.0 - image cursors kept per screen scaling
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWindow.h"

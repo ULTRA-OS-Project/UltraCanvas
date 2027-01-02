@@ -2,11 +2,6 @@
 // Ticker board demonstration: a market ticker in a font, an LED dot-matrix
 // sign, live quotes on a dot grid, and a headline crawl - with the controls
 // that pause, speed up and re-face a board while it rolls.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                  board, the boards as wide as the page, buttons sized to their
-//                  text, the status line under the controls
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

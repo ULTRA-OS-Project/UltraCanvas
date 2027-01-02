@@ -1,26 +1,5 @@
 // include/UltraCanvasVideoPlayerElement.h
 // Composite UI control wrapping UltraCanvasVideoPlayer: video surface + transport bar
-// Version: 0.3.1 - onEnded comes on the UI thread, from the event loop, and only for the clip that is still loaded:
-//                  a listener may load the next one in it
-// Version: 0.3.0 - full screen: VideoPlayerStyle::showFullScreenButton (a button in the bar, a double click on
-//                  the picture), onFullScreenRequested asks the host for the screen, SetFullScreen says it has it;
-//                  the keys of a player that has it (Escape, F11, Space, Left, Right)
-// Version: 0.2.0 - VideoPlayerStyle::FromTheme, ApplyTheme: the player takes the theme's accent; a SetStyle by
-//                  hand stops the following
-// Version: 0.1.6
-// Last Modified: 2026-12-31
-// V0.1.6: VideoPlayerStyle::showSafeArea draws a dashed title-safe guide
-//   (safeAreaInset of the picture in from each edge, safeAreaColor) over it;
-//   zoomReferenceHeight makes a Pixels zoom relative to a picture of that
-//   height (a proxy file's zoom agrees with the original's).
-// V0.1.5: VideoPlayerStyle::videoFit (Contain, Cover, Pixels with zoomPercent)
-//   and videoInset place the picture as a host's own frame surface does, so a
-//   player shown in its place puts the picture where the surface had it.
-// V0.1.4: LoadFrom* resets the per-file frame state; HasVideoFrame() reports
-//   whether a frame of the current source has been shown yet (hosts use it to
-//   request a still frame explicitly when the load-time preroll delivered none).
-// V0.1.3: The transport bar is drawn greyed out and stops responding to input
-//   when no media is loaded (VideoPlayerStyle::disabledColor).
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -136,6 +115,10 @@ public:
     // A decoded frame of the *current* source has been uploaded to the surface
     // (LoadFrom* resets this). While false the surface shows the placeholder.
     bool HasVideoFrame() const { return haveFrame; }
+    // What the surface says while there is no picture: that nothing is loaded,
+    // that it is on its way, or why none will come - the decoder this computer
+    // lacks and what adds it, or the system's reason. Empty with a picture.
+    std::string GetStageMessage() const;
 
     // ===== EVENTS =====
     std::function<void()> onPlay;
@@ -170,6 +153,8 @@ private:
     bool haveFrame = false;
     int  frameW = 0, frameH = 0;
     int  lastShownSecond = -1;         // OnFrameTick early-out: last second drawn
+    size_t shownMissing = 0;           // ... and how many missing decoders were known
+    std::string failure;               // why the source cannot be played (UI thread)
 
     // Frame/redraw timer (main thread)
     TimerId frameTimerId = InvalidTimerId;
@@ -207,6 +192,9 @@ private:
     void OnFrameTick();
     void UploadCurrentFrame();
     void DrawVideoSurface(IRenderContext* ctx);
+    void DrawSoundNote(IRenderContext* ctx);    // over the picture: its sound cannot be decoded
+    // Loaded, and not failed before the first picture: the controls do something
+    bool IsPlayable() const { return player->IsLoaded() && (haveFrame || failure.empty()); }
     void DrawControlBar(IRenderContext* ctx);
     bool ControlsVisible() const;
     void RequestFullScreen(bool on);

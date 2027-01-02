@@ -1,7 +1,5 @@
 // core/UltraCanvasBusyIndicator.cpp
 // Platform-independent busy indicator (ring, dual ring, dots, bar, pulse, dot ring) implementation.
-// Version: 1.2.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasBusyIndicator.h"

@@ -3,8 +3,6 @@
 # schema, a connection that breaks -, and the move of a relay's data from its
 # file (transfer.py). That the relay does the same on either is what the other
 # tests say, run on the server (conftest.py).
-# Version: 0.1.0
-# Last Modified: 2026-12-31
 # Author: UltraCanvas Framework / ULTRA OS
 import sqlite3
 import time

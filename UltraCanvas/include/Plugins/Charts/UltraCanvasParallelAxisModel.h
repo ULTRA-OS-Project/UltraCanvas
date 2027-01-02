@@ -7,8 +7,6 @@
 // The element (UltraCanvasParallelCoordinateChart) owns one of these and maps
 // its normalised output through the engine projection.
 //
-// Version: 1.0.0
-// Last Modified: 2026-08-01
 // Author: UltraCanvas Framework
 #pragma once
 

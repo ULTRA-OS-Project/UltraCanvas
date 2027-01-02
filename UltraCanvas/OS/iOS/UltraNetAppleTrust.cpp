@@ -3,8 +3,6 @@
 // UltraNetAppleTrust.h. The same arrangement libcurl's OpenSSL backend makes
 // on Apple systems (USE_APPLE_SECTRUST), so a connection UltraNet opens on a
 // raw socket and one libcurl opens trust the same certificates.
-// Version: 0.1.0
-// Last Modified: 2026-12-01
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNetAppleTrust.h"

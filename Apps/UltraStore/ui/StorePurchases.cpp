@@ -4,12 +4,12 @@
 // machine lacks is brought by a job, unasked - that is what the account is
 // for; what was bought here signed out goes onto the account at the
 // person's word, since it may be somebody else's.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "StoreWindow.h"
 
 #include "StoreTheme.h"
 
+#include "UltraCanvasDesktopShell.h"
 #include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -99,6 +99,15 @@ void StoreWindow::BuildPurchases() {
             page->SetTooltip(Tr("The page of this purchase in your browser: the receipt, the delivery, a return"));
             page->onClick = [url = p.url]() { OpenURL(url); };
             row->AddChild(page);
+        }
+        if (!p.order.orderId.empty()) {
+            auto help = Theme::Button(id + ".help", Tr("Get help"), 100, Theme::ButtonKind::Ghost);
+            help->SetTooltip(Tr("Ask the team about this purchase in UltraFeedback"));
+            // The purchase's page has the same question for a machine without UltraFeedback.
+            help->onClick = [about = "order:" + p.order.orderId, url = p.url]() {
+                if (!UltraCanvasDesktopShell::LaunchProgram("UltraFeedback", {"--about", about}) && !url.empty()) OpenURL(url);
+            };
+            row->AddChild(help);
         }
         card->AddChild(row);
     }

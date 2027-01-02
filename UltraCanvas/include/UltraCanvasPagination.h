@@ -8,10 +8,6 @@
 // at each end, `siblingCount` pages are shown either side of the current page,
 // and ellipses (…) fill the gaps.
 //
-// Version: 1.1.0 - PaginationStyle::FromTheme, ApplyTheme: the pagination follows the theme; a SetStyle by hand
-//                  stops the following
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -59,7 +55,7 @@ namespace UltraCanvas {
         // Metrics
         float cellSize      = 32.0f;   // square nav/number cell
         float cellSpacing   = 4.0f;
-        float cornerRadius  = 4.0f;
+        float cornerRadius  = ThemeRadius::Control;   // or a number of pixels
         float borderWidth   = 1.0f;
         float glyphSize     = 8.0f;
         float textPaddingH  = 10.0f;   // horizontal padding inside info / text cells

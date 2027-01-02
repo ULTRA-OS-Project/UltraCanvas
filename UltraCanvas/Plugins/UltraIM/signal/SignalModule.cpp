@@ -1,7 +1,5 @@
 // Plugins/UltraIM/signal/SignalModule.cpp
 // The module's entry point: ultraim_signal.so registers the Signal provider.
-// Version: 0.1.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework
 #include "SignalProvider.h"
 

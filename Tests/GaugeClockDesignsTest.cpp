@@ -5,9 +5,6 @@
 // stands still - something is there, the seconds only when they are wanted,
 // and nothing outside the box; the segments' figures light and sharp at a
 // taskbar's 44 pixels. The element's own setters are drawn too.
-// Version: 1.1.0 - Lcd; the segments at a taskbar's size
-// Version: 1.0.0
-// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasGaugeClockDesigns.h"

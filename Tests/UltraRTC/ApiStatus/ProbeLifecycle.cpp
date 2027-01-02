@@ -2,10 +2,6 @@
 // UltraRtcApiStatus: the lifecycle functions - version, availability,
 // capabilities, bringing the engine up and down, the event dispatcher, the
 // devices an application chose.
-// Version: 0.3.0 - UltraRtc_GetSilentDevices
-// Version: 0.2.0 - UltraRtc_SetPreferredDevices, UltraRtc_GetPreferredDevices
-// Version: 0.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraRtcApiStatus.h"

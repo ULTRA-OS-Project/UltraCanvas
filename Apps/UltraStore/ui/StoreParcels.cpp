@@ -5,8 +5,6 @@
 // beside the name in the header. Asked for when the store starts, when the
 // account's page is opened and every quarter of an hour, on a thread; a
 // failure is silent, as nobody asked for anything.
-// Version: 0.2.0 - the purchases are asked for with the parcels (StorePurchases.cpp)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "StoreWindow.h"
 

@@ -2,15 +2,6 @@
 // Core data types for the UltraMail engine: accounts, folders, message
 // envelopes, message flags, and the per-account status rollup that drives the
 // account bar (unread today · unread before · waiting for reply).
-// Version: 0.9.0 - FolderDownload: which folders of an account are downloaded without being opened;
-//                  FolderRole::All, the folder that lists every message of the account
-// Version: 0.8.0 - WarningStripOptions: which warnings the reading pane's strip shows
-// Version: 0.7.0 - AccountSecurity: how an account's new messages start out signed and encrypted
-// Version: 0.6.1 - HasServers: a JMAP account needs no outgoing server
-// Version: 0.6.0 - the protocol of the incoming server (IMAP or JMAP)
-// Version: 0.5.0 - a signature per account (plain text or HTML)
-// Version: 0.4.0 - the authentication method per server
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

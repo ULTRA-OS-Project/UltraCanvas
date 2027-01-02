@@ -5,8 +5,6 @@
 //
 // Windows Server and the N editions leave the decoders out until the feature
 // is installed, so SystemDecodes asks for each one.
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_ENABLE_AUDIO

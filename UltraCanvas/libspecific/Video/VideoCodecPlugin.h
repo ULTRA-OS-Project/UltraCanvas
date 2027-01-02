@@ -24,8 +24,6 @@
 // lookup is keyed on extensions a plugin explicitly registered — a source no
 // plugin claimed goes straight to the backend, untouched.
 //
-// Version: 0.1.0
-// Last Modified: 2026-09-07
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASVIDEOCODECPLUGIN_H

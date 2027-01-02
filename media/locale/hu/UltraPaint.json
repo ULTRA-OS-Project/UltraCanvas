@@ -40,6 +40,7 @@
   "Amount": "Mérték",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "Életlenítő maszk a méretezés után, hogy visszanyerje a nagyításkor elvesző élesség egy részét",
   "Anchor:": "Horgony:",
+  "and {0} more": "és még {0}",
   "Anti-aliased": "Élsimítás",
   "Anti-aliased edge": "Élsimított szél",
   "Apply or reset the adjustments first": "Előbb alkalmazza vagy állítsa vissza a korrekciókat",
@@ -221,6 +222,7 @@
     "one": "A korábban megadott {n} jelszó egyike sem nyitja meg ezt a fájlt.",
     "other": "A korábban megadott {n} jelszó egyike sem nyitja meg ezt a fájlt."
   },
+  "Not now": "Most nem",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "Nem történt kitöltés: a szín teljesen átlátszó. A terület átlátszóvá tételéhez állítsa a Módot Csere értékre",
   "Nothing is selected": "Nincs kijelölés",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "Nincs kijelölés: előbb húzzon ki egy területet egy kijelölő eszközzel vagy a Körbevágás eszközzel",
@@ -236,6 +238,10 @@
   "Open in new tab": "Megnyitás új lapon",
   "Open or Merge": "Megnyitás vagy egyesítés",
   "Open {0}": "Megnyitás: {0}",
+  "Open {n} unsaved image again?": {
+    "one": "Újra megnyit {n} nem mentett képet?",
+    "other": "Újra megnyit {n} nem mentett képet?"
+  },
   "Opened {0}": "Megnyitva: {0}",
   "Opened {0} (password-protected)": "Megnyitva: {0} (jelszóval védett)",
   "Outline (foreground)": "Körvonal (előtér)",
@@ -381,6 +387,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - Végzetes hiba",
   "UltraPaint - Settings": "UltraPaint - Beállítások",
   "UltraPaint cannot open {0}": "Az UltraPaint nem tudja megnyitni: {0}",
+  "UltraPaint was closed before these changes were saved:": "Az UltraPaint bezárult, mielőtt ezek a módosítások mentésre kerültek:",
   "Undo (Ctrl+Z)": "Visszavonás (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "Visszavonás: {0} (Ctrl+Z)",
   "Unhandled exception: {0}": "Kezeletlen kivétel: {0}",
@@ -399,6 +406,7 @@
     "other": "{0} és még {n} fájl"
   },
   "{0} could not be applied": "Nem sikerült alkalmazni: {0}",
+  "{0} has been changed since, so its unsaved version opens as a new image": "A(z) {0} azóta megváltozott, ezért a nem mentett változata új képként nyílik meg",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

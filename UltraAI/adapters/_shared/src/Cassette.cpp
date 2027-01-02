@@ -18,8 +18,6 @@
 // Error codes are stored by name so cassettes stay readable and stable if
 // the ErrorCode enum is ever reordered. Binary WebSocket frames are stored
 // base64-encoded because the cassette itself is JSON.
-// Version: 0.2.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 
 #include "UltraAICassette.h"

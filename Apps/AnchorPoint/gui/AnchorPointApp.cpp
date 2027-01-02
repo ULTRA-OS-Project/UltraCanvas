@@ -1,7 +1,5 @@
 // Apps/AnchorPoint/gui/AnchorPointApp.cpp
 // AnchorPoint - UltraCanvas GUI implementation (M2).
-// Version: 0.3.0 - a Theme button beside the title: System, Light or Dark for AnchorPoint alone
-// Version: 0.2.0
 // Author: AnchorPoint
 #include "AnchorPointApp.h"
 

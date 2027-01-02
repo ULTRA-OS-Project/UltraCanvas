@@ -4,12 +4,7 @@
    #0F172A, UltraStore blue #2563EB, cards with a 20 px radius (16 px in the
    console), pill buttons - and adds the few things Bootstrap has no component
    for: an app's icon, the front page's hero, the screenshot strip, a list of
-   facts, the upload areas, the pictures' detail view.
-
-   Version: 0.6.0 - ratings and reviews of the apps
-   Version: 0.5.0 - a direct ad's card, the invitations to publish and to advertise
-   Version: 0.4.0 - the pictures as <picture>, the detail view
-   Version: 0.3.0 - a theme on Bootstrap in place of the portal's own classes */
+   facts, the upload areas, the pictures' detail view. */
 :root, [data-bs-theme=light] {
   --us-ink: #0F172A; --us-soft: #F1F5F9; --us-admin-ground: #F8FAFC;
   --us-accent: #2563EB; --us-accent-pressed: #1E40AF; --us-tint: #DBEAFE; --us-tint-ink: #1D4ED8;
@@ -432,3 +427,16 @@ a.rated { color: var(--bs-secondary-color); min-height: 2.75rem; }
   .review-page .card-body { padding: 1.25rem; }
 }
 @media (prefers-reduced-motion: reduce) { .rate-links a > span, .star-pick .star { transition: none; } .rate-links a:hover > span, .star-pick label:hover .star { transform: none; } }
+
+/* UltraVerify (verify/): the three questions, the mark of a confirmed organisation. */
+.narrow-lg { max-width: 760px; margin: 1.5rem auto 0; }
+.wide-text { max-width: 860px; margin: 1.5rem auto 0; }
+.text-prewrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.verify main section + section.card { margin-top: 0; }
+.verify-tick { flex: none; width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 2px solid #adb5bd; text-align: center; line-height: 1.25rem; font-weight: 700; }
+.verify-tick.done { background: #146c43; border-color: #146c43; color: #fff; }
+.verify-mark { display: inline-block; padding: .2rem .65rem; border-radius: 999px; background: #d1e7dd; color: #0a3622; font-weight: 600; font-size: .875rem; text-decoration: none; }
+a.verify-mark:hover, a.verify-mark:focus-visible { background: #a3cfbb; color: #0a3622; }
+.verify-picture canvas { display: block; max-width: 100%; max-height: 70vh; border: 1px solid #ced4da; border-radius: .5rem; cursor: crosshair; touch-action: none; }
+.verify-picture canvas:focus-visible { outline: 3px solid #0a58ca; outline-offset: 2px; }
+.verify-code svg { display: block; width: min(320px, 100%); height: auto; }

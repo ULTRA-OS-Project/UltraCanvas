@@ -14,22 +14,6 @@
 //   * FieldOnly      - the field alone; the arrow keys and the wheel still step
 //   * DropdownRight  - editable field with one arrow on the right that opens the list of values
 //
-// Version: 1.10.0 - SpinnerLayout::DropdownRight: a field to type in with an arrow that opens the list of
-//                  values (an editable combo box; Alt+Down opens it too); SetDropdownValues: the values
-//                  the list offers; SetUpdateWhileTyping: a typed value applies with every key
-// Version: 1.9.1 - SpinnerVisualStyle::glyphSize is the glyph's extent at a 12-size text and follows the text size
-// Version: 1.9.0 - SetFontSize: a size set by hand, kept when the theme changes
-// Version: 1.8.0 - a Decimal value in the person's language: "2,5" in German, shown, typed (the "." and
-//                  "," keys both put the decimal point in) and read back
-// Version: 1.7.0 - SpinnerVisualStyle::FromTheme, ApplyTheme: the spinner follows the theme;
-//                  a SetStyle by hand stops the following
-// Version: 1.6.0 - a held arrow button repeats its step (SetButtonRepeat)
-// Version: 1.5.0 - SpinnerLayout::FieldOnly: a field without step buttons
-// Version: 1.4.0 - onStepsFinished: once when a run of steps ends (button or key
-//                  released, the wheel at rest), not on every step
-// Version: 1.3.0 - SetSnapToStep: a Decimal value off the step grid
-// Version: 1.2.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -93,7 +77,7 @@ namespace UltraCanvas {
         // ----- metrics -----
         float buttonThickness = 18.0f;   // width of the button column / side buttons
         float borderWidth     = 1.0f;
-        float cornerRadius     = 3.0f;
+        float cornerRadius     = ThemeRadius::Control;   // of the whole spinner, or a number of pixels
         // The glyph's extent in px at a 12-size text; it is drawn in
         // proportion to the field's text size (6 px at 9, 8 px at 12), in
         // whole pixels and inside its button.
@@ -331,13 +315,19 @@ namespace UltraCanvas {
 
         SpinnerVisualStyle& GetStyle() { return style; }
         const SpinnerVisualStyle& GetStyle() const { return style; }
-        void SetStyle(const SpinnerVisualStyle& s) { StyleSetByHand(); style = s; RequestRedraw(); }
+        void SetStyle(const SpinnerVisualStyle& s) {
+            StyleSetByHand();
+            style = s;
+            if (size.height.isAuto()) InvalidateLayout();   // as tall as its text
+            RequestRedraw();
+        }
         // The field's text size, kept when the theme changes while the
         // colours still follow it - as a label's. (A size written into
         // GetStyle() is the theme's again at the next change.)
-        void SetFontSize(float size) {
+        void SetFontSize(float points) {
             if (!IsApplyingTheme()) fontSizeByHand = true;
-            style.fontStyle.fontSize = size;
+            style.fontStyle.fontSize = points;
+            if (size.height.isAuto()) InvalidateLayout();   // as tall as its text
             RequestRedraw();
         }
         void ApplyTheme(const UltraCanvasTheme& theme) override {
@@ -348,6 +338,10 @@ namespace UltraCanvas {
 
         // ===== BASE OVERRIDES =====
         bool AcceptsFocus() const override { return true; }
+        // The height, when none is given: one row of the field's text
+        // (ThemeRowHeight). The width comes from outside.
+        Size2Df MeasureOwnContent(std::optional<float> definiteContentWidth,
+                                  const CSSLayout::LayoutContext& ctx) override;
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
         bool OnEvent(const UCEvent& event) override;
         bool SetFocus(bool focus = true) override;
@@ -405,6 +399,7 @@ namespace UltraCanvas {
 
         // ===== RENDER HELPERS =====
         void RenderField(const Rect2Di& fieldRect, IRenderContext* ctx);
+        void RenderButtonFace(const Rect2Di& rect, Part part, IRenderContext* ctx);
         void RenderButton(const Rect2Di& rect, Part part, bool isIncrement, IRenderContext* ctx);
         void RenderDropButton(const Rect2Di& rect, IRenderContext* ctx);
         void RenderGlyph(const Rect2Di& rect, bool isIncrement, const Color& color, IRenderContext* ctx);

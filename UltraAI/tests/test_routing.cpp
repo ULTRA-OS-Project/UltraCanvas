@@ -91,6 +91,11 @@ void TestResolutionOrder() {
     // The local runtime's whisper engine before a whisper server the user runs.
     EXPECT_EQ(ResolveProviderId("speechtotext", {"mock", "whisper-cpp", "local", "openai"}),
               std::string("local"));
+    // Pictures: the local runtime's engine before a server the user runs.
+    EXPECT_EQ(ResolveProviderId("imagegen", {"mock", "stable-diffusion-cpp", "comfyui", "local", "minimax"}),
+              std::string("local"));
+    EXPECT_EQ(ResolveProviderId("imagegen", {"mock", "stable-diffusion-cpp", "minimax"}),
+              std::string("stable-diffusion-cpp"));
     // Cloud providers are not in the order at all.
     const std::vector<std::string> order = ResolveProviderOrder(
         "imagegen", {"minimax", "comfyui", "mock"});
@@ -104,6 +109,8 @@ void TestResolutionOrder() {
     EXPECT_TRUE(IsLocalProvider("colibri"));
     EXPECT_TRUE(IsLocalProvider("comfyui"));
     EXPECT_TRUE(!IsLocalProvider("elevenlabs"));
+    EXPECT_TRUE(IsLocalProvider("qwen"));          // a server on this machine
+    EXPECT_TRUE(!IsLocalProvider("qwen-cloud"));   // the hosted models
     EXPECT_TRUE(!IsLocalProvider("mock"));
 }
 

@@ -27,8 +27,6 @@
 // rest of the backend stay the core's fallback. The calls run on any thread
 // - UltraDesktop's Apps window reads the list on a worker - which is why the
 // icon is drawn into a bitmap of its own and never onto a window.
-// Version: 1.0.0
-// Last Modified: 2026-11-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"

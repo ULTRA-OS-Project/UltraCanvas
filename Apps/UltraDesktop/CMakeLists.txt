@@ -6,12 +6,6 @@
 # One target, the desktop application; the headless modes (--windows, --apps,
 # --devices, --screenshot) come from the module and need nothing this file adds.
 #
-# Version: 0.6.0 - the format plugins (UltraCanvasAllFormats): drawings and 3D models as the wallpaper
-# Version: 0.5.0 - one desktop per user (ultracanvas_single_instance)
-# Version: 0.4.0 - UltraNet for the widgets (ULTRADESKTOP_HAVE_NET)
-# Version: 0.3.0 - the sources from UltraDesktopSources.cmake, which MobilePC shares
-# Version: 0.2.0 - the clock, popup and volume panels
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 # Needs the UltraCanvas UI library, built by add_subdirectory(UltraCanvas)

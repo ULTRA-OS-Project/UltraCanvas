@@ -1,9 +1,6 @@
 // Apps/CSSLayoutTests/main.cpp
 // Non-UI test harness for the new UltraCanvas::CSSLayout engine.
 // Builds Element trees, calls Measure+Arrange, and asserts finalBounds.
-// Version: 1.4.0 - stretch only when asked; a set size kept (Phase 11)
-// Version: 1.3.1
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework
 
 #include "CSSLayout/CSSLayout.h"

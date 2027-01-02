@@ -25,10 +25,6 @@
 // needs its packets copied into a new container is FileLoader's
 // RepairVideoFile, with the converter a module registers (VideoFX).
 //
-// Version: 1.1.0 - damage: the top-level boxes, a file cut short, a missing or unreachable
-//                  movie header; DescribeVideoFileDamage; RepairVideoFileStructure
-// Version: 1.0.0
-// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 #pragma once
 

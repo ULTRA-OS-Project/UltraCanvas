@@ -6,9 +6,6 @@
 // It takes text, not fields, so anything that can describe itself can use it:
 // PixelFX::Header::MetadataToText() produces it for an image,
 // and a document, font or audio reader can produce the same shape.
-// Version: 1.1.0 - ApplyTheme: the theme's ground; texts through Tr
-// Version: 1.0.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 

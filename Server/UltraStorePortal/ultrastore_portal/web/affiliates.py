@@ -3,24 +3,6 @@ boosts and the operator's review, block, ban and payouts
 (affiliates/services.py has the rules).
 
 Every page here is a 404 while ULTRASTORE_PORTAL_AFFILIATES is not 1.
-
-Version: 0.30.0 - the forms and the links are shared with the UltraAffiliates
-                  application's service (affiliates/forms.py, affiliates/links.py)
-Version: 0.14.0 - a Skrill address is asked for only while the store has a Skrill account
-Version: 0.13.0 - the affiliate's numbers for a period, by week, by campaign
-                  and by product; the statement as CSV and the payout's
-                  document; a QR code's colour and caption; the Skrill
-                  address; the publisher's report of an affiliate; the
-                  operator's reports, a ban's settlement, paying through
-                  Skrill, the risk score
-Version: 0.12.0 - the holdback in the statistics; the payouts, made for a
-                  day and marked paid, and an affiliate's statement; a
-                  link's QR code as a picture, and the page that makes a
-                  link with its campaign and its code
-
-Version: 0.11.0 - the last link a browser followed (for the binding), and
-                  an affiliate's customers by number
-Version: 0.10.0
 """
 
 from __future__ import annotations
@@ -43,14 +25,16 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from .. import qr
-from ..affiliates import documents, services, stats, texts
+from .. import qr, texts
+from ..affiliates import documents, services, stats, verification
 from ..affiliates import links as links_of
 from ..affiliates.forms import ApplyForm, ProfileEditForm
 from ..affiliates.models import RISK_FLAG, AffiliatePayout, AffiliateProfile, AffiliateReport, Binding, Boost, Click, Commission, Sanction
 from ..billing import paid_to, tax
+from ..identity import hosts
 from ..store import constants
 from ..store.models import App, PublisherMember
+from ..verify import services as verify
 from .utils import operator_required, publisher_required, too_many
 
 CENT = Decimal("0.01")
@@ -209,7 +193,9 @@ def home(request):
             "form": form, "title": "Become an affiliate", "submit": "Apply",
             "lead": "Advertise what the store sells and earn " + "".join(f"{rate} % on ULTRA OS {name}, " for name, rate in links_of.own_rates().items())
                     + f"{format(settings.AFFILIATE_BASE_PERCENT.normalize(), 'f')} % on everything else, and more where the publisher adds to it. Free, for you and for the publishers. An affiliate is a person the store "
-                    "knows: you prove a phone number here, and the store checks an identity document before your links count."})
+                    "knows: you prove a phone number here, and "
+                    + ("have your identity checked once by UltraVerify, in a video call, before your links count." if verification.enabled()
+                       else "the store checks an identity document before your links count.")})
     recruits = []
     for recruit in profile.recruits.order_by("handle"):
         earned = Commission.objects.filter(affiliate=profile, basis=Commission.SUPER, share_of__affiliate=recruit).values("currency").annotate(sum=Sum("amount"))
@@ -230,7 +216,8 @@ def home(request):
         "products": links_of.products(limit=12) if profile.active else [], "link_days": settings.AFFILIATE_LINK_DAYS,
         "approval_days": settings.AFFILIATE_APPROVAL_DAYS, "delivery_days": settings.DELIVERY_ASSUMED_DAYS,
         "super_percent": format(settings.AFFILIATE_SUPER_PERCENT.normalize(), "f"),
-        "sanctions": profile.sanctions.all(), "can_text": texts.can_send(), "edit_form": ProfileEditForm(instance=profile),
+        "sanctions": profile.sanctions.all(), "can_text": texts.can_send(), "phone_proven": verification.phone_proven(profile), "verify": verification.enabled(),
+        "identified": verification.identified(profile), "met_by": verification.asked_by(profile), "verify_url": hosts.verify_url("home"), "edit_form": ProfileEditForm(instance=profile),
         "customers": Binding.objects.filter(affiliate=profile, state=Binding.ACTIVE).count(),
         "base_percent": format(settings.AFFILIATE_BASE_PERCENT.normalize(), "f")})
 
@@ -248,7 +235,7 @@ def _own_profile(request) -> AffiliateProfile:
 def phone(request):
     """Send the code to the profile's number, or take the code."""
     profile = _own_profile(request)
-    if profile.phone_verified_at:
+    if verification.phone_proven(profile):
         return redirect("affiliate:home")
     if "code" in request.POST:
         if too_many(request, "affiliate-code", 10, 900, key=str(profile.pk)):
@@ -498,7 +485,7 @@ class SanctionForm(forms.Form):
     money = forms.CharField(widget=forms.Textarea(attrs={"rows": 2}), required=False, label="The money", help_text="Which commissions are taken back, and what is paid.")
 
 
-@operator_required(to="reports.handle")
+@operator_required("programmes", to="programmes.manage")
 @affiliates_on
 def operator_affiliates(request):
     state = request.GET.get("state", AffiliateProfile.APPLIED)
@@ -507,6 +494,8 @@ def operator_affiliates(request):
         found = found.filter(state=state)
     if state == "flagged":
         found = AffiliateProfile.objects.select_related("user", "superaffiliate").filter(risk_score__gte=RISK_FLAG).order_by("-risk_score")
+    if state == "not_met":
+        found = verification.not_met()
     owed = services.owed()
     rows = [{"profile": profile, "owed": owed.get(profile.pk, [])} for profile in found[:300]]
     if request.method == "POST" and request.POST.get("action") == "close_report":
@@ -521,10 +510,11 @@ def operator_affiliates(request):
         "rows": rows, "state": state, "states": AffiliateProfile.STATES, "cost": services.cost(),
         "open_payouts": AffiliatePayout.objects.filter(state=AffiliatePayout.OPEN).count(), "can_text": texts.can_send(),
         "reports": AffiliateReport.objects.filter(state=AffiliateReport.OPEN).select_related("publisher", "affiliate", "reported_by"),
-        "flagged": AffiliateProfile.objects.filter(risk_score__gte=RISK_FLAG).count(), "risk_flag": RISK_FLAG})
+        "flagged": AffiliateProfile.objects.filter(risk_score__gte=RISK_FLAG).count(), "risk_flag": RISK_FLAG,
+        "met_by": verification.due() if verification.enabled() else None})
 
 
-@operator_required(to="money.manage")
+@operator_required("money", "programmes", to="money.manage")
 @affiliates_on
 def operator_payouts(request):
     """The affiliates' payouts: make them for everything due, and see what
@@ -549,7 +539,7 @@ def operator_payouts(request):
         "waiting": [{"name": p.handle, "payee": p, "url": reverse("operator:affiliate", args=[p.pk])} for p in paid_to.waiting(AffiliateProfile)]})
 
 
-@operator_required(to="money.manage")
+@operator_required("money", "programmes", to="money.manage")
 @affiliates_on
 def operator_payout(request, pk: int):
     """One payout: what it holds, where it goes, and marking it paid."""
@@ -572,7 +562,16 @@ def operator_payout(request, pk: int):
         "document": documents.document(subject) if subject.document_no else None, **services.statement(subject)})
 
 
-@operator_required(to="programmes.manage")
+def _checked(profile: AffiliateProfile) -> dict | None:
+    """What UltraVerify says of an affiliate, for the operator: no name, no birthday."""
+    if not verification.enabled():
+        return None
+    proof = verify.checked(profile.user_id)
+    return {"proof": proof, "how": verify.HOW_CHECKED[proof.method] if proof else "", "met": verification.identified(profile), "payee": verification.payee(profile),
+            "phone": verification.phone_proven(profile), "by": verification.asked_by(profile), "missing": verification.missing(profile)}
+
+
+@operator_required("programmes", to="programmes.manage")
 @affiliates_on
 def operator_affiliate(request, pk: int):
     profile = get_object_or_404(AffiliateProfile.objects.select_related("user", "superaffiliate"), pk=pk)
@@ -580,7 +579,11 @@ def operator_affiliate(request, pk: int):
     if request.method == "POST":
         action = request.POST.get("action", "")
         try:
-            if action == "activate":
+            if action == "activate" and verification.enabled():
+                services.take_in(profile, request.user, phone_confirmed="phone_confirmed" in request.POST)
+                messages.success(request, f"{profile.handle} is an affiliate.")
+                return redirect("operator:affiliate", pk)
+            elif action == "activate":
                 review = ReviewForm(request.POST, prefix="review")
                 if review.is_valid():
                     services.activate(profile, request.user, **review.cleaned_data)
@@ -621,7 +624,7 @@ def operator_affiliate(request, pk: int):
             messages.error(request, refused.messages[0] if isinstance(refused, ValidationError) else str(refused))
         profile.refresh_from_db()
     return render(request, "operator/affiliate.html", {
-        "profile": profile, "review": review, "sanction_form": sanction_form, "sums": services.sums(profile),
+        "profile": profile, "review": review, "verify": _checked(profile), "sanction_form": sanction_form, "sums": services.sums(profile),
         "lines": profile.commissions.select_related("order__app", "order__delivery", "payment", "share_of__affiliate", "holdback", "payout")[:100],
         "payouts": profile.payouts.all()[:30], "minimum": settings.AFFILIATE_PAYOUT_MINIMUM, "leaving": services.leaving(profile),
         "sanctions": profile.sanctions.select_related("decided_by"), "recruits": profile.recruits.order_by("handle"),

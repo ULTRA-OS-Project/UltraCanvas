@@ -11,8 +11,6 @@
 // Elements implement IConfigurableElement (usually by embedding UCPropertyBag
 // and forwarding), and descriptors advertise the keys they accept.
 //
-// Version: 1.0.0
-// Last Modified: 2026-08-01
 // Author: UltraCanvas Framework
 #pragma once
 

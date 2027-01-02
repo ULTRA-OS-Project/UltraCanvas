@@ -4,12 +4,6 @@
 // SetSelectionValidation, SetCellComment, SetCellHyperlink, OpenHyperlink)
 // and the dialogs that edit them, each a form (UltraCanvasFormLayout) of the
 // framework's own elements in a modal dialog.
-// Version: 1.2.0 - a rule's line in the list is one translated sentence per comparison (TrF)
-// Version: 1.1.0 - conditional formats and validation rules are undo steps (RecordRulesStep), the
-//                  dialogs' changes too; a dialog is as tall as the rows shown (FitRulesForm), holds
-//                  its caption column, and its lists and fields fill its width
-// Version: 1.0.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheet.h"

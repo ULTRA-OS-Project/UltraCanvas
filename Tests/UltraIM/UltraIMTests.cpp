@@ -1,12 +1,5 @@
 // Tests/UltraIM/UltraIMTests.cpp
 // UltraIM manager: registry, dispatcher, merge, sending, calls, modules
-// Version: 0.1.4 - TestEditWhileSending...: a message changed before it is handed over, while its file goes up,
-//                  after its words have gone, with a provider that has its own outbox, and one refused
-// Version: 0.1.3 - TestChatsWhileOutOfReach: a PeerToPeer network that cannot connect still lists its chats
-// Version: 0.1.2 - providers on demand: one module by its name, the networks in use kept and loaded
-// Version: 0.1.1 - searching: the shared matcher, links, case folding, a search by reading history
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "FakeProvider.h"

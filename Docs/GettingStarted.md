@@ -279,9 +279,12 @@ The file-format plug-ins the build produced (CDR, XAR, EPS, the vector and
 FileLoader before `main()`, exactly as in-tree applications do it. The
 package re-finds cairo, pango, freetype, glib, tinyxml2 and libvips through
 pkg-config on your machine, so the `-dev` packages from step 1 are needed
-there too. A static framework built against the vendored libcurl cannot be
-packaged at all and says so at configure time; build it shared, or against
-a system libcurl with WebSocket support.
+there too. The framework's own build is a shared core by default, with or
+without the demo application (`-DBUILD_DEMO_APP=OFF`), and installs the package.
+A static one (`-DULTRACANVAS_BUILD_SHARED=OFF`, or a build folder configured
+before this was the default) that links the vendored libcurl or libdatachannel
+cannot be packaged at all and says so at configure and at install time; build it
+shared.
 
 Ask the assistant to **copy a small existing app, not to invent a structure**.
 `Apps/UltraAuthenticator/` is the cleanest template: a headless core library,

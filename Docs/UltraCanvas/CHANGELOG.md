@@ -1,3 +1,302 @@
+#### 2027-01-02 *0.9.842*
+- **`UltraCanvasApplicationBase::onDisplayLost` (Linux, X11 and Wayland).**
+  Called once before an application ends because its display server closed the
+  connection, as it does at the end of a session, often before any signal to
+  quit arrives: the last moment to write down what must not be lost.
+  `ExitFromSignalTest` covers it on X11.
+- **UltraDatabase: a program that ended while DuckDB 2 was still at work could
+  crash.** DuckDB 2 builds many of its tables only when a statement first needs
+  them, and the end of the program destroyed those before the `duckdb` driver
+  had stopped what was running. On Linux and macOS the driver now closes
+  everything earlier, before any exit handler; a cursor being opened at that
+  moment is closed too. Found by the Intel Mac build.
+- **UltraDatabase: tested with DuckDB 2.0.1.** CI now runs its tests and
+  UltraDBAdmin's on 2.0.1 on every system, and on Linux on 1.5.6 and 1.4.4 as
+  before. DuckDB 2 no longer answers "Interrupted!" in place of a query's own
+  error.
+  - A file DuckDB 2 makes is not readable by 1.x unless the connection that
+    makes it sets `storage_compatibility_version` (see *DuckDB* in
+    `Docs/Modules/UltraDatabase/README.md`).
+- **A program told to quit by a signal always ends (Linux).**
+  `RequestExitFromSignal`, the call for a signal handler, now wakes the event
+  loop: a loop that waited for an event did not see the request when the signal
+  arrived on another thread or just before the wait began. A second signal three
+  seconds or more after one that is still unanswered ends a program that no
+  longer reacts.
+  - An open native dialog no longer holds the program up: it closes as if it had
+    been cancelled.
+  - `ExitFromSignalTest` covers each case.
+- **A host can draw a display type of the Filer widget.** `SetHostView(type,
+  view)` puts an element of the host's in place of the files while that type is
+  chosen; it gets the mouse, and the keys before the widget does, and shares
+  the widget's entries, selection, info bar and context menu
+  (`OpenContextMenuAt`). The reserved `GourceTree` and `View3D` show their
+  notice only where no host view is set. See *A display type the host draws* in
+  `UltraCanvasFilerWidget.md`; `FilerHostViewTest` covers it.
+- **Quit asks about unsaved work on macOS.** *Quit* in the application menu
+  (Cmd+Q) and the Dock ended every application at once; unsaved changes were
+  lost without a question. Every window is now asked to close, as by its close
+  button, one after the other; *Cancel* keeps the application open.
+  - `RequestQuit()` does it, for a *Quit* of one's own too, and an application
+    that needs to answer in its own way sets `onQuitRequest`.
+  - An application that stays in the background when its window closes ends, as
+    *Quit* means.
+  - The main loop now ends in its usual way, so what an application does after
+    it is done after this *Quit* as well.
+- **An application is asked before its session ends on Windows and macOS too.**
+  A logout, restart or shutdown calls `onApplicationExitRequest`, as a signal
+  does on Linux, before the system ends the process; until now neither system's
+  announcement was answered. An application without the callback ends as before.
+  - **Windows:** the end of the session cannot be refused, and its shutdown
+    screen shows *Saving…* while the callback runs. An installer that wants the
+    program closed gets a `RequestExit()`.
+  - **macOS:** an application that refuses calls the logout off.
+- **A layered `.ucd` is written much faster.** `UCD::Writer` packs pixels
+  (`BMAP`) as fast as deflate can: a 24-megapixel photo is saved in about two
+  seconds instead of fourteen, to a file about a fifth larger. Every reader opens
+  it as before.
+  - The file is flushed to the disk before it takes its name, so a power cut
+    just after saving leaves the old file or the new one, never an empty one.
+- **`UCRasterDocument::TakeUCDCopy`** takes the image as it is now for another
+  thread to write as a `.ucd`, while the document goes on changing.
+- **New target `UltraAdminSupport`** (`BUILD_ULTRAADMINSUPPORT`), the team's application for helping people, and `Apps/UltraAdminShared`, the parts the
+  team's applications share. Like the other admin tools it is built by the label `ci:admin` and is never in a public package.
+- **UltraFeedback Admin is removed** (`BUILD_ULTRAFEEDBACKADMIN`, `Apps/UltraFeedbackAdmin`): UltraAdminSupport has its pages. Its
+  `UltraFeedbackAdmin/settings.json` is to be deleted, because it can hold the feedback service's staff token (`Docs/UltraAdminSupport/README.md`).
+- **UltraVerify is built and packaged**: the CMake option `BUILD_ULTRAVERIFY` (on), its tests `UltraVerifyClientTests`, and its place in the Linux, macOS and
+  Debian packages (`ultraos-apps-office`). It needs UltraCrypt, UltraAccount and UltraAffiliates; without one of them it is left out.
+
+#### 2027-01-02 *0.9.841*
+- **`.ppt`: stars, ribbons, curved arrows, waves and scrolls keep their adjust
+  values.** A star's inner corners (4, 8, 16, 24 and 32 points), a ribbon's
+  middle band (ribbon, ribbon2 and the curved ellipse ribbons, with their
+  curve's depth), a curved arrow's body and head (right, left, up, down), a
+  wave's height and sideways shift (wave, double wave) and a scroll's roll
+  (vertical, horizontal) are read from MS-ODRAW's adjust values as
+  DrawingML's, so they are drawn - and written to `.pptx` / `.odp` - as the
+  deck shows them, not at the preset's defaults.
+
+#### 2027-01-02 *0.9.840*
+- **Damaged Word files no longer crash or stall the program that opens them.**
+  The readers of .docx and of the .doc of Word 97-2003 are now fuzzed: fed
+  damaged files by the hundred thousand, and a few thousand in every build.
+  What that found, and what reading on from there found, is fixed.
+  - **.doc:** a page of formatting was read past the end of the file, and a
+    file of 1 KB could ask for 34 GB. Groups inside groups, notes that share
+    one text, styles based on one another by the thousand and fields inside
+    fields each filled the memory, overflowed the stack or took seconds.
+  - **.docx:** a list level or a column span of 2147483647 asked for gigabytes,
+    as did a very long link or header that many parts of the document have a
+    copy of. A text of a million spaces took seconds, and a hundred tables
+    inside one another could overflow a thread's stack.
+  - Documents read as before. The limits are far past what Word writes: nine
+    list levels, 1024 columns to a cell, 8 KB for a link's target, 40 tables
+    inside one another.
+- **For code:** `BuildTableGrid` keeps a table's grid in proportion to its
+  cells: one that claims a vast grid gets fewer columns, and `OriginOf` is
+  false for a cell past them. `kRichTableMaxColumnSpan` is the widest span a
+  reader takes from a file.
+- **For tests:** `DocxReaderFuzz` and `DocReaderFuzz` in `Tests/Fuzz`, their
+  seeds written as the file's parts one after the other (`FuzzParts.h`), so a
+  mutation lands in the document and not in its zip.
+
+#### 2027-01-02 *0.9.839*
+- **Auto-correct no longer changes the first words of a text in another
+  language.** With the English dictionary in use, a German text that began with
+  *danke* or *bitte* got *dance* or *bite*: that a text is in another language
+  was known only after three unknown words. Where languages are detected
+  (`SpellLanguageDetectionOptions::enabled`), a word that another installed
+  dictionary knows now stays as typed while the text has no more than
+  `minimumWords` words.
+- **The language of a short text is found as it is typed.** A search for the
+  language that ran while a word was half written found none, and was not
+  repeated until the text had grown by half, so a short message could stay
+  marked as misspelled from end to end. It is now repeated once that word is
+  whole.
+- **The mouse pointer in a screen capture.** `UltraCanvasDesktopShell::CaptureScreenArea`
+  takes `withPointer`, and `CanCapturePointer()` says where that works: Windows,
+  macOS, X11 with XFixes, Wayland compositors with `wlr-screencopy` (labwc, Sway,
+  Hyprland). On those compositors the area is now copied from the compositor into
+  memory instead of cropped out of the portal's screenshot file.
+- **Recording what the computer plays.** `AudioCaptureConfig::source =
+  AudioCaptureSource::SystemOutput` records the default output instead of a
+  microphone, on Windows and on Linux with PulseAudio or PipeWire;
+  `UltraCanvasAudioDevices::CanCaptureSystemOutput()` says whether it can.
+- **All microphones, all cameras, switched off and on.** `ReadAudioInput` /
+  `SetAudioInputsMuted` and `ReadCameras` / `SetCamerasOff` in
+  `UltraCanvasDesktopShell`, on Linux and Windows. A camera's switch may ask for
+  the administrator's password on Linux, so call it off the UI thread.
+- **VideoFX: a recording with a sound track.** `VideoFXFrameRecorder::PushAudio`
+  takes interleaved float samples beside the frames; AAC in MP4 and Matroska,
+  Opus in WebM.
+- **`UltraVault::DeviceKeyVault::ListNames()` lists what an application's vault holds, by name.** An application could only ask for an account it still knows, so the secrets of one it had forgotten stayed in the vault for good. Another module's entries in the same file are not listed.
+
+#### 2027-01-02 *0.9.838*
+- **Why a network call failed is said in the person's language in more cases**:
+  a refused access, a file on this computer that cannot be read or written, a
+  bare HTTP status, an answer that is too large, a protocol that is not
+  installed, a new or changed SSH key (`UltraNet_ResultText`).
+- **`UltraNet_FailureText(result)`** is that reason as one string that is never
+  empty, **`UltraNet_FailureText(response)`** the same for an async request, and
+  **`UltraNet_SignInText(result)`** is the one for a sign-in in the browser.
+  `UltraNetResponse::transferCode` is new: the code that goes with
+  `transferError`, which had only English words.
+- The proxy test and a document that is fetched from a web address use them.
+- **The open and save dialogs of the audio and video players and recorders, and
+  those `UltraCanvasFileLoader` gives a title, are in the person's language** -
+  the title and the file types.
+- **A file type names its pattern once.** A description that already held it came
+  out twice ("MP4 video (*.mp4) (*.mp4)"): `FileFilter::ToDisplayString()` adds
+  the pattern only to a description that has none.
+
+#### 2027-01-02 *0.9.837*
+- **Windows: a crash report says which thread crashed and what the others were doing.** A crash in code that is right is often another thread's doing - it closed or freed what this one was reading - and the report showed the crashed thread alone. It now names it (the interface's, or a background one, with its name) and says where every other thread was: at work, waiting, or crashed in the same moment.
+  - The whole report is also written as text, `<app>-<date>-<time>-<pid>.txt` beside the crash dump, with up to 48 callers of every thread. The message box keeps to what fits on a screen.
+  - The call stack in the box reaches the program's own functions: past ten callers it goes on with the program's own ones. A crash in FreeType ended inside Pango before, sixteen callers down, without the function that drew the text.
+  - Threads that crash in the same moment make one report. Their reports went through the same buffers to the same file before, and the program could hang.
+- **An application no longer crashes when it draws text on two threads at once.** ChatCube ended in an access violation in `libfreetype-6.dll` while its file dialog was being resized: the dialog's thumbnail workers drew document pages while the window measured its labels. Cairo keeps ten font files open for the whole process, and to open another it can close one that a second thread is about to read.
+  - Text is now laid out, drawn and freed by one thread at a time (`TextEngineLock`), and the UI thread goes before the workers. This covers every application with a file dialog, a file list with thumbnails, or any other worker that draws text.
+  - `FillText` and `StrokeText` leave the context's font as it was.
+  - `TextRenderThreadsTest` draws with more font files than cairo keeps open, on threads that come and go, and through SVG drawings with text.
+
+#### 2027-01-02 *0.9.836*
+- **Slides: every preset shape as the standard draws it, with its own adjust values.**
+  New `UltraCanvasDrawingMLPresets.h`: DrawingML's 187 preset shapes worked
+  out from ECMA-376's definitions (`presetShapeDefinitions.xml`, compiled in
+  by `scripts/generate_drawingml_presets.py`) for a shape's size and adjust
+  values - its paths (filled, shaded darker or lighter, stroked) and its text
+  rectangle. `RenderPptxSlide` / `DrawPptxSlide` draw every preset shape with
+  it - stars, callouts, ribbons, action buttons, curved arrows, gears,
+  clouds, brackets and the rest now have their real outlines instead of
+  rough ones or a box, a can's top and a cube's sides are shaded - and lay
+  out every preset's text in its text rectangle (a star's, a callout's box,
+  a chevron's, not only the dozen listed before).
+- **Decks keep a shape's adjust values** (`PptxShape::adjustValues`): a
+  rounded rectangle's corner, an arrow's head and shaft, a callout's tail, a
+  connector's bend are drawn where the file puts them, not at the preset's
+  defaults. The `.pptx` reader and writer read and write `a:avLst`; the
+  `.odp` reader takes LibreOffice's `draw:modifiers` of an `ooxml-<preset>`
+  shape; the `.odp` writer writes a preset as LibreOffice does - its name,
+  its adjust values, its exact outline, shaded parts and text area, its mirroring - so a deck saved as
+  `.odp` keeps its presets (before, they became freeforms of their rough
+  outline); the `.ppt` reader turns MS-ODRAW's adjust values of the shape
+  types whose features match (rounded rectangles, triangles,
+  parallelograms, hexagons, octagons, crosses, pentagon arrows, chevrons,
+  block arrows, wedge callouts) into DrawingML's.
+
+#### 2027-01-01 *0.9.835*
+- **One set of corners.** Buttons, fields, dropdowns, spinners, date and time
+  pickers, tag inputs and segmented controls stand in a form with the same
+  corners, 4 px; they had 0, 3, 4 and 5. Menus, opened lists, tooltips, dialogs
+  and cards have 8 px, checkboxes, swatches and the highlight of a row 3.
+  - The person's *Corners* (UOS-Settings > Appearance > Look, `corners=` in
+    `Appearance.conf`) now shapes all of them: *Square* is 0, *Round* 8, 12 and
+    5 px, at once, in every running application.
+  - A dropdown, a text field, an auto-complete and a spinner draw the radius
+    their styles declare; it was read by nobody. A spinner's field and buttons
+    are one frame.
+  - A list opened by a dropdown, an auto-complete or a font list is a panel
+    like a menu's, with room round its rows.
+- **One line round what has the keyboard.** 2 px, along the control's own
+  corners, in the theme's focus colour; it was 1 px on fields and pickers, a
+  second square frame inside a dropdown, half transparent on checkboxes. A
+  segmented control, which took the keyboard and did not say so, shows it, a
+  date and a time picker do while their field is typed in, and a dialog's main
+  button keeps a pixel between the line and its face of the same colour.
+- **One height for the rows of an opened list.** Dropdown, auto-complete, font
+  list and menu have 28 px at 12 pt, growing with the text; they had 24, 26 and
+  28, and a menu opened from a menu bar the bar's 32.
+- A segmented control's border lies inside it; half of it was cut off.
+- **For code:** `cornerRadius` and `borderRadius` of a style are
+  `ThemeRadius::Control`, `Surface` or `Mark` unless a number is set; read them
+  through `ThemeCorners`. An `itemHeight` of 0 is the theme's row; read it
+  through `RowHeight()`. `UltraCanvasControlFrame.h` (`DrawControlFrame`,
+  `DrawFocusLine`) draws the frame and the line, and
+  `UltraCanvasListView::SetOpenedLook` an opened list's panel.
+  `CheckboxStyle::Standard` follows `cornerRadius` too.
+- `scripts/check_ui_reuse.py` finds a style whose corners start at a number and
+  a focus line stroked by hand; `ControlShapeTest` measures both.
+- **A damaged Word file could fill the memory of the program that opened it.**
+  An arc in a drawn shape (`a:arcTo`) is drawn as one curve for every quarter
+  turn, and the file's angle had no limit: a .docx of 1 KB could ask for
+  thousands of millions of curves, or for more than an `int` counts
+  (undefined). An arc of more than two turns is now drawn once round plus what
+  is left over: the same ellipse, ending at the same place, so what follows it
+  stays where it was. One up to two turns is drawn as before. It is the fault
+  the OpenDocument Drawing reader had.
+- **ChatCube Direct: the history from another device comes whole.** A
+  linked device could report it as finished with the older messages of a
+  chat missing:
+  - `HandleHistoryAnswer` gave the pending question up before it had written
+    down where the chat goes on. The worker, woken in between, asked for the
+    same page again, and the second answer - which does not get on - ended
+    the chat. Nothing is asked now while an answer is written down, and a
+    chat goes on from the place that was asked for.
+  - An answer to `UltraIMHistoryScope::Recent` that came after `Everything`
+    was asked for could end the first chat for both. An answer now counts
+    only for the request it belongs to.
+
+#### 2027-01-01 *0.9.834*
+- **What changed in a source file is kept beside it, in `FileHistory/`, not in its head.** Every change used to write a `// Version:` line at the top of each file it touched, so any two pull requests that touched one file conflicted there. A change now adds one small file of notes, `FileHistory/pending/<change>.md`; the numbers and dates are added on `main`, as for the changelogs.
+  - `scripts/file_history.py` shows a file's history, writes a note, and checks both; it replaces `scripts/check_version_history.py`.
+  - `scripts/merge_main.py` turns the lines an older branch wrote into such notes.
+
+#### 2027-01-01 *0.9.833*
+- **A DuckDB cursor whose query fails says why, and never that it was
+  cancelled.** DuckDB 1.5 stops its other workers with the connection's own
+  interrupt when a row cannot be computed, and a reader that looked at that
+  moment was told "Interrupted!", the error lost: one failing query in twenty,
+  reported as `Cancelled`, so an export or a comparison in UltraDBAdmin ended as
+  if someone had stopped it. The driver takes an interrupt nobody asked for as
+  a failed query and runs it again, its rows dropped, to read the error; one
+  that took more than five seconds to fail answers that the reason is lost.
+- **A damaged LibreOffice drawing could fill the memory or stop the program
+  that opened it.** An arc in a custom shape (the enhanced path's `G`) is
+  drawn as one curve for every quarter turn, and the file's angle had no
+  limit: 1e10 degrees made more than a hundred million curves, and 1e14
+  degrees are more quarter turns than an `int` counts (undefined; found by the
+  fuzzer on `main`). An arc of more than two turns is now drawn once round
+  plus what is left over (`BoundedSweep`): the same ellipse, ending at the
+  same place, so what follows it stays where it was. One up to two turns is
+  drawn as before.
+  - The same conversion without a check, in the same reader
+    (`UltraCanvasODGReader.cpp`): a picture fill with tiles of 1e-13 cm (now
+    stretched, with the note it already gave for too many tiles) and a hatched
+    shape of 1e308 cm (now without its lines). An arc of 1e308 degrees, which
+    is no number any more in radians, is left out.
+
+#### 2027-01-01 *0.9.832*
+- **DXF import: a page the file declares off the origin is its own again.**
+  The reader measures a drawing under a plain flip and then compares it with
+  the page `$EXTMIN` / `$EXTMAX` declare, but it had set `$EXTMIN` to zero
+  before measuring, so the declared page was compared from the origin. A page
+  from (100, 100) was taken as starting at (0, 0), with the drawing 100 units
+  in; a page from (1000, 2000), or below the origin, was refused and the
+  drawing's own outline used. The declared corner is now kept aside and
+  compared. `media/vector/DXF/women-body.dxf` now gets its declared
+  18.85 x 26.67 cm page.
+- **DXF import: what a limit cut short has a warning line of its own.** An
+  INSERT array past 4096 cells, the block reference budget, a block nested too
+  deep or inside itself, and a polyface past 200,000 faces were listed under
+  "unsupported entity types skipped". They are now reported as
+  `DXF import: limits reached: ...`; the unsupported line names only what the
+  reader does not read.
+- **An SVG picture in a .docx, .xlsx or .pptx file showed nothing in Excel,
+  Word or PowerPoint before 2016, or in other programs that draw no SVG.**
+  The writers kept only the SVG, which the picture named directly. Now they
+  keep it as Office does: a PNG copy, which the picture names and every
+  program draws, and the SVG in the picture's extension (`asvg:svgBlip`),
+  which Office 2016 and later draw instead.
+  - In a sheet or a slide the copy is drawn as large as the picture is shown,
+    at 192 pixels an inch; in a document, at its own size at that density
+    and at least 1,024 pixels on its longer side.
+  - The readers take the SVG where a picture's extension names one, so a
+    file read and saved again keeps one SVG and one copy; where the SVG's part
+    is missing, they read the PNG.
+  - `OfficeSvgPngCopy` (`UltraCanvasOfficeClipboard.h`) draws the copy;
+    `DrawingMLSvgBlipExtension` and `DrawingMLSvgBlipRelId`
+    (`UltraCanvasDrawingML.h`) write and read the extension.
+
 #### 2027-01-01 *0.9.831*
 - **UltraCanvasMediaViewer: files iCloud has not put on the device (iOS).**
   A folder's files that iCloud keeps only as a hidden `.Name.icloud`

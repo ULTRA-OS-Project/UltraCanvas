@@ -27,7 +27,6 @@
 # extension's address, and a site without cross-origin isolation headers
 # cannot run a threaded one. A threaded build compiles, for the CI's sake.
 #
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 cmake_minimum_required(VERSION 3.16)
 

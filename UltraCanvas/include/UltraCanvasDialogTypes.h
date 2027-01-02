@@ -7,8 +7,6 @@
 // button roles) includes this one, so it does not pull in the whole dialog
 // system - and UltraCanvasModalDialog.h, which includes the Filer for the
 // file dialog's listing, does not include itself back through it.
-// Version: 1.0.0
-// Last Modified: 2026-11-09
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -139,8 +137,13 @@ namespace UltraCanvas {
         FileFilter(const std::string& desc, const std::string& ext)
                 : description(desc), extensions({ext}) {}
 
-        // Convert to display string: "Text Files (*.txt, *.log)"
+        // The line a dialog shows: "Text Files (*.txt, *.log)". A description
+        // that names its pattern itself ("All files (*.*)") stays as it is.
         std::string ToDisplayString() const {
+            if (extensions.empty() || description.find("*.") != std::string::npos ||
+                description.find("(*)") != std::string::npos) {
+                return description;
+            }
             std::string result = description + " (";
             for (size_t i = 0; i < extensions.size(); i++) {
                 if (i > 0) result += ", ";

@@ -14,7 +14,6 @@
 // The gate lives with the data; a dialog that forgot to wait would still be
 // refused.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef AUTHENTICATOR_LOCKPOLICY_H

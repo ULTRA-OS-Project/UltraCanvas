@@ -11,8 +11,6 @@
 // on Windows listed as "(empty folder)".
 //
 // Header-only: exercises the real VirtualFSPath with no link dependencies.
-// Version: 1.0.0
-// Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 
 #include "VirtualFS/VirtualFSPath.h"

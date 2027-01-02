@@ -13,11 +13,6 @@
 //     and as dark text on a transparent picture.
 //
 // The files sit in a folder with a Thai name (UTF-8 paths). Headless.
-// Version: 1.2.1 - the recording checks skip in a build without audio formats
-// Version: 1.2.0 - the language data in a folder with a Thai name
-// Version: 1.1.0 - RecognizeFile: a UTF-8 name, a transparent picture
-// Version: 1.0.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"

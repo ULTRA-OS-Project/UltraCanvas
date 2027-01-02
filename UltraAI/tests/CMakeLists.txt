@@ -294,6 +294,18 @@ if(TARGET UltraAI_AdapterQwen)
     add_test(NAME ultraai.qwen_adapter COMMAND ultraai_test_qwen_adapter)
 endif()
 
+if(TARGET UltraAI_AdapterQwenCloud)
+    add_executable(ultraai_test_qwencloud_adapter test_qwencloud_adapter.cpp)
+    target_link_libraries(ultraai_test_qwencloud_adapter PRIVATE
+        UltraAI_Core UltraAI_AdapterQwenCloud)
+    # The test inspects recorded request bodies with the same vendored
+    # nlohmann/json the adapter serializes with.
+    target_include_directories(ultraai_test_qwencloud_adapter PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../UltraCanvas/third_party")
+    target_compile_features(ultraai_test_qwencloud_adapter PRIVATE cxx_std_20)
+    add_test(NAME ultraai.qwencloud_adapter COMMAND ultraai_test_qwencloud_adapter)
+endif()
+
 if(TARGET UltraAI_AdapterColibri)
     add_executable(ultraai_test_colibri_adapter test_colibri_adapter.cpp)
     target_link_libraries(ultraai_test_colibri_adapter PRIVATE
@@ -329,6 +341,16 @@ if(TARGET UltraAI_AdapterComfyUI)
         "${CMAKE_CURRENT_SOURCE_DIR}/../../UltraCanvas/third_party")
     target_compile_features(ultraai_test_comfyui_adapter PRIVATE cxx_std_20)
     add_test(NAME ultraai.comfyui_adapter COMMAND ultraai_test_comfyui_adapter)
+endif()
+
+if(TARGET UltraAI_AdapterStableDiffusionCpp)
+    add_executable(ultraai_test_sdcpp_adapter test_sdcpp_adapter.cpp)
+    target_link_libraries(ultraai_test_sdcpp_adapter PRIVATE
+        UltraAI_Core UltraAI_AdapterStableDiffusionCpp)
+    target_include_directories(ultraai_test_sdcpp_adapter PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../UltraCanvas/third_party")
+    target_compile_features(ultraai_test_sdcpp_adapter PRIVATE cxx_std_20)
+    add_test(NAME ultraai.sdcpp_adapter COMMAND ultraai_test_sdcpp_adapter)
 endif()
 
 # The local runtime and the `local` provider, tested against a fake engine

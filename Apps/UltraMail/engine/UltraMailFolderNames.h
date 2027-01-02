@@ -4,10 +4,6 @@
 // the last level as its name ("Drafts", not "INBOX.Drafts"), decoded from
 // IMAP's modified UTF-7. The folder tree, the list's title, the status line and
 // the "Move to folder" menu all read names through here, so they agree.
-// Version: 0.4.0 - FoldersToDownload
-// Version: 0.3.0 - NewFolderName: a JMAP account's names are plain UTF-8
-// Version: 0.2.0 - NewFolderName / CanDeleteFolder (Add folder, Delete folder)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

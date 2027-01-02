@@ -6,7 +6,6 @@
 # One target, the GUI application; its --print mode is the same engine
 # without a window.
 #
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT ULTRACANVAS_LIBRARY)

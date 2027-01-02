@@ -671,7 +671,7 @@ if (r.code == UltraDbResultCode::DriverNotFound) {
 }
 ```
 
-- **The library is not part of UltraCanvas.** It is about 70 MB, more than
+- **The library is not part of UltraCanvas.** It is 60 to 135 MB, more than
   most applications that would use it, so the driver is always there and loads
   `libduckdb` (Windows: `duckdb.dll`) when the first connection opens: the one
   `UltraDb_SetDuckdbLibrary` names (`UltraDatabaseDuckdb.h`), else the
@@ -680,8 +680,8 @@ if (r.code == UltraDbResultCode::DriverNotFound) {
   keeps libraries. An application that needs DuckDB ships it beside itself;
   `UltraDb_LoadDuckdb` asks ahead of time. Homebrew, MSYS2 and
   [duckdb.org](https://duckdb.org/docs/installation/) have it. Any version
-  from 1.4 on works; the tests run on 1.4.4 and 1.5.6 in CI. There is none in a
-  browser, and DuckDB has no release for phones.
+  from 1.4 on works; the tests run on 1.4.4, 1.5.6 and 2.0.1 in CI. There is none
+  in a browser, and DuckDB has no release for phones.
 - **SQL reaches its own database and nothing else.** DuckDB's SQL can read
   and write any file, fetch addresses and install extensions. The driver
   switches all of that off when it opens (`enable_external_access`, the
@@ -708,10 +708,23 @@ if (r.code == UltraDbResultCode::DriverNotFound) {
   (`UltraDb_RowLockSuffix` is empty; there are no row locks).
 - **One file, one program.** Connections of one program share a file's
   database, however its path is spelled; a second program that opens it is
-  refused with `Busy`, unless both open it `readOnly`. A file written
-  by DuckDB 2 is not readable by 1.x.
+  refused with `Busy`, unless both open it `readOnly`.
+- **A file DuckDB 2 makes is not readable by 1.x**, unless the connection that
+  makes it says so:
+  `cfg.options["storage_compatibility_version"] = "v1.4.0"`. A file 1.x made
+  stays readable by it, also after DuckDB 2 has written to it.
+- **As the program ends, the driver stops what still runs and closes every
+  database** - on Linux and macOS before the program's own exit handlers
+  (`atexit`) and the destructors of its static objects, since DuckDB 2 takes
+  down tables of its own among those. A statement from there fails with
+  `Misuse`: save what has to be saved before `main` returns.
 - Cursors read rows as DuckDB finds them, and hold none. A cursor inside a
   transaction, or over a temporary table, has DuckDB hold the result instead.
+- A cursor is `Cancelled` only when the program cancelled it. DuckDB 1.5 now and
+  then says "Interrupted!" of a query that failed at one of its rows, and loses
+  the reason; the driver then runs the query again, without handing out rows, to
+  report the real error. A query that took more than five seconds to fail is not
+  run again: it answers `QueryFailed` and says that the reason is lost.
 - `encryptionKey` is SQLite's: with DuckDB it is refused, never ignored.
   Server administration, tunnels and TLS do not apply to an embedded engine.
 

@@ -1,16 +1,16 @@
 # UltraCanvasThemeShape — One Scrollbar and One Set of Corners Proposal
 
-Status: **the scrollbar is implemented** (steps S1 to S3 and S5: `theme.shape`,
-the painter, every element on it, the three settings, the check and the test);
-corners, the focus line and the rows of an opened list (S4) are proposed. How
-it is used: [`UltraCanvasTheme.md`](UltraCanvasTheme.md#the-shape). Sections 1
-and 2 describe the elements as they were before. The follow-up of
+Status: **implemented**, the scrollbar (steps S1 to S3 and S5: `theme.shape`,
+the painter, every element on it, the three settings, the check and the test)
+and the corners, the focus line and the rows of an opened list (S4). How it is
+used: [`UltraCanvasTheme.md`](UltraCanvasTheme.md#the-shape). Sections 1 and 2
+describe the elements as they were before. The follow-up of
 [`UltraCanvasHostThemeProposal.md`](UltraCanvasHostThemeProposal.md): that one
 made colours and fonts part of the theme; this one adds the shape - the
 scrollbar, the corners, the focus line - and the person's choice of it.
 
 Author: UltraCanvas Framework
-Last Modified: 2026-12-30
+Last Modified: 2026-12-31
 
 ---
 
@@ -169,17 +169,16 @@ struct ThemeScrollbar {
 
 struct ThemeShape {
     ThemeScrollbar scrollbar;
-    CornerStyle corners;         // the person's choice; the scrollbar's ends follow it today
+    CornerStyle corners;         // the person's choice; the three radii follow from it
+    float controlRadius, surfaceRadius, markRadius, focusWidth;
 };
 ```
 
-S4 adds these to `ThemeShape`; they are not there yet:
-
-| Field | Value | For |
+| Field | Value (*Square*, *Round*) | For |
 |---|---|---|
-| `controlRadius` | 4 px | buttons, fields, dropdowns, spinners, pickers, segments, tag inputs |
-| `surfaceRadius` | 8 px | menus, opened lists, tooltips, dialogs, cards |
-| `markRadius` | 3 px | checkboxes, swatches, the highlight of a row |
+| `controlRadius` | 4 px (0, 8) | buttons, fields, dropdowns, spinners, pickers, segments, tag inputs |
+| `surfaceRadius` | 8 px (0, 12) | menus, opened lists, tooltips, dialogs, cards |
+| `markRadius` | 3 px (0, 5) | checkboxes, swatches, the highlight of a row |
 | `focusWidth` | 2 px | the line around what has the keyboard |
 
 `UltraCanvasTheme` gets `ThemeShape shape` beside `roles` and `fonts`.
@@ -285,6 +284,15 @@ Under the same `theme.shape`, after the scrollbar:
 Left alone: the charts and diagrams, whose rounding is part of the picture,
 and controls that are round by nature - a chip, a switch, a slider.
 
+The form under each choice of corners, light and dark, a list open:
+
+![A form with square, soft and round corners](images/theme-shape-corners.png)
+
+The one line round what has the keyboard, on a field, a spinner, segments, a
+checkbox, a dropdown and the main button:
+
+![The focus line on six controls, light and dark](images/theme-shape-focus.png)
+
 ## 8. The steps
 
 | Step | What | Where it shows |
@@ -296,8 +304,8 @@ and controls that are round by nature - a chip, a switch, a slider.
 | **S5** | The check and the test of section 5 | |
 
 S1 to S3 with S5 are one pull request, as its parts make no sense alone:
-**done.** S4 is a second one: it changes how every form looks and deserves its
-own review.
+**done.** S4 is a second one, as it changes how every form looks: **done**,
+with a check and a test of its own (`ControlShapeTest`).
 
 ## 9. To decide
 
@@ -305,7 +313,7 @@ own review.
 |---|---|---|
 | Width of *Normal* (built) | **8 px** | 7 px: hardly seen as a change, and soft on one side at 125, 150 and 175 % |
 | Bars by default (built) | **Always shown** | as the computer does: hidden on a Mac with a trackpad and on Windows 11 |
-| Default corners | **Soft, 4 px**, so fields and dropdowns become round | Square: nothing changes for fields, buttons become square |
+| Default corners (built) | **Soft, 4 px**, so fields and dropdowns become round | Square: nothing changes for fields, buttons become square |
 
 ## Related
 

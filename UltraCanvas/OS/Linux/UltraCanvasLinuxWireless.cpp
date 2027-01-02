@@ -23,16 +23,6 @@
 // an untrusted device connect - go to the handler. Without a handler no agent is
 // registered and a device that needs a code does not pair; the error says
 // so.
-// Version: 1.4.0 - the reasons a call fails with and a device's kind are
-//   translated (Tr); what NetworkManager or BlueZ said stays as they said it
-// Version: 1.3.0 - the agent is registered again whenever BlueZ appears on
-//                  the bus (bluetoothd restarted or started late)
-// Version: 1.2.0 - the default agent: registered when the handler is set,
-//                  retried while BlueZ is away; AuthorizeService asks for
-//                  untrusted devices
-// Version: 1.1.0 - the pairing agent
-// Version: 1.0.0
-// Last Modified: 2026-10-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWirelessBackend.h"

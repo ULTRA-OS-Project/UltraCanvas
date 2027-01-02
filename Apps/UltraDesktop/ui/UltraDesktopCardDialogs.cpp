@@ -1,6 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopCardDialogs.cpp
 // The Sticker board's category picker and card dialog. See the header.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopCardDialogs.h"
@@ -166,7 +165,7 @@ std::shared_ptr<UltraCanvasContainer> TextPreview(const std::string& text) {
     const ThemeRoles& r = UltraCanvasTheme::Current().roles;
     auto box = MakeBox("CardPicker.Note", kPickerWidth, height);
     box->SetBackgroundColor(r.well);
-    box->SetBorders(1, r.line, 6);
+    box->SetBorders(1, r.line, ThemeRadius::Control);
     box->SetPadding(kGap);
     box->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     auto title = MakeText("CardPicker.NoteTitle", 20, note.title);

@@ -8,24 +8,6 @@
 // block, the notes that explain the setting. A page's "Restore defaults"
 // button sits at the left end of the bottom bar, opposite Close. A page
 // taller than the window scrolls, vertically, as UOS-Settings' pages do.
-// Version: 0.7.2 - the services' names (Default providers, the endpoint editor's
-//                  modes) are translated: CapabilityTitle
-// Version: 0.7.1 - the dark look: the window, the tree, the page area and every
-//                  page take the theme's roles and follow a theme change, where they kept
-//                  a light look's fixed colours (white pages, a light tree under light text)
-// Version: 0.7.0 - Services > Colibri: colibri's setup and server, Start / Stop, an
-//                  endpoint for it (UltraAIColibriPage); "colibri" in the endpoint
-//                  editor's Fetch models
-// Version: 0.6.0 - Display > Theme: System, Light or Dark for UltraAI alone (MakeAppLookPage)
-// Version: 0.5.0 - every page scrolls when it is taller than the window (the
-//                  Local models page lost its notes under the bottom bar); the
-//                  Endpoints form keeps to its width (its status wraps)
-// Version: 0.4.0 - Services > Proxy: the proxy the cloud providers are reached through,
-//                  shared by every ULTRA OS application (MakeProxySettingsPage)
-// Version: 0.3.0 - the Model topics page
-// Version: 0.2.0 - the Local models page; the local provider's models in the endpoint editor
-// Version: 0.1.0
-// Last Modified: 2026-12-13
 // Author: UltraAI Module
 
 #include "UltraAISettingsWindow.h"
@@ -145,6 +127,7 @@ namespace {
         std::shared_ptr<UltraCanvasTextInput> epModel;
         std::shared_ptr<UltraCanvasDropdown>  epModelDropdown;
         std::shared_ptr<UltraCanvasTextInput> epKey;
+        std::shared_ptr<UltraCanvasTextInput> epDraft;
         std::map<AICapability, std::shared_ptr<UltraCanvasCheckbox>> epModes;
         std::shared_ptr<UltraCanvasLabel>     epStatus;
         std::string                           epEditingId;   // "" => New endpoint
@@ -376,6 +359,7 @@ namespace {
         if (d->epBaseUrl) d->epBaseUrl->SetText(e ? e->baseUrl : "");
         if (d->epModel)   d->epModel->SetText(e ? e->defaultModel : "");
         if (d->epKey)     d->epKey->SetText("");
+        if (d->epDraft)   d->epDraft->SetText(e ? DraftTokensText(e->draftTokens) : "");
 
         // Offer the endpoint's previously-fetched models without re-querying.
         d->epModels = e ? e->models : std::vector<Endpoint::DiscoveredModel>{};
@@ -478,6 +462,10 @@ namespace {
             fetchRow->AddChild(d->epModelDropdown);
             form->AddChild(fetchRow);
         }
+
+        form->AddChild(MakeField("uai-ep-draft",
+            Tr("Tokens drafted ahead — Ollama servers only (0 turns drafting off)"),
+            Tr("automatic: 0 for Qwen4, otherwise the model's own setting"), d->epDraft));
 
         // Mode checkboxes in a fixed two-column grid (as the former dialog).
         form->AddChild(MakeLabel("uai-ep-modes-lbl",
@@ -703,6 +691,13 @@ namespace {
         if (!d->epEditingId.empty()) {
             if (const auto* existing = store.FindById(d->epEditingId)) e = *existing;
         }
+        // Checked before anything is stored: the key goes into the vault below.
+        if (d->epDraft && !ParseDraftTokens(d->epDraft->GetText(), e.draftTokens)) {
+            if (d->epStatus)
+                d->epStatus->SetText(TrF("Tokens drafted ahead: a whole number from 0 to {0}, or empty.",
+                                         kMaxDraftTokens));
+            return;
+        }
         if (e.id.empty()) e.id = store.MakeId(name.empty() ? provider : name);
 
         e.name         = name.empty() ? e.id : name;
@@ -796,6 +791,7 @@ namespace {
                 // data, not text, so it stays English.
                 dm.task = (m.capability == "embeddings"     ? "embeddings"
                            : m.capability == "speechtotext" ? "speech to text"
+                           : m.capability == "imagegen"     ? "images"
                                                             : "chat") +
                           std::string(m.installed ? ", installed" : ", not installed");
                 d->epModels.push_back(std::move(dm));

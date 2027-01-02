@@ -36,10 +36,6 @@
 //
 // A plain value class, like EditBuffer: the window keeps one for the table
 // Structure shows and hands a copy to the worker.
-// Version: 0.4.0 - DuckDB: its indexes dropped before the transaction and made again in it (Phase::Undo)
-// Version: 0.3.0 - the texts in the person's language (Tr / TrF / TrN); a check's step names its table
-// Version: 0.2.0 - MySQL / MariaDB
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

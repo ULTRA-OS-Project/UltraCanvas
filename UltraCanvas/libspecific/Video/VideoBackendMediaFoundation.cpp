@@ -19,32 +19,6 @@
 // is an unused "X" channel, so frames are forced to opaque alpha on delivery (the
 // premultiplied ARGB32 pixmap would otherwise treat them as fully transparent).
 //
-// Version: 0.3.2
-// Last Modified: 2026-08-22
-// V0.3.2: Silence audio-less sessions for real. VideoDecodeOptions::disableAudio
-//   now keeps the audio stream out of the topology instead of muting the
-//   renderer afterwards, and volume/mute requested before the topology resolved
-//   is replayed once the renderer exists (MF_TOPOSTATUS_READY / MESessionStarted)
-//   instead of being silently dropped. Both dropped mutes were audible: opening
-//   a folder of videos in the Filer plays a burst of each clip's sound while its
-//   poster frame is grabbed, and the media viewer's "5 s clip" video preview ran
-//   with sound. A session also reads its duration from the presentation
-//   descriptor at open time, so a poster grab asking for "10% in" no longer
-//   reads 0 and settles for the black first frame.
-// V0.3.1: Fix camera capture on webcams that don't expose RGB32 (i.e. most — they
-//   deliver NV12/YUY2/MJPG). The capture SourceReader is now created with
-//   MF_SOURCE_READER_ENABLE_ADVANCED_VIDEO_PROCESSING so MF inserts the color
-//   converter and the RGB32 request succeeds for any camera format/resolution
-//   (previously "RGB32 not supported by camera" → no frames). Preview/record now
-//   use the negotiated MF_MT_DEFAULT_STRIDE instead of assuming width*4.
-// V0.3.0: Fix persistent loss of all app audio on Windows. Volume/mute now use
-//   the per-stream renderer volume (MR_STREAM_VOLUME_SERVICE) instead of the
-//   persisted per-application policy volume (MR_POLICY_VOLUME_SERVICE), so a
-//   muted clip can no longer strand the whole process — including the miniaudio
-//   popup player, which shares the one process audio session — silent. The
-//   backend also resets a previously-persisted mute / zero level for this
-//   process's session at startup (ResetProcessAudioSession), recovering apps
-//   already stuck silent across restarts.
 // Author: UltraCanvas Framework
 
 #include "IVideoBackend.h"
@@ -283,6 +257,8 @@ public:
     }
     double GetDuration() const override { return durationSeconds; }
     const VideoStreamInfo& GetStreamInfo() const override { return streamInfo; }
+    // Settled by Build(), before anyone else has the session
+    std::vector<MissingVideoDecoder> GetMissingDecoders() const override { return missing; }
 
     // Volume / mute go through the per-stream volume (MR_STREAM_VOLUME_SERVICE),
     // NOT the policy volume (MR_POLICY_VOLUME_SERVICE / IMFSimpleAudioVolume).
@@ -454,8 +430,10 @@ private:
         MFCreateMediaType(&rgb);
         rgb->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
         rgb->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_RGB32);
-        if (FAILED(videoReader->SetCurrentMediaType(
-                (DWORD)MF_SOURCE_READER_FIRST_VIDEO_STREAM, nullptr, rgb.Get()))) {
+        const HRESULT decodes = videoReader->SetCurrentMediaType(
+                (DWORD)MF_SOURCE_READER_FIRST_VIDEO_STREAM, nullptr, rgb.Get());
+        if (FAILED(decodes)) {
+            if (decodes == MF_E_TOPO_CODEC_NOT_FOUND) NoteMissingVideoDecoder();
             videoReader.Reset();
             return;
         }
@@ -467,6 +445,40 @@ private:
             if (w && h) { videoW = (int)w; videoH = (int)h; }
         }
         haveVideoReader = true;
+    }
+
+    // The picture's format, and the extension that decodes it: Windows leaves
+    // H.265, VP9, AV1 and MPEG-2 to one from its Store.
+    void NoteMissingVideoDecoder() {
+        ComPtr<IMFMediaType> native;
+        GUID format = GUID_NULL;
+        if (FAILED(videoReader->GetNativeMediaType((DWORD)MF_SOURCE_READER_FIRST_VIDEO_STREAM, 0, &native)) ||
+            !native || FAILED(native->GetGUID(MF_MT_SUBTYPE, &format)))
+            return;
+        MissingVideoDecoder one;
+        std::string extension;
+        if (format == MFVideoFormat_MPEG2) {
+            one.format = "MPEG-2";
+            extension = "MPEG-2 Video Extension";
+        } else {
+            // Any other is named by the four letters its GUID begins with
+            for (int i = 0; i < 4; ++i) {
+                const char c = static_cast<char>((format.Data1 >> (8 * i)) & 0xFF);
+                if (c > ' ' && c < 127) one.format += c;
+            }
+            if (one.format == "HEVC" || one.format == "HEVS" || one.format == "hvc1" || one.format == "hev1") {
+                one.format = "H.265";
+                extension = "HEVC Video Extensions";
+            } else if (one.format == "VP90" || one.format == "vp09") {
+                one.format = "VP9";
+                extension = "VP9 Video Extensions";
+            } else if (one.format == "AV01" || one.format == "av01") {
+                one.format = "AV1";
+                extension = "AV1 Video Extension";
+            }
+        }
+        if (!extension.empty()) one.broughtBy = extension + " (Microsoft Store)";
+        missing.push_back(std::move(one));
     }
 
     // Video pump: pulls RGB32 frames and releases each at its presentation time so
@@ -608,6 +620,7 @@ private:
     ComPtr<IMFSourceReader> videoReader;
     std::thread videoWorker;
     bool haveVideoReader = false;
+    std::vector<MissingVideoDecoder> missing;
     std::atomic<bool> running{false};
     std::atomic<bool> playing{false};
     std::atomic<bool> seekPending{false};

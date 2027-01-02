@@ -4,8 +4,6 @@
 // the field that takes one by its being pressed, driven with key events and
 // no window; and UltraDesktop's shortcuts (DesktopSettings::shortcuts) across
 // a save, with what they come with, what is chosen and what is taken twice.
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraDesktopSettings.h"

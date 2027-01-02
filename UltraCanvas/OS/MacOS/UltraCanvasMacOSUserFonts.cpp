@@ -5,8 +5,6 @@
 // as with a font dragged in or out in the Finder. Nothing needs registering,
 // so Activate and Deactivate have nothing to do.
 // Not available in an App Sandbox, whose home folder is the container's.
-// Version: 1.0.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 #include "UltraCanvasUserFonts.h"
 #include "UltraCanvasPathUtf8.h"

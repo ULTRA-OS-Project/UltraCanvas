@@ -1,11 +1,11 @@
 // Apps/UltraSocial/engine/connectors/UltraSocialTelegramConnector.cpp
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialTelegramConnector.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
 
 #include "../UltraSocialComposer.h"
 #include "../UltraSocialWebUtil.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <filesystem>
 
@@ -13,6 +13,8 @@ using UltraCanvas::PathFromUtf8;
 using UltraCanvas::PathToUtf8;
 
 using UltraCanvas::JSONValue;
+
+using UltraCanvas::Tr;
 
 namespace UltraSocial {
 
@@ -47,7 +49,7 @@ UltraNetResult UnwrapResult(const UltraNetResult& r, const JSONValue& doc,
     if (!doc["ok"].GetBoolean(false)) {
         return UltraNetResult::Error(
             UltraNetResultCode::HttpError,
-            doc["description"].GetString("Bot API reported a failure"));
+            doc["description"].GetString(Tr("Telegram refused the request.")));
     }
     outResult = doc["result"];
     return UltraNetResult::Ok();
@@ -66,7 +68,7 @@ UltraNetResult TelegramConnector::Authenticate(const AuthInput& input,
     outCredentialJson.clear();
     if (input.secret.empty() || input.identifier.empty()) {
         return UltraNetResult::Error(UltraNetResultCode::InvalidState,
-            "Telegram needs a bot token and a channel (@name or chat id)");
+            Tr("Telegram needs a bot token and a channel (@name or chat ID)."));
     }
     const std::string server   = NormalizeServer(input.server);
     const std::string botToken = input.secret;
@@ -123,8 +125,7 @@ UltraNetResult TelegramConnector::PublishPost(const Account& account,
     const std::string botToken = credentials["bot_token"].GetString();
     const std::string chatId   = credentials["chat_id"].GetString();
     if (botToken.empty() || chatId.empty()) {
-        return UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
-                                     "account has no stored bot token / chat");
+        return NoStoredSignIn();
     }
 
     JSONValue doc, message;

@@ -1,7 +1,5 @@
 // include/UltraCanvasVideo.h
 // Base types for cross-platform video resources (decoded frames, format metadata)
-// Version: 0.1.0
-// Last Modified: 2026-06-15
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASVIDEO_H
@@ -67,6 +65,20 @@ struct VideoStreamInfo {
     bool   hasAudio = false;
     int    bitRate  = 0;          // bits/sec (0 if unknown)
 };
+
+// ===== MISSING DECODER =====
+// A track of a video in a format nothing on this computer decodes - or the file
+// itself, when its type cannot be read. Whether there is a decoder is the
+// system's: GStreamer's plug-ins on Linux, the codec extensions of Windows.
+struct MissingVideoDecoder {
+    bool        sound = false;    // the sound's; false = the picture's
+    std::string format;           // "H.264", "MPEG-4 AAC"
+    std::string broughtBy;        // what usually adds it here: "gstreamer1.0-libav", or empty
+};
+
+// The same for the person watching, in the language of the program: what is
+// missing and what usually adds it. Empty for an empty list.
+std::string DescribeMissingVideoDecoders(const std::vector<MissingVideoDecoder>& missing);
 
 // ===== THUMBNAIL REQUEST =====
 // Parameters for grabbing a single representative frame (poster / thumbnail)

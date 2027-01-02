@@ -228,7 +228,11 @@ exchange is a Request whose Response is awaited.
   `DesktopScreenImage` holds and deletes it at once - the portal cannot
   hand pixels over, so the file exists for the moment between the two,
   which the QR enrolment that uses it has to live with. `CaptureScreenArea`
-  crops that. A portal that asks the user is waited for, up to a minute.
+  asks the compositor first, through `wlr-screencopy-unstable-v1`
+  (`UltraCanvasWaylandScreenCopy.cpp`): pixels in memory, quick enough for a
+  recording, and with the pointer where asked. Where the compositor has no
+  such protocol it crops the portal's picture, which has no pointer. A portal
+  that asks the user is waited for, up to a minute.
 - `UltraCanvasGlobalShortcut` is `GlobalShortcuts`: `CreateSession`, one
   shortcut bound with the accelerator as its preferred trigger in the
   shortcuts specification's spelling (`Ctrl+Alt+V` → `CTRL+ALT+v`,
@@ -268,7 +272,9 @@ to that parent:
   bars: `UltraDesktopPopupPanel` and the clipboard panel get the desktop
   window as their parent, in a Wayland build only) is a layer surface of
   its own on the *top* layer, anchored to the output's top-left corner
-  with the position as its margins, keyboard focus *on demand*: it takes
+  with the position as its margins - exclusive zone -1, or the compositor
+  would count them from what the desktop's reserved edges leave and move the
+  panel aside by the bars' own room -, keyboard focus *on demand*: it takes
   the keys when clicked and gives them back (a blur, which closes a panel)
   when the desktop is clicked, as the X11 panel does on focus loss;
 - a child of a toplevel is an `xdg_popup` with a positioner (anchored at

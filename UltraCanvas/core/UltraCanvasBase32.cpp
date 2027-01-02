@@ -17,7 +17,6 @@
 // The declarations stay in UltraCanvasTextUtils.h, so callers are unaffected.
 // Behaviour is unchanged — the code below is moved verbatim.
 //
-// Version: 1.0.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCanvasTextUtils.h"
 

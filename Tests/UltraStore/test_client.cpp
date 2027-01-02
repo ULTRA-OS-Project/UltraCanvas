@@ -1,7 +1,6 @@
 // Tests/UltraStore/test_client.cpp
 // The catalog client against an in-memory server: fetch, verify, cache,
 // 304, a second mirror, a rollback, a tampered body, offline reads.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "fixtures.h"

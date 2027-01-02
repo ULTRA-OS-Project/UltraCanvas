@@ -273,7 +273,7 @@ Look and thresholds of the floating buttons the tree draws over the bottom-right
 | `size` | `int size = 24` | button width/height in px |
 | `margin` | `int margin = 8` | gap between a button and the content edges / the other button |
 | `minHiddenRows` | `int minHiddenRows = 3` | top button: show only when MORE than this many rows are out of view |
-| `cornerRadius` | `float cornerRadius = 12.0f` | 0 =&gt; square; &gt;= size/2 =&gt; fully rounded |
+| `cornerRadius` | `float cornerRadius = 12.0f` | own corners: 0 =&gt; square; &gt;= size/2 =&gt; fully rounded |
 | `background` | `Color background = Color(0x3C, 0x3C, 0x3C, 0xC0)` | translucent so rows stay readable |
 | `hoverBackground` | `Color hoverBackground = Color(0x1E, 0x1E, 0x1E, 0xF0)` |  |
 | `borderColor` | `Color borderColor = Color(0xFF, 0xFF, 0xFF, 0x60)` |  |

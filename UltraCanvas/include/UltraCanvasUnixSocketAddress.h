@@ -24,9 +24,6 @@
 // hand it a /proc/self/fd path of its own: there, start the other program in
 // the socket's folder and give it the file's name alone - Fits() says when
 // that is needed.
-// Version: 1.1.0 - LastFailure / FolderError: why Resolve failed, for a caller that words it itself
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #pragma once
 

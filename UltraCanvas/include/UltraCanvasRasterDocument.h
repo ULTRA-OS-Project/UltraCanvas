@@ -23,22 +23,6 @@
 // and rotating. Rendering the text is not the document's job: a host renders
 // a text layer with RenderTextLayer (UltraCanvasRasterText.h) and puts it in
 // with AddLayer or ReplaceLayer.
-// Version: 1.9.0 - FlipSelection: the selected pixels mirrored in place, the selection with them
-// Version: 1.8.0 - ExportToFile: a copy in another file, the document staying with its own
-// Version: 1.7.0 - the default layer names (Background, Layer N, Flattened) and the load / save
-//                  errors in the person's language (Tr)
-// Version: 1.6.0 - the undo entries are named in the person's language (Tr); an empty label
-//                  on AddLayer / CommitSelectionChange means "Add Layer" / "Selection"
-// Version: 1.5.0 - ScaleImage takes UCScaleImageOptions: the resampling method
-//                  (UCResampleMethod) and a sharpening pass after it
-// Version: 1.4.0 - password-protected *.ucd: SetUCDPassword, LoadUCD with a password,
-//                  IsPasswordProtected
-// Version: 1.3.0 - layered UltraCanvas documents (*.ucd, UCD 2.1 UCBitmap): SaveUCD / LoadUCD,
-//                  text layers kept as text frames
-// Version: 1.2.0 - text layers: RasterizeLayer, public ReplaceLayer,
-//                  SetInPlaceEditLayer; .ucraster keeps the text
-// Version: 1.1.0 - AddListener / RemoveListener: several observers of one document
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -56,6 +40,8 @@
 class UltraCryptSecureBuffer;   // UltraCrypt/UltraCryptCore.h
 
 namespace UltraCanvas {
+
+namespace UCD { class Writer; }   // UltraCanvasUCDContainer.h
 
 // How ScaleImage works out the new pixels. Interpolation cannot add detail
 // that is not there: enlarged, the smooth methods look soft, Nearest looks
@@ -293,6 +279,16 @@ public:
     // unsaved changes, so the next save writes there and not over the copy.
     bool ExportToFile(const std::string& path, std::string& error,
                       const UCImageSave::ImageExportOptions* options = nullptr) const;
+    // A copy of the image as it is now, to be written as a *.ucd by another
+    // thread while the document goes on changing: this takes the pixels,
+    // which is quick and needs the memory of one more image; the packing and
+    // writing is the writer's WriteToFile. Everything SaveUCD keeps, the
+    // password protection too, but no thumbnail; the document's file and its
+    // unsaved changes stay as they are. `stack`, when not empty, is written
+    // in place of the document's layers (canvas-sized, bottom first). Null
+    // with `error` filled when there is no such file of this image.
+    std::shared_ptr<const UCD::Writer> TakeUCDCopy(std::string& error,
+                                                   const std::vector<std::shared_ptr<UCRasterLayer>>& stack = {}) const;
     // Layered project file (*.ucraster): a ZIP holding document.json and one
     // PNG per layer. Keeps layers, names, opacity, blend modes - and a text
     // layer's text (its box and default font in document.json, the rich
@@ -417,6 +413,8 @@ private:
     // What SaveProject and SaveUCD write, the document unchanged.
     bool WriteProject(const std::string& path, std::string& error) const;
     bool WriteUCD(const std::string& path, std::string& error) const;
+    std::shared_ptr<UCD::Writer> PrepareUCD(const std::vector<std::shared_ptr<UCRasterLayer>>& stack,
+                                            bool withThumbnail, std::string& error) const;
     // `path` is the document's file from now on, holding all its changes.
     bool TakeFile(const std::string& path);
 

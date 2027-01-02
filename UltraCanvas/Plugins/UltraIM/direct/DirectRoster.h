@@ -27,10 +27,6 @@
 // The relay checks the same rules before it takes an entry
 // (chatcube_relay/roster.py); a device checks them again.
 //
-// Version: 0.2.0 - an entry signed by a device of its actor: "chatcube-group-v2", with the device's id, its
-//                  key and the ID's certificate for it
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -30,8 +30,6 @@
 // program leads a process group of its own; in the core file, which serves
 // Linux, the BSDs and macOS alike). WebAssembly cannot start programs, and
 // says so.
-// Version: 1.0.0
-// Last Modified: 2026-09-28
 // Author: UltraCanvas Framework
 #pragma once
 

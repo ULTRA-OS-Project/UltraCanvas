@@ -10,41 +10,10 @@
 // frames are converted to packed BGRA and handed up via the session callbacks;
 // the engine buffers the latest frame for the UI thread to upload to a pixmap.
 //
-// Version: 0.1.14 - GStreamer is started in one place (GStreamerStart), with the codecs that came
-//                  with the framework; a damaged file is reported at once (OnOpening), where a
-//                  busy computer waited for it for eight seconds, or for good
-// Version: 0.1.13 - pulsesink is probed to READY before playbin gets it: without a
-//                  PulseAudio server playbin falls back to autoaudiosink and plays
-// Version: 0.1.12 - Stop() no longer hangs when it comes before the loop has begun
-//                  to run: the quit is queued on the loop's own context
-// Version: 0.1.11
-// Last Modified: 2026-12-29
-// V0.1.11: SetPlaybackRate no longer issues a flushing seek when the rate is
-//   unchanged. The playback engine pushes its configured (default 1.0) rate on
-//   every load, so the no-op "change" fired a FLUSH|ACCURATE seek while the
-//   initial preroll was still settling — flushing away the prerolled first
-//   frame that a paused still preview (MediaViewer VideoPreviewMode::Still)
-//   depends on, leaving the surface on "Buffering...". The MediaFoundation
-//   backend already special-cases the 1x rate the same way.
-// V0.1.10: Fix camera preview/recording delivering no frames on webcams without an
-//   exact 1280x720 mode. The capture source no longer hard-pins width×height (which
-//   failed caps negotiation on such cameras); it constrains height to a range
-//   (≤ requested height) and lets v4l2src fixate to its best supported mode, so a
-//   camera offering only e.g. 1280x1024/640x480 now runs at 640x480@30 instead of
-//   showing nothing.
-// V0.1.9: Fix camera capture on Linux. The record branch (encoder+muxer+filesink)
-//   is now only built when an output path is set — building filesink with an
-//   empty location async-failed and wedged the whole capture (no preview; a later
-//   EOS deadlocked on the half-dead branch). Stop() now pushes EOS and waits
-//   (bounded) for the muxer to finalize the file before tearing the pipeline down,
-//   so the recording is a valid, non-empty file instead of 0 bytes.
-// V0.1.8: Disable QoS on the video appsink so an expensive codec whose software
-//   decode can't keep up in real time (e.g. HEVC/hvc1) is no longer told to skip
-//   to the next keyframe — which left the surface refreshing only once per GOP
-//   (every few seconds). Frames are now all emitted; sync=TRUE still paces them.
 // Author: UltraCanvas Framework
 
 #include "IVideoBackend.h"
+#include "GStreamerPackages.h"
 #include "GStreamerStart.h"
 
 #include <gst/gst.h>
@@ -201,6 +170,59 @@ UCVideoFramePtr SampleToFrame(GstSample* sample) {
     frame->SetInfo(fi);
     gst_buffer_unmap(buf, &map);
     return frame;
+}
+
+// ---- Missing decoders ----------------------------------------------------
+
+// The four letters a file gives for a format GStreamer has no name for, or
+// empty: the AVI reader passes them as a number, the MP4 reader in the type.
+std::string UnknownFormatCode(const std::string& type, const GstStructure* stream) {
+    static const std::string kInType = "/x-gst-fourcc-";
+    const size_t at = type.find(kInType);
+    if (at != std::string::npos) return type.substr(at + kInType.size());
+    gint number = 0;
+    if (!gst_structure_get_int(stream, "fourcc", &number)) return {};
+    std::string code;
+    for (int i = 0; i < 4; ++i) {
+        const char c = static_cast<char>((static_cast<guint>(number) >> (8 * i)) & 0xFF);
+        if (c > ' ' && c < 127) code += c;
+    }
+    return code;
+}
+
+// What GStreamer's "missing-plugin" message is about, when that is the decoder
+// of a picture or a sound, or what takes the file itself apart - GStreamer calls
+// both a decoder. Not of subtitles, which nothing here shows; some are
+// "application/...", as some file types are, and only those are in the list of
+// packages.
+bool ReadMissingDecoder(GstMessage* msg, MissingVideoDecoder& out) {
+    if (!gst_is_missing_plugin_message(msg)) return false;
+    const GstStructure* said = gst_message_get_structure(msg);
+    const gchar* kind = said ? gst_structure_get_string(said, "type") : nullptr;
+    GstCaps* caps = nullptr;
+    if (!kind || std::strcmp(kind, "decoder") != 0 ||
+        !gst_structure_get(said, "detail", GST_TYPE_CAPS, &caps, nullptr) || !caps)
+        return false;
+
+    std::string type;
+    if (gst_caps_get_size(caps) > 0) type = gst_structure_get_name(gst_caps_get_structure(caps, 0));
+    out.sound = type.rfind("audio/", 0) == 0;
+    const bool picture = type.rfind("video/", 0) == 0 || type.rfind("image/", 0) == 0 ||
+                         (type.rfind("application/", 0) == 0 && GStreamerReads(caps));
+    if (out.sound || picture) {
+        out.format = UnknownFormatCode(type, gst_caps_get_structure(caps, 0));
+        if (out.format.empty()) {
+            out.broughtBy = GStreamerPackageFor(caps);
+            // "H.264", not "ITU H.264 (High Profile)": a decoder is for all of it
+            caps = gst_caps_make_writable(caps);
+            gst_structure_remove_fields(gst_caps_get_structure(caps, 0), "profile", "level", "variant", nullptr);
+            gchar* name = gst_pb_utils_get_codec_description(caps);
+            out.format = name ? name : type;
+            g_free(name);
+        }
+    }
+    gst_caps_unref(caps);
+    return out.sound || picture;
 }
 
 // ---- One-shot thumbnail grab ---------------------------------------------
@@ -452,6 +474,10 @@ public:
         return 0.0;
     }
     const VideoStreamInfo& GetStreamInfo() const override { return streamInfo; }
+    std::vector<MissingVideoDecoder> GetMissingDecoders() const override {
+        std::lock_guard<std::mutex> lk(missingMutex);
+        return missing;
+    }
 
     void SetVolume(float v) override {
         listening = true;
@@ -606,6 +632,16 @@ private:
     static gboolean OnBus(GstBus*, GstMessage* msg, gpointer user) {
         auto* self = static_cast<GstDecodeSession*>(user);
         switch (GST_MESSAGE_TYPE(msg)) {
+            case GST_MESSAGE_ELEMENT: {
+                // Comes before the error, where there is one: with the other
+                // track still to play there is none.
+                MissingVideoDecoder one;
+                if (ReadMissingDecoder(msg, one)) {
+                    std::lock_guard<std::mutex> lk(self->missingMutex);
+                    self->missing.push_back(std::move(one));
+                }
+                break;
+            }
             case GST_MESSAGE_EOS:
                 if (self->looping) {
                     self->Seek(0.0);
@@ -713,6 +749,9 @@ private:
     bool        opened = false;
     int         idle = 0;
     std::string failure;
+
+    mutable std::mutex missingMutex;
+    std::vector<MissingVideoDecoder> missing;       // written by the loop's thread
 
     bool   looping = false;
     gdouble rate = 1.0;
@@ -980,7 +1019,11 @@ private:
 
 class GstBackend : public IVideoBackend {
 public:
-    bool Initialize() override { return Runtime().Start(); }
+    bool Initialize() override {
+        if (!Runtime().Start()) return false;
+        gst_pb_utils_init();        // the names of the codecs, in the user's language
+        return true;
+    }
     void Shutdown() override { Runtime().Stop(); }
     std::string GetName() const override { return "gstreamer"; }
 
