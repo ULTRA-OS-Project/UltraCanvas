@@ -142,10 +142,18 @@ int RunCase(const std::string& name) {
             steps = { quit, quit };
         }
     }
-    // Half a second apart: the loop goes round in between, and a question is
-    // on the screen before it is answered.
-    for (size_t i = 0; i < steps.size(); ++i)
-        app.StartTimer(static_cast<unsigned int>(500 * (i + 1)), false, [step = steps[i]](TimerId) { step(); });
+    // Each half a second after the one before, counted from the running loop:
+    // the windows, and a question before it is answered, are on the screen.
+    // Timers set in advance all fire at once in a program that starts slowly.
+    size_t step = 0;
+    std::function<void()> next = [&] {
+        if (step == steps.size()) return;
+        app.StartTimer(500, false, [&](TimerId) {
+            steps[step++]();
+            next();
+        });
+    };
+    app.PostToUIThread(next);
     a.reset();
     b.reset();
     app.Run();

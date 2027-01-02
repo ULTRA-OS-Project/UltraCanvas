@@ -807,9 +807,9 @@ namespace UltraCanvas {
         //   - Windows: the session ends (WM_ENDSESSION), too late to refuse,
         //     and the process ends with this call, without onApplicationExit;
         //     or an installer wants the program closed, a RequestExit().
-        //   - macOS: a logout, restart or shutdown. The process ends with this
-        //     call, without onApplicationExit, unless it refuses, which calls
-        //     the logout off. Quit in the Dock or the application menu is a
+        //   - macOS: a logout, restart or shutdown. The process ends after this
+        //     call, perhaps before onApplicationExit, unless it refuses, which
+        //     calls the logout off. Quit in the Dock or the application menu is a
         //     RequestQuit().
         std::function<bool()> onApplicationExitRequest;
 

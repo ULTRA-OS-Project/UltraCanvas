@@ -1,8 +1,8 @@
 // Tests/SessionEndTest.mm
 // macOS: a program is asked before its session ends
 // (UltraCanvasApplicationBase::onApplicationExitRequest), in time to write down
-// what must not be lost: AppKit ends the process without returning to the main
-// loop. Quit asks its windows about unsaved work instead
+// what must not be lost: the process ends right after, by AppKit's hand or
+// because its main loop returns first. Quit asks its windows about unsaved work instead
 // (UltraCanvasApplicationBase::RequestQuit). Windows has a test of its own,
 // SessionEndTest.cpp.
 //
@@ -119,17 +119,21 @@ int RunCase(const std::string& name) {
         if (name == "menu") [NSApp terminate:nil];
         else SendQuit(name != "dock");
     };
-    const bool byHand = name == "menu" || name == "dock";
-    app.StartTimer(500, false, [quit](TimerId) { quit(); });
-    if (byHand || name == "refused") {
-        app.StartTimer(2500, false, [quit](TimerId) {
-            Say("still here");
+    const bool twice = name == "menu" || name == "dock" || name == "refused";
+    // Counted from the running loop, with the window on the screen.
+    app.PostToUIThread([&app, quit, twice] {
+        app.StartTimer(500, false, [&app, quit, twice](TimerId) {
             quit();
+            if (!twice) return;
+            app.StartTimer(2000, false, [quit](TimerId) {
+                Say("still here");
+                quit();
+            });
         });
-    }
+    });
     app.Run();
     Say("returned");
-    return byHand ? 0 : 96;   // at a logout AppKit ends the process before this
+    return 0;
 }
 
 // ===== THE ONE THAT READS WHAT IT SAYS =====

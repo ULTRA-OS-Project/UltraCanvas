@@ -39,9 +39,9 @@ static bool UltraCanvasSessionIsEnding() {
     return YES;
 }
 
-// At the end of the session AppKit ends the process right after this answer,
-// without returning to our main loop, and nobody may be there for a question;
-// an application that refuses calls the logout off. Quit in the Dock or in the
+// At the end of the session AppKit ends the process after this answer, whether
+// our main loop has returned by then or not, and nobody may be there for a
+// question; an application that refuses calls the logout off. Quit in the Dock or in the
 // application menu asks about unsaved work instead, from the main loop, which
 // then ends in its usual way: for AppKit that quit is over.
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {

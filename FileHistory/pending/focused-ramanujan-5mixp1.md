@@ -134,3 +134,7 @@ QuitRequestTest
 
 ## CMakeLists.txt
 Objective-C++ enabled at the top on macOS: the tests' own .mm did not configure there
+
+## Tests/SessionEndTest.mm
+## Tests/QuitRequestTest.cpp
+the steps wait for each other; a logout may end through the main loop
