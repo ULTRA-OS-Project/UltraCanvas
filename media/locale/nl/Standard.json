@@ -792,6 +792,7 @@
   "This screen has no backlight to set.": "Dit scherm heeft geen instelbare achtergrondverlichting.",
   "This script cannot be written in the {0} syntax:": "Dit script kan niet in de syntaxis {0} worden geschreven:",
   "Tracked changes": "Bijgehouden wijzigingen",
+  "Tracker music": "Trackermuziek",
   "Tracks": "Sporen",
   "transition|Cross fade": "Kruisvervaging",
   "transition|Fade out/in": "Uit-/infaden",
@@ -1233,6 +1234,7 @@
   "Docs": "Documenten",
   "Document information": "Documentinformatie",
   "Documents": "Documenten",
+  "Dolby Digital and DTS sound": "Dolby Digital- en DTS-geluid",
   "Don't Save": "Niet opslaan",
   "Done": "Gereed",
   "Double": "Dubbel",
@@ -1951,6 +1953,7 @@
     "one": "{n} item naar de prullenbak verplaatsen",
     "other": "{n} items naar de prullenbak verplaatsen"
   },
+  "MPEG and TV recordings": "MPEG- en tv-opnamen",
   "multi-page document": "document met meerdere pagina's",
   "Multi-page TIFF": "TIFF met meerdere pagina's",
   "Multiple": "Meervoudig",

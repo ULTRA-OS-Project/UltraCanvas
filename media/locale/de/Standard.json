@@ -792,6 +792,7 @@
   "This screen has no backlight to set.": "Dieser Bildschirm hat keine einstellbare Hintergrundbeleuchtung.",
   "This script cannot be written in the {0} syntax:": "Dieses Skript lässt sich nicht in der Syntax {0} schreiben:",
   "Tracked changes": "Nachverfolgte Änderungen",
+  "Tracker music": "Tracker-Musik",
   "Tracks": "Spuren",
   "transition|Cross fade": "Überblenden",
   "transition|Fade out/in": "Aus-/Einblenden",
@@ -1233,6 +1234,7 @@
   "Docs": "Dokumente",
   "Document information": "Dokumentinformationen",
   "Documents": "Dokumente",
+  "Dolby Digital and DTS sound": "Ton in Dolby Digital und DTS",
   "Don't Save": "Nicht speichern",
   "Done": "Fertig",
   "Double": "Doppelt",
@@ -1951,6 +1953,7 @@
     "one": "{n} Element wird in den Papierkorb verschoben",
     "other": "{n} Elemente werden in den Papierkorb verschoben"
   },
+  "MPEG and TV recordings": "MPEG- und TV-Aufnahmen",
   "multi-page document": "mehrseitiges Dokument",
   "Multi-page TIFF": "Mehrseitiges TIFF",
   "Multiple": "Mehrfach",

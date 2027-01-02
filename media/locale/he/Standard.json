@@ -806,6 +806,7 @@
   "This screen has no backlight to set.": "למסך זה אין תאורה אחורית שניתן לכוון.",
   "This script cannot be written in the {0} syntax:": "אי אפשר לכתוב את הסקריפט הזה בתחביר {0}:",
   "Tracked changes": "שינויים במעקב",
+  "Tracker music": "מוזיקת Tracker",
   "Tracks": "רצועות",
   "transition|Cross fade": "מעבר הדרגתי",
   "transition|Fade out/in": "דעיכה והופעה",
@@ -1261,6 +1262,7 @@
   "Docs": "מסמכים",
   "Document information": "פרטי המסמך",
   "Documents": "מסמכים",
+  "Dolby Digital and DTS sound": "שמע Dolby Digital ו-DTS",
   "Don't Save": "לא לשמור",
   "Done": "סיום",
   "Double": "כפול",
@@ -1999,6 +2001,7 @@
     "many": "מעביר {n} פריטים לאשפה",
     "other": "מעביר {n} פריטים לאשפה"
   },
+  "MPEG and TV recordings": "הקלטות MPEG וטלוויזיה",
   "multi-page document": "מסמך רב-עמודי",
   "Multi-page TIFF": "TIFF מרובה עמודים",
   "Multiple": "מכפלה",

@@ -799,6 +799,7 @@
   "This screen has no backlight to set.": "Acest ecran nu are o iluminare de fundal care să poată fi reglată.",
   "This script cannot be written in the {0} syntax:": "Acest script nu poate fi scris în sintaxa {0}:",
   "Tracked changes": "Modificări urmărite",
+  "Tracker music": "Muzică tracker",
   "Tracks": "Piste",
   "transition|Cross fade": "Tranziție încrucișată",
   "transition|Fade out/in": "Dispariție/apariție treptată",
@@ -1247,6 +1248,7 @@
   "Docs": "Documente",
   "Document information": "Informații despre document",
   "Documents": "Documente",
+  "Dolby Digital and DTS sound": "Sunet Dolby Digital și DTS",
   "Don't Save": "Nu salvați",
   "Done": "Gata",
   "Double": "Dublu",
@@ -1975,6 +1977,7 @@
     "few": "Se mută {n} elemente în Coșul de gunoi",
     "other": "Se mută {n} de elemente în Coșul de gunoi"
   },
+  "MPEG and TV recordings": "Înregistrări MPEG și TV",
   "multi-page document": "document cu mai multe pagini",
   "Multi-page TIFF": "TIFF cu mai multe pagini",
   "Multiple": "Multiplu",

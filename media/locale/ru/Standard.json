@@ -799,6 +799,7 @@
   "This screen has no backlight to set.": "У этого экрана нет подсветки, которую можно настроить.",
   "This script cannot be written in the {0} syntax:": "Этот скрипт нельзя записать в синтаксисе «{0}»:",
   "Tracked changes": "Отслеживаемые изменения",
+  "Tracker music": "Трекерная музыка",
   "Tracks": "Дорожки",
   "transition|Cross fade": "Плавный переход",
   "transition|Fade out/in": "Исчезновение/появление",
@@ -1247,6 +1248,7 @@
   "Docs": "Документы",
   "Document information": "Сведения о документе",
   "Documents": "Документы",
+  "Dolby Digital and DTS sound": "Звук Dolby Digital и DTS",
   "Don't Save": "Не сохранять",
   "Done": "Готово",
   "Double": "Двойной",
@@ -1975,6 +1977,7 @@
     "few": "Перемещение {n} элементов в корзину",
     "many": "Перемещение {n} элементов в корзину"
   },
+  "MPEG and TV recordings": "Записи MPEG и ТВ",
   "multi-page document": "многостраничный документ",
   "Multi-page TIFF": "Многостраничный TIFF",
   "Multiple": "Множитель",

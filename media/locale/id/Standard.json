@@ -785,6 +785,7 @@
   "This screen has no backlight to set.": "Layar ini tidak memiliki lampu latar yang dapat diatur.",
   "This script cannot be written in the {0} syntax:": "Skrip ini tidak dapat ditulis dalam sintaks {0}:",
   "Tracked changes": "Perubahan terlacak",
+  "Tracker music": "Musik tracker",
   "Tracks": "Trek",
   "transition|Cross fade": "Crossfade",
   "transition|Fade out/in": "Memudar/muncul",
@@ -1219,6 +1220,7 @@
   "Docs": "Dokumen",
   "Document information": "Informasi dokumen",
   "Documents": "Dokumen",
+  "Dolby Digital and DTS sound": "Suara Dolby Digital dan DTS",
   "Don't Save": "Jangan Simpan",
   "Done": "Selesai",
   "Double": "Ganda",
@@ -1927,6 +1929,7 @@
   "Moving {n} item to the Trash": {
     "other": "Memindahkan {n} item ke Tempat Sampah"
   },
+  "MPEG and TV recordings": "Rekaman MPEG dan TV",
   "multi-page document": "dokumen multihalaman",
   "Multi-page TIFF": "TIFF multihalaman",
   "Multiple": "Kelipatan",

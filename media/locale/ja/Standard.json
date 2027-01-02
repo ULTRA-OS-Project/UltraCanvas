@@ -785,6 +785,7 @@
   "This screen has no backlight to set.": "この画面には調整できるバックライトがありません。",
   "This script cannot be written in the {0} syntax:": "このスクリプトは{0}構文では記述できません:",
   "Tracked changes": "変更履歴",
+  "Tracker music": "トラッカー音楽",
   "Tracks": "トラック",
   "transition|Cross fade": "クロスフェード",
   "transition|Fade out/in": "フェードアウト/イン",
@@ -1219,6 +1220,7 @@
   "Docs": "ドキュメント",
   "Document information": "ドキュメントの情報",
   "Documents": "ドキュメント",
+  "Dolby Digital and DTS sound": "Dolby Digital および DTS の音声",
   "Don't Save": "保存しない",
   "Done": "完了",
   "Double": "2 行",
@@ -1927,6 +1929,7 @@
   "Moving {n} item to the Trash": {
     "other": "{n} 個の項目をゴミ箱に移動中"
   },
+  "MPEG and TV recordings": "MPEG とテレビの録画",
   "multi-page document": "複数ページのドキュメント",
   "Multi-page TIFF": "マルチページ TIFF",
   "Multiple": "倍数",

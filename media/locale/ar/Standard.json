@@ -820,6 +820,7 @@
   "This screen has no backlight to set.": "هذه الشاشة ليست لها إضاءة خلفية يمكن ضبطها.",
   "This script cannot be written in the {0} syntax:": "لا يمكن كتابة هذا البرنامج النصي بالصيغة {0}:",
   "Tracked changes": "التغييرات المتعقبة",
+  "Tracker music": "موسيقى Tracker",
   "Tracks": "المسارات",
   "transition|Cross fade": "تلاشٍ متقاطع",
   "transition|Fade out/in": "تلاشٍ ثم ظهور",
@@ -1289,6 +1290,7 @@
   "Docs": "المستندات",
   "Document information": "معلومات المستند",
   "Documents": "المستندات",
+  "Dolby Digital and DTS sound": "صوت Dolby Digital وDTS",
   "Don't Save": "عدم الحفظ",
   "Done": "تم",
   "Double": "مزدوج",
@@ -2047,6 +2049,7 @@
     "many": "جارٍ نقل {n} عنصرًا إلى سلة المهملات",
     "other": "جارٍ نقل {n} عنصر إلى سلة المهملات"
   },
+  "MPEG and TV recordings": "تسجيلات MPEG والتلفزيون",
   "multi-page document": "مستند متعدد الصفحات",
   "Multi-page TIFF": "TIFF متعدد الصفحات",
   "Multiple": "مضاعف",

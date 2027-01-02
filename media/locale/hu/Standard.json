@@ -792,6 +792,7 @@
   "This screen has no backlight to set.": "Ennek a képernyőnek nincs állítható háttérvilágítása.",
   "This script cannot be written in the {0} syntax:": "Ez a parancsfájl nem írható le a következő szintaxissal: {0}",
   "Tracked changes": "Követett változások",
+  "Tracker music": "Tracker zene",
   "Tracks": "Sávok",
   "transition|Cross fade": "Keresztáttűnés",
   "transition|Fade out/in": "Ki-/beúsztatás",
@@ -1233,6 +1234,7 @@
   "Docs": "Dokumentumok",
   "Document information": "Dokumentum adatai",
   "Documents": "Dokumentumok",
+  "Dolby Digital and DTS sound": "Dolby Digital és DTS hang",
   "Don't Save": "Nem menti",
   "Done": "Kész",
   "Double": "Dupla",
@@ -1951,6 +1953,7 @@
     "one": "{n} elem áthelyezése a Lomtárba",
     "other": "{n} elem áthelyezése a Lomtárba"
   },
+  "MPEG and TV recordings": "MPEG- és tévéfelvételek",
   "multi-page document": "többoldalas dokumentum",
   "Multi-page TIFF": "Többoldalas TIFF",
   "Multiple": "Többszörös",

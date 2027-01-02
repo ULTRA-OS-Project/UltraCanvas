@@ -792,6 +792,7 @@
   "This screen has no backlight to set.": "Αυτή η οθόνη δεν έχει οπίσθιο φωτισμό που να ρυθμίζεται.",
   "This script cannot be written in the {0} syntax:": "Αυτό το σενάριο δεν μπορεί να γραφτεί στη σύνταξη {0}:",
   "Tracked changes": "Παρακολουθούμενες αλλαγές",
+  "Tracker music": "Μουσική tracker",
   "Tracks": "Κομμάτια",
   "transition|Cross fade": "Διασταυρούμενη μετάβαση",
   "transition|Fade out/in": "Σβήσιμο/εμφάνιση",
@@ -1233,6 +1234,7 @@
   "Docs": "Έγγραφα",
   "Document information": "Πληροφορίες εγγράφου",
   "Documents": "Έγγραφα",
+  "Dolby Digital and DTS sound": "Ήχος Dolby Digital και DTS",
   "Don't Save": "Χωρίς αποθήκευση",
   "Done": "Τέλος",
   "Double": "Διπλό",
@@ -1951,6 +1953,7 @@
     "one": "Μετακίνηση {n} στοιχείου στα Απορρίμματα",
     "other": "Μετακίνηση {n} στοιχείων στα Απορρίμματα"
   },
+  "MPEG and TV recordings": "Εγγραφές MPEG και τηλεόρασης",
   "multi-page document": "πολυσέλιδο έγγραφο",
   "Multi-page TIFF": "TIFF πολλαπλών σελίδων",
   "Multiple": "Πολλαπλό",

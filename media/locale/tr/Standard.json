@@ -792,6 +792,7 @@
   "This screen has no backlight to set.": "Bu ekranın ayarlanabilir bir arka ışığı yok.",
   "This script cannot be written in the {0} syntax:": "Bu betik {0} söz dizimiyle yazılamaz:",
   "Tracked changes": "İzlenen değişiklikler",
+  "Tracker music": "Tracker müziği",
   "Tracks": "Parçalar",
   "transition|Cross fade": "Çapraz geçiş",
   "transition|Fade out/in": "Solma/belirme",
@@ -1233,6 +1234,7 @@
   "Docs": "Belgeler",
   "Document information": "Belge bilgileri",
   "Documents": "Belgeler",
+  "Dolby Digital and DTS sound": "Dolby Digital ve DTS ses",
   "Don't Save": "Kaydetme",
   "Done": "Bitti",
   "Double": "Çift",
@@ -1951,6 +1953,7 @@
     "one": "{n} öğe Çöp Kutusuna taşınıyor",
     "other": "{n} öğe Çöp Kutusuna taşınıyor"
   },
+  "MPEG and TV recordings": "MPEG ve TV kayıtları",
   "multi-page document": "çok sayfalı belge",
   "Multi-page TIFF": "Çok sayfalı TIFF",
   "Multiple": "Birden çok",

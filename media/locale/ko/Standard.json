@@ -785,6 +785,7 @@
   "This screen has no backlight to set.": "이 화면에는 조절할 수 있는 백라이트가 없습니다.",
   "This script cannot be written in the {0} syntax:": "이 스크립트는 {0} 구문으로 작성할 수 없습니다:",
   "Tracked changes": "변경 내용 추적",
+  "Tracker music": "트래커 음악",
   "Tracks": "트랙",
   "transition|Cross fade": "크로스페이드",
   "transition|Fade out/in": "페이드 아웃/인",
@@ -1219,6 +1220,7 @@
   "Docs": "문서",
   "Document information": "문서 정보",
   "Documents": "문서",
+  "Dolby Digital and DTS sound": "Dolby Digital 및 DTS 소리",
   "Don't Save": "저장 안 함",
   "Done": "완료",
   "Double": "2줄",
@@ -1927,6 +1929,7 @@
   "Moving {n} item to the Trash": {
     "other": "항목 {n}개를 휴지통으로 이동 중"
   },
+  "MPEG and TV recordings": "MPEG 및 TV 녹화",
   "multi-page document": "다중 페이지 문서",
   "Multi-page TIFF": "다중 페이지 TIFF",
   "Multiple": "배수",

@@ -792,6 +792,7 @@
   "This screen has no backlight to set.": "Questo schermo non ha una retroilluminazione regolabile.",
   "This script cannot be written in the {0} syntax:": "Questo script non può essere scritto nella sintassi {0}:",
   "Tracked changes": "Modifiche rilevate",
+  "Tracker music": "Musica tracker",
   "Tracks": "Tracce",
   "transition|Cross fade": "Dissolvenza incrociata",
   "transition|Fade out/in": "Dissolvenza in uscita/entrata",
@@ -1233,6 +1234,7 @@
   "Docs": "Documenti",
   "Document information": "Informazioni sul documento",
   "Documents": "Documenti",
+  "Dolby Digital and DTS sound": "Audio Dolby Digital e DTS",
   "Don't Save": "Non salvare",
   "Done": "Fatto",
   "Double": "Doppia",
@@ -1951,6 +1953,7 @@
     "one": "Spostamento di {n} elemento nel cestino",
     "other": "Spostamento di {n} elementi nel cestino"
   },
+  "MPEG and TV recordings": "Registrazioni MPEG e TV",
   "multi-page document": "documento di più pagine",
   "Multi-page TIFF": "TIFF multipagina",
   "Multiple": "Multipla",

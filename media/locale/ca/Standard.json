@@ -792,6 +792,7 @@
   "This screen has no backlight to set.": "Aquesta pantalla no té retroil·luminació que es pugui ajustar.",
   "This script cannot be written in the {0} syntax:": "Aquest script no es pot escriure en la sintaxi {0}:",
   "Tracked changes": "Canvis registrats",
+  "Tracker music": "Música tracker",
   "Tracks": "Pistes",
   "transition|Cross fade": "Fosa encreuada",
   "transition|Fade out/in": "Fosa de sortida/entrada",
@@ -1233,6 +1234,7 @@
   "Docs": "Documents",
   "Document information": "Informació del document",
   "Documents": "Documents",
+  "Dolby Digital and DTS sound": "So Dolby Digital i DTS",
   "Don't Save": "No desis",
   "Done": "Fet",
   "Double": "Doble",
@@ -1951,6 +1953,7 @@
     "one": "S'està movent {n} element a la paperera",
     "other": "S'estan movent {n} elements a la paperera"
   },
+  "MPEG and TV recordings": "Enregistraments MPEG i de TV",
   "multi-page document": "document de diverses pàgines",
   "Multi-page TIFF": "TIFF multipàgina",
   "Multiple": "Múltiple",

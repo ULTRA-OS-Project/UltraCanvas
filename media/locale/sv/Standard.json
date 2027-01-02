@@ -792,6 +792,7 @@
   "This screen has no backlight to set.": "Den här skärmen har ingen bakgrundsbelysning som går att ställa in.",
   "This script cannot be written in the {0} syntax:": "Det här skriptet kan inte skrivas i syntaxen {0}:",
   "Tracked changes": "Spårade ändringar",
+  "Tracker music": "Trackermusik",
   "Tracks": "Spår",
   "transition|Cross fade": "Övertoning",
   "transition|Fade out/in": "Tona ut/in",
@@ -1233,6 +1234,7 @@
   "Docs": "Dokument",
   "Document information": "Dokumentinformation",
   "Documents": "Dokument",
+  "Dolby Digital and DTS sound": "Dolby Digital- och DTS-ljud",
   "Don't Save": "Spara inte",
   "Done": "Klar",
   "Double": "Dubbelt",
@@ -1951,6 +1953,7 @@
     "one": "Flyttar {n} objekt till papperskorgen",
     "other": "Flyttar {n} objekt till papperskorgen"
   },
+  "MPEG and TV recordings": "MPEG- och tv-inspelningar",
   "multi-page document": "dokument med flera sidor",
   "Multi-page TIFF": "TIFF med flera sidor",
   "Multiple": "Flera",

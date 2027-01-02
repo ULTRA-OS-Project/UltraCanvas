@@ -799,6 +799,7 @@
   "This screen has no backlight to set.": "Tato obrazovka nemá podsvícení, které by šlo nastavit.",
   "This script cannot be written in the {0} syntax:": "Tento skript nelze zapsat v syntaxi {0}:",
   "Tracked changes": "Sledované změny",
+  "Tracker music": "Trackerová hudba",
   "Tracks": "Stopy",
   "transition|Cross fade": "Prolínání",
   "transition|Fade out/in": "Zmizení/zjevení",
@@ -1247,6 +1248,7 @@
   "Docs": "Dokumenty",
   "Document information": "Informace o dokumentu",
   "Documents": "Dokumenty",
+  "Dolby Digital and DTS sound": "Zvuk Dolby Digital a DTS",
   "Don't Save": "Neukládat",
   "Done": "Hotovo",
   "Double": "Dvojité",
@@ -1975,6 +1977,7 @@
     "few": "Přesouvání {n} položek do koše",
     "other": "Přesouvání {n} položek do koše"
   },
+  "MPEG and TV recordings": "Záznamy MPEG a televizní záznamy",
   "multi-page document": "vícestránkový dokument",
   "Multi-page TIFF": "Vícestránkový TIFF",
   "Multiple": "Násobky",

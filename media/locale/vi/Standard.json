@@ -785,6 +785,7 @@
   "This screen has no backlight to set.": "Màn hình này không có đèn nền để điều chỉnh.",
   "This script cannot be written in the {0} syntax:": "Không thể viết tập lệnh này bằng cú pháp {0}:",
   "Tracked changes": "Thay đổi được theo dõi",
+  "Tracker music": "Nhạc tracker",
   "Tracks": "Rãnh",
   "transition|Cross fade": "Chuyển mờ chéo",
   "transition|Fade out/in": "Mờ dần/hiện dần",
@@ -1219,6 +1220,7 @@
   "Docs": "Tài liệu",
   "Document information": "Thông tin tài liệu",
   "Documents": "Tài liệu",
+  "Dolby Digital and DTS sound": "Âm thanh Dolby Digital và DTS",
   "Don't Save": "Không lưu",
   "Done": "Xong",
   "Double": "Kép",
@@ -1927,6 +1929,7 @@
   "Moving {n} item to the Trash": {
     "other": "Đang chuyển {n} mục vào Thùng rác"
   },
+  "MPEG and TV recordings": "Bản ghi MPEG và TV",
   "multi-page document": "tài liệu nhiều trang",
   "Multi-page TIFF": "TIFF nhiều trang",
   "Multiple": "Bội số",

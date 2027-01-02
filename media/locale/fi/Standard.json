@@ -792,6 +792,7 @@
   "This screen has no backlight to set.": "Tässä näytössä ei ole säädettävää taustavaloa.",
   "This script cannot be written in the {0} syntax:": "Tätä skriptiä ei voi kirjoittaa syntaksilla {0}:",
   "Tracked changes": "Seuratut muutokset",
+  "Tracker music": "Tracker-musiikki",
   "Tracks": "Raidat",
   "transition|Cross fade": "Ristihäivytys",
   "transition|Fade out/in": "Häivytys ulos/sisään",
@@ -1233,6 +1234,7 @@
   "Docs": "Asiakirjat",
   "Document information": "Asiakirjan tiedot",
   "Documents": "Asiakirjat",
+  "Dolby Digital and DTS sound": "Dolby Digital- ja DTS-ääni",
   "Don't Save": "Älä tallenna",
   "Done": "Valmis",
   "Double": "Kaksinkertainen",
@@ -1951,6 +1953,7 @@
     "one": "Siirretään {n} kohde roskakoriin",
     "other": "Siirretään {n} kohdetta roskakoriin"
   },
+  "MPEG and TV recordings": "MPEG- ja TV-tallenteet",
   "multi-page document": "monisivuinen asiakirja",
   "Multi-page TIFF": "Monisivuinen TIFF",
   "Multiple": "Useita",

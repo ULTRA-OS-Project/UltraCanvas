@@ -785,6 +785,7 @@
   "This screen has no backlight to set.": "此屏幕没有可调节的背光。",
   "This script cannot be written in the {0} syntax:": "无法用{0}语法编写此脚本：",
   "Tracked changes": "修订",
+  "Tracker music": "Tracker 音乐",
   "Tracks": "轨道",
   "transition|Cross fade": "交叉淡化",
   "transition|Fade out/in": "淡出/淡入",
@@ -1219,6 +1220,7 @@
   "Docs": "文档",
   "Document information": "文档信息",
   "Documents": "文档",
+  "Dolby Digital and DTS sound": "Dolby Digital 和 DTS 声音",
   "Don't Save": "不保存",
   "Done": "完成",
   "Double": "双倍行距",
@@ -1927,6 +1929,7 @@
   "Moving {n} item to the Trash": {
     "other": "正在将 {n} 个项目移到回收站"
   },
+  "MPEG and TV recordings": "MPEG 和电视录像",
   "multi-page document": "多页文档",
   "Multi-page TIFF": "多页 TIFF",
   "Multiple": "多倍行距",

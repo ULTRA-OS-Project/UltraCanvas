@@ -785,6 +785,7 @@
   "This screen has no backlight to set.": "此螢幕沒有可調整的背光。",
   "This script cannot be written in the {0} syntax:": "無法以{0}語法撰寫此指令碼：",
   "Tracked changes": "追蹤修訂",
+  "Tracker music": "Tracker 音樂",
   "Tracks": "軌道",
   "transition|Cross fade": "交叉淡化",
   "transition|Fade out/in": "淡出/淡入",
@@ -1219,6 +1220,7 @@
   "Docs": "文件",
   "Document information": "文件資訊",
   "Documents": "文件",
+  "Dolby Digital and DTS sound": "Dolby Digital 和 DTS 聲音",
   "Don't Save": "不要儲存",
   "Done": "完成",
   "Double": "2 倍行高",
@@ -1927,6 +1929,7 @@
   "Moving {n} item to the Trash": {
     "other": "正在將 {n} 個項目移到垃圾桶"
   },
+  "MPEG and TV recordings": "MPEG 和電視錄影",
   "multi-page document": "多頁文件",
   "Multi-page TIFF": "多頁 TIFF",
   "Multiple": "多行",
