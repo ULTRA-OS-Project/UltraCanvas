@@ -457,6 +457,7 @@
   "Exchange rates": "Směnné kurzy",
   "Feels like {0}": "Pocitově {0}",
   "File transfer": "Přenos souborů",
+  "Files cannot be opened with {0} from the taskbar.": "Soubory nelze z hlavního panelu otevřít v aplikaci {0}.",
   "Files kept in memory so that they open faster; given back when a program needs the room": "Soubory ponechané v paměti, aby se otevíraly rychleji; paměť se uvolní, když ji potřebuje některý program",
   "Fill the screen, edges cut off": "Vyplnit obrazovku, okraje oříznuty",
   "Finance": "Finance",

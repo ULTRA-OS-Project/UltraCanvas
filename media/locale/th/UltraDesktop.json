@@ -451,6 +451,7 @@
   "Exchange rates": "อัตราแลกเปลี่ยน",
   "Feels like {0}": "รู้สึกเหมือน {0}",
   "File transfer": "การถ่ายโอนไฟล์",
+  "Files cannot be opened with {0} from the taskbar.": "ไม่สามารถเปิดไฟล์ด้วย {0} จากแถบงานได้",
   "Files kept in memory so that they open faster; given back when a program needs the room": "ไฟล์ที่เก็บไว้ในหน่วยความจำเพื่อให้เปิดได้เร็วขึ้น และจะคืนพื้นที่เมื่อโปรแกรมต้องการใช้",
   "Fill the screen, edges cut off": "เต็มจอ ตัดขอบออก",
   "Finance": "การเงิน",

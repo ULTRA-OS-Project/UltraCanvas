@@ -454,6 +454,7 @@
   "Exchange rates": "Valutakurser",
   "Feels like {0}": "Føles som {0}",
   "File transfer": "Filoverførsel",
+  "Files cannot be opened with {0} from the taskbar.": "Filer kan ikke åbnes med {0} fra proceslinjen.",
   "Files kept in memory so that they open faster; given back when a program needs the room": "Filer, der beholdes i hukommelsen, så de åbnes hurtigere; frigives, når et program har brug for pladsen",
   "Fill the screen, edges cut off": "Udfyld skærmen, kanter skæres af",
   "Finance": "Økonomi",

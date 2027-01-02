@@ -2347,6 +2347,39 @@ VIEWER_DOC_TYPES='    <key>CFBundleDocumentTypes</key>
         </dict>
     </array>'
 
+# Document types for UltraFiler (file manager): a folder or a disk under
+# "Open With", beside the Finder; and every other file dropped on its icon in
+# the Dock, which it shows in its folder. Rank None: never picked to open such
+# a file, only takes it when it is dropped.
+ULTRAFILER_DOC_TYPES='    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>Folder</string>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>LSHandlerRank</key>
+            <string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>public.folder</string>
+                <string>public.volume</string>
+            </array>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>File</string>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>LSHandlerRank</key>
+            <string>None</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>public.item</string>
+            </array>
+        </dict>
+    </array>'
+
 # Package UltraFiler (file manager)
 package_if_built "UltraFiler" build_app_bundle \
     "UltraFiler" \
@@ -2354,7 +2387,7 @@ package_if_built "UltraFiler" build_app_bundle \
     "com.cloverleaf.UltraFiler" \
     "media/appicon/UltraFiler.png" \
     "public.app-category.utilities" \
-    ""
+    "$ULTRAFILER_DOC_TYPES"
 
 # Package UltraViewer (universal media viewer)
 package_if_built "UltraViewer" build_app_bundle \
@@ -2515,6 +2548,24 @@ package_if_built "FontFinder" build_app_bundle \
     "public.app-category.graphics-design" \
     ""
 
+# Document types for UltraCharMap: a font file under "Open With", beside Font
+# Book.
+ULTRACHARMAP_DOC_TYPES='    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>Font</string>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>LSHandlerRank</key>
+            <string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>public.font</string>
+            </array>
+        </dict>
+    </array>'
+
 # Package UltraCharMap: every character of any font, inserted into a text or
 # copied
 package_if_built "UltraCharMap" build_app_bundle \
@@ -2523,7 +2574,25 @@ package_if_built "UltraCharMap" build_app_bundle \
     "com.cloverleaf.UltraCharMap" \
     "media/appicon/UltraCharMap.png" \
     "public.app-category.utilities" \
-    ""
+    "$ULTRACHARMAP_DOC_TYPES"
+
+# Document types for QRreader: a picture under "Open With", as in its iOS app
+# (Apps/QRreader/CMakeLists.txt).
+QRREADER_DOC_TYPES='    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>Picture</string>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>LSHandlerRank</key>
+            <string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>public.image</string>
+            </array>
+        </dict>
+    </array>'
 
 # Package QRreader: the QR code in a picture read, and its link opened (built
 # only with zbar)
@@ -2533,7 +2602,7 @@ package_if_built "QRreader" build_app_bundle \
     "com.cloverleaf.QRreader" \
     "media/appicon/QRreader.png" \
     "public.app-category.utilities" \
-    ""
+    "$QRREADER_DOC_TYPES"
 
 # Document types for UltraVideo (the video editor): its own projects as the
 # editor, and the media it edits under "Open With" without claiming them.

@@ -1,0 +1,69 @@
+# The file types the Windows installers register, tried out: both setups are
+# built around stand-in programs, installed on a real Windows, and files are
+# opened as Explorer and as UltraFiler open them. Takes two minutes, where the
+# Build runs an hour before it installs its setup. Author: UltraCanvas Framework
+name: Windows setup
+
+on:
+  pull_request:
+    branches:
+      - main
+      - 'claude/**'
+    paths:
+      - 'Windows/Installer/**'
+      - 'scripts/build-windows-installer.sh'
+      - 'scripts/windows_file_types.py'
+      - 'UltraCanvas/OS/MSWindows/UltraCanvasWindowsDefaultProgram.h'
+      - 'Apps/*/*.desktop'
+      - '.github/workflows/windows-setup.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  file-types:
+    name: file types (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # What the two setups are made of; the programs are stand-ins.
+          sparse-checkout: |
+            LICENSE
+            Apps/*/*.desktop
+            Distro/packages/ultraos/session
+            UltraCanvas/OS/MSWindows/UltraCanvasWindowsDefaultProgram.h
+            Windows/Installer
+            media/appicon
+            media/images/desktop
+            scripts
+          sparse-checkout-cone-mode: false
+
+      # As in build.yml, whose cache it reads: this runner image has none.
+      - name: Restore NSIS
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}\nsis-cache
+          key: nsis-${{ runner.os }}-${{ runner.arch }}-1
+
+      - name: Build the setups around stand-in programs
+        shell: pwsh
+        run: |
+          $nsis = "${env:ProgramFiles(x86)}\NSIS"
+          if (-not (Test-Path "$nsis\makensis.exe")) {
+            $cached = Join-Path $env:RUNNER_TEMP 'nsis-cache'
+            if (Test-Path "$cached\makensis.exe") { Copy-Item $cached $nsis -Recurse } else { choco install nsis --no-progress -y }
+          }
+          Windows/Installer/FileTypesTest.ps1 -Programs
+          $work = "$env:RUNNER_TEMP/setup-test" -replace '\\', '/'
+          & "$env:ProgramFiles\Git\bin\bash.exe" -c "scripts/build-windows-installer.sh '$work/dist' 9.9.9 x86_64 '$work/suite.exe' && scripts/build-windows-installer.sh --app Texter '$work/app' 9.9 x86_64 '$work/texter.exe'"
+          if ($LASTEXITCODE) { throw "The setups were not built ($LASTEXITCODE)" }
+
+      - name: Install them, and open files
+        shell: pwsh
+        run: Windows/Installer/FileTypesTest.ps1

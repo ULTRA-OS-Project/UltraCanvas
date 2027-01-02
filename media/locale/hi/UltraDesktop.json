@@ -454,6 +454,7 @@
   "Exchange rates": "विनिमय दरें",
   "Feels like {0}": "{0} जैसा महसूस होता है",
   "File transfer": "फ़ाइल स्थानांतरण",
+  "Files cannot be opened with {0} from the taskbar.": "टास्कबार से {0} में फ़ाइलें नहीं खोली जा सकतीं।",
   "Files kept in memory so that they open faster; given back when a program needs the room": "फ़ाइलें जो मेमोरी में रखी जाती हैं ताकि वे जल्दी खुलें; किसी प्रोग्राम को जगह चाहिए तो खाली कर दी जाती है",
   "Fill the screen, edges cut off": "स्क्रीन भरें, किनारे कटेंगे",
   "Finance": "वित्त",

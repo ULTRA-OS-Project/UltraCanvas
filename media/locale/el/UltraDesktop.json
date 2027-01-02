@@ -454,6 +454,7 @@
   "Exchange rates": "Συναλλαγματικές ισοτιμίες",
   "Feels like {0}": "Αίσθηση {0}",
   "File transfer": "Μεταφορά αρχείων",
+  "Files cannot be opened with {0} from the taskbar.": "Δεν είναι δυνατό το άνοιγμα αρχείων με την εφαρμογή {0} από τη γραμμή εργασιών.",
   "Files kept in memory so that they open faster; given back when a program needs the room": "Αρχεία που διατηρούνται στη μνήμη για να ανοίγουν πιο γρήγορα· αποδεσμεύεται όταν ένα πρόγραμμα χρειάζεται τον χώρο",
   "Fill the screen, edges cut off": "Γέμισμα οθόνης, με κομμένες άκρες",
   "Finance": "Οικονομικά",

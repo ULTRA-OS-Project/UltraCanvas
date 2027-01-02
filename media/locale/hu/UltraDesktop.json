@@ -454,6 +454,7 @@
   "Exchange rates": "Devizaárfolyamok",
   "Feels like {0}": "Hőérzet: {0}",
   "File transfer": "Fájlátvitel",
+  "Files cannot be opened with {0} from the taskbar.": "A tálcáról nem nyithatók meg fájlok ezzel: {0}.",
   "Files kept in memory so that they open faster; given back when a program needs the room": "A memóriában tartott fájlok, hogy gyorsabban nyíljanak meg; felszabadul, ha egy programnak kell a hely",
   "Fill the screen, edges cut off": "Képernyő kitöltése, levágott szélekkel",
   "Finance": "Pénzügyek",

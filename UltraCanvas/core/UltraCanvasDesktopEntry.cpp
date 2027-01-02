@@ -573,7 +573,13 @@ namespace UltraCanvas {
                     continue;
                 }
                 const char code = token[++i];
-                if (code == '%') expanded += '%';
+                if (code == '%') {
+                    expanded += '%';
+                } else if ((code == 'f' || code == 'u') && !files.empty()) {
+                    // "--open=%f": one file, as a part of the argument.
+                    expanded += files.front();
+                    inserted = true;
+                }
                 // Any other embedded field code expands to nothing.
             }
             argv.push_back(expanded);
@@ -581,6 +587,23 @@ namespace UltraCanvas {
         if (argv.empty()) return argv;
         if (!inserted) argv.insert(argv.end(), files.begin(), files.end());
         return argv;
+    }
+
+    DesktopEntryFiles DesktopEntryTakesFiles(const UCDesktopEntry& entry) {
+        if (!entry.appUserModelId.empty()) return DesktopEntryFiles::NoFiles;
+        if (!entry.shortcutPath.empty()) {
+            return entry.program.empty() ? DesktopEntryFiles::NoFiles : DesktopEntryFiles::Many;
+        }
+        DesktopEntryFiles takes = DesktopEntryFiles::NoFiles;
+        for (const std::string& token : TokenizeExec(entry.exec)) {
+            if (token == "%F" || token == "%U") return DesktopEntryFiles::Many;
+            for (size_t i = 0; i + 1 < token.size(); ++i) {
+                if (token[i] != '%') continue;
+                const char code = token[++i];   // "%%f" is a percent and an f
+                if (code == 'f' || code == 'u') takes = DesktopEntryFiles::One;
+            }
+        }
+        return takes;
     }
 
 } // namespace UltraCanvas

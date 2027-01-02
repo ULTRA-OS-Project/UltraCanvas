@@ -23,7 +23,7 @@
 # mingw-w64-clang-x86_64-nsis`; on Linux `apt install nsis` builds the same
 # installer), else NSIS for Windows where its installer puts it (Program
 # Files) - CLANGARM64 has no NSIS package, and the CI runners carry that one.
-# MAKENSIS names another.
+# MAKENSIS names another. Needs Python 3 for the file types.
 #
 # Generates, in a temporary folder:
 #   - the Start-menu list (the suite): one entry per application, where an
@@ -34,6 +34,8 @@
 #   - the removal list: every file it installs and every folder, deepest
 #     first, so the uninstaller removes exactly those and leaves a folder
 #     that still holds something of the user's;
+#   - the file types (scripts/windows_file_types.py): which of the programs
+#     it installs opens what, from their desktop entries;
 #   - the installer's icon from media/appicon/UltraCanvas.png (with --app,
 #     the application's own), when ImageMagick is there to convert it;
 #   - the pictures of the desktop layout page (the suite), from the drawings
@@ -233,6 +235,16 @@ while IFS= read -r d; do
 done
 echo "  Uninstaller: $(grep -c '^Delete' "$REMOVE") files, $(grep -c '^RMDir' "$REMOVE") folders"
 
+# ===== THE FILE TYPES =====
+# An application that opens no files (UltraMail on its own) has none to list.
+FILE_TYPES="$WORK/file-types.nsh"
+PYTHON="$(command -v python3 || command -v python || true)"
+if [ -z "$PYTHON" ]; then
+    echo "Error: python3 is needed to list the file types the programs open (scripts/windows_file_types.py)" >&2
+    exit 1
+fi
+"$PYTHON" "$SCRIPT_DIR/scripts/windows_file_types.py" --dist "$DIST" --app "$APP" --output "$FILE_TYPES"
+
 # ===== THE ICON =====
 ICON_DEFINE=()
 MAGICK=""
@@ -284,6 +296,9 @@ DEFINES=("-DUC_VERSION=$VERSION"
          "-DUC_OUTFILE=$(native_path "$OUTFILE")"
          "-DUC_REMOVE=$(native_path "$REMOVE")"
          "-DUC_LICENSE=$(native_path "$SCRIPT_DIR/LICENSE")")
+if grep -q UC_FILE_PROGRAM "$FILE_TYPES"; then
+    DEFINES+=("-DUC_FILE_TYPES=$(native_path "$FILE_TYPES")")
+fi
 if [ -n "$APP" ]; then
     DEFINES+=("-DUC_APP=$APP"
               "-DUC_PRODUCT=$(nsis_quote "$PRODUCT")"

@@ -175,6 +175,34 @@ int main() {
     CheckEqual(Join(DesktopEntryCommand(dropped, {"/tmp/b"})),
                "app --flag=100% /tmp/b",
                "%i/%c/%k are dropped and %% is a literal percent");
+    UCDesktopEntry inside;
+    inside.exec = "app --open=%f --zoom=50%%";
+    CheckEqual(Join(DesktopEntryCommand(inside, {"/tmp/b"})), "app --open=/tmp/b --zoom=50%",
+               "a %f inside an argument is the file there");
+
+    // How many files an application takes a start: what a drop on its icon
+    // may bring.
+    auto takes = [](const std::string& exec) {
+        UCDesktopEntry e;
+        e.exec = exec;
+        return DesktopEntryTakesFiles(e);
+    };
+    Check(takes("app %F") == DesktopEntryFiles::Many && takes("app --new %U") == DesktopEntryFiles::Many,
+          "%F and %U take many files");
+    Check(takes("app %f") == DesktopEntryFiles::One && takes("app %u") == DesktopEntryFiles::One &&
+                  takes("app --open=%f") == DesktopEntryFiles::One,
+          "%f and %u take one, also inside an argument");
+    Check(takes("app") == DesktopEntryFiles::NoFiles && takes("app %i %c") == DesktopEntryFiles::NoFiles &&
+                  takes("app 100%%f") == DesktopEntryFiles::NoFiles && takes("") == DesktopEntryFiles::NoFiles,
+          "without a file code it takes none, and %%f is no code");
+    UCDesktopEntry shortcut;
+    shortcut.shortcutPath = "C:\\Start Menu\\App.lnk";
+    Check(DesktopEntryTakesFiles(shortcut) == DesktopEntryFiles::NoFiles, "a shortcut that names no program takes none");
+    shortcut.program = "C:\\Programs\\App.exe";
+    Check(DesktopEntryTakesFiles(shortcut) == DesktopEntryFiles::Many, "one that does takes them all");
+    shortcut.appUserModelId = "Some.App_1!App";
+    Check(DesktopEntryTakesFiles(shortcut) == DesktopEntryFiles::NoFiles, "a Microsoft Store application takes none");
+
     // A value has escapes of its own under Exec's quoting: a dollar and a
     // quote in a quoted argument are written \\$ and \\", a backslash \\\\.
     const fs::path escaped = root / "applications" / "Escaped.desktop";

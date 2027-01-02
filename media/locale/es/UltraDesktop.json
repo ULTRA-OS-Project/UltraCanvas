@@ -454,6 +454,7 @@
   "Exchange rates": "Tipos de cambio",
   "Feels like {0}": "Sensación térmica {0}",
   "File transfer": "Transferencia de archivos",
+  "Files cannot be opened with {0} from the taskbar.": "No se pueden abrir archivos con {0} desde la barra de tareas.",
   "Files kept in memory so that they open faster; given back when a program needs the room": "Archivos que se conservan en la memoria para que se abran más rápido; se libera cuando un programa necesita el espacio",
   "Fill the screen, edges cut off": "Llenar la pantalla, bordes recortados",
   "Finance": "Finanzas",

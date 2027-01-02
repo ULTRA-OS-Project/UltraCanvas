@@ -457,6 +457,7 @@
   "Exchange rates": "Kursy walut",
   "Feels like {0}": "Odczuwalna {0}",
   "File transfer": "Przesyłanie plików",
+  "Files cannot be opened with {0} from the taskbar.": "Z paska zadań nie można otwierać plików w programie {0}.",
   "Files kept in memory so that they open faster; given back when a program needs the room": "Pliki trzymane w pamięci, aby otwierały się szybciej; zwalniana, gdy program potrzebuje miejsca",
   "Fill the screen, edges cut off": "Wypełnij ekran, brzegi obcięte",
   "Finance": "Finanse",

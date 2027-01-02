@@ -451,6 +451,7 @@
   "Exchange rates": "為替レート",
   "Feels like {0}": "体感温度 {0}",
   "File transfer": "ファイル転送",
+  "Files cannot be opened with {0} from the taskbar.": "タスクバーから {0} でファイルを開くことはできません。",
   "Files kept in memory so that they open faster; given back when a program needs the room": "すばやく開けるようメモリに保持しているファイル。プログラムが領域を必要とすると解放されます",
   "Fill the screen, edges cut off": "画面いっぱいに表示（端は切れます）",
   "Finance": "ファイナンス",

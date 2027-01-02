@@ -48,6 +48,7 @@
 #include "UltraDesktopIdleWatch.h"
 #include "UltraDesktopAppOrder.h"
 #include "UltraDesktopSettings.h"
+#include "UltraDesktopTaskbarDrops.h"
 #include "UltraDesktopToolbarClock.h"
 #include "UltraDesktopTraffic.h"
 
@@ -155,6 +156,18 @@ public:
     // An application was started from the Apps window or a taskbar pin:
     // first in the Apps window's Recent (DesktopSettings::recentApps).
     void NoteAppStarted(const UltraCanvas::UCDesktopEntry& entry);
+    // Starts an application from the taskbar, with files it is to open, and
+    // notes that; says why when it cannot be started.
+    void StartApplication(const UltraCanvas::UCDesktopEntry& entry, const std::vector<std::string>& files = {});
+    // Files dropped on an application's button (taskbarDrops_). `entry` null:
+    // no installed application is known for the button; `name` is what the
+    // button calls it. Says so when it opens no files.
+    void OpenFilesWith(const UltraCanvas::UCDesktopEntry* entry, const std::string& name,
+                       const std::vector<std::string>& files);
+    // The installed application a running button stands for, by its first
+    // window; null when none is known for it. Good until the next call of
+    // Applications().
+    const UltraCanvas::UCDesktopEntry* RunningApplication(const std::string& key);
     void OpenTasks();
     // The RAM disc button: UltraFiler shows its RAM disc, or opens the New
     // RAM disc dialog when there is none (DesktopSettings::ramDiscPath is
@@ -944,6 +957,8 @@ private:
     std::map<std::string, uint64_t> trayBalloons_;
     // Item id -> the icon's menu as data, for the right click.
     std::map<std::string, std::vector<UltraCanvas::DesktopTrayMenuItem>> trayMenus_;
+    // Files dropped on the taskbar's buttons, on every screen
+    UltraDesktopTaskbarDrops taskbarDrops_;
     UltraCanvas::TimerId uiTimer_ = 0;
     int ticksSinceNotices_ = 0;
     int ticksSinceMinimized_ = 0;   // KeepMinimizedWindowsHidden, every kMinimizedTicks

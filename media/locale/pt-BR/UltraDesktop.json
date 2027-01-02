@@ -225,6 +225,7 @@
   "Every desktop": "Todas as áreas de trabalho",
   "Feels like {0}": "Sensação térmica {0}",
   "File transfer": "Transferência de arquivos",
+  "Files cannot be opened with {0} from the taskbar.": "Não é possível abrir arquivos com {0} pela barra de tarefas.",
   "Files kept in memory so that they open faster; given back when a program needs the room": "Arquivos mantidos na memória para abrirem mais rápido; é liberada quando um programa precisa do espaço",
   "Finance": "Finanças",
   "Find an application…": "Localizar um aplicativo…",

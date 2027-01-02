@@ -454,6 +454,7 @@
   "Exchange rates": "Döviz kurları",
   "Feels like {0}": "Hissedilen: {0}",
   "File transfer": "Dosya aktarımı",
+  "Files cannot be opened with {0} from the taskbar.": "Dosyalar görev çubuğundan {0} ile açılamaz.",
   "Files kept in memory so that they open faster; given back when a program needs the room": "Daha hızlı açılsınlar diye bellekte tutulan dosyalar; bir program yere ihtiyaç duyunca boşaltılır",
   "Fill the screen, edges cut off": "Ekranı doldur, kenarlar kesilir",
   "Finance": "Finans",

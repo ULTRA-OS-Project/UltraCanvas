@@ -1856,6 +1856,7 @@ jobs:
             -DULTRACANVAS_BUILD_VECTOR_FORMAT_TESTS=ON \
             -DULTRACANVAS_BUILD_JXL_TESTS=ON \
             -DULTRACANVAS_BUILD_HEIF_TESTS=ON \
+            -DULTRACANVAS_BUILD_OPEN_FILES_TESTS=ON \
             -DULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS=ON \
             -DULTRACANVAS_BUILD_STARTPAGE_TESTS=ON \
             -DULTRACANVAS_BUILD_DEVICE_TLS_TESTS=ON \
@@ -2686,6 +2687,16 @@ jobs:
         working-directory: build
         run: ctest --output-on-failure --no-tests=error -R "^EmojiSettingsTest$"
 
+      # Files from Finder and the Dock reach an application, and what is on
+      # the command line is not handed over a second time (MacOpenFilesTest);
+      # they arrive where a later start's files do (OpenFilesTest).
+      # ULTRACANVAS_BUILD_OPEN_FILES_TESTS builds both without BUILD_TESTS;
+      # Linux runs the second in the full pass.
+      - name: Run open-files tests (macOS)
+        if: runner.os == 'macOS'
+        working-directory: build
+        run: ctest --output-on-failure --no-tests=error -R "^(OpenFilesTest|MacOpenFilesTest)$"
+
       # The UltraMessage suite on Windows, which ULTRACANVAS_BUILD_ULTRAMESSAGE_TESTS
       # builds there but nothing ran: the channel through Windows' named
       # pipes, and the Windows adapters against the runner's desktop - the
@@ -3137,14 +3148,15 @@ jobs:
       # in its filter box. It opens a real window and takes its applications
       # from the test (Hooks::applications), so it depends on nothing the
       # runner has installed.
-      - name: Run the UltraDesktop Apps window test on a virtual display (Linux)
+      # And its taskbar: files dropped on a button open in that application.
+      - name: Run the UltraDesktop window tests on a virtual display (Linux)
         if: runner.os == 'Linux'
         working-directory: build
         env:
           ULTRACANVAS_TEST_DISPLAY_REQUIRED: 1
         run: >-
           xvfb-run -a -s "-screen 0 1280x800x24"
-          ctest --output-on-failure --no-tests=error --timeout 300 -R "^UltraDesktopAppStarterTest$"
+          ctest --output-on-failure --no-tests=error --timeout 300 -R "^(UltraDesktopAppStarterTest|UltraDesktopTaskbarDropsTest)$"
 
       # An input dialog shows its whole prompt: it wraps, and the window
       # grows to the height the lines and the field need. The suite opens
@@ -3486,7 +3498,10 @@ jobs:
       # console companions, and the uninstaller removes exactly what it put
       # there. /D= and _?= must be last and unquoted, hence a path
       # without spaces. /LAYOUT= is the desktop layout page's choice, which
-      # UltraDesktop must have kept.
+      # UltraDesktop must have kept. Markdown is UltraTexter's unless the
+      # runner has a program for it, and a type another program opens stays
+      # with it, without Windows asking (UltraCanvasFileTypes.nsh; who really
+      # starts is what windows-setup.yml tests).
       - name: Install and uninstall the installer (Windows)
         if: runner.os == 'Windows' && env.SKIP_WINDOWS_PACKAGE != 'true'
         shell: pwsh
@@ -3503,6 +3518,23 @@ jobs:
             Remove-Item -Recurse -Force 'wrong-cpu'
             'The arm64 setup refuses this machine'
           }
+          # The program Windows opens a type with, asked the way UltraFiler
+          # asks (AssocQueryString, ASSOCSTR_EXECUTABLE).
+          Add-Type -Namespace InstallTest -Name Shell -MemberDefinition '[DllImport("shlwapi.dll", CharSet = CharSet.Unicode)] public static extern int AssocQueryStringW(int flags, int what, string type, string extra, System.Text.StringBuilder text, ref int size);'
+          function Get-Opener([string]$type) {
+            $size = 1024
+            $text = New-Object System.Text.StringBuilder $size
+            if ([InstallTest.Shell]::AssocQueryStringW(0, 2, $type, [NullString]::Value, $text, [ref]$size) -eq 0) { $text.ToString() } else { '' }
+          }
+          function Get-DefaultClass([string]$type) { (Get-ItemProperty "Registry::HKEY_CLASSES_ROOT\$type" -ErrorAction SilentlyContinue).'(default)' }
+          $classes = 'HKCU:\Software\Classes'
+          # A type of ours another program opens: .ucraster stays with it.
+          $other = 'UltraCanvasInstallTest.Other'
+          New-Item -Path "$classes\$other\shell\open\command" -Force | Set-ItemProperty -Name '(default)' -Value "`"$env:WINDIR\notepad.exe`" `"%1`""
+          New-Item -Path "$classes\.ucraster" -Force | Set-ItemProperty -Name '(default)' -Value $other
+          $markdownBefore = Get-DefaultClass '.md'
+          $markdownChosen = Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.md\UserChoice'
+          "Markdown before: default class '$markdownBefore', chosen by the user: $markdownChosen, opens with '$(Get-Opener '.md')'"
           $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S', '/LAYOUT=dock', "/D=$dir" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "The installer exited with $($p.ExitCode)" }
           $desktopSettings = Join-Path $env:APPDATA 'ultraos\desktop.json'
@@ -3554,6 +3586,25 @@ jobs:
           if (-not (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\UltraCanvas' -ErrorAction SilentlyContinue)) {
             throw 'No Apps & features entry'
           }
+          function Assert-FileTypes([string]$after) {
+            $texter = Join-Path $dir 'Texter.exe'
+            $command = (Get-ItemProperty "$classes\UltraCanvas.Texter.md\shell\open\command" -ErrorAction SilentlyContinue).'(default)'
+            if ($markdownBefore -or $markdownChosen) {
+              if ((Get-DefaultClass '.md') -ne $markdownBefore) { throw "After $($after): .md was taken from '$markdownBefore'" }
+              if ($command) { throw "After $($after): UltraTexter is offered for .md, and Windows asks" }
+            } else {
+              if ((Get-DefaultClass '.md') -ne 'UltraCanvas.Texter.md') { throw "After $($after): .md is '$(Get-DefaultClass '.md')', not UltraTexter's" }
+              if ($command -ne "`"$texter`" `"%1`"") { throw "After $($after): UltraTexter's Markdown class runs '$command'" }
+            }
+            if ((Get-Item "$classes\Applications\Texter.exe\SupportedTypes").Property -notcontains '.md') { throw "After $($after): UltraTexter does not name .md" }
+            $video = Get-Opener '.ultravideo'
+            if ((Test-Path (Join-Path $dir 'UltraVideo.exe')) -and $video -ne (Join-Path $dir 'UltraVideo.exe')) { throw "After $($after): .ultravideo opens with '$video'" }
+            if ((Get-DefaultClass '.ucraster') -ne $other) { throw "After $($after): .ucraster was taken from another program" }
+            if ((Split-Path -Leaf (Get-Opener '.ucraster')) -ne 'notepad.exe') { throw "After $($after): .ucraster opens with '$(Get-Opener '.ucraster')', not the program that had it" }
+            if (-not (Get-ItemProperty 'HKCU:\Software\RegisteredApplications' -ErrorAction SilentlyContinue).UltraTexter) { throw "After $($after): UltraTexter is not in Default apps" }
+            "File types after $($after): .md opens with '$(Get-Opener '.md')', .ultravideo with '$video', .ucraster with '$(Get-Opener '.ucraster')'"
+          }
+          Assert-FileTypes 'the install'
           # Programs of the installation running while it is installed again
           # and taken out: one in the background as UltraDesktop starts it
           # (UltraClipboard --background) and one with a window. Their .exe
@@ -3581,6 +3632,7 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "The installer, run again over running programs, exited with $($p.ExitCode)" }
           Assert-NoInstalledProgram 'the second install'
           "Installed again over running programs"
+          Assert-FileTypes 'the second install'
           Start-InstalledPrograms
           # A notification identity as an application writes it at its start,
           # in the 64-bit registry the programs see (not the 32-bit
@@ -3600,6 +3652,18 @@ jobs:
           if ($left.Count -gt 0) { throw "Left behind: $(($left | Select-Object -First 10 | ForEach-Object FullName) -join ', ')" }
           if (Test-Path "HKCU:\Software\Classes\CLSID\$class") { throw "A notification activator's class was left behind" }
           if (Test-Path $notify) { throw 'The list of notification identities was left behind' }
+          $left = @(Get-ChildItem $classes | Where-Object { $_.PSChildName -like 'UltraCanvas.*' } | ForEach-Object PSChildName)
+          $left += @(Get-ChildItem $classes | Where-Object { $_.PSChildName -like '.*' } | ForEach-Object {
+            if ("$($_.GetValue(''))" -like 'UltraCanvas.*') { $_.PSChildName }
+            $offers = $_.OpenSubKey('OpenWithProgids')
+            if ($offers) { $offers.GetValueNames() | Where-Object { $_ -like 'UltraCanvas.*' } }
+          })
+          if ($left.Count -gt 0) { throw "File types were left behind: $(($left | Select-Object -First 10) -join ', ')" }
+          if (Test-Path 'HKCU:\Software\UltraCanvas\Capabilities') { throw 'The list of file types was left behind' }
+          if ((Get-DefaultClass '.md') -ne $markdownBefore) { throw "Uninstalled, .md is '$(Get-DefaultClass '.md')', not '$markdownBefore'" }
+          if ((Get-DefaultClass '.ucraster') -ne $other) { throw "Uninstalling took another program's default for .ucraster" }
+          Remove-Item -Recurse -Force "$classes\$other", "$classes\.ucraster"
+          "File types: none left, the other program's kept"
           # The folder can outlive the uninstaller for a moment: the shell
           # may still hold it while it drops the removed shortcuts (a pull
           # request that changes no packaging failed here while main at the

@@ -454,6 +454,7 @@
   "Exchange rates": "Valuuttakurssit",
   "Feels like {0}": "Tuntuu kuin {0}",
   "File transfer": "Tiedostonsiirto",
+  "Files cannot be opened with {0} from the taskbar.": "Tiedostoja ei voi avata tehtäväpalkista ohjelmalla {0}.",
   "Files kept in memory so that they open faster; given back when a program needs the room": "Muistissa pidettäviä tiedostoja, jotta ne avautuvat nopeammin; vapautetaan, kun jokin ohjelma tarvitsee tilan",
   "Fill the screen, edges cut off": "Täytä näyttö, reunat rajataan",
   "Finance": "Talous",

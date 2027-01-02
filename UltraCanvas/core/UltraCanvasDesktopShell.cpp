@@ -842,6 +842,14 @@ const UCDesktopEntry* UltraCanvasDesktopShell::MatchApplication(const DesktopWin
 bool UltraCanvasDesktopShell::LaunchApplication(const UCDesktopEntry& entry,
                                                 const std::vector<std::string>& files,
                                                 std::string* error) {
+    if (files.size() > 1 && DesktopEntryTakesFiles(entry) == DesktopEntryFiles::One) {
+        // It takes one file a start (%f, %u): the desktop-entry format asks
+        // for a start with each of them.
+        for (const std::string& file : files) {
+            if (!LaunchApplication(entry, {file}, error)) return false;
+        }
+        return true;
+    }
     if (!entry.appUserModelId.empty()) {
         // A Microsoft Store application: no program file to hand files to -
         // it opens them from its own dialog.
@@ -899,6 +907,12 @@ bool UltraCanvasDesktopShell::LaunchApplication(const UCDesktopEntry& entry,
                                                 const DesktopLaunchOptions& options,
                                                 std::string* error) {
     if (!options.Any()) return LaunchApplication(entry, files, error);
+    if (files.size() > 1 && DesktopEntryTakesFiles(entry) == DesktopEntryFiles::One) {
+        for (const std::string& file : files) {   // a start each, as above
+            if (!LaunchApplication(entry, {file}, options, error)) return false;
+        }
+        return true;
+    }
     if (!entry.appUserModelId.empty()) {
         if (error) {
             *error = "\"" + entry.name + "\" is a Microsoft Store application: it starts neither as "

@@ -189,6 +189,31 @@ In the code a screen is a `DeskScreen` (its window, bars and the elements on
 them); `at_` is the one being built, refreshed or clicked, `ForEachScreen`
 does one thing on all of them.
 
+### Files dropped on the taskbar's buttons
+
+A file dropped on a pin or a running application's button is opened with that
+application (`UltraDesktopTaskbarDrops`, `UltraDesktopWindow::OpenFilesWith`):
+it is started with the files through
+`UltraCanvasDesktopShell::LaunchApplication`, and one that runs only once hands
+them to the window it has. A running button's application is the installed one
+`MatchApplication` finds for its first window. On the UltraFiler button the
+files go to the file manager of the settings (`filerProgram`), which shows them
+in their folder.
+
+- Whether an application opens files is what its entry says
+  (`DesktopEntryTakesFiles`: a `%f`, `%F`, `%u` or `%U` in `Exec=`; a Start
+  menu shortcut that names its program). Only such a button lights up under the
+  drag. A drop on another - a Microsoft Store application, a program without a
+  file code, a window no installed application is known for - shows a message.
+- The kinds of file an application opens are not looked at: it says itself when
+  it cannot read one.
+- The drag is followed by an event filter of the window the buttons are in
+  (`UltraDesktopTaskbarDrops::Watch`, called at the end of `BuildScreen`), since
+  a drag from another program sends the elements under it no enter or leave.
+  Buttons in another window need a `Watch` of that window.
+- A Save dialog's file icon is for a folder, not for an application: no button
+  takes it.
+
 ### The order of the running applications
 
 `appOrder` - UOS-Settings, *Desktop > Taskbar > App order*:

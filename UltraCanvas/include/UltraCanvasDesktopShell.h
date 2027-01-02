@@ -574,6 +574,8 @@ namespace UltraCanvas {
         // Start an application from its entry, detached: the launcher is never
         // its parent and never waits for it. An entry from a Windows shortcut
         // opens the shortcut, as Explorer does. False with the reason in `error`.
+        // Several files for one that takes a single file a start
+        // (DesktopEntryTakesFiles) are as many starts.
         static bool LaunchApplication(const UCDesktopEntry& entry,
                                       const std::vector<std::string>& files = {},
                                       std::string* error = nullptr);

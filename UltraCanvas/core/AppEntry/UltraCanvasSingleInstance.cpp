@@ -373,8 +373,10 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasSingleInstance::Listen(Handler handler) {
-        if (watch_.joinable() || !lock_.IsHeld()) return;
+        if (watch_.joinable()) return;
         handler_ = std::make_shared<Handler>(std::move(handler));
+        TakeOpenFiles(handler_);   // without the lock too: they come from the system, not from a later start
+        if (!lock_.IsHeld()) return;
         live_ = std::make_shared<std::atomic<bool>>(true);
         {
             std::lock_guard<std::mutex> bus(busMutex_);
@@ -389,6 +391,7 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasSingleInstance::Close() {
+        LeaveOpenFiles();
         {
             std::lock_guard<std::mutex> wait(watchMutex_);
             watchStop_ = true;
@@ -418,9 +421,26 @@ namespace UltraCanvas {
         LastHandOffFailure() = HandOffFailure();
         return lock_.Acquire(lockPath) == InstanceLockResult::Acquired ? Start::First : Start::AlreadyRunning;
     }
-    void UltraCanvasSingleInstance::Listen(Handler) {}
-    void UltraCanvasSingleInstance::Close() {}
+    void UltraCanvasSingleInstance::Listen(Handler handler) {
+        TakeOpenFiles(std::make_shared<Handler>(std::move(handler)));
+    }
+    void UltraCanvasSingleInstance::Close() { LeaveOpenFiles(); }
 #endif
+
+    void UltraCanvasSingleInstance::TakeOpenFiles(const std::shared_ptr<Handler>& handler) {
+        auto* app = UltraCanvasApplicationBase::GetCurrent();
+        if (!app || !*handler || app->HasOpenFilesHandler()) return;
+        app->SetOpenFilesHandler([handler](const std::vector<std::string>& paths) {
+            (*handler)(MakeOpenRequest(paths));
+        });
+        takesOpenFiles_ = true;
+    }
+
+    void UltraCanvasSingleInstance::LeaveOpenFiles() {
+        if (!takesOpenFiles_) return;
+        takesOpenFiles_ = false;
+        if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->SetOpenFilesHandler(nullptr);
+    }
 
     void UltraCanvasSingleInstance::TakeOverOlderCopies(std::string version, bool endCopiesThatCannotYield) {
         version_ = std::move(version);

@@ -101,10 +101,29 @@ backslash escapes inside them - under the format's own escapes, which
 the file) and its field codes are expanded: `%f`, `%F`,
 `%u` and `%U` are replaced by the files, `%i`, `%c`, `%k` and unknown codes
 are dropped, `%%` is a literal percent, and an entry with no file code at all
-gets the files appended. The result is ready for `exec()`; launching it —
+gets the files appended. A `%f` or `%u` inside an argument (`--open=%f`) is the
+first file, there. The result is ready for `exec()`; launching it —
 detached, with the right working directory — is
 [`UltraCanvasFileAssociations`](UltraCanvasFileAssociations.md)'s
 `OpenWithApplicationPath`, which accepts a `.desktop` path directly.
+
+All the files go into the one command, also in place of `%f` and `%u`, which
+mean one file a start. How many an application takes is a question of its own,
+for what hands it files a person chose - a file dropped on its icon:
+
+```cpp
+switch (UltraCanvas::DesktopEntryTakesFiles(entry)) {
+    case UltraCanvas::DesktopEntryFiles::NoFiles: break;   // do not offer it files
+    case UltraCanvas::DesktopEntryFiles::One:     break;   // %f, %u: a start with each
+    case UltraCanvas::DesktopEntryFiles::Many:    break;   // %F, %U: all at once
+}
+```
+
+A Windows shortcut or a macOS bundle in the application list (`shortcutPath`)
+says nothing about it and counts as `Many` when it names its `program`; a
+Microsoft Store application (`appUserModelId`) takes none.
+[`UltraCanvasDesktopShell::LaunchApplication`](UltraCanvasDesktopShell.md)
+starts a `One` application once for each file.
 
 ## Where it is used
 

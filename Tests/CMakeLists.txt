@@ -1815,6 +1815,32 @@ else()
     message(STATUS "  UltraDesktopAppStarterTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== ULTRADESKTOP TASKBAR DROPS TEST =====
+# Files dropped on a button of the taskbar: which one is lit under the drag
+# and which one gets them (Apps/UltraDesktop/ui/UltraDesktopTaskbarDrops.h),
+# with the events of a file drag sent to a bar in a real window. Skips itself
+# without a display, as the Apps window's test does.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building UltraDesktopTaskbarDropsTest...")
+    add_executable(UltraDesktopTaskbarDropsTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopTaskbarDropsTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopTaskbarDrops.cpp
+    )
+    target_include_directories(UltraDesktopTaskbarDropsTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(UltraDesktopTaskbarDropsTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraDesktopTaskbarDropsTest PRIVATE UltraCanvas)
+    set_target_properties(UltraDesktopTaskbarDropsTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UltraDesktopTaskbarDropsTest COMMAND UltraDesktopTaskbarDropsTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraDesktopTaskbarDropsTest")
+else()
+    message(STATUS "  UltraDesktopTaskbarDropsTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== UTF-8 FIND ALL TEST =====
 # utf8_find_all returns the same matches as a utf8_find loop, in one pass: the
 # loop was quadratic and hung UltraTexter's search bar on a large file.
@@ -12299,6 +12325,11 @@ if(TARGET UltraCanvas)
 else()
     message(STATUS "  SingleInstanceTakeOverTest skipped (UltraCanvas target not present)")
 endif()
+
+# OpenFilesTest (and MacOpenFilesTest on macOS): in their own file, so the
+# macOS CI rows build them without the full suite
+# (ULTRACANVAS_BUILD_OPEN_FILES_TESTS in the top-level CMakeLists.txt).
+include(${CMAKE_CURRENT_SOURCE_DIR}/OpenFilesTests.cmake)
 
 # StartPageTest and AppSettingsTest: defined in StartPageTests.cmake, which
 # the top level also includes on its own under

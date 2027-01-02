@@ -769,6 +769,7 @@ void UltraDesktopWindow::BuildScreen() {
         LayoutForSize(static_cast<float>(w), static_cast<float>(h));
     };
     ReserveBarEdges();
+    if (const auto pins = at_->pinsBar.lock()) taskbarDrops_.Watch(pins->GetWindow());
 }
 
 // ===== THE LAYOUTS =====
@@ -1376,19 +1377,23 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildPinnedGroup(bool ve
     // UltraFiler in its own colours, and the button its windows are on
     // (OnFilerToggled); another file manager keeps the bar's folder glyph
     // and its windows stay on the running bar.
+    std::shared_ptr<UltraCanvasButton> filer;
     if (FilerIsUltraFiler()) {
-        auto filer = AddBarToggle(pinned, "filer", "UltraFiler", AppIconPath("UltraFiler.svg"), "",
-                                  [this](bool on) { OnFilerToggled(on); });
+        filer = AddBarToggle(pinned, "filer", "UltraFiler", AppIconPath("UltraFiler.svg"), "",
+                             [this](bool on) { OnFilerToggled(on); });
         filer->SetUseIconAsMask(false);
         // On the release, as a running application's button.
         filer->SetToggleOnRelease(true);
         filer->onContextMenu = [this](int x, int y) { ShowFilerMenu(x, y); };
         at_->pinnedBar = pinned;
     } else {
-        AddBarButton(pinned, "filer", "UltraFiler", IconPath("ultrafiler.svg"),
-                     [this]() { OpenFiler(); });
+        filer = AddBarButton(pinned, "filer", "UltraFiler", IconPath("ultrafiler.svg"),
+                             [this]() { OpenFiler(); });
         at_->pinnedBar.reset();
     }
+    // A file dropped on it is shown in its folder, a folder is opened.
+    taskbarDrops_.Add(filer, {[]() { return true; },
+                              [this](const std::vector<std::string>& files) { LaunchFiler(files); }});
     // The user's own pins, in the order they were pinned, with the
     // applications' icons in their own colours.
     for (const UCDesktopEntry& entry : pinnedEntries_) {
@@ -1399,22 +1404,18 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildPinnedGroup(bool ve
                            [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
         }
         const UCDesktopEntry launched = entry;
-        auto button = pinned->AddButton("pin:" + PinKey(entry), text, entry.iconFile, [this, launched]() {
-            std::string error;
-            if (!UltraCanvasDesktopShell::LaunchApplication(launched, {}, &error)) {
-                debugOutput << "UltraDesktop: could not start " << launched.name << ": " << error << std::endl;
-                UltraCanvasAlert::Error(TrF("Could not start {0}: {1}", launched.name, error), "UltraDesktop", nullptr,
-                                        at_->window.get());
-                return;
-            }
-            NoteAppStarted(launched);
-        });
+        auto button = pinned->AddButton("pin:" + PinKey(entry), text, entry.iconFile,
+                                        [this, launched]() { StartApplication(launched); });
         StyleBarButton(button);
         ButtonStyle style = button->GetStyle();
         style.useIconAsMask = entry.iconFile.empty();
         button->SetStyle(style);
         button->SetTooltip(entry.name);
         button->onContextMenu = [this, launched](int x, int y) { ShowPinnedMenu(launched, x, y); };
+        taskbarDrops_.Add(button, {[launched]() { return DesktopEntryTakesFiles(launched) != DesktopEntryFiles::NoFiles; },
+                                   [this, launched](const std::vector<std::string>& files) {
+                                       OpenFilesWith(&launched, launched.name, files);
+                                   }});
     }
     // Their badges come with the next look at the windows (UpdatePinnedBadges).
     at_->pinsBar = pinned;
@@ -3172,6 +3173,34 @@ void UltraDesktopWindow::OpenAppStarter() {
     BringToUsedScreen(appStarter_->Window().get());
 }
 
+void UltraDesktopWindow::StartApplication(const UCDesktopEntry& entry, const std::vector<std::string>& files) {
+    std::string error;
+    if (!UltraCanvasDesktopShell::LaunchApplication(entry, files, &error)) {
+        debugOutput << "UltraDesktop: could not start " << entry.name << ": " << error << std::endl;
+        UltraCanvasAlert::Error(TrF("Could not start {0}: {1}", entry.name, error), "UltraDesktop", nullptr,
+                                at_->window.get());
+        return;
+    }
+    NoteAppStarted(entry);
+}
+
+void UltraDesktopWindow::OpenFilesWith(const UCDesktopEntry* entry, const std::string& name,
+                                       const std::vector<std::string>& files) {
+    if (!entry || DesktopEntryTakesFiles(*entry) == DesktopEntryFiles::NoFiles) {
+        UltraCanvasAlert::Info(TrF("Files cannot be opened with {0} from the taskbar.", name), "UltraDesktop", nullptr,
+                               at_->window.get());
+        return;
+    }
+    StartApplication(*entry, files);
+}
+
+const UCDesktopEntry* UltraDesktopWindow::RunningApplication(const std::string& key) {
+    const auto it = at_->runningGroups.find(key);
+    return it == at_->runningGroups.end()
+                   ? nullptr
+                   : UltraCanvasDesktopShell::MatchApplication(it->second.identity, Applications());
+}
+
 void UltraDesktopWindow::NoteAppStarted(const UCDesktopEntry& entry) {
     settings_.NoteAppStarted(PinKey(entry));
     SaveSettings();
@@ -4275,6 +4304,16 @@ void UltraDesktopWindow::ShowRunning(const WindowsByApplication& wanted) {
             };
             button->onHoverEnter = [this, key]() { HoverRunning(key); };
             button->onHoverLeave = [this, key]() { UnhoverRunning(key); };
+            // Files dropped on it: the application is started with them, and
+            // one that runs only once opens them in the window it has.
+            taskbarDrops_.Add(button, {[this, key]() {
+                                           const UCDesktopEntry* entry = RunningApplication(key);
+                                           return entry && DesktopEntryTakesFiles(*entry) != DesktopEntryFiles::NoFiles;
+                                       },
+                                       [this, key, name = group.name](const std::vector<std::string>& files) {
+                                           const UCDesktopEntry* entry = RunningApplication(key);
+                                           OpenFilesWith(entry, entry ? entry->name : name, files);
+                                       }});
             group.iconFile = iconFile;
             if (PanelLayout()) {
                 StyleRowButton(button, static_cast<float>(kPanelRowWidth));

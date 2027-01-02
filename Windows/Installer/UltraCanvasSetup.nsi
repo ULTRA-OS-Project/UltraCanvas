@@ -45,6 +45,9 @@
 ;   - "UltraDesktop" works in Run boxes (App Paths): Task Manager's "Run new
 ;     task" is the way back for a desktop that stopped responding
 ;     (UltraDesktop --restore-desktop).
+;   - File types: an application takes those nothing else opens, and
+;     UltraTexter Markdown. A type another program opens stays with it
+;     (UltraCanvasFileTypes.nsh).
 ;   - Uninstall: the Windows desktop first (UltraDesktop --restore-desktop:
 ;     no start at sign-in, beside Explorer or instead of it, the taskbar as
 ;     it was - and the account's shell setting cleared here as well, should
@@ -52,7 +55,7 @@
 ;     there - never anything else in the folder - and the notification
 ;     identities the applications registered for the account (their toasts'
 ;     AppUserModelIDs and activators, listed under
-;     HKCU\Software\UltraCanvas\Notifications).
+;     HKCU\Software\UltraCanvas\Notifications), and the file types.
 ;
 ; Defines (all given by the build script):
 ;   UC_VERSION    the framework version, "0.9.258"
@@ -61,6 +64,8 @@
 ;   UC_OUTFILE    the installer to write
 ;   UC_SHORTCUTS  the generated Start-menu list (CreateShortCut lines)
 ;   UC_REMOVE     the generated list of what to remove (Delete / RMDir lines)
+;   UC_FILE_TYPES optional: the generated list of file types
+;                 (scripts/windows_file_types.py); without it none is registered
 ;   UC_LICENSE    the licence text shown before installing
 ;   UC_ICON       optional: the installer's icon (.ico)
 ;   UC_LAYOUTS    optional: the folder with the layout page's pictures,
@@ -313,6 +318,15 @@ Function KeepDesktopLayout
   ${EndIf}
 FunctionEnd
 
+; ===== FILE TYPES =====
+; Before the section that reads the generated list: the macros it uses are
+; defined here. An application's own setup is the other installer that may
+; have a copy of a program.
+!ifdef UC_FILE_TYPES
+  !define UC_FILE_TYPES_OTHER "Software\UltraCanvas\AppSetup\$1"
+  !include "${__FILEDIR__}\UltraCanvasFileTypes.nsh"
+!endif
+
 ; ===== INSTALL =====
 Section "${PRODUCT}"
   ; Asked before anything is closed, so Cancel leaves everything running.
@@ -351,6 +365,11 @@ Section "${PRODUCT}"
   IfFileExists "$INSTDIR\UltraDesktop.exe" 0 +3
     WriteRegStr HKCU "${APP_PATHS_KEY}" "" "$INSTDIR\UltraDesktop.exe"
     WriteRegStr HKCU "${APP_PATHS_KEY}" "Path" "$INSTDIR"
+  !ifdef UC_FILE_TYPES
+    Call RegisterFileTypesStart
+    !include "${UC_FILE_TYPES}"
+    Call RegisterFileTypesEnd
+  !endif
   Call KeepDesktopLayout
   ; The desktop closed above, back the way it ran.
   Call StartDesktopAgain
@@ -576,6 +595,11 @@ Section "Uninstall"
   Call un.ProgramsClosed
 
   RMDir /r "$SMPROGRAMS\${PRODUCT}"
+
+  !ifdef UC_FILE_TYPES
+    Call un.RemoveFileTypes
+    Call un.FileTypesChanged
+  !endif
 
   ; What the installer put there, file by file; a folder only goes when it
   ; is empty, so nothing the user keeps in it is lost.

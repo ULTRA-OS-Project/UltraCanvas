@@ -152,6 +152,49 @@ if (UltraCanvas::FileAssociations::RunsCodeWhenOpened("invoice.pdf.exe")) {
 }
 ```
 
+### File types the Windows setup registers
+
+This service asks which program opens a file; on Windows our own programs are
+among the answers because the installers register them, the suite's and one
+application's (`Windows/Installer/UltraCanvasFileTypes.nsh`), for the account
+alone:
+
+- **What opens what** comes from the desktop entries' `MimeType=`, and which
+  application is first for a type from ULTRA OS's own list
+  (`ultraos-mimeapps.list`). `scripts/windows_file_types.py` turns both into
+  Windows' extensions. A new MIME type needs a row in its `EXTENSIONS`; its
+  test names the one that is missing.
+- **The double-click** goes to ours only where nothing opens the type: not
+  where the user chose a program, a program is the default, another one
+  offers itself, or Windows opens the kind of file itself. Of several of our
+  applications, the first in ULTRA OS's list gets it.
+- **Markdown** (`.md`, `.markdown`, `.mkd`) goes to UltraTexter also where
+  another program only offers itself. A choice the user made and another
+  program's default still stand.
+- ***Open with*** and *Settings > Apps > Default apps* list ours for the types
+  it takes. For any other type it is reached through *Open with > Choose
+  another app > Choose an app on your PC*.
+
+**Windows asks when two programs want a type.** From Windows 8 on, a second
+program offered for a type (`OpenWithProgids`, *Default apps*) makes Explorer
+put up its chooser instead of starting the default, until the user has picked
+one. No installer can pick for them. So ours is not even offered for a type
+another program opens - a `.docx` keeps starting Word without a question - and
+for Markdown Explorer may ask once, with UltraTexter in the list.
+UltraFiler does not ask: where the shell answers with its chooser,
+`HasDefaultApplication` and `OpenWithDefaultApplication` go by the default the
+type itself names (`OS/MSWindows/UltraCanvasWindowsDefaultProgram.h`).
+`Windows/Installer/FileTypesTest.ps1` opens files on a real Windows to check
+all of it (`.github/workflows/windows-setup.yml`).
+
+The uninstaller removes its own registrations and nothing else. With the suite
+and an application's own setup both installed, the one installed last opens
+the files, and uninstalling it hands them to the other. To change a type's
+program: *Open with > Choose another app* in Explorer, or *Default apps*.
+
+The MSIX package declares its file types in its manifest instead and never
+becomes a default ([UltraCanvasWindowsMSIX](UltraCanvasWindowsMSIX.md)).
+
 ## Prewarm / caching model
 
 Lookups are cached per extension and served under a mutex, so
@@ -216,6 +259,8 @@ code.
 
 ## Version
 
+- 1.5.1 (2027-01-02): Windows - a type that names a default program opens with
+  it although another program also offers itself and the shell would ask.
 - 1.5.0 (2026-12-24): `CanOpenFolders`; on Linux/BSD a folder opens in the
   file manager, whatever its name ends in and whichever other program
   registers for folders. With no program registered and no `xdg-open`, a

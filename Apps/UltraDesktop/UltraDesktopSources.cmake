@@ -36,6 +36,7 @@ set(ULTRADESKTOP_UI_SOURCES
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopStickerboard.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopSystemReading.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopDesktopIcons.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopTaskbarDrops.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopTasksWindow.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopVolumePanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWallpaperPictures.cpp
