@@ -1,0 +1,11 @@
+# systemctl enable --now ultrastore-portal-mail.timer
+[Unit]
+Description=UltraStore portal, the support mailboxes
+
+[Timer]
+OnBootSec=2min
+# After the end of the last run: two never read the same mailbox.
+OnUnitInactiveSec=5min
+
+[Install]
+WantedBy=timers.target

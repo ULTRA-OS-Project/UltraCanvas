@@ -22,7 +22,7 @@ from .accounts import factor_removal
 from .accounts.operators import opens
 from .affiliates.models import AffiliateProfile
 from .billing import refunds
-from .feedback import conversations
+from .feedback import conversations, mailboxes
 from .promote import direct, listing_ads
 from .promote.models import PolicyVersion
 from .shops import services as shops
@@ -148,6 +148,8 @@ def notices(user) -> list[dict]:
     if opens(user, "programmes") and settings.PROMOTE and PolicyVersion.current() is None:
         out.append({"kind": "policy", "text": "Advertising is on and no advertising policy is in force: advertisers accept nothing when they send an ad.",
                     "url": reverse("operator:policy")})
+    if opens(user, "feedback"):
+        out += [{"kind": "mailbox", "text": f"The mailbox {box['address']} could not be read for more than an hour: {box['trouble']}.", "url": reverse("operator:home")} for box in mailboxes.silent()]
     if opens(user, "verify"):
         out += [{"kind": "verify", "text": text, "url": reverse("operator:verify")} for text in verify.missing()]
     return out

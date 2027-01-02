@@ -90,14 +90,15 @@ class Help(models.Model):
     conversations.py): what it is about, how it came, and where somebody
     without an account reads it."""
 
-    APP, PAGE, TEAM = "app", "page", "team"
+    APP, PAGE, TEAM, MAIL = "app", "page", "team", "mail"
 
     item = models.OneToOneField(Item, on_delete=models.CASCADE, related_name="help")
     public_id = models.CharField(max_length=32, unique=True, default=_public_id, editable=False)
     secret = models.CharField(max_length=64, default=_secret, editable=False)
     about_kind = models.CharField(max_length=16, blank=True)
     about_ref = models.CharField(max_length=130, blank=True)
-    channel = models.CharField(max_length=16, default=APP)     # the application, the help page, or the team wrote first
+    channel = models.CharField(max_length=16, default=APP)     # the application, the help page, the team wrote first, or a mail
+    mailbox = models.CharField(max_length=16, blank=True, db_index=True)     # of a mail: to which (settings.MAILBOXES)
     email = models.EmailField(blank=True, db_index=True)       # of somebody without an account; an account's is the account's
     confirmed_at = models.DateTimeField(null=True, blank=True)
     waiting_since = models.DateTimeField(null=True, blank=True, db_index=True)   # for the team
@@ -113,6 +114,36 @@ class Help(models.Model):
 
     def __str__(self) -> str:
         return f"help {self.item_id}"
+
+
+class Mailbox(models.Model):
+    """How far a support mailbox was read (mailboxes.py)."""
+
+    name = models.CharField(max_length=16, unique=True)
+    uid_validity = models.PositiveBigIntegerField(default=0)   # the mail server's: another one, and its numbers begin anew
+    last_uid = models.PositiveBigIntegerField(default=0)
+    read_at = models.DateTimeField(null=True, blank=True)
+    trouble = models.CharField(max_length=200, blank=True)     # why it could not be read the last time
+
+    class Meta:
+        verbose_name_plural = "mailboxes"
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Mail(models.Model):
+    """A mail of a conversation, one that came or one that was sent: what
+    holds an answer to what it answers, and keeps one from being taken twice."""
+
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="mails")
+    key = models.CharField(max_length=64, unique=True)         # of its Message-ID
+    message_id = models.CharField(max_length=255, blank=True)
+    sent = models.BooleanField(default=False)
+    at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self) -> str:
+        return f"mail {self.pk} of {self.item_id}"
 
 
 class Entry(models.Model):

@@ -4,216 +4,247 @@
   "outro": "افتح UltraFeedback لقراءة المحادثة كاملة وللرد. يمكنك إيقاف هذه الرسائل من هناك.",
   "help_intro": "أجاب فريق ULTRA OS عن سؤالك «{title}»:",
   "help_began": "يكتب إليك فريق ULTRA OS بخصوص «{title}»:",
-  "help_outro": "اقرأ المحادثة كاملة وأجب هنا:"
+  "help_outro": "اقرأ المحادثة كاملة وأجب هنا:",
+  "help_mail_outro": "أجب عن هذه الرسالة لمتابعة الكتابة. الرسالة الإلكترونية لا تُظهر من أنت: لأي أمر يخص حسابك أو عملية شراء، اكتب هنا حيث يُتحقق من عنوانك أولاً:"
  },
  "ca": {
   "intro": "L'equip d'ULTRA OS ha respost al vostre comentari «{title}»:",
   "outro": "Obriu UltraFeedback per llegir tota la conversa i respondre. Allà podeu desactivar aquests correus.",
   "help_intro": "L'equip d'ULTRA OS ha respost la vostra pregunta «{title}»:",
   "help_began": "L'equip d'ULTRA OS us escriu sobre «{title}»:",
-  "help_outro": "Llegiu tota la conversa i responeu aquí:"
+  "help_outro": "Llegiu tota la conversa i responeu aquí:",
+  "help_mail_outro": "Responeu a aquest correu per continuar. Un correu no demostra qui sou: per a qualsevol cosa sobre el vostre compte o una compra, escriviu aquí, on primer es comprova la vostra adreça:"
  },
  "cs": {
   "intro": "Tým ULTRA OS odpověděl na vaši zpětnou vazbu „{title}“:",
   "outro": "Otevřete UltraFeedback, kde si přečtete celou konverzaci a můžete odpovědět. Tyto e-maily tam lze vypnout.",
   "help_intro": "Tým ULTRA OS odpověděl na váš dotaz „{title}“:",
   "help_began": "Tým ULTRA OS vám píše ohledně „{title}“:",
-  "help_outro": "Celou konverzaci si přečtete a odpovíte zde:"
+  "help_outro": "Celou konverzaci si přečtete a odpovíte zde:",
+  "help_mail_outro": "Chcete-li psát dál, odpovězte na tento e-mail. E-mail neukazuje, kdo jste: ve věcech svého účtu nebo nákupu pište zde, kde se nejprve ověří vaše adresa:"
  },
  "da": {
   "intro": "ULTRA OS-teamet har svaret på din tilbagemelding \"{title}\":",
   "outro": "Åbn UltraFeedback for at læse hele samtalen og svare. Du kan slå disse e-mails fra dér.",
   "help_intro": "ULTRA OS-teamet har svaret på dit spørgsmål “{title}”:",
   "help_began": "ULTRA OS-teamet skriver til dig om “{title}”:",
-  "help_outro": "Læs hele samtalen, og svar her:"
+  "help_outro": "Læs hele samtalen, og svar her:",
+  "help_mail_outro": "Svar på denne mail for at skrive videre. En mail viser ikke, hvem du er: Drejer det sig om din konto eller et køb, så skriv her, hvor din adresse først bliver kontrolleret:"
  },
  "de": {
   "intro": "Das ULTRA-OS-Team hat auf Ihre Rückmeldung „{title}“ geantwortet:",
   "outro": "Öffnen Sie UltraFeedback, um die ganze Unterhaltung zu lesen und zu antworten. Dort können Sie diese E-Mails auch abschalten.",
   "help_intro": "Das ULTRA-OS-Team hat Ihre Frage „{title}“ beantwortet:",
   "help_began": "Das ULTRA-OS-Team schreibt Ihnen wegen „{title}“:",
-  "help_outro": "Hier lesen Sie das ganze Gespräch und antworten:"
+  "help_outro": "Hier lesen Sie das ganze Gespräch und antworten:",
+  "help_mail_outro": "Antworten Sie auf diese E-Mail, um weiterzuschreiben. Eine E-Mail zeigt nicht, wer Sie sind: Zu Ihrem Konto oder einem Kauf schreiben Sie bitte hier, wo zuerst Ihre Adresse geprüft wird:"
  },
  "el": {
   "intro": "Η ομάδα του ULTRA OS απάντησε στο σχόλιό σας «{title}»:",
   "outro": "Ανοίξτε το UltraFeedback για να διαβάσετε όλη τη συζήτηση και να απαντήσετε. Εκεί μπορείτε να απενεργοποιήσετε αυτά τα email.",
   "help_intro": "Η ομάδα του ULTRA OS απάντησε στην ερώτησή σας «{title}»:",
   "help_began": "Η ομάδα του ULTRA OS σας γράφει σχετικά με «{title}»:",
-  "help_outro": "Διαβάστε όλη τη συζήτηση και απαντήστε εδώ:"
+  "help_outro": "Διαβάστε όλη τη συζήτηση και απαντήστε εδώ:",
+  "help_mail_outro": "Απαντήστε σε αυτό το μήνυμα για να συνεχίσετε. Ένα e-mail δεν δείχνει ποιος είστε: για οτιδήποτε αφορά τον λογαριασμό σας ή μια αγορά, γράψτε εδώ, όπου πρώτα ελέγχεται η διεύθυνσή σας:"
  },
  "en": {
   "intro": "The ULTRA OS team answered your feedback \"{title}\":",
   "outro": "Open UltraFeedback to read the whole conversation and to reply. You can turn these emails off there.",
   "help_intro": "The ULTRA OS team has answered your question “{title}”:",
   "help_began": "The ULTRA OS team writes to you about “{title}”:",
-  "help_outro": "Read the whole conversation and answer here:"
+  "help_outro": "Read the whole conversation and answer here:",
+  "help_mail_outro": "Answer this mail to write on. A mail does not show who you are: for anything about your account or a purchase, write here, where your address is checked first:"
  },
  "es": {
   "intro": "El equipo de ULTRA OS ha respondido a su comentario «{title}»:",
   "outro": "Abra UltraFeedback para leer toda la conversación y responder. Allí puede desactivar estos correos.",
   "help_intro": "El equipo de ULTRA OS ha respondido a su pregunta «{title}»:",
   "help_began": "El equipo de ULTRA OS le escribe acerca de «{title}»:",
-  "help_outro": "Lea toda la conversación y responda aquí:"
+  "help_outro": "Lea toda la conversación y responda aquí:",
+  "help_mail_outro": "Responda a este correo para continuar. Un correo no demuestra quién es usted: para cualquier asunto sobre su cuenta o una compra, escriba aquí, donde primero se comprueba su dirección:"
  },
  "fi": {
   "intro": "ULTRA OS -tiimi vastasi palautteeseesi \"{title}\":",
   "outro": "Avaa UltraFeedback lukeaksesi koko keskustelun ja vastataksesi. Voit poistaa nämä sähköpostit käytöstä siellä.",
   "help_intro": "ULTRA OS -tiimi on vastannut kysymykseesi ”{title}”:",
   "help_began": "ULTRA OS -tiimi kirjoittaa sinulle aiheesta ”{title}”:",
-  "help_outro": "Lue koko keskustelu ja vastaa täällä:"
+  "help_outro": "Lue koko keskustelu ja vastaa täällä:",
+  "help_mail_outro": "Jatka keskustelua vastaamalla tähän viestiin. Sähköposti ei osoita, kuka olet: jos asia koskee tiliäsi tai ostosta, kirjoita täällä, missä osoitteesi tarkistetaan ensin:"
  },
  "fr": {
   "intro": "L'équipe ULTRA OS a répondu à votre retour « {title} » :",
   "outro": "Ouvrez UltraFeedback pour lire toute la conversation et répondre. Vous pouvez y désactiver ces e-mails.",
   "help_intro": "L'équipe ULTRA OS a répondu à votre question « {title} » :",
   "help_began": "L'équipe ULTRA OS vous écrit au sujet de « {title} » :",
-  "help_outro": "Lisez toute la conversation et répondez ici :"
+  "help_outro": "Lisez toute la conversation et répondez ici :",
+  "help_mail_outro": "Répondez à ce message pour continuer. Un e-mail ne montre pas qui vous êtes : pour tout ce qui concerne votre compte ou un achat, écrivez ici, où votre adresse est d’abord vérifiée :"
  },
  "he": {
   "intro": "צוות ULTRA OS השיב למשוב שלך \"{title}\":",
   "outro": "פתחו את UltraFeedback כדי לקרוא את כל השיחה ולהשיב. אפשר לכבות שם את הודעות הדוא\"ל האלה.",
   "help_intro": "צוות ULTRA OS השיב על שאלתך „{title}”:",
   "help_began": "צוות ULTRA OS כותב לך בנושא „{title}”:",
-  "help_outro": "כאן אפשר לקרוא את כל השיחה ולהשיב:"
+  "help_outro": "כאן אפשר לקרוא את כל השיחה ולהשיב:",
+  "help_mail_outro": "השיבו להודעה זו כדי להמשיך. הודעת דוא\"ל אינה מראה מי אתם: בכל עניין הנוגע לחשבון שלכם או לרכישה, כתבו כאן, שם הכתובת שלכם נבדקת תחילה:"
  },
  "hi": {
   "intro": "ULTRA OS टीम ने आपकी प्रतिक्रिया \"{title}\" का उत्तर दिया है:",
   "outro": "पूरी बातचीत पढ़ने और उत्तर देने के लिए UltraFeedback खोलें। आप ये ईमेल वहीं बंद कर सकते हैं।",
   "help_intro": "ULTRA OS टीम ने आपके प्रश्न “{title}” का उत्तर दिया है:",
   "help_began": "ULTRA OS टीम आपको “{title}” के बारे में लिख रही है:",
-  "help_outro": "पूरी बातचीत यहाँ पढ़ें और उत्तर दें:"
+  "help_outro": "पूरी बातचीत यहाँ पढ़ें और उत्तर दें:",
+  "help_mail_outro": "आगे लिखने के लिए इस ईमेल का उत्तर दें। ईमेल से यह पता नहीं चलता कि आप कौन हैं: अपने खाते या किसी खरीद के बारे में यहाँ लिखें, जहाँ पहले आपके पते की जाँच होती है:"
  },
  "hu": {
   "intro": "Az ULTRA OS csapata válaszolt a(z) „{title}” visszajelzésére:",
   "outro": "Nyissa meg az UltraFeedback alkalmazást a teljes beszélgetés elolvasásához és a válaszadáshoz. Ezeket az e-maileket ott kikapcsolhatja.",
   "help_intro": "Az ULTRA OS csapata válaszolt a kérdésére: „{title}”:",
   "help_began": "Az ULTRA OS csapata ír Önnek erről: „{title}”:",
-  "help_outro": "Itt olvashatja a teljes beszélgetést, és itt válaszolhat:"
+  "help_outro": "Itt olvashatja a teljes beszélgetést, és itt válaszolhat:",
+  "help_mail_outro": "A folytatáshoz válaszoljon erre a levélre. Egy e-mail nem mutatja meg, ki Ön: ha a fiókjáról vagy egy vásárlásról van szó, itt írjon, ahol előbb ellenőrizzük a címét:"
  },
  "id": {
   "intro": "Tim ULTRA OS telah menjawab masukan Anda \"{title}\":",
   "outro": "Buka UltraFeedback untuk membaca seluruh percakapan dan membalas. Anda dapat menonaktifkan email ini di sana.",
   "help_intro": "Tim ULTRA OS telah menjawab pertanyaan Anda “{title}”:",
   "help_began": "Tim ULTRA OS menulis kepada Anda tentang “{title}”:",
-  "help_outro": "Baca seluruh percakapan dan jawab di sini:"
+  "help_outro": "Baca seluruh percakapan dan jawab di sini:",
+  "help_mail_outro": "Balas email ini untuk melanjutkan. Email tidak menunjukkan siapa Anda: untuk hal apa pun tentang akun atau pembelian Anda, tulislah di sini, tempat alamat Anda diperiksa lebih dahulu:"
  },
  "it": {
   "intro": "Il team di ULTRA OS ha risposto alla vostra segnalazione «{title}»:",
   "outro": "Aprite UltraFeedback per leggere tutta la conversazione e rispondere. Lì potete disattivare queste e-mail.",
   "help_intro": "Il team ULTRA OS ha risposto alla sua domanda «{title}»:",
   "help_began": "Il team ULTRA OS le scrive a proposito di «{title}»:",
-  "help_outro": "Legga tutta la conversazione e risponda qui:"
+  "help_outro": "Legga tutta la conversazione e risponda qui:",
+  "help_mail_outro": "Risponda a questa e-mail per continuare. Un’e-mail non dimostra chi è Lei: per tutto ciò che riguarda il Suo account o un acquisto, scriva qui, dove prima viene verificato il Suo indirizzo:"
  },
  "ja": {
   "intro": "ULTRA OS チームがフィードバック「{title}」に回答しました:",
   "outro": "会話全体の確認と返信は UltraFeedback を開いて行ってください。このメールは UltraFeedback で停止できます。",
   "help_intro": "ULTRA OS チームがご質問「{title}」に回答しました：",
   "help_began": "ULTRA OS チームから「{title}」についてご連絡します：",
-  "help_outro": "会話の全文を読む、または返信するにはこちら："
+  "help_outro": "会話の全文を読む、または返信するにはこちら：",
+  "help_mail_outro": "続きはこのメールに返信してください。メールではご本人かどうかを確認できません。アカウントやご購入については、先にアドレスを確認するこちらのページからお書きください："
  },
  "ko": {
   "intro": "ULTRA OS 팀이 의견 \"{title}\"에 답변했습니다:",
   "outro": "전체 대화를 읽고 답장하려면 UltraFeedback을 여세요. 이 이메일은 그곳에서 끌 수 있습니다.",
   "help_intro": "ULTRA OS 팀이 문의하신 “{title}”에 답변했습니다:",
   "help_began": "ULTRA OS 팀이 “{title}”에 관해 연락드립니다:",
-  "help_outro": "전체 대화를 읽고 여기에서 답장하세요:"
+  "help_outro": "전체 대화를 읽고 여기에서 답장하세요:",
+  "help_mail_outro": "계속하려면 이 메일에 답장해 주세요. 메일만으로는 본인임을 확인할 수 없습니다. 계정이나 구매에 관한 내용은 먼저 주소를 확인하는 다음 페이지에서 작성해 주세요:"
  },
  "nb": {
   "intro": "ULTRA OS-teamet har svart på tilbakemeldingen din «{title}»:",
   "outro": "Åpne UltraFeedback for å lese hele samtalen og svare. Du kan slå av disse e-postene der.",
   "help_intro": "ULTRA OS-teamet har svart på spørsmålet ditt «{title}»:",
   "help_began": "ULTRA OS-teamet skriver til deg om «{title}»:",
-  "help_outro": "Les hele samtalen og svar her:"
+  "help_outro": "Les hele samtalen og svar her:",
+  "help_mail_outro": "Svar på denne e-posten for å skrive videre. En e-post viser ikke hvem du er: Gjelder det kontoen din eller et kjøp, skriv her, der adressen din først blir kontrollert:"
  },
  "nl": {
   "intro": "Het ULTRA OS-team heeft gereageerd op uw feedback \"{title}\":",
   "outro": "Open UltraFeedback om het hele gesprek te lezen en te antwoorden. Daar kunt u deze e-mails ook uitzetten.",
   "help_intro": "Het ULTRA OS-team heeft uw vraag “{title}” beantwoord:",
   "help_began": "Het ULTRA OS-team schrijft u over “{title}”:",
-  "help_outro": "Lees het hele gesprek en antwoord hier:"
+  "help_outro": "Lees het hele gesprek en antwoord hier:",
+  "help_mail_outro": "Beantwoord deze e-mail om verder te schrijven. Een e-mail laat niet zien wie u bent: voor alles over uw account of een aankoop schrijft u hier, waar eerst uw adres wordt gecontroleerd:"
  },
  "pl": {
   "intro": "Zespół ULTRA OS odpowiedział na Twoje zgłoszenie „{title}”:",
   "outro": "Otwórz UltraFeedback, aby przeczytać całą rozmowę i odpowiedzieć. Możesz tam wyłączyć te wiadomości.",
   "help_intro": "Zespół ULTRA OS odpowiedział na Twoje pytanie „{title}”:",
   "help_began": "Zespół ULTRA OS pisze do Ciebie w sprawie „{title}”:",
-  "help_outro": "Przeczytaj całą rozmowę i odpowiedz tutaj:"
+  "help_outro": "Przeczytaj całą rozmowę i odpowiedz tutaj:",
+  "help_mail_outro": "Aby pisać dalej, odpowiedz na tę wiadomość. E-mail nie pokazuje, kim jesteś: w sprawach konta lub zakupu napisz tutaj, gdzie najpierw sprawdzany jest Twój adres:"
  },
  "pt": {
   "intro": "A equipa do ULTRA OS respondeu ao seu comentário «{title}»:",
   "outro": "Abra o UltraFeedback para ler toda a conversa e responder. Pode desativar estes e-mails aí.",
   "help_intro": "A equipa ULTRA OS respondeu à sua pergunta «{title}»:",
   "help_began": "A equipa ULTRA OS escreve-lhe sobre «{title}»:",
-  "help_outro": "Leia toda a conversa e responda aqui:"
+  "help_outro": "Leia toda a conversa e responda aqui:",
+  "help_mail_outro": "Responda a este e-mail para continuar. Um e-mail não mostra quem é: para qualquer assunto sobre a sua conta ou uma compra, escreva aqui, onde o seu endereço é verificado primeiro:"
  },
  "pt-BR": {
   "intro": "A equipe do ULTRA OS respondeu ao seu feedback \"{title}\":",
   "outro": "Abra o UltraFeedback para ler toda a conversa e responder. Você pode desativar estes e-mails por lá.",
   "help_intro": "A equipe do ULTRA OS respondeu à sua pergunta “{title}”:",
   "help_began": "A equipe do ULTRA OS escreve para você sobre “{title}”:",
-  "help_outro": "Leia toda a conversa e responda aqui:"
+  "help_outro": "Leia toda a conversa e responda aqui:",
+  "help_mail_outro": "Responda a este e-mail para continuar. Um e-mail não mostra quem você é: para qualquer assunto sobre a sua conta ou uma compra, escreva aqui, onde o seu endereço é verificado primeiro:"
  },
  "ro": {
   "intro": "Echipa ULTRA OS a răspuns la feedbackul dumneavoastră „{title}”:",
   "outro": "Deschideți UltraFeedback pentru a citi toată conversația și a răspunde. De acolo puteți dezactiva aceste e-mailuri.",
   "help_intro": "Echipa ULTRA OS a răspuns la întrebarea dvs. „{title}”:",
   "help_began": "Echipa ULTRA OS vă scrie despre „{title}”:",
-  "help_outro": "Citiți întreaga conversație și răspundeți aici:"
+  "help_outro": "Citiți întreaga conversație și răspundeți aici:",
+  "help_mail_outro": "Răspundeți la acest e-mail pentru a continua. Un e-mail nu arată cine sunteți: pentru orice ține de contul dumneavoastră sau de o achiziție, scrieți aici, unde adresa este verificată mai întâi:"
  },
  "ru": {
   "intro": "Команда ULTRA OS ответила на ваш отзыв «{title}»:",
   "outro": "Откройте UltraFeedback, чтобы прочитать всю переписку и ответить. Там же можно отключить эти письма.",
   "help_intro": "Команда ULTRA OS ответила на ваш вопрос «{title}»:",
   "help_began": "Команда ULTRA OS пишет вам по поводу «{title}»:",
-  "help_outro": "Прочитать всю переписку и ответить можно здесь:"
+  "help_outro": "Прочитать всю переписку и ответить можно здесь:",
+  "help_mail_outro": "Чтобы продолжить, ответьте на это письмо. Письмо не показывает, кто вы: по вопросам учётной записи или покупки пишите здесь, где сначала проверяется ваш адрес:"
  },
  "sv": {
   "intro": "ULTRA OS-teamet har svarat på din återkoppling \"{title}\":",
   "outro": "Öppna UltraFeedback för att läsa hela konversationen och svara. Där kan du också stänga av de här mejlen.",
   "help_intro": "ULTRA OS-teamet har svarat på din fråga ”{title}”:",
   "help_began": "ULTRA OS-teamet skriver till dig om ”{title}”:",
-  "help_outro": "Läs hela samtalet och svara här:"
+  "help_outro": "Läs hela samtalet och svara här:",
+  "help_mail_outro": "Svara på det här mejlet för att skriva vidare. Ett mejl visar inte vem du är: gäller det ditt konto eller ett köp, skriv här, där din adress först kontrolleras:"
  },
  "th": {
   "intro": "ทีม ULTRA OS ได้ตอบความคิดเห็นของคุณ \"{title}\":",
   "outro": "เปิด UltraFeedback เพื่ออ่านบทสนทนาทั้งหมดและตอบกลับ คุณสามารถปิดอีเมลเหล่านี้ได้ที่นั่น",
   "help_intro": "ทีม ULTRA OS ได้ตอบคำถามของคุณ “{title}” แล้ว:",
   "help_began": "ทีม ULTRA OS เขียนถึงคุณเกี่ยวกับ “{title}”:",
-  "help_outro": "อ่านการสนทนาทั้งหมดและตอบกลับได้ที่นี่:"
+  "help_outro": "อ่านการสนทนาทั้งหมดและตอบกลับได้ที่นี่:",
+  "help_mail_outro": "ตอบกลับอีเมลนี้เพื่อเขียนต่อ อีเมลไม่ได้แสดงว่าคุณเป็นใคร หากเป็นเรื่องบัญชีหรือการซื้อของคุณ โปรดเขียนที่นี่ ซึ่งจะตรวจสอบที่อยู่อีเมลของคุณก่อน:"
  },
  "tr": {
   "intro": "ULTRA OS ekibi \"{title}\" başlıklı geri bildiriminizi yanıtladı:",
   "outro": "Tüm görüşmeyi okumak ve yanıtlamak için UltraFeedback'i açın. Bu e-postaları oradan kapatabilirsiniz.",
   "help_intro": "ULTRA OS ekibi “{title}” sorunuzu yanıtladı:",
   "help_began": "ULTRA OS ekibi size “{title}” hakkında yazıyor:",
-  "help_outro": "Görüşmenin tamamını buradan okuyup yanıtlayın:"
+  "help_outro": "Görüşmenin tamamını buradan okuyup yanıtlayın:",
+  "help_mail_outro": "Yazmaya devam etmek için bu e-postayı yanıtlayın. Bir e-posta kim olduğunuzu göstermez: hesabınız veya bir satın alma ile ilgili konularda, adresinizin önce doğrulandığı buradan yazın:"
  },
  "uk": {
   "intro": "Команда ULTRA OS відповіла на ваш відгук «{title}»:",
   "outro": "Відкрийте UltraFeedback, щоб прочитати всю розмову й відповісти. Там само можна вимкнути ці листи.",
   "help_intro": "Команда ULTRA OS відповіла на ваше запитання «{title}»:",
   "help_began": "Команда ULTRA OS пише вам щодо «{title}»:",
-  "help_outro": "Прочитати всю розмову й відповісти можна тут:"
+  "help_outro": "Прочитати всю розмову й відповісти можна тут:",
+  "help_mail_outro": "Щоб продовжити, дайте відповідь на цей лист. Лист не показує, хто ви: щодо облікового запису або покупки пишіть тут, де спершу перевіряється ваша адреса:"
  },
  "vi": {
   "intro": "Nhóm ULTRA OS đã trả lời phản hồi \"{title}\" của bạn:",
   "outro": "Mở UltraFeedback để đọc toàn bộ cuộc trò chuyện và trả lời. Bạn có thể tắt các email này tại đó.",
   "help_intro": "Nhóm ULTRA OS đã trả lời câu hỏi “{title}” của bạn:",
   "help_began": "Nhóm ULTRA OS viết cho bạn về “{title}”:",
-  "help_outro": "Đọc toàn bộ cuộc trò chuyện và trả lời tại đây:"
+  "help_outro": "Đọc toàn bộ cuộc trò chuyện và trả lời tại đây:",
+  "help_mail_outro": "Hãy trả lời email này để viết tiếp. Email không cho biết bạn là ai: với mọi việc về tài khoản hoặc giao dịch mua của bạn, hãy viết tại đây, nơi địa chỉ của bạn được kiểm tra trước:"
  },
  "zh-Hans": {
   "intro": "ULTRA OS 团队已答复您的反馈“{title}”：",
   "outro": "请打开 UltraFeedback 阅读完整对话并回复。您可以在那里关闭这些邮件。",
   "help_intro": "ULTRA OS 团队已回答您的问题“{title}”：",
   "help_began": "ULTRA OS 团队就“{title}”与您联系：",
-  "help_outro": "在此阅读完整对话并回复："
+  "help_outro": "在此阅读完整对话并回复：",
+  "help_mail_outro": "回复此邮件即可继续。邮件无法证明您的身份：有关您的账户或购买的问题，请在此处填写，那里会先验证您的邮箱地址："
  },
  "zh-Hant": {
   "intro": "ULTRA OS 團隊已回覆您的回饋「{title}」：",
   "outro": "請開啟 UltraFeedback 閱讀完整對話並回覆。您可以在那裡關閉這些郵件。",
   "help_intro": "ULTRA OS 團隊已回答您的問題「{title}」：",
   "help_began": "ULTRA OS 團隊就「{title}」與您聯絡：",
-  "help_outro": "在此閱讀完整對話並回覆："
+  "help_outro": "在此閱讀完整對話並回覆：",
+  "help_mail_outro": "回覆此郵件即可繼續。郵件無法證明您的身分：有關您的帳戶或購買的問題，請在此處填寫，那裡會先驗證您的電子郵件地址："
  }
 }

@@ -25,6 +25,26 @@ def env_list(name: str) -> list[str]:
     return [item.strip() for item in env(name).split(",") if item.strip()]
 
 
+def mailbox_from_url(name: str, url: str) -> dict:
+    """imaps://user:password@host/folder?address=abuse@example.org, the
+    folder INBOX and the address the user's name unless they are given.
+    imap:// begins without TLS and goes over to it before the password is
+    sent; only a server on this machine is spoken to without."""
+    parts = urlsplit(url)
+    setting, user = f"ULTRASTORE_PORTAL_MAILBOX_{name.upper()}", unquote(parts.username or "")
+    address = (parse_qs(parts.query).get("address") or [user])[0].strip().lower()
+    folder = unquote(parts.path.strip("/")) or "INBOX"
+    if parts.scheme not in ("imaps", "imap") or not parts.hostname or not user or not parts.password:
+        raise ImproperlyConfigured(f"{setting} is imaps://user:password@host, with %40 for an @ in the user's name")
+    if not re.fullmatch(r"[^@\s<>,]+@[^@\s<>,]+", address):
+        raise ImproperlyConfigured(f"{setting} does not say its address: ?address=... at its end, where the user's name is none")
+    if not folder.isascii() or not folder.isprintable():
+        raise ImproperlyConfigured(f"{setting}: a folder's name has letters of ASCII only")
+    here = parts.hostname in ("localhost", "127.0.0.1", "::1")
+    return {"address": address, "host": parts.hostname, "port": parts.port or (993 if parts.scheme == "imaps" else 143),
+            "tls": "always" if parts.scheme == "imaps" else "no" if here else "start", "user": user, "password": unquote(parts.password), "folder": folder}
+
+
 def database_from_url(url: str) -> dict:
     """mysql://user:password@host:3306/db, postgresql://..., sqlite:///path
     (a bare path means the same) - the URLs the other store services take."""
@@ -514,6 +534,10 @@ SERVER_EMAIL = DEFAULT_FROM_EMAIL
 # Where a person writes who does not agree with something, or has a question:
 # named where the portal tells them of a decision about their account.
 SUPPORT_EMAIL = env("SUPPORT_EMAIL", "support@ultraos.eu") or "support@ultraos.eu"
+# The mailboxes that are read for the team (feedback/mailboxes.py), each by
+# the name of what it is for. The answers go out by SMTP_URL, from the
+# mailbox's own address.
+MAILBOXES = {name: mailbox_from_url(name, url) for name in ("support", "abuse", "dsa", "privacy", "security") if (url := env(f"MAILBOX_{name.upper()}"))}
 _smtp = env("SMTP_URL")
 if _smtp:
     _mail = urlsplit(_smtp)

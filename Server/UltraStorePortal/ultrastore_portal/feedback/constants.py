@@ -40,6 +40,7 @@ OTHER_PRODUCT = "other"
 PRIVATE_FIELDS = frozenset({"system", "output", "contact", "budget"})
 MAX_FIELDS = 24
 MAX_FIELD_CHARS = 20000
+TEXT_CHARS = 20000   # the most an item's text, a comment or a reply holds
 TEAM_NAME = "The ULTRA OS team"
 
 # The standard replies the service starts with: a text the team sends with

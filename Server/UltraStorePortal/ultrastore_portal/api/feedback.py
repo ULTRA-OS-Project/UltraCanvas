@@ -72,10 +72,10 @@ from django.http.response import HttpResponseBase
 from django.views.decorators.csrf import csrf_exempt
 
 from ..accounts import operators, shield
-from ..feedback import conversations, mail, services
-from ..feedback.constants import (CLOSED_STATUSES, FEEDBACK_KINDS, KINDS, MAX_FIELD_CHARS, MAX_FIELDS, OTHER_PRODUCT, PRIORITIES, PRIVATE_KINDS,
-                                  PRODUCT_KINDS, ROADMAP_STATUSES, STATUSES, SUPPORT, TEAM_NAME)
-from ..feedback.models import Attachment, Entry, Item
+from ..feedback import conversations, mail, mailboxes, services
+from ..feedback.constants import (CLOSED_STATUSES, FEEDBACK_KINDS, KINDS, MAX_FIELDS, MAX_FIELD_CHARS, OTHER_PRODUCT, PRIORITIES, PRIVATE_KINDS,
+                                  PRODUCT_KINDS, ROADMAP_STATUSES, STATUSES, SUPPORT, TEAM_NAME, TEXT_CHARS)
+from ..feedback.models import Attachment, Entry, Help, Item
 from ..identity import provider
 
 PRODUCT_ID = re.compile(r"^(app|lib)\.[a-z0-9][a-z0-9_-]{0,62}$")
@@ -83,7 +83,6 @@ REPLY_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 FIELD_NAME = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
 LANGUAGE_TAG = re.compile(r"^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$")
 EMAIL = re.compile(r"^[^@\s<>,;]+@[^@\s<>,;]+\.[^@\s<>,;]+$")
-TEXT_CHARS = 20000   # the most an item's text, a comment or a reply holds
 
 
 class Refused(Exception):
@@ -510,8 +509,7 @@ def add_attachment(request, item_id: int):
     found = item_or_404(item_id, viewer=who)
     if found.author_id != who.pk:
         raise Refused(403, "not_yours", "Only the person who wrote an item attaches files to it")
-    # The name is shown, never opened: its last part, without what a path or a header could be made of.
-    shown = re.sub(r"[\x00-\x1f\x7f\"<>|:*?\\/]", "_", request.GET.get("name", "").replace("\\", "/").rsplit("/", 1)[-1]).strip(" .")[:120]
+    shown = services.file_name(request.GET.get("name", ""))
     if not shown:
         raise Refused(400, "name_required", "The file's name goes in ?name=")
     if found.attachments.count() >= settings.FEEDBACK_MAX_ATTACHMENTS:
@@ -557,7 +555,7 @@ def get_attachment(request, item_id: int, attachment_id: int):
 
 # ----- the team -----
 def admin_me(request):
-    return staff(request)
+    return {**staff(request), "mailboxes": mailboxes.listed()}
 
 
 def admin_items(request):
@@ -567,7 +565,7 @@ def admin_items(request):
     offset, limit = page(request)
     items, total = services.list_items(staff=True, kind=kind, product=request.GET.get("product", ""), status=status,
                                        assignee=request.GET.get("assignee"), or_nobody=request.GET.get("or_nobody") == "1", query=request.GET.get("q", ""), sort=request.GET.get("sort", "new"),
-                                       offset=offset, limit=limit, help_too=help_too(request))
+                                       offset=offset, limit=limit, help_too=help_too(request), mailbox=request.GET.get("mailbox", "")[:16])
     beside = {row.pk: row for row in Item.objects.filter(pk__in=[i["id"] for i in items], kind=SUPPORT).select_related("help", "author")}
     titles = conversations.titles_of(row.help for row in beside.values())
     for found in items:
@@ -662,6 +660,8 @@ def admin_comment(request, item_id: int):
     # The status the item takes with the answer (a standard reply sets one).
     if status is not None:
         check_status(found.kind, status)
+    if found.kind == SUPPORT and not internal and found.help.channel == Help.MAIL and not mail.configured():
+        raise Refused(503, "no_mail", "This question came by mail, and this service sends none: ULTRASTORE_PORTAL_SMTP_URL is not set")
     # `after`: the last entry the writer has read. Somebody else's answer since then is read first.
     if not internal and body.get("after") is not None:
         Item.objects.select_for_update().get(pk=found.pk)   # two at the same moment: one after the other

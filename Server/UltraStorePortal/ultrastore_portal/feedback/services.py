@@ -247,7 +247,7 @@ ORDERS = {"top": ("-votes", "-id"), "new": ("-id",), "active": ("-updated_at", "
 
 def list_items(*, viewer=None, staff: bool = False, mine: bool = False, kind: str = "", product: str = "", status: str = "",
                assignee: str | None = None, or_nobody: bool = False, query: str = "", sort: str = "top", offset: int = 0, limit: int = 50,
-               help_too: bool = False) -> tuple[list[dict], int]:
+               help_too: bool = False, mailbox: str = "") -> tuple[list[dict], int]:
     """A page of items and how many there are in all. Without `staff` or
     `mine` only the public ones. The conversations of Help are in a list
     only when they are asked for (`help_too`, or as the kind): an
@@ -263,6 +263,8 @@ def list_items(*, viewer=None, staff: bool = False, mine: bool = False, kind: st
         rows = rows.filter(kind=kind)
     if product:
         rows = rows.filter(product=product)
+    if mailbox:
+        rows = rows.filter(help__mailbox=mailbox)
     if status == "open":
         rows = rows.exclude(status__in=CLOSED_STATUSES)
     elif status:
@@ -417,6 +419,12 @@ def followed(user, limit: int = 200) -> list[Item]:
 # ----- attachments -----
 def attachment_path(sha256: str) -> Path:
     return Path(settings.FEEDBACK_DIR) / sha256[:2] / sha256
+
+
+def file_name(name: str) -> str:
+    """The name is shown, never opened: its last part, without what a path
+    or a header could be made of."""
+    return re.sub(r"[\x00-\x1f\x7f\"<>|:*?\\/\u202a-\u202e\u2066-\u2069]", "_", name.replace("\\", "/").rsplit("/", 1)[-1]).strip(" .")[:120]
 
 
 def keep_file(data: bytes) -> str:

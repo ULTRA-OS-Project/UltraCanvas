@@ -65,7 +65,7 @@ def _kind(request, name: str) -> tuple:
 
 
 def _subject(of, pk: str):
-    subject = of.find(pk)
+    subject = None if "\0" in pk else of.find(pk)     # PostgreSQL takes no text with one in it
     if subject is None:
         raise Refused(404, "not_found", "There is no such entry, or it is gone")
     return subject
@@ -112,7 +112,7 @@ def _listed(request, user, of) -> dict:
     if type(of).listing is sheets.Kind.listing:
         raise Refused(404, "no_list", "These are opened from somewhere else")
     offset, limit = page(request)
-    return sheets.describe_list(of, user, request.GET.get("state"), request.GET.get("q", "").strip()[:100], offset, limit)
+    return sheets.describe_list(of, user, request.GET.get("state"), request.GET.get("q", "").replace("\0", "").strip()[:100], offset, limit)
 
 
 def listing(request, kind: str):

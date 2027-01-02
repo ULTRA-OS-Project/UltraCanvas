@@ -167,6 +167,7 @@ class WalkTests(Desk, TestCase):
         for name in desk.KINDS:
             who = "verifier" if desk.KINDS[name].areas == ("verify",) else "admin"
             for pk in ("none", "0", "9" * 30, "x" * 300, "%00", "1-1", "%F0%9F%92%A1"):
+                self.assertIn(self.ask(name, who, q="a\0b").status_code, (200, 404), name)
                 answer = self.ask(f"{name}/{pk}", who)
                 self.assertEqual(answer.status_code, 404, (name, pk, answer.content[:200]))
         with override_settings(VERIFY=False, AFFILIATES=False):

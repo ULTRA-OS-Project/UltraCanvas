@@ -2022,6 +2022,53 @@ was there is not shown it, and has to ask for it (`?help=1`, `kind=support`).
 The admin site lists the items read-only and edits the products and the
 standard replies.
 
+#### The mailboxes
+
+support@, abuse@, dsa@, privacy@ and security@ are read by the portal
+(`feedback/mailboxes.py`, `ultrastore-portal feedback mail`, every five minutes:
+*The timers*), each one that is set up with `MAILBOX_SUPPORT`, `MAILBOX_ABUSE`,
+`MAILBOX_DSA`, `MAILBOX_PRIVACY` or `MAILBOX_SECURITY`. A mail is a conversation
+like any other, with the channel `mail` and the mailbox it came to
+(`GET /v1/admin/items?mailbox=abuse`), and the team's answer goes out as mail from
+that mailbox.
+
+- **A mail proves nothing.** Anybody can write any address into one, so the trust
+  is `nothing`: no account is opened from it, and nothing is done to one. The
+  answer's last lines say where somebody proves the address, `/help/`. Nor does a
+  mail count as one of the questions an address may ask there in a day.
+- **Answers find their conversation** by the mails' Message-IDs, and only from the
+  conversation's own address. Somebody who was copied in begins a conversation of
+  their own; a note in it names the other one. What was quoted under an answer is
+  left out.
+- **Where the answer goes** is the mail's *Reply-To* when it has one; a note says
+  so, with the address it came from.
+- **What is not taken stays unread in the mailbox**: automatic answers, what the
+  mail server calls spam, and in support@ newsletters and lists. In the other
+  mailboxes a report or a notice may well come from such a system, so there it is
+  taken. What is taken is marked as read. **Nothing is ever deleted there**: how
+  long a mailbox keeps its mails is set where it lives, and has to fit
+  `HELP_KEEP_DAYS`.
+- **A flood**: an address begins five conversations a day, and what it writes after
+  that goes into the last one; from 50 mails a day on it stays in the mailbox. A
+  mailbox gives at most 500 mails a day; the rest waits.
+- **Files** come along as far as `FEEDBACK_MAX_ATTACHMENTS` and
+  `FEEDBACK_MAX_ATTACHMENT_MB` allow; a note names the others, and so it does for a
+  mail over 30 MB. A mail that is only a web page is read as its words, with the
+  address behind each link.
+- **A mail of ours that comes back**, or that the mail server did not take, is
+  noted in its conversation, which waits for the team again.
+- **The portal writes nothing by itself**, no "we got your mail" either: it would go
+  to whoever's address somebody wrote into a mail. Whether a notice under the
+  Digital Services Act needs such a receipt is a question for the lawyer
+  (*Questions for a lawyer* in the proposal); the team's first answer is one.
+- **When a mailbox cannot be read** for more than an hour, *Waiting* says so to
+  everybody who answers (`notices`), and the run ends as failed.
+
+The mailbox is spoken to over IMAP with a name and a password, always over TLS
+(only a server on the same machine is spoken to without). A mail service that
+takes nothing but OAuth, such as Microsoft 365, cannot be read this way. The mail
+server of `SMTP_URL` has to let the portal send from these addresses.
+
 ## ULTRA OS News
 
 The project's own news - a release, an update, a security notice, an event,
@@ -2849,7 +2896,7 @@ while it waits and is another when it is sent again: an application that
 remembers the ids it told of tells of each once. `url` is the portal's page
 where it is decided - nothing is decided over the JSON service. `notices`
 are what no entry stands for: advertising switched on with no policy in
-force, and UltraVerify switched on without its key, a sender for its letters
+force, a mailbox that could not be read for an hour (*The mailboxes*), and UltraVerify switched on without its key, a sender for its letters
 or two verifiers. **UltraAdminSupport** (`Apps/UltraAdminSupport`) and
 **UltraStoreAdmin** (`Apps/UltraStoreAdmin`) have it as their *Waiting* page;
 UltraStoreAdmin asks every five minutes, UltraAdminSupport every minute.
@@ -2918,6 +2965,7 @@ ultrastore-portal createsuperuser           # the first operator, an admin; the 
 cp deploy/*.service deploy/*.timer /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now ultrastore-portal ultrastore-portal-daily.timer ultrastore-portal-payouts.timer
+systemctl enable --now ultrastore-portal-mail.timer      # once a mailbox is set up (MAILBOX_SUPPORT and the others)
 ```
 
 The first operator makes the others in the admin site (`/admin/`, *Users*:
@@ -2929,12 +2977,14 @@ versions*), and commits the catalog's public key to `Apps/UltraStore/keys/`.
 
 Much of what the store promises is done by nobody's click: a commission
 approved, a payout made up that waited for new bank details, an account
-erased when its days are over. Two systemd timers do it (0.30.0, `deploy/`):
+erased when its days are over. Two systemd timers do it (0.30.0, `deploy/`),
+and a third reads the mailboxes:
 
 | | |
 |---|---|
 | `ultrastore-portal-daily.timer` | every day at 02:20 UTC: `ultrastore-portal maintain`. **It has to run** |
 | `ultrastore-portal-payouts.timer` | on the first of a month at 03:20 UTC: `ultrastore-portal maintain --monthly`, last month's payouts to publishers and affiliates, made out for the operator to pay - no money moves. Leave it off to make them on the payout pages instead |
+| `ultrastore-portal-mail.timer` | every five minutes: `ultrastore-portal feedback mail`, what is new in the team's mailboxes (*The mailboxes*) |
 
 `maintain` is every module's own maintenance in one run, in this order:
 `money maintain`, `affiliates maintain`, `shops remind` (*The seller is
@@ -3002,6 +3052,7 @@ All `ULTRASTORE_PORTAL_…`, from the environment:
 | `OPERATOR_SESSION_HOURS` (12) | how long an operator's sign-in at one of the team's applications lasts (*The operator's staff*) |
 | `OPERATOR_TWO_FACTOR_DAYS` (14) | the days an operator has to turn two-factor sign-in on; 0: at once |
 | `SUPPORT_REFUND_LIMIT` (50) | the euros an operator with the role `support` gives back on one order alone; 0: every refund is asked for (*Helping people*) |
+| `MAILBOX_SUPPORT`, `MAILBOX_ABUSE`, `MAILBOX_DSA`, `MAILBOX_PRIVACY`, `MAILBOX_SECURITY` | the team's mailboxes, each `imaps://user:password@host/folder?address=abuse@example.org`, with `%40` for an `@` in the user's name; the folder is `INBOX` and the address the user's name unless they are given; unset, it is not read (*The mailboxes*) |
 | `HELP_KEEP_DAYS` (730) | the days a solved question to the team is kept, at least 31; then its words, its files and the address are removed (*Help*) |
 | `FEEDBACK_STAFF_TOKEN` | a static token that is the feedback team's admin with no person behind it, for a script (*Feedback*); unset, only signed-in operators are the team |
 | `FEEDBACK_MAX_ATTACHMENT_MB` (10), `FEEDBACK_MAX_ATTACHMENTS` (8), `FEEDBACK_ITEMS_PER_HOUR` (20), `FEEDBACK_COMMENTS_PER_HOUR` (60) | the largest attachment and how many an item carries; what one person may write in an hour |

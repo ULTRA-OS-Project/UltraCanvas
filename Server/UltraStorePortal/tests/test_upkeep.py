@@ -117,12 +117,16 @@ class TimerFileTests(SimpleTestCase):
     def test_each_timer_starts_a_service_that_starts_a_command_of_ours(self):
         portal = self.unit("ultrastore-portal.service")["Service"]
         timers = sorted(path.name for path in DEPLOY.glob("*.timer"))
-        self.assertEqual(timers, ["ultrastore-portal-daily.timer", "ultrastore-portal-payouts.timer"])
+        self.assertEqual(timers, ["ultrastore-portal-daily.timer", "ultrastore-portal-mail.timer", "ultrastore-portal-payouts.timer"])
         for name in timers:
             with self.subTest(name):
                 timer = self.unit(name)
-                self.assertEqual((timer["Timer"]["Persistent"], timer["Install"]["WantedBy"]), ("true", "timers.target"))
-                self.assertTrue(timer["Timer"]["OnCalendar"].endswith(" UTC"))     # the day the portal reckons with
+                self.assertEqual(timer["Install"]["WantedBy"], "timers.target")
+                if name == "ultrastore-portal-mail.timer":      # every few minutes, whatever the time is
+                    self.assertEqual(timer["Timer"]["OnUnitInactiveSec"], "5min")
+                else:
+                    self.assertEqual(timer["Timer"]["Persistent"], "true")
+                    self.assertTrue(timer["Timer"]["OnCalendar"].endswith(" UTC"))     # the day the portal reckons with
                 service = self.unit(name.replace(".timer", ".service"))["Service"]
                 self.assertEqual(service["Type"], "oneshot")
                 for key in ("User", "Group", "EnvironmentFile", "WorkingDirectory", "ReadWritePaths", "ProtectSystem"):

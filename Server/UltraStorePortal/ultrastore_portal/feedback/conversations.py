@@ -21,7 +21,9 @@ reads it. What is different from the other kinds:
 
 Somebody who cannot sign in writes at /help/ (web/help.py): the address is
 proved by a link that is mailed to it, and the conversation has an address
-of its own with a secret, as an order has.
+of its own with a secret, as an order has. A mail to one of the team's
+mailboxes is one too (mailboxes.py): it proves nothing, and is answered by
+mail.
 """
 
 from __future__ import annotations
@@ -181,7 +183,7 @@ def trust(row: Help) -> str:
     to be theirs to read, or nobody. (An erased account is nobody.)"""
     if row.item.author_id is not None:
         return ACCOUNT
-    return ADDRESS if row.email and row.confirmed_at is not None else NOTHING
+    return ADDRESS if row.email and row.confirmed_at is not None and row.channel != Help.MAIL else NOTHING
 
 
 def link(row: Help) -> str:
@@ -193,9 +195,10 @@ def link(row: Help) -> str:
 
 @transaction.atomic
 def begin(*, title: str, body: str, author=None, email: str = "", about: str = "", channel: str = Help.APP, language: str = "", fields: dict | None = None,
-          product: str = "", product_other: str = "", component: str = "", continues: int = 0) -> Item:
+          product: str = "", product_other: str = "", component: str = "", continues: int = 0, mailbox: str = "") -> Item:
     """A person's question: of an account, or - `email`, which the caller
-    saw proved - of somebody who reads that address."""
+    saw proved - of somebody who reads that address. By mail (`mailbox`) it
+    is an address somebody wrote into it, and proves nothing."""
     kind, ref = read_about(about, author, email)
     before = None
     if continues:
@@ -207,8 +210,8 @@ def begin(*, title: str, body: str, author=None, email: str = "", about: str = "
     item = Item.objects.create(kind=SUPPORT, private=True, title=title, body=body, author=author, author_name=services.shown_name(author) if author else GUEST,
                                fields=fields or {}, product=product, product_other=product_other, component=component, assignee=owner,
                                language=language, created_at=now, updated_at=now)
-    Help.objects.create(item=item, about_kind=kind, about_ref=ref, channel=channel, email="" if author else email.strip().lower(),
-                        confirmed_at=None if author or not email else now, waiting_since=now, continues=before)
+    Help.objects.create(item=item, about_kind=kind, about_ref=ref, channel=channel, mailbox=mailbox, email="" if author else email.strip().lower(),
+                        confirmed_at=None if author or not email or channel == Help.MAIL else now, waiting_since=now, continues=before)
     if author is not None:
         Follow.objects.create(item=item, user=author)
         services.mark_seen(item, author)
@@ -237,8 +240,14 @@ def begin_by_team(*, who: dict, author, title: str, body: str, about: str = "", 
 def tell(item: Item, said: str, *, always: bool = False) -> None:
     """The team's answer by mail, in the person's language, with the way
     back to the conversation. Somebody with an account can have turned the
-    answers' mails off; somebody without one has nothing else."""
+    answers' mails off; somebody without one has nothing else. A mail is
+    answered by mail."""
     row = item.help
+    if row.channel == Help.MAIL:
+        from . import mailboxes
+
+        mailboxes.send(item, said)
+        return
     author = item.author
     to = author.email if author is not None and author.is_active else "" if author is not None else row.email if trust(row) == ADDRESS else ""
     if not to or not mail.configured() or (author is not None and not always and not services.wants_mail(author)):
@@ -353,18 +362,19 @@ def address_of(token: str) -> tuple[str, str] | None:
 
 def of_address(email: str) -> list[Item]:
     """The conversations somebody without an account has at an address."""
-    found = Item.objects.filter(kind=SUPPORT, author=None, help__email=email, help__confirmed_at__isnull=False, help__emptied_at=None) \
+    found = Item.objects.filter(kind=SUPPORT, author=None, help__email=email, help__confirmed_at__isnull=False, help__emptied_at=None).exclude(help__channel=Help.MAIL) \
         .select_related("help").order_by("-updated_at")[:40]
     return [item for item in found if addresses.same(item.help.email, email)][:20]
 
 
 def begun_today(email: str) -> int:
-    return Help.objects.filter(email=email, item__created_at__gte=timezone.now() - dt.timedelta(days=1)).count()
+    """(Not by mail: anybody can write another's address into one.)"""
+    return Help.objects.filter(email=email, item__created_at__gte=timezone.now() - dt.timedelta(days=1)).exclude(channel=Help.MAIL).count()
 
 
 def by_secret(public_id: str, secret: str) -> Item | None:
     row = Help.objects.filter(public_id=public_id).select_related("item").first()
-    return row.item if row is not None and row.secret and row.item.author_id is None and secrets.compare_digest(row.secret.encode(), (secret or "").encode()) else None
+    return row.item if row is not None and row.secret and row.item.author_id is None and row.channel != Help.MAIL and secrets.compare_digest(row.secret.encode(), (secret or "").encode()) else None
 
 
 # -------------------------------------------------------- what is not kept
@@ -375,6 +385,7 @@ def empty(row: Help) -> None:
     item = row.item
     hashes = set(item.attachments.values_list("sha256", flat=True))
     item.attachments.all().delete()
+    item.mails.all().delete()
     item.entries.exclude(kind=Entry.STATUS).delete()
     item.entries.update(author=None, author_name="")
     Item.objects.filter(pk=item.pk).update(title="(no longer kept)", body="", status="solved", fields={}, author=None, author_name=services.FORMER_NAME, comments=0)
@@ -405,7 +416,7 @@ def describe(item: Item, *, who: dict | None = None, titles: dict | None = None)
     title = (titles or {}).get((row.about_kind, row.about_ref))
     if title is None:
         title = about_title(row.about_kind, row.about_ref)
-    out = {"channel": row.channel, "about": {"kind": row.about_kind, "id": row.about_ref, "title": title}, "waiting_for_you": item.status == "clarifying",
+    out = {"channel": row.channel, "mailbox": row.mailbox, "about": {"kind": row.about_kind, "id": row.about_ref, "title": title}, "waiting_for_you": item.status == "clarifying",
            "continues": row.continues_id or 0, "solved_at": services.iso(row.solved_at)}
     if who is None:
         return out

@@ -54,7 +54,7 @@ class HelpInline(admin.TabularInline):
     fk_name = "item"
     extra = 0
     can_delete = False
-    fields = ["channel", "about_kind", "about_ref", "confirmed_at", "waiting_since", "solved_at", "emptied_at"]
+    fields = ["channel", "mailbox", "about_kind", "about_ref", "confirmed_at", "waiting_since", "solved_at", "emptied_at"]
     readonly_fields = fields
 
     def has_add_permission(self, request, obj=None):
