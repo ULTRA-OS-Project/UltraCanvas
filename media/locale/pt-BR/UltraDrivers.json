@@ -48,5 +48,6 @@
   "Waiting for the administrator's password...": "Aguardando a senha do administrador...",
   "What is installed here serves every program that plays videos with GStreamer, not only those of ULTRA OS. A video that is playing now has to be opened again.": "O que é instalado aqui serve a todos os programas que reproduzem vídeos com o GStreamer, não só aos do ULTRA OS. Um vídeo em reprodução precisa ser aberto de novo.",
   "Which kinds of audio file this computer plays:": "Tipos de arquivos de som que este computador reproduz:",
+  "With a USB cable it may need its driver: {0}": "Com um cabo USB talvez precise do seu driver: {0}",
   "{0} to download": "{0} para baixar"
 }

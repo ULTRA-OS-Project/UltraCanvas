@@ -386,6 +386,12 @@ std::string ModelKey(const std::string& maker, const std::string& model) {
     return key;
 }
 
+std::string ModelKey(const std::string& name) {
+    std::string model(Trim(name));
+    const std::string maker = TakeMaker(model);
+    return ModelKey(maker, model);
+}
+
 bool IsUsableDriver(const std::string& driver) {
     static const std::set<std::string> gone = { "Postscript1", "bj10", "cp50", "sipixa6.upp" };
     return driver.rfind("hpijs", 0) != 0 && !gone.count(driver);

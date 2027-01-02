@@ -17,11 +17,13 @@
 #pragma once
 
 #include "Devices.h"
+#include "DriverlessList.h"
 #include "DriverPackages.h"
 
 #include "UltraCanvasSettingsPageKit.h"
 #include "UltraCanvasVideo.h"
 
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <string>
@@ -71,6 +73,9 @@ private:
     void FillFormats(bool sound);
     void FillDevices();
     void FillFinder();
+    // Fetches the printers that need no driver, once, when the page that shows
+    // them is opened.
+    void LoadDriverless();
     void FillDrivers();
     // What the symbol in front of a row says. Off: not installed, and nothing
     // connected asks for it; Unmarked: no symbol.
@@ -102,6 +107,9 @@ private:
     bool busy_ = false;
     bool installing_ = false;           // the window stays open until it is done
     std::thread worker_;
+    std::vector<DriverlessPrinter> driverless_;
+    std::thread driverlessLoader_;
+    std::atomic<bool> isClosing_{false};
     std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);   // read and cleared on the UI thread
 };
 

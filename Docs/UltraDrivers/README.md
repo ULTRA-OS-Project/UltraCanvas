@@ -57,10 +57,21 @@ their own.
   and so on. Behind it, how well that works: fully, mostly, in part.
 - **The driver:** installed, or the package, with an Install button.
 
-The list is [OpenPrinting](https://openprinting.github.io/)'s: some 6000 printers,
-in the package `foomatic-db`, which ULTRA OS has and the page offers to install
-elsewhere. Printers the list leaves out are found when CUPS has a driver for
-them. The list goes up to early 2023; newer printers mostly need no driver.
+The answers come from two lists of [OpenPrinting](https://openprinting.github.io/):
+
+- **Printers with a driver,** some 6000, also very old ones, in the package
+  `foomatic-db`. ULTRA OS has it; elsewhere the page offers to install it. It
+  goes up to early 2023. Printers it leaves out are found when CUPS has a driver
+  for them.
+- **Printers that need none,** some 13,000, also the newest: they know AirPrint
+  or IPP Everywhere. No package has this list, so the page fetches it from
+  `openprinting.github.io` when it is opened, once a month at most, and keeps it
+  in `~/.cache/UltraCanvas/printers`. Nothing typed into the search and nothing
+  about the person is sent. Without a network the last copy is used, or the page
+  goes without.
+
+A printer on both lists needs no driver on the network; with a USB cable it may
+need the one named.
 
 **All drivers.** Every printer and scanner driver of the package source, by
 maker, also for a device that is not connected now.
@@ -101,6 +112,8 @@ UltraDrivers --list       # what was found, as text, without a window
   (`WayOfDriver`); checked against CUPS with every package installed, it was
   right for 91 of 100 printers, and most of the others are listed under the
   name of their series.
+- `engine/DriverlessList` fetches, keeps and reads the list of printers that need
+  no driver, and joins it with the others.
 - Drivers that need a program no system has any more, above all HP's old
   `hpijs`, are left out, though CUPS still offers them.
 - Everything that needs the administrator is one small script,

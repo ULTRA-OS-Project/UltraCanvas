@@ -77,6 +77,7 @@
   "What is installed here serves every program that plays videos with GStreamer, not only those of ULTRA OS. A video that is playing now has to be opened again.": "Burada yüklenenler, yalnızca ULTRA OS programlarına değil, GStreamer ile video oynatan her programa yarar. Şu anda oynayan videonun yeniden açılması gerekir.",
   "Which kinds of audio file this computer plays:": "Bu bilgisayarın çaldığı ses dosyası türleri:",
   "Which kinds of video this computer plays:": "Bu bilgisayarın oynattığı video türleri:",
+  "With a USB cable it may need its driver: {0}": "USB kablosuyla sürücüsü gerekebilir: {0}",
   "works fully": "tam çalışır",
   "works in part": "kısmen çalışır",
   "works mostly": "büyük ölçüde çalışır",

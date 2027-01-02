@@ -5,11 +5,13 @@
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "Devices.h"
+#include "DriverlessList.h"
 #include "DriverPackages.h"
 
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasUtils.h"
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -406,6 +408,38 @@ static void TestPrinterList(const fs::path& folder) {
     CHECK_TEXT(search("Hewlett-Packard 1010"), "HP LaserJet 1010;");
     CHECK_TEXT(search("canon 3025"), "");
     CHECK_TEXT(search(" - "), "");
+
+    // Those that need no driver: the names as the website writes them.
+    const std::string kDriverless = R"([{"model": "_dummy_"}, {"model": "Brother HL-2030", "airprt": "1", "ippeve": "0"},
+        {"model": "Unknown  RICOH  MP 9002", "airprt": "0", "ippeve": "1"}, {"model": "EPSON XP-4207", "airprt": "1", "ippeve": "0"},
+        {"model": "Epson XP-4207 Series", "airprt": "0", "ippeve": "1"}, {"model": "Canon Old", "airprt": "0", "ippeve": "0"},
+        {"model": "Hewlett Packard ENVY 4510", "airprt": "1", "ippeve": "1"}, {"model": 7, "airprt": "1"}])";
+    const std::vector<DriverlessPrinter> driverless = ParseDriverlessList(kDriverless);
+    CHECK(driverless.size() == 4);
+    CHECK(ParseDriverlessList("<html>Redirecting</html>").empty());
+    CHECK(ParseDriverlessList("{\"model\": 1}").empty());
+    const size_t before = printers.size();
+    AddDriverless(printers, driverless);
+    AddDriverless(printers, driverless);
+    CHECK(printers.size() == before + 3);
+    CHECK_TEXT(find("Brother HL-2030").driverless, "AirPrint");
+    CHECK_TEXT(find("Brother HL-2030").way.through, "CUPS + brlaser");
+    CHECK_TEXT(find("RICOH MP 9002").driverless, "IPP Everywhere");
+    CHECK_TEXT(find("EPSON XP-4207").driverless, "AirPrint, IPP Everywhere");
+    CHECK_TEXT(search("xp4207"), "EPSON XP-4207;");
+    CHECK_TEXT(search("hp envy"), "HP ENVY 4510;");
+
+    // Kept for a month; an old one does when the website does not answer, or
+    // answers something else.
+    const fs::path kept = folder / "kept" / "driverless.json";
+    const std::string keptFile = PathToUtf8(kept), nowhere = "http://127.0.0.1:9/driverless.json";
+    const auto go = []() { return false; };
+    CHECK(LoadDriverlessList(keptFile, go, nowhere).empty());
+    CHECK(!fs::exists(kept));
+    Write(kept, kDriverless);
+    CHECK(LoadDriverlessList(keptFile, go, nowhere).size() == 4);
+    fs::last_write_time(kept, fs::file_time_type::clock::now() - std::chrono::hours(24 * 40));
+    CHECK(LoadDriverlessList(keptFile, go, nowhere).size() == 4);
 
     // OpenPrinting's and HP's files say more than the name.
     const std::vector<PrinterModel> models = ParsePrinterModels(

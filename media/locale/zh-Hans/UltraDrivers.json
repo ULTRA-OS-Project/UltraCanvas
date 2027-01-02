@@ -77,6 +77,7 @@
   "What is installed here serves every program that plays videos with GStreamer, not only those of ULTRA OS. A video that is playing now has to be opened again.": "在这里安装的内容适用于所有通过 GStreamer 播放视频的程序，不仅限于 ULTRA OS 的程序。正在播放的视频需要重新打开。",
   "Which kinds of audio file this computer plays:": "这台计算机可以播放的声音文件类型：",
   "Which kinds of video this computer plays:": "这台计算机可以播放的视频类型：",
+  "With a USB cable it may need its driver: {0}": "使用 USB 线时可能需要其驱动程序：{0}",
   "works fully": "完全可用",
   "works in part": "部分可用",
   "works mostly": "大部分可用",

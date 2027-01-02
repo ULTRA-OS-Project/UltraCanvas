@@ -77,6 +77,7 @@
   "What is installed here serves every program that plays videos with GStreamer, not only those of ULTRA OS. A video that is playing now has to be opened again.": "Ce se instalează aici este de folos tuturor programelor care redau videoclipuri cu GStreamer, nu doar celor din ULTRA OS. Un videoclip aflat în redare trebuie deschis din nou.",
   "Which kinds of audio file this computer plays:": "Tipurile de fișiere audio redate de acest computer:",
   "Which kinds of video this computer plays:": "Tipurile de videoclipuri redate de acest computer:",
+  "With a USB cable it may need its driver: {0}": "Cu un cablu USB ar putea avea nevoie de driverul său: {0}",
   "works fully": "funcționează complet",
   "works in part": "funcționează parțial",
   "works mostly": "funcționează în mare parte",

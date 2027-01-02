@@ -60,7 +60,9 @@ std::vector<std::string> MissingPackages(const std::vector<MediaFormatSupport>& 
 
 UltraDriversWindow::~UltraDriversWindow() {
     *alive_ = false;
+    isClosing_ = true;
     if (worker_.joinable()) worker_.join();
+    if (driverlessLoader_.joinable()) driverlessLoader_.join();
 }
 
 bool UltraDriversWindow::Create(const std::string& startPage, const std::string& printer) {
@@ -157,7 +159,9 @@ bool UltraDriversWindow::Create(const std::string& startPage, const std::string&
     };
 
     shell_.onPageShown = [this](const std::string& page) {
-        if (page == kPageFind) search_->SetFocus(true);
+        if (page != kPageFind) return;
+        search_->SetFocus(true);
+        LoadDriverless();
     };
     const std::string page = shell_.pages.count(startPage) ? startPage : kPageVideos;
     shell_.Finish(page, false);
@@ -255,6 +259,7 @@ void UltraDriversWindow::Refresh(const std::string& message) {
         return [this, formats, found]() {
             found_ = std::move(*found);
             found_.formats = std::move(*formats);
+            AddDriverless(found_.printers, driverless_);
             FillFormats(false);
             FillFormats(true);
             FillDevices();
@@ -444,6 +449,18 @@ void UltraDriversWindow::FillDevices() {
     body->InvalidateLayout();
 }
 
+void UltraDriversWindow::LoadDriverless() {
+    if (driverlessLoader_.joinable()) return;
+    driverlessLoader_ = std::thread([this]() {
+        auto list = LoadDriverlessList(DriverlessListFile(), [this]() { return isClosing_.load(); });
+        PostToWindow([this, list = std::move(list)]() {
+            driverless_ = list;
+            AddDriverless(found_.printers, driverless_);
+            FillFinder();
+        });
+    });
+}
+
 void UltraDriversWindow::FillFinder() {
     const Box& body = results_;
     body->ClearChildren();
@@ -464,21 +481,33 @@ void UltraDriversWindow::FillFinder() {
         for (const std::string& package : printer.way.packages)
             if (!IsInstalled(package)) lacking.push_back(package);
         // A package that has only many of these printers, and not this one.
-        const bool works = printer.driverHere ||
-                           (!printer.way.packages.empty() && lacking.empty() && !printer.way.perhaps);
-        const bool helps = !works && !lacking.empty() && printer.grade != Grade::Not;
+        const bool hasDriver = printer.driverHere ||
+                               (!printer.way.packages.empty() && lacking.empty() && !printer.way.perhaps);
+        const bool helps = !hasDriver && !lacking.empty() && printer.grade != Grade::Not;
+        const bool works = hasDriver || !printer.driverless.empty();
 
         std::vector<std::string> lines;
         if (const std::string languages = DescribeLanguages(printer.languages, printer.makersLanguage); !languages.empty())
             lines.push_back(TrF("Understands: {0}", languages));
         if (works || helps) {
-            std::string way = TrF("Prints through: {0}", printer.way.through);
-            const std::string grade = printer.way.perhaps ? "" : DescribeGrade(printer.grade);
-            if (!grade.empty()) way += " - " + grade;
-            lines.push_back(way);
-            lines.push_back(works ? Tr("Its driver is installed.")
-                            : printer.way.perhaps ? TrF("This package may have its driver: {0}", JoinComma(lacking))
-                                                  : TrF("Package: {0}", JoinComma(lacking)));
+            std::string ways = printer.driverless.empty() ? "" : "CUPS (" + printer.driverless + ")";
+            if (hasDriver || helps) {
+                ways += (ways.empty() ? "" : ", ") + printer.way.through;
+                const std::string grade = printer.way.perhaps ? "" : DescribeGrade(printer.grade);
+                if (!grade.empty()) ways += " - " + grade;
+            }
+            lines.push_back(TrF("Prints through: {0}", ways));
+            if (!printer.driverless.empty()) lines.push_back(Tr("Needs no driver: programs find it on their own"));
+            if (hasDriver) {
+                if (printer.driverless.empty()) lines.push_back(Tr("Its driver is installed."));
+            } else if (helps) {
+                // AirPrint is a promise for the network; over USB many printers
+                // of its first years still want their driver.
+                lines.push_back(!printer.driverless.empty()
+                                    ? TrF("With a USB cable it may need its driver: {0}", JoinComma(lacking))
+                                : printer.way.perhaps ? TrF("This package may have its driver: {0}", JoinComma(lacking))
+                                                      : TrF("Package: {0}", JoinComma(lacking)));
+            }
         } else {
             lines.push_back(Tr("No free driver is known here. The maker may have one."));
         }

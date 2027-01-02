@@ -77,6 +77,7 @@
   "What is installed here serves every program that plays videos with GStreamer, not only those of ULTRA OS. A video that is playing now has to be opened again.": "Ό,τι εγκαθίσταται εδώ εξυπηρετεί κάθε πρόγραμμα που αναπαράγει βίντεο με το GStreamer, όχι μόνο του ULTRA OS. Ένα βίντεο που παίζει τώρα πρέπει να ανοιχτεί ξανά.",
   "Which kinds of audio file this computer plays:": "Είδη αρχείων ήχου που αναπαράγει αυτός ο υπολογιστής:",
   "Which kinds of video this computer plays:": "Είδη βίντεο που αναπαράγει αυτός ο υπολογιστής:",
+  "With a USB cable it may need its driver: {0}": "Με καλώδιο USB ίσως χρειάζεται το πρόγραμμα οδήγησης: {0}",
   "works fully": "λειτουργεί πλήρως",
   "works in part": "λειτουργεί εν μέρει",
   "works mostly": "λειτουργεί ως επί το πλείστον",

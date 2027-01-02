@@ -77,6 +77,7 @@
   "What is installed here serves every program that plays videos with GStreamer, not only those of ULTRA OS. A video that is playing now has to be opened again.": "ここでインストールしたものは、ULTRA OS のプログラムだけでなく、GStreamer で動画を再生するすべてのプログラムで使えます。再生中の動画は開き直す必要があります。",
   "Which kinds of audio file this computer plays:": "このコンピューターで再生できる音声ファイルの種類:",
   "Which kinds of video this computer plays:": "このコンピューターで再生できる動画の種類:",
+  "With a USB cable it may need its driver: {0}": "USB ケーブルで使う場合はドライバーが必要なことがあります: {0}",
   "works fully": "完全に動作",
   "works in part": "一部動作",
   "works mostly": "ほぼ動作",

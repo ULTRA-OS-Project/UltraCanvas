@@ -42,7 +42,10 @@ struct KnownPrinter {
     Grade grade = Grade::Unknown;
     bool driverHere = false;            // CUPS offers a driver for it
     PrintWay way;                       // with the driver here, else the one to install
+    std::string driverless;             // "AirPrint": prints without one (DriverlessList.h)
 };
+// The letters and digits of a name, small: what SearchPrinters compares.
+std::string SearchTextOf(const std::string& name);
 
 // Empty when the package is not installed.
 std::vector<KnownPrinter> ReadPrinterList(const std::string& folder = kPrinterListFolder);

@@ -77,6 +77,7 @@
   "What is installed here serves every program that plays videos with GStreamer, not only those of ULTRA OS. A video that is playing now has to be opened again.": "Những gì được cài đặt ở đây dùng được cho mọi chương trình phát video bằng GStreamer, không chỉ của ULTRA OS. Video đang phát phải được mở lại.",
   "Which kinds of audio file this computer plays:": "Các loại tệp âm thanh máy tính này phát được:",
   "Which kinds of video this computer plays:": "Các loại video máy tính này phát được:",
+  "With a USB cable it may need its driver: {0}": "Khi dùng cáp USB, máy có thể cần trình điều khiển: {0}",
   "works fully": "hoạt động đầy đủ",
   "works in part": "hoạt động một phần",
   "works mostly": "hoạt động phần lớn",

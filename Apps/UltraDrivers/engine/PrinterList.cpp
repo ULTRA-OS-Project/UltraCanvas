@@ -21,6 +21,17 @@ using namespace UltraCanvas;
 namespace fs = std::filesystem;
 
 namespace UltraDrivers {
+
+// "HL-2030" and "hl 2030" are one.
+std::string SearchTextOf(const std::string& name) {
+    std::string out;
+    for (const char c : ToLowerCase(name)) {
+        const auto byte = static_cast<unsigned char>(c);
+        if (std::isalnum(byte) || byte >= 0x80 || c == '+') out += c;
+    }
+    return out;
+}
+
 namespace {
 
 constexpr const char* kOldList = "foomatic-db-compressed-ppds";
@@ -66,16 +77,6 @@ bool EndsWith(const std::string& text, const std::string& end) {
     return text.size() >= end.size() && text.compare(text.size() - end.size(), end.size(), end) == 0;
 }
 
-// Only the letters and digits, small: "HL-2030" and "hl 2030" are one.
-std::string Plain(const std::string& text) {
-    std::string out;
-    for (const char c : ToLowerCase(text)) {
-        const auto byte = static_cast<unsigned char>(c);
-        if (std::isalnum(byte) || byte >= 0x80 || c == '+') out += c;
-    }
-    return out;
-}
-
 // Whether each word stands at the start of a part of the name: "20" in "HL-2030",
 // not in "1020".
 bool BeginParts(const std::string& name, const std::vector<std::string>& words) {
@@ -83,7 +84,7 @@ bool BeginParts(const std::string& name, const std::vector<std::string>& words) 
     std::vector<bool> begins;
     bool part = true;
     for (const char c : name) {
-        const std::string one = Plain(std::string(1, c));
+        const std::string one = SearchTextOf(std::string(1, c));
         if (one.empty()) {
             part = true;
             continue;
@@ -187,7 +188,7 @@ std::vector<KnownPrinter> ReadPrinterList(const std::string& folder) {
         KnownPrinter printer;
         printer.name = maker + " " + model;
         printer.key = ModelKey(maker, model);
-        printer.searchText = Plain(printer.name);
+        printer.searchText = SearchTextOf(printer.name);
         ReadLanguages(root->FirstChildElement("lang"), printer);
         const std::string grade = ChildText(root, "functionality");
         printer.grade = grade == "A" ? Grade::Fully : grade == "B" ? Grade::Mostly : grade == "D" ? Grade::Partly
@@ -228,7 +229,7 @@ void AddModels(std::vector<KnownPrinter>& printers, const std::vector<PrinterMod
         KnownPrinter printer;
         printer.name = model.name;
         printer.key = model.key;
-        printer.searchText = Plain(model.name);
+        printer.searchText = SearchTextOf(model.name);
         printer.driverHere = true;
         printer.way = WayOfModel(*BestModel(byKey[model.key]));
         printers.push_back(std::move(printer));
@@ -242,7 +243,7 @@ std::vector<const KnownPrinter*> SearchPrinters(const std::vector<KnownPrinter>&
     std::vector<std::string> words;
     std::istringstream in(text);
     for (std::string word; in >> word;)
-        if (word = Plain(word); !word.empty()) words.push_back(word);
+        if (word = SearchTextOf(word); !word.empty()) words.push_back(word);
 
     std::vector<const KnownPrinter*> found;
     if (words.empty()) return found;

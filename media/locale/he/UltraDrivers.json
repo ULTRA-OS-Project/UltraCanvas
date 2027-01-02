@@ -77,6 +77,7 @@
   "What is installed here serves every program that plays videos with GStreamer, not only those of ULTRA OS. A video that is playing now has to be opened again.": "מה שמותקן כאן משרת כל תוכנית שמנגנת סרטונים בעזרת GStreamer, לא רק את אלה של ULTRA OS. סרטון שמתנגן כעת יש לפתוח מחדש.",
   "Which kinds of audio file this computer plays:": "סוגי קובצי השמע שמחשב זה מנגן:",
   "Which kinds of video this computer plays:": "סוגי הסרטונים שמחשב זה מנגן:",
+  "With a USB cable it may need its driver: {0}": "עם כבל USB ייתכן שתזדקק למנהל ההתקן שלה: {0}",
   "works fully": "פועלת במלואה",
   "works in part": "פועלת בחלקה",
   "works mostly": "פועלת ברובה",

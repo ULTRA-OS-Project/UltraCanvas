@@ -77,6 +77,7 @@
   "What is installed here serves every program that plays videos with GStreamer, not only those of ULTRA OS. A video that is playing now has to be opened again.": "Yang dipasang di sini berguna bagi setiap program yang memutar video dengan GStreamer, bukan hanya program ULTRA OS. Video yang sedang diputar harus dibuka lagi.",
   "Which kinds of audio file this computer plays:": "Jenis berkas suara yang diputar komputer ini:",
   "Which kinds of video this computer plays:": "Jenis video yang diputar komputer ini:",
+  "With a USB cable it may need its driver: {0}": "Dengan kabel USB mungkin memerlukan drivernya: {0}",
   "works fully": "bekerja sepenuhnya",
   "works in part": "bekerja sebagian",
   "works mostly": "sebagian besar bekerja",

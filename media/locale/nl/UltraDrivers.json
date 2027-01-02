@@ -77,6 +77,7 @@
   "What is installed here serves every program that plays videos with GStreamer, not only those of ULTRA OS. A video that is playing now has to be opened again.": "Wat hier wordt geïnstalleerd, werkt voor elk programma dat video's afspeelt met GStreamer, niet alleen voor die van ULTRA OS. Een video die nu speelt, moet opnieuw worden geopend.",
   "Which kinds of audio file this computer plays:": "Soorten geluidsbestanden die deze computer afspeelt:",
   "Which kinds of video this computer plays:": "Soorten video's die deze computer afspeelt:",
+  "With a USB cable it may need its driver: {0}": "Met een USB-kabel is misschien het stuurprogramma nodig: {0}",
   "works fully": "werkt volledig",
   "works in part": "werkt gedeeltelijk",
   "works mostly": "werkt grotendeels",

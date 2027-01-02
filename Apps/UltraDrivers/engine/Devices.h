@@ -95,6 +95,8 @@ std::set<uint32_t> ParseScannerIds(const std::string& hwdb);
 // LaserJet Professional P1102" and "Hewlett-Packard LaserJet Pro P1102" are
 // both "hp|laserjetprop1102".
 std::string ModelKey(const std::string& maker, const std::string& model);
+// The same for a name that begins with the maker: "Brother HL-2030".
+std::string ModelKey(const std::string& name);
 // Several drivers of the package source need a program or a part of Ghostscript
 // that no system has any more: HP's hpijs, above all. `driver` is OpenPrinting's
 // name of one.

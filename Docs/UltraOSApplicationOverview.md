@@ -1010,8 +1010,8 @@ print and scan.
 - Recognises the printers and scanners on USB: ready, needing a driver, needing
   only to be set up, or known to work without one. Sets a printer up and prints
   the test page.
-- Finds the driver of any printer by maker and model in OpenPrinting's list of
-  some 6000, and says what the printer understands (PostScript, PCL ...), how a
+- Finds the driver of any printer by maker and model in OpenPrinting's lists -
+  some 6000 with a driver, some 13,000 that need none - and says what the printer understands (PostScript, PCL ...), how a
   page gets to it (CUPS, Ghostscript, Gutenprint ...) and how well it works.
 - Lists every printer and scanner driver of the package source, by maker.
 - The video player's Install button opens it.

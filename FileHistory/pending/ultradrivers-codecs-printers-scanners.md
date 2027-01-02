@@ -8,3 +8,7 @@ A connected printer says its languages and its way of printing; names of OpenPri
 ## Apps/UltraDrivers/ui/UltraDriversWindow.cpp
 ## Apps/UltraDrivers/main.cpp
 Page Find a driver (--find) with a search field; Sound files is now Audio (--audio)
+
+## Apps/UltraDrivers/engine/DriverlessList.cpp
+## Apps/UltraDrivers/engine/DriverlessList.h
+New: OpenPrinting's list of printers that need no driver, fetched from its website once a month at most and kept in the cache

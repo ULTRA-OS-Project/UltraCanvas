@@ -20,6 +20,7 @@ endif()
 add_library(UltraDriversEngine STATIC
     engine/Devices.cpp
     engine/DriverPackages.cpp
+    engine/DriverlessList.cpp
     engine/PrinterList.cpp
 )
 target_include_directories(UltraDriversEngine PUBLIC
@@ -27,6 +28,12 @@ target_include_directories(UltraDriversEngine PUBLIC
     ${ULTRACANVAS_INCLUDE_DIRS})
 target_link_libraries(UltraDriversEngine PUBLIC ${ULTRACANVAS_LIBRARY})
 target_compile_features(UltraDriversEngine PUBLIC cxx_std_20)
+# OpenPrinting's list of printers that need no driver comes over the network,
+# where the build has it.
+if(TARGET UltraNet)
+    target_link_libraries(UltraDriversEngine PUBLIC UltraNet)
+    target_compile_definitions(UltraDriversEngine PRIVATE ULTRADRIVERS_HAVE_NET=1)
+endif()
 
 add_executable(UltraDrivers
     main.cpp

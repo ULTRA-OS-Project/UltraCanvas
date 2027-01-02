@@ -77,6 +77,7 @@
   "What is installed here serves every program that plays videos with GStreamer, not only those of ULTRA OS. A video that is playing now has to be opened again.": "यहाँ जो इंस्टॉल होता है वह GStreamer से वीडियो चलाने वाले हर प्रोग्राम के काम आता है, केवल ULTRA OS के नहीं। अभी चल रहे वीडियो को फिर से खोलना होगा।",
   "Which kinds of audio file this computer plays:": "यह कंप्यूटर इस तरह की ध्वनि फ़ाइलें चलाता है:",
   "Which kinds of video this computer plays:": "यह कंप्यूटर इस तरह के वीडियो चलाता है:",
+  "With a USB cable it may need its driver: {0}": "USB केबल के साथ इसे अपने ड्राइवर की ज़रूरत हो सकती है: {0}",
   "works fully": "पूरी तरह चलता है",
   "works in part": "आंशिक रूप से चलता है",
   "works mostly": "अधिकांश रूप से चलता है",

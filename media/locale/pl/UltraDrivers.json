@@ -77,6 +77,7 @@
   "What is installed here serves every program that plays videos with GStreamer, not only those of ULTRA OS. A video that is playing now has to be opened again.": "To, co zostanie tu zainstalowane, służy każdemu programowi, który odtwarza filmy za pomocą GStreamera, nie tylko programom ULTRA OS. Odtwarzany teraz film trzeba otworzyć ponownie.",
   "Which kinds of audio file this computer plays:": "Rodzaje plików dźwiękowych odtwarzanych przez ten komputer:",
   "Which kinds of video this computer plays:": "Rodzaje filmów odtwarzanych przez ten komputer:",
+  "With a USB cable it may need its driver: {0}": "Z kablem USB może potrzebować sterownika: {0}",
   "works fully": "działa w pełni",
   "works in part": "działa częściowo",
   "works mostly": "działa w większości",

@@ -77,6 +77,7 @@
   "What is installed here serves every program that plays videos with GStreamer, not only those of ULTRA OS. A video that is playing now has to be opened again.": "Täällä asennettu hyödyttää kaikkia ohjelmia, jotka toistavat videoita GStreamerilla, ei vain ULTRA OS:n ohjelmia. Parhaillaan toistettava video on avattava uudelleen.",
   "Which kinds of audio file this computer plays:": "Äänitiedostotyypit, jotka tämä tietokone toistaa:",
   "Which kinds of video this computer plays:": "Videotyypit, jotka tämä tietokone toistaa:",
+  "With a USB cable it may need its driver: {0}": "USB-kaapelilla se voi tarvita ajurinsa: {0}",
   "works fully": "toimii täysin",
   "works in part": "toimii osittain",
   "works mostly": "toimii enimmäkseen",
