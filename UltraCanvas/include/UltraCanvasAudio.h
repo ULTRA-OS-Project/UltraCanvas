@@ -40,6 +40,12 @@ enum class AudioSampleType {
     PCM_F32     // 32-bit float (-1.0..1.0)
 };
 
+// ===== A DECODER THIS COMPUTER LACKS =====
+struct MissingAudioDecoder {
+    std::string format;     // "Monkey's Audio"; empty when that is not why a file did not open
+    std::string package;    // what usually adds it, "gstreamer1.0-libav"; empty where that is not known
+};
+
 // ===== AUDIO BUFFER DESCRIPTION =====
 struct AudioBufferInfo {
     int sampleRate = 44100;

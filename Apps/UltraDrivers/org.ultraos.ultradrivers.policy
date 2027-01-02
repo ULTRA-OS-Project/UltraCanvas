@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- What the password window says when UltraDrivers installs something. It is
+     used where the .deb packages put the script; a portable copy is asked for
+     with polkit's own words. Asked once, the password serves for a few
+     minutes, so that installing a driver and setting the printer up is one
+     question: the script takes only the packages it knows. -->
+<policyconfig>
+  <vendor>ULTRA OS</vendor>
+  <action id="org.ultraos.ultradrivers.install">
+    <description>Install codecs and drivers</description>
+    <message>UltraDrivers needs the administrator's password to install codecs and drivers</message>
+    <message xml:lang="ar">يحتاج UltraDrivers إلى كلمة مرور المسؤول لتثبيت برامج الترميز وبرامج التشغيل</message>
+    <message xml:lang="ca">UltraDrivers necessita la contrasenya de l'administrador per instal·lar còdecs i controladors</message>
+    <message xml:lang="cs">UltraDrivers potřebuje k instalaci kodeků a ovladačů heslo správce</message>
+    <message xml:lang="da">UltraDrivers skal bruge administratorens adgangskode for at installere codecs og drivere</message>
+    <message xml:lang="de">UltraDrivers braucht das Administratorpasswort, um Codecs und Treiber zu installieren</message>
+    <message xml:lang="el">Το UltraDrivers χρειάζεται τον κωδικό του διαχειριστή για να εγκαταστήσει κωδικοποιητές και προγράμματα οδήγησης</message>
+    <message xml:lang="es">UltraDrivers necesita la contraseña del administrador para instalar códecs y controladores</message>
+    <message xml:lang="fi">UltraDrivers tarvitsee ylläpitäjän salasanan koodekkien ja ajurien asentamiseen</message>
+    <message xml:lang="fr">UltraDrivers a besoin du mot de passe de l'administrateur pour installer des codecs et des pilotes</message>
+    <message xml:lang="he">UltraDrivers זקוק לסיסמת מנהל המערכת כדי להתקין מקודדים ומנהלי התקנים</message>
+    <message xml:lang="hi">कोडेक और ड्राइवर इंस्टॉल करने के लिए UltraDrivers को व्यवस्थापक का पासवर्ड चाहिए</message>
+    <message xml:lang="hu">Az UltraDriversnek a rendszergazda jelszavára van szüksége a kodekek és illesztőprogramok telepítéséhez</message>
+    <message xml:lang="id">UltraDrivers memerlukan kata sandi administrator untuk memasang kodek dan driver</message>
+    <message xml:lang="it">UltraDrivers richiede la password dell'amministratore per installare codec e driver</message>
+    <message xml:lang="ja">コーデックとドライバーをインストールするには、管理者のパスワードが必要です (UltraDrivers)</message>
+    <message xml:lang="ko">UltraDrivers가 코덱과 드라이버를 설치하려면 관리자 암호가 필요합니다</message>
+    <message xml:lang="nb">UltraDrivers trenger administratorpassordet for å installere kodeker og drivere</message>
+    <message xml:lang="nl">UltraDrivers heeft het beheerderswachtwoord nodig om codecs en stuurprogramma's te installeren</message>
+    <message xml:lang="pl">UltraDrivers potrzebuje hasła administratora, aby zainstalować kodeki i sterowniki</message>
+    <message xml:lang="pt">O UltraDrivers precisa da palavra-passe do administrador para instalar codecs e controladores</message>
+    <message xml:lang="pt_BR">O UltraDrivers precisa da senha do administrador para instalar codecs e drivers</message>
+    <message xml:lang="ro">UltraDrivers are nevoie de parola administratorului pentru a instala codecuri și drivere</message>
+    <message xml:lang="ru">UltraDrivers нужен пароль администратора, чтобы установить кодеки и драйверы</message>
+    <message xml:lang="sv">UltraDrivers behöver administratörens lösenord för att installera kodekar och drivrutiner</message>
+    <message xml:lang="th">UltraDrivers ต้องใช้รหัสผ่านผู้ดูแลระบบเพื่อติดตั้งตัวแปลงสัญญาณและไดรเวอร์</message>
+    <message xml:lang="tr">UltraDrivers'ın kodekleri ve sürücüleri yüklemek için yönetici parolasına ihtiyacı var</message>
+    <message xml:lang="uk">UltraDrivers потребує пароль адміністратора, щоб установити кодеки та драйвери</message>
+    <message xml:lang="vi">UltraDrivers cần mật khẩu của quản trị viên để cài đặt codec và trình điều khiển</message>
+    <message xml:lang="zh_CN">UltraDrivers 需要管理员密码才能安装编解码器和驱动程序</message>
+    <message xml:lang="zh_TW">UltraDrivers 需要管理員密碼才能安裝編解碼器和驅動程式</message>
+    <icon_name>UltraDrivers</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/share/ultraos/media/UltraDrivers/ultradrivers-helper</annotate>
+  </action>
+</policyconfig>

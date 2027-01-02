@@ -180,11 +180,13 @@ Package: ultraos-apps-core
 Architecture: amd64 arm64
 Section: utils
 Depends: ultracanvas (= ${binary:Version}), ultradesktop (= ${binary:Version}), ${misc:Depends}, ${shlibs:Depends},
+Recommends: cups-client, pkexec,
 Description: ULTRA OS programs - files, texts and the computer
  UltraFiler (files), Texter (text editor), UltraViewer (pictures, videos,
  documents), UltraCharMap (characters), FontFinder (fonts), QRreader (QR
  codes), UltraCleaner (disk space), UltraNetMonitor (network), DeviceExplorer
- (devices), UltraStore (programs) and UltraAccount (the ULTRA OS account).
+ (devices), UltraDrivers (codecs, printer and scanner drivers), UltraStore
+ (programs) and UltraAccount (the ULTRA OS account).
 
 Package: ultraos-apps-media
 Architecture: amd64 arm64

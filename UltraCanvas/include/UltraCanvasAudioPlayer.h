@@ -97,6 +97,13 @@ public:
     double GetDuration() const;          // seconds
     bool   IsPlaying() const { return GetState() == AudioPlaybackState::Playing; }
     const std::string& GetLastError() const;
+    // The format the last LoadFromFile had no decoder for ("Monkey's Audio").
+    // Empty when that was not why it failed.
+    const std::string& GetMissingFormat() const;
+    // The package that usually adds the decoder the last LoadFromFile lacked
+    // ("gstreamer1.0-libav"). Empty when that was not why it failed, and where
+    // no package is known to help: on every system but Linux.
+    const std::string& GetMissingPackage() const;
 
     // ===== PROPERTIES =====
     void SetVolume(float v);             // 0..1, clamped

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- UltraDrivers, a row's state: something can be installed or set up. For either look. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <circle cx="12" cy="12" r="11" fill="#d97706"/>
+  <path d="M12 6.4v8.2M8.4 11.4l3.6 3.6 3.6-3.6M7.6 18h8.8" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

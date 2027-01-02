@@ -226,8 +226,8 @@ bool SystemDecodes(PlatformAudio kind) {
         case PlatformAudio::AAC:          return HasDecoder(MFAudioFormat_AAC);
         case PlatformAudio::WindowsMedia: return HasDecoder(MFAudioFormat_WMAudioV8);
         case PlatformAudio::Matroska:     return OpensExtension(L".mka");
+        default:                          return false;
     }
-    return false;
 }
 
 const char* SystemDecoderName() { return "Media Foundation"; }

@@ -15,6 +15,7 @@
 #include "IVideoBackend.h"
 #include "GStreamerPackages.h"
 #include "GStreamerStart.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <gst/gst.h>
 #include <gst/app/gstappsink.h>
@@ -172,57 +173,78 @@ UCVideoFramePtr SampleToFrame(GstSample* sample) {
     return frame;
 }
 
-// ---- Missing decoders ----------------------------------------------------
+// ---- What this computer plays ---------------------------------------------
+// The kinds CheckFormats asks for: the file type first, then the usual picture
+// and sound inside it.
+struct MediaKind {
+    bool sound;
+    std::string name;
+    std::string files;
+    std::vector<GStreamerNeed> needs;
+};
 
-// The four letters a file gives for a format GStreamer has no name for, or
-// empty: the AVI reader passes them as a number, the MP4 reader in the type.
-std::string UnknownFormatCode(const std::string& type, const GstStructure* stream) {
-    static const std::string kInType = "/x-gst-fourcc-";
-    const size_t at = type.find(kInType);
-    if (at != std::string::npos) return type.substr(at + kInType.size());
-    gint number = 0;
-    if (!gst_structure_get_int(stream, "fourcc", &number)) return {};
-    std::string code;
-    for (int i = 0; i < 4; ++i) {
-        const char c = static_cast<char>((static_cast<guint>(number) >> (8 * i)) & 0xFF);
-        if (c > ' ' && c < 127) code += c;
-    }
-    return code;
-}
+std::vector<MediaKind> MediaKinds() {
+    using AudioCodecs::PlatformAudio;
+    return {
+        { false, "MP4 (H.264)", ".mp4, .m4v, .mov",
+          { "video/quicktime", "video/x-h264", "audio/mpeg, mpegversion=(int)4" } },
+        { false, "H.265 (HEVC)", ".mp4, .mkv", { "video/quicktime", "video/x-h265" } },
+        { false, "AV1", ".mp4, .mkv, .webm", { "video/quicktime", "video/x-av1" } },
+        { false, "WebM", ".webm",
+          { "video/webm", "video/x-vp8", "video/x-vp9", "audio/x-opus", "audio/x-vorbis" } },
+        { false, "Matroska", ".mkv", { "video/x-matroska" } },
+        { false, "AVI (DivX, Xvid)", ".avi",
+          { "video/x-msvideo", "video/mpeg, mpegversion=(int)4, systemstream=(boolean)false",
+            "audio/mpeg, mpegversion=(int)1, layer=(int)3" } },
+        { false, "Windows Media", ".wmv, .asf",
+          { "video/x-ms-asf", "video/x-wmv, wmvversion=(int)3, format=(string)WMV3",
+            "video/x-wmv, wmvversion=(int)3, format=(string)WVC1", "audio/x-wma, wmaversion=(int)2" } },
+        { false, Tr("MPEG and TV recordings"), ".mpg, .ts, .m2ts, .vob",
+          { "video/mpegts, systemstream=(boolean)true", "video/mpeg, mpegversion=(int)2, systemstream=(boolean)true",
+            "video/mpeg, mpegversion=(int)2, systemstream=(boolean)false" } },
+        { false, "3GP", ".3gp, .3g2",
+          { "application/x-3gp", "video/x-h263, variant=(string)itu", "audio/AMR" } },
+        { false, "QuickTime (Sorenson, Cinepak)", ".mov",
+          { "video/quicktime", "video/x-svq, svqversion=(int)3", "video/x-cinepak" } },
+        { false, "AVI (Indeo, MS-MPEG4)", ".avi",
+          { "video/x-msvideo", "video/x-indeo, indeoversion=(int)5", "video/x-msmpeg, msmpegversion=(int)43" } },
+        { false, "Motion JPEG", ".avi, .mov", { "video/x-msvideo", "image/jpeg" } },
+        { false, "DV", ".dv", { "video/x-dv, systemstream=(boolean)true", "video/x-dv, systemstream=(boolean)false" } },
+        { false, "Apple ProRes", ".mov", { "video/quicktime", "video/x-prores" } },
+        // libav says it reads MXF, and never comes to an end of it
+        { false, "MXF (DNxHD)", ".mxf", { { "application/mxf", "mxf" }, "video/x-dnxhd" } },
+        { false, "Flash Video", ".flv",
+          { "video/x-flv", "video/x-flash-video, flvversion=(int)1", "video/x-vp6-flash" } },
+        { false, "RealMedia", ".rm, .rmvb",
+          { "application/vnd.rn-realmedia", "video/x-pn-realvideo, rmversion=(int)4" } },
+        { false, "Ogg Theora", ".ogv", { "application/ogg", "video/x-theora" } },
+        { false, Tr("Dolby Digital and DTS sound"), "", { "audio/x-ac3", "audio/x-eac3", "audio/x-true-hd", "audio/x-dts" } },
 
-// What GStreamer's "missing-plugin" message is about, when that is the decoder
-// of a picture or a sound, or what takes the file itself apart - GStreamer calls
-// both a decoder. Not of subtitles, which nothing here shows; some are
-// "application/...", as some file types are, and only those are in the list of
-// packages.
-bool ReadMissingDecoder(GstMessage* msg, MissingVideoDecoder& out) {
-    if (!gst_is_missing_plugin_message(msg)) return false;
-    const GstStructure* said = gst_message_get_structure(msg);
-    const gchar* kind = said ? gst_structure_get_string(said, "type") : nullptr;
-    GstCaps* caps = nullptr;
-    if (!kind || std::strcmp(kind, "decoder") != 0 ||
-        !gst_structure_get(said, "detail", GST_TYPE_CAPS, &caps, nullptr) || !caps)
-        return false;
-
-    std::string type;
-    if (gst_caps_get_size(caps) > 0) type = gst_structure_get_name(gst_caps_get_structure(caps, 0));
-    out.sound = type.rfind("audio/", 0) == 0;
-    const bool picture = type.rfind("video/", 0) == 0 || type.rfind("image/", 0) == 0 ||
-                         (type.rfind("application/", 0) == 0 && GStreamerReads(caps));
-    if (out.sound || picture) {
-        out.format = UnknownFormatCode(type, gst_caps_get_structure(caps, 0));
-        if (out.format.empty()) {
-            out.broughtBy = GStreamerPackageFor(caps);
-            // "H.264", not "ITU H.264 (High Profile)": a decoder is for all of it
-            caps = gst_caps_make_writable(caps);
-            gst_structure_remove_fields(gst_caps_get_structure(caps, 0), "profile", "level", "variant", nullptr);
-            gchar* name = gst_pb_utils_get_codec_description(caps);
-            out.format = name ? name : type;
-            g_free(name);
-        }
-    }
-    gst_caps_unref(caps);
-    return out.sound || picture;
+        // A file of bare MP3 or FLAC frames needs the plug-in that finds them
+        { true, "MP3", ".mp3", { { "audio/mpeg, mpegversion=(int)1, layer=(int)3", "audioparsers" } } },
+        { true, "AAC", ".m4a, .aac, .m4b", NeedsOf(PlatformAudio::AAC) },
+        { true, "WAV", ".wav", { "audio/x-wav" } },
+        { true, "FLAC", ".flac", { { "audio/x-flac", "audioparsers" } } },
+        { true, "Ogg Vorbis", ".ogg, .oga", { "application/ogg", "audio/x-vorbis" } },
+        { true, "Opus", ".opus", { "application/ogg", "audio/x-opus" } },
+        { true, "Windows Media Audio", ".wma",
+          { "video/x-ms-asf", "audio/x-wma, wmaversion=(int)2", "audio/x-wma, wmaversion=(int)3",
+            "audio/x-wma, wmaversion=(int)4" } },
+        { true, "Apple Lossless (ALAC)", ".m4a", { "audio/x-m4a", "audio/x-alac" } },
+        { true, "AIFF", ".aiff, .aif", { "audio/x-aiff" } },
+        { true, "Matroska", ".mka", NeedsOf(PlatformAudio::Matroska) },
+        { true, "Dolby Digital", ".ac3", NeedsOf(PlatformAudio::DolbyDigital) },
+        { true, "DTS", ".dts", NeedsOf(PlatformAudio::DTS) },
+        { true, "AMR", ".amr", NeedsOf(PlatformAudio::AMR) },
+        { true, "Speex", ".spx", NeedsOf(PlatformAudio::Speex) },
+        { true, "WavPack", ".wv", NeedsOf(PlatformAudio::WavPack) },
+        { true, "Monkey's Audio", ".ape", NeedsOf(PlatformAudio::MonkeysAudio) },
+        { true, "Musepack", ".mpc", NeedsOf(PlatformAudio::Musepack) },
+        { true, "True Audio", ".tta", NeedsOf(PlatformAudio::TrueAudio) },
+        { true, "RealAudio", ".ra", NeedsOf(PlatformAudio::RealAudio) },
+        { true, "Sun Audio", ".au, .snd", NeedsOf(PlatformAudio::SunAudio) },
+        { true, Tr("Tracker music"), ".mod, .xm, .s3m, .it", NeedsOf(PlatformAudio::TrackerMusic) },
+    };
 }
 
 // ---- One-shot thumbnail grab ---------------------------------------------
@@ -323,6 +345,7 @@ public:
     ~GstDecodeSession() override { Teardown(); }
 
     bool Build() {
+        FindNewDecoders();
         pipeline = gst_element_factory_make("playbin", "ucvideo-playbin");
         if (!pipeline) return false;
 
@@ -1020,9 +1043,7 @@ private:
 class GstBackend : public IVideoBackend {
 public:
     bool Initialize() override {
-        if (!Runtime().Start()) return false;
-        gst_pb_utils_init();        // the names of the codecs, in the user's language
-        return true;
+        return Runtime().Start();
     }
     void Shutdown() override { Runtime().Stop(); }
     std::string GetName() const override { return "gstreamer"; }
@@ -1067,6 +1088,29 @@ public:
     // Linux/V4L2 has no per-process camera permission gate.
     CameraPermission GetCameraPermission() override { return CameraPermission::Granted; }
     void RequestCameraPermission(std::function<void(bool)> cb) override { if (cb) cb(true); }
+
+    std::vector<MediaFormatSupport> CheckFormats() override {
+        if (!Runtime().Start()) return {};
+        gst_update_registry();
+        std::vector<MediaFormatSupport> out;
+        for (const MediaKind& kind : MediaKinds()) {
+            MediaFormatSupport& row = out.emplace_back();
+            row.sound = kind.sound;
+            row.name = kind.name;
+            row.files = kind.files;
+            for (const GStreamerNeed& need : kind.needs) {
+                if (IsHere(need)) continue;
+                GstCaps* caps = gst_caps_from_string(need.caps);
+                MissingVideoDecoder lack{ std::strncmp(need.caps, "audio/", 6) == 0, FormatName(caps), GStreamerPackageFor(caps) };
+                gst_caps_unref(caps);
+                const bool said = std::any_of(row.missing.begin(), row.missing.end(), [&lack](const MissingVideoDecoder& m) {
+                    return m.format == lack.format && m.broughtBy == lack.broughtBy;
+                });
+                if (!said) row.missing.push_back(std::move(lack));
+            }
+        }
+        return out;
+    }
 
     std::unique_ptr<IVideoDecodeSession> OpenDecoder(const std::string& source,
                                                      const VideoDecodeOptions& opts) override {

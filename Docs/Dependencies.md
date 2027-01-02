@@ -228,6 +228,7 @@ their *License* is likewise marked **—** (OS component).
 | rlottie | [github.com/Samsung/rlottie](https://github.com/Samsung/rlottie) | [github.com/Samsung/rlottie](https://github.com/Samsung/rlottie) | [MIT](https://spdx.org/licenses/MIT.html) |
 | SANE | [sane-project.org](http://www.sane-project.org/) | [gitlab.com/sane-project/backends](https://gitlab.com/sane-project/backends) | [GPL 2](https://spdx.org/licenses/GPL-2.0-or-later.html) |
 | signal-cli (UltraIM's Signal provider; runtime, not linked) | [github.com/AsamK/signal-cli](https://github.com/AsamK/signal-cli) | [github.com/AsamK/signal-cli](https://github.com/AsamK/signal-cli) | [GPL 3](https://spdx.org/licenses/GPL-3.0-only.html) |
+| Speex (package, SDK: a GStreamer plugin's) | [speex.org](https://www.speex.org/) | [github.com/xiph/speex](https://github.com/xiph/speex) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
 | SQLite | [sqlite.org](https://www.sqlite.org/) | [github.com/sqlite/sqlite](https://github.com/sqlite/sqlite) | [public domain](https://spdx.org/licenses/blessing.html) |
 | stb_image (BMP; in the browser also JPEG and GIF; bundled) | [github.com/nothings/stb](https://github.com/nothings/stb) | [github.com/nothings/stb](https://github.com/nothings/stb) | [MIT](https://spdx.org/licenses/MIT.html) or public domain |
 | TDLib - Telegram Database Library (loaded at run time, not linked; the prebuilt 1.8.69 fetched at configure time by `cmake/UltraCanvasTdlib.cmake`) | [core.telegram.org/tdlib](https://core.telegram.org/tdlib) | [github.com/tdlib/td](https://github.com/tdlib/td) | [BSL 1.0](https://spdx.org/licenses/BSL-1.0.html) |
@@ -246,6 +247,7 @@ their *License* is likewise marked **—** (OS component).
 | VTracer | [visioncortex.org/vtracer-docs](https://www.visioncortex.org/vtracer-docs) | [github.com/visioncortex/vtracer](https://github.com/visioncortex/vtracer) | [MIT](https://spdx.org/licenses/MIT.html) |
 | WASAPI | [learn.microsoft.com](https://learn.microsoft.com/en-us/windows/win32/coreaudio/wasapi) | — | — |
 | wasmtime | [wasmtime.dev](https://wasmtime.dev/) | [github.com/bytecodealliance/wasmtime](https://github.com/bytecodealliance/wasmtime) | [Apache 2 with LLVM exception](https://spdx.org/licenses/LLVM-exception.html) |
+| WavPack (package, SDK: a GStreamer plugin's) | [wavpack.com](https://www.wavpack.com/) | [github.com/dbry/WavPack](https://github.com/dbry/WavPack) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
 | Wayland (libwayland, wlr-protocols) | [wayland.freedesktop.org](https://wayland.freedesktop.org/) | [gitlab.freedesktop.org/wayland/wayland](https://gitlab.freedesktop.org/wayland/wayland) | [MIT](https://spdx.org/licenses/MIT.html) |
 | WGL | [learn.microsoft.com](https://learn.microsoft.com/en-us/windows/win32/opengl/wgl-and-windows-reference) | — | — |
 | WIA | [learn.microsoft.com](https://learn.microsoft.com/en-us/windows/win32/wia/-wia-startpage) | — | — |
@@ -303,6 +305,7 @@ their *License* is likewise marked **—** (OS component).
 | Audio decode AAC (.m4a / .aac) | FAAD2 or fdk-aac (optional), else GStreamer with gst-libav (LGPL 2.1, over FFmpeg; both in the package) | FAAD2 or fdk-aac (optional), else AudioToolbox (system) | FAAD2 or fdk-aac (optional), else Media Foundation (system) |
 | Audio decode M4A-ALAC | GStreamer with gst-libav (in the package) | AudioToolbox (system) | Media Foundation (system) |
 | Audio decode WMA / MKA | GStreamer (optional) | — | Media Foundation (system) |
+| Audio decode AC-3, DTS, AMR, Speex, WavPack, Monkey's Audio, Musepack, True Audio, RealAudio, `.au`, tracker music | GStreamer (optional; the package has the plugins for all but RealAudio and tracker music) | — | — |
 | Audio decode AIFF | miniaudio (bundled) | miniaudio (bundled) | miniaudio (bundled) |
 | Video playback & capture | GStreamer (optional) | AVFoundation (optional) | Media Foundation (optional) |
 | OpenGL 3D surface | OpenGL, EGL / GLX (optional) | OpenGL, CGL (optional) | OpenGL, GLEW / WGL (optional) |

@@ -93,6 +93,14 @@ void TestAProgramThatIsNotThere() {
 
     const ProcessOutput empty = RunProcessCaptured({}, {});
     Check(!empty.started && !empty.error.empty(), "and so is no program at all");
+
+#ifndef _WIN32
+    // A program that ran and itself exits with the shell's "not found" number
+    // did run: what it said is the answer (pkexec after a wrong password).
+    ProcessOutput own = RunProcessCaptured({"sh", "-c", "echo why >&2; exit 127"}, {});
+    Check(own.started && own.exitCode == 127 && own.error.empty(), "a program's own exit code 127 is its own");
+    Check(own.standardError == "why\n", "and what it said is kept");
+#endif
 }
 
 void TestArgumentsAreNotShellSyntax() {

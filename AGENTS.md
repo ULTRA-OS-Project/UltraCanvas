@@ -1054,6 +1054,7 @@ the suite's packages, `UltraCanvas-<OS>-<ULTRACANVAS_VERSION>-<arch>`.
 | `Docs/UltraClipboard/CHANGELOG.md` | UltraClipboard — the clipboard history |
 | `Docs/UltraNotifications/CHANGELOG.md` | UltraNotifications — the notifications after their pop-up |
 | `Docs/UltraSnip/CHANGELOG.md` | UltraSnip — screenshots and screen recordings |
+| `Docs/UltraDrivers/CHANGELOG.md` | UltraDrivers — codecs for videos, drivers for printers and scanners |
 | `Docs/FontFinder/CHANGELOG.md` | FontFinder — openly licensed fonts, tried and installed from the ULTRA OS font mirror |
 | `Docs/UltraCharMap/CHANGELOG.md` | UltraCharMap — the character map: every character of any font, inserted into a text or copied |
 | `Docs/QRreader/CHANGELOG.md` | QRreader — reads the QR code in a picture that is opened, dropped or pasted, and opens its link |

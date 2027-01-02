@@ -1,6 +1,6 @@
 # UltraCanvas Media Codec Registry
 
-<!-- doc-check: namespace MyApp { std::shared_ptr<UCAudio> DecodeMonkeysAudio(const std::string& path); std::unique_ptr<IVideoDecodeSession> OpenIvf(const std::string& source, const VideoDecodeOptions& opts); UCVideoFramePtr GrabIvfPoster(const std::string& source, const VideoThumbnailRequest& req); } bool LooksLikeTransportStream(const std::string& path); VideoDecoderFactory openDecoder; -->
+<!-- doc-check: namespace MyApp { std::shared_ptr<UCAudio> DecodeDsd(const std::string& path); std::unique_ptr<IVideoDecodeSession> OpenIvf(const std::string& source, const VideoDecodeOptions& opts); UCVideoFramePtr GrabIvfPoster(const std::string& source, const VideoThumbnailRequest& req); } bool LooksLikeTransportStream(const std::string& path); VideoDecoderFactory openDecoder; -->
 
 `UltraCanvasMediaCodecRegistry.h` — the one place that knows which audio and
 video formats a build can handle, and the extension point for adding more.
@@ -64,19 +64,19 @@ start-up, before the first folder listing:
 
 ```cpp
 MediaCodecRegistration codec;
-codec.extension   = "ape";                 // leading dot and case are normalised
-codec.aliases     = { "apl" };
-codec.description = "Monkey's Audio";
+codec.extension   = "dsf";                 // leading dot and case are normalised
+codec.aliases     = { "dff" };
+codec.description = "DSD audio";
 codec.kind        = MediaCodecKind::Audio;
 codec.canDecode   = true;
-codec.provider    = "MyApp (libMAC)";
+codec.provider    = "MyApp (libdsd)";
 codec.decodeAudio = [](const std::string& path) -> std::shared_ptr<UCAudio> {
-    return MyApp::DecodeMonkeysAudio(path);   // null if it turns out not to be one
+    return MyApp::DecodeDsd(path);   // null if it turns out not to be one
 };
 RegisterMediaCodec(codec);
 ```
 
-That is all. The media viewer now classifies `.ape` as audio, the Filer files it
+That is all. The media viewer now classifies `.dsf` as audio, the Filer files it
 under Audio, `UltraCanvasSupportedFormats` lists it, `UltraCanvasFileLoader::OpenAudio`
 offers it in the dialog, and `UCAudio::LoadFromFile` returns its PCM.
 
@@ -88,7 +88,7 @@ recurse. `encodeAudio` is found by the target path's extension, because
 `AudioFormat` cannot name a format a plugin brought with it:
 
 ```cpp
-audio->SaveToFile("out.ape", AudioFormat::Unknown);   // reaches encodeAudio
+audio->SaveToFile("out.dsf", AudioFormat::Unknown);   // reaches encodeAudio
 ```
 
 **Re-registering upgrades, it does not duplicate.** A second registration for

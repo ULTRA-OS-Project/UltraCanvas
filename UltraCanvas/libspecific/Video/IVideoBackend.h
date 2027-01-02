@@ -144,6 +144,9 @@ public:
                                           const VideoThumbnailRequest& /*req*/) {
         return nullptr;
     }
+
+    // CheckMediaFormats (UltraCanvasVideo.h); empty where it cannot be asked.
+    virtual std::vector<MediaFormatSupport> CheckFormats() { return {}; }
 };
 
 // ===== ACCESSOR =====

@@ -4,6 +4,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAudioPlayerElement.h"
+#include "UltraCanvasDesktopShell.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasApplication.h"
 #include "UltraLocalisation/UltraLocalisation.h"
@@ -21,6 +22,10 @@ namespace {
     constexpr int kMinSeekWidth = 60;  // below this a seek bar isn't usable
     constexpr int kCtrlHeight = 20;    // height of sliders/label inside the row
     constexpr int kIconSize = 18;      // transport icon size inside the buttons
+    // The program that installs a missing decoder (Apps/UltraDrivers).
+    constexpr const char* kInstaller = "UltraDrivers";
+    constexpr int kInstallWidth = 100;
+    constexpr int kInstallHeight = 28;
 }
 
 UltraCanvasAudioPlayerElement::UltraCanvasAudioPlayerElement(
@@ -40,7 +45,8 @@ UltraCanvasAudioPlayerElement::UltraCanvasAudioPlayerElement(
     // makes the time label and controls line up without hand-tuned offsets.
     SetPadding(static_cast<float>(kPadding));
     layout.SetFlexRow().SetFlexGap(static_cast<float>(kGap))
-          .SetFlexAlignItems(CSSLayout::AlignItems::Center);
+          .SetFlexAlignItems(CSSLayout::AlignItems::Center)
+          .SetFlexJustifyContent(CSSLayout::JustifyContent::Center);
 
     BuildChildren();
     HookPlayerCallbacks();
@@ -157,22 +163,50 @@ void UltraCanvasAudioPlayerElement::BuildChildren() {
     volumeLimits.minWidth = CSSLayout::Dimension::Px(kVolumeMinWidth);
     volumeSlider->boxConstraints = volumeLimits;
     AddChild(volumeSlider);
+
+    // ----- Why the file does not open, and what installs the decoder -----
+    failureLabel = std::make_shared<UltraCanvasLabel>(GetIdentifier() + ".Failure", 0, 0, 0, kCtrlHeight);
+    failureLabel->SetFontSize(11);
+    failureLabel->SetWrap(TextWrap::WrapWordChar);
+    failureLabel->SetAlignment(TextAlignment::Left, VerticalAlignment::Middle);
+    // As wide as the text, so that the button stands beside it in a wide view
+    failureLabel->size.width = failureLabel->size.height = CSSLayout::Dimension::Auto();
+    failureLabel->layoutItem.SetFlexGrow(0).SetFlexShrink(1)
+                            .SetAlignSelf(CSSLayout::AlignSelf::Center);
+    CSSLayout::BoxConstraints failureLimits;
+    failureLimits.minWidth = CSSLayout::Dimension::Px(0);   // cut short before the button is pushed out
+    failureLabel->boxConstraints = failureLimits;
+    AddChild(failureLabel);
+
+    installButton = std::make_shared<UltraCanvasButton>(GetIdentifier() + ".Install", 0, 0,
+                                                        kInstallWidth, kInstallHeight, Tr("Install"));
+    installButton->onClick = []() { UltraCanvasDesktopShell::LaunchProgram(kInstaller, { "--audio" }); };
+    fixed(installButton);
+    AddChild(installButton);
 }
 
 void UltraCanvasAudioPlayerElement::ApplyStyleToChildren() {
     // Visibility from style toggles. SetVisible(false) drops the child from flex
     // flow, so the seek slider re-absorbs the freed space automatically.
-    if (stopButton)   stopButton->SetVisible(!style.compact);
-    if (timeLabel)    timeLabel->SetVisible(style.showTimeLabels);
-    const bool showVol = style.showVolumeSlider && !style.compact;
+    const bool controls = !ShowsFailure();
+    if (playButton)   playButton->SetVisible(controls);
+    if (seekSlider)   seekSlider->SetVisible(controls);
+    if (stopButton)   stopButton->SetVisible(controls && !style.compact);
+    if (timeLabel)    timeLabel->SetVisible(controls && style.showTimeLabels);
+    const bool showVol = controls && style.showVolumeSlider && !style.compact;
     if (muteButton)   muteButton->SetVisible(showVol);
     if (volumeSlider) volumeSlider->SetVisible(showVol);
+    if (failureLabel) failureLabel->SetVisible(!controls);
+    if (installButton)
+        installButton->SetVisible(!controls && !player->GetMissingPackage().empty() &&
+                                  !UltraCanvasDesktopShell::FindProgram(kInstaller).empty());
 
     // Colors from style. The icon buttons tint via their (masked) text colour.
     if (playButton)   playButton->SetTextColors(style.iconColor, style.iconColor);
     if (stopButton)   stopButton->SetTextColors(style.iconColor, style.iconColor);
     if (muteButton)   muteButton->SetTextColors(style.iconColor, style.iconColor);
     if (timeLabel)    timeLabel->SetTextColor(style.textColor);
+    if (failureLabel) failureLabel->SetTextColor(style.textColor);
     if (seekSlider)   seekSlider->SetColors(style.progressTrackColor,
                                             style.progressFillColor, style.knobColor);
     if (volumeSlider) volumeSlider->SetColors(style.progressTrackColor,
@@ -183,7 +217,7 @@ void UltraCanvasAudioPlayerElement::ApplyStyleToChildren() {
 
 bool UltraCanvasAudioPlayerElement::ComputeResponsiveWants(bool& wantVol,
                                                            bool& wantTime) const {
-    if (!volumeSlider || !timeLabel) return false;
+    if (!volumeSlider || !timeLabel || ShowsFailure()) return false;
     const float w = GetWidth();
     if (w <= 0.0f) return false;   // not laid out yet
 
@@ -233,6 +267,11 @@ void UltraCanvasAudioPlayerElement::Arrange(const Rect2Df& finalRect,
     if (ComputeResponsiveWants(wantVol, wantTime) &&
         (volumeSlider->IsVisible() != wantVol || timeLabel->IsVisible() != wantTime)) {
         RunOnUIThread([this]() { ApplyResponsiveVisibility(); });
+    }
+    if (ShowsFailure()) {
+        TextWrap wrap;
+        if (PickFailureText(wrap) != failureLabel->GetText() || wrap != failureLabel->GetStyle().wrap)
+            RunOnUIThread([this]() { ApplyFailureText(); });
     }
 }
 
@@ -324,8 +363,65 @@ void UltraCanvasAudioPlayerElement::HookPlayerCallbacks() {
     };
 }
 
+bool UltraCanvasAudioPlayerElement::OffersInstall() const {
+    return ShowsFailure() && installButton->IsVisible();
+}
+
+void UltraCanvasAudioPlayerElement::ShowLoadResult(bool ok) {
+    const bool before = loadFailed;
+    loadFailed = !ok;
+    if (before || loadFailed) ApplyStyleToChildren();
+    ApplyFailureText();
+}
+
+std::string UltraCanvasAudioPlayerElement::GetFailureText() const {
+    return ShowsFailure() ? failureLabel->GetText() : std::string();
+}
+
+bool UltraCanvasAudioPlayerElement::FailureTextFits(const std::string& text, TextWrap wrap) const {
+    const float height = GetHeight() - 2 * kPadding;
+    const float width = GetWidth() - 2 * kPadding - (installButton->IsVisible() ? kInstallWidth + kGap : 0);
+    if (GetWidth() <= 0.0f || GetHeight() <= 0.0f) return true;     // not laid out yet
+    if (width <= 0.0f) return false;
+    IRenderContext* ctx = GetRenderContext();
+    auto layout = ctx ? ctx->CreateTextLayout(text, false) : nullptr;
+    if (!layout) return true;
+    layout->SetFontStyle(failureLabel->GetStyle().fontStyle);
+    layout->SetWrap(wrap);
+    layout->SetExplicitWidth(width);
+    const auto size = layout->GetLayoutSize();
+    // Wider: with WrapWord, one word alone is
+    return size.width <= width + 0.5f && size.height <= height + 0.5f;
+}
+
+std::string UltraCanvasAudioPlayerElement::PickFailureText(TextWrap& wrap) const {
+    wrap = TextWrap::WrapWordChar;
+    const std::string& whole = player->GetLastError();
+    if (FailureTextFits(whole, wrap)) return whole;
+    const std::string& format = player->GetMissingFormat();
+    const std::string brief = format.empty() ? Tr("This file cannot be played.") : TrF("No decoder for {0}", format);
+    // One line, cut short with "...", where not even that fits in whole words
+    if (!FailureTextFits(brief, TextWrap::WrapWord)) wrap = TextWrap::WrapNone;
+    return brief;
+}
+
+void UltraCanvasAudioPlayerElement::ApplyFailureText() {
+    if (!ShowsFailure()) {
+        failureLabel->SetText(std::string());
+        return;
+    }
+    TextWrap wrap;
+    const std::string text = PickFailureText(wrap);
+    const std::string& whole = player->GetLastError();
+    failureLabel->SetWrap(wrap);
+    failureLabel->SetText(text);
+    failureLabel->SetTooltip(text == whole ? std::string() : whole);
+    RequestRedraw();
+}
+
 bool UltraCanvasAudioPlayerElement::LoadFromFile(const std::string& filePath) {
     bool ok = player->LoadFromFile(filePath);
+    ShowLoadResult(ok);
     if (volumeSlider) volumeSlider->SetValue(player->GetVolume());
     SyncTimeAndSeek();
     RequestRedraw();
@@ -334,6 +430,7 @@ bool UltraCanvasAudioPlayerElement::LoadFromFile(const std::string& filePath) {
 
 bool UltraCanvasAudioPlayerElement::LoadFromAudio(std::shared_ptr<UCAudio> audio) {
     bool ok = player->LoadFromAudio(std::move(audio));
+    ShowLoadResult(ok);
     if (volumeSlider) volumeSlider->SetValue(player->GetVolume());
     SyncTimeAndSeek();
     RequestRedraw();
@@ -371,6 +468,7 @@ void UltraCanvasAudioPlayerElement::Stop()   { player->Stop();   if (onStop)  on
 void UltraCanvasAudioPlayerElement::Unload() {
     player->Stop();
     player->Unload();      // releases the audio and the file behind it
+    ShowLoadResult(true);
     RequestRedraw();
 }
 void UltraCanvasAudioPlayerElement::Seek(double s) { player->Seek(s); if (onSeek) onSeek(s); }

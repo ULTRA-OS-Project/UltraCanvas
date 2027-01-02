@@ -98,6 +98,15 @@ public:
     // Human-readable reason for the most recent failed load (forwarded from the
     // underlying player): e.g. file locked, missing, or unsupported format.
     const std::string& GetLastError() const { return player->GetLastError(); }
+    // After a failed load that reason stands in place of the controls, until
+    // the next load or Unload (not in the compact style, which has no room).
+    // A bar too small for it says it in a few words, with the whole reason in
+    // the tooltip. What it says now; empty while it shows its controls.
+    std::string GetFailureText() const;
+    // True while an Install button stands beside it: shown when a package
+    // brings the decoder and the program that installs it is here
+    // (UltraDrivers, Linux), which it opens.
+    bool OffersInstall() const;
 
     // Opens the platform's native open dialog (via UltraCanvasFileLoader)
     // pre-filled with audio format filters and loads the chosen file.
@@ -159,6 +168,10 @@ private:
     std::shared_ptr<UltraCanvasLabel>  timeLabel;
     std::shared_ptr<UltraCanvasButton> muteButton;
     std::shared_ptr<UltraCanvasSlider> volumeSlider;
+    // In their place after a failed load
+    std::shared_ptr<UltraCanvasLabel>  failureLabel;
+    std::shared_ptr<UltraCanvasButton> installButton;
+    bool loadFailed = false;
 
     TimerId posTimerId = InvalidTimerId;
     // Guards the SetValue()->onValueChanged feedback loop when we push playback
@@ -176,6 +189,12 @@ private:
 
     void BuildChildren();
     void ApplyStyleToChildren();   // visibility + colors derived from `style`
+    void ShowLoadResult(bool ok);
+    // The reason in the words this size has room for, and how they are wrapped
+    std::string PickFailureText(TextWrap& wrap) const;
+    bool FailureTextFits(const std::string& text, TextWrap wrap) const;
+    void ApplyFailureText();
+    bool ShowsFailure() const { return loadFailed && !style.compact; }
     // Width-driven visibility (see Arrange): what fits beside a usable seek bar.
     bool ComputeResponsiveWants(bool& wantVol, bool& wantTime) const;
     void ApplyResponsiveVisibility();

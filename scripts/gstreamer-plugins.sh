@@ -30,7 +30,7 @@ PLUGINS=(
     'videoconvert|videoconvertscale' 'videoscale|videoconvertscale'
     deinterlace overlaycomposition subparse video4linux2
     isomp4 matroska avi flv ogg wavparse id3demux apetag audioparsers
-    libav vorbis opus theora flac mpg123 vpx jpeg
+    libav vorbis opus theora flac mpg123 vpx jpeg wavpack speex auparse mulaw alaw
 )
 
 FROM="$(pkg-config --variable=pluginsdir gstreamer-1.0 2>/dev/null || true)"

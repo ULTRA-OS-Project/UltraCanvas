@@ -432,6 +432,10 @@ public:
 
     std::shared_ptr<UCAudio> DecodeFile(const std::string& path) override {
         if (!Initialize()) return nullptr;
+        const bool systemFirst = AudioCodecs::IsForPlatformFirst(path);
+        if (systemFirst) {
+            if (auto audio = AudioCodecs::TryDecodePlatform(path)) return audio;
+        }
         ma_decoder decoder;
         ma_decoder_config dcfg = ma_decoder_config_init(ma_format_f32, 0, 0);
 #if defined(_WIN32) || defined(_WIN64)
@@ -441,11 +445,11 @@ public:
         if (ma_decoder_init_file_w(wpath.c_str(), &dcfg, &decoder) != MA_SUCCESS) {
             // Not a format miniaudio reads: try the optional codec libraries
             // (Ogg Vorbis / Opus).
-            return AudioCodecs::TryDecode(path);
+            return systemFirst ? nullptr : AudioCodecs::TryDecode(path);
         }
 #else
         if (ma_decoder_init_file(path.c_str(), &dcfg, &decoder) != MA_SUCCESS) {
-            return AudioCodecs::TryDecode(path);
+            return systemFirst ? nullptr : AudioCodecs::TryDecode(path);
         }
 #endif
         return DecodeViaDecoder(decoder);
@@ -468,11 +472,11 @@ public:
         return decoder;
     }
 
-    std::string DescribeDecodeFailure(const std::string& path) override {
+    std::string DescribeDecodeFailure(const std::string& path, MissingAudioDecoder& missing) override {
         // The optional-codec layer knows what an MPEG-4 container turned out to
         // hold and which library would decode it; miniaudio itself only knows
         // that its own decoders declined.
-        return AudioCodecs::DescribeDecodeFailure(path);
+        return AudioCodecs::DescribeDecodeFailure(path, missing);
     }
 
     bool EncodeFile(const std::string& path, const UCAudio& audio,

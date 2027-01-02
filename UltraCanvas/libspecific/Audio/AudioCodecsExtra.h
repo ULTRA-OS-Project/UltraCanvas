@@ -17,8 +17,10 @@
 #pragma once
 
 #include "UltraCanvasAudio.h"
+#include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace UltraCanvas {
 namespace AudioCodecs {
@@ -39,10 +41,29 @@ std::shared_ptr<UCAudio> TryDecode(const std::string& path);
 // installed on this computer (GStreamer plugins, the media features of a
 // Windows Server or N edition), not on how UltraCanvas was built.
 enum class PlatformAudio {
-    AAC,            // .m4a, .m4b, .aac
-    WindowsMedia,   // .wma
-    Matroska        // .mka
+    AAC, WindowsMedia, Matroska,
+    // The rarer ones, asked of GStreamer alone: the other systems are given
+    // such a file to try, and do not say beforehand.
+    DolbyDigital, DolbyDigitalPlus, DTS, AMR, AMRWideband, Speex, WavPack, MonkeysAudio, Musepack, TrueAudio,
+    RealAudio, SunAudio, TrackerMusic
 };
+constexpr int kPlatformAudioKinds = static_cast<int>(PlatformAudio::TrackerMusic) + 1;
+
+// A type of file only the system's decoder reads.
+struct PlatformFormat {
+    PlatformAudio kind;
+    std::string extension;
+    std::vector<std::string> aliases;
+    std::string description;
+    // Set where other files have that name too: is this one a sound?
+    std::function<bool(const std::string& path)> probeFile = nullptr;
+};
+const std::vector<PlatformFormat>& PlatformFormats();
+
+// Is this, by its name, one of those - and not AAC, which has libraries of its
+// own? Then the system comes before miniaudio, which looks for MP3 frames in
+// any file, and would play the DTS in a WAV file as noise.
+bool IsForPlatformFirst(const std::string& path);
 
 // Does the system's decoder read this kind, on this computer? Asked of the
 // system once, at the first call - on Linux that starts GStreamer.
@@ -73,7 +94,8 @@ std::shared_ptr<UCAudio> TryDecodePlatform(const std::string& path);
 // naming the codec found inside an MPEG-4 container and the library that would
 // unlock it. Empty when there is nothing specific to say, in which case the
 // caller's generic "unsupported or damaged" wording is the better message.
-std::string DescribeDecodeFailure(const std::string& path);
+// `missing` is set to the decoder, where the lack of one is the reason.
+std::string DescribeDecodeFailure(const std::string& path, MissingAudioDecoder& missing);
 
 } // namespace AudioCodecs
 } // namespace UltraCanvas

@@ -89,7 +89,8 @@ std::shared_ptr<UCAudio> SystemDecode(const std::string& path) {
 }
 
 bool SystemDecodes(PlatformAudio kind) {
-    // AAC belongs to every macOS and iOS; Windows Media and Matroska to none
+    // AAC belongs to every macOS and iOS; Windows Media and Matroska to none,
+    // and the rarer ones are not asked about
     return kind == PlatformAudio::AAC;
 }
 

@@ -188,26 +188,19 @@ void AddBuiltinAudioCodecs() {
                              "miniaudio (dr_wav)", "saving is not supported"));
 
     // Formats only the system's decoder reaches: known by name at once, so the
-    // viewer classifies them; whether it reads them is asked later.
-    const auto addSystemFormat = [](const char* ext, std::vector<std::string> aliases, const char* description) {
-        RegisterMediaCodec(Audio(ext, std::move(aliases), description, false, false, "", ""));
-        std::lock_guard<std::mutex> lock(Store().mutex);
-        Store().askSystem.insert(ext);
-    };
-
-    // AAC: through FAAD2 or fdk-aac where the build has one (the MPEG-4 sample
+    // viewer classifies them; whether it reads them is asked later. AAC: through FAAD2 or fdk-aac where the build has one (the MPEG-4 sample
     // table is then read in-tree by Mp4AudioDemux), else by the system.
     const char* library = AudioCodecs::AacLibraryName();
-    if (*library != '\0') {
-        const char* notes = "saving is not supported";
-        RegisterMediaCodec(Audio("m4a", { "m4b" }, "MPEG-4 audio (AAC)", true, false, library, notes));
-        RegisterMediaCodec(Audio("aac", {}, "Raw AAC bitstream (ADTS)", true, false, library, notes));
-    } else {
-        addSystemFormat("m4a", { "m4b" }, "MPEG-4 audio (AAC)");
-        addSystemFormat("aac", {}, "Raw AAC bitstream (ADTS)");
+    for (const AudioCodecs::PlatformFormat& format : AudioCodecs::PlatformFormats()) {
+        const bool own = format.kind == AudioCodecs::PlatformAudio::AAC && *library != '\0';
+        MediaCodecRegistration codec = Audio(format.extension.c_str(), format.aliases, format.description.c_str(), own, false,
+                                             own ? library : "", own ? "saving is not supported" : "");
+        codec.probeFile = format.probeFile;
+        RegisterMediaCodec(codec);
+        if (own) continue;
+        std::lock_guard<std::mutex> lock(Store().mutex);
+        Store().askSystem.insert(format.extension);
     }
-    addSystemFormat("wma", {}, "Windows Media Audio");
-    addSystemFormat("mka", {}, "Matroska audio");
 #endif  // ULTRACANVAS_ENABLE_AUDIO
 }
 
@@ -297,7 +290,7 @@ void AskSystemDecoder() {
     std::call_once(Store().systemAsked, [] {
         using AudioCodecs::PlatformAudio;
         const std::string system = AudioCodecs::PlatformDecoderName();
-        const auto answer = [&system](const char* ext, PlatformAudio kind, const std::string& missing) {
+        const auto answer = [&system](const std::string& ext, PlatformAudio kind, const std::string& missing) {
             {
                 std::lock_guard<std::mutex> lock(Store().mutex);
                 if (!Store().askSystem.count(ext)) return;
@@ -326,10 +319,8 @@ void AskSystemDecoder() {
 #endif
         const std::string none = system.empty() ? "no decoder for it in this build"
                                                 : system + " has no decoder for it on this computer";
-        answer("m4a", PlatformAudio::AAC, noAac);
-        answer("aac", PlatformAudio::AAC, noAac);
-        answer("wma", PlatformAudio::WindowsMedia, none);
-        answer("mka", PlatformAudio::Matroska, none);
+        for (const AudioCodecs::PlatformFormat& format : AudioCodecs::PlatformFormats())
+            answer(format.extension, format.kind, format.kind == PlatformAudio::AAC ? noAac : none);
     });
 #endif
 }

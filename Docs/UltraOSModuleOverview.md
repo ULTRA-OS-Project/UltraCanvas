@@ -597,6 +597,7 @@ more detail in [UltraOSApplicationOverview.md](UltraOSApplicationOverview.md).
 | UOS-Localisation | The translation editor | UltraLocalisation |
 | UltraNotifications | Every notification after its pop-up has gone | UltraMessage |
 | UltraToDo | Task list, the most urgent first | UltraMessage, FileLoader |
+| UltraDrivers | Codecs for videos, drivers for printers and scanners | core (`CheckMediaFormats`) |
 | UltraSnip | Screenshots and screen recordings | core (`DesktopShell`), VideoFX |
 | UltraAlbum | Photo and video album for phones | core (`UltraCanvasPhotoLibrary`, `UltraCanvasAlbum`, `UltraCanvasMediaViewer`) |
 | FontFinder | Openly licensed fonts to try and install | UltraNet, UltraCrypt |

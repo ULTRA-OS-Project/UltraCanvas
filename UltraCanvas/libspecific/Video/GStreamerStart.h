@@ -23,7 +23,8 @@ bool UsesSystemPlugins();
 // uridecodebin: the file is read only once the call is through. Otherwise
 // GStreamer's own thread takes a damaged file apart while this one still
 // starts the parts, and on a busy computer the two wait for each other for
-// good, inside the call.
+// good, inside the call. Also ends a part that asks for more behind the file's
+// end for good.
 GstStateChangeReturn StartReading(GstElement* pipeline, GstElement* decoder, GstState state);
 
 // False once none of the pipeline's threads reads or decodes any more: nothing

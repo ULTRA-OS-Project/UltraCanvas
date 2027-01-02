@@ -12,7 +12,7 @@ first lines as of 2026-10-18; for the applications added on 2026-12-23
 (UltraSnip, FontFinder, UltraCharMap, UltraAccount, SmartHomeCenter, MobilePC,
 UltraFeedback, the three internal admin tools, UltraDBAdmin and
 ultralocalisation-draft) as of that day, for UltraAffiliates as of 2026-12-26
-for QRreader as of 2026-12-27 and for UltraVerify as of 2027-01-01, with the
+for QRreader as of 2026-12-27, for UltraVerify as of 2027-01-01 and for UltraDrivers as of 2027-01-02, with the
 date beside each.
 
 ---
@@ -66,6 +66,7 @@ date beside each.
 | [UltraNewsAdmin](#ultranewsadmin) | Writes ULTRA OS News (internal) | 0.1.0 | UltraAccount core |
 | [UltraCloudAdmin](#ultracloudadmin) | What ULTRA OS Cloud earns and costs (internal) | 0.1.0 | UltraFeedback, UltraAffiliates and UltraAccount cores |
 | [UltraAI ServerAdmin](#ultraai-serveradmin) | Which models an UltraAI model server offers (internal) | 0.1.4 | UltraNet, UltraCrypt |
+| [UltraDrivers](#ultradrivers) | Codecs for videos and audio, drivers for printers and scanners | 0.1.0 (2027-01-02) | core |
 | [UOS-Settings](#uos-settings) | System settings | 0.5.0 | core |
 | [UOS-Localisation](#uos-localisation) | The translation editor: every set of an application's texts in one grid | 0.1.0 | core, UltraLocalisation |
 | [UltraClipboard](#ultraclipboard) | Clipboard history | 0.1.5 | ClipboardHistory |
@@ -1021,6 +1022,30 @@ scanners and cameras connected to the computer.
 **Version:** 0.2.2 (2026-10-15).
 **Notes:** local scanners and cameras only on Linux. Audio, storage, serial,
 Bluetooth and GPIO devices wait on new IODeviceManager back ends.
+
+### UltraDrivers
+
+**Purpose:** installs what a Linux computer lacks to play videos and audio,
+print and scan.
+
+**Capabilities:**
+- Shows by a symbol which kinds of video and audio file play here and, for each
+  that does not, names the decoder that is missing; installs them one by one or
+  all together.
+- Recognises the printers and scanners on USB: ready, needing a driver, needing
+  only to be set up, or known to work without one. Sets a printer up and prints
+  the test page.
+- Finds the driver of any printer by maker and model in OpenPrinting's lists -
+  some 6000 with a driver, some 13,000 that need none - and says what the printer understands (PostScript, PCL ...), how a
+  page gets to it (CUPS, Ghostscript, Gutenprint ...) and how well it works.
+- Lists every printer and scanner driver of the package source, by maker.
+- The video player's Install button opens it.
+
+**Built on:** core (`CheckMediaFormats`, `UltraCanvasSettingsWindow`).
+**Version:** 0.1.0 (2027-01-02).
+**Notes:** Linux only, and it installs only on Debian and the systems made from
+it. Drivers a maker offers only on its own website are not installed; the
+program opens the site.
 
 ### UltraWinManager
 
