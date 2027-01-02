@@ -393,7 +393,7 @@ auto eachCellOf = [&](const std::string& range, const std::function<void(const C
     rangesLeft -= named;
     for (int r = std::min(corners[0].second, corners[1].second); r <= std::max(corners[0].second, corners[1].second); r++) {
         for (int c = std::min(corners[0].first, corners[1].first); c <= std::max(corners[0].first, corners[1].first); c++) {
-            static const Cell none;
+            static const Cell none{};
             visit(r < static_cast<int>(grid.size()) && c < static_cast<int>(grid[static_cast<size_t>(r)].size())
                   ? grid[static_cast<size_t>(r)][static_cast<size_t>(c)] : none);
         }
