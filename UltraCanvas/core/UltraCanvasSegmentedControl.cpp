@@ -1,25 +1,9 @@
 // core/UltraCanvasSegmentedControl.cpp
 // Implementation of segmented control component
-// Version: 1.9.0 - style.minFontSize: captions too wide for the control are drawn smaller
-//                 before they are shortened; a control laid out before it has a window
-//                 no longer crashes in FitContent mode
-// Version: 1.8.0 - a one-character caption alone in its segment is centred on its ink (DrawTextCentredOnInk)
-// Version: 1.8.0 - SetSegmentBadge: a count chip after the caption; in Equal mode the
-//                 control measures as wide as its widest segment times their number
-// Version: 1.7.0 - SetSegmentTooltip: the tooltip follows the segment under the pointer
-// Version: 1.6.1 - a caption stays on one line, shortened with an ellipsis when the segment
-//                 is too narrow, instead of wrapping out of the segment
-// Version: 1.6.0 - a caption is centred on its capitals (the layout gets the segment's
-//                 height), not on its line box, which sat high or low with the font
-// Version: 1.5.0 - style.iconAsMask tints the icon with the text colour; an icon and a
-//                 centred caption are centred as one
-// Version: 1.4.0 - SetSegmentTextColor: a segment's own text colour while unselected
-// Version: 1.3.1 - the key switch says the keys it ignores (default; -Wswitch)
-// Version: 1.3.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSegmentedControl.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasTooltipManager.h"
 #include "UltraCanvasWindow.h"
 #include "CSSLayout/LayoutUtils.h"
@@ -313,23 +297,21 @@ namespace UltraCanvas {
 
     void UltraCanvasSegmentedControl::RenderSegments(IRenderContext* ctx) {
         Rect2Di bounds = GetLocalBounds();
+        const float radius = ThemeCorners(static_cast<float>(style.cornerRadius), bounds.width, bounds.height);
 
-        // Draw outer border
-        ctx->SetStrokePaint(style.borderColor);
-        ctx->SetStrokeWidth(style.borderWidth);
-        if (style.normalColor.a > 0) {
-            ctx->SetFillPaint(style.normalColor);
-            ctx->FillRoundedRectangle(bounds, style.cornerRadius);
-        }
+        const Rect2Dd frame(bounds.x, bounds.y, bounds.width, bounds.height);
 
-        // Render each segment
+        // The frame, and the segments inside it, cut to its corners
+        ctx->DrawFilledRectangle(frame, style.normalColor, style.borderWidth, style.borderColor, radius);
+        const double edge = style.borderWidth;
+        const float inner = std::max(0.0f, radius - static_cast<float>(edge));
+        ctx->PushState();
+        ctx->ClipRoundedRectangle(Rect2Dd(frame.x + edge, frame.y + edge, frame.width - 2.0 * edge, frame.height - 2.0 * edge),
+                                  inner, inner, inner, inner);
         for (size_t i = 0; i < segments.size(); i++) {
             RenderSegment(ctx, static_cast<int>(i));
         }
-
-        ctx->SetStrokePaint(style.borderColor);
-        ctx->SetStrokeWidth(style.borderWidth);
-        ctx->DrawRoundedRectangle(bounds, style.cornerRadius);
+        ctx->PopState();
 
         // Draw separators
         if (style.separatorWidth > 0) {
@@ -343,6 +325,11 @@ namespace UltraCanvas {
                         {static_cast<double>(x), bounds.y + bounds.height - style.borderWidth}
                 );
             }
+        }
+
+        if (IsFocused()) {
+            DrawFocusLine(ctx, frame, UltraCanvasTheme::Current().roles.focus, static_cast<float>(style.cornerRadius),
+                          style.normalColor);
         }
     }
 
@@ -405,47 +392,10 @@ namespace UltraCanvas {
             }
         }
 
-        // Draw segment background
+        // Draw segment background; the control's corners cut the outer two
         if (bgColor.a > 0) {
             ctx->SetFillPaint(bgColor);
-
-            // For bordered style, clip to rounded corners
-            float radius = style.cornerRadius;
-            bool isFirst = (index == 0);
-            bool isLast = (index == static_cast<int>(segments.size()) - 1);
-
-            if (isFirst || isLast) {
-                // Use rounded rectangle with selective corners
-                // Create clipping path
-                ctx->ClearPath();
-
-                if (isFirst && !isLast) {
-                    // Round left corners only
-                    ctx->MoveTo(rect.x + radius, rect.y);
-                    ctx->LineTo(rect.x + rect.width, rect.y);
-                    ctx->LineTo(rect.x + rect.width, rect.y + rect.height);
-                    ctx->LineTo(rect.x + radius, rect.y + rect.height);
-                    ctx->Arc(rect.x + radius, rect.y + rect.height - radius, radius, M_PI/2, M_PI);
-                    ctx->Arc(rect.x + radius, rect.y + radius, radius, M_PI, 3*M_PI/2);
-                } else if (isLast && !isFirst) {
-                    // Round right corners only
-                    ctx->MoveTo(rect.x + rect.width - radius, rect.y + rect.height);
-                    ctx->LineTo(rect.x, rect.y + rect.height);
-                    ctx->LineTo(rect.x, rect.y);
-                    ctx->LineTo(rect.x + rect.width - radius, rect.y);
-                    ctx->Arc(rect.x + rect.width - radius + 1, rect.y + radius, radius, -M_PI_2, 0);
-                    ctx->Arc(rect.x + rect.width - radius + 1, rect.y + rect.height - radius, radius, 0, M_PI_2);
-                } else {
-                    // Single segment - round all corners
-                    ctx->RoundedRect(rect.x, rect.y, rect.width, rect.height, radius);
-                }
-
-                ctx->ClosePath();
-                ctx->Fill();
-            } else {
-                // Middle segments - no rounding
-                ctx->FillRectangle(rect);
-            }
+            ctx->FillRectangle(rect);
         }
 
         // Calculate content layout

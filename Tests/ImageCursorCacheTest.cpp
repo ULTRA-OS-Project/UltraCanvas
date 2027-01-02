@@ -2,8 +2,6 @@
 // Unit tests for UCImageCursorCache, the per-scaling store of cursors drawn
 // from a picture (Windows and Linux backends). Header-only: draws fake handles
 // through a callable, so it needs no display and no framework link.
-// Version: 1.0.0
-// Last Modified: 2026-10-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasImageCursorCache.h"

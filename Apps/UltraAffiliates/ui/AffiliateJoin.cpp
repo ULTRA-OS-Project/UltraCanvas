@@ -2,7 +2,6 @@
 // Signing in with the browser, applying to the programme, what an applicant
 // still has to do, and an affiliate's own details.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "AffiliateWindow.h"
 

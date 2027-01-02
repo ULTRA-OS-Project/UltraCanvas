@@ -1,6 +1,5 @@
 // Apps/UltraSocial/engine/UltraSocialStore.cpp
 // Store implementation on top of UltraDatabase.
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialStore.h"
 

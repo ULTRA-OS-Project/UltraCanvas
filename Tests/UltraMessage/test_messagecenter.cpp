@@ -4,12 +4,6 @@
 // replace rules; and, on a private bus, the element receiving live messages,
 // reading the journal, and posting feed.read / feed.dismissed /
 // system.notification.action back for the sources.
-// Version: 0.2.1 - times are formatted against midday today, not the clock: run in
-//                  the first minute after midnight, "a minute ago" was yesterday
-// Version: 0.2.0 - a run of one sender's messages (short rows), deleting all from a
-//                  sender, Delete on the selected row, the list's place kept on a read
-// Version: 0.1.1 - a NoJournal notice makes no row
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "test_helpers.h"

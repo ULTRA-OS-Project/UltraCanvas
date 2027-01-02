@@ -5,8 +5,6 @@
 // folders, what a failure leaves behind, and links. The last test runs against
 // a real bucket, or a stand-in, when it is told where one is
 // (ULTRACLOUD_TEST_R2_URL, _KEY_ID, _SECRET).
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "test_request_body.h"

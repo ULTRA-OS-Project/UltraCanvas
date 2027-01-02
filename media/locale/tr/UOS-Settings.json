@@ -180,7 +180,7 @@
   "Screens": "Ekranlar",
   "Screens and layout": "Ekranlar ve düzen",
   "Scrollbars": "Kaydırma çubukları",
-  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners shape the scrollbars' ends for now; buttons and fields keep theirs.": "Yalnızca üzerine gelindiğinde gösterilen kaydırma çubukları, işaretçi bir görünümün üzerindeyken ve görünüm kayarken belirir; Sistem bu bilgisayar gibi davranır. Köşeler şimdilik kaydırma çubuklarının uçlarını biçimlendirir; düğmeler ve alanlar kendi köşelerini korur.",
+  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners are those of buttons, fields, lists and menus, and of the scrollbars' ends.": "Yalnızca üzerine gelindiğinde gösterilen kaydırma çubukları, işaretçi bir görünümün üzerindeyken ve görünüm kayarken belirir; Sistem bu bilgisayar gibi davranır. Köşeler düğmeler, alanlar, listeler ve menüler ile kaydırma çubuklarının uçları için geçerlidir.",
   "Search first, then choose the place here": "Önce arayın, sonra yeri buradan seçin",
   "Searching...": "Aranıyor...",
   "Second battery warning": "İkinci pil uyarısı",

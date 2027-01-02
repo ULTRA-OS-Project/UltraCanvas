@@ -1,6 +1,4 @@
 // Apps/UltraCanvasStart/engine/StartAi.cpp
-// Version: 0.2.0 - every assistant: detection, install and guidance notes; the first prompt names its file
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "StartAi.h"
 

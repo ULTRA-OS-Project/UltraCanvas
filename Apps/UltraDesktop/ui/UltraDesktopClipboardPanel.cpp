@@ -1,11 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopClipboardPanel.cpp
 // The clipboard quick panel. See UltraDesktopClipboardPanel.h.
-// Version: 0.3.0 - SetShortcutText
-// Version: 0.2.1 - 420 px wide: the footer fits in every language
-// Version: 0.2.0 - SetParentWindow (the desktop window places the panel on Wayland)
-// Version: 0.1.2 - SetScreenArea
-// Version: 0.1.1 - the row's icons follow the history's iconSide (left or right of the text)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopClipboardPanel.h"
@@ -186,7 +180,7 @@ void UltraDesktopClipboardPanel::Build() {
     searchStyle.textColor = PanelColors().text;
     searchStyle.placeholderColor = PanelColors().muted;
     searchStyle.caretColor = PanelColors().text;
-    searchStyle.borderRadius = 6;
+    searchStyle.borderRadius = static_cast<int>(ThemeRadius::Control);
     searchStyle.paddingLeft = 10;
     search_->SetStyle(searchStyle);
     search_->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
@@ -272,7 +266,7 @@ void UltraDesktopClipboardPanel::Build() {
     undoStyle.hoverTextColor = PanelColors().linkHover;
     undoStyle.pressedTextColor = PanelColors().linkHover;
     undoStyle.borderColor = PanelColors().edge;
-    undoStyle.cornerRadius = 6;
+    undoStyle.cornerRadius = ThemeRadius::Control;
     undo_->SetStyle(undoStyle);
     undo_->SetOnClick([this]() { Undo(); });
     undo_->SetVisible(false);
@@ -288,7 +282,7 @@ void UltraDesktopClipboardPanel::Build() {
     openStyle.hoverTextColor = PanelColors().text;
     openStyle.pressedTextColor = PanelColors().text;
     openStyle.borderColor = PanelColors().edge;
-    openStyle.cornerRadius = 6;
+    openStyle.cornerRadius = ThemeRadius::Control;
     openStyle.useIconAsMask = true;
     openApp->SetStyle(openStyle);
     openApp->SetIcon(GetResourcesDir() + "media/icons/clipboard/external.svg");

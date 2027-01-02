@@ -17,7 +17,6 @@
 // acts on a selection goes through `ZeileId`, never through the row number -
 // forgetting that is how a sorted table opens or deletes the wrong record, and
 // it is the one mistake the proxy's own documentation calls out.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

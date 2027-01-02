@@ -1,11 +1,6 @@
 // OS/Linux/UltraCanvasNativeDialogsLinux.cpp
 // Linux implementation of native OS dialogs using GTK+
 // Uses unified DialogType, DialogButtons, DialogResult from UltraCanvasModalDialog.h
-// Version: 2.4.0 - the dialogs take the application's look, light or dark: a GTK theme that has it is
-//                  chosen (the desktop's, its -dark sibling, or the built-in Adwaita) and its dark half asked for
-// Version: 2.3.0 - builds without X11 (the Wayland backend): no dialog parenting there
-// Version: 2.2.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasNativeDialogs.h"
@@ -13,6 +8,7 @@
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasPathUtf8.h"
 #include "IODeviceManager/UltraCanvasIODevicePrintDialog.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #ifdef __linux__
 
@@ -483,7 +479,7 @@ namespace UltraCanvas {
         // Add "All Files" filter if no filters specified
         if (options.filters.empty()) {
             GtkFileFilter* allFilter = gtk_file_filter_new();
-            gtk_file_filter_set_name(allFilter, "All Files");
+            gtk_file_filter_set_name(allFilter, Tr("All Files").c_str());
             gtk_file_filter_add_pattern(allFilter, "*");
             gtk_file_chooser_add_filter(chooser, allFilter);
         }
@@ -559,7 +555,7 @@ namespace UltraCanvas {
         // Add "All Files" filter if no filters specified
         if (options.filters.empty()) {
             GtkFileFilter* allFilter = gtk_file_filter_new();
-            gtk_file_filter_set_name(allFilter, "All Files");
+            gtk_file_filter_set_name(allFilter, Tr("All Files").c_str());
             gtk_file_filter_add_pattern(allFilter, "*");
             gtk_file_chooser_add_filter(chooser, allFilter);
         }
@@ -654,7 +650,7 @@ namespace UltraCanvas {
         // Add "All Files" filter if no filters specified
         if (options.filters.empty()) {
             GtkFileFilter* allFilter = gtk_file_filter_new();
-            gtk_file_filter_set_name(allFilter, "All Files");
+            gtk_file_filter_set_name(allFilter, Tr("All Files").c_str());
             gtk_file_filter_add_pattern(allFilter, "*");
             gtk_file_chooser_add_filter(chooser, allFilter);
         }

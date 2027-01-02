@@ -8,16 +8,6 @@
 //
 // Usage: VectorModelTest
 // Exit code is the number of failed checks.
-// Version: 1.7.0 - and as tall as its font's line (TestMeasuredHeight)
-// Version: 1.6.0 - a text's box is as wide as the text is drawn (TestMeasuredText)
-// Version: 1.5.0 - Xara's stock arrowheads at Xara's own size (a third of what was tested);
-//                 VectorMould::AffineAt, the straight map nearest a mould; Xara's diamond fill
-//                 (MakeDiamondFill)
-// Version: 1.4.0 - a span in its own colour is painted in it (TestSpanColours)
-// Version: 1.3.0 - text bounds: every line of a multi-line text, anchored on its own, with
-//                  letter spacing
-// Version: 1.2.0 - width profiles along straight segments
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "DataFormats/UltraCanvasVectorStorage.h"

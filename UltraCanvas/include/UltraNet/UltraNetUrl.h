@@ -1,7 +1,6 @@
 // include/UltraNet/UltraNetUrl.h
 // URL parsing, building, percent encoding, and query-string composition.
 // Backed by libcurl's curl_url_* API (RFC 3986 compliant).
-// Version: 0.1.0 (Stage 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

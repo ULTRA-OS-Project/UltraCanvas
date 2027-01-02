@@ -18,8 +18,6 @@
 // UltraCanvasContainer::UpdateScrollability, which measures each child's extent
 // from the container's content-box origin.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-14
 // Author: UltraCanvas Framework
 
 #include "CSSLayout/CSSLayout.h"

@@ -5,17 +5,6 @@
 // drawn over the cells, selected, moved and resized with handles, deleted,
 // each change an undo step, and a properties dialog.
 //
-// Version: 1.4.0 - the selection's frame and handles in the grid's own style (SpreadsheetStyle)
-// Version: 1.3.0 - a chart selected lets go of a selected picture; MoveSpreadsheetPictureAnchors
-// Version: 1.2.0 - the stock selection blue drawn as the theme's accent
-// Version: 1.1.0 - every chart of the framework: the types by category (SpreadsheetChartTypes), the columns
-//                  each reads (a bubble's sizes, a Sankey diagram's targets, dates as categories), why a
-//                  selection does not fit a type, sample data; the grid inserts and changes a chart through
-//                  the chart gallery, and draws every kind (DrawRichChart)
-// Version: 1.0.1 - the properties dialog is drawn: it was a Custom dialog, which builds no
-//                  sections or buttons, and showed an empty window with no OK or Cancel
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetChart.h"

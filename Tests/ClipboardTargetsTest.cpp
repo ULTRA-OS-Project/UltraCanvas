@@ -20,10 +20,6 @@
 //
 // A program that offers a picture as GIF, WebP or TIFF alone is read as
 // that, one that offers several formats hands over the best of them.
-// Version: 1.2.0 - GIF, WebP and TIFF, and which of several formats is taken
-// Version: 1.1.0 - a program that answers every target with its picture: only GetImage takes it
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

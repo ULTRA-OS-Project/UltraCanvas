@@ -1,8 +1,6 @@
 // core/UltraCanvasRichDocumentOutline.cpp
 // See include/UltraCanvasRichDocumentOutline.h.
 //
-// Version: 1.0.0 - headings, tables, pictures, charts, comments, bookmarks, notes and tracked changes
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #include "UltraCanvasRichDocumentOutline.h"
 

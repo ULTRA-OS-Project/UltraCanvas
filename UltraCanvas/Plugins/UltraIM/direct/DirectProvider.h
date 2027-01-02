@@ -24,117 +24,6 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
-// Version: 0.27.0 - the history given later than at linking is the owner's to allow: AnswerHistoryAsk,
-//                   HandleHistoryWait, MayGiveHistory, the grant kept per device; historyAllowMs,
-//                   historyApprovalAskMs, historyRefusedMs
-// Version: 0.26.0 - CancelRecovery: the computer that asked for a recovery gives it up
-// Version: 0.25.0 - RegisterWithPuzzle: the puzzle a relay (1.19, UltraShield) asks before it makes an ID
-// Version: 0.24.0 - what an SMS costs (relay 1.19): ShowPlanPass, StopRecovery, GetPendingRecovery; a recovery by
-//                   the phone number is kept in the start file while it waits (KeepRecovery, ResumeRecovery)
-// Version: 0.23.0 - WaitsForEmail, NoteWaitsForEmail: no chat before the ID's e-mail address is confirmed (relay 1.20)
-// Version: 0.20.0 - AcceptTerms, Report, DeleteAccount (DirectAccount.cpp)
-// Version: 0.19.3 - NoteLetIn, LetInNews, LetInSince, TakeLetIn; NewDirectConversation, TellOfNewConversation
-// Version: 0.19.2 - identitySettled_: the worker leaves the identity alone while a sign-in is writing it;
-//                   SharedText, for the owner's name
-// Version: 0.19.1 - an edit of a message that has not left yet waits for it, or goes along with its large file
-//                   (LeavesLater); GetEditSupport
-// Version: 0.19.0 - an ID that is on this device, and does not let it in, is recovered or linked here: mainElsewhere_,
-//                   TakesAnIdentity
-// Version: 0.18.2 - a message that left by an older list of its recipient's devices also goes to those that were
-//                  linked by then (NoteLeftBy, SendLate)
-// Version: 0.18.1 - a copy for a device that is logged out as far as is known is held back and the relay asked
-//                  (HoldBack, AskAboutWithheld): a device that is back before everybody knows misses nothing
-// Version: 0.18.0 - files larger than 64 MiB go through an online storage of the application's, encrypted before
-//                  they leave (DirectCloudFiles.h, DirectFileSeal.h, DirectLargeFiles.cpp); a file's size is
-//                  looked at before it is read
-// Version: 0.17.3 - MayLinkTo (tests)
-// Version: 0.17.2 - ReadOwnDevicesThen, ToldOwnDevices; ForgetNewestOwnDevice (tests)
-// Version: 0.17.1 - TryOwnLinksAfresh: a file or the history asked for by the owner tries its link at once;
-//                   ProviderTimings::fileLinkRetryMs
-// Version: 0.17.0 - a file of an earlier message fetched from another of the owner's devices: FileWant, WantFile,
-//                   TendFiles, HandleFileRequest, HandleFilePart; ProviderTimings::fileWaitMs, fileFreshMs;
-//                   catching up after a long absence: BeginCatchUp, NoteOnline, catchUpAfterMs, catchUpMarginMs
-// Version: 0.16.0 - the history from another of the owner's devices (DirectOwnHistory.cpp): RequestHistory,
-//                   GetHistoryState; history-request / history bodies, over a direct link only
-// Version: 0.15.0 - two devices of the owner link directly through the relay too (LinkWithOwnDevice; relay 1.15
-//                   passes their signalling), not only on a local network
-// Version: 0.14.1 - Attempt::postedBy: a copy is being posted by one relay client, and by none once that is replaced
-// Version: 0.14.0 - a logout confirmed by an authenticator's code (relay 1.14): LogOutDevice and AskBackIn take
-//                   the code; StartLogOutCodeSetup, FinishLogOutCodeSetup, RemoveLogOutCode (DirectDevicesOut.cpp)
-// Version: 0.13.0 - a linked device makes a group and changes its members: it signs the entry itself
-//                   (SignRosterEntry; relay 1.14)
-// Version: 0.12.0 - a call rings on every device of the person called, and a linked device calls
-// Version: 0.11.0 - the local network is between devices: a linked device takes part, the owner's own devices
-//                   connect and link to each other (AcceptsLanDevice, OnLanPeerUp by address)
-// Version: 0.10.0 - a direct link is between two devices, and signalling is a device's: signed with its own key,
-//                   naming both devices (SendSignal, TakeSignal); a linked device links directly too
-// Version: 0.9.0 - what the owner did on one device holds on their others: a chat read, a message deleted for
-//                  oneself, a chat deleted, somebody blocked (TellOwnDevices, HandleStateBody -
-//                  DirectOwnState.cpp)
-// Version: 0.8.0 - a device taken out, and the way back from a lost main device: RemoveDevice, LeaveDevice,
-//                  LogOutDevice, LetDeviceBackIn (DirectDevicesOut.cpp); the spare key - MakeSpareKey,
-//                  GiveSpareKey, BecomeMainDevice, DeleteSpareKey (DirectSpareKey.h, DirectSpareDevices.cpp).
-//                  A device that is off its ID's list learns so, and the ID is on it no more
-// Version: 0.7.0 - an account on several devices: a device is linked (StartDeviceLink, JoinDeviceLink,
-//                  ConfirmDeviceLink; FetchDevices, RenameDevice), a linked device knows its ID's public key
-//                  alone (IsLinkedDevice), and what the owner writes goes to their other devices
-// Version: 0.6.0 - everything is a device's: this device signs in with its own key, publishes its own prekeys,
-//                  and a copy is sealed for each device of its recipient, in a session between the two devices
-//                  (addresses, DirectDevices.h; others' lists: DirectPeerDevices.cpp). The ID's key signs the
-//                  list of devices; nothing is sealed under the two IDs' one key any more. DevicesOf
-// Version: 0.5.0 - this device has a key of its own, beside the ID's, and the ID's devices are a list the ID signs
-//                  (DirectDevices.h): begun at the first sign-in with this device as its main one, kept in the
-//                  record and in step with the relay's copy (relay 1.10; DirectOwnDevices.cpp). GetDeviceId,
-//                  GetOwnDevices
-// Version: 0.4.0 - FetchSecurityCode, SetContactVerified
-// Version: 0.3.2 - SetCallVideoCapable: a test's side without video
-// Version: 0.3.1 - sharing the screen in a call (CanShareScreen, SetCallScreenShare, SendCallScreenFrame)
-// Version: 0.3.0 - every message sealed with a key of its own, from a session with forward secrecy, also against a
-//                  quantum computer (DirectSessions.h); the prekeys published and asked for, what could not be
-//                  read asked for again (DirectKeys.cpp); ProcessEnvelope says whether it was read
-// Version: 0.2.0 - whoever is no contact asks first: a few words, and nothing goes back until the owner accepts
-//                  (requests, blocking: DirectPeople.cpp); a group's members are those its signed list names
-//                  (DirectGroups.cpp); a file's parts count only from who sent it; an old edit changes nothing;
-//                  the database encrypted with a key from the vault, opened at the sign-in
-// Version: 0.1.20 - when a contact was last online, as the relay says it (last_seen, relay 1.7):
-//                   NotePresence, EffectiveLastSeen; SetLastSeenShared
-// Version: 0.1.19 - the files that arrived (pictures, videos, documents and their previews) kept with the
-//                  data too (MediaPath: <data>/<provider>/media), moved there from the cache's media
-//                  folder at the first start, the messages' records with them (MoveMediaOutOfCache)
-// Version: 0.1.18 - the contacts and groups read again each time the relay's socket opens (RefreshContacts):
-//                  someone who added us while it was closed - at the start, before it was up - is not
-//                  missed; the profile pictures kept with the data, not in the cache (PicturePath,
-//                  MovePicturesOutOfCache); the phone number as the relay takes it (25 characters)
-// Version: 0.1.17 - the profile picture checked for: sent only once it has left, asked for again by a
-//                  contact whose copy is older or gone ("pv", "picture-request"); a request the relay
-//                  refuses is split, so one copy it will not take does not drop the others in it
-// Version: 0.1.16 - the profile picture: the owner's sent to every contact end to end (a "picture" body),
-//                  the contacts' kept and shown beside their names
-// Version: 0.1.15 - group revisions (relay 1.6): a record older than the newest applied is dropped,
-//                  and a group we were taken out of stays out
-// Version: 0.1.14 - a group request reports the group as the relay's reply has it, not a re-read
-//                  of the store that an older group.update can have overwritten (the flaky rename)
-// Version: 0.1.13 - a group's description; the owner blocks and unblocks members
-// Version: 0.1.12 - public groups (relay 1.5): the directory, joining one, the owner's public / private
-// Version: 0.1.11 - TransferProgress: a file's parts counted as they leave and as they arrive
-// Version: 0.1.10 - EditMessage (an "edit" body), SendVoiceNote, a reply's quote filled in from the store;
-//                   a contact added by someone else (contact.added, the local network's "contact")
-// Version: 0.1.9 - renaming on a relay before 1.3.0 (405) says so, not "the relay refused the request"
-// Version: 0.1.8 - a group renamed (PATCH /v1/groups/{id}), members added and removed, a group left
-//                  and a 1:1 conversation deleted on this device; the group's owner and members' names
-//                  on its conversation
-// Version: 0.1.7 - DeleteMessage / GetDeleteChoices: for oneself always; for everyone the sender's text until
-//                  it is read, a file at any time, anything in a group
-// Version: 0.1.6 - SearchMessages: the history searched in the store, one conversation or all
-// Version: 0.1.5 - the e-mail address confirmed by the link the relay e-mails; recovery by an e-mailed link
-//                  (POST /v1/recovery/poll with the token only this computer holds)
-// Version: 0.1.4 - confirming the e-mail and phone with the relay's codes; account recovery (the relay
-//                  keeps a copy of the key while it is on, and gives it back for codes sent to both)
-// Version: 0.1.3 - the account's profile (name, e-mail, phone); a password and/or an authenticator code to sign in
-// Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
-// Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
-// Version: 0.1.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -209,6 +98,7 @@ struct ProviderTimings {
     int64_t historyAskMs = 20000;       // a page of the history asked of another device and not answered is asked again
     int     historyPage = 100;          // how many messages are asked for at once (DirectHistory.h: kHistoryPageLimit)
     int64_t historyPauseMs = 0;         // a breath between an answer and the next question (tests: to stop in between)
+    int64_t historyTakeMs = 0;          // tests: how long an answer takes to be written down (a slow disk)
     int64_t historyRecentMs = 30LL * 24 * 60 * 60 * 1000;   // "the last 30 days"
     int64_t catchUpAfterMs = 0;         // away for longer than this, a device asks the others for what it missed
                                         // (0: for as long as the relay keeps a message, less a day)
@@ -1151,6 +1041,8 @@ private:
         std::string address;    // the device it was sent to
         std::string what;       // "chats" or "messages"
         std::string chat;       // of "messages"
+        int64_t     before = 0; // ... and before which place (0: from its newest message)
+        std::string word;       // the round's word when it was asked: asked for anew, a round has another
         int64_t     sentMs = 0;
     };
     // A file of a message whose file is not here, asked of the owner's
@@ -1228,6 +1120,8 @@ private:
     std::string KeepHistoryPreview(const std::string& sender, const std::string& fileId, const std::string& bytes) const;
     mutable std::mutex historyMutex_;
     HistoryAsk       historyAsk_;                   // (historyMutex_)
+    bool             historyTaking_ = false;        // (historyMutex_) an answer is being written down: nothing is asked
+    std::mutex       historyPlaceMutex_;            // where a round stands, checked and written as one step; only the store is used under it
     std::atomic<bool> historyWaiting_{false};       // wanted, and no device to ask can be reached now
     std::atomic<int>  historyWanted_{-1};           // 0: nothing is wanted (so the record is not asked each tick)
     std::atomic<int64_t> historyAnsweredMs_{0};     // when the last answer came

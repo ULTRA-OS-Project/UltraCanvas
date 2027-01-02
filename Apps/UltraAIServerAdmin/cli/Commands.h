@@ -4,7 +4,6 @@
 // publish models, upload their files, set the topics, manage the accounts.
 // The server and the token come from --server / --token or the environment
 // (ULTRAAI_SERVER_URL, ULTRAAI_SERVER_TOKEN). Run() returns the exit code.
-// Version: 0.1.0
 // Author: UltraAI Module
 #pragma once
 

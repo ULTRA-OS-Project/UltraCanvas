@@ -1,3 +1,10 @@
+#### 2027-01-01 *1.111*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*. An opened menu's rows are as high as in every other program, 28 px at
+  12 pt; they were 24.
+
 #### 2027-01-01 *1.110*
 - **Insert Image takes any picture, drawing or 3D model**: DXF, CorelDRAW, Xara,
   Illustrator, a PDF's first page, STL, OBJ, STEP ... besides the photo types. What

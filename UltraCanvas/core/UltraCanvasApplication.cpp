@@ -1,97 +1,5 @@
 // UltraCanvasApplication.cpp
 // Main UltraCanvas App
-// Version: 1.32.3 - a modal window's own title bar is not blocked (WindowDecoratedBy): where title bars are
-//                  windows of their own, a modal dialog could not be closed by its close button or moved
-// Version: 1.32.2 - the bundled fonts of the start count as a change of the fonts (GetFontSetGeneration)
-// Version: 1.32.1 - an application that never ran its main loop stops watching the settings folder before its
-//                  platform part goes: a change reported while it was destroyed ended the program with
-//                  "pure virtual method called"
-// Version: 1.32.0 - a theme with another shape lays the windows out again; the views the pointer enters and
-//                  leaves are drawn again where scrollbars show only while pointed at
-// Version: 1.31.0 - SetOpenFilesHandler / DeliverOpenFiles: files another app hands over wait for the
-//                  application and its handler
-// Version: 1.30.0 - a wheel event that measured its travel (UCEvent::wheelNotches) goes to the elements
-//                  that take travel as it is (OnWheelTravel) and to every other one as whole steps,
-//                  each time the travel adds up to one (DispatchMeasuredWheel); a sideways one goes
-//                  on as whole steps
-// Version: 1.29.0 - the end of a finger's scroll goes to the element first (EndScrollByTouch), then flings it
-// Version: 1.28.4 - a second finger landing ends the first one's press without a click: a pinch that
-//                  began on a button pressed it (EndTouchPressForGesture)
-// Version: 1.28.3 - the export previews still being made are waited for before the image library shuts
-//                  down (UltraCanvasExportPreview::FinishBackgroundWork)
-// Version: 1.28.2 - a hold goes to the element that was pressed, moved with it: the keyboard its press
-//                  raised moves a field at the bottom of a phone's screen away from the finger
-// Version: 1.28.1 - a finger's press starts no hover tooltip: a tap left the element's tooltip up on a
-//                  phone, with no mouse to move away
-// Version: 1.28.0 - press and hold: a finger resting on one spot for half a second sends the element
-//                  under it a right press (its context menu); when one takes it, the finger's press
-//                  is ended unclicked and the rest of its gesture goes nowhere (TouchHoldFired)
-// Version: 1.27.0 - finger-drag scrolling: HandleTouchScroll turns a finger's press that drags
-//                  over a scroll view into scrolling (ScrollByTouch) and flings it on when let go
-// Version: 1.26.3 - Escape closes one popup per press (UltraCanvasWindowBase::HandlePopupEscapeKey):
-//                  the release no longer closes the popup under it (a submenu's parent menu)
-// Version: 1.26.2 - GetInstalledFontFamilies moved to UltraCanvasInstalledFonts.cpp, on the catalogue's
-//                  enumeration (the names alone; the hidden families left out)
-// Version: 1.26.1 - the destructor waits for the ImageMagick warm-up (FinishImageMagickWarmUp):
-//                  a program done before it was left it running into exit
-// Version: 1.26.0 - the pointer leaving a window, or the window losing the focus, takes its
-//                  tooltip away (one waiting is not shown) and leaves the element it hovered
-// Version: 1.25.0 - the font aliases carry the families with stand-ins (GetFontFamilySubstitutes):
-//                  Helvetica is drawn in Arial on Windows, as Windows maps it itself
-// Version: 1.24.0 - the font aliases append "sans-serif" to a request without a generic family
-//                  (fontconfig's 49-sansserif.conf), so an unknown family falls to the sans font
-// Version: 1.23.0 - a key pressed with the focus on a popup's own window goes to the window the popup belongs
-//                  to: Escape closes the menu, the arrow keys and Enter work in it
-// Version: 1.23.0 - the application's own look: Appearance.<App>.conf over the host, GetAppLook /
-//                  SetAppLook, the file watched as Appearance.conf is
-// Version: 1.22.0 - ApplyThemePolicy logs a theme set after Initialize (a provider, a host change)
-// Version: 1.21.0 - Appearance.conf over the host on every read; the settings watcher re-reads it on a change
-// Version: 1.20.0 - under a policy the elements follow the theme by default (SetFollowThemeByDefault)
-// Version: 1.19.0 - the pointer over a popup's own window is the pointer over the window the
-//                  popup belongs to, at the popup's place in it; a popup's window is no
-//                  application window either
-// Version: 1.18.1 - a closing window takes its tooltip and the tooltip's own window with it;
-//                  the tooltip's window (WindowType::Tooltip) is no application window
-// Version: 1.18.0 - the theme policy: FromHost at start and on every host change, a provider for
-//                  an Own application, a window's ground from the policy's theme
-// Version: 1.17.0 - GetHostAppearance / RefreshHostAppearance / the handlers; the system fonts
-//                  served from the host appearance; the start-up report names the host's look
-// Version: 1.16.0 - SetSystemFontStyle / SetDefaultMonospacedFontStyle pin the system fonts
-// Version: 1.15.0 - Initialize loads the translation catalogues (UltraLocalisation)
-// Version: 1.14.0 - RunAfterMainLoop() at the end of Run()
-// Version: 1.13.1 - the generated fonts.conf (Windows, Android) scales bitmap fonts to the
-//                  size asked for, as fontconfig's 10-scale-bitmap-fonts.conf does: the
-//                  bundled Noto Color Emoji (109 px bitmaps) was drawn eight times too big;
-//                  GenerateBitmapScalingConfig hands the rules to a config made another way
-// Version: 1.14.0 - DestroyWindows(), called by every platform application's destructor
-// Version: 1.13.0 - CloseAllWindows(), and ULTRACANVAS_CLOSE_AFTER_MS closes every window after that long
-// Version: 1.12.0 - GenerateFontAliasConfig: the generic family aliases alone, for a
-//                  config the generated fonts.conf did not make (Windows' inline one)
-// Version: 1.11.1 - the generated fonts.conf aliases "emoji" (Pango's family for an emoji
-//                  run) to the platform's colour emoji fonts, so an emoji no longer
-//                  goes to whichever font fontconfig happens to rank first
-// Version: 1.11.0 - ClosingEndsApplication
-// Version: 1.10.2 - ToFontconfigPath turns '\' into '/' only on Windows: elsewhere it is
-//                   part of a folder's name
-// Version: 1.10.1 - two -Wswitch / -Wtautological warnings in DispatchEvent fixed (the
-//                   key-state bound is checked on the key code as an int, against
-//                   KeyStateCount, as IsKeyPressed now does too)
-// Version: 1.10.0 - a key delivered to a window a modal blocks goes to the modal, not dropped
-// Version: 1.9.0 - Initialize installs the theme change handler: every window re-styles, the tooltips too
-// Version: 1.8.0 - when the system fonts arrive after the start, or a font file is
-//                  registered, every window is drawn again, not only laid out:
-//                  boxes drawn for characters the start's fonts lacked stayed
-//                  on screen. Windows: PANGOCAIRO_BACKEND=fc, so every thread's
-//                  Pango font map reads fontconfig, not only the main thread's
-// Version: 1.7.1 - an element is kept alive while it handles an event, so a
-//                  handler that rebuilds the tree around it cannot free it mid-event
-// Version: 1.7.0 - a mouse press the element under the pointer does not take
-//                  climbs to the elements around it (DispatchPressToAncestors)
-// Version: 1.6.0 - Windows: the system fonts are scanned on a thread; the start uses
-//                  the bundled fonts when the scan takes long (AdoptSystemFontsWithin);
-//                  Initialize() times each of its steps (GetStartupTimings)
-// Version: 1.5.2 - modal fixes: close transient children with parent, ignore unmapped modals, raise modal on outside click
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAppearanceSettings.h"
@@ -133,6 +41,7 @@
 #if !defined(__APPLE__) || defined(ULTRACANVAS_IOS)
 #include "../libspecific/Cairo/RenderContextCairo.h"   // the text caches, after the font set changed
 #endif
+#include "../libspecific/Cairo/TextEngineLock.h"
 #include <condition_variable>
 #include <iterator>
 #include <mutex>
@@ -889,11 +798,16 @@ namespace UltraCanvas {
             // one gets them too.
             ApplyEmojiSettings();
 #if defined(ULTRACANVAS_HAS_PANGOFT2)
-            PangoFontMap* fontMap = pango_cairo_font_map_get_default();
-            if (fontMap && PANGO_IS_FC_FONT_MAP(fontMap)) {
-                pango_fc_font_map_set_config(PANGO_FC_FONT_MAP(fontMap), FcConfigGetCurrent());
-            } else {
-                RefreshFontConfiguration();
+            {
+                // The map lets go of the fonts it had. Held no longer than
+                // that: the windows below may wait for a worker.
+                TextEngineLock textEngine;
+                PangoFontMap* fontMap = pango_cairo_font_map_get_default();
+                if (fontMap && PANGO_IS_FC_FONT_MAP(fontMap)) {
+                    pango_fc_font_map_set_config(PANGO_FC_FONT_MAP(fontMap), FcConfigGetCurrent());
+                } else {
+                    RefreshFontConfiguration();
+                }
             }
 #else
             RefreshFontConfiguration();
@@ -1138,6 +1052,9 @@ namespace UltraCanvas {
 
     void RefreshFontConfiguration() {
         ++fontSetGeneration;
+        // No thread lays out text in the set while it is rebuilt, and the map
+        // lets go of the fonts it had.
+        TextEngineLock textEngine;
 #if !defined(__APPLE__) || defined(ULTRACANVAS_IOS)
         // FcConfigAppFontAddFile only records the file; the FontSet FcMatch
         // (and therefore Pango) searches is materialised by FcConfigBuildFonts.
@@ -1470,6 +1387,7 @@ namespace UltraCanvas {
 
     bool UltraCanvasApplicationBase::Initialize(const std::string& app) {
         appName = app;
+        TextEngineLock::ThisThreadGoesFirst();   // the windows' text before the workers'
 
         // Read now, so no program started from here inherits it.
         LaunchScreen startedOn;

@@ -16,16 +16,6 @@ The rules:
   campaign, placement, country and day. A click row holds no account and no
   address, and goes after a month. An order names its click only through
   the token its buyer's store kept and sent with the checkout.
-
-Version: 0.10.0 - the burst of clicks from one address and a showing told twice are counted in the database (accounts/shield.py)
-Version: 0.9.0 - put_policy_in_force; a product's campaign waits (listing_ads.py)
-Version: 0.8.0 - a shop's places opened by the operator (set_placement,
-                 open_area); direct ads in the library
-Version: 0.7.0 - a top-up through any payment provider (topup_reported)
-Version: 0.6.0 - search words and what was searched, an offer per place,
-                 the policy, who of a publisher may do what, suggestions,
-                 the public library, a report as CSV
-Version: 0.5.0
 """
 
 from __future__ import annotations

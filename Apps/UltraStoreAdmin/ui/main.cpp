@@ -4,8 +4,6 @@
 // (UltraCanvasSingleInstance.h): a second start brings the running window
 // forward. The commands never initialise the application, so they run on a
 // headless machine and in CI.
-// Version: 0.1.1 - a click on a notification starts the window, not a command
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "AdminWindow.h"
 #include "Commands.h"

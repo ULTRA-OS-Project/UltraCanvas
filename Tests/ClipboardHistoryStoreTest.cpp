@@ -6,8 +6,6 @@
 // putting the last copy back when its program quits.
 //
 // Headless: a temporary folder, a fake clipboard backend, no window.
-// Version: 1.0.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasClipboard.h"

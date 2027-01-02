@@ -5,7 +5,6 @@
 // Ctrl+Up / Ctrl+Down and saved with the open panels, the icon rail with its
 // flyouts - and the rows the panels are built from (UltraCanvasToolRows.h),
 // whose values are editable and mirror a small document model.
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

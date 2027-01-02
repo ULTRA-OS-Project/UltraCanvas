@@ -102,7 +102,7 @@ Hooks for a class that derives from this one.
 | `showPercentage` | `bool showPercentage = false` | Show "45%" text |
 | `animateTransitions` | `bool animateTransitions = false` | Smooth color transitions |
 | `animationDuration` | `float animationDuration = 0.3f` | Animation duration in seconds |
-| `borderRadius` | `int borderRadius = 4` | Border radius in pixels |
+| `borderRadius` | `int borderRadius = 4` | Own corners: the bar's round ends, in pixels |
 | `height` | `int height = 8` | Height for bar styles |
 | `veryWeakThreshold` | `float veryWeakThreshold = 20.0f` | Thresholds for strength levels (0-100) |
 | `weakThreshold` | `float weakThreshold = 40.0f` |  |

@@ -13,10 +13,6 @@
 // has closed meanwhile), and a failed password is asked for again. Every
 // call runs off the UI thread (UltraDesktopPanelWork); the list is read
 // again every few seconds while the panel is open.
-// Version: 0.4.0 - The status line grows with its text (two lines to five); the rows and the warning dialog shared with the Bluetooth panel
-// Version: 0.3.0 - A network's signal and state on a line of its own, under its name and buttons; "connecting..." in the row
-// Version: 0.2.0 - The password field under the network's name; a failure in a warning dialog
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

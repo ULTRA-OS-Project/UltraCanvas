@@ -1,39 +1,6 @@
 // Plugins/UltraIM/direct/DirectStore.h
 // ChatCube Direct - the device's own record: contacts and their keys,
 // conversations, message history and the outbox (SQLite via UltraDatabase)
-// Version: 0.7.2 - LetIn, AddRequest: who somebody is to the owner, and what their chat is, in one step
-// Version: 0.7.1 - HistoryRecord::cloud: where a message's large file is stored, for another of the owner's
-//                  devices; the key to it stays for as long as its message does, and no longer
-// Version: 0.7.0 - schema 11: by which state of its recipient's list of devices a copy was written
-//                  (OutboxEntry::listSeq), and what that list had more of when it left (NoteLeft, LateCopies)
-// Version: 0.6.1 - OutboxEntry::withheld: a copy held back until the relay has said whether its device is still
-//                  logged out (WithheldUsers, AskedWithheld, Withheld, ReleaseWithheld, DropWithheld)
-// Version: 0.6.0 - the files that go through a storage (cloud_files, schema 10)
-// Version: 0.5.1 - FirstMissingPart: which part of a file is asked for next
-// Version: 0.5.0 - a message's place in its conversation (schema 9): the order messages arrived in, kept as a
-//                  number, so that older messages brought from another of the owner's devices stand where they
-//                  belong (HistoryPage, ImportHistory, HistoryRecord); Messages and Search follow it
-// Version: 0.4.4 - MarkReadElsewhere, NewestIncomingMs: a chat read on another of the owner's devices counts as
-//                  read here, the messages still on their way to this device included
-// Version: 0.4.3 - DropDevice, DropOutbox: a device that left its ID's list; a device that left its ID
-// Version: 0.4.2 - CountKeptOutbox
-// Version: 0.4.1 - an outbox row is for one device (its recipient an address); DropSessions
-// Version: 0.4.0 - SetVerified, VerifiedMs: whose security code was compared (schema 8)
-// Version: 0.3.0 - what sessions with forward secrecy keep (DirectSessions.h; schema 7): prekeys, sessions, the
-//                  keys of messages passed over; what was erased overwritten in the file; the copies the
-//                  relay took kept until their arrival is confirmed (SettleOutbox, SendAgain)
-// Version: 0.2.0 - the database file is encrypted (Store::Open with a key, which the vault keeps); StartFile: the few
-//                  settings needed before the vault is open; a contact's state (known, request, accepted,
-//                  blocked); a file's parts kept by who sent them; an edit older than the last one refused;
-//                  a deleted message does not come back; a group's verified member list (schema 6)
-// Version: 0.1.6 - RewriteAttachmentPaths: the files of the messages kept, told where they were moved to
-// Version: 0.1.5 - HasOutbox: whether a copy with such an id still waits for a recipient
-// Version: 0.1.4 - EditText: a message changed by its sender, marked edited (schema 5)
-// Version: 0.1.3 - RemoveMessage, IsReadReported; what was deleted while still on its way (NoteDeleted, IsDeleted)
-// Version: 0.1.2 - Search; the messages with a link in them noted by id (the links table)
-// Version: 0.1.1 - a message's attachment kept with it; the parts of a file on its way in
-// Version: 0.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 

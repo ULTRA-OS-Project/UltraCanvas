@@ -3,10 +3,6 @@
 // media (MP4 / MOV / 3GP), Matroska / WebM and AVI. See
 // UltraCanvasVideoFileInfo.h. Every read is bounds-checked against the bytes
 // actually read; nothing here throws or trusts a size field.
-// Version: 1.1.0 - an MP4's damage: its top-level boxes listed, a file cut short, a missing
-//                  movie header, one out of reach found by a bounded search and repaired
-// Version: 1.0.0
-// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVideoFileInfo.h"

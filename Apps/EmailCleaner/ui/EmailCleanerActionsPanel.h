@@ -18,7 +18,6 @@
 // classifier for their mail from then on. It is deliberately not the same
 // control as Block — "I do not want to hear from them" and "your verdict about
 // them is wrong" are different statements about a sender.
-// Version: 0.2.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

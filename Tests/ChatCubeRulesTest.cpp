@@ -10,8 +10,6 @@
 //     kept;
 //   - when newer terms are to be accepted: number by number, 0.10 after 0.9.
 // Argument: the repository's root. Opens no window.
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "ChatCubeRules.h"

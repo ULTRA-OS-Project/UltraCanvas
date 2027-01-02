@@ -18,12 +18,6 @@
 // Asked afresh on every call, so a font installed or registered meanwhile
 // counts. UI thread: the text engine's default font map is that thread's.
 //
-// Version: 1.2.0 - FontFamilySubstitute / GetFontFamilySubstitutes: the installed font a family
-//                  nobody has installed is drawn in by name (Helvetica in Arial on Windows)
-// Version: 1.1.0 - IsFontFamilyAvailable is cheap: its list is made once per font set;
-//                  FirstInstalledFontFamily: the entry of a font-family list to draw in
-// Version: 1.0.0
-// Last Modified: 2026-11-13
 // Author: UltraCanvas Framework
 #pragma once
 

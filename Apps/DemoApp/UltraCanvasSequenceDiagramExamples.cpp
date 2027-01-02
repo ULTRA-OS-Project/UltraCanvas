@@ -1,10 +1,5 @@
 // Apps/DemoApp/UltraCanvasSequenceDiagramExamples.cpp
 // Sequence diagram examples: one tab per sample interaction, with live controls
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the controls
-//                  and the tabs in cards side by side, every label and button
-//                  sized to its text
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

@@ -171,7 +171,8 @@ Which families get the styles list.
 | `fontFamily` | `std::string fontFamily` | the interface's font: "" the system's |
 | `fontSize` | `float fontSize = 11.0f` | ... and its size (the captions, the box) |
 | `previewSize` | `float previewSize = 14.0f` | every name drawn in its own font at this size |
-| `rowHeight` | `float rowHeight = 26.0f` |  |
+| `rowHeight` | `float rowHeight = 0.0f` | A row of the two lists. 0: UltraCanvasTheme::RowHeight, one height for every list and menu, growing with the text; RowHeight() is the height either way. |
+| `cornerRadius` | `float cornerRadius = ThemeRadius::Control` | of the box |
 | `listWidth` | `float listWidth = 300.0f` | the open list; at least the box's width |
 | `stylesWidth` | `float stylesWidth = 220.0f` | the styles list, at least |
 | `maxVisibleRows` | `int maxVisibleRows = 18` |  |
@@ -180,7 +181,7 @@ Which families get the styles list.
 | `arrowSize` | `float arrowSize = 8.0f` |  |
 | `scrollbarStyle` | `ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::DropDown())` |  |
 
-Methods: `FromTheme`
+Methods: `RowHeight`, `FromTheme`
 
 ### enum `RowKind`
 

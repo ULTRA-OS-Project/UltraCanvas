@@ -5,8 +5,6 @@
 //
 // Not grouped: a tick reads "10000", or "10K" where the chart shortens it.
 // For what a file holds use FormatFloatClassic (UltraCanvasTextUtils.h).
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 

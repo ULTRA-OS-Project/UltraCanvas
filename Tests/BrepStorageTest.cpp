@@ -10,8 +10,6 @@
 // winding points outward), the radial error of a meshed cylinder and sphere
 // against their exact radii, and the area of a plate with a hole in it.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-10
 // Author: UltraCanvas Framework
 
 #include "DataFormats/UltraCanvasModelStorage.h"

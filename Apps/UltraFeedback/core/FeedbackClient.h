@@ -14,7 +14,6 @@
 // The HTTP call is UltraAccount's (a function the caller may hand in), so a
 // test answers from a map and nothing here touches the network in a test.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ULTRAFEEDBACK_FEEDBACKCLIENT_H

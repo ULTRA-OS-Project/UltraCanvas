@@ -1,10 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWindowPreviews.cpp
 // The pictures of an application's windows beside its taskbar button. See
 // the header.
-// Version: 0.3.0 - beside a bar on the right (PreviewSide::Left)
-// Version: 0.2.0 - live thumbnails where the compositor draws them; the last captured picture
-//                  of a minimized window
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopWindowPreviews.h"

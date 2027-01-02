@@ -10,9 +10,6 @@
 // whether it may fall back to cloud (paid, online) services, and an optional
 // default provider per service. Out of the box every service routes locally.
 // Also whether a colibri endpoint may start colibri (Services > Colibri).
-// Version: 0.2.0 - colibri.autostart
-// Version: 0.1.0
-// Last Modified: 2026-12-13
 // Author: UltraAI Module
 #pragma once
 

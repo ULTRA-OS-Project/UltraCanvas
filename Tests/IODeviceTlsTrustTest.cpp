@@ -4,7 +4,6 @@
 // under, the file it is kept in, and forgetting one. The connection side -
 // learning a key, refusing a changed one - needs a TLS server and is
 // exercised against one by hand (see the pull request); this needs nothing.
-// Version: 1.0.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "IODeviceManager/UltraCanvasIODeviceTlsTrust.h"

@@ -1,7 +1,5 @@
 // include/Plugins/Diagrams/UltraCanvasNodeDiagram.h
 // Interactive Node Diagram component for graph/network visualization & flow editing
-// Version: 2.5.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 //
 // CHANGELOG 2.5.0 (minor - concept maps):

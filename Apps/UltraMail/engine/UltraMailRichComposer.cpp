@@ -1,7 +1,4 @@
 // Apps/UltraMail/engine/UltraMailRichComposer.cpp
-// Version: 0.2.1 - MakeRichEdit: the quote in the first installed font of each font-family list
-// Version: 0.2.0 - MakeRichEdit
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailRichComposer.h"
 

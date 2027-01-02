@@ -22,9 +22,6 @@
 // named mpr.dll (UltraCanvasCoderModuleRepair.h), and Windows matches modules
 // by base name - an import of MPR.dll by the core library would be bound at
 // start-up, in every application, for a list only a file manager asks for.
-// Version: 1.1.0 - computers announced only through WS-Discovery (Function Discovery)
-// Version: 1.0.0
-// Last Modified: 2026-11-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasNetworkPlaces.h"

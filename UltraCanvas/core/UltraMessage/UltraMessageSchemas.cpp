@@ -3,8 +3,6 @@
 // is written against, vendor registrations, validation and the persistence
 // decision the journal makes from it. Deliberately lightweight — field names,
 // types and required-ness — rather than JSON Schema.
-// Version: 0.1.1 - system.notification: appIcon
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraMessageInternal.h"

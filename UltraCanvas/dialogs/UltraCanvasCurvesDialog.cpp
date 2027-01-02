@@ -1,10 +1,5 @@
 // dialogs/UltraCanvasCurvesDialog.cpp
 // Implementation of the Curves dialog. See UltraCanvasCurvesDialog.h.
-// Version: 1.2.0 - its texts go through Tr; captions and buttons as wide as their text, and
-//                  OK / Cancel onto a line of their own where the buttons do not fit on one
-// Version: 1.1.0 - SetHistograms
-// Version: 1.0.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCurvesDialog.h"

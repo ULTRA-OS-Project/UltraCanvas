@@ -1,7 +1,5 @@
 // core/UltraCanvasSpreadsheetFormulaValues.cpp
 // The conversion rules of spreadsheet formulas (see the header).
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetFormulaValues.h"

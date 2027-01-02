@@ -1,7 +1,5 @@
 // Plugins/Charts/UltraCanvasScatterPlot3D.cpp
 // Software-rendered 3D scatter plot with correlation line.
-// Version: 1.0.0
-// Last Modified: 2026-07-29
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasScatterPlot3D.h"
 #include "Plugins/Charts/UltraCanvasChartNumber.h"

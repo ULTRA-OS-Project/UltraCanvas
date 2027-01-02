@@ -1,10 +1,5 @@
 // Apps/DemoApp/UltraCanvasTextRenderingExamples.cpp
 // Text rendering settings demo with configurable antialias, hint style, and hint metrics
-// Version: 1.2.0 - the light text boost: its strength, and samples of light text on a dark ground
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the options and
-//                  each sample group in a card, every text sized to fit and wrapping
-// Version: 1.0.0
-// Last Modified: 2026-11-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

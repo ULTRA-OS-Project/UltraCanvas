@@ -2,14 +2,6 @@
 // Tooltip style and structured tooltip content types.
 // Shared by UltraCanvasTooltipManager (rendering) and UltraCanvasUIElement
 // (per-element tooltip storage) — keep this header lightweight.
-// Version: 1.4.0 - FromTheme sets the interface font at the caption size, the title at the body size
-// Version: 1.3.1 - TooltipContent builds its blocks through Block(): no missing-field-
-//                 initializers warning in every file that includes this header
-// Version: 1.3.0 - TooltipStyle::FromTheme
-// Version: 1.2.0 - offsetX / offsetY are the gap right of and above the pointer
-//                 (12 / 20 px; the tooltip sits above-right of it)
-// Version: 1.1.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -63,7 +55,7 @@ namespace UltraCanvas {
         int paddingBottom = 7;
         int maxWidth = 450;
         int borderWidth = 1;
-        float cornerRadius = 6.0f;
+        float cornerRadius = ThemeRadius::Surface;   // or a number of pixels
         int columnGap = 14;             // gap between adjacent table columns
         int rowSpacing = 2;             // vertical gap between content blocks
 

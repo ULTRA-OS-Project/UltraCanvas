@@ -5,19 +5,9 @@
 // border line, padding and caption strip are kept in sync through
 // RecalculatePadding() so the inherited container lays the children out
 // inside the visible frame, below the caption.
-// Version: 1.6.0 - a title too long for the box ends in "…", with the whole of it as the tooltip
-// Version: 1.5.0 - the tool panel's header: the "…" button, the chip, the header as a focus stop
-//                 (Enter / Space, Shift+F10 / Menu, the focus ring), dragging by the header, a
-//                 right-click on it; the Header strip clipped to the rounded frame
-// Version: 1.3.0 - the close button (SetCloseButton / onCloseClicked)
-// Version: 1.4.0 - SectionCard(theme) / SectionPageColor(theme): dark under a dark theme
-// Version: 1.2.0 - the SectionCard preset (Colors::SectionCard*)
-// Version: 1.1.1 - the help tooltip is anchored at the info icon's top edge (tooltips
-//                 now sit above the spot passed)
-// Version: 1.1.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #include "UltraCanvasGroupBox.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasTextWrapping.h"
 #include "UltraCanvasTooltipManager.h"
@@ -47,7 +37,7 @@ namespace UltraCanvas {
         s.backgroundColor = Color(245, 245, 247, 255);
         s.borderColor     = Color(210, 210, 214, 255);
         s.borderWidth     = 1.0f;
-        s.cornerRadius    = 10.0f;
+        s.cornerRadius    = ThemeRadius::Surface;
         s.titleFont.fontSize = 13.0f;
         s.titleFont.fontWeight = FontWeight::Bold;
         s.titleColor      = Color(90, 90, 95, 255);
@@ -77,7 +67,7 @@ namespace UltraCanvas {
         s.backgroundColor       = theme.dark ? r.panel : Colors::SectionCardBackground;
         s.borderColor           = theme.dark ? r.line : Colors::SectionCardBorder;
         s.borderWidth           = 1.0f;
-        s.cornerRadius          = 8.0f;
+        s.cornerRadius          = ThemeRadius::Surface;
         s.titleFont.fontSize    = 11.0f;
         s.titleFont.fontWeight  = FontWeight::Bold;
         s.titleColor            = theme.dark ? r.inkMuted : Colors::SectionCardCaption;
@@ -163,7 +153,7 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasGroupBox::SetCornerRadius(float radius) {
-        visualStyle.cornerRadius = std::max(0.0f, radius);
+        visualStyle.cornerRadius = radius;
         RequestRedraw();
     }
 
@@ -588,8 +578,7 @@ namespace UltraCanvas {
         float frameBottom = h - half;
         float frameW = std::max(0.0f, frameRight - frameLeft);
         float frameH = std::max(0.0f, frameBottom - frameTop);
-        float r = std::max(0.0f, std::min(visualStyle.cornerRadius,
-                                          std::min(frameW, frameH) * 0.5f));
+        float r = ThemeCorners(visualStyle.cornerRadius, frameW, frameH);
 
         // ----- Background fill -----
         if (visualStyle.backgroundColor.a > 0 && frameW > 0 && frameH > 0) {
@@ -739,7 +728,7 @@ namespace UltraCanvas {
         if (moreHovered) {
             ctx->SetFillPaint(visualStyle.closeHoverBackgroundColor);
             ctx->FillRoundedRectangle(Rect2Dd(rect.x, rect.y, rect.width, rect.height),
-                                      std::min(4.0f, rect.width * 0.25f));
+                                      ThemeCorners(ThemeRadius::Mark, rect.width, rect.height));
         }
         const Color color = moreHovered ? visualStyle.closeIconHoverColor
                                         : visualStyle.closeIconColor;
@@ -771,14 +760,9 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasGroupBox::DrawFocusRing(IRenderContext* ctx) {
-        const float inset = 1.5f;
         const Rect2Df bar = TitleBarRect();
-        ctx->SetStrokePaint(visualStyle.focusRingColor);
-        ctx->SetStrokeWidth(2.0f);
-        ctx->DrawRoundedRectangle(Rect2Dd(bar.x + inset, bar.y + inset,
-                                          std::max(0.0f, bar.width - 2 * inset),
-                                          std::max(0.0f, bar.height - 2 * inset)),
-                                  std::max(0.0f, visualStyle.cornerRadius - inset));
+        DrawFocusLine(ctx, Rect2Dd(bar.x, bar.y, bar.width, bar.height), visualStyle.focusRingColor,
+                      visualStyle.cornerRadius);
     }
 
     void UltraCanvasGroupBox::DrawCheckIndicator(IRenderContext* ctx, const Rect2Df& rect) {
@@ -787,7 +771,8 @@ namespace UltraCanvas {
                                           : Color(150, 150, 150, 255);
 
         ctx->DrawFilledRectangle(Rect2Dd(rect.x, rect.y, rect.width, rect.height),
-                                 boxColor, 1.0f, borderColor, 2.0f);
+                                 boxColor, 1.0f, borderColor,
+                                 ThemeCorners(ThemeRadius::Mark, rect.width, rect.height));
 
         if (checked) {
             // Classic two-stroke checkmark inside the box.

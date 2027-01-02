@@ -22,6 +22,8 @@ endif()
 
 add_library(UltraAI_AdapterOpenAI STATIC
     src/OpenAITextLLM.cpp
+    # Ollama's own chat endpoint, for parameters its /v1 drops.
+    src/OllamaChat.cpp
     src/OpenAIEmbeddings.cpp
     # Speech to text over the audio API (multipart upload).
     src/OpenAISpeechToText.cpp

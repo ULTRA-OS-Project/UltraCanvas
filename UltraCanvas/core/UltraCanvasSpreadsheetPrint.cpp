@@ -6,13 +6,6 @@
 // 0.75 (points per pixel) times the print scale, so a printed sheet at 100 %
 // is the size it is on screen at 100 %.
 //
-// Version: 1.4.0 - the sheet's pictures print where they stand, under its charts, and the cells under them
-//                  are printed
-// Version: 1.3.0 - a text runs over the empty cells beside it, as on screen, on to the next page too
-// Version: 1.2.0 - the sheet's charts print where they stand, and the cells under them are printed
-// Version: 1.1.0 - the sheet's own print titles (PrintSettings repeatRows / repeatColumns) repeat
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #include "UltraCanvasSpreadsheetPrint.h"
 

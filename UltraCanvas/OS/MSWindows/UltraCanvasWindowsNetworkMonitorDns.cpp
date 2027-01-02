@@ -15,8 +15,6 @@
 // QueryResults) with every step bounds-checked, rather than through TDH,
 // which would need the manifest at run time.
 //
-// Version: 0.5.0
-// Last Modified: 2026-11-11
 // Author: UltraCanvas Framework / ULTRA OS
 
 #if !defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0A00

@@ -1,10 +1,5 @@
 // VirtualFS/core/VirtualFSCompression.cpp
 // Raw buffer compression/decompression implementation
-// Version: 1.1.0 - every decoder stops at the in-memory limit (TooLarge): the
-//                  buffers grow to it and no further, and a size a Zstd or LZ4
-//                  header claims is not allocated when it is over it
-// Version: 1.0.0
-// Last Modified: 2026-12-05
 // Author: ULTRA OS Framework
 
 #include "VirtualFS/VirtualFSCompression.h"

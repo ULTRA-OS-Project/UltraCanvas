@@ -2,8 +2,6 @@
 // Text overlays drawn by the host's text renderer (VideoFX_SetTextRenderer):
 // turned into picture overlays on the calling thread, before an export or a
 // preview plans anything. No backend dependency: the stub has it too.
-// Version: 0.18.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 
 #include "VideoFX/VideoFX.h"

@@ -1,0 +1,24 @@
+# UltraCanvas/core/UltraCanvasButton.cpp
+
+- **2.18.2** (2027-01-01) the theme's corners and focus line (UltraCanvasControlFrame.h); a split button's sections are cut to its corners
+- **2.18.1** (2026-12-13) Super+Space, Ctrl+Return and the like are no press of the button: a keyboard layout switched with Super+Space clicked whichever button had the focus
+- **2.18.0** a wrapped text's height is that of all its lines when the button is given no height
+- **2.17.0** SetToggleOnRelease: the toggle changes on a release over the button
+- **2.16.0** Selected: the ink as the label where the accent does not read on the soft fill
+- **2.15.1** the one-character centring is the shared DrawTextCentredOnInk
+- **2.15.0** a one-character label ("+", "x", a check mark) is centred on its ink, across and down: centred on its line box, a "+" sat 2.5 px low in a round 48 px button
+- **2.14.0** SetColors / SetTextColors with fewer than four colours derive the others for the look: under a dark theme the disabled face and text sink toward the ground instead of turning light grey; a font size or family set by hand survives ApplyTheme
+- **2.13.1** a width grown during a layout pass asks for one more pass at the next frame: the parent read the given width before the button measured its text
+- **2.13.0** ButtonStyle::wrap: the text wrapped onto the lines its area holds, from the top
+- **2.12.4** a split button's two captions are centred on their capitals, not their line box
+- **2.12.3** SetText fits the width to the new text at once, so a parent breaking a row into lines reads the new width
+- **2.12.2** that layout is an UltraCanvasTextLayoutCache
+- **2.12.1** that layout is kept from draw to draw and rebuilt only when its inputs change
+- **2.12.0** ButtonStyle::ellipsize: a text shortened in the middle or at the start goes through a layout
+- **2.11.1** OnEvent's switch says the events it ignores (default; -Wswitch)
+- **2.11.0** FromTheme by ButtonVariant
+- **2.10.0** ButtonStyle::FromTheme
+- **2.9.1** SetTextAlign is honoured: DrawText aligns as style.textAlign says
+- **2.9.0** onDoubleClick takes a left double-click instead of a second press
+- **2.8.0** icons are drawn on whole pixels (SnapToPixelGrid): an icon centred half a pixel off was resampled and blurred
+- **2.7.0**

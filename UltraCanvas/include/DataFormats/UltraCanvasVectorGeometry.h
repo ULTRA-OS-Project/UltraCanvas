@@ -16,8 +16,6 @@
 // Used by the editing layer's CombineShapes, the renderer's contour
 // effect and the XAR writer. Core rather than plugin-owned for the same
 // reason as the model itself.
-// Version: 1.0.0
-// Last Modified: 2026-09-19
 // Author: UltraCanvas Framework
 #pragma once
 

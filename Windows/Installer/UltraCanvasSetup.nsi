@@ -66,33 +66,6 @@
 ;   UC_LAYOUTS    optional: the folder with the layout page's pictures,
 ;                 <layout>-<width>.bmp for the widths 135, 203 and 270;
 ;                 without it the page has the names alone
-; Version: 0.7.0 - the wrong processor is refused (UltraCanvasCheckMachine.nsh);
-;                  the desktop layout page and /LAYOUT=
-; Version: 0.6.1 - an update takes away the Start-menu entry Texter, now UltraTexter
-; Version: 0.6.0 - every program running from the folder is closed before the
-;                  files are copied or removed, not only UltraDesktop: a
-;                  second install no longer stops at "Error opening file for
-;                  writing" on UltraClipboard.exe (started in the background
-;                  by the desktop) or on any other open program
-;                  (UltraCanvasClosePrograms.nsh, shared with the
-;                  single-application installer)
-; Version: 0.5.3 - the uninstaller removes the activator classes in the
-;                  64-bit registry view, where the programs wrote them
-; Version: 0.5.2 - the uninstaller also closes a desktop still running (one
-;                  started by hand) before removing the files
-; Version: 0.5.1 - the uninstaller ends a shell guard that has not finished
-;                  within five seconds (Explorer started if none runs)
-;                  instead of waiting twenty seconds for it
-; Version: 0.5.0 - a running desktop is closed before the files are copied
-;                  and started again after; the finish-page checkbox label
-;                  fits on its one line
-; Version: 0.4.0 - the directory page warns about a folder holding another package's DLLs
-; Version: 0.3.0 - the uninstaller removes the notification identities (the
-;                  AppUserModelId and activator CLSID keys the list names)
-; Version: 0.2.0 - instead of Explorer: the shell setting cleared on uninstall,
-;                  the guard waited for; App Paths for UltraDesktop
-; Version: 0.1.0
-; Last Modified: 2026-12-30
 ; Author: UltraCanvas Framework / ULTRA OS
 
 Unicode true

@@ -1,10 +1,5 @@
 // core/UltraCanvasColorSwatchBar.cpp
 // Platform-independent colour swatch strip implementation.
-// Version: 1.4.1 - the "auto" swatch has the corners of the others
-// Version: 1.4.0 - the "auto" swatch
-// Version: 1.3.0 - onColorHovered; full wrapped lines where they fit
-// Version: 1.2.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasColorSwatchBar.h"
@@ -360,11 +355,11 @@ void UltraCanvasColorSwatchBar::DrawAutoSwatch(IRenderContext* ctx,
     const Rect2Dd whole(r.x, r.y, r.width, r.height);
     ctx->PushState();
     ctx->ClipRect(Rect2Dd(r.x, r.y, half, r.height));
-    ctx->DrawFilledRectangle(whole, style_.autoLight, 0.0f, Colors::Transparent, style_.cornerRadius);
+    ctx->DrawFilledRectangle(whole, style_.autoLight, 0.0f, Colors::Transparent, ThemeCorners(style_.cornerRadius, r.width, r.height));
     ctx->PopState();
     ctx->PushState();
     ctx->ClipRect(Rect2Dd(r.x + half, r.y, r.width - half, r.height));
-    ctx->DrawFilledRectangle(whole, style_.autoDark, 0.0f, Colors::Transparent, style_.cornerRadius);
+    ctx->DrawFilledRectangle(whole, style_.autoDark, 0.0f, Colors::Transparent, ThemeCorners(style_.cornerRadius, r.width, r.height));
     ctx->PopState();
 }
 
@@ -402,7 +397,7 @@ void UltraCanvasColorSwatchBar::Render(IRenderContext* ctx,
             ctx->DrawFilledRectangle(Rect2Dd(r.x, r.y, r.width, r.height),
                                      colors_[static_cast<size_t>(colorIndex)],
                                      0.0f, Colors::Transparent,
-                                     style_.cornerRadius);
+                                     ThemeCorners(style_.cornerRadius, r.width, r.height));
         }
 
         // The border carries the state: the accent colour marks the chosen
@@ -415,7 +410,7 @@ void UltraCanvasColorSwatchBar::Render(IRenderContext* ctx,
         if (borderWidth > 0.0f && borderColor.a > 0) {
             ctx->DrawFilledRectangle(Rect2Dd(r.x, r.y, r.width, r.height),
                                      Colors::Transparent, borderWidth,
-                                     borderColor, style_.cornerRadius);
+                                     borderColor, ThemeCorners(style_.cornerRadius, r.width, r.height));
         }
     }
     ctx->PopState();

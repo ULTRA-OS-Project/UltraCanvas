@@ -25,11 +25,6 @@
 //
 // Archives are written below the directory given as the first argument
 // (ctest passes one in the build tree), else the system temp directory.
-// Version: 1.2.0 - compressionMethod and followSymlinks
-// Version: 1.1.0 - the compressionLevel preset; repeat.bin, the data the
-//                  levels are told apart by (on the text alone xz -1 beats -9)
-// Version: 1.0.0
-// Last Modified: 2026-10-31
 // Author: UltraCanvas Framework
 
 #include "VirtualFS/VirtualFS.h"

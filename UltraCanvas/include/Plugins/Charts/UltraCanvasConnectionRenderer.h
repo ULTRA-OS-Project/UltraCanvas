@@ -2,8 +2,6 @@
 // Reusable connection / ribbon drawing toolkit for radial chart elements.
 // Provides the curve geometry (bezier, organic, spring, variable-width ribbon
 // outlines) plus a renderer that draws them through IRenderContext.
-// Version: 1.0.0
-// Last Modified: 2026-07-29
 // Author: UltraCanvas Framework
 #pragma once
 

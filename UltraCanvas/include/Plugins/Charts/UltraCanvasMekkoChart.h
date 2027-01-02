@@ -1,9 +1,5 @@
 // include/Plugins/Charts/UltraCanvasMekkoChart.h
 // Mekko (Marimekko / mosaic) chart element with variable-width 100% stacked columns
-// Version: 1.1.1 - default bodies mark unused parameters (void): no -Wunused-parameter
-// Version: 1.1.0
-// Last Modified: 2026-10-08
-// V1.1.0: legend: migrated to the shared ChartLegend component
 // Author: UltraCanvas Framework
 #pragma once
 

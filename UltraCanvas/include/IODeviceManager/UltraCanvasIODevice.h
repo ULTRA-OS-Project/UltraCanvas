@@ -2,7 +2,6 @@
 // Abstract base for every device IODeviceManager operates. Category-specific
 // classes (ScannerDevice, CameraDevice, PrinterDevice) derive from this and
 // add the operations that only make sense for their category.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

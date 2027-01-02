@@ -1,7 +1,4 @@
 // Apps/UltraAIApp/UltraAIAppSettings.cpp
-// Version: 0.2.0 - colibri.autostart
-// Version: 0.1.0
-// Last Modified: 2026-12-13
 
 #include "UltraAIAppSettings.h"
 

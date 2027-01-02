@@ -6,15 +6,6 @@
 // CollectAndProcessNativeEvents runs the main run loop one turn at a time, so
 // UIKit's touch and lifecycle callbacks arrive inside it
 // (Docs/UltraCanvas/iOSPortInvestigation.md 3.2, option A).
-// Version: 1.6.0 - Apple's edit menu for a text field (ShowEditMenuNative), its commands
-// Version: 1.5.0 - the windows are a stack (UltraCanvasScreenWindowStack): the top one has the screen, the
-//                 finger, the pointer and the keys; a press stays with the window it began in
-// Version: 1.4.0 - autocorrection: the focused text before the caret as the keyboard's document; field kinds
-// Version: 1.3.0 - an iPad's trackpad or mouse: buttons, hover, scrolling, the pointer's shape
-// Version: 1.2.0 - composition: marked text as TextComposition, the caret rect for the IME
-// Version: 1.1.0 - the software and hardware keyboards, host appearance
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #pragma once

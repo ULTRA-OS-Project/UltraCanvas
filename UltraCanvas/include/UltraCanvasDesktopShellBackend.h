@@ -3,30 +3,6 @@
 // backend. Applications include UltraCanvasDesktopShell.h instead; this
 // header exists so OS/<Platform>/UltraCanvas*DesktopShell.cpp and the shared
 // core agree on one set of entry points.
-// Version: 1.18.0 - AudioOutputHints, DescribeAudioOutput: a headset or a loudspeaker, by Bluetooth or not
-// Version: 1.17.0 - MonitorSizeFromEdid, SetMonitorSize
-// Version: 1.16.0 - MonitorModelFromEdid, MonitorModelFromMakeAndModel, IsBuiltInConnection
-// Version: 1.15.0 - ULTRACANVAS_LAUNCHER_COUNTS_NATIVE (UltraCanvasLauncherCounts on Linux/BSD)
-// Version: 1.14.0 - macOS: GetScreenSize, ListScreens and GetPointerPosition native
-//                  (ULTRACANVAS_DESKTOPSHELL_NATIVE_SCREENS)
-// Version: 1.14.0 - SystemDesktopSwitchUnavailableReason(how)
-// Version: 1.13.0 - GetPointerPosition
-// Version: 1.12.0 - EmbeddedHost: an in-program window manager answers where
-//                  no native backend does (Android's desktop mode)
-// Version: 1.11.0 - macOS: the screen's capture native
-//                  (ULTRACANVAS_DESKTOPSHELL_NATIVE_CAPTURE)
-// Version: 1.10.0 - CanOpenDisplaySettings, OpenDisplaySettings
-// Version: 1.9.0 - CaptureWindowImage
-// Version: 1.8.0 - macOS: ListNativeApplications and LaunchShortcut native
-//                  (ULTRACANVAS_DESKTOPSHELL_NATIVE_APPLICATIONS)
-// Version: 1.7.0 - GetWindowBounds, MoveWindowTo, KillProcess
-// Version: 1.6.0 - LockSession; the loudspeaker's volume; TrayHostMenuActivate
-// Version: 1.5.0 - LaunchPackagedApplication (Microsoft Store applications),
-//                  ListScreens
-// Version: 1.4.0 - DesktopReplacement::Instead, the tray host, EndSession
-// Version: 1.3.0 - the Windows backend; ListNativeApplications;
-//                  in place of the system's desktop
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASDESKTOPSHELLBACKEND_H
@@ -163,8 +139,18 @@ namespace DesktopShellBackend {
     bool CaptureScreenImage(DesktopScreenImage& out, std::string& error);
     // One rectangle of the screen, in the pixels of ListScreens, clipped to
     // the screen by the backend; false (with the reason) when nothing of it
-    // is on the screen. `out.x` / `out.y` say what was captured.
-    bool CaptureScreenArea(int x, int y, int width, int height, DesktopScreenImage& out, std::string& error);
+    // is on the screen. `out.x` / `out.y` say what was captured. With
+    // `withPointer` the mouse pointer is in the picture where
+    // CanCapturePointer() says it can be.
+    bool CaptureScreenArea(int x, int y, int width, int height, DesktopScreenImage& out, std::string& error,
+                           bool withPointer);
+    bool CanCapturePointer();
+    // The pointer's own picture over a captured one: `width` x `height`
+    // pixels of premultiplied 0xAARRGGBB, `stride` pixels from row to row,
+    // its top-left corner at `x`, `y` on the screen (the units of
+    // DesktopScreenImage::x). Clipped to the image.
+    void DrawPointerImage(DesktopScreenImage& image, int x, int y, int width, int height, const uint32_t* pixels,
+                          int stride);
     // One window at its own size (the core scales it down); false (with the
     // reason) for a minimized or vanished window.
     bool CaptureWindowImage(uint64_t id, DesktopScreenImage& out, std::string& error);
@@ -245,6 +231,13 @@ namespace DesktopShellBackend {
     void DescribeAudioOutput(DesktopAudioOutput& out, const AudioOutputHints& hints);
     bool SetAudioOutputVolume(int percent, std::string& error);
     bool SetAudioOutputMuted(bool muted, std::string& error);
+
+    // Every microphone together, and every camera (DesktopAudioInput,
+    // DesktopCameras).
+    DesktopAudioInput ReadAudioInput();
+    bool SetAudioInputsMuted(bool muted, std::string& error);
+    DesktopCameras ReadCameras();
+    bool SetCamerasOff(bool off, std::string& error);
 
     // The parts of the device activity only the platform can read: audio
     // and video capture in use, playback running, the battery, the keyboard

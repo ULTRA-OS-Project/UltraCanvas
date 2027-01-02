@@ -13,7 +13,6 @@
 // "[Gmail]/Bin", others "Deleted Items"). If no Trash can be identified the
 // move is refused rather than guessed at — a wrong guess would scatter mail
 // into a folder the user never looks at.
-// Version: 0.2.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

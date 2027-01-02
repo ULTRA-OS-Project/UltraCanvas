@@ -8,8 +8,6 @@
 // folder look like two folders to a cache keyed by path, and a parent that
 // climbs past a drive's root walks out of the drive into a string nothing can
 // resolve.
-// Version: 1.2.0 - Keep both on a drive (UniqueRemoteFilerName)
-// Last Modified: 2026-10-17
 // Author: UltraCanvas Framework
 #include "UltraFilerRemotePath.h"
 

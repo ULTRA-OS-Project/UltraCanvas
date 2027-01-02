@@ -16,8 +16,6 @@
 // scrollbar at all, a line wider than the box wraps instead of being
 // ellipsized, and the first line sits at the top of the box either way.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-17
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemoScrollText.h"

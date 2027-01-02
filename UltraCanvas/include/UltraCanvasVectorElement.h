@@ -1,10 +1,5 @@
 // UltraCanvasVectorElement.h
 // UI Element for Vector Document Display and Interaction
-// Version: 2.3.0 - ZoomToFit / ZoomToActualSize report the zoom they set through
-//                  onZoomChange (the fit done once the element has its size used to go
-//                  unreported); IsAtFit
-// Version: 2.2.0
-// Last Modified: 2026-10-27
 // Author: UltraCanvas Framework
 #pragma once
 

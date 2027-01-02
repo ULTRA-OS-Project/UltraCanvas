@@ -4,8 +4,6 @@
 // but Windows. The Windows backend - read-only attributes, delete pending,
 // mapped files, POSIX-semantics deletes - is
 // OS/MSWindows/UltraCanvasWindowsFileRemoval.cpp.
-// Version: 1.0.0
-// Last Modified: 2026-11-04
 // Author: UltraCanvas Framework
 #include "UltraCanvasFileRemoval.h"
 

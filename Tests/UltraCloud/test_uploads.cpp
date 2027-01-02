@@ -6,9 +6,6 @@
 // a fake FTP server - one that can refuse renames, deletes or dot names, hide
 // dot names from a listing, break an upload part way, stop answering once an
 // upload is in, or not answer at all. Headless - no server is contacted.
-// Version: 0.2.0 - a complete upload whose rename the connection cut off is
-//                  given its name, replacing or beside the file there
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

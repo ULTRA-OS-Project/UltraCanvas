@@ -6,7 +6,6 @@
 // itself, which it does every time it opens, so a theme change shows the
 // next time a panel opens. The desktop window sets the theme
 // (SetPanelTheme) whenever it builds its bars.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

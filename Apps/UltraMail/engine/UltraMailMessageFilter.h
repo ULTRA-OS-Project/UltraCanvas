@@ -4,12 +4,6 @@
 // payments and invoices. The list computes each message's facts from what it
 // already holds (flags, the needs-answer list, the sender badge, the brand
 // registry); this decides which messages a filter keeps. Headless.
-// Version: 0.4.0 - CriteriaMatch compares by itself in every script; TextContains is gone
-// Version: 0.3.0 - MessageCriteria: the filter panel's conditions (an address, the
-//                  subject, a span of days), which narrow the list together
-// Version: 0.2.0 - NewToday (the account bar's first counter, clicked);
-//                  MessageFacts::today; MessageFilter ==
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

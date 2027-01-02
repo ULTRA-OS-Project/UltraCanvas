@@ -1,6 +1,5 @@
 // core/UltraCanvasListDelegate.cpp
 // Default item delegate rendering for ListView
-// Version: 1.1.0 - ApplyTheme
 #include "UltraCanvasListDelegate.h"
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasListModel.h"

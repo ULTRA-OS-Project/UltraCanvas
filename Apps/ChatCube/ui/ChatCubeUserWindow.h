@@ -35,9 +35,6 @@
 // has neither line. The window follows the person as they come and go
 // (Update), and closes when their chat leaves the list (Removed).
 //
-// Version: 0.2.0 - the security code: compared, or not yet
-// Version: 0.1.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

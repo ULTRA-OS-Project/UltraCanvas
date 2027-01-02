@@ -1,11 +1,5 @@
 // Apps/UltraStore/core/Purchase.cpp
 // Buying through the payment service (Purchase.h).
-// Version: 0.5.0 - promote on the checkout
-// Version: 0.4.0 - the affiliate links: ParseAffiliateLink, RecordAffiliateLink, ref and via on the checkout
-// Version: 0.3.0 - subscriptions, revoked licences, SyncLicences
-// Version: 0.2.1 - the messages and the update terms through Tr
-// Version: 0.2.0 - what the purchase includes, the licence file
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "Purchase.h"
 
@@ -17,6 +11,7 @@
 #include "DataFormats/UltraCanvasJSON.h"
 #include "UltraNet/UltraNetCore.h"
 #include "UltraNet/UltraNetHttp.h"
+#include "UltraNet/UltraNetResultText.h"
 
 #include <filesystem>
 #include <fstream>
@@ -130,8 +125,8 @@ HttpCall UltraNetHttpCall(const std::string& bearerToken) {
         const UltraNetResult r = UltraNet_HttpRequest(request, response);
         out.status = response.statusCode;
         out.body = response.GetBodyAsString();
-        if (!r && r.code != UltraNetResultCode::HttpError) out.error = r.message.empty() ? "no answer" : r.message;
-        if (!response.IsComplete()) out.error = response.transferError;
+        if (!r && r.code != UltraNetResultCode::HttpError) out.error = UltraNet_FailureText(r);
+        if (!response.IsComplete()) out.error = UltraNet_FailureText(response);
         return out;
     };
 }

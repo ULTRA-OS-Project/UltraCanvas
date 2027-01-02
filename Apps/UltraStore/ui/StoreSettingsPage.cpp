@@ -2,17 +2,6 @@
 // The Settings page: the channel, the texts' language, the servers, the keys
 // the user trusts beside the compiled-in ones, and what the store knows
 // about this machine, its folder and the catalog it has.
-// Version: 0.4.4 - no account service to name: Sign in is the UltraAccount's
-// Version: 0.4.3 - the account section says that Sign in is the UltraAccount's unless a service is named
-// Version: 0.4.2 - the fields' sizes in the design's unit (StoreTheme.h 0.5.0, Px)
-// Version: 0.4.1 - a dark look: the list fields (servers, keys) take the look in force and follow a change
-// Version: 0.4.0 - Display > Theme: System, Light or Dark for UltraStore alone
-// Version: 0.3.1 - the last labels through Tr: the title, Catalog, Channel, Stable,
-//                  Servers, Save, Revert, Proxy settings
-// Version: 0.3.0 - Proxy settings: the shared dialog, for the proxy the catalog,
-//                  the downloads and the purchases go through
-// Version: 0.2.0 - the announced keys in the catalog state
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "StoreWindow.h"
 

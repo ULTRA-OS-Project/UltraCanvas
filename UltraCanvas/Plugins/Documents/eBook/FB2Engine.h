@@ -8,8 +8,6 @@
 // section, and hands out the top-level sections of the main body as
 // chapters. Extra bodies (notes, comments) become one trailing chapter
 // each. Plain .fb2 and zipped .fb2.zip files are both accepted.
-// Version: 1.0.0
-// Last Modified: 2026-07-02
 // Author: UltraCanvas Framework
 #pragma once
 

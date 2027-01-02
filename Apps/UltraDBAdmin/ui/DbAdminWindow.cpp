@@ -1,26 +1,4 @@
 // Apps/UltraDBAdmin/ui/DbAdminWindow.cpp
-// Version: 0.10.1 - reading a schema again keeps the connection picked when the selected row goes (after a
-//                  rename the SQL tab said "Runs on ..." and Run asked for a connection); a sequence through
-//                  ReadSequence, SQL Server's too
-// Version: 0.10.0 - DuckDB files
-// Version: 0.9.1 - the strip of open objects stays one line; the button bars wrap (MakeToolbar)
-// Version: 0.9.0 - the dark look: the window's colours follow it (UltraCanvasThemeFollow), the tree's
-//                  red rows too; "No schemas" and "Empty" dimmed rows; the texts in the person's language;
-//                  closing with one staged change says it has not been written (it said "has been")
-// Version: 0.8.0 - a read held off by the window's write asked again in its session's line once the job
-//                  queue has run that write (AskAgain): cancellable, and not asked once no longer wanted
-// Version: 0.7.0 - the tree's reads and a table's description on Browse's session (RunOnSession),
-//                  asked again on the job queue when the window's own write holds the file; the
-//                  SQL tab says MongoDB runs no SQL before anything is run
-// Version: 0.6.0 - PostIfAlive; Search's and the Documents tab's queries stopped with the window;
-//                  Prev / Next while a page is read
-// Version: 0.5.0 - Browse's pages and count on UltraDatabase's workers (RunOnSession), on its own session
-// Version: 0.4.1 - the empty window and a new connection name SQL Server and MongoDB
-// Version: 0.4.0 - the relay: its sign-in, a ticket brought back to the page
-// Version: 0.3.0 - tabs of open objects, the tree's operations, Search, the SQL log, Run statement,
-//                 Explain, snippets, auto-commit, the typed row form; the cell editor follows the grid
-// Version: 0.2.0 - filters, editing in the cell, blobs, rows copied as text
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminWindow.h"
 
@@ -44,6 +22,7 @@
 #include <UltraNet/UltraNetOAuth2.h>
 #include <UltraNet/UltraNetSocket.h>
 #include <UltraNet/UltraNetUrl.h>
+#include <UltraNet/UltraNetResultText.h>
 #include <thread>
 #endif
 
@@ -465,7 +444,7 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildBrowsePage() {
         TextInputStyle editorStyle = TextInputStyle::FromTheme(theme, editor.GetStyle());
         editorStyle.borderColor = editorStyle.focusBorderColor = theme.roles.accent;
         editorStyle.borderWidth = 2;
-        editorStyle.borderRadius = 2;
+        editorStyle.borderRadius = static_cast<int>(ThemeRadius::Control);
         editorStyle.paddingLeft = editorStyle.paddingRight = 4;
         editorStyle.paddingTop = editorStyle.paddingBottom = 1;
         editor.SetStyle(editorStyle);
@@ -1252,7 +1231,7 @@ void DbAdminWindow::SignInToRelay(const std::string& url, std::function<void(con
                         "<h1>" + Tr("Signed in") + "</h1><p>" + Tr("UltraDBAdmin has your sign-in. You can close this tab.") +
                         "</p></body>",
                         [alive]() { return alive.expired(); });
-                    if (!waited) failed = TrF("Not signed in: {0}", OneLine(waited.message));
+                    if (!waited) failed = TrF("Not signed in: {0}", OneLine(UltraNet_SignInText(waited)));
                     else if (!result.error.empty()) failed = TrF("Not signed in: {0}", result.error);
                     else if (result.state != state || result.code.empty()) failed = Tr("The sign-in came back for someone else.");
                     else ticket = result.code;

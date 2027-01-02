@@ -21,8 +21,6 @@
 //
 // Text only: images and file lists report unsupported. Main-thread only, like
 // everything that touches the DOM under this backend.
-// Version: 1.0.0
-// Last Modified: 2026-09-07
 // Author: UltraCanvas Framework
 
 #pragma once

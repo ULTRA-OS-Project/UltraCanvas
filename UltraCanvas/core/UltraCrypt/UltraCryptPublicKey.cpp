@@ -9,7 +9,6 @@
 // d2i_PUBKEY reads alike everywhere - and checks that the point is on the
 // curve.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCrypt/UltraCryptPublicKey.h"
 

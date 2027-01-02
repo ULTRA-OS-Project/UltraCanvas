@@ -1,22 +1,5 @@
 // OS/MSWindows/UltraCanvasWindowsDiagnostics.cpp
 // Startup and crash diagnostics for Windows builds. See the header for why.
-// Version: 1.3.1 - a second process writes the crash dump: written by the crashed one, it
-//                  hung for good when another thread was allocating or loading a library
-// Version: 1.3.0 - a program that ends itself (abort(), std::terminate(), a GLib fatal error)
-//                  and a corrupted heap are reported and dumped too: neither reaches the
-//                  unhandled-exception filter. A stack overflow of the interface's thread
-//                  leaves the filter room to run. The report says how much memory the
-//                  program and the system had in use
-// Version: 1.2.1 - the crash dump folder's rule is UltraCanvasCrashDumpFolder() (its own
-//                  header), so tools can show the user the same folder; a custom folder
-//                  gets its parents created too
-// Version: 1.2.0 - the exit watchdog: a process whose main loop ended but which does not
-//                  end is reported and ended
-// Version: 1.1.0 - the crash report's function names also come from the module file's COFF
-//                  symbol table: an application's .exe, lambdas, anonymous namespaces
-// Version: 1.0.1 - the crash dump folder, FONTCONFIG_FILE and the debug log path read
-//                  as UTF-8 (GetEnvUtf8); Widen then sees the UTF-8 it expects
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWindowsDiagnostics.h"
@@ -109,6 +92,7 @@ namespace UltraCanvas {
         MiniDumpWriteDumpFn gMiniDumpWriteDump = nullptr;
         wchar_t gCrashDumpDir[MAX_PATH * 2]   = L"";   // empty = no dump
         wchar_t gCrashDumpPath[MAX_PATH * 2]  = L"";   // the file, once written
+        wchar_t gCrashTextPath[MAX_PATH * 2]  = L"";   // its name with .txt: the report as text
         wchar_t gCrashDumpBaseName[64]        = L"UltraCanvas";
 
         // What goes into the dump. Not a full dump: that is the whole
@@ -476,19 +460,41 @@ namespace UltraCanvas {
             if (used && used <= capacity) out[used - 1] = '\0';
         }
 
-        // Appends one line to the crash log with no allocation and no locking.
-        void CrashLogLine(const char* line) {
-            if (!gCrashLogPath[0]) return;
-            HANDLE file = CreateFileW(gCrashLogPath, FILE_APPEND_DATA,
-                                      FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                                      OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-            if (file == INVALID_HANDLE_VALUE) return;
-            SetFilePointer(file, 0, nullptr, FILE_END);
-            DWORD written = 0;
-            WriteFile(file, line, static_cast<DWORD>(std::strlen(line)), &written, nullptr);
-            WriteFile(file, "\r\n", 2, &written, nullptr);
-            CloseHandle(file);
-        }
+        // Where a report goes as text: the log, and the file beside the dump.
+        // Written with no C++ stream and no lock. Neither need exist.
+        class ReportFiles {
+        public:
+            ReportFiles()
+                : log_(Open(gCrashLogPath, FILE_APPEND_DATA, OPEN_ALWAYS)),
+                  text_(Open(gCrashTextPath, GENERIC_WRITE, CREATE_ALWAYS)) {}
+            ~ReportFiles() {
+                if (log_ != INVALID_HANDLE_VALUE) CloseHandle(log_);
+                if (text_ != INVALID_HANDLE_VALUE) CloseHandle(text_);
+            }
+            ReportFiles(const ReportFiles&) = delete;
+            ReportFiles& operator=(const ReportFiles&) = delete;
+
+            bool HasText() const { return text_ != INVALID_HANDLE_VALUE; }
+
+            void Line(const char* line) {
+                for (HANDLE file : {log_, text_}) {
+                    if (file == INVALID_HANDLE_VALUE) continue;
+                    DWORD written = 0;
+                    WriteFile(file, line, static_cast<DWORD>(std::strlen(line)), &written, nullptr);
+                    WriteFile(file, "\r\n", 2, &written, nullptr);
+                }
+            }
+
+        private:
+            static HANDLE Open(const wchar_t* path, DWORD access, DWORD disposition) {
+                if (!path[0]) return INVALID_HANDLE_VALUE;
+                return CreateFileW(path, access, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, disposition,
+                                   FILE_ATTRIBUTE_NORMAL, nullptr);
+            }
+
+            HANDLE log_;
+            HANDLE text_;
+        };
 
         // ===== THE DUMP'S WRITER =====
         // MiniDumpWriteDump suspends every thread of the process it dumps
@@ -540,10 +546,12 @@ namespace UltraCanvas {
         // no writer, no folder, or the write failed: the report then says
         // so instead of naming a file that is not there.
         // `kind` goes after the application's name: "-exit" for the exit
-        // watchdog's dump, empty for a crash.
+        // watchdog's dump, empty for a crash. gCrashTextPath is set whenever
+        // there is a folder: the text matters most when the dump failed.
         bool WriteCrashDump(EXCEPTION_POINTERS* info, const wchar_t* kind = L"") {
             gCrashDumpPath[0] = L'\0';
-            if (!gMiniDumpWriteDump || !gCrashDumpDir[0]) return false;
+            gCrashTextPath[0] = L'\0';
+            if (!gCrashDumpDir[0]) return false;
 
             SYSTEMTIME now = {};
             GetLocalTime(&now);
@@ -557,7 +565,10 @@ namespace UltraCanvas {
                                     static_cast<unsigned>(now.wMinute),
                                     static_cast<unsigned>(now.wSecond),
                                     static_cast<unsigned long>(GetCurrentProcessId()));
-            if (n <= 0) { gCrashDumpPath[0] = L'\0'; return false; }
+            if (n <= 4) { gCrashDumpPath[0] = L'\0'; return false; }
+            std::wmemcpy(gCrashTextPath, gCrashDumpPath, static_cast<size_t>(n) + 1);
+            std::wmemcpy(gCrashTextPath + n - 4, L".txt", 5);
+            if (!gMiniDumpWriteDump) { gCrashDumpPath[0] = L'\0'; return false; }
 
             const SecondProcess second = WriteDumpInSecondProcess(info);
             if (second == SecondProcess::Wrote) return true;
@@ -910,19 +921,29 @@ namespace UltraCanvas {
             return found;
         }
 
+        // The module that holds `address`, or null.
+        HMODULE ModuleAt(DWORD64 address) {
+            HMODULE module = nullptr;
+            if (!address ||
+                !GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                        GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                    reinterpret_cast<LPCSTR>(static_cast<std::uintptr_t>(address)), &module)) {
+                return nullptr;
+            }
+            return module;
+        }
+
         // "libUltraCanvas.dll+0x12C86D UltraCanvas::UltraCanvasTextInput::Paste+0x3D",
         // or the bare address when no module holds it. A return address is
         // looked up one byte back, inside the call it returns from: a call can
         // be the last instruction of its function, and the return address then
-        // already belongs to the next one.
-        void DescribeCodeAddress(DWORD64 address, bool isReturnAddress, char* out, size_t capacity) {
+        // already belongs to the next one. Without `withFunction` the module and
+        // the offset alone, which takes no reading of files.
+        void DescribeCodeAddress(DWORD64 address, bool isReturnAddress, char* out, size_t capacity,
+                                 bool withFunction = true) {
             const DWORD64 lookup = isReturnAddress && address ? address - 1 : address;
-            HMODULE module = nullptr;
-            if (!lookup ||
-                !GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                                        GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                                    reinterpret_cast<LPCSTR>(lookup), &module) ||
-                !module) {
+            const HMODULE module = ModuleAt(lookup);
+            if (!module) {
                 std::snprintf(out, capacity, "0x%016llX", static_cast<unsigned long long>(address));
                 return;
             }
@@ -937,12 +958,12 @@ namespace UltraCanvas {
             const auto offset = static_cast<unsigned long>(address - reinterpret_cast<DWORD64>(base));
             const auto lookupRva = static_cast<DWORD>(lookup - reinterpret_cast<DWORD64>(base));
             DWORD symbolRva = 0;
-            const char* symbol = NearestExport(base, lookupRva, symbolRva);
+            const char* symbol = withFunction ? NearestExport(base, lookupRva, symbolRva) : nullptr;
             // The symbol table names what the exports do not; the nearer of
             // the two is the function the address is in.
             static char fileSymbol[512];
             DWORD fileSymbolRva = 0;
-            if (NearestFileSymbol(module, lookupRva, fileSymbol, sizeof(fileSymbol), fileSymbolRva) &&
+            if (withFunction && NearestFileSymbol(module, lookupRva, fileSymbol, sizeof(fileSymbol), fileSymbolRva) &&
                 (!symbol || fileSymbolRva > symbolRva)) {
                 symbol = fileSymbol;
                 symbolRva = fileSymbolRva;
@@ -957,50 +978,36 @@ namespace UltraCanvas {
                           offset - static_cast<unsigned long>(symbolRva));
         }
 
-        // Room for the call stack's text: sixteen lines of module, offset and
-        // function name.
-        constexpr size_t kCrashCallStackText = 4096;
+        // The program counter of a captured context.
+        void* ProgramCounter(const CONTEXT& context) {
+#if defined(__aarch64__) || defined(_M_ARM64) || defined(__arm__) || defined(_M_ARM)
+            return reinterpret_cast<void*>(static_cast<std::uintptr_t>(context.Pc));
+#elif defined(__x86_64__) || defined(_M_X64)
+            return reinterpret_cast<void*>(static_cast<std::uintptr_t>(context.Rip));
+#else
+            return reinterpret_cast<void*>(static_cast<std::uintptr_t>(context.Eip));
+#endif
+        }
 
-        // The faulting thread's return addresses, walked from the fault with the
-        // unwind tables Windows' own exception dispatch uses. x64 only: that is
-        // where the unwinder's interface is the same on every toolchain; an
-        // ARM64 report names the faulting function and stops there.
+        // A thread's return addresses, walked with the unwind tables Windows'
+        // own exception dispatch uses. x64 only: that is where the unwinder's
+        // interface is the same on every toolchain; an ARM64 report names the
+        // function each thread is in and stops there.
 #if defined(__x86_64__) || defined(_M_X64)
     #define ULTRACANVAS_CRASH_CALL_STACK 1
 #endif
 
+        // Deep enough to reach the program's own code below the libraries': a
+        // crash in FreeType is sixteen callers of FreeType, cairo and Pango away
+        // from it.
+        constexpr int kStackFrames = 48;
+
 #if defined(ULTRACANVAS_CRASH_CALL_STACK)
-        constexpr int kCrashStackFrames = 16;
-
         // Stops after `capacity` frames, at a frame with no unwind data past the
-        // first, when the stack pointer stops moving up, or when it leaves this
-        // thread's stack: a smashed stack ends the list instead of being read.
-        int CaptureCallStack(const CONTEXT& fault, DWORD64 stackLow, DWORD64 stackHigh,
-                             DWORD64* frames, int capacity);
-
-        // The calling thread's stack.
-        int CaptureCallStack(const CONTEXT& fault, DWORD64* frames, int capacity) {
-            // MinGW's NtCurrentTeb() reads %gs:0x30 through an inline-asm
-            // memory operand, which GCC's bounds check takes for a read of
-            // address 0x30 ("array subscript 0 is outside array bounds").
-            // Clang has a builtin for it and does not warn.
-#if defined(__GNUC__) && !defined(__clang__)
-    #pragma GCC diagnostic push
-    #pragma GCC diagnostic ignored "-Warray-bounds"
-#endif
-            const auto* tib = reinterpret_cast<const NT_TIB*>(NtCurrentTeb());
-#if defined(__GNUC__) && !defined(__clang__)
-    #pragma GCC diagnostic pop
-#endif
-            return CaptureCallStack(fault, reinterpret_cast<DWORD64>(tib->StackLimit),
-                                    reinterpret_cast<DWORD64>(tib->StackBase), frames, capacity);
-        }
-
-        // Any thread's stack, between `stackLow` and `stackHigh`.
-        int CaptureCallStack(const CONTEXT& fault, DWORD64 stackLow, DWORD64 stackHigh,
-                             DWORD64* frames, int capacity) {
-            static CONTEXT context;   // static: 1.2 KB of stack the filter may not have
-            context = fault;
+        // first, when the stack pointer stops moving up, or when it leaves the
+        // thread's stack (`stackLow` to `stackHigh`): a smashed stack ends the
+        // list instead of being read. `context` is used up by the walk.
+        int CaptureCallStack(CONTEXT& context, DWORD64 stackLow, DWORD64 stackHigh, DWORD64* frames, int capacity) {
             int count = 0;
             while (count < capacity && context.Rip) {
                 frames[count++] = context.Rip;
@@ -1028,27 +1035,453 @@ namespace UltraCanvas {
             return count;
         }
 
+        // The calling thread's stack.
+        int CaptureOwnCallStack(const CONTEXT& fault, DWORD64* frames, int capacity) {
+            // MinGW's NtCurrentTeb() reads %gs:0x30 through an inline-asm
+            // memory operand, which GCC's bounds check takes for a read of
+            // address 0x30 ("array subscript 0 is outside array bounds").
+            // Clang has a builtin for it and does not warn.
+#if defined(__GNUC__) && !defined(__clang__)
+    #pragma GCC diagnostic push
+    #pragma GCC diagnostic ignored "-Warray-bounds"
+#endif
+            const auto* tib = reinterpret_cast<const NT_TIB*>(NtCurrentTeb());
+#if defined(__GNUC__) && !defined(__clang__)
+    #pragma GCC diagnostic pop
+#endif
+            static CONTEXT context;   // static: 1.2 KB of stack the filter may not have
+            context = fault;
+            return CaptureCallStack(context, reinterpret_cast<DWORD64>(tib->StackLimit),
+                                    reinterpret_cast<DWORD64>(tib->StackBase), frames, capacity);
+        }
+#endif
+
+        // The stack of another thread, which is suspended. `context` is room to
+        // work in. Without the walk, the one address the thread is at.
+        int CaptureStackOf(HANDLE thread, CONTEXT& context, DWORD64* frames, int capacity) {
+            std::memset(&context, 0, sizeof(context));
+            context.ContextFlags = CONTEXT_FULL;
+            if (!GetThreadContext(thread, &context)) return 0;
+#if defined(ULTRACANVAS_CRASH_CALL_STACK)
+            MEMORY_BASIC_INFORMATION region = {};
+            if (!VirtualQuery(reinterpret_cast<const void*>(context.Rsp), &region, sizeof(region))) return 0;
+            // The stack's reservation, up to the end of the committed part that
+            // holds the stack pointer: the stack's base.
+            return CaptureCallStack(context, reinterpret_cast<DWORD64>(region.AllocationBase),
+                                    reinterpret_cast<DWORD64>(region.BaseAddress) + region.RegionSize, frames,
+                                    capacity);
+#else
+            if (capacity < 1) return 0;
+            frames[0] = static_cast<DWORD64>(reinterpret_cast<std::uintptr_t>(ProgramCounter(context)));
+            return 1;
+#endif
+        }
+
+        // The application's program file and the framework's library: the same
+        // module where the framework is linked in.
+        HMODULE gProgramModule = nullptr;
+        HMODULE gFrameworkModule = nullptr;
+
+        bool IsOwnCode(DWORD64 address) {
+            const HMODULE module = ModuleAt(address);
+            return module && (module == gProgramModule || module == gFrameworkModule);
+        }
+
+        // Naming one address reads the symbol table of its module's file, and
+        // threads that wait share most of theirs; a program with many threads
+        // would keep its user waiting for the message. So the last names are
+        // kept, and once kNamingMs are over the rest are offsets alone.
+        constexpr ULONGLONG kNamingMs = 5000;
+        ULONGLONG gNamingEnds = 0;   // on GetTickCount64's clock; 0 = not begun
+
+        void DescribeFrame(DWORD64 address, bool isReturnAddress, char* out, size_t capacity) {
+            struct Named {
+                DWORD64 address;
+                bool isReturnAddress;
+                char text[240];
+            };
+            static Named names[64];
+            static unsigned next = 0;
+            for (const Named& named : names) {
+                if (named.address != address || named.isReturnAddress != isReturnAddress || !address) continue;
+                out[0] = '\0';
+                AppendText(out, capacity, 0, named.text, sizeof(named.text));
+                return;
+            }
+            const ULONGLONG now = GetTickCount64();
+            if (!gNamingEnds) gNamingEnds = now + kNamingMs;
+            const bool inTime = now < gNamingEnds;
+            DescribeCodeAddress(address, isReturnAddress, out, capacity, inTime);
+            if (!inTime) return;
+            Named& named = names[next++ % (sizeof(names) / sizeof(names[0]))];
+            named.address = address;
+            named.isReturnAddress = isReturnAddress;
+            named.text[0] = '\0';
+            AppendText(named.text, sizeof(named.text), 0, out, capacity);
+        }
+
+        // Hands `line` one line per frame, "  #<n> <module>+<offset> <function>":
+        // the first `first` frames, and of those below them the first `own` that
+        // are the program's own code, after a line "  ..." where some are left out.
+        template <typename Line>
+        void EachFrame(const DWORD64* frames, int count, int first, int own, Line line) {
+            bool gap = false;
+            for (int i = 0; i < count; ++i) {
+                if (i >= first) {
+                    if (own <= 0) return;
+                    if (!IsOwnCode(frames[i] - 1)) {
+                        gap = true;
+                        continue;
+                    }
+                    --own;
+                }
+                if (gap) line("  ...");
+                gap = false;
+                char frame[320];
+                char text[340];
+                DescribeFrame(frames[i], i > 0, frame, sizeof(frame));
+                std::snprintf(text, sizeof(text), "  #%d %s", i, frame);
+                line(text);
+            }
+        }
+
+#if defined(ULTRACANVAS_CRASH_CALL_STACK)
         // Set while the stack is walked. A walk over a stack corrupt enough to
         // make the unwinder fault raises a second exception, which brings the
         // process back into this filter; finding the flag set, it reports
         // without walking again instead of recursing.
         std::atomic<bool> gWalkingCallStack{false};
-
-        // "<heading>" and one line per frame, "  #<n> <module>+<offset> <function>";
-        // empty when there are no frames.
-        void FormatCallStack(const char* heading, const DWORD64* frames, int count, char* out, size_t capacity) {
-            out[0] = '\0';
-            if (count <= 0) return;
-            size_t used = AppendText(out, capacity, 0, heading, std::strlen(heading));
-            for (int i = 0; i < count; ++i) {
-                char frame[320];
-                char line[340];
-                DescribeCodeAddress(frames[i], i > 0, frame, sizeof(frame));
-                std::snprintf(line, sizeof(line), "\n  #%d %s", i, frame);
-                used = AppendText(out, capacity, used, line, sizeof(line));
-            }
-        }
 #endif
+
+        // ===== WHAT THE OTHER THREADS WERE DOING =====
+        // A crash in code that is right is often another thread's doing: one
+        // frees or closes what the other is reading. ChatCube's file dialog
+        // ended in FreeType that way, and a report with the crashed thread alone
+        // showed the victim. So the report also says where every other thread
+        // was.
+        //
+        // That is looked up first of all, before the dump: the other threads run
+        // on, and writing the dump takes seconds. A thread of the reporter's own
+        // does it, which waits from the start of the program: it has a stack
+        // when the crashed thread's is used up, and when it gets stuck - it
+        // stops one thread at a time, and that one may hold a lock the walk
+        // needs - the crashed thread lets the stopped one go on and reports what
+        // there is. Nothing is allocated.
+        constexpr int kSurveyThreads = 64;
+        constexpr DWORD kSurveyMs = 3000;
+
+        struct ThreadState {
+            DWORD id = 0;
+            int frameCount = 0;
+            wchar_t name[48] = L"";
+            DWORD64 frames[kStackFrames] = {};
+        };
+
+        using NtGetNextThreadFn = LONG(NTAPI*)(HANDLE, HANDLE, ACCESS_MASK, ULONG, ULONG, PHANDLE);
+        using NtQueryInformationThreadFn = LONG(NTAPI*)(HANDLE, int, PVOID, ULONG, PULONG);
+
+        struct ThreadSurvey {
+            NtGetNextThreadFn nextThread = nullptr;
+            NtQueryInformationThreadFn queryThread = nullptr;
+            HANDLE begin = nullptr;
+            HANDLE ended = nullptr;
+            DWORD surveyor = 0;
+            DWORD interfaceThread = 0;             // the one that installed the reporter
+            DWORD crashedThread = 0;
+            std::atomic<HANDLE> stopped{nullptr};  // the thread suspended just now
+            std::atomic<bool> abandoned{false};
+            std::atomic<bool> complete{false};     // every thread was seen
+            std::atomic<int> count{0};             // finished entries of `threads`
+            std::atomic<int> left{0};              // threads there was no room for
+            ThreadState threads[kSurveyThreads];
+        };
+        ThreadSurvey gSurvey;
+
+        // Lets the thread the survey has stopped go on. Whoever takes it out of
+        // `stopped` resumes it, so it is resumed once.
+        void ResumeStoppedThread() {
+            if (HANDLE thread = gSurvey.stopped.exchange(nullptr)) ResumeThread(thread);
+        }
+
+        // The name given with SetThreadDescription(), empty without one.
+        // GetThreadDescription() would allocate it.
+        void ReadThreadName(HANDLE thread, wchar_t* name, size_t capacity) {
+            name[0] = L'\0';
+            constexpr int kThreadNameInformation = 38;   // Windows 10 1607 and later
+            struct {
+                USHORT length;          // in bytes, without an ending zero
+                USHORT maximumLength;
+                const wchar_t* text;
+                wchar_t room[256];
+            } answer = {};
+            if (!gSurvey.queryThread ||
+                gSurvey.queryThread(thread, kThreadNameInformation, &answer, sizeof(answer), nullptr) < 0 ||
+                !answer.text) {
+                return;
+            }
+            const size_t length = answer.length / sizeof(wchar_t);
+            const size_t kept = length < capacity - 1 ? length : capacity - 1;
+            std::wmemcpy(name, answer.text, kept);
+            name[kept] = L'\0';
+        }
+
+        void SurveyThread(HANDLE thread, DWORD id) {
+            const int at = gSurvey.count.load();
+            if (at >= kSurveyThreads) {
+                ++gSurvey.left;
+                return;
+            }
+            ThreadState& state = gSurvey.threads[at];
+            state.id = id;
+            ReadThreadName(thread, state.name, sizeof(state.name) / sizeof(wchar_t));
+            if (SuspendThread(thread) == static_cast<DWORD>(-1)) return;   // it has just ended
+            gSurvey.stopped = thread;
+            if (!gSurvey.abandoned.load()) {
+                static CONTEXT context;
+                state.frameCount = CaptureStackOf(thread, context, state.frames, kStackFrames);
+            }
+            ResumeStoppedThread();
+            if (!gSurvey.abandoned.load()) ++gSurvey.count;
+        }
+
+        DWORD WINAPI SurveyorMain(void*) {
+            WaitForSingleObject(gSurvey.begin, INFINITE);
+            constexpr ACCESS_MASK kAccess = THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION;
+            // The interface's thread first: it is the likeliest other party, and
+            // has had the least time to move on.
+            if (gSurvey.interfaceThread != gSurvey.crashedThread) {
+                if (HANDLE thread = OpenThread(kAccess, FALSE, gSurvey.interfaceThread)) {
+                    SurveyThread(thread, gSurvey.interfaceThread);
+                    CloseHandle(thread);
+                }
+            }
+            HANDLE thread = nullptr;
+            while (!gSurvey.abandoned.load()) {
+                HANDLE next = nullptr;
+                const LONG status = gSurvey.nextThread(GetCurrentProcess(), thread, kAccess, 0, 0, &next);
+                if (thread) CloseHandle(thread);
+                thread = nullptr;
+                if (status < 0) {
+                    gSurvey.complete = true;   // STATUS_NO_MORE_ENTRIES
+                    break;
+                }
+                thread = next;
+                const DWORD id = GetThreadId(thread);
+                if (id != gSurvey.surveyor && id != gSurvey.crashedThread && id != gSurvey.interfaceThread)
+                    SurveyThread(thread, id);
+            }
+            if (thread) CloseHandle(thread);
+            SetEvent(gSurvey.ended);
+            Sleep(INFINITE);   // the program ends with the report
+            return 0;
+        }
+
+        // While the program is healthy. On the interface's thread.
+        void StartSurveyor() {
+            gSurvey.interfaceThread = GetCurrentThreadId();
+            if (gSurvey.surveyor) return;
+            if (HMODULE ntdll = GetModuleHandleW(L"ntdll.dll")) {
+                gSurvey.nextThread = reinterpret_cast<NtGetNextThreadFn>(
+                    reinterpret_cast<void (*)()>(GetProcAddress(ntdll, "NtGetNextThread")));
+                gSurvey.queryThread = reinterpret_cast<NtQueryInformationThreadFn>(
+                    reinterpret_cast<void (*)()>(GetProcAddress(ntdll, "NtQueryInformationThread")));
+            }
+            gSurvey.begin = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+            gSurvey.ended = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+            if (!gSurvey.nextThread || !gSurvey.begin || !gSurvey.ended) return;
+            HANDLE thread = CreateThread(nullptr, 128 * 1024, SurveyorMain, nullptr, STACK_SIZE_PARAM_IS_A_RESERVATION,
+                                         &gSurvey.surveyor);
+            if (!thread) {
+                gSurvey.surveyor = 0;
+                return;
+            }
+            CloseHandle(thread);
+        }
+
+        // On the crashed thread, once.
+        void SurveyOtherThreads() {
+            if (!gSurvey.surveyor || gSurvey.crashedThread) return;
+            gSurvey.crashedThread = GetCurrentThreadId();
+            SetEvent(gSurvey.begin);
+            if (WaitForSingleObject(gSurvey.ended, kSurveyMs) == WAIT_OBJECT_0) return;
+            gSurvey.abandoned = true;
+            ResumeStoppedThread();
+            WaitForSingleObject(gSurvey.ended, 500);
+        }
+
+        // ===== TWO CRASHES AT ONCE =====
+        // Threads that share something freed often crash in the same moment. Both
+        // reports would go through the same buffers to the same file names, so
+        // the second thread leaves the report to the first, which lists it.
+        std::atomic<DWORD> gReportingThread{0};
+        std::atomic<bool> gReportWritten{false};   // all but the message box is done
+        bool gReportTakenOver = false;             // from a thread that got stuck in it
+
+        struct SecondCrash {
+            DWORD thread = 0;
+            DWORD64 address = 0;
+        };
+        SecondCrash gSecondCrashes[8];
+        std::atomic<int> gSecondCrashPlaces{0};   // handed out, past the array's end too
+        std::atomic<int> gSecondCrashCount{0};    // filled in
+
+        // Whether the calling thread is to report its crash, at `address`. A
+        // thread that is not may hold a lock the other one's report needs, the
+        // heap's say, and for that the waiting has an end: before the report is
+        // written the thread takes it over, afterwards the program ends.
+        bool ClaimReport(const void* address) {
+            const DWORD self = GetCurrentThreadId();
+            DWORD reporting = 0;
+            if (gReportingThread.compare_exchange_strong(reporting, self) || reporting == self) return true;
+            const int place = gSecondCrashPlaces++;
+            if (place < static_cast<int>(sizeof(gSecondCrashes) / sizeof(gSecondCrashes[0]))) {
+                gSecondCrashes[place].thread = self;
+                gSecondCrashes[place].address = reinterpret_cast<std::uintptr_t>(address);
+                ++gSecondCrashCount;
+            }
+            constexpr ULONGLONG kWriteMs = 90000;   // longer than the dump's writer has
+            constexpr DWORD kReadMs = 600000;
+            const ULONGLONG givesUp = GetTickCount64() + kWriteMs;
+            while (!gReportWritten.load()) {
+                if (GetTickCount64() >= givesUp && gReportingThread.compare_exchange_strong(reporting, self)) {
+                    gReportTakenOver = true;
+                    return true;
+                }
+                Sleep(50);
+            }
+            Sleep(kReadMs);
+            return false;
+        }
+
+        // The crash of a thread that left the report to this one; null when it
+        // had none.
+        const SecondCrash* CrashOf(const ThreadState& state) {
+            const int count = gSecondCrashCount.load();
+            for (int i = 0; i < count; ++i) {
+                if (gSecondCrashes[i].thread == state.id) return &gSecondCrashes[i];
+            }
+            return nullptr;
+        }
+
+        // The frame a thread's stack is worth reading from: the top, or past this
+        // reporter and Windows' exception dispatch, where its own crash was.
+        int FirstFrame(const ThreadState& state) {
+            if (const SecondCrash* crash = CrashOf(state)) {
+                for (int i = 0; i < state.frameCount; ++i) {
+                    if (state.frames[i] == crash->address) return i;
+                }
+            }
+            return 0;
+        }
+
+        // Whether the thread was waiting: it stands in a system call that does
+        // nothing else. A program's idle workers all do.
+        bool IsWaiting(const ThreadState& state) {
+            if (state.frameCount <= 0 || CrashOf(state)) return false;
+            const HMODULE module = ModuleAt(state.frames[0]);
+            if (!module) return false;
+            const auto* base = reinterpret_cast<const BYTE*>(module);
+            DWORD nameRva = 0;
+            const char* call =
+                NearestExport(base, static_cast<DWORD>(state.frames[0] - reinterpret_cast<DWORD64>(base)), nameRva);
+            if (!call || (std::strncmp(call, "Nt", 2) != 0 && std::strncmp(call, "Zw", 2) != 0)) return false;
+            for (const char* wait : {"WaitFor", "DelayExecution", "RemoveIoCompletion", "SignalAndWait",
+                                     "ReplyWaitReceive", "AlpcSendWaitReceive", "UserGetMessage", "UserMsgWaitFor",
+                                     "UserWaitMessage"}) {
+                if (std::strncmp(call + 2, wait, std::strlen(wait)) == 0) return true;
+            }
+            return false;
+        }
+
+        bool HasOwnCode(const ThreadState& state) {
+            for (int i = 0; i < state.frameCount; ++i) {
+                if (IsOwnCode(state.frames[i] - 1)) return true;
+            }
+            return false;
+        }
+
+        // `4321` or `4321, "vips worker"`.
+        void FormatThreadId(DWORD id, const wchar_t* name, char* out, size_t capacity) {
+            char narrow[96] = "";
+            if (name[0]) WideCharToMultiByte(CP_ACP, 0, name, -1, narrow, sizeof(narrow) - 1, nullptr, nullptr);
+            std::snprintf(out, capacity, narrow[0] ? "%lu, \"%s\"" : "%lu", static_cast<unsigned long>(id), narrow);
+        }
+
+        // "Crashed on a background thread (4321, "vips worker")."
+        void FormatCrashedThread(char* out, size_t capacity) {
+            wchar_t name[48];
+            ReadThreadName(GetCurrentThread(), name, sizeof(name) / sizeof(wchar_t));
+            char id[128];
+            FormatThreadId(GetCurrentThreadId(), name, id, sizeof(id));
+            std::snprintf(out, capacity, "Crashed on %s thread (%s).",
+                          GetCurrentThreadId() == gSurvey.interfaceThread ? "the interface's" : "a background", id);
+        }
+
+        // "The interface's thread (1234) meanwhile:"
+        // "A background thread (4321, "vips worker") meanwhile, waiting:"
+        void FormatThreadHeading(const ThreadState& state, char* out, size_t capacity) {
+            char id[128];
+            FormatThreadId(state.id, state.name, id, sizeof(id));
+            const bool isInterface = state.id == gSurvey.interfaceThread;
+            std::snprintf(out, capacity, "%s (%s) %s:", isInterface ? "The interface's thread" : "A background thread",
+                          id, CrashOf(state) ? "crashed in the same moment"
+                              : IsWaiting(state) ? "meanwhile, waiting" : "meanwhile");
+        }
+
+        // The threads the message box has room for: the interface's, and one that
+        // crashed too or was at work - in the program's own code, if there is
+        // such a one. Each as an index into gSurvey.threads, -1 for none.
+        struct TellingThreads {
+            int interfaceThread = -1;
+            int busy = -1;
+        };
+
+        TellingThreads FindTellingThreads() {
+            TellingThreads telling;
+            int best = 0;
+            const int count = gSurvey.count.load();
+            for (int i = 0; i < count; ++i) {
+                const ThreadState& state = gSurvey.threads[i];
+                if (state.id == gSurvey.interfaceThread) {
+                    telling.interfaceThread = i;
+                    continue;
+                }
+                const int worth = CrashOf(state) ? 3 : IsWaiting(state) ? 0 : HasOwnCode(state) ? 2 : 1;
+                if (worth > best) {
+                    best = worth;
+                    telling.busy = i;
+                }
+            }
+            return telling;
+        }
+
+        // "Other threads: 2 at work, 11 waiting."
+        void FormatThreadCount(char* out, size_t capacity) {
+            const int count = gSurvey.count.load();
+            if (!gSurvey.crashedThread || (count == 0 && !gSurvey.complete.load())) {
+                std::snprintf(out, capacity, "What the other threads were doing could not be found out.");
+                return;
+            }
+            if (count == 0) {
+                std::snprintf(out, capacity, "No other thread was running.");
+                return;
+            }
+            int waiting = 0;
+            int crashed = 0;
+            for (int i = 0; i < count; ++i) {
+                crashed += CrashOf(gSurvey.threads[i]) ? 1 : 0;
+                waiting += IsWaiting(gSurvey.threads[i]) ? 1 : 0;
+            }
+            char also[48] = "";
+            if (crashed) std::snprintf(also, sizeof(also), "%d crashed too, ", crashed);
+            char more[64] = "";
+            if (const int left = gSurvey.left.load())
+                std::snprintf(more, sizeof(more), ", %d more not looked at", left);
+            else if (!gSurvey.complete.load())
+                std::snprintf(more, sizeof(more), ", and some that could not be looked at");
+            std::snprintf(out, capacity, "Other threads: %s%d at work, %d waiting%s.", also,
+                          count - waiting - crashed, waiting, more);
+        }
 
         // "Memory: 412 MB in use by the program; 15204 of 24410 MB by all". A
         // failed allocation ends in abort() far from whatever took the memory,
@@ -1074,6 +1507,13 @@ namespace UltraCanvas {
         }
 
         LONG WINAPI UnhandledExceptionReporter(EXCEPTION_POINTERS* info) {
+            // The survey itself, over a stack too corrupt to walk: the report
+            // goes on with the threads it has.
+            if (gSurvey.surveyor && GetCurrentThreadId() == gSurvey.surveyor) {
+                ResumeStoppedThread();
+                SetEvent(gSurvey.ended);
+                Sleep(INFINITE);
+            }
             const DWORD code = info && info->ExceptionRecord
                                    ? info->ExceptionRecord->ExceptionCode
                                    : 0;
@@ -1088,15 +1528,17 @@ namespace UltraCanvas {
             // a Windows that also brings it to the filter would report it twice.
             static std::atomic<bool> heapReported{false};
             if (code == kHeapCorruptionCode && heapReported.exchange(true)) return EXCEPTION_CONTINUE_SEARCH;
-            gReportedThread = GetCurrentThreadId();
             void* address = info && info->ExceptionRecord
                                 ? info->ExceptionRecord->ExceptionAddress
                                 : nullptr;
+            if (!ClaimReport(address)) return EXCEPTION_CONTINUE_SEARCH;
+            gReportedThread = GetCurrentThreadId();
 
-            // The dump first: it is the one thing that cannot be redone, and
-            // the message box below blocks until somebody clicks it.
+            // The other threads before they have moved on. Then the dump: it is
+            // the one thing that cannot be redone, and the message box below
+            // blocks until somebody clicks it.
+            SurveyOtherThreads();
             const bool dumped = WriteCrashDump(info);
-            // One line for the log, the same plus an instruction for the box.
             char dumpLine[MAX_PATH * 2 + 64] = "";
             if (dumped) {
                 char dumpPath[MAX_PATH * 2] = "";
@@ -1107,10 +1549,6 @@ namespace UltraCanvas {
                 std::snprintf(dumpLine, sizeof(dumpLine), "No crash dump could be written%s.",
                               gCrashDumpDir[0] ? "" : " (no dump folder)");
             }
-            char dumpNote[sizeof(dumpLine) + 48] = "";
-            std::snprintf(dumpNote, sizeof(dumpNote), "\n%s%s", dumpLine,
-                          dumped ? "\nAttach it to the bug report." : "");
-
             // Which module does the faulting address live in? For a packaged app
             // this is the single most useful fact in the report -- it separates
             // "our code" from "the GPU driver" from "a mismatched DLL".
@@ -1131,16 +1569,16 @@ namespace UltraCanvas {
             // keeps to the small buffer and the short message.
             char detail[512] = "";
             if (code == kAbortCode) {
-                std::snprintf(detail, sizeof(detail), "\nReason: %s",
+                std::snprintf(detail, sizeof(detail), "Reason: %s",
                               gCrashReason[0] ? gCrashReason
                                               : "none was given. The call stack names the code that ended the program.");
             } else if (code == kHeapCorruptionCode) {
                 std::snprintf(detail, sizeof(detail),
-                              "\nThe program wrote outside a block of memory, or freed one twice, some time "
+                              "The program wrote outside a block of memory, or freed one twice, some time "
                               "before this: the call stack names the code that noticed, not the code that did it.");
             } else if (IsEscapedCppException(code)) {
                 std::snprintf(detail, sizeof(detail),
-                              "\nA C++ exception was thrown where nothing could catch it: on a "
+                              "A C++ exception was thrown where nothing could catch it: on a "
                               "background thread, or inside a window-procedure callback. The "
                               "address above is the unwinder, not the throw. Set "
                               "ULTRACANVAS_DEBUG_LOG to a file path and reproduce: the log names "
@@ -1149,7 +1587,7 @@ namespace UltraCanvas {
                 char bytes[64] = "";
                 FormatBytesAt(address, bytes, sizeof(bytes));
                 std::snprintf(detail, sizeof(detail),
-                              "\nThis CPU: %s\nBytes at the fault: %s\nThe binary was built for a "
+                              "This CPU: %s\nBytes at the fault: %s\nThe binary was built for a "
                               "CPU this one is not. Rebuild it with %s instead of -march=native "
                               "(or /arch:AVX*). Note the feature list above is what this machine "
                               "has: an instruction can be missing from it even when AVX2 is "
@@ -1186,35 +1624,90 @@ namespace UltraCanvas {
             char memory[160];
             FormatMemoryUse(memory, sizeof(memory));
 
-            // How the thread got there, one caller per line. Not for a stack
-            // overflow, whose filter runs on what is left of the exhausted
-            // stack. Static buffers: the box text is a few kilobytes.
-            static char callStack[kCrashCallStackText] = "";
-            callStack[0] = '\0';
+            char crashedThread[200];
+            FormatCrashedThread(crashedThread, sizeof(crashedThread));
+
+            // How the thread got there. Not for a stack overflow, whose filter
+            // runs on what is left of the exhausted stack.
+            static DWORD64 frames[kStackFrames];
+            int frameCount = 0;
 #if defined(ULTRACANVAS_CRASH_CALL_STACK)
             if (code != EXCEPTION_STACK_OVERFLOW && info && info->ContextRecord &&
                 !gWalkingCallStack.exchange(true)) {
-                DWORD64 frames[kCrashStackFrames] = {};
-                const int count = CaptureCallStack(*info->ContextRecord, frames, kCrashStackFrames);
+                frameCount = CaptureOwnCallStack(*info->ContextRecord, frames, kStackFrames);
                 gWalkingCallStack = false;
-                FormatCallStack("Call stack:", frames, count, callStack, sizeof(callStack));
             }
 #endif
+            char threadCount[128];
+            FormatThreadCount(threadCount, sizeof(threadCount));
 
-            CrashLogLine(message);
-            if (detail[0]) CrashLogLine(detail);
-            if (callStack[0]) CrashLogLine(callStack);
-            if (memory[0]) CrashLogLine(memory);
-            CrashLogLine(dumpLine);
-            if (gCrashDialogAllowed) {
-                static char full[sizeof(message) + sizeof(detail) + kCrashCallStackText +
-                                 sizeof(memory) + sizeof(dumpNote) + 8];
-                std::snprintf(full, sizeof(full), "%s%s%s%s%s%s%s", message, detail,
-                              callStack[0] ? "\n" : "", callStack, memory[0] ? "\n" : "", memory, dumpNote);
-                MessageBoxA(nullptr, full, gCrashAppName,
-                            MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
+            // The files hold all of it, the facts about the crash first.
+            bool hasText = false;
+            {
+                ReportFiles files;
+                hasText = files.HasText();
+                const auto toFiles = [&files](const char* line) { files.Line(line); };
+                files.Line(message);
+                if (detail[0]) files.Line(detail);
+                files.Line(crashedThread);
+                if (frameCount) files.Line("Call stack:");
+                EachFrame(frames, frameCount, kStackFrames, 0, toFiles);
+                if (memory[0]) files.Line(memory);
+                files.Line(dumpLine);
+                files.Line(threadCount);
+                const int others = gSurvey.count.load();
+                for (int i = 0; i < others; ++i) {
+                    const ThreadState& state = gSurvey.threads[i];
+                    char heading[200];
+                    FormatThreadHeading(state, heading, sizeof(heading));
+                    files.Line(heading);
+                    const int from = FirstFrame(state);
+                    EachFrame(state.frames + from, state.frameCount - from, kStackFrames, 0, toFiles);
+                }
             }
-            if (detail[0]) return EXCEPTION_CONTINUE_SEARCH;
+            gReportWritten = true;
+
+            if (gCrashDialogAllowed) {
+                // The box has to fit on a screen: the top of each stack with the
+                // first of the program's own functions below it, and two other
+                // threads. Static: it is a few kilobytes.
+                static char box[16 * 1024];
+                size_t used = 0;
+                const auto toBox = [&used](const char* line) {
+                    if (used) used = AppendText(box, sizeof(box), used, "\n", 1);
+                    used = AppendText(box, sizeof(box), used, line, std::strlen(line));
+                };
+                toBox(message);
+                if (detail[0]) toBox(detail);
+                toBox(crashedThread);
+                if (frameCount) toBox("Call stack:");
+                EachFrame(frames, frameCount, 10, 4, toBox);
+                const TellingThreads telling = FindTellingThreads();
+                for (const int i : {telling.interfaceThread, telling.busy}) {
+                    if (i < 0) continue;
+                    const ThreadState& state = gSurvey.threads[i];
+                    char heading[200];
+                    FormatThreadHeading(state, heading, sizeof(heading));
+                    toBox(heading);
+                    const int from = FirstFrame(state);
+                    EachFrame(state.frames + from, state.frameCount - from, 1, 4, toBox);
+                }
+                toBox(threadCount);
+                if (memory[0]) toBox(memory);
+                toBox(dumpLine);
+                if (hasText) {
+                    char textPath[MAX_PATH * 2] = "";
+                    char textLine[sizeof(textPath) + 64];
+                    WideCharToMultiByte(CP_ACP, 0, gCrashTextPath, -1, textPath, sizeof(textPath), nullptr, nullptr);
+                    std::snprintf(textLine, sizeof(textLine), "This report with every thread: %s", textPath);
+                    toBox(textLine);
+                }
+                if (dumped || hasText)
+                    toBox(dumped && hasText ? "Attach both to the bug report." : "Attach it to the bug report.");
+                MessageBoxA(nullptr, box, gCrashAppName, MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
+            }
+            // The thread that is stuck could keep Windows from ending the program.
+            if (gReportTakenOver) TerminateProcess(GetCurrentProcess(), code);
 
             // Let the default handler run so a configured WER dump is still
             // produced; we only wanted the process to say something first.
@@ -1236,17 +1729,6 @@ namespace UltraCanvas {
         //   A corrupted heap. ntdll raises HEAP_CORRUPTION and ends the
         //   process itself, whatever the filter; vectored handlers come first
         //   and do see it.
-
-        // The program counter of a captured context, for the record.
-        void* ProgramCounter(const CONTEXT& context) {
-#if defined(__aarch64__) || defined(_M_ARM64) || defined(__arm__) || defined(_M_ARM)
-            return reinterpret_cast<void*>(static_cast<std::uintptr_t>(context.Pc));
-#elif defined(__x86_64__) || defined(_M_X64)
-            return reinterpret_cast<void*>(static_cast<std::uintptr_t>(context.Rip));
-#else
-            return reinterpret_cast<void*>(static_cast<std::uintptr_t>(context.Eip));
-#endif
-        }
 
         // abort() on this thread. Once this returns, abort() ends the process
         // as it would have, so Windows' own error report is still made.
@@ -1355,62 +1837,29 @@ namespace UltraCanvas {
                           gCrashAppName, static_cast<unsigned long>(watch.seconds), gCrashOsVersion);
 
             // Where the main thread stood: the step of the shutdown that
-            // never finished.
-            static char stack[kCrashCallStackText] = "";
-            stack[0] = '\0';
+            // never finished. Left suspended: the process ends next, and the
+            // dump shows it where it stood.
+            static DWORD64 frames[kStackFrames];
+            int frameCount = 0;
 #if defined(ULTRACANVAS_CRASH_CALL_STACK)
             if (watch.mainThread && SuspendThread(watch.mainThread) != static_cast<DWORD>(-1)) {
                 static CONTEXT context;
-                std::memset(&context, 0, sizeof(context));
-                context.ContextFlags = CONTEXT_FULL;
-                MEMORY_BASIC_INFORMATION region = {};
-                if (GetThreadContext(watch.mainThread, &context) &&
-                    VirtualQuery(reinterpret_cast<const void*>(context.Rsp), &region, sizeof(region))) {
-                    // The stack's reservation, up to the end of the committed
-                    // part that holds the stack pointer: the stack's base.
-                    const auto low = reinterpret_cast<DWORD64>(region.AllocationBase);
-                    const auto high = reinterpret_cast<DWORD64>(region.BaseAddress) + region.RegionSize;
-                    DWORD64 frames[kCrashStackFrames] = {};
-                    const int count = CaptureCallStack(context, low, high, frames, kCrashStackFrames);
-                    FormatCallStack("Main thread:", frames, count, stack, sizeof(stack));
-                }
-                // Left suspended: the process ends next, and the dump shows
-                // it where it stood.
+                frameCount = CaptureStackOf(watch.mainThread, context, frames, kStackFrames);
             }
 #endif
             const bool dumped = WriteCrashDump(nullptr, L"-exit");
-            char dumpLine[MAX_PATH * 2 + 64] = "";
+
+            // The log, and the same beside the dump for a user without one.
+            ReportFiles files;
+            files.Line(message);
+            if (frameCount) files.Line("Main thread:");
+            EachFrame(frames, frameCount, kStackFrames, 0, [&files](const char* line) { files.Line(line); });
             if (dumped) {
                 char dumpPath[MAX_PATH * 2] = "";
+                char dumpLine[MAX_PATH * 2 + 64] = "";
                 WideCharToMultiByte(CP_ACP, 0, gCrashDumpPath, -1, dumpPath, sizeof(dumpPath), nullptr, nullptr);
                 std::snprintf(dumpLine, sizeof(dumpLine), "Dump: %s", dumpPath);
-            }
-
-            CrashLogLine(message);
-            if (stack[0]) CrashLogLine(stack);
-            if (dumpLine[0]) CrashLogLine(dumpLine);
-
-            // The same text beside the dump, for a user without a log: the
-            // dump's name with .txt.
-            if (dumped) {
-                wchar_t textPath[MAX_PATH * 2];
-                const size_t length = std::wcslen(gCrashDumpPath);
-                if (length > 4 && length < MAX_PATH * 2) {
-                    std::wmemcpy(textPath, gCrashDumpPath, length + 1);
-                    std::wmemcpy(textPath + length - 4, L".txt", 5);
-                    HANDLE file = CreateFileW(textPath, GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS,
-                                              FILE_ATTRIBUTE_NORMAL, nullptr);
-                    if (file != INVALID_HANDLE_VALUE) {
-                        DWORD written = 0;
-                        WriteFile(file, message, static_cast<DWORD>(std::strlen(message)), &written, nullptr);
-                        if (stack[0]) {
-                            WriteFile(file, "\r\n", 2, &written, nullptr);
-                            WriteFile(file, stack, static_cast<DWORD>(std::strlen(stack)), &written, nullptr);
-                        }
-                        WriteFile(file, "\r\n", 2, &written, nullptr);
-                        CloseHandle(file);
-                    }
-                }
+                files.Line(dumpLine);
             }
         }
 
@@ -1638,6 +2087,9 @@ namespace UltraCanvas {
             }
         }
 
+        gProgramModule = GetModuleHandleW(nullptr);
+        gFrameworkModule = ModuleAt(reinterpret_cast<std::uintptr_t>(&InstallWindowsCrashReporter));
+        StartSurveyor();
         SetUnhandledExceptionFilter(UnhandledExceptionReporter);
         InstallAbortReporters();
     }

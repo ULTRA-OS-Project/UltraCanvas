@@ -1,7 +1,5 @@
 // ChatCube/core/ChatMessageModel.cpp
 // Implementation of the chat message ListView model
-// Version: 1.0.0
-// Last Modified: 2026-04-13
 // Author: UltraCanvas Framework
 
 #include "ChatMessageModel.h"

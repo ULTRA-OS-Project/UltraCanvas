@@ -5,9 +5,6 @@
 // validation and the samples; several series per row, the wrapping axis,
 // the tail cut, binned curves and the JSON and CSV round trips. UI-free.
 //
-// Version: 1.1.0 - Phase 2: series, period, tail cut, binned, JSON / CSV, Sleep
-// Version: 1.0.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasRidgelineModel.h"

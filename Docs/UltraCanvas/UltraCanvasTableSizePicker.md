@@ -90,7 +90,7 @@ struct TableSizePickerStyle {
     Color background, border, cellFill, cellBorder, litFill, litBorder, text;
     FontStyle font;           // the label's
     float cellSize = 18, cellGap = 2, padding = 6, labelHeight = 22;
-    float borderWidth = 1, cornerRadius = 6;
+    float borderWidth = 1, cornerRadius = ThemeRadius::Surface;
     static TableSizePickerStyle FromTheme(const UltraCanvasTheme& theme, const TableSizePickerStyle& base);
 };
 

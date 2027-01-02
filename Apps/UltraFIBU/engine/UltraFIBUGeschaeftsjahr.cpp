@@ -1,7 +1,6 @@
 // Apps/UltraFIBU/engine/UltraFIBUGeschaeftsjahr.cpp
 // The fiscal and the tax calendar. Both are pure functions of dates - no
 // database, no locale, no assumption that a year starts in January.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUGeschaeftsjahr.h"
 

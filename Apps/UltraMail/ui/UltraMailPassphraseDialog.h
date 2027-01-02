@@ -5,10 +5,6 @@
 // and it is never stored, so it has to be asked for: at every start when one
 // is set, with confirmation when one is chosen, and to prove it before it is
 // changed or removed (Settings > Privacy > Primary Password).
-// Version: 0.8.0 - every text goes through Tr
-// Version: 0.7.0 - PassphrasePrompt: one dialog for unlocking, choosing,
-//                  changing and removing; a mistake asks again in place
-// Version: 0.4.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

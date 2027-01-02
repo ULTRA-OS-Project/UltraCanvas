@@ -1,7 +1,5 @@
 // UltraAI/include/UltraAICommon.h
 // Shared types used across all UltraAI capability interfaces.
-// Version: 0.1.1
-// Last Modified: 2026-07-12
 // Author: UltraAI Module
 #pragma once
 

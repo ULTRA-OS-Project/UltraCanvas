@@ -45,11 +45,6 @@
 //
 // Header-only and free of libcurl, so Tests/UltraNetFtpQuoteTest.cpp can
 // check it on any build.
-// Version: 1.2.0 - BuildSetModificationTime: MFMT / SFTP mtime after an upload
-// Version: 1.1.0 - FTP commands run after libcurl's change of folder
-//                  (afterFolderChange) and name the entry within it
-// Version: 1.0.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

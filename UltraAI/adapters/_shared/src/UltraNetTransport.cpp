@@ -1,9 +1,6 @@
 // UltraAI/adapters/_shared/src/UltraNetTransport.cpp
 // Implementation of UltraNetTransport. Compiled only when the module is
 // built with ULTRAAI_USE_ULTRANET=ON and the UltraNet target is visible.
-// Version: 0.4.0 - the user's own use of AI is marked (UltraAIOwnUse.h)
-// Version: 0.3.0
-// Last Modified: 2026-12-26
 // Author: UltraAI Module
 
 #ifdef ULTRAAI_HAS_ULTRANET
@@ -14,6 +11,9 @@
 
 #include <UltraNet/UltraNetCore.h>
 #include <UltraNet/UltraNetHttp.h>
+#ifdef ULTRAAI_HAS_LOCALISATION
+#include <UltraNet/UltraNetResultText.h>
+#endif
 #include <UltraNet/UltraNetSse.h>
 #include <UltraNet/UltraNetWebSocket.h>
 
@@ -140,7 +140,12 @@ Error MapNetError(const UltraNetResult& result) {
         default:
             e.code = ErrorCode::ProviderError; break;
     }
+#ifdef ULTRAAI_HAS_LOCALISATION
+    // The dialogs show it as it is: in the person's language.
+    e.message = UltraNet_FailureText(result);
+#else
     e.message = result.message;
+#endif
     return e;
 }
 
@@ -535,7 +540,11 @@ CancelFn UltraNetTransport::ByteStream(const TransportRequest& request,
             e.code    = resp.statusMessage == "Cancelled"
                             ? ErrorCode::Cancelled
                             : ErrorCode::NetworkError;
+#ifdef ULTRAAI_HAS_LOCALISATION
+            e.message = UltraNet_FailureText(resp);
+#else
             e.message = resp.statusMessage;
+#endif
             finish(e, 0);
         });
 

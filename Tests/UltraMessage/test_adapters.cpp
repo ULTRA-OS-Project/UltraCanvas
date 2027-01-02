@@ -12,10 +12,6 @@
 // on every platform (what a notification says, which update shows where,
 // what a click publishes, the osascript fallback's arguments), and on macOS
 // the macos-presenter listed and switched.
-// Version: 0.4.1 - a notification's appIcon: carried, validated and read as appIconFile
-// Version: 0.4.0 - the presenters' shared half; macos-presenter
-// Version: 0.3.1 - `displayed`
-// Version: 0.3.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "test_helpers.h"

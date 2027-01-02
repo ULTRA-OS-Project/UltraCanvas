@@ -15,8 +15,6 @@
 // image element that can write one small line in its bottom right corner - for
 // the Earth the moment it shows and who took it, which the services' terms
 // ask for.
-// Version: 0.2.0 - Fit
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

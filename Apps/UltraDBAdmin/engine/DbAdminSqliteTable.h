@@ -14,8 +14,6 @@
 // passes before it is written into DDL: one fragment of SQL, no `;`, no
 // comment, quotes closed and parentheses balanced, so a slip cannot end the
 // statement and start another.
-// Version: 0.2.0 - SqliteTableSource::refersToTables, for DuckDB
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

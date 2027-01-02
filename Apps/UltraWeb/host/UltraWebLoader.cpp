@@ -1,8 +1,5 @@
 // Apps/UltraWeb/host/UltraWebLoader.cpp
 // Address bar → module bytes (UltraWebLoader.h).
-// Version: 0.3.0 - errors in the user's language (Tr)
-// Version: 0.2.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebLoader.h"
@@ -12,6 +9,7 @@
 #include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraNet/UltraNetHttp.h"
 #include "UltraNet/UltraNetUrl.h"
+#include "UltraNet/UltraNetResultText.h"
 
 #include <algorithm>
 #include <cctype>
@@ -121,12 +119,12 @@ void UltraWebLoader::Load(const std::string& typed, std::function<void(LoadedApp
             if (response.statusCode == 0) {
                 // No HTTP answer at all; UltraNet puts the transport's reason here.
                 app.error = TrF("Could not load {0}: {1}", address,
-                                response.statusMessage.empty() ? Tr("no answer") : response.statusMessage);
+                                UltraNet_FailureText(response));
             } else if (response.exceededReceiveLimit) {
                 app.error = TooLarge(address);
             } else if (!response.IsComplete()) {
                 // The status line came, the whole body did not.
-                app.error = TrF("Could not load {0}: {1}", address, response.transferError);
+                app.error = TrF("Could not load {0}: {1}", address, UltraNet_FailureText(response));
             } else if (!response.IsSuccess()) {
                 app.error = TrF("The server answered {0} for {1}.",
                                 std::to_string(response.statusCode) + " " + response.statusMessage, address);

@@ -16,8 +16,6 @@
 //
 // An object goes by a key of the application's, in most cases its id. What
 // it is called in the script is settled when the script is written.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 

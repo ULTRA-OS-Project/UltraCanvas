@@ -1,10 +1,10 @@
 {
   "formatVersion": 1,
-  "published": "2026-10-20",
+  "published": "2027-01-02",
   "engines": [
     {
       "id": "llama-server",
-      "version": "b11669",
+      "version": "b13171",
       "license": "MIT",
       "executable": "llama-server",
       "serves": [
@@ -18,74 +18,74 @@
         {
           "platform": "linux-x64",
           "accel": "cpu",
-          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11669/llama-b11669-bin-ubuntu-x64.tar.gz",
-          "sha256": "cf07c1c112d709bd67e522017471de57ed0ec8bea031d732c5422351c07f65ac",
-          "size": 17851611
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-x64.tar.gz",
+          "sha256": "9dfd06783e12d2d03db426fa77497f380acea847b8b3ce1c24b9d6b11b401e9b",
+          "size": 23947989
         },
         {
           "platform": "linux-x64",
           "accel": "vulkan",
-          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11669/llama-b11669-bin-ubuntu-vulkan-x64.tar.gz",
-          "sha256": "e8709e5ba6c1b093dea7f3de57f4aba842f9a188fba6b465782d65d6fcfa4d9f",
-          "size": 30497889
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-vulkan-x64.tar.gz",
+          "sha256": "40233e459624654c2d05cc4e43df51c3072be4ac255e3d83e69380fe1a2708b0",
+          "size": 36947787
         },
         {
           "platform": "linux-arm64",
           "accel": "cpu",
-          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11669/llama-b11669-bin-ubuntu-arm64.tar.gz",
-          "sha256": "9ac6fda2058d35677608a06f751a50122ddfa4ce0ddb7f084466b8e79b6d4a99",
-          "size": 13900160
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-arm64.tar.gz",
+          "sha256": "3e4742f96a224d3e28f5eddb9e35dbe69927e63f9abde50fd42231038c4e237d",
+          "size": 19460825
         },
         {
           "platform": "linux-arm64",
           "accel": "vulkan",
-          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11669/llama-b11669-bin-ubuntu-vulkan-arm64.tar.gz",
-          "sha256": "d283522e479c0d532e3a04d715dd852ffb2d95925caa6d41ef2ba53a65e46a51",
-          "size": 24187561
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-vulkan-arm64.tar.gz",
+          "sha256": "ca976ee4314b0555021d4592864b46f0529731bb13defbcd88d3b035d03c139f",
+          "size": 29674076
         },
         {
           "platform": "macos-arm64",
           "accel": "metal",
-          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11669/llama-b11669-bin-macos-arm64.tar.gz",
-          "sha256": "dbed55493d72bc1ba2babc8770d669c2289b5bc4ee9fb2a4dfc158d45b7d13fd",
-          "size": 12191582,
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-macos-arm64.tar.gz",
+          "sha256": "2aabc6be47f7287c30c734c6af2118a765b8e1db17bde84af3a34c134561d84b",
+          "size": 17281988,
           "minOs": "13.3"
         },
         {
           "platform": "macos-x64",
           "accel": "cpu",
-          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11669/llama-b11669-bin-macos-x64.tar.gz",
-          "sha256": "cab28238d78158109b48deb27b05d50e0dcef56275d2e76da9ca8281526c7532",
-          "size": 11677404,
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-macos-x64.tar.gz",
+          "sha256": "bae9cd399cb4d676a85c736edbc7c0ef4e186a5be615efd0b8d17bdaaff04b86",
+          "size": 12864698,
           "minOs": "13.3"
         },
         {
           "platform": "win-x64",
           "accel": "cpu",
-          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11669/llama-b11669-bin-win-cpu-x64.zip",
-          "sha256": "37b3efcf962847ca869745fd4ccf7f5e7e8dacfeff9fa3523b4ca8cdc66d632b",
-          "size": 19537886
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-cpu-x64.zip",
+          "sha256": "5d91f747a77f5418ba825ec7f6b7a51c31fdbada720a51ad6ba3c3982525fbef",
+          "size": 25741203
         },
         {
           "platform": "win-x64",
           "accel": "vulkan",
-          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11669/llama-b11669-bin-win-vulkan-x64.zip",
-          "sha256": "2c07574e7bde71321cb785282b20cc821e951132149eeceeea32ddebdbf0598e",
-          "size": 32182350
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-vulkan-x64.zip",
+          "sha256": "71436f810fce3195ce5f90603184cc14da31f5401c60d1624ef8c723ff74a0cd",
+          "size": 39010051
         },
         {
           "platform": "win-arm64",
           "accel": "cpu",
-          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11669/llama-b11669-bin-win-cpu-arm64.zip",
-          "sha256": "9cff39ffed17edcd03a7d876073f74d7b48cd43a1e5eafdd59ee094185ad871b",
-          "size": 12442177
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-cpu-arm64.zip",
+          "sha256": "ce9979d10ef19cda45ffcec16fe32ccb390ab25b3316ddf2ccf4246cbbd12c98",
+          "size": 13681975
         },
         {
           "platform": "win-arm64",
           "accel": "vulkan",
-          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11669/llama-b11669-bin-win-vulkan-arm64.zip",
-          "sha256": "963d3b185362cadca3de643409f916a5ce95dd0f7fd8617ba9ee5d8833ac1ef3",
-          "size": 24817965
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-vulkan-arm64.zip",
+          "sha256": "4c2ad3b5f810514ab27c8ff7de22aa9d43df7abda6717867481056d79605c225",
+          "size": 26506542
         }
       ]
     },
@@ -172,6 +172,94 @@
           "url": "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/whisper-server-v1.9.0-r1/whisper-server-v1.9.0-r1-win-arm64-vulkan.zip",
           "sha256": "8ad9b32011440f7b62e6ec2e3881bffa9e1dc861f7891369143820fb2fe6c7cc",
           "size": 22215283
+        }
+      ]
+    },
+    {
+      "id": "sd-server",
+      "version": "master-1352-400a530",
+      "license": "MIT",
+      "executable": "sd-server",
+      "serves": [
+        "imagegen"
+      ],
+      "defaultArgs": [
+        "--weight-residency-ttl",
+        "120"
+      ],
+      "bundles": [
+        {
+          "platform": "linux-x64",
+          "accel": "cpu",
+          "url": "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/sd-server-master-1352-400a530-r1/sd-server-master-1352-400a530-r1-linux-x64-cpu.tar.gz",
+          "sha256": "93343b4f9ce1c012f4bf761c1dd8c35d461df7c64fa6d91d66bf97440ab8bdd6",
+          "size": 26544804
+        },
+        {
+          "platform": "linux-x64",
+          "accel": "vulkan",
+          "url": "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/sd-server-master-1352-400a530-r1/sd-server-master-1352-400a530-r1-linux-x64-vulkan.tar.gz",
+          "sha256": "9f50e9bb353676f87dfe7160587e088940be4d845ac23a8a53975dc3367aeeb8",
+          "size": 31292487
+        },
+        {
+          "platform": "linux-arm64",
+          "accel": "cpu",
+          "url": "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/sd-server-master-1352-400a530-r1/sd-server-master-1352-400a530-r1-linux-arm64-cpu.tar.gz",
+          "sha256": "046a84d104104af030685bdce3a455af7a2f293af0fcc91ba0ecc565a2a97e54",
+          "size": 19119862
+        },
+        {
+          "platform": "linux-arm64",
+          "accel": "vulkan",
+          "url": "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/sd-server-master-1352-400a530-r1/sd-server-master-1352-400a530-r1-linux-arm64-vulkan.tar.gz",
+          "sha256": "db11ef8abd59bf3304d6cd48eee5ccc9c49863598ba3e79da3a97ce59aad5b24",
+          "size": 23972897,
+          "optional": true
+        },
+        {
+          "platform": "macos-arm64",
+          "accel": "metal",
+          "url": "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/sd-server-master-1352-400a530-r1/sd-server-master-1352-400a530-r1-macos-arm64-metal.tar.gz",
+          "sha256": "e7dc1041d0fdd2b504ea90132ec1d21cb0435cac020a5550a6aeba0a26fa9a7b",
+          "size": 20208056,
+          "minOs": "13.3"
+        },
+        {
+          "platform": "macos-x64",
+          "accel": "cpu",
+          "url": "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/sd-server-master-1352-400a530-r1/sd-server-master-1352-400a530-r1-macos-x64-cpu.tar.gz",
+          "sha256": "935332b80d4a63f9b7adb86ea89ebad89351ff7ac6047bb8362d65bfc37cdb25",
+          "size": 20419531,
+          "minOs": "13.3"
+        },
+        {
+          "platform": "win-x64",
+          "accel": "cpu",
+          "url": "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/sd-server-master-1352-400a530-r1/sd-server-master-1352-400a530-r1-win-x64-cpu.zip",
+          "sha256": "bfda85b4c576d5d08b417331949d94c71e212427390d83fdc85f56caecea6822",
+          "size": 19047208
+        },
+        {
+          "platform": "win-x64",
+          "accel": "vulkan",
+          "url": "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/sd-server-master-1352-400a530-r1/sd-server-master-1352-400a530-r1-win-x64-vulkan.zip",
+          "sha256": "6916ef0fa6f65d62ca80c878cc8d9416e48ee823c1a527994222af47d77b428e",
+          "size": 21984174
+        },
+        {
+          "platform": "win-arm64",
+          "accel": "cpu",
+          "url": "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/sd-server-master-1352-400a530-r1/sd-server-master-1352-400a530-r1-win-arm64-cpu.zip",
+          "sha256": "06d682a12d0dc8ab994a9d50b1ce9e02cae5c898f03a10cf463396c93c2d7c27",
+          "size": 19799570
+        },
+        {
+          "platform": "win-arm64",
+          "accel": "vulkan",
+          "url": "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/sd-server-master-1352-400a530-r1/sd-server-master-1352-400a530-r1-win-arm64-vulkan.zip",
+          "sha256": "b3feaedc82f75537ec792c81e97578cf40eb5cd218b9c82056fb808f2fce54d5",
+          "size": 23245107
         }
       ]
     }

@@ -1,7 +1,5 @@
 # Server/ChatCubeRelay/chatcube_relay/totp.py
 # The codes of an authenticator app (TOTP, RFC 6238), checked by the relay
-# Version: 1.14.0
-# Last Modified: 2026-12-26
 # Author: UltraCanvas Framework
 """The codes of an authenticator app, checked here.
 

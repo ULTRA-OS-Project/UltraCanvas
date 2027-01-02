@@ -2,7 +2,6 @@
 // Setting up a new bookkeeping file. See the header for why it is all or
 // nothing, and why it never writes over a file that holds a bookkeeping.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUEinrichtung.h"
 

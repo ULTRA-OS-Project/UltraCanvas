@@ -1,5 +1,4 @@
 // Apps/UltraMail/engine/UltraMailAttachmentCache.cpp
-// Version: 0.2.0 - Prune(); paths through PathFromUtf8
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailAttachmentCache.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8

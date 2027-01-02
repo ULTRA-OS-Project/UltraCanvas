@@ -11,8 +11,6 @@
 // name - and ULTRADB_TEST_MYSQL_FLAVOUR ("mysql" or "mariadb") names the
 // server CI started, which mysql_server_is_the_flavour_asked_for checks, so
 // a MariaDB run cannot quietly be talking to MySQL.
-// Version: 0.2.0 - the driver id and the expected server from the environment
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

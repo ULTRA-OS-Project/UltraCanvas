@@ -4,8 +4,6 @@
 // toolkit reads them) through libwayland-cursor, at the scale of the output
 // the window is on; a cursor from a picture is a PNG read by cairo into a
 // shared-memory buffer of its own.
-// Version: 0.1.0
-// Last Modified: 2026-10-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWaylandApplication.h"

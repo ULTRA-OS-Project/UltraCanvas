@@ -4,7 +4,6 @@
 // attachments the UI can render. The heavy lifting (multipart parsing,
 // transfer-decoding, header decoding) lives in UltraNet_MimeParse; this adds
 // only the app-facing shapes and the presentation-neutral attachment view.
-// Version: 0.1.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

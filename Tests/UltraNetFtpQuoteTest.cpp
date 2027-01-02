@@ -9,10 +9,6 @@
 // commands now go after the change of folder and name the entry within it.
 // And an SFTP server was sent FTP commands it does not speak. All of it is
 // checked here, along with the line breaks that must never reach a server.
-// Version: 1.1.0 - FTP commands name the entry within its folder
-//                  (afterFolderChange)
-// Version: 1.0.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 #include "UltraNetFtpQuote.h"
 

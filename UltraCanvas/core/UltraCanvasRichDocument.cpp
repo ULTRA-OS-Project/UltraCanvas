@@ -2,33 +2,6 @@
 // UCRichDocument serializers: Markdown (editable round-trip), HTML
 // (read-only rich view), plain text — plus media helpers shared by the
 // ODT/DOCX readers and writers.
-// Version: 1.14.0 - ToHTML: a table with lines of its own is as wide as it is laid out, its columns too, and its
-//                   header cells are as their words say (a browser centres them in bold)
-// Version: 1.13.0 - ToHTML writes a notBold run (a regular word in a heading) as font-weight:normal
-// Version: 1.12.1 - ToHTML writes a heading's text without a <b> of its own: <hN> is bold already
-// Version: 1.12.0 - ToHTML writes a paragraph's, heading's and list item's line spacing as CSS
-//                  line-height: a set height in pt, a multiple of the font's line as a plain number
-// Version: 1.11.0 - ParagraphStyleOf
-// Version: 1.10.0 - ApplyPreset: connectors (bent, curved), double and notched arrows, stars of 6 to 32 points,
-//                   hepta-, deca- and dodecagons, snipped and rounded rectangles, callouts, more flowchart shapes
-// Version: 1.9.1 - ChartAsShapes: bubble, radar and stock charts
-// Version: 1.9.0 - ChartAsShapes: a chart's data as drawn shapes (moved from the DOCX reader)
-// Version: 1.8.0 - WithFramesInline: a frame's or nested table's words in a table cell's lines
-// Version: 1.7.1 - ToHTML: a nested list inside its parent item (<li>one<ul>...</ul></li>), not beside it
-// Version: 1.7.0 - ToHTML: the headingId and codeBlock hooks of RichDocumentHTMLOptions
-// Version: 1.6.0 - RichShape::PatternBit: Word's preset pattern tiles
-// Version: 1.5.0 - Drawn shapes: RichShape presets; plain text, Markdown and HTML
-//                  spell a drawing's group members' words
-// Version: 1.4.0 - ToHTML writes a run's own letter-spacing; a character style's letter
-//                  spacing applies and overlays
-// Version: 1.3.2 - ToHTML writes font sizes dot-decimal under any locale
-// Version: 1.3.1 - ConcatenateRunText counts the first run's line break, as the
-//                  editor's positions do: a block's leading empty line is kept
-// Version: 1.3.0 - FromHTML reads through the HTMLReader's importer
-//                  (ImportHTMLToRichDocument); its own tokenizer, entity table
-//                  and CSS reader are gone
-// Version: 1.2.0
-// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRichDocument.h"
@@ -43,6 +16,7 @@
 #include <cctype>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <sstream>
 #include <tuple>
 
@@ -604,11 +578,22 @@ RichTableGrid BuildTableGrid(const RichDocBlock& table) {
 
     // The grid is as wide as the widest row counting column spans, not as the
     // row with the most cells: one cell spanning three columns is three wide.
+    size_t cellCount = 0, widest = 0;
     for (const RichTableRow& row : table.tableRows) {
-        int width = 0;
-        for (const RichTableCell& cell : row.cells) width += std::max(1, cell.columnSpan);
-        grid.columnCount = std::max(grid.columnCount, width);
+        size_t width = 0;
+        for (const RichTableCell& cell : row.cells) width += static_cast<size_t>(std::max(1, cell.columnSpan));
+        widest = std::max(widest, width);
+        cellCount += row.cells.size();
     }
+    // Room for a grid in keeping with the cells that are there: a few rows
+    // that claim to be millions of columns wide, or one wide row above
+    // thousands of narrow ones, would otherwise need more memory than any
+    // computer has. Four million slots is a full Word table (32767 rows of 63
+    // columns) twice over.
+    constexpr size_t kFewestSlots = size_t{1} << 22, kSlotsPerCell = 64;
+    const size_t slotLimit = std::max(kFewestSlots, cellCount * kSlotsPerCell);
+    grid.columnCount = static_cast<int>(std::min({widest, std::max<size_t>(1, slotLimit / table.tableRows.size()),
+                                                  static_cast<size_t>(std::numeric_limits<int>::max())}));
     if (grid.columnCount == 0) {
         grid.rowCount = 0;
         return grid;

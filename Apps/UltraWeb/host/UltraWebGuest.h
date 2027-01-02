@@ -12,12 +12,6 @@
 // is reported through onFailure on a later UI-thread turn, never from
 // inside the element callback that ran the guest, so the owner can tear
 // the guest down safely.
-// Version: 0.4.0 - ABI v4: audio and video tracks, the devices behind the user's
-//                  permission (GuestServices::askPermission), VideoTile
-// Version: 0.3.0 - ABI v3: WebSockets (uc_ws_*) and peer connections with data
-//                  channels (uc_rtc_*)
-// Version: 0.2.0
-// Last Modified: 2026-11-12
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

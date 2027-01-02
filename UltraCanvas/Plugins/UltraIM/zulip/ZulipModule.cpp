@@ -1,7 +1,5 @@
 // Plugins/UltraIM/zulip/ZulipModule.cpp
 // The module's entry point: ultraim_zulip.so registers the Zulip provider.
-// Version: 0.1.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework
 #include "ZulipProvider.h"
 

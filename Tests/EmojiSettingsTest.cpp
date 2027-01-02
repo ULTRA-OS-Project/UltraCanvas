@@ -13,10 +13,6 @@
 // The bitmap scaling (GenerateBitmapScalingConfig): with it the colour emoji
 // is as tall as the text around it; without it - Windows' generated fonts.conf
 // until 2026-10-22 - a line of "👤 Someone" stood 128 px high in UltraMail.
-// Version: 1.2.0 - the bitmap scaling
-// Version: 1.1.0 - the generic aliases
-// Version: 1.0.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"   // GetBundledFontsDir / kEmbeddedAllFonts

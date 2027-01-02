@@ -60,10 +60,6 @@ showing of one, counted once (promote/services.py). They were counters in
 one worker's memory too. An address is counted as `place_of` says - an IPv6
 address as its /64 - and what is a guess (a phone's code, a recovery key) by
 its network, as the sign-in is (`tries`).
-
-Version: 0.3.0 - over: the limits of the pages and the API are counted here; remembering, again: a try a request's rollback took away is counted again; place_of: an IPv6 address is counted as its /64
-Version: 0.2.0 - signing in: sign_in, sign_in_failed, tries
-Version: 0.1.0
 """
 
 from __future__ import annotations

@@ -6,8 +6,6 @@
 // module-internal - it pulls in MicroTeX and is only included by the module's
 // .cpp files, never by the core or by applications.
 //
-// Version: 1.1.0
-// Last Modified: 2026-09-08
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -414,6 +414,7 @@ Webcam, Microphone, Loudspeaker, Battery and Task Manager.
 |---|---|---|
 | red dot | a device is on, or a link is down | the webcam is in use, the microphone is recording, Bluetooth is on; no network link; Wi-Fi present but not joined |
 | yellow dot | activity | the loudspeaker is playing, the VPN is up |
+| struck-through symbol | switched off | the microphones or the cameras are switched off for every program |
 | grey pill | a count or a value | unread mail, attached USB devices, the battery level (green while charging, red at 15 % and below), the keyboard layout |
 
 The tooltips say it in words, such as "Wi-Fi: HomeNet" or
@@ -425,9 +426,23 @@ A click opens the program for that icon:
 |---|---|
 | Email | UltraMail |
 | Internet/LAN, VPN, Wi-Fi | UltraNetMonitor |
-| USB, Keyboard, Webcam | DeviceExplorer |
+| USB, Keyboard | DeviceExplorer |
+| Webcam, Microphone | a panel that says what is connected and in use, with a switch (below) |
 | Loudspeaker | the volume panel (section 4.9) |
-| Bluetooth, Microphone, Battery, Task Manager | the Task Manager |
+| Bluetooth, Battery, Task Manager | the Task Manager |
+
+**Switching the microphone or the camera off.** Click the icon; the panel
+begins with *All microphones* or *All cameras* and the button *Switch off*.
+The icon is then struck through, and the same button switches them on again.
+
+- With the microphones off, every program hears silence. A call goes on, but
+  nobody hears you.
+- With the cameras off, no program can use one. On Linux the camera disappears
+  from the system until you switch it on again, and the system asks for the
+  administrator's password first; a camera's built-in microphone goes with it.
+  Only cameras connected by USB can be switched, which most built-in ones are.
+  On Windows a program that is already filming may keep its picture until you
+  close it.
 
 When there are many virtual desktops on a small screen, the panel scrolls: a
 chevron marks where more icons are, and a click on it or the mouse wheel
@@ -763,6 +778,10 @@ its name. The round green **+** is **Add widget**, then come **Refresh**,
     world. You can also paste the address of a stream there, and it plays.
   - The **globe** lists the stations of another country, or the ones in a
     language.
+  - With a country chosen, the same menu has its languages: *Switzerland*, then
+    *Deutsch*, lists the Swiss stations in German. The languages its most
+    listened-to stations use are there at once, every other one is under
+    **Other languages**, and **All languages** shows all of them again.
   - The radio goes on playing when you close the board. It stops when you
     press the button or remove the card. It does not start by itself when you
     turn the computer on.
@@ -833,8 +852,10 @@ kept, and if the board was open when you signed out it opens again.
 
 **Moving and sizing the cards.** Drag a card by its title - or anywhere on it that is not
 a button, a headline or a field - to put it where you want it; from then on
-every card stays where it is, and a card you add goes to the first free
-spot - below the others where the board is full, and the board scrolls to it.
+every card stays where it is. A card you add goes to the first free
+place on the screen that it fits in; a card with a list (news, radio, prices) is made a
+little lower for a smaller one. Only when there is no such place does it go further
+down, and the board scrolls to it.
 Drag the grip in a card's bottom-right corner, where the pointer becomes a
 diagonal arrow, to make it wider, narrower, taller or shorter: what it shows is laid out again for the new
 width, and a card you gave a height scrolls what does not fit - a taller news

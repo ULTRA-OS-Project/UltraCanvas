@@ -10,7 +10,6 @@
 // deliberately link the platform-neutral printer sources and nothing else -
 // no UI, no registry, no hardware. Neither function below needs any of that,
 // so neither is on the far side of that line.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "../../include/IODeviceManager/UltraCanvasIODevicePrintDialog.h"

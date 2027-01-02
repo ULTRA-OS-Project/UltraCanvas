@@ -15,10 +15,6 @@
 // forward and quits (UltraCanvasSingleInstance.h). The terminal modes do not
 // take part.
 //
-// Version: 0.2.0 - one UltraClaude per user: a second start brings the first
-//                  one's window forward instead of opening another copy
-// Version: 0.1.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatStore.h"

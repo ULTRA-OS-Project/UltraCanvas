@@ -26,9 +26,6 @@
 // provider, NetShareEnum, the Lxss registry key).
 // Elsewhere every list is empty: a Linux desktop mounts the shares it opens
 // through GVFS (ListGvfsVolumes), and macOS mounts them under /Volumes.
-// Version: 1.1.0 - ListNetworkComputers also finds the computers announced only through WS-Discovery
-// Version: 1.0.0
-// Last Modified: 2026-11-02
 // Author: UltraCanvas Framework
 #pragma once
 

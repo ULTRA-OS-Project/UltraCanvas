@@ -7,8 +7,6 @@
 // rename so that a crash leaves the old file or the new one, never half.
 //
 // UI thread only.
-// Version: 0.2.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

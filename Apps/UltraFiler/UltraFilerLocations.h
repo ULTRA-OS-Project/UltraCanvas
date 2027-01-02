@@ -24,8 +24,6 @@
 // translated through the function handed in (FilerLocationEnvironment::translate),
 // so the localisation is not linked either. All strings are UTF-8.
 //
-// Version: 1.1.0 - the entries' names are translated (FilerTranslate)
-// Version: 1.0.0 - the location list, the expansion of a typed location, the recent list
 // Author: UltraCanvas Framework
 #pragma once
 

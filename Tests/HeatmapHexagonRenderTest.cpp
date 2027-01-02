@@ -9,8 +9,6 @@
 // With ULTRACANVAS_SCREENSHOT_DIR set, the cases are also written there as
 // PNGs for a person to look at.
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasHeatmapChart.h"

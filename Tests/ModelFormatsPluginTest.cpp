@@ -17,8 +17,6 @@
 // argv[1] is media/3D, whose per-format subdirectories hold the samples.
 // Without it only the dispatch-table cases run.
 //
-// Version: 1.1.0
-// Last Modified: 2026-09-11
 // Author: UltraCanvas Framework
 
 #include "Models/UltraCanvasModelFormatsPlugin.h"

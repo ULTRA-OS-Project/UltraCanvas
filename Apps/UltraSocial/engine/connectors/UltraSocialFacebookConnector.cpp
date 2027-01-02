@@ -1,11 +1,11 @@
 // Apps/UltraSocial/engine/connectors/UltraSocialFacebookConnector.cpp
-// Version: 0.1.0 (Phase 3)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialFacebookConnector.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
 
 #include "../UltraSocialComposer.h"
 #include "../UltraSocialWebUtil.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <filesystem>
 
@@ -13,6 +13,8 @@ using UltraCanvas::PathFromUtf8;
 using UltraCanvas::PathToUtf8;
 
 using UltraCanvas::JSONValue;
+
+using UltraCanvas::Tr;
 
 namespace UltraSocial {
 
@@ -46,9 +48,7 @@ UltraNetResult FacebookConnector::Authenticate(const AuthInput& input,
     outCredentialJson.clear();
     if (input.identifier.empty() || input.secret.empty()) {
         return UltraNetResult::Error(UltraNetResultCode::InvalidState,
-            "Facebook needs the Page id and a Page access token (create a "
-            "Meta app, grant it pages_manage_posts for your Page, and "
-            "generate a long-lived Page token)");
+            Tr("Facebook needs the Page ID and a Page access token."));
     }
     const std::string server = input.server.empty() ? kGraphBase : input.server;
     const std::string pageId = input.identifier;
@@ -64,7 +64,7 @@ UltraNetResult FacebookConnector::Authenticate(const AuthInput& input,
     const std::string name = page["name"].GetString();
     if (page["id"].GetString() != pageId || name.empty()) {
         return UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
-                                     "the token does not match this Page");
+                                     Tr("The token does not belong to this Page."));
     }
 
     outAccount.network     = SocialNetwork::Facebook;
@@ -97,8 +97,7 @@ UltraNetResult FacebookConnector::PublishPost(const Account& account,
     const std::string pageId = credentials["page_id"].GetString();
     const std::string token  = credentials["page_token"].GetString();
     if (pageId.empty() || token.empty()) {
-        return UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
-                                     "account has no stored Page token");
+        return NoStoredSignIn();
     }
 
     JSONValue created;

@@ -7,13 +7,6 @@
 // (ui/UltraWebDownloadsPanel): states, sizes, the buttons each row offers
 // and what they do - and all of it in German, from the shipped catalogues.
 // The http part needs POSIX sockets and is skipped on Windows.
-// Version: 1.5.0 - the panel's texts are readable in every look
-// Version: 1.4.0 - the list, the panel and a refusal in German
-// Version: 1.3.0 - a stalled download ends
-// Version: 1.2.0 - speed, time left, long names
-// Version: 1.1.0 - the downloads list and panel
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "host/UltraWebDownloadList.h"

@@ -41,8 +41,6 @@
 // copy, which misses what SetEnvironmentVariableW changed (see getenv in
 // Microsoft's CRT documentation). scripts/check_path_string.py reports a
 // narrow read (env-narrow).
-// Version: 1.2.0 - GetEnvUtf8
-// Last Modified: 2026-10-05
 // Author: UltraCanvas Framework
 #pragma once
 

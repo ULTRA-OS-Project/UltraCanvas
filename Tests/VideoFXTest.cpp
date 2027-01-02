@@ -10,22 +10,6 @@
 // joining segments of different sizes, GIF / WAV / WebM-free outputs, the
 // lossless cut, cancellation, the background job, a UTF-8 file name, and the
 // error codes. No media file from the repository is needed.
-// Version: 0.19.0 - VideoFX_Rewrap: a file rewrapped, one cut short after its index repaired, one without refused
-// Version: 0.18.0 - a text overlay's formatting in project files, a host's text renderer
-//                  (VideoFX_SetTextRenderer / VideoFX_DrawTextOverlays), a program's file around the project
-// Version: 0.17.0 - VideoFXFrameRecorder: frames pushed with their time land on the
-//                  file's ticks, BGRA as RGBA, an odd size made even, duplicates dropped
-// Version: 0.16.2 - a clip re-exported over an old file of the same name has its faces looked for afresh
-// Version: 0.16.1 - a face only in a clip's last third still places the Fill crop
-// Version: 0.16.0 - overlay effects (filter text, the export, the preview, project files);
-//                  blur radii scaled on proxies
-// Version: 0.15.0 - the Fill crop around a video segment's keepInView
-// Version: 0.14.1 - a frame that failed to extract reads as black, not a crash;
-//                  the project tests run on Windows (drive-rooted paths, compared as paths)
-// Version: 0.14.0 - VideoFX_GetFileFormats: every type it writes written and read back;
-//                  VideoFX_SetPictureReader: picture types the application reads
-// Version: 0.13.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 
 #include "VideoFX/VideoFX.h"
@@ -1275,6 +1259,7 @@ static void TestFileFormats();
 static void TestPictureReader();
 static void TestOverlayEffects(const VideoFXExportSettings& base);
 static void TestFrameRecorder();
+static void TestFrameRecorderSound();
 
 
 // ---------------------------------------------------------------------------
@@ -1742,6 +1727,7 @@ static void TestEngine() {
     TestPictureReader();
     TestOverlayEffects(base);
     TestFrameRecorder();
+    TestFrameRecorderSound();
 
     std::error_code ec;
     fs::remove_all(UltraCanvas::PathFromUtf8(TempPath("")), ec);
@@ -2328,6 +2314,123 @@ static Wav ReadWav(const std::string& path) {
         o += 8 + size + (size & 1);
     }
     return w;
+}
+
+// ---------------------------------------------------------------------------
+// The frame recorder with sound: blocks pushed with their time
+// ---------------------------------------------------------------------------
+static void TestFrameRecorderSound() {
+    std::printf("Frame recorder, sound:\n");
+    constexpr int kRate = 48000;
+    // `seconds` of a 440 Hz tone at half level, the same on both channels
+    auto tone = [](double seconds, int channels) {
+        std::vector<float> block(static_cast<size_t>(seconds * kRate) * static_cast<size_t>(channels));
+        for (size_t i = 0; i < block.size(); ++i)
+            block[i] = 0.5f * static_cast<float>(std::sin(2.0 * 3.14159265358979 * 440.0 *
+                                                          static_cast<double>(i / static_cast<size_t>(channels)) / kRate));
+        return block;
+    };
+    const std::vector<uint8_t> grey(160 * 120 * 4, 128);
+
+    struct Case { const char* file; VideoFXContainer container; VideoFXAudioCodec codec; VideoFXVideoCodec video; int channels; };
+    const Case cases[] = {
+        {"rec-sound.mkv", VideoFXContainer::MKV, VideoFXAudioCodec::Auto, VideoFXVideoCodec::MPEG4, 2},
+        {"rec-sound.mp4", VideoFXContainer::MP4, VideoFXAudioCodec::Auto, VideoFXVideoCodec::MPEG4, 2},
+        {"rec-sound-mono.mkv", VideoFXContainer::MKV, VideoFXAudioCodec::PCM16, VideoFXVideoCodec::MPEG4, 1},
+        {"rec-sound.avi", VideoFXContainer::AVI, VideoFXAudioCodec::Auto, VideoFXVideoCodec::MPEG4, 2},
+        {"rec-sound.webm", VideoFXContainer::WebM, VideoFXAudioCodec::Auto, VideoFXVideoCodec::Auto, 2},
+    };
+    for (const Case& c : cases) {
+        if (c.container == VideoFXContainer::WebM &&
+            (!(VideoFX_IsAudioEncoderAvailable(VideoFXAudioCodec::Opus) ||
+               VideoFX_IsAudioEncoderAvailable(VideoFXAudioCodec::Vorbis)) ||
+             !(VideoFX_IsVideoEncoderAvailable(VideoFXVideoCodec::VP9) ||
+               VideoFX_IsVideoEncoderAvailable(VideoFXVideoCodec::VP8)))) {
+            std::printf("  (no WebM encoders in this FFmpeg: that file is not written)\n");
+            continue;
+        }
+        const std::string label = c.file;
+        const std::string path = TempPath(c.file);
+        VideoFXRecorderSettings settings;
+        settings.container = c.container;
+        settings.videoCodec = c.video;
+        settings.frameRate = 10.0;
+        settings.audioSampleRate = kRate;
+        settings.audioChannels = c.channels;
+        settings.audioCodec = c.codec;
+        VideoFXFrameRecorder recorder;
+        CHECK_OK(recorder.Open(path, settings), (label + ": open with sound").c_str());
+        CHECK(recorder.HasAudio(), (label + ": says it has sound").c_str());
+        // Sound before the first picture, whose size opens the file: kept.
+        // Tone from 0.5 to 1.5 s in 10 ms blocks with the jitter a capture
+        // has; silence to 2.0 s, which nobody pushes; tone from 2.0 to 2.5 s,
+        // its first half pushed twice. The picture runs 3 s.
+        const std::vector<float> ten = tone(0.01, c.channels);
+        for (int i = 0; i < 100; ++i) {
+            const double jitter = (i % 3 - 1) * 0.004;
+            CHECK_OK(recorder.PushAudio(ten.data(), ten.size() / c.channels, 0.5 + i * 0.01 + jitter), "push sound");
+            if (i >= 50 && i % 10 == 0)
+                CHECK_OK(recorder.PushFrame(grey.data(), 160, 120, 160 * 4, (i - 50) / 100.0), "push a frame");
+        }
+        CHECK(Near(recorder.GetAudioDuration(), 1.5, 0.01), (label + ": joined without a seam, 1.5 s so far").c_str());
+        const std::vector<float> half = tone(0.5, c.channels);
+        CHECK_OK(recorder.PushAudio(half.data(), half.size() / c.channels / 2, 2.0), "the first half");
+        CHECK_OK(recorder.PushAudio(half.data(), half.size() / c.channels, 2.0), "all of it, half written already");
+        CHECK(Near(recorder.GetAudioDuration(), 2.5, 0.001), (label + ": the overlap is left out").c_str());
+        CHECK_OK(recorder.PushAudio(half.data(), 100, 1.0), "a block for a time long written");
+        CHECK(Near(recorder.GetAudioDuration(), 2.5, 0.001), (label + ": and dropped").c_str());
+        for (int i = 5; i < 30; ++i)
+            CHECK_OK(recorder.PushFrame(grey.data(), 160, 120, 160 * 4, i / 10.0), "push a frame");
+        CHECK_OK(recorder.Close(), (label + ": close").c_str());
+        CHECK(!recorder.HasAudio(), (label + ": closed, no sound any more").c_str());
+
+        VideoFXMediaInfo info;
+        CHECK_OK(VideoFX_Probe(path, info), (label + ": probe").c_str());
+        CHECK(info.HasVideo() && info.HasAudio(), (label + ": picture and sound").c_str());
+        CHECK(Near(info.duration, 3.0, 0.2), (label + ": about 3 s long").c_str());
+        const std::string wavPath = TempPath(label + ".wav");
+        CHECK_OK(VideoFX_ExtractAudio(path, wavPath), (label + ": its sound").c_str());
+        const Wav wav = ReadWav(wavPath);
+        // An AVI counts one picture more in its header, and the extraction
+        // fills the sound up to what the file says: a frame and a bit
+        CHECK(Near(wav.Seconds(), 3.0, 0.15), (label + ": sound as long as the picture").c_str());
+        CHECK(wav.Rms(0.05, 0.42) < 0.01, (label + ": silent before the tone").c_str());
+        CHECK(Near(wav.Rms(0.6, 1.4), 0.354, 0.05), (label + ": the tone at its level").c_str());
+        CHECK(wav.Rms(1.6, 1.9) < 0.01, (label + ": the gap is silent").c_str());
+        CHECK(Near(wav.Rms(2.1, 2.4), 0.354, 0.05), (label + ": the second tone at its time").c_str());
+        CHECK(wav.Rms(2.6, 2.9) < 0.01, (label + ": filled up with silence").c_str());
+    }
+
+    // ---- what is refused ----
+    VideoFXRecorderSettings settings;
+    settings.container = VideoFXContainer::MKV;
+    settings.videoCodec = VideoFXVideoCodec::MPEG4;
+    settings.frameRate = 10.0;
+    const std::vector<float> block = tone(0.01, 2);
+    {
+        VideoFXFrameRecorder recorder;
+        CHECK(recorder.PushAudio(block.data(), 480, 0.0) == VideoFXResult::InvalidArgument, "sound to a closed recorder");
+        CHECK_OK(recorder.Open(TempPath("rec-mute.mkv"), settings), "open without sound");
+        CHECK(!recorder.HasAudio(), "no sound asked for, none there");
+        CHECK(recorder.PushAudio(block.data(), 480, 0.0) == VideoFXResult::InvalidArgument, "sound it was not opened for");
+        CHECK_OK(recorder.Close(), "close");
+    }
+    settings.audioSampleRate = kRate;
+    settings.audioChannels = 6;
+    {
+        VideoFXFrameRecorder recorder;
+        CHECK(recorder.Open(TempPath("rec-six.mkv"), settings) == VideoFXResult::InvalidArgument, "six channels refused");
+        CHECK(!recorder.IsOpen(), "and it stays closed");
+    }
+    settings.audioChannels = 2;
+    {
+        VideoFXFrameRecorder recorder;
+        CHECK_OK(recorder.Open(TempPath("rec-clock.mkv"), settings), "open");
+        CHECK(recorder.PushAudio(block.data(), 480, 1e9) == VideoFXResult::InvalidArgument,
+              "a time off the recording's clock is refused, not filled with silence");
+        CHECK_OK(recorder.PushAudio(block.data(), 0, 0.0), "an empty block is nothing");
+        CHECK_OK(recorder.Close(), "close with no picture");
+    }
 }
 
 static void TestMusic(const VideoFXExportSettings& base) {

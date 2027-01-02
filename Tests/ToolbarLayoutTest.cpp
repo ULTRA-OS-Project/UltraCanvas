@@ -28,10 +28,6 @@
 // - FindByShortcut finds the command a key press names, however spelt; a
 //   palette layout puts no separators between its groups; a folded group of
 //   check commands (a palette's tools) shows and presses the checked one.
-// Version: 1.2.0 - FindByShortcut, separateGroups, a folded group of checks refreshed
-// Version: 1.1.0 - a program group's order and additions kept; the context menu
-// Version: 1.0.0
-// Last Modified: 2026-11-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMenu.h"

@@ -5,8 +5,6 @@
 // and routes between plugin instances at runtime.
 //
 // Pattern mirrors IFileLoaderPlugin from the FileLoader module.
-// Version: 1.0.0
-// Last Modified: 2026-04-13
 // Author: UltraCanvas Framework
 #pragma once
 

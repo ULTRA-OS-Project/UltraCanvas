@@ -3,8 +3,6 @@
 // writers - see the header. Nothing here needs the UltraCanvas core: the
 // two things that do, decoding a picture and reading its file, are in
 // UltraCanvasVectorPictureDecode.cpp (or the headless stand-in).
-// Version: 1.0.0 - PictureBytes, JpegSize, PictureDib, Ascii85, OutlineSegs, TurnPicture
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorPictures.h"

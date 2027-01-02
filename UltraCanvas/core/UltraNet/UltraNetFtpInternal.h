@@ -2,7 +2,6 @@
 // Internal listing-parser declarations. Not part of the public include
 // surface — exported only so the UltraNet test suite can drive the parsers
 // directly with synthetic FTP/SFTP listing bytes.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

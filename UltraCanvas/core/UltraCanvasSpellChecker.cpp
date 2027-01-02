@@ -1,29 +1,5 @@
 // core/UltraCanvasSpellChecker.cpp
 // Implementation of the cross-platform spell checking service
-// Version: 1.10.0 - the same letters in another order are one slip ("fliter": "filter", "dymanic":
-//                  "dynamic"); between two as close the far more common word is meant ("wierd":
-//                  "weird")
-// Version: 1.9.1 - a new text's words are not judged by the check of the text it replaced; the
-//                  neighbours of a misspelled word are found without counting through the text
-// Version: 1.9.0 - a space in the wrong place (SpellCheckSpacing.h): two words corrected together,
-//                  one parted, both offered in the menu
-// Version: 1.8.0 - a hyphenated word keeps its other half: "cross-platfrom" is offered "cross-platform"
-// Version: 1.7.0 - suggestions come closest first (SortByCloseness), a capitalised word's from its
-//                  lower-case spelling too; the user's replacement list (SetReplacement), its file
-//                  beside the user dictionary
-// Version: 1.6.0 - words are corrected once they are typed (QueueAutoCorrection), the
-//                  suggestion shortcut; punctuation outside ASCII - curly quotes, dashes,
-//                  the ellipsis - no longer counts as part of the word next to it
-// Version: 1.5.0 - the dictionary generation (RaiseDictionaryGeneration)
-// Version: 1.4.0 - the suggestion menu's labels go through Tr
-// Version: 1.3.0 - DetectPreferredLanguage asks the desktop (UltraCanvasSystemLanguage.h), not the POSIX variables alone
-// Version: 1.2.0 - automatic language detection: DetectLanguage, and the worker
-//                  suggests another dictionary when a check flags most words
-// Version: 1.1.1 - the user dictionary lives in the framework's data folder rule
-//                  (UltraCanvasDataFolder.h): Application Support on macOS, with the
-//                  folder an earlier version left in ~/.local/share moved there once
-// Version: 1.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpellChecker.h"
@@ -143,6 +119,14 @@ static bool IsInnerJoiner(uint32_t cp) {
 }
 
 static bool IsApostrophe(uint32_t cp) { return cp == '\'' || cp == 0x2019; }
+
+// Whether the text stops inside a word, or right behind one: as it is typed,
+// that word may be half written.
+static bool EndsInWord(const std::string& text) {
+    if (text.empty()) return false;
+    size_t byteCount = 1;
+    return IsWordCodepoint(DecodeCodepoint(text, PreviousCodepoint(text, text.size()), byteCount));
+}
 
 static bool IsSpaceCodepoint(uint32_t cp) {
     return cp == ' ' || (cp >= '\t' && cp <= '\r') || cp == 0xA0 || (cp >= 0x2000 && cp <= 0x200B) ||
@@ -1990,7 +1974,17 @@ bool UltraCanvasSpellChecker::ServeAutoCorrection() {
     word.text = job.correction.error.word;
     if (IsSpanSkipped(word, job.options)) return true;
     job.correction.correction = LookUpCorrection(job.correction.error.word);
-    if (!job.correction.correction.empty()) handOut();
+    if (job.correction.correction.empty()) return true;
+    // A text too short to tell its language may be the start of one in another:
+    // where languages are looked for, a word one of them knows is no slip -
+    // "danke" is not made "dance" before the German behind it has been typed.
+    const SpellLanguageDetectionOptions detection = GetLanguageDetectionOptions();
+    if (detection.enabled &&
+        static_cast<int>(SpellCheckText::TokenizeWords(job.correction.text).size()) <= detection.minimumWords) {
+        const SpellLanguageGuess guess = DetectLanguage(job.correction.error.word, SpellCheckOptions(), 1);
+        if (guess.sampledWords > 0 && guess.errorRate == 0.0) return true;
+    }
+    handOut();
     return true;
 }
 
@@ -2388,12 +2382,17 @@ void UltraCanvasSpellChecker::SuggestLanguageForResult(const SpellCheckJob& job,
                              static_cast<double>(result.checkedWordCount);
     if (errorRate <= options.triggerErrorRate) return;
 
+    const int wholeWordCount = result.checkedWordCount - (SpellCheckText::EndsInWord(job.text) ? 1 : 0);
+
     {
         std::lock_guard<std::mutex> lock(jobMutex);
         auto it = detectionMemos.find(job.contextId);
         if (it != detectionMemos.end() &&
             it->second.checkedLanguage == result.languageCode &&
-            result.checkedWordCount < it->second.checkedWordCount * 3 / 2) {
+            result.checkedWordCount < it->second.checkedWordCount * 3 / 2 &&
+            !(it->second.suggestedLanguage.empty() &&
+              it->second.wholeWordCount < it->second.checkedWordCount &&
+              it->second.wholeWordCount < wholeWordCount)) {
             // Detected recently against this same language. Its finding is
             // repeated rather than recomputed - the result that first carried
             // it may have been dropped as stale while the user kept typing.
@@ -2413,6 +2412,7 @@ void UltraCanvasSpellChecker::SuggestLanguageForResult(const SpellCheckJob& job,
     LanguageDetectionMemo memo;
     memo.checkedLanguage = result.languageCode;
     memo.checkedWordCount = result.checkedWordCount;
+    memo.wholeWordCount = wholeWordCount;
     if (!guess.languageCode.empty() && guess.languageCode != result.languageCode &&
         guess.errorRate < options.acceptErrorRate) {
         memo.suggestedLanguage = guess.languageCode;

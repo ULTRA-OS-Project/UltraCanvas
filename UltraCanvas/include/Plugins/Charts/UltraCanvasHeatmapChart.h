@@ -4,9 +4,6 @@
 // configurable colour map. Designed as a reusable building block: feed it any
 // 2D matrix (correlation matrices, confusion matrices, density grids, audio
 // spectrograms produced by an STFT layer, ...).
-// Version: 1.1.0 - HeatmapCellShape::Hexagon
-// Version: 1.0.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 #pragma once
 

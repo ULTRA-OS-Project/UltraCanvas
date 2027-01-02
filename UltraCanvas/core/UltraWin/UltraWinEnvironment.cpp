@@ -3,7 +3,6 @@
 // with a persisted drive-mapping manifest. Mappings are re-asserted before
 // every launch because Wine prefix updates recreate default dosdevices
 // entries (notably z: -> /).
-// Version: 0.1.0 (Stage 1)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWinInternal.h"

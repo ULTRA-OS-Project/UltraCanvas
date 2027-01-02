@@ -1,5 +1,4 @@
 // Apps/UltraFeedback/core/FeedbackClient.cpp
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "FeedbackClient.h"
 
@@ -12,6 +11,7 @@
 
 #include "UltraNet/UltraNetCore.h"
 #include "UltraNet/UltraNetHttp.h"
+#include "UltraNet/UltraNetResultText.h"
 
 #include <cctype>
 #include <filesystem>
@@ -85,8 +85,8 @@ FileReply FileCall(const std::string& url, const std::string& token, const std::
     const UltraNetResult r = UltraNet_HttpRequest(request, response);
     out.status = response.statusCode;
     out.body.assign(response.body.begin(), response.body.end());
-    if (!r && r.code != UltraNetResultCode::HttpError) out.error = r.message.empty() ? "no answer" : r.message;
-    if (!response.IsComplete()) out.error = response.transferError;
+    if (!r && r.code != UltraNetResultCode::HttpError) out.error = UltraNet_FailureText(r);
+    if (!response.IsComplete()) out.error = UltraNet_FailureText(response);
     return out;
 }
 

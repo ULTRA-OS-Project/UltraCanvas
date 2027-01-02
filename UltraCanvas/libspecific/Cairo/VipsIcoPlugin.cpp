@@ -9,8 +9,6 @@
 // file header: a BITMAPINFOHEADER whose height counts the colour rows and the
 // AND mask's together, the palette for 8 bits or fewer, the colour rows and
 // the mask, both bottom-up and padded to 32 bits.
-// Version: 1.0.0
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework
 
 #include "VipsIcoPlugin.h"

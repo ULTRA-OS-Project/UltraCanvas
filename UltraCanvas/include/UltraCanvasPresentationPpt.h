@@ -63,8 +63,6 @@
 //
 // Specification: [MS-PPT] PowerPoint (.ppt) Binary File Format; [MS-ODRAW]
 // Office Drawing Binary File Format; [MS-CFB].
-// Version: 1.0.0 - ReadPptPresentation / ReadPptPresentationFromMemory, IsPptPresentationFile, IsPptExtension
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,8 +1,4 @@
 """Small things the pages share.
-
-Version: 0.3.0 - too_many counts in the database (accounts/shield.py), not in one worker's memory
-Version: 0.2.0 - the operator's pages hold to the role (operator_required(to=...), may, refuse_role)
-Version: 0.1.0
 """
 
 from __future__ import annotations

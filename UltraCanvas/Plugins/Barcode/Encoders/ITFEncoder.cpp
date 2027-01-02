@@ -10,8 +10,6 @@
 // frame around the symbol (drawn by the widget when pattern.drawBearerBars
 // is set).
 //
-// Version: 1.0.0
-// Last Modified: 2026-05-19
 // Author: UltraCanvas Framework
 
 #include "../EncoderUtils.h"

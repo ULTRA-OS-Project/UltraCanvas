@@ -10,8 +10,6 @@
 // run on a worker thread; characters the math font lacks are measured
 // through the optional IMathTextFallback and drawn by the host later.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-09
 // Author: UltraCanvas Framework
 #pragma once
 

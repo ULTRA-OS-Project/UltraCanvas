@@ -113,6 +113,7 @@ their *License* is likewise marked **—** (OS component).
 | dingbat-to-unicode (tables only, bundled) | [github.com/mwilliamson/dingbat-to-unicode](https://github.com/mwilliamson/dingbat-to-unicode) | [github.com/mwilliamson/dingbat-to-unicode](https://github.com/mwilliamson/dingbat-to-unicode) | [BSD 2](https://spdx.org/licenses/BSD-2-Clause.html) |
 | Django (UltraStore Portal) | [djangoproject.com](https://www.djangoproject.com/) | [github.com/django/django](https://github.com/django/django) | [BSD 3](https://spdx.org/licenses/BSD-3-Clause.html) |
 | Dropzone (UltraStore Portal, bundled) | [dropzone.dev](https://www.dropzone.dev/) | [github.com/dropzone/dropzone](https://github.com/dropzone/dropzone) | [MIT](https://spdx.org/licenses/MIT.html) |
+| ECMA-376 preset shape definitions (tables only, bundled) | [ecma-international.org](https://ecma-international.org/publications-and-standards/standards/ecma-376/) | — | Ecma copyright licence (use in conformant products) |
 | EFF word list (ChatCube, bundled) | [eff.org/dice](https://www.eff.org/dice) | — | [CC BY 3.0 US](https://spdx.org/licenses/CC-BY-3.0-US.html) |
 | EGL | [khronos.org/egl](https://www.khronos.org/egl/) | [github.com/KhronosGroup/EGL-Registry](https://github.com/KhronosGroup/EGL-Registry) | — |
 | Enchant | [rrthomas.github.io/enchant](https://rrthomas.github.io/enchant/) | [github.com/rrthomas/enchant](https://github.com/rrthomas/enchant) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
@@ -266,7 +267,8 @@ their *License* is likewise marked **—** (OS component).
 > libdatachannel with libjuice, usrsctp, libsrtp and plog, curl (used where the
 > system's libcurl has no WebSocket support), rlottie (used where the system has
 > none), the fonts, and data: OpenCV's frontal-face Haar cascade, the EFF word
-> list, Matter's root certificates, the dingbat-to-unicode tables. The links
+> list, Matter's root certificates, the dingbat-to-unicode tables, ECMA-376's
+> preset shape definitions. The links
 > above point to their upstream projects for reference and updates.
 >
 > A licence marked *through libvips* or *through libheif* belongs to a library
@@ -765,6 +767,7 @@ Libraries an application links or runs beyond the modules above:
 | ChatCube | rlottie (sticker animations), EFF word list (bundled data) |
 | UltraMail | GPGME (optional) with the user's GnuPG (runtime only); the mail servers of known providers from the Thunderbird ISPDB (online) |
 | Texter, UltraViewer and every app that opens Word documents | dingbat-to-unicode's tables (symbol fonts; bundled data) |
+| Every app that draws slides (UltraOffice, UltraViewer, the Demo) | ECMA-376's preset shape definitions (shapes' outlines and text areas; bundled data) |
 
 ## Servers
 

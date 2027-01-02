@@ -10,8 +10,6 @@ too: https only, and the mail and the page say where it leads.
 
 News are one mark on the delivery and not a list: `news_at`, when something
 last happened, and `seen_at`, up to when the buyer's app has shown it.
-
-Version: 0.30.0
 """
 
 from __future__ import annotations

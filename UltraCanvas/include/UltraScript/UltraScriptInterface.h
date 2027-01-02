@@ -20,8 +20,6 @@
 // Nothing a person could not do: an element that is hidden or switched off,
 // or behind an open dialog, is not clicked, and what is in a password field is
 // not told.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 

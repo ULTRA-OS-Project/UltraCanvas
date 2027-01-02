@@ -39,8 +39,6 @@
 //
 // Only one watcher works per bus, and KDE's or GNOME's would be fighting
 // ours for the name, so TrayHostOpen refuses while another owns it.
-// Version: 1.0.0
-// Last Modified: 2026-10-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"

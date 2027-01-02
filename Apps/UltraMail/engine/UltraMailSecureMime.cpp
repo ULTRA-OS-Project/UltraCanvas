@@ -3,9 +3,6 @@
 // multipart/signed and multipart/encrypted, RFC 8551 application/pkcs7-mime,
 // RFC 3156 PGP/MIME, inline PGP - taken apart for reading and put together
 // for sending; the cryptography is the backends' (UltraMailSecureBackends.h).
-// Version: 0.3.0 - every text goes through Tr
-// Version: 0.2.0 - OpenPGP signs with the account's chosen key (SecureKeys::openPgpSigningKeyFor)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailSecureMime.h"
 #include "UltraMailSecureBackends.h"

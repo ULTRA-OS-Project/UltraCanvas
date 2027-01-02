@@ -6,11 +6,6 @@
 // Built from the application's own sources. The settings folder is the
 // test's own (XDG_CONFIG_HOME in a temporary folder).
 // Runs headless under Xvfb; skips when there is no display.
-// Version: 1.3.0 - and as tall as its font's line, so centerY puts it in the middle
-// Version: 1.2.0 - a text is as wide as it is drawn, and centred so
-// Version: 1.1.0 - Record Script (ArtCreatorScriptRecorderTest.cpp)
-// Version: 1.0.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorScript.h"

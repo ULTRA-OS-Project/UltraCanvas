@@ -14,9 +14,6 @@
 // Runs headless under Xvfb; skips when there is no display - or fails, with
 // ULTRACANVAS_TEST_DISPLAY_REQUIRED=1, which is how CI runs it: a suite that
 // skips there would read as a pass.
-// Version: 1.1.0 - iconAboveInput: the Unlock dialog's lock, centred above the field, drawn
-// Version: 1.0.0
-// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

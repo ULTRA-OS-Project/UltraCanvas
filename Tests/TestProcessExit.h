@@ -24,7 +24,6 @@
 // has to happen at exit (a file a destructor writes, a check in atexit) runs
 // on Windows.
 //
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #pragma once
 

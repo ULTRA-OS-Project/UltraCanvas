@@ -5,8 +5,6 @@
 // by the root; CASE then proves both sides belong to the fabric.
 // (Matter Core Specification, sections 2.5, 4.13.2 and 6.)
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #pragma once

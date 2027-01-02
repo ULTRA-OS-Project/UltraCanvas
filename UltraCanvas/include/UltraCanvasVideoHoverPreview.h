@@ -1,8 +1,6 @@
 // include/UltraCanvasVideoHoverPreview.h
 // Reusable hover-triggered inline video preview: dwell delay, muted playback,
 // duration limit, frames delivered as a ready-to-draw UCPixmap.
-// Version: 0.1.0
-// Last Modified: 2026-07-11
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASVIDEOHOVERPREVIEW_H

@@ -1,5 +1,4 @@
 // Apps/UltraAIApp/UltraAIAgentDialog.cpp
-// Version: 0.1.0
 
 #include "UltraAIAgentDialog.h"
 

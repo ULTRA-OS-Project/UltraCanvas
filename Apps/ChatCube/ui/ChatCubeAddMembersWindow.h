@@ -16,8 +16,6 @@
 // The main window does the adding (onAdd) and answers with Done or Failed:
 // the window closes when it worked and says why when it did not.
 //
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

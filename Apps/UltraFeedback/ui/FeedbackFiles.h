@@ -4,7 +4,6 @@
 // (a picture, a text) and saved. Every file goes through
 // UltraCanvasFileLoader.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ULTRAFEEDBACK_FEEDBACKFILES_H

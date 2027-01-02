@@ -1,7 +1,6 @@
 // include/IODeviceManager/UltraCanvasIODevicePrinterTypes.h
 // Printer vocabulary: page setup, print options, the GutenPrint parameter
 // model, job description and printer status.
-// Version: 0.1.1
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

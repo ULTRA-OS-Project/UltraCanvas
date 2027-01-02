@@ -16,8 +16,6 @@
 // acknowledgements are the real ones; the handshakes and the Interaction
 // Model are written here from the device's side.
 //
-// Version: 1.1.0
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #pragma once

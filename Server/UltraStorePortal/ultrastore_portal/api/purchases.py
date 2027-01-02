@@ -27,8 +27,6 @@ machine holds the purchase. An order that is another account's stays there.
 Errors are {"error", "error_description"}: `invalid_token` (401),
 `insufficient_scope` (403: sign in once more), `bad_request` (400),
 `no_such_order` (404), `not_paid`, `taken` (409).
-
-Version: 0.31.0
 """
 
 from __future__ import annotations

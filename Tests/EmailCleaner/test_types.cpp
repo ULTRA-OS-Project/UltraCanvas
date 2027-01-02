@@ -1,7 +1,5 @@
 // Tests/EmailCleaner/test_types.cpp
 // Address parsing, RFC 5322 dates, UTC bucketing and the timetable grid.
-// Version: 0.1.1 - FormatBytes in English's formats, whatever the machine's, and a size with a decimal
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraLocalisation/UltraLocalisation.h"
 #include "test_framework.h"

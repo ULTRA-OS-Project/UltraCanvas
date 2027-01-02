@@ -11,9 +11,6 @@
 //   ultradbadmin-relay --hash-token               a token from stdin -> token_sha256
 //   ultradbadmin-relay --config relay.ini --set-secret crm
 //                                                 a password from stdin -> the vault
-// Version: 0.2.1 - the no-sign-in message names UltraCrypt's OpenSSL backend
-// Version: 0.2.0 - the OpenID Connect sign-in ([signin], RelaySignIn.h)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "RelayConfig.h"
 #include "RelayWebSocket.h"

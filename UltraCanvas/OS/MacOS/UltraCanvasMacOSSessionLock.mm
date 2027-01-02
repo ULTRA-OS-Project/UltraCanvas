@@ -9,8 +9,6 @@
 // Written to be correct with and without ARC, for the reason
 // UltraCanvasMacOSVolumeMonitor.mm explains: this directory is in fact built
 // with manual retain/release.
-// Version: 1.0.0
-// Last Modified: 2026-10-19
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSessionLock.h"

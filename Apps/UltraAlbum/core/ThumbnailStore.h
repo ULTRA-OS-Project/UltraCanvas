@@ -9,9 +9,6 @@
 // at any time: what is missing is made again.
 //
 // UI thread only.
-// Version: 0.3.0 - Fill: the rest of the library while nothing else is asked for
-// Version: 0.2.0 - three sizes: a grid of one or two in a row needs sharper ones
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

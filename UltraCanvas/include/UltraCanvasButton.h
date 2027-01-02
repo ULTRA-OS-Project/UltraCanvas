@@ -1,32 +1,5 @@
 // include/UltraCanvasButton.h
 // Interactive button component with styling options
-// Version: 2.18.1 - PrimaryStyle / DangerStyle / SuccessStyle under a dark theme: a disabled button is the
-//                  panel with faint ink, not a near-white block louder than the active one
-// Version: 2.18.0 - SetFocusOnClick: a button the Tab key still reaches, but that a click leaves the
-//                  keyboard where it was (a file manager's toolbar, whose list keeps Ctrl+V)
-// Version: 2.17.0 - SetToggleOnRelease: a toggle that changes when the press ends over it, not
-//                  when it begins (a taskbar button, which a drag must not switch)
-// Version: 2.16.0 - PrimaryStyle / SecondaryStyle: the theme's accent, not the fixed blue
-// Version: 2.15.0 - a one-character label ("+", a check mark) is centred on its ink (DrawTextCentredOnInk)
-// Version: 2.14.0 - the two- and one-colour SetColors / SetTextColors derive the other states for the look
-//                  (a dark theme's disabled button sinks toward the ground, not to light grey); a font
-//                  size or family set by hand (SetFontSize, SetFont) survives a theme change
-// Version: 2.13.1 - a width grown while a layout pass measured the button asks for one more pass,
-//                  so a row sized to its content takes the grown width too
-// Version: 2.13.0 - FromTheme sets the interface font at the body size; a SetStyle by hand stops the following;
-//                  a new button that follows by default takes the theme in its constructor
-// Version: 2.12.0 - ButtonStyle::wrap / SetWrap: the text on several lines (a tile's name under its icon)
-// Version: 2.11.0 - GetIconImage: the icon the button shows, for a menu entry standing in for it
-// Version: 2.10.2 - that layout is an UltraCanvasTextLayoutCache, the label's pattern too
-// Version: 2.10.1 - the shortened text's layout is kept from draw to draw and rebuilt when its inputs change
-// Version: 2.10.0 - ButtonStyle::ellipsize / SetEllipsize: a text that does not fit shortened in the middle or at the start
-// Version: 2.9.0 - ButtonVariant (Standard, Ghost, Primary, Selected): FromTheme maps the
-//                 theme onto a button's part; SetThemeVariant on the element
-// Version: 2.8.0 - ButtonStyle::FromTheme, ApplyTheme
-// Version: 2.7.1 - GetIconWidth / GetIconHeight
-// Version: 2.7.0 - onDoubleClick
-// Version: 2.6.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -142,7 +115,7 @@ namespace UltraCanvas {
         TextWrap wrap = TextWrap::WrapNone;
 
         int iconSpacing = 4;  // Space between icon and text
-        float cornerRadius = 3.0f;
+        float cornerRadius = ThemeRadius::Control;   // or a number of pixels
 
         bool useIconAsMask = false;
         // Explicit tint applied when the icon is drawn as a mask. Transparent
@@ -695,7 +668,6 @@ namespace UltraCanvas {
             style.splitStyle.secondaryTextColor = Colors::White;
             style.splitStyle.secondaryHoverColor = Colors::LightGray;
             style.splitStyle.secondaryPressedColor = Colors::Gray;
-            style.cornerRadius = 5.0f;
             return style;
         }
 

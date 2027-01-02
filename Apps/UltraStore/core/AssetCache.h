@@ -6,7 +6,6 @@
 // to `catalog.json`); ResolveCatalogUrl makes it absolute. The fetch is a
 // function the cache is given, so the tests hand it a map and nothing here
 // touches the network in a test; the default fetches with UltraNet.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

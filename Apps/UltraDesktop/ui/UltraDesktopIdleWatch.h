@@ -18,7 +18,6 @@
 //   return does it.
 // No system call here: UltraDesktopWindow reads the idle time and the
 // inhibitors, sets the backlight and asks for the suspend.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

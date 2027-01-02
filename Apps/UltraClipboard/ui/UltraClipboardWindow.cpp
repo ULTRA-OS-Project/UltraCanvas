@@ -1,25 +1,5 @@
 // Apps/UltraClipboard/ui/UltraClipboardWindow.cpp
 // UltraClipboard's main window. See UltraClipboardWindow.h.
-// Version: 0.2.10 - Save image as: its Settings show a preview of the file
-// Version: 0.2.9 - after a Copy from the list the window stays, minimizes or closes
-//                  (Settings, "After copying an entry"; CopyFromList)
-// Version: 0.2.8 - a copied PowerPoint deck previews its slides, drawn on a worker
-//                  (UltraCanvasPptxSlideRender); PageUp / PageDown turn them
-// Version: 0.2.7 - the preview shows a copied spreadsheet in the viewer and a copied
-//                  word-processing document as its first page, drawn on a worker
-// Version: 0.2.6 - while the preview is open, the selected and the previewed row show their
-//                  icons just left of it, not under it (SetCoveredFrom)
-// Version: 0.2.5 - the look from the theme (UltraCanvasTheme roles): the bars, the
-//                  list and its rows, the icon buttons, the filter, the status line
-//                  and the preview frame follow a dark look, and a change while it
-//                  runs (ApplyLook)
-// Version: 0.2.4 - ... or which one transcribed a recording
-// Version: 0.2.3 - Extract text says which UltraAI provider read a picture
-// Version: 0.2.2 - every text through Tr (UltraLocalisation)
-// Version: 0.2.1 - Extract text
-// Version: 0.2.0 - SetKeepRunning: the window hides on close, Present shows
-//                  it again, Quit in the More menu
-// Version: 0.1.5
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraClipboardWindow.h"
@@ -127,7 +107,7 @@ void StyleIconButton(UltraCanvasButton& button) {
     style.hoverColor = r.hover;
     style.pressedColor = r.pressed;
     style.borderColor = Colors::Transparent;
-    style.cornerRadius = 6;
+    style.cornerRadius = ThemeRadius::Control;
     style.useIconAsMask = true;
     // A mask icon takes the text colour.
     style.normalTextColor = r.inkMuted;
@@ -555,7 +535,7 @@ std::shared_ptr<UltraCanvasContainer> UltraClipboardWindow::BuildToolbar() {
     search_->SetPlaceholder(Tr("Search clipboard history   (Ctrl+F)"));
     search_->SetShowPlaceholderAlways(true);
     TextInputStyle searchStyle = search_->GetStyle();
-    searchStyle.borderRadius = 6;
+    searchStyle.borderRadius = static_cast<int>(ThemeRadius::Control);
     searchStyle.paddingLeft = 10;
     search_->SetStyle(searchStyle);
     search_->SetFollowTheme(true);   // the theme's colours over this shape, now and on a change
@@ -621,7 +601,7 @@ void UltraClipboardWindow::StyleUndo() {
     undoStyle.hoverTextColor = r.accent;
     undoStyle.pressedTextColor = r.accent;
     undoStyle.borderColor = Colors::Transparent;
-    undoStyle.cornerRadius = 5;
+    undoStyle.cornerRadius = ThemeRadius::Control;
     undoStyle.fontSize = 9;
     undo_->SetStyle(undoStyle);
 }

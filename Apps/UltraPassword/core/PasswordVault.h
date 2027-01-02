@@ -16,8 +16,6 @@
 // form and the window renders it. That keeps the whole security-relevant core
 // buildable and testable without the framework (Tests/UltraPasswordTests.cpp).
 //
-// Version: 0.2.0 - the texts of a sign-in method and of a rating are the interface's language's, asked for each time
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ULTRAPASSWORD_PASSWORDVAULT_H

@@ -1,8 +1,5 @@
 // Apps/UltraAIApp/UltraAIPoolSharing.cpp
 // See the header.
-// Version: 0.2.0 - in the background; the settings and the worker are in UltraAIPoolWorker
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraAI Module
 
 #include "UltraAIPoolSharing.h"

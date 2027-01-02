@@ -1,9 +1,4 @@
 // Apps/UltraDBAdmin/engine/DbAdminTablePager.cpp
-// Version: 0.5.0 - DuckDB: ILIKE
-// Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN)
-// Version: 0.3.0 - MySQL: CAST AS CHAR, LIKE with '!' as the escape
-// Version: 0.2.0 - filters per column
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminTablePager.h"
 

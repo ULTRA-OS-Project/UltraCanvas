@@ -1,7 +1,5 @@
 // include/Plugins/Diagrams/UltraCanvasERDiagram.h
 // Entity-Relationship diagram component (Chen, Chen min-max/ISO, Crow's Foot)
-// Version: 1.0.0
-// Last Modified: 2026-07-31
 // Author: UltraCanvas Framework
 //
 // See Docs/UltraCanvas/UltraCanvasERDiagramProposal.md for the research

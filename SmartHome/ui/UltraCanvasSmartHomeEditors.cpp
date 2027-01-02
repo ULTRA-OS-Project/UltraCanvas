@@ -14,7 +14,6 @@
 // Both are containers of framework elements: a text input for the name,
 // list views for the actions and triggers, a dropdown, a switch, buttons.
 //
-// Version: 2.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSmartHomeAdvancedWidgets.h"

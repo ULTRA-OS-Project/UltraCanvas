@@ -5,7 +5,6 @@
 // DSO loading is checked against the plug-in directory this build produced
 // (path injected by CMake as ULTRANET_PROBE_PLUGIN_DIR_DEFINE); when no
 // plug-ins were built, that entry reports IMPLEMENTED rather than WORKING.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ApiStatus.h"

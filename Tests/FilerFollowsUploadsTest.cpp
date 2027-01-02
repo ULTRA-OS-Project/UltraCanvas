@@ -18,9 +18,6 @@
 //     rename is cancelled or committed (UltraCanvasFilerWidget::Refresh).
 //
 // Runs on a display (Xvfb in CI); skips without one.
-// Version: 1.1.0 - a rename being typed holds the refresh
-// Version: 1.0.0
-// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

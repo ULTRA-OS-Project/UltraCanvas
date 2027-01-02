@@ -1,9 +1,5 @@
 // core/UltraCanvasBadge.cpp
 // Platform-independent badge (count / status / overlay) implementation.
-// Version: 1.3.0 - a one-character text is centred on its ink (DrawTextCentredOnInk)
-// Version: 1.2.0 - grow-inward anchoring (SetGrowInward)
-// Version: 1.1.0 - honour BadgeStyle::cornerRadius (pill when negative).
-// Last Modified: 2026-11-14
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasBadge.h"

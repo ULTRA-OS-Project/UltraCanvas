@@ -1,8 +1,6 @@
 // core/UltraCanvasRasterSelection.cpp
 // Soft 8-bit selection mask: shapes, set algebra, feather / grow / shrink
 // and the marching-ants outline.
-// Version: 1.0.0
-// Last Modified: 2026-09-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRasterSelection.h"

@@ -9,7 +9,6 @@
 // decodes, UltraCrypt checks, and a file under the data folder remembers.
 // Everything is asynchronous the way the browser is; the native side
 // answers at once, in the callback.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

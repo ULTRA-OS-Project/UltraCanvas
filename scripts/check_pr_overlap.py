@@ -292,7 +292,7 @@ def resolved_by_rule(path, base, ours, theirs):
         # that merges second is the one to be above, or needs a new number.
         result = rules.merge_package(base, ours, theirs) or rules.merge_package(base, theirs, ours)
         return result is not None and result[1] == 0
-    result = rules.merge_history(base, ours, theirs)
+    result = rules.merge_moved_history(path, base, ours, theirs) or rules.merge_history(base, ours, theirs)
     return result is not None and result[1] == 0
 
 

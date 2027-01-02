@@ -6,11 +6,6 @@
 // account, per that network's limit - the caption limit when media is
 // attached), the scheduled queue and the recent posts. Pure view - the app
 // supplies accounts and handles posting.
-// Version: 0.3.0 - a gear in the toolbar opens Settings, as on the start page
-// Version: 0.2.0 - UltraMail's look: toolbar, cards, network avatars, a
-//                  flex layout that follows the window
-// Version: 0.1.0 (Phase 1)
-// Last Modified: 2026-11-14
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -61,7 +56,7 @@ public:
         std::string text;    // a one-line excerpt of what was sent
         std::string url;     // permalink; empty when the network gives none
         std::string error;   // why it failed (when !succeeded)
-        std::string when;    // "14:02" today, "07.10." before
+        std::string when;    // the time today, the date before, as the person writes them
     };
     void SetHistory(const std::vector<HistoryItem>& items);
 
@@ -71,7 +66,7 @@ public:
         int64_t id = 0;
         SocialNetwork network = SocialNetwork::Mastodon;
         std::string handle;
-        std::string when;    // "07.10. 14:00"
+        std::string when;    // the date and the time
         int attempts = 0;    // failed tries so far (shown as "retry n")
         std::string lastError;   // why the last try failed
     };

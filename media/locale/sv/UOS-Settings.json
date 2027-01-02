@@ -180,7 +180,7 @@
   "Screens": "Skärmar",
   "Screens and layout": "Skärmar och layout",
   "Scrollbars": "Rullningslister",
-  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners shape the scrollbars' ends for now; buttons and fields keep theirs.": "Rullningslister som bara visas vid pekning syns när pekaren är över en vy och medan den rullar; System gör som den här datorn. Hörnen formar tills vidare rullningslisternas ändar; knappar och fält behåller sina.",
+  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners are those of buttons, fields, lists and menus, and of the scrollbars' ends.": "Rullningslister som bara visas vid pekning syns när pekaren är över en vy och medan den rullar; System gör som den här datorn. Hörnen gäller för knappar, fält, listor och menyer och för rullningslisternas ändar.",
   "Search first, then choose the place here": "Sök först och välj sedan platsen här",
   "Searching...": "Söker...",
   "Second battery warning": "Andra batterivarningen",

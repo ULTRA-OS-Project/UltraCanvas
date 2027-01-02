@@ -1,7 +1,7 @@
 # UltraAI Adapters
 
-**Version:** 0.2.1
-**Last Modified:** 2026-12-14
+**Version:** 0.3.0
+**Last Modified:** 2027-01-01
 
 ## Overview
 
@@ -34,8 +34,10 @@ and friends report what this build actually has.
 | `openai` | `ITextLLM`, `IEmbeddings` | cloud or OpenAI-compatible server |
 | `minimax` | `IVideoGen`, `IImageGen`, `ITextToSpeech` | cloud |
 | `elevenlabs` | `ITextToSpeech` | cloud, direct or through a hosted relay |
-| `local` | `ITextLLM`, `IEmbeddings` | local — an engine the runtime downloads and supervises |
+| `local` | `ITextLLM`, `IEmbeddings`, `ISpeechToText`, `IImageGen` | local — an engine the runtime downloads and supervises |
+| `stable-diffusion-cpp` | `IImageGen` | local — stable-diffusion.cpp's server, which the user runs |
 | `qwen` | `ITextLLM`, `IEmbeddings` | local server |
+| `qwen-cloud` | `ITextLLM`, `IEmbeddings`, `IImageGen`, `ITextToSpeech`, `ISpeechToText` | cloud |
 | `colibri` | `ITextLLM` | local — a colibri server, installed by the user or by UltraAI on request |
 | `comfyui` | `IImageGen`, `IVideoGen` | local server |
 | `llama-cpp` | `ITextLLM`, `IEmbeddings` | local, in-process |
@@ -286,6 +288,79 @@ first call install under the *Ask* policy. First in the local-first
 routing. Everything else — the gallery, the catalogue, the settings, the
 errors — is in `LocalRuntime.md`.
 
+Pictures (`IImageGen`) are made by stable-diffusion.cpp's server with the
+model the runtime recommends, FLUX.2 klein 4B. What a request can ask for is
+the next section's.
+
+---
+
+## `stable-diffusion-cpp` — pictures from a local stable-diffusion.cpp server
+
+Header: `UltraAIStableDiffusionCpp.h` (CMake: `ULTRAAI_ADAPTER_SDCPP`, ON).
+[stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) (MIT)
+makes pictures without Python; its `sd-server` speaks HTTP. The `local`
+provider uses this adapter with an engine it starts itself; under its own id
+the adapter speaks to a server the user runs, by default at
+`http://127.0.0.1:1234`.
+
+```cpp
+#include <UltraAI.h>
+#include <UltraAIStableDiffusionCpp.h>
+using namespace UltraAI;
+
+ImageGenConfig cfg;
+cfg.providerId = "local";        // or "stable-diffusion-cpp" and a baseUrl
+auto images = CreateImageGen(cfg);
+
+ImageGenRequest req;
+req.prompt = "a kettle on a stove, morning light";
+req.width  = 768;
+req.height = 512;
+
+StreamHandle job = images->GenerateJob(req, [](const ImageJobEvent& ev) {
+    switch (ev.kind) {
+        case ImageJobEventKind::InProgress:   /* ev.progress 0..1, ev.step of ev.totalSteps */ break;
+        case ImageJobEventKind::PreviewImage: /* ev.preview: a rough picture after each step */ break;
+        case ImageJobEventKind::Completed:    /* ev.result->images */ break;
+        default: break;
+    }
+});
+```
+
+| Mode | Needs | What it does |
+|---|---|---|
+| `TextToImage` | `prompt` | makes a picture; `controlImages` of type `Reference` guide it |
+| `ImageToImage`, `Variation` | `sourceImage`, `prompt` | changes the picture as the prompt says ("make it winter"). Needs a model that edits, such as FLUX.2 klein |
+| `Inpaint` | `sourceImage`, `maskImage`, `prompt` | makes the white part of the mask anew and keeps the black part; `strength` 0..1 |
+
+Other modes and control types are refused with
+`ErrorCode::UnsupportedFormat`, before anything is sent. Width and height are
+rounded to a multiple of 16, up to 4 megapixels; `count` goes up to 8, with
+one seed more for each picture. Pictures go in as PNG or JPEG bytes and come
+out as PNG, or as JPEG when asked for. `Cancel()` ends the work in the engine
+too, within a step.
+
+**Option keys** (`providerOptions` or `request.options`):
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `preview` | bool | true | rough pictures while it is made; they cost no time |
+| `sample_method` | string | the model's | the engine's sampler (`euler`, …) |
+| `tiles_above` | int | 2097152 | a picture of more pixels is decoded in tiles: less memory, but the tiles can show as faint lines |
+| `poll_interval_ms` | int | 500 | how often the job is asked about |
+
+`timeoutMs` is for the whole picture, and the general default of a minute
+becomes half an hour for each: without a graphics card a picture takes
+minutes.
+
+**Every picture is marked.** The adapter writes a note for programs into the
+file (`UltraAIImageBytes.h`): XMP with the IPTC `DigitalSourceType`
+`trainedAlgorithmicMedia` - `compositeWithTrainedAlgorithmicMedia` for a
+picture that was changed - and the program and model that made it. It holds
+neither the prompt nor a path. UltraAI's own window keeps it when it saves as
+PNG, JPEG, WebP, AVIF or TIFF; GIF and BMP files have none. The engine has no
+filter for what is shown, and `GeneratedImage::flaggedUnsafe` is never set.
+
 ---
 
 ## `moonshine` — speech on this computer
@@ -442,6 +517,140 @@ and a set-up colibri, then a local Qwen server, then cloud providers.
 
 An explicitly configured `baseUrl` that refuses `/v1/models` is still used:
 requests that name a model work, and the model list is simply empty.
+
+**Drafting (`draft_num_predict`) on Ollama.** Some models, Qwen4 among them,
+have extra layers that guess the next few tokens ahead. They take memory of
+their own, and a model that only just fits the graphics card can lose layers to
+the processor with them and answer far more slowly. Every request for a Qwen4
+model on an Ollama server therefore goes out with `draft_num_predict` 0, which
+is `/set parameter draft_num_predict 0` in `ollama run`. Where the card has room
+to spare, drafting can be faster; set the number yourself, for any model:
+
+```cpp
+cfg.providerOptions["draft_num_predict"] = int64_t{4};   // 0 turns it off
+```
+
+In UltraAI it is a field of the endpoint (*Accounts > New endpoint*, *Tokens
+drafted ahead*, 0 to 64): left empty, the rule above holds.
+
+`ChatRequest::options` takes it for one request. Ollama drops the parameter
+without a word on `/v1/chat/completions`, so these requests go to its own
+`/api/chat`, with everything else in `options` passed on as a model parameter
+(`num_ctx`, `top_k`, ...); all others keep the `/v1` way. A model is known as
+Qwen4 by its name. The `openai` provider with an Ollama `baseUrl` does the same.
+Pictures go to `/api/chat` as bytes, not as an address. vLLM and llama.cpp's
+server decide about drafting when they start, and the `local` runtime's engine
+does not draft unless a catalogue entry's `engineArgs` ask for it.
+
+For the Qwen models Alibaba Cloud hosts, use `qwen-cloud`, below. For Qwen
+models UltraAI downloads and runs itself, use `local`: its catalogue has them
+from 1.7B to 35B, Qwen4 among them, with Qwen3-VL for pictures.
+
+---
+
+## `qwen-cloud` — hosted Qwen (Alibaba Cloud Model Studio)
+
+Header: `UltraAIQwenCloud.h`. The Qwen models Alibaba Cloud serves through
+its DashScope API: chat, embeddings, images and speech. Cloud provider; a key
+is required, and the canonical vault reference `ai.qwen-cloud.api_key` is used
+when the config names neither a key nor a reference. The text-LLM translator
+is available under the same id.
+
+```cpp
+TextLLMConfig cfg;
+cfg.providerId = "qwen-cloud";   // key: ai.qwen-cloud.api_key
+auto llm = CreateTextLLM(cfg);
+
+ChatRequest req;
+Message m; m.role = Role::User; m.text = "summarise this changelog";
+req.messages.push_back(std::move(m));
+ChatResponse resp = llm->Chat(req);
+```
+
+**Region.** A key belongs to the region it was made in and is refused in
+another. `baseUrl` chooses the region:
+
+| `baseUrl` | Region |
+|---|---|
+| empty, or `https://dashscope-intl.aliyuncs.com` | Singapore (international) |
+| `https://dashscope-us.aliyuncs.com` | United States |
+| `https://dashscope.aliyuncs.com` | mainland China |
+| `https://cn-hongkong.dashscope.aliyuncs.com` | Hong Kong |
+| `https://<workspace>.<region>.maas.aliyuncs.com` | a workspace's own address |
+
+An address copied from the service's documentation works as it stands: a
+trailing `/compatible-mode/v1` or `/api/v1` is taken off.
+
+**Models.** Any model id of the service can be named; these are the defaults:
+
+| Capability | Default model | Others `GetCapabilities()` lists |
+|---|---|---|
+| `ITextLLM` | `qwen3.8-flash` | `qwen3.8-max`, `qwen4-max`, `qwen3.7-plus`, `qwen3.7-flash` |
+| `IEmbeddings` | `text-embedding-v4` | |
+| `IImageGen` | `qwen-image-3.0` | `qwen-image-3.0-pro`, `qwen-image-2.0`, `qwen-image-2.0-pro` |
+| `ITextToSpeech` | `qwen-audio-3.1-tts-flash` | `qwen-audio-3.1-tts-plus`, `qwen-audio-3.0-tts-flash`, `qwen-audio-3.0-tts-plus`, `qwen3-tts-flash` |
+| `ISpeechToText` | `qwen-audio-3.1-asr-flash` | `qwen-audio-3.0-asr-flash` |
+
+**Option keys** (provider options or per request) go into the request as they
+are, so whatever the service adds later is reachable too:
+
+| Capability | Keys |
+|---|---|
+| `ITextLLM` | `enable_thinking` (bool), `thinking_budget` (int), `enable_search` (bool) |
+| `IImageGen` | `prompt_extend` (bool: the service rewrites a short prompt), `watermark` (bool) |
+| `ITextToSpeech` | any field of the request's `input` object |
+| `ISpeechToText` | `speaker_diarization_enabled` (bool), `keep_dialect` (bool), `vocabulary` (a JSON object of words and weights) |
+
+**Chat and embeddings** go over the service's OpenAI-compatible surface, so
+streaming, tools, structured output and pictures in a message work as with
+`openai`. The service takes ten texts per embedding request; `Embed()` splits
+a longer batch.
+
+**Images** (`TextToImage`, `ImageToImage`, `Variation`). The last two edit
+`sourceImage` as the prompt says; `ControlImage` entries of type `Reference`
+go along as further pictures. A mask, the other modes and the other control
+types return `ErrorCode::UnsupportedFormat`. `steps`, `guidanceScale`,
+`strength` and `outputFormat` have no equivalent and are ignored. The service
+answers with addresses that expire after a day, so the adapter downloads the
+pictures unless `returnAsUrl` is set. The request is answered when the
+pictures are finished: an untouched `timeoutMs` counts as five minutes here.
+
+```cpp
+ImageGenConfig cfg;
+cfg.providerId = "qwen-cloud";
+auto gen = CreateImageGen(cfg);
+
+ImageGenRequest req;
+req.prompt = "a lighthouse at dusk, watercolour";
+req.width  = 1792;
+req.height = 1024;
+ImageGenResponse resp = gen->Generate(req);   // resp.images[0].image.bytes
+```
+
+**Speech synthesis.** The `qwen-audio` (and `cosyvoice`) models answer in MP3,
+WAV, Opus and 16-bit PCM, one-shot or streamed. `speed` and `pitch` are held
+within the service's half to double, `style` is an instruction such as "speak
+calmly" and `language` is a hint. `qwen3-tts` models answer in WAV and stream
+24 kHz PCM; `speed`, `pitch`, `volume` and `style` do not reach them. A format
+the model cannot answer in, and SSML, return `ErrorCode::UnsupportedFormat`.
+The service has no call that lists its voices: `ListVoices()` returns the
+known ones of the configured model, its default first, and any other voice id
+can be passed as `voiceId`. `CloneVoice()` is not supported.
+
+**Speech recognition** takes a recording: MP3, WAV, FLAC, Opus, Ogg, M4A, WebM,
+AAC or AMR, as bytes or by address. The answer is the text alone, without
+segments or word timings. Raw PCM and `translateToEnglish` return
+`ErrorCode::UnsupportedFormat`; `StartLiveTranscribe()` reports an error, as
+live recognition is a separate WebSocket API.
+
+**Errors.** The service's own code is in `Error::providerCode`
+(`DataInspectionFailed`, `Arrearage`, `Throttling.RateQuota`), and
+`Error::code` is chosen by it: a refused text or picture is `ContentFiltered`,
+an unpaid account `QuotaExceeded`. That holds for errors the service sends
+inside an HTTP 200 as well.
+
+**Routing.** The provider is a cloud one: an empty `providerId` reaches it
+only where cloud fallback is allowed.
 
 ---
 

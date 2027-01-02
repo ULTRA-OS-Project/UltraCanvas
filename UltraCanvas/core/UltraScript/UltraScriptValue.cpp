@@ -1,7 +1,5 @@
 // core/UltraScript/UltraScriptValue.cpp
 // UltraScript values: see UltraScriptValue.h.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraScript/UltraScriptValue.h"

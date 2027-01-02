@@ -1,9 +1,5 @@
 // Apps/DemoApp/UltraCanvasERDiagramExamples.cpp
 // Examples for UltraCanvasERDiagram v1.0.0
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the tabs, the
-//                  button bar and the status line in one card, the button bar
-//                  wraps and the status line sizes to its text
-// Last Modified: 2026-10-23
 //
 // One tab per reference diagram from the feature proposal
 // (Docs/UltraCanvas/UltraCanvasERDiagramProposal.md §2), so every Phase 1

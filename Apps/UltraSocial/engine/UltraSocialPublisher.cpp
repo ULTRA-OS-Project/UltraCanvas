@@ -1,10 +1,15 @@
 // Apps/UltraSocial/engine/UltraSocialPublisher.cpp
-// Version: 0.1.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialPublisher.h"
 
 #include "UltraSocialComposer.h"
 #include "UltraSocialConnector.h"
+#include "UltraSocialWebUtil.h"
+
+#include "UltraLocalisation/UltraLocalisation.h"
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
 
 namespace UltraSocial {
 
@@ -20,7 +25,7 @@ HistoryEntry PublishOne(Store& store,
     auto connector = CreateConnector(account.network);
     if (!connector) {
         entry.text  = draft.text;
-        entry.error = "no connector for this network";
+        entry.error = Tr("this version cannot post to this network");
         store.AddHistory(entry);
         return entry;
     }
@@ -35,7 +40,7 @@ HistoryEntry PublishOne(Store& store,
     if (!problems.empty()) {
         entry.error = problems.front();
     } else if (!vault.Retrieve(account.accountId, credentials)) {
-        entry.error = "no stored credentials — remove and re-add the account";
+        entry.error = NoStoredSignIn().message;
     } else {
         PostResult posted;
         auto result = connector->PublishPost(account, credentials, post, posted);
@@ -75,7 +80,7 @@ FlushStats FlushDueOutbox(Store& store, CredentialVault& vault, int64_t now) {
             gone.network    = queued.network;
             gone.text       = queued.draft.text;
             gone.mediaCount = static_cast<int>(queued.draft.media.size());
-            gone.error      = "account was removed before the scheduled post";
+            gone.error      = Tr("the account was removed before the scheduled post");
             store.AddHistory(gone);
             store.RemoveOutbox(queued.id);
             ++stats.abandoned;
@@ -97,7 +102,7 @@ FlushStats FlushDueOutbox(Store& store, CredentialVault& vault, int64_t now) {
         if (!problems.empty()) {
             error = problems.front();
         } else if (!vault.Retrieve(account->accountId, credentials)) {
-            error = "no stored credentials — remove and re-add the account";
+            error = NoStoredSignIn().message;
         } else {
             auto result = connector->PublishPost(*account, credentials, post,
                                                  posted);
@@ -122,8 +127,7 @@ FlushStats FlushDueOutbox(Store& store, CredentialVault& vault, int64_t now) {
             store.RemoveOutbox(queued.id);
             ++stats.published;
         } else if (queued.attempts + 1 >= kOutboxMaxAttempts) {
-            entry.error = error + " (gave up after " +
-                          std::to_string(queued.attempts + 1) + " attempts)";
+            entry.error = TrF("{0} (gave up after {1} attempts)", error, queued.attempts + 1);
             store.AddHistory(entry);
             store.RemoveOutbox(queued.id);
             ++stats.abandoned;

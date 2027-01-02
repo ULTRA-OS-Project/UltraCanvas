@@ -5,29 +5,6 @@
 // border *visual* properties, render context, window, tooltip) stay on
 // this class; geometry, box model, identifier, parent link, z-index live
 // on the engine base.
-// Version: 4.14.0 - IsPointerOver: the pointer is over this element or one inside it
-// Version: 4.13.0 - OnWheelTravel: an element that scrolls or zooms takes a wheel event's measured
-//                   travel; every other one keeps getting whole steps through OnEvent
-// Version: 4.12.0 - EndScrollByTouch: a scroll view that settles itself learns when the finger lets go
-// Version: 4.11.0 - ForgetDestroyedWindow: an element whose window is being destroyed forgets it,
-//                   and every element inside it, without SetWindow's work
-// Version: 4.10.0 - finger-drag scrolling: CanScrollByTouch / ScrollByTouch for a scroll view,
-//                   ClaimsTouchDrag for an element that uses a finger's drag itself
-// Version: 4.9.0 - GetAccessiblePartsInterface / GetAccessibleTableInterface: what an element draws itself
-// Version: 4.8.0 - WarnIfIdentifierReadsAsText, for the one-string constructors: one string is an
-//                  element's identifier, on every element
-// Version: 4.7.1 - whether a new element follows the theme is kept in the library, not in a
-//                  header's inline function: on Windows the program had a copy of its own
-// Version: 4.7.0 - SetFollowThemeByDefault: whether a new element follows the theme (the policy sets it);
-//                  ApplyThemeIfFollowing for a constructor's tail; StyleSetByHand: a style set by hand stops the following
-// Version: 4.6.0 - SetFollowTheme / ApplyTheme / OnThemeChanged: an element that follows the current UltraCanvasTheme
-// Version: 4.5.0 - the size-only constructor is border-box too, like the full-rect one
-// Version: 4.4.0 - GetPopupShadow: a soft drop shadow the window paints under a popup
-// Version: 4.3.1 - default bodies mark unused parameters (void): no -Wunused-parameter
-// Version: 4.3.0 - accessible name/description overrides, toggle state, range value, value text and default action
-// Version: 4.2.0 - ArrangeOwnBox: take a box without laying the children out
-// Version: 4.1.0 - SetBorderRadius: rounded corners without a border
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -353,6 +330,8 @@ namespace UltraCanvas {
         }
 
         // ===== BORDER SETTERS =====
+        // A radius is a number of pixels, or one of ThemeRadius for the
+        // corners the theme gives a control, a surface or a mark.
         void SetBorders(float width, const Color& color = Colors::Black, float borderRadius = 0.0f, const UCDashPattern& dash = UCDashPattern()) {
             SetBorderLeft(width, color, borderRadius, dash);
             SetBorderRight(width, color, borderRadius, dash);

@@ -1,10 +1,6 @@
 // Apps/DemoApp/UltraCanvasCircularProgressChartExamples.cpp
 // Circular progress chart demonstration: concentric rings, single ring,
 // progress pie and the extended donut KPI pie.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the controls
-//                  and each example in a card, rows that wrap, text sized to fit
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

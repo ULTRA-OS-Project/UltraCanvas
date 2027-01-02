@@ -2,9 +2,6 @@
 // The functions every UltraScript has: text, numbers, lists, colours, points
 // and rectangles. Written as functions - length(name) - and most of them also
 // behind a value: name.length(), list.append(4).
-// Version: 1.1.0 - rangeTo
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraScript/UltraScriptObject.h"

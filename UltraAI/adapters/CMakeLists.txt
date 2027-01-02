@@ -41,6 +41,10 @@ if(ULTRAAI_ADAPTER_QWEN)
     add_subdirectory(qwen)
 endif()
 
+if(ULTRAAI_ADAPTER_QWENCLOUD)
+    add_subdirectory(qwencloud)
+endif()
+
 if(ULTRAAI_ADAPTER_COLIBRI)
     add_subdirectory(colibri)
 endif()
@@ -49,10 +53,15 @@ if(ULTRAAI_ADAPTER_COMFYUI)
     add_subdirectory(comfyui)
 endif()
 
+if(ULTRAAI_ADAPTER_SDCPP)
+    add_subdirectory(sdcpp)
+endif()
+
 # The local runtime (engines and models downloaded on demand, run as
 # supervised processes) and the `local` provider on it. The runtime needs
 # UltraAI_AdapterShared and the siblings of the shared core; the adapter
-# needs the OpenAI one. Each skips itself with a message when it cannot
+# needs the OpenAI one, and makes pictures when the stable-diffusion.cpp one
+# is there. Each skips itself with a message when it cannot
 # build.
 if(ULTRAAI_LOCAL_RUNTIME)
     add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../runtime" "${CMAKE_CURRENT_BINARY_DIR}/runtime")

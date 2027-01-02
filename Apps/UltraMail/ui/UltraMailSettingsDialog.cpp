@@ -31,49 +31,6 @@
 // at the foot of the page in its own tinted block - the notes that explain
 // the setting. A page's "Restore default ..." button sits at the left end of
 // the bottom bar, opposite Close. Changes apply live and are saved at once.
-// Version: 1.24.0 - every text goes through Tr
-// Version: 1.23.0 - Spam/scam warnings: "Re:" or "Fw:" from a sender never written to
-//                   (strangerReplies)
-// Version: 1.23.0 - Display > Theme: System, Light or Dark for UltraMail alone (MakeAppLookPage)
-// Version: 1.22.0 - Spam/scam warnings: fake designer goods (counterfeits), SEO offers
-//                   from strangers (seoOffers); that page's switches and every page's
-//                   "Restore default" button go through Tr
-// Version: 1.21.0 - the window's colours are the look's and follow a change of it (UltraMailTheme.h
-//                   Follow): a dark desktop gives a dark settings window, the light look
-//                   keeps its colours; the gear button too
-// Version: 1.20.0 - Display > Email warnings: which kinds of warning the strip above
-//                   a message shows (phishing, scam, love scam, loan, crypto, other)
-// Version: 1.19.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation)
-// Version: 1.18.0 - Mail > Proxy: the proxy the mail servers are reached through,
-//                  shared by every ULTRA OS application (MakeProxySettingsPage)
-// Version: 1.17.0 - Handling > Email send notification: a popup window or the
-//                   status bar
-// Version: 1.16.0 - Privacy > Primary Password: set, change and remove it
-// Version: 1.15.0 - Reading > Attachments: at the bottom or on the right side
-// Version: 1.14.0 - the sections in the tree carry icons (media/icons/ultramail/
-//                   section-*)
-// Version: 1.13.0 - Spam/scam warnings: a switch of its own for loan and credit offers
-// Version: 1.12.0 - Mail > Connection: how long alerts about failed mail checks
-//                   wait after the computer was switched on (a dropdown, off
-//                   to 10 minutes)
-// Version: 1.11.0 - Privacy > Sender icons: both downloads are off by default,
-//                   and "Restore default" turns them off
-// Version: 1.10.0 - Display > Treeview: the current account or all accounts
-// Version: 1.9.1 - the tree names the page "Trusted & blocked": the whole title
-//                  did not fit the tree; a page taller than the window scrolls
-// Version: 1.9.0 - Warnings > Trusted and blocked senders
-// Version: 1.8.0 - Warnings > Spam/scam warnings: one switch per kind of warning
-// Version: 1.7.0 - Display > Notifications: new mail on screen, or not
-// Version: 1.6.0 - Privacy > Sender icons: the website icons of other senders
-// Version: 1.5.0 - Mail > New mail: how often new mail is checked (a dropdown,
-//                  20 seconds to 10 minutes)
-// Version: 1.4.0 - Reading > Waiting for reply: which unanswered mail counts
-//                  (its age, only people written to)
-// Version: 1.3.0 - Display > Links: a link's address in the status bar or a tooltip
-// Version: 1.2.0 - Reading > Layout: the folder tree's width (fit to the names,
-//                  or fixed pixels)
-// Version: 1.1.0 - MakeGearButton: the one gear, for the toolbar and the start page
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraMailSettingsDialog.h"
@@ -414,7 +371,6 @@ namespace {
                                                   std::function<void()> onClick) {
         auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, width, 28, label);
         b->SetFontSize(kTextFontSize);
-        b->SetCornerRadius(4.0f);
         StyleQuietButton(b, /*withText=*/true);
         if (onClick) b->SetOnClick(std::move(onClick));
         b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
@@ -1735,7 +1691,6 @@ void SettingsDialog::Show(UltraCanvasWindowBase* parent, Preferences* prefs,
 std::shared_ptr<UltraCanvasButton> SettingsDialog::MakeGearButton(
         const std::string& id, float height, std::function<void()> onClick) {
     auto gear = std::make_shared<UltraCanvasButton>(id, 0, 0, 30, height, "");
-    gear->SetCornerRadius(4.0f);
     StyleQuietButton(gear, /*withText=*/false);
     gear->SetIcon(NormalizePath(GetResourcesDir() + "media/icons/settings.svg"));
     gear->SetIconSize(15, 15);

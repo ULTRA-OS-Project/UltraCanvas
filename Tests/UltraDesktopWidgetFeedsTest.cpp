@@ -22,31 +22,6 @@
 // offers (or those of the country or language `text`, or with it in their address) the way a news
 // card does and names the ones that do not answer with headlines. It fails when more than one in a hundred
 // seems gone.
-// Version: 1.17.0 - Asia and Australia as a map and as a globe: a picture out of a web map's tiles
-//                  (EarthTilesOf, EarthPictureOfTiles); the kept globes move (MoveOldGlobes)
-// Version: 1.16.0 - a picture of the Earth as a file for UltraViewer (EarthPictureToOpen)
-// Version: 1.15.0 - the pictures of the Earth that are kept (EarthArchive) and the period an Earth card shows
-// Version: 1.14.1 - --check-sources: a feed is gone only when something proves it (IsGone); whatever else a
-//                  publisher answers the machine that asks is undecided
-// Version: 1.14.0 - the news feeds by country (NewsCountries, NewsIn), the countries themselves
-// Version: 1.13.0 - the first board laid out (LayOutFirstBoard, FirstNewsSource), a weather card's own
-//                  place, the clock's designs
-// Version: 1.12.0 - the news feeds offered (NewsLanguages, NewsLanguagesFor); --check-sources
-// Version: 1.11.0 - exchange rates, the "currencies" card across a save
-// Version: 1.10.0 - Europe and Africa as a globe; the site of a news feed, how a news card shows its headlines
-// Version: 1.9.0 - a round Earth is shown whole as the background, with black space
-// Version: 1.8.0 - the Earth over Europe alone and over India; the pictures and settings of the live background
-// Version: 1.7.0 - the Earth's pictures of EUMETSAT and JMA
-// Version: 1.6.0 - the CO2 level of every year since 1880
-// Version: 1.5.0 - commodities, the Earth's pictures, the CO2 level; a day whose close is not
-//                  given yet, a future's settlement
-// Version: 1.4.0 - stock indexes: the closes' days, a day listed twice, the "indexes" card
-// Version: 1.3.0 - the memory widget: SharesOfMemory, the "memory" card across a save
-// Version: 1.2.1 - the system monitor's network rates (TrafficBetween)
-// Version: 1.2.0 - ULTRA OS News (ParseUltraNews, NewsDay), the "ultranews" card on the first board
-// Version: 1.1.0 - air quality, the system monitor
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraDesktopCountries.h"
@@ -1591,6 +1566,55 @@ void TestFirstBoard() {
           "a language without feeds: the BBC's; English in Germany: German news in English");
 }
 
+// Where a new card goes: into the room in sight, and only without any under the others.
+void TestRoomForNewCard() {
+    std::cout << "Room for a new card\n";
+    using Rect = WidgetSettings::CardRect;
+    constexpr float kWidth = WidgetSettings::kCardWidth, kGap = WidgetSettings::kCardGrid;
+    const auto find = [](const std::vector<Rect>& taken, const std::string& kind, float width = 1100, float height = 1028) {
+        return WidgetSettings::FindPlace(taken, kWidth, WidgetSettings::UsualHeight(kind),
+                                         WidgetSettings::LeastHeight(kind), width, height);
+    };
+    const auto at = [](const Rect& r, float x, float y, float height) { return r.x == x && r.y == y && r.height == height; };
+    const auto apart = [](const Rect& r, const std::vector<Rect>& taken) {
+        return std::all_of(taken.begin(), taken.end(), [&](const Rect& t) {
+            return r.x >= t.x + t.width + kGap || t.x >= r.x + r.width + kGap || r.y >= t.y + t.height + kGap ||
+                   t.y >= r.y + r.height + kGap;
+        });
+    };
+    // Three columns: x = 16, 368 and 720; cards in sight end at 1008.
+    const std::vector<Rect> full = {{16, 16, kWidth, 992}, {368, 16, kWidth, 992}, {720, 16, kWidth, 992}};
+    Check(at(find({}, "clock"), 16, 16, 320), "an empty board: the top left");
+    Check(at(find({full[0], full[2]}, "earth"), 368, 16, 512), "a column that is free");
+    Check(at(find({full[0], full[1], {720, 16, kWidth, 400}}, "radio"), 720, 432, 464), "the room under a short card");
+    const std::vector<Rect> between = {full[0], full[1], {720, 16, kWidth, 304}, {720, 656, kWidth, 352}};
+    Check(at(find(between, "news"), 720, 336, 304) && at(find(between, "commodities"), 720, 336, 304),
+          "a list is made lower for a gap of 304 between two cards");
+    Check(at(find(between, "clock"), 16, 1024, 320), "a clock is not: it goes under the others");
+    Check(at(find({full[0], full[1], {720, 16, kWidth, 304}, {720, 640, kWidth, 368}}, "news"), 16, 1024, 480),
+          "nor is a list to less than can be read in");
+    const std::vector<Rect> lower = {full[0], {368, 16, kWidth, 608}, {720, 16, kWidth, 656}};
+    Check(at(find(lower, "radio"), 368, 640, 368), "of several such places it gets the tallest");
+    Check(at(find(lower, "memory"), 368, 640, 352), "a card that fits it keeps its height");
+    Check(at(find(full, "radio"), 16, 1024, 464), "a full board: under the others");
+    Check(at(find({{16, 16, kWidth, 600}}, "clock", 360, 700), 16, 640, 320), "a board narrower than a card: under the others");
+    Check(apart(find({{10, 20, 500, 333}, {640, 7, kWidth, 450}}, "co2"), {{10, 20, 500, 333}, {640, 7, kWidth, 450}}),
+          "cards that are off the grid keep their gap too");
+    // A card taken off the first board leaves its place to the next of its kind.
+    bool back = true;
+    WidgetSettings board;
+    board.LayOutFirstBoard(1820, 1028);
+    for (const DesktopWidget& gone : board.board) {
+        std::vector<Rect> taken;
+        for (const DesktopWidget& w : board.board) {
+            if (w.id != gone.id) taken.push_back({w.x, w.y, kWidth, w.height});
+        }
+        const Rect place = find(taken, gone.kind, 1820);
+        back = back && apart(place, taken) && place.x == gone.x && place.y == gone.y;
+    }
+    Check(back, "the first board: each card taken off and added again is back in its place");
+}
+
 // A weather card for a place of its own, and the clock's designs, across a save.
 void TestPlacesAndDesigns() {
     std::cout << "Weather cards for other places, the clock's designs\n";
@@ -1792,6 +1816,7 @@ int main(int argc, char** argv) {
     TestTraffic();
     TestSettings();
     TestFirstBoard();
+    TestRoomForNewCard();
     TestPlacesAndDesigns();
     TestRadioCard();
     TestStocksKey();

@@ -3,8 +3,6 @@
 // buffer and back in every sample type, sound files read and written under a
 // name in Thai with an emoji, and the envelope handed to the waveform element.
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCanvasAudioFXBridge.h"
 #include "UltraCanvasAudioDevices.h"

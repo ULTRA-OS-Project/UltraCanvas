@@ -1,14 +1,5 @@
 // include/UltraCanvasPasswordStrengthMeter.h
 // Visual password strength indicator component
-// Version: 1.3.0 - the text shows: LayoutBar puts it under the bar where the element is tall enough and
-//                  beside the bar where it is not (it was drawn below the element's edge and cut away),
-//                  the ring leaves room for the word under it; GetContentHeight; the words in the
-//                  person's language; SetStrength sets the word and the colour too
-// Version: 1.2.0 - StrengthMeterConfig::FromTheme, ApplyTheme: the meter follows the theme (its track was
-//                  near white and its text dark grey under a dark look too)
-// Version: 1.1.1 - the usage notes drop the numeric id the factories do not take
-// Version: 1.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -37,7 +28,7 @@ namespace UltraCanvas {
         bool showPercentage = false;            // Show "45%" text
         bool animateTransitions = false;         // Smooth color transitions
         float animationDuration = 0.3f;         // Animation duration in seconds
-        int borderRadius = 4;                   // Border radius in pixels
+        int borderRadius = 4;                   // Own corners: the bar's round ends, in pixels
         int height = 8;                         // Height for bar styles
 
         // Thresholds for strength levels (0-100)

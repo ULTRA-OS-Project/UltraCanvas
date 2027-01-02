@@ -1,8 +1,4 @@
 // UltraAI/adapters/marian/src/MarianLanguageGuess.cpp
-// Version: 0.3.0 - Japanese and Chinese, by their characters
-// Version: 0.2.0 - 41 languages; the writer's other messages count unless this one speaks against them
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "MarianLanguageGuess.h"

@@ -1,12 +1,12 @@
 // Apps/UltraAIServerAdmin/core/ModelServerClient.cpp
 // The model server's admin API over UltraNet (ModelServerClient.h).
-// Version: 0.1.0
 // Author: UltraAI Module
 
 #include "ModelServerClient.h"
 
 #include "UltraCrypt/UltraCryptCore.h"
 #include "UltraNet/UltraNetHttp.h"
+#include "UltraNet/UltraNetResultText.h"
 
 #include <algorithm>
 #include <cctype>
@@ -130,7 +130,7 @@ Reply ModelServerClient::Send(const std::string& method, const std::string& path
     reply.status = response.statusCode;
     if (!response.IsComplete() || response.statusCode == 0) {
         reply.error = "network";
-        reply.message = response.transferError.empty() ? "The server did not answer." : response.transferError;
+        reply.message = UltraNet_FailureText(response);
         return reply;
     }
     const std::string text = response.GetBodyAsString();

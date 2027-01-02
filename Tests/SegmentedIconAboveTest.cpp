@@ -20,10 +20,6 @@
 //
 // Usage: SegmentedIconAboveTest
 // Exit code is the number of failed checks.
-// Version: 1.1.0 - captions drawn smaller to fit (minFontSize)
-// Version: 1.0.1 - the room above and below may differ either way (a descender's reach is the font's)
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSegmentedControl.h"

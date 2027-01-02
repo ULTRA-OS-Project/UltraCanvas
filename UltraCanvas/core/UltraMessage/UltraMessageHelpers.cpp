@@ -2,8 +2,6 @@
 // The C++ convenience layer of UltraMessageEndpoint.h: the RAII Endpoint and
 // Subscription, and the typed helpers that build and parse the well-known
 // topic bodies so no application assembles the feed's JSON by hand.
-// Version: 0.1.1 - a system notification's appIcon
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraMessage/UltraMessageEndpoint.h"

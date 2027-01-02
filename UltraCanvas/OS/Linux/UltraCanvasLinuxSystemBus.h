@@ -4,11 +4,6 @@
 // shared GDBus connection held for the process's life, and synchronous
 // calls with a deadline whose errors come back as sentences. Not a public
 // header.
-// Version: 1.1.0 - "The system bus is not reachable" and "no answer" are
-//   translated (Tr): they end up inside the sentences the wireless and the
-//   removable-drives backends show the person
-// Version: 1.0.0
-// Last Modified: 2026-10-31
 // Author: UltraCanvas Framework
 #pragma once
 

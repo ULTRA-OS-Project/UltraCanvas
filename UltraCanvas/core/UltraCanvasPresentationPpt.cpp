@@ -5,10 +5,6 @@
 // freeforms, shape types) is the .doc reader's, shared through
 // Plugins/Documents/Word/UltraCanvasOfficeArt.h.
 // Specification: [MS-PPT], [MS-ODRAW].
-// Version: 1.1.0 - a shape of its own outline (type 0xFFF, LibreOffice's) drawn from its vertices and
-//                  formulas; a freeform of no stated geometry space no longer refused
-// Version: 1.0.0
-// Last Modified: 2026-12-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPresentationPpt.h"
@@ -1425,6 +1421,141 @@ private:
         }
     }
 
+    // The DrawingML adjust values of a preset shape type's stated ones. An
+    // MS-ODRAW value is a place in the 21600-unit box stretched over the
+    // shape (where an arrow's head starts, the x of a hexagon's corner, a
+    // callout's tip); DrawingML's is a share of a side, most of the shorter
+    // side. Only the types whose features match one to one; a value not
+    // stated (and every other type) keeps the preset's default.
+    static std::vector<DrawingMLAdjustValue> PresetAdjustOfShapeType(int type, const OfficeArt::ShapeProperties& p,
+                                                                     double w, double h) {
+        std::vector<DrawingMLAdjustValue> out;
+        if (p.adjustStated == 0 || w <= 0 || h <= 0) return out;
+        const bool first = (p.adjustStated & 1) != 0, second = (p.adjustStated & 2) != 0,
+                   third = (p.adjustStated & 4) != 0;
+        // A value the shape leaves out is [MS-ODRAW]'s default for its type,
+        // where a DrawingML value is worked out from two of them.
+        auto value = [&](int i, double fallback) {
+            return (p.adjustStated & (1u << i)) != 0 ? static_cast<double>(p.adjustValues[i]) : fallback;
+        };
+        const double v1 = p.adjustValues[0], v2 = p.adjustValues[1], v3 = p.adjustValues[2];
+        const double ss = std::min(w, h), acrossW = w / ss, acrossH = h / ss;
+        auto share = [](double v) { return v / 21600.0 * 100000.0; };
+        auto add = [&](bool stated, const char* name, double value) {
+            if (stated) out.push_back({name, std::round(value)});
+        };
+        switch (type) {
+            case 2:                                           // roundRectangle: the corner
+            case 5:                                           // isocelesTriangle: the apex
+            case 10:                                          // octagon: the corners cut
+            case 11:                                          // plus: the arms' inset
+                add(first, "adj", share(v1));
+                break;
+            case 7:                                           // parallelogram: the slant
+            case 9:                                           // hexagon: the corners' inset
+                add(first, "adj", share(v1) * acrossW);
+                break;
+            case 15:                                          // homePlate: where the point starts
+            case 55:                                          // chevron
+                add(first, "adj", share(21600 - v1) * acrossW);
+                break;
+            case 13:                                          // rightArrow: head from x, shaft from y
+                add(second, "adj1", share(21600 - 2 * v2));
+                add(first, "adj2", share(21600 - v1) * acrossW);
+                break;
+            case 66:                                          // leftArrow: head to x
+                add(second, "adj1", share(21600 - 2 * v2));
+                add(first, "adj2", share(v1) * acrossW);
+                break;
+            case 67:                                          // downArrow: head from y, shaft from x
+                add(second, "adj1", share(21600 - 2 * v2));
+                add(first, "adj2", share(21600 - v1) * acrossH);
+                break;
+            case 68:                                          // upArrow: head to y
+                add(second, "adj1", share(21600 - 2 * v2));
+                add(first, "adj2", share(v1) * acrossH);
+                break;
+            case 69:                                          // leftRightArrow: heads to x, shaft from y
+                add(second, "adj1", share(21600 - 2 * v2));
+                add(first, "adj2", share(v1) * acrossW);
+                break;
+            case 70:                                          // upDownArrow: shaft from x, heads to y
+                add(first, "adj1", share(21600 - 2 * v1));
+                add(second, "adj2", share(v2) * acrossH);
+                break;
+            case 61: case 62: case 63:                        // wedge callouts: the tail's tip
+                add(first, "adj1", share(v1 - 10800));
+                add(second, "adj2", share(v2 - 10800));
+                break;
+            // Stars: the inner corners' distance in from the outer ones (a
+            // radius of 10800 - v); DrawingML's radius is adj / 50000 of the
+            // outer. The four-point star's corners are at 7600 on each axis
+            // (10748 from the centre), not 10800.
+            case 187:                                         // seal4
+                add(first, "adj", share(10800 - v1) * 7600.0 * std::sqrt(2.0) / 10800.0);
+                break;
+            case 18: case 58: case 59: case 92: case 60:      // seal, seal8, seal16, seal24, seal32
+                add(first, "adj", share(10800 - v1));
+                break;
+            // Ribbons: the middle band's edge at x (its width 21600 - 2v),
+            // and where it starts (ribbon: its top, the ends hanging
+            // 21600 - v below; ribbon2: its bottom).
+            case 53:                                          // ribbon
+                add(second, "adj1", share(v2));
+                add(first, "adj2", share(21600 - 2 * v1));
+                break;
+            case 54:                                          // ribbon2
+                add(second, "adj1", share(21600 - v2));
+                add(first, "adj2", share(21600 - 2 * v1));
+                break;
+            // Curved ribbons: also the curve's depth (ellipseRibbon: the
+            // ends' bottom, 21600 - v; ellipseRibbon2: their top, v).
+            case 107:                                         // ellipseRibbon
+                add(second, "adj1", share(v2));
+                add(first, "adj2", share(21600 - 2 * v1));
+                add(third, "adj3", share(21600 - v3));
+                break;
+            case 108:                                         // ellipseRibbon2
+                add(second, "adj1", share(21600 - v2));
+                add(first, "adj2", share(21600 - 2 * v1));
+                add(third, "adj3", share(v3));
+                break;
+            // Waves: the ends' distance in from the edge (v1; the text 2 v1
+            // in), and the sideways shift, 2 (v2 - 10800) - which end moves
+            // by the same sign in both.
+            case 64: case 188:                                // wave, doubleWave
+                add(first, "adj1", share(v1));
+                add(second, "adj2", share(v2 - 10800));
+                break;
+            // Scrolls: the roll, v in from each side in that side's units -
+            // stretched with the box, where DrawingML's is round, measured in
+            // the shorter side: kept where the body's long edges are, v in
+            // across the shorter side.
+            case 97: case 98:                                 // verticalScroll, horizontalScroll
+                add(first, "adj", share(v1));
+                break;
+            // Curved arrows: v1 the head's near side (its width 21600 - v1,
+            // its tip half way to the far side), v2 the body's far edge (its
+            // thickness 2 v2 - 21600 - v1), v3 where the head starts along
+            // the arrow (from the start for left and up, the head's length
+            // 21600 - v3 for right and down). DrawingML measures all three
+            // in the shorter side; the body and head across the arrow.
+            case 102: case 103: case 104: case 105: {         // curvedRight-, Left-, Up-, DownArrow
+                const double across = type == 102 || type == 103 ? acrossH : acrossW;
+                const double along = type == 102 || type == 103 ? acrossW : acrossH;
+                const double head = value(0, 12960), body = value(1, 19440);
+                if (first || second) {
+                    add(true, "adj1", share(2 * body - 21600 - head) * across);
+                    add(true, "adj2", share(21600 - head) * across);
+                }
+                add(third, "adj3", share(type == 102 || type == 105 ? 21600 - v3 : v3) * along);
+                break;
+            }
+            default: break;
+        }
+        return out;
+    }
+
     // A freeform's outline - unless its points are formulas (pGuides, which
     // LibreOffice writes for its own shapes) or lie outside its geometry's
     // space: such an outline is left out, and the shape drawn as its box.
@@ -1515,6 +1646,8 @@ private:
         } else if (const char* preset = OfficeArt::PresetOfShapeType(raw.type)) {
             const std::string name = preset;
             if (name != "rect") shape.geometry = name;
+            shape.adjustValues = PresetAdjustOfShapeType(raw.type, p, static_cast<double>(shape.width),
+                                                         static_cast<double>(shape.height));
         } else if (!p.vertices.empty()) {
             shape.customPath = Freeform(p);
         }

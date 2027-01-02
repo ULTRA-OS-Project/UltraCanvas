@@ -3,8 +3,6 @@
 // end against a fake Nextcloud (MKCOL, PUT, OCS POST in order), and a shared
 // service keeping its stores for a thread that outlives its maker, and the
 // transfers a host asks about before it quits.
-// Version: 0.3.0
-// Last Modified: 2026-10-17
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

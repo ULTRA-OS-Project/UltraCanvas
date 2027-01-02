@@ -1,3 +1,8 @@
+#### 2027-01-02 *0.2.4*
+- **A lost connection, and a sign-in that the browser did not complete, are
+  explained in the system's language**, no longer in the network library's
+  English.
+
 #### 2026-12-28 *0.2.3*
 - **One sign-in is enough for UltraAffiliates too.** Signing in on this
   machine asks for the permission the affiliate programme's application

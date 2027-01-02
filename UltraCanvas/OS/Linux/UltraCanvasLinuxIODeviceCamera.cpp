@@ -1,7 +1,6 @@
 // OS/Linux/UltraCanvasLinuxIODeviceCamera.cpp
 // V4L2 camera backend: enumeration, capability walk, mmap streaming capture
 // and UVC controls.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #ifdef __linux__

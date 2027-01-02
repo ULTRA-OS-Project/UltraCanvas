@@ -25,8 +25,6 @@
 #   ULTRAIM_TDLIB_LIBRARY  the shipped library's full path, "" when none
 #   ULTRAIM_TDLIB_STATUS   one line for the configure summary
 #
-# Version: 1.0.0
-# Last Modified: 2026-10-25
 # Author: UltraCanvas Framework / ULTRA OS
 
 set(ULTRAIM_TDLIB_VERSION "1.8.69")

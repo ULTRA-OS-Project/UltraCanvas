@@ -2,12 +2,6 @@
 // Small helpers shared by the module's own sources (not public API): JSON in
 // and out, RFC 3339 dates, query-string building, and what an upload tells
 // CloudService about itself (UploadReport).
-// Version: 0.7.0 - LinkEnd: when a share link ends, as the service says
-// Version: 0.6.0 - Failed: a failure's message in English and in the person's language
-// Version: 0.5.0 - LocalFileDates / GiveFileDates, ParseRfc3339 / ParseHttpDate:
-//                  a transfer keeps the file's dates
-// Version: 0.4.0 - UploadReport
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

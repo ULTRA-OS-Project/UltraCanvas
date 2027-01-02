@@ -1,7 +1,5 @@
 // Plugins/Charts/Engine/Charts/UltraCanvasImportancePerformanceChart.cpp
 // The importance-performance chart on the chart engine.
-// Version: 1.0.0
-// Last Modified: 2026-10-24
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasImportancePerformanceChart.h"

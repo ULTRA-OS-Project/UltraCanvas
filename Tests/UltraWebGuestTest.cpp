@@ -11,8 +11,6 @@
 // and the store (UltraWebStorage.cpp) on their own, the store's file in a
 // temporary folder.
 // Without a WebAssembly engine it checks that a start fails and says so.
-// Version: 0.2.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "host/UltraWebDemoApp.h"

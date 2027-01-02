@@ -4,8 +4,6 @@
 // glyph an italic bold 'x' is), the class of a directly typed character, the
 // named operators (\sin ...), and the named colours of xcolor.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-09
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -7,8 +7,6 @@
 // Everything here is pure: no database, no network, no UI. The UTC calendar
 // helpers at the bottom exist so bucketing is deterministic across machines
 // (a timetable must not change because the reader moved timezone).
-// Version: 0.2.0 - outgoing mail and its recipients; Correspondence
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

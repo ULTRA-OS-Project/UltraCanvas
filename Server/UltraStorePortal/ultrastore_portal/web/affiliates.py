@@ -3,24 +3,6 @@ boosts and the operator's review, block, ban and payouts
 (affiliates/services.py has the rules).
 
 Every page here is a 404 while ULTRASTORE_PORTAL_AFFILIATES is not 1.
-
-Version: 0.30.0 - the forms and the links are shared with the UltraAffiliates
-                  application's service (affiliates/forms.py, affiliates/links.py)
-Version: 0.14.0 - a Skrill address is asked for only while the store has a Skrill account
-Version: 0.13.0 - the affiliate's numbers for a period, by week, by campaign
-                  and by product; the statement as CSV and the payout's
-                  document; a QR code's colour and caption; the Skrill
-                  address; the publisher's report of an affiliate; the
-                  operator's reports, a ban's settlement, paying through
-                  Skrill, the risk score
-Version: 0.12.0 - the holdback in the statistics; the payouts, made for a
-                  day and marked paid, and an affiliate's statement; a
-                  link's QR code as a picture, and the page that makes a
-                  link with its campaign and its code
-
-Version: 0.11.0 - the last link a browser followed (for the binding), and
-                  an affiliate's customers by number
-Version: 0.10.0
 """
 
 from __future__ import annotations

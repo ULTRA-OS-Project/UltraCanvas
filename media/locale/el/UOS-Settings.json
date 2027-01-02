@@ -180,7 +180,7 @@
   "Screens": "Οθόνες",
   "Screens and layout": "Οθόνες και διάταξη",
   "Scrollbars": "Γραμμές κύλισης",
-  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners shape the scrollbars' ends for now; buttons and fields keep theirs.": "Οι γραμμές κύλισης που εμφανίζονται μόνο με τον δείκτη φαίνονται όταν ο δείκτης είναι πάνω από μια προβολή και όσο αυτή κυλά· η επιλογή Σύστημα κάνει ό,τι και αυτός ο υπολογιστής. Οι γωνίες διαμορφώνουν προς το παρόν τα άκρα των γραμμών κύλισης· τα κουμπιά και τα πεδία κρατούν τις δικές τους.",
+  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners are those of buttons, fields, lists and menus, and of the scrollbars' ends.": "Οι γραμμές κύλισης που εμφανίζονται μόνο με τον δείκτη φαίνονται όταν ο δείκτης είναι πάνω από μια προβολή και όσο αυτή κυλά· η επιλογή Σύστημα κάνει ό,τι και αυτός ο υπολογιστής. Οι γωνίες ισχύουν για τα κουμπιά, τα πεδία, τις λίστες και τα μενού, καθώς και για τα άκρα των γραμμών κύλισης.",
   "Search first, then choose the place here": "Αναζητήστε πρώτα και μετά επιλέξτε εδώ την τοποθεσία",
   "Searching...": "Αναζήτηση...",
   "Second battery warning": "Δεύτερη προειδοποίηση μπαταρίας",

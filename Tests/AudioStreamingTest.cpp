@@ -3,8 +3,6 @@
 // UltraCanvasAudioStreaming.h: the SPSC frame ring the player's sink is
 // built on, and the fixed-duration packetiser behind the recorder's live
 // capture mode. Header-only, so no audio backend or device is involved.
-// Version: 0.1.0
-// Last Modified: 2026-10-01
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAudioStreaming.h"

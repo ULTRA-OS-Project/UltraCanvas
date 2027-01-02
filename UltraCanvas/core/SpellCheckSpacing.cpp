@@ -1,8 +1,5 @@
 // core/SpellCheckSpacing.cpp
 // The space in the wrong place: a letter too early or too late, inside a word, or missing
-// Version: 1.0.1 - the word lists are longer; the repairs go by the same 3000 words as before
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "SpellCheckSpacing.h"

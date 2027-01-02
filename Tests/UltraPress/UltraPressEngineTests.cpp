@@ -7,17 +7,6 @@
 // is loaded as a real site. The deploy sends a published folder through a
 // recording uploader and, where UltraCloud is built, through the hosts onto
 // the in-memory provider.
-// Version: 0.11.0 - ImportPicture: a page's picture in a type browsers show
-// Version: 0.10.0 - an existing website: the folder's pages, where its links lead, a line of text changed in the
-//                   file's source and nowhere else, the charsets, undo, a file changed underneath
-// Version: 0.9.0 - the two outputs: HTML + JavaScript through UltraSite, WebAssembly's shadow; output and dark in the files
-// Version: 0.8.2 - a '\' in a file name off Windows: deployed, listed and named as itself
-// Version: 0.7.2 - the shadow's picture sizes
-// Version: 0.7.0 - text in a block: paragraphs, locations, block paths
-// Version: 0.6.0 - the media library
-// Version: 0.5.0 - the deploy and the hosts
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressBlocks.h"
 #include "UltraPressDeploy.h"

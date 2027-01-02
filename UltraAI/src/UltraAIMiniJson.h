@@ -4,8 +4,6 @@
 // module is standalone), yet two parts of it read JSON a model wrote: the
 // text-LLM translator (its reply) and the agent (tool-call arguments).
 // Not installed and not a public header.
-// Version: 0.1.0 - moved out of TextLLMTranslator.cpp for the agent
-// Last Modified: 2026-11-09
 // Author: UltraAI Module
 #pragma once
 

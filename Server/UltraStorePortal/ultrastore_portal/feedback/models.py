@@ -13,8 +13,6 @@ A person is the portal's own account: an item names its author's row, and
 the address an answer is mailed to is the account's, read when the mail is
 written - no copy of it is kept here. What others read beside a person's
 words (`author_name`) is written down with the words.
-
-Version: 0.1.0
 """
 
 from __future__ import annotations

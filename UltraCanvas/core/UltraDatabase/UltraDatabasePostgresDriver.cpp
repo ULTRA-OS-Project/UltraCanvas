@@ -28,9 +28,6 @@
 // the driver is simply not registered and an attempt to open a "postgresql"
 // connection reports that the driver is missing, which is a true answer rather
 // than a link error.
-// Version: 0.5.0 - through an SSH tunnel: hostaddr 127.0.0.1, the certificate checked against host
-// Version: 0.4.0 - server administration (sessions, settings, sizes)
-// Version: 0.3.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDatabase/UltraDatabaseCore.h"

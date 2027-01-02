@@ -1,8 +1,6 @@
 // Tests/UltraCloud/test_nextcloud.cpp
 // Nextcloud helpers: DAV URL, OCS form body, OCS answer parsing; and the
 // provider's share request against a fake HTTP function.
-// Version: 0.2.0 - the end the server gives a link
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

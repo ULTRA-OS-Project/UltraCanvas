@@ -3,11 +3,11 @@
 // stream callback rather than being given a file name, so a UTF-8 path opens
 // correctly on Windows (OpenFileUtf8) and the in-memory case costs nothing
 // extra.
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPdfSurface.h"
 #include "RenderContextCairo.h"
+#include "TextEngineLock.h"
 #include "UltraCanvasPathUtf8.h"
 
 #include <cairo-pdf.h>
@@ -55,6 +55,7 @@ public:
 
     void NextPage(double widthPt, double heightPt) override {
         if (finished || !context) return;
+        TextEngineLock textEngine;   // the page's text reads its fonts
         cairo_t* cr = static_cast<cairo_t*>(context->GetNativeContext());
         cairo_show_page(cr);
         if (widthPt > 0.0 && heightPt > 0.0) {
@@ -79,6 +80,7 @@ public:
         if (finished) return !failed;
         finished = true;
         if (context) {
+            TextEngineLock textEngine;   // the fonts are embedded here
             cairo_surface_t* surface = cairo_get_target(static_cast<cairo_t*>(context->GetNativeContext()));
             cairo_surface_finish(surface);
             if (cairo_surface_status(surface) != CAIRO_STATUS_SUCCESS) failed = true;

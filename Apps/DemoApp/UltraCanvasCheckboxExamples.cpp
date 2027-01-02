@@ -1,13 +1,5 @@
 // UltraCanvasCheckboxExamples.cpp
 // Interactive checkbox component demonstration
-// Version: 1.3.0 - the shared page look (UltraCanvasDemoPageKit): one card per
-//                 section, every toggle sized to its label, hints beside the
-//                 switches wrap; the row of radio groups owns the groups
-// Version: 1.2.1 - the tri-state section's callbacks name the boxes raw (they held
-//                 shared_ptrs to the boxes they were stored on, so the boxes
-//                 were never freed); the parent's handler is set once
-// Version: 1.2.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

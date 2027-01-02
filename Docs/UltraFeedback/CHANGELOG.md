@@ -1,3 +1,7 @@
+#### 2027-01-02 *0.1.7*
+- **A lost connection is explained in the system's language** when a report
+  cannot be sent, no longer in the network library's English.
+
 #### 2027-01-01 *0.1.6*
 - **"New item" shows all of its texts.** The sentence at the end, who can read
   the report, was cut off, and the checkbox *Keep this report between me and

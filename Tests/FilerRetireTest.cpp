@@ -8,8 +8,6 @@
 // Guarded here: a display that started workers (a folder with subfolders
 // starts the prefetch) reports them gone after the request, without anyone
 // joining them; and the destruction that follows does not wait.
-// Version: 1.0.0
-// Last Modified: 2026-10-17
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFilerWidget.h"

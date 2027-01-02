@@ -1,0 +1,25 @@
+# UltraCanvas/include/UltraCanvasSpreadsheet.h
+
+- **1.25.0** (2026-12-30) SpreadsheetStyle with FromTheme, SetStyle, ApplyTheme: the sheet, its headers, bars and hints follow the theme; CellPaintOptions::page and ::ink, the document's own colours fitted to a dark sheet; the scrollbars are the theme's (SpreadsheetStyle::scrollbarStyle)
+- **1.24.0** pictures: InsertPicture / InsertPictureFromData, SetPicture, RemovePicture, SelectPicture, GetPictureBounds; drawn over the cells and under the charts, moved and resized with handles, each change an undo step; Copy / Cut a selected picture, Paste a picture
+- **1.23.0** a misspelled word is corrected once it has been entered (SetAutoCorrectEnabled, with UltraCanvasSpellChecker's SpellAutoCorrectOptions); F7 opens the corrections of a misspelled word (OpenSpellSuggestions), the context-menu key and Shift+F10 the cell menu (OpenContextMenuAtActiveCell)
+- **1.22.0** SetRowsHidden; SUBTOTAL is calculated again when rows are hidden, shown or filtered
+- **1.21.0** text runs over the empty cells beside it (GetCellTextOverflow, CellPaintOptions); what is typed in the formula bar shows in the cell; cut cells are pale until pasted; Delete, the keypad's Delete and Backspace clear the values and keep the formats (ClearSelectionContents); custom number formats (ShowNumberFormatDialog), red negatives (SetSelectionNegativeRed), text made numbers (ConvertSelectionTextToNumbers); help while a formula is typed (SetFormulaHelpEnabled) and the range a new SUM is given (ProposeFunctionRange); menus of the column and row headers (ShowHeaderMenuAt), rows and columns inserted and deleted from them; the spelling of text cells (SetSpellCheckEnabled)
+- **1.20.0** pivot tables: InsertPivotTable, SetPivotTable, RemovePivotTable, RefreshPivotTables, SetPivotTableSource, DrillDownPivotCell, the field list (ShowInsertPivotTableDialog, ShowPivotTableDialog); a pivot's cells are read-only and follow its source's changes
+- **1.19.0** every chart of the framework: ShowInsertChartDialog / ShowChartTypeDialog (the chart gallery), InsertChartOfTypeFromSelection; the charts drawn by any chart element
+- **1.18.0** templates: LoadFromFile reads .ots, .xltx and .xltm, SaveToFile writes .ots and .xltx with their template media types; IsSpreadsheetTemplateExtension
+- **1.17.0** a table to assistive technology (rows and cells as parts, the active cell focused and announced); Copy / Cut a selected chart onto the office clipboard (CopyChartToClipboard)
+- **1.16.0** conditional formats and validation rules as undo steps (RulesChange): AddConditionalFormat, SetConditionalFormatRule, RemoveConditionalFormatRule, the selection calls and the dialogs
+- **1.15.0** conditional formats drawn (PaintCell, so print and PDF too); comments (a red corner, shown on hover) and links (Ctrl+click opens them: OpenHyperlink, onOpenHyperlink), SetCellComment / SetCellHyperlink as undo steps; the rules dialogs (ShowConditionalFormatDialog, ShowDataValidationDialog, ShowCommentDialog, ShowHyperlinkDialog); validation lists taken from cells
+- **1.14.0** charts: InsertChart / InsertChartFromSelection, SetChart, RemoveChart, SelectChart, RefreshCharts, ShowChartPropertiesDialog; drawn over the cells, moved and resized with handles, each change an undo step
+- **1.13.0** GetNamedRangeList: every name with its scope, for the .xlsx / .ods writers
+- **1.12.0** PaintCell: one cell drawn as the grid draws it, for printing
+- **1.11.0** the system clipboard: Copy/Cut publish text and an HTML table; Paste reads other programs' (PasteHtml, PasteText); a paste is an undo step
+- **1.10.0** MoveActiveCell selects the cell it lands on; ExtendSelectionBy (Shift+arrow)
+- **1.9.0** deleting a sheet removes the names scoped to it and makes those covering it #REF! (IsNamedRangeVisible); undo brings them back
+- **1.8.0** named ranges: one per scope and name, a scoped one visible only from its sheet and covering it, following renames (ResolveNamedRange)
+- **1.7.0** inserting / deleting rows and columns is undone and redone (it was a placeholder step whose undo cleared the sheet)
+- **1.6.0** inserting / deleting rows and columns moves the references in every sheet's formulas
+- **1.5.0** data validation enforced on a typed entry (onValidationFailed, Retry / Cancel / Accept), a list rule's dropdown (ShowValidationListAt, Alt+Down); a typed value is an undo step
+- **1.4.0** LoadFromFile / LoadODS open a password-protected .ods with its password
+- **1.3.0**

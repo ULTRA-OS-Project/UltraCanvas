@@ -23,10 +23,6 @@
 // without a DISPLAY. With ULTRACANVAS_SCREENSHOT_DIR set it writes the
 // window with the gallery, the creator, a hovered swatch and the entry editor
 // as PPM files.
-// Version: 1.1.0 - the title bar, the creator, the user's own palettes, the
-//                  hover flood and the fuller presets
-// Version: 1.0.0
-// Last Modified: 2026-10-24
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

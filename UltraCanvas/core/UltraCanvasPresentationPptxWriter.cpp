@@ -2,14 +2,6 @@
 // PowerPoint (.pptx) writer - see UltraCanvasPresentationPptx.h: a
 // PptxPresentation written as a package PowerPoint, LibreOffice and the
 // reader open, and a word-processing document laid out as a deck.
-// Version: 1.3.0 - an SVG picture: a PNG copy the blip names, which PowerPoint draws where it draws no
-//                  SVG, and the SVG in the blip's extension (asvg:svgBlip)
-// Version: 1.2.0 - group shapes: p:grpSp round a groupPath's shapes, nested, chOff / chExt the group's box
-// Version: 1.1.0 - the deck's own masters and layouts (names, types, backgrounds, placeholders
-//                  with their look and prompt text), each slide on its layout; transitions
-//                  (p:transition, p14:dur in mc:AlternateContent for a length no speed names)
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #include "UltraCanvasDrawingML.h"
 #include "UltraCanvasOfficeClipboard.h"   // OfficeSvgPngCopy
@@ -528,7 +520,16 @@ private:
     static std::string Geometry(const PptxShape& shape, const char* fallback) {
         if (shape.customPath.empty()) {
             const std::string prst = shape.geometry.empty() ? fallback : shape.geometry;
-            return "<a:prstGeom prst=\"" + Escape(prst) + "\"><a:avLst/></a:prstGeom>";
+            // Its adjust values, as whole numbers (the preset's units are
+            // small already: 1/100000 of a side, 1/60000 of a degree).
+            std::string adjust;
+            if (!shape.geometry.empty())
+                for (const DrawingMLAdjustValue& value : shape.adjustValues)
+                    if (!value.name.empty() && std::isfinite(value.value))
+                        adjust += "<a:gd name=\"" + Escape(value.name) + "\" fmla=\"val " +
+                                  Num(static_cast<int64_t>(std::llround(value.value))) + "\"/>";
+            return "<a:prstGeom prst=\"" + Escape(prst) + "\">" + (adjust.empty() ? "<a:avLst/>" : "<a:avLst>" + adjust + "</a:avLst>") +
+                   "</a:prstGeom>";
         }
         // The path in the box's own EMU, as PowerPoint writes a freeform.
         const int64_t w = std::max<int64_t>(1, shape.width), h = std::max<int64_t>(1, shape.height);

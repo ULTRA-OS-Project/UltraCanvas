@@ -1,7 +1,5 @@
 // Apps/QRreader/ui/QRViewfinder.cpp
 // See QRViewfinder.h.
-// Version: 0.2.0 - onTap
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "QRViewfinder.h"
 

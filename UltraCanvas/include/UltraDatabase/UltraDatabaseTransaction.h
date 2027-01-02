@@ -3,7 +3,6 @@
 // connection; statements run through it participate in the same transaction
 // until Commit or Rollback. In Stage 1 a connection's transaction should be
 // driven from a single thread.
-// Version: 0.1.0 (Stage 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

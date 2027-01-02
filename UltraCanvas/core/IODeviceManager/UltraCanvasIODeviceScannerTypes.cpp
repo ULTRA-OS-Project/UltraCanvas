@@ -1,6 +1,5 @@
 // core/IODeviceManager/UltraCanvasIODeviceScannerTypes.cpp
 // Scanner vocabulary: mode properties, capability queries and image geometry.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "../../include/IODeviceManager/UltraCanvasIODeviceScannerTypes.h"

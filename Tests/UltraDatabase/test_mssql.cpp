@@ -6,7 +6,6 @@
 // cancelling a running query, the error codes a caller reacts to, a
 // read-only connection, migrations, the schema introspection and the server
 // views.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "test_mssql.h"

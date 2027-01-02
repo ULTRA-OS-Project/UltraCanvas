@@ -1,6 +1,5 @@
 // include/Plugins/Diagrams/UltraCanvasFlowChart.h
 // Interactive Flow Chart diagram component
-// Version: 2.3.0
 //
 // Changelog:
 //   2.3.0 - Routing extracted to the shared UltraCanvasDiagramRouter

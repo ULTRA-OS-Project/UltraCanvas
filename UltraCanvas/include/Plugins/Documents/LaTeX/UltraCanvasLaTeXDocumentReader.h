@@ -14,8 +14,6 @@
 // TikZ/pgfplots pictures (reported, see UltraCanvasLaTeXEngineProposal.md
 // Phase 4), and arbitrary packages.
 // See Docs/UltraCanvas/UltraCanvasLaTeXDocumentReader.md.
-// Version: 1.0.0
-// Last Modified: 2026-09-09
 // Author: UltraCanvas Framework
 #pragma once
 

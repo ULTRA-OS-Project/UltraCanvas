@@ -8,11 +8,6 @@
 // dropped and created). Functions an extension brought are left out: they
 // are the extension's. DuckDB's functions are its macros, and it has triggers
 // from 2.0 on.
-// Version: 0.5.0 - DuckDB: macros, and triggers from 2.0 on
-// Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN)
-// Version: 0.3.0 - SQL Server (sys.objects, CREATE OR ALTER)
-// Version: 0.2.0 - MySQL / MariaDB; WithoutDefiner shared with the dump
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

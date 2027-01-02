@@ -106,7 +106,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `textColor` | `Color textColor = Color(40, 40, 40)` |  |
 | `iconColor` | `Color iconColor = Color(60, 60, 60)` |  |
 | `iconHoverColor` | `Color iconHoverColor = Color(0, 120, 215)` |  |
-| `cornerRadius` | `int cornerRadius = 4` |  |
+| `cornerRadius` | `int cornerRadius = static_cast<int>(ThemeRadius::Control)` | or a number of pixels |
 | `buttonSize` | `int buttonSize = 32` |  |
 | `sliderHeight` | `int sliderHeight = 6` |  |
 | `showVolumeSlider` | `bool showVolumeSlider = true` |  |

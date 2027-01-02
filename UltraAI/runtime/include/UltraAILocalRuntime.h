@@ -50,21 +50,6 @@
 // marked in the shared record and gives way: Ensure() for the owner of this
 // computer ends such engines of other models first and takes over one of the
 // same model, and a start under way for others is given up.
-// Version: 0.7.0 - lending: StopLent, RunningEngineInfo::lent, Runs
-// Version: 0.6.0 - an integrated GPU's borrowed system memory counts
-//                  (Gpu::sharedMemoryBytes); HardwareProfile::npus
-// Version: 0.5.0 - catalogue sources (LocalAI galleries), Hugging Face
-//                  search, the accelerator per engine, no default gallery
-//                  address, installed models a catalogue no longer lists
-// Version: 0.4.0 - speech models (whisper-server); ListModels leaves out
-//                  models whose engine has no build for this platform
-// Version: 0.3.0 - signed galleries: trustedKeys, keys.json pinned on first
-//                  use, every refreshed document checked (RefreshGallery)
-// Version: 0.2.0 - topics: the server's topics.json, the user's model per
-//                  topic, new models (ListTopics, ModelForTopic,
-//                  TopicPreferences, NewModels, ApplyTopicUpdates)
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraAI Module
 #pragma once
 
@@ -148,7 +133,7 @@ struct HardwareProfile {
 
 // One downloadable engine build.
 struct EngineBundleInfo {
-    std::string engineId;               // "llama-server", "whisper-server", ...
+    std::string engineId;               // "llama-server", "whisper-server", "sd-server", ...
     std::string version;
     std::string platform;               // "linux-x64", ...
     std::string accelerator;            // "cpu", "vulkan", "metal", "cuda12", "rocm"
@@ -183,6 +168,9 @@ struct LocalModelFile {
     // A vision projector, handed to the engine beside the model (--mmproj).
     // A file whose name starts with "mmproj" is one without saying so.
     bool        projector = false;
+    // What a file beside the model itself is for, of a picture model that
+    // comes in parts: "textencoder" or "vae". "" = the model itself.
+    std::string role;
 };
 
 // Where a model came from: the curated catalogue, a file the user has, a
@@ -205,6 +193,7 @@ struct LocalModelInfo {
     std::string homepage;               // a page about the model (its repository), when the source names one
     std::vector<LocalModelFile> files;
     uint64_t    sizeBytes = 0;          // sum of the files
+    uint64_t    sharedBytes = 0;        // of these: files an installed model already brought, not downloaded again (0 once installed)
     uint64_t    memoryBytes = 0;        // what it needs in system memory; 0 = unknown
     uint64_t    gpuMemoryBytes = 0;     // what full GPU offload needs; 0 = unknown
     int32_t     contextWindow = 0;

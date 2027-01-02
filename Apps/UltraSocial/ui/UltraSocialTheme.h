@@ -12,12 +12,6 @@
 // Nothing here paints anything. These are values handed to catalogue elements
 // through their own SetStyle / SetTextColor / SetBorders APIs, per the
 // framework rule that applications never hand-roll a widget.
-// Version: 0.2.0 - a dark look: each colour is a function (CardBackground(),
-//                  TextSecondary() ...) - the design's constant under a light
-//                  look, the theme's role under a dark one - and every element
-//                  styled here is styled again when the look changes
-// Version: 0.1.0 - UltraMail's look, plus the per-network avatar colours
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -159,8 +153,8 @@ constexpr float kGap           = 8.0f;    // gap between cards / rows
 constexpr float kInnerGap      = 6.0f;    // gap inside a row
 constexpr float kCardPadV      = 12.0f;   // a card's inner padding, top/bottom
 constexpr float kCardPadH      = 14.0f;   // ... and left/right
-constexpr float kCardRadius    = 8.0f;
-constexpr float kControlRadius = 5.0f;
+constexpr float kCardRadius    = UltraCanvas::ThemeRadius::Surface;
+constexpr float kControlRadius = UltraCanvas::ThemeRadius::Control;
 constexpr float kControlHeight = 24.0f;   // buttons and inputs
 constexpr float kToolbarHeight = 28.0f;
 constexpr float kAvatarSize    = 26.0f;   // the network initial in an account row
@@ -390,7 +384,7 @@ inline void StyleCheckbox(const std::shared_ptr<UltraCanvas::UltraCanvasCheckbox
                 s.base.textColor      = TextPrimary();
                 s.base.textHoverColor = TextPrimary();
             }
-            s.cornerRadius        = 4.0f;
+            s.cornerRadius        = kControlRadius;
             s.checkmarkThickness  = 2.0f;
             s.base.fontFamily.clear();   // the UI font, like every label (the element's default is Arial)
             s.base.fontSize       = kSizeBody + 0.5f;
@@ -439,21 +433,6 @@ inline std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeDivider(const std:
 // ---------------------------------------------------------------------------
 // Networks
 // ---------------------------------------------------------------------------
-// What a network is called on screen.
-inline std::string NetworkDisplayName(SocialNetwork network) {
-    switch (network) {
-        case SocialNetwork::Mastodon: return "Mastodon";
-        case SocialNetwork::Bluesky:  return "Bluesky";
-        case SocialNetwork::Telegram: return "Telegram";
-        case SocialNetwork::Reddit:   return "Reddit";
-        case SocialNetwork::X:        return "X";
-        case SocialNetwork::LinkedIn: return "LinkedIn";
-        case SocialNetwork::Facebook: return "Facebook Page";
-        case SocialNetwork::Discord:  return "Discord";
-    }
-    return "Network";
-}
-
 // The network's own colour and initial, for the avatar beside an account.
 // Letters, not logos: the trademarks are the networks' to draw.
 inline UltraCanvas::Color NetworkColor(SocialNetwork network) {

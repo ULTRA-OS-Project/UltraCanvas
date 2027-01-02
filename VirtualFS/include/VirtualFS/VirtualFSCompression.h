@@ -1,9 +1,5 @@
 // VirtualFS/include/VirtualFS/VirtualFSCompression.h
 // Raw buffer compression/decompression API
-// Version: 1.1.0 - the in-memory limit: VirtualFS_SetMaxDecompressedSize /
-//                  VirtualFS_GetMaxDecompressedSize (2 GiB unless set), TooLarge
-// Version: 1.0.0
-// Last Modified: 2026-12-05
 // Author: ULTRA OS Framework
 #pragma once
 

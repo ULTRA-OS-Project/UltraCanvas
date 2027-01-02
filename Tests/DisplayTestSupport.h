@@ -14,10 +14,6 @@
 // frames are driven by hand.
 //
 // Header-only. Include it from a test that links UltraCanvas.
-// Version: 1.2.0 - includes DisplayRequired.h, for a skip that must not read as a pass
-// Version: 1.1.0 - RowShows / RingSides, from TreeViewKeyboardTest, for every focus-ring test
-// Version: 1.0.0
-// Last Modified: 2026-11-15
 // Author: UltraCanvas Framework
 
 #pragma once

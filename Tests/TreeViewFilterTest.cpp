@@ -25,9 +25,6 @@
 //   the new text; a plain-text tree matches the text as written.
 //
 // Runs headless.
-// Version: 1.1.0 - the filter on a markup tree (SetTextIsMarkup)
-// Version: 1.0.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTreeView.h"

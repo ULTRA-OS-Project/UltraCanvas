@@ -6,7 +6,6 @@
 // top-level key with a scalar value to the visitor. Internal to UltraNet,
 // which must not pull a JSON engine into its target; not part of the public
 // surface.
-// Version: 1.0.0 - moved out of UltraNetOAuth2.cpp, shared with UltraNetOAuth2Service.cpp
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

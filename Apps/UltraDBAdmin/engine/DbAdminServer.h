@@ -16,11 +16,6 @@
 //   DuckDB     - the file: where it is, its size, blocks and log, the library;
 //                and DuckDB's settings (DbAdminDuckdb.h).
 // Every view is a result set the window shows in a grid.
-// Version: 0.5.0 - DuckDB
-// Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN)
-// Version: 0.3.0 - Monitor, the server's status for its charts
-// Version: 0.2.0 - the server engines through UltraDatabase 0.5.0; MySQL / MariaDB
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

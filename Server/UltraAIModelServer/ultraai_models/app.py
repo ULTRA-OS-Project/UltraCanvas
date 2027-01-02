@@ -225,7 +225,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         size = body.get("size") or 0
         if isinstance(size, bool) or not isinstance(size, int) or size < 0:
             raise _error(400, "invalid_request", "size is a number of bytes")
-        store.put_file(model_id, name, who["name"], url=body.get("url") or "", sha256=body.get("sha256") or "", size=size)
+        store.put_file(model_id, name, who["name"], url=body.get("url") or "", sha256=body.get("sha256") or "", size=size,
+                       role=body.get("role"))
         return store.get_model(model_id, base)
 
     @app.put("/v1/admin/models/{model_id}/files/{name}/upload")

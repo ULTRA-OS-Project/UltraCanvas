@@ -27,10 +27,6 @@
 //
 // Runs headless: the surface loads and saves without a window. The save
 // settings go to a scratch settings folder, never the real one.
-// Version: 1.2.0 - a damaged video repaired (RepairVideoFile, CanRepairVideoFile)
-// Version: 1.1.0 - a video saved in another type (ConvertVideoFile)
-// Version: 1.0.0
-// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMediaViewer.h"

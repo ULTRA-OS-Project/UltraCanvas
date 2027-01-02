@@ -1,7 +1,5 @@
 // Plugins/Charts/Engine/Charts/UltraCanvasSpiralChart.cpp
 // A spiral plot on the chart engine.
-// Version: 1.0.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasSpiralChart.h"

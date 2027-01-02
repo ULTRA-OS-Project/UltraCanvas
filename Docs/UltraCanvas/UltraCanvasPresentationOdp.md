@@ -130,7 +130,7 @@ level's.
 | `PptxPresentation::themeColors` | LibreOffice's `loext:theme` colours on the master page, by Office's names (`dk1`, `lt1`, `accent1` ... `hlink`) |
 | `PptxShape::x` / `y` / `rotationDeg` | `draw:transform`'s `rotate` (radians, counter-clockwise about the top-left corner) and `translate` (that corner), turned back about the centre; `matrix` too |
 | `PptxShape::flipH` / `flipV` | `draw:mirror-horizontal` / `-vertical` of a custom shape; ODF mirrors after the turn, the model before, so a mirror in one direction turns the other way. A line's direction |
-| `PptxShape::geometry` | a custom shape's `draw:type`: an Office preset LibreOffice writes as `ooxml-<preset>`, or ODF's own type as the preset it draws (`rectangle`, `round-rectangle`, `ellipse`, `diamond`, `isosceles-triangle`, `right-triangle`, `parallelogram`, `trapezoid`, `hexagon`, `octagon`, `cross`, `star4` ... `star24`, the arrows, `pentagon-right`, `chevron`, `can`, `cube`, the callouts, the flowchart shapes); `draw:rect` with a corner radius, `draw:ellipse` / `draw:circle`; a standard connector stored with only its ends as `bentConnector3` |
+| `PptxShape::geometry` | a custom shape's `draw:type`: an Office preset LibreOffice writes as `ooxml-<preset>` (its `draw:modifiers` as the preset's `adjustValues`, in the preset's order), or ODF's own type as the preset it draws (`rectangle`, `round-rectangle`, `ellipse`, `diamond`, `isosceles-triangle`, `right-triangle`, `parallelogram`, `trapezoid`, `hexagon`, `octagon`, `cross`, `star4` ... `star24`, the arrows, `pentagon-right`, `chevron`, `can`, `cube`, the callouts, the flowchart shapes); `draw:rect` with a corner radius, `draw:ellipse` / `draw:circle`; a standard connector stored with only its ends as `bentConnector3` |
 | `PptxShape::customPath` | an enhanced path in plain numbers (`M`, `L`, `C`, `Q`, `Z`; `F` leaves it unfilled) over the `svg:viewBox`, or LibreOffice's `drawooo:sub-view-size`; `draw:polygon` / `draw:polyline` points and `draw:path`'s SVG path over their view box; a `draw:regular-polygon`'s corners (concave: a star). An open one is a line (`Connector`) |
 | `PptxShape::fill` / `gradientStops` / `gradientAngleDeg` / `gradientRadial` | `draw:fill` solid (`draw:fill-color`), gradient (`draw:fill-gradient-name`: `loext:gradient-stop`s, else the start and end colours at their intensities; axial mirrored; radial, ellipsoid, square and rectangular from the centre, ODF's end colour; the angle - degrees, radians, grads or LibreOffice's bare tenths - back in the shape, its turn and mirroring taken out), a hatch on a solid ground its ground |
 | `PptxShape::line` / `lineWidthPt` / `dash` / `arrowStart` / `arrowEnd` | `draw:stroke` solid or dash, `svg:stroke-color`, `svg:stroke-width`, the `draw:stroke-dash` (dots up to 100 % or a millimetre: dotted, else dashed), `draw:marker-start` / `-end` |
@@ -245,16 +245,19 @@ if (ReadPptxPresentation(pptxPath, deck, error, "", true)) {     // a PowerPoint
   its background and hidden flag (a drawing-page style);
 - titles, subtitles and content as presentation frames (`title`,
   `subtitle`, `outline`) at their places; text boxes as frames; any other
-  shape as a custom shape - a rectangle, ellipse or rounded rectangle by its
-  ODF type, every other preset (`RichShape::ApplyPreset`) and a freeform as
-  an enhanced path - with its fill (solid, or a two-colour gradient from the
+  shape as a custom shape - a rectangle or ellipse by its ODF type, a
+  DrawingML preset as LibreOffice writes one it read from a `.pptx`
+  (`draw:type="ooxml-<preset>"`, its adjust values as `draw:modifiers`, its
+  exact outline for the shape's size as the enhanced path, its text
+  rectangle as `draw:text-areas` - [UltraCanvasDrawingMLPresets](UltraCanvasDrawingMLPresets.md)),
+  and a freeform as an enhanced path - with its fill (solid, or a two-colour gradient from the
   first and last stop), outline (width, dash, arrowheads as markers), text
   insets, anchor, wrap, vertical text (the text area turned) and autofit;
 - turned shapes as `draw:transform`; a mirrored one mirrored in its own
   outline and gradient before the turn, as PowerPoint mirrors it (ODF's
   `draw:mirror-*` applies after the turn and leaves the fill alone);
-- connectors as lines between their ends, or paths, mirrored and turned
-  into place;
+- connectors as lines between their ends, or paths (a bent or curved one
+  bending where its adjust values say), mirrored and turned into place;
 - groups: a `draw:g` round the shapes of each `groupPath`, nested, its
   `draw:name` from `groupNames`;
 - pictures from `deck.pictures` (`Pictures/imageN.*`; a picture whose bytes

@@ -4,7 +4,6 @@
 // sign-in and the exceptions written as the CLI reads them, the merge into an
 // environment (case ignored on Windows, the "=C:" entries kept) - and, on
 // POSIX, a child started by ClaudeCliProcess that prints what it was given.
-// Version: 1.0.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ClaudeCliProcess.h"
 #include "ClaudeProxyEnvironment.h"

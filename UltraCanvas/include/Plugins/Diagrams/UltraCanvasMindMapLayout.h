@@ -1,7 +1,5 @@
 // include/Plugins/Diagrams/UltraCanvasMindMapLayout.h
 // Mind map topic model and layout engine
-// Version: 1.1.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 //
 // CHANGELOG 1.0.0 (initial):

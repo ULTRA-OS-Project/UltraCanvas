@@ -12,13 +12,6 @@
 // into one text element with spans). WMF has no bezier record, so curves
 // arrive as the polylines the producer flattened them to. Unknown record
 // types are counted and reported through the warning callback.
-// Version: 1.2.1 - a field is read only inside its record and a point count is no more
-//          than the record holds
-// Version: 1.2.0 - a WMF that carries its EMF (META_ESCAPE_ENHANCED_METAFILE, as GDI+ writes
-//                  one) is read from that EMF: its EMF+ drawing keeps the alpha WMF cannot say
-// Version: 1.1.0 - SETPOLYFILLMODE read into ShapeFillRule (ALTERNATE, GDI's default, is even-odd)
-// Version: 1.0.0
-// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMetafileConverters.h"

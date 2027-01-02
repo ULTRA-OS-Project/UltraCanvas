@@ -1,10 +1,5 @@
 // Apps/UltraPress/engine/UltraPressDeploy.cpp
 // See UltraPressDeploy.h.
-// Version: 0.8.3 - the summary and the errors of an upload through Tr
-// Version: 0.8.2 - relative paths through SitePathText
-// Version: 0.5.1 - prune
-// Version: 0.5.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressDeploy.h"
 #include "UltraPressModel.h"      // SitePathText

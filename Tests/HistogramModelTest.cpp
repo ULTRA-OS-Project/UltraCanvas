@@ -4,10 +4,6 @@
 // percentiles, adding counts, the red-green-blue total and the clipped range
 // an auto contrast stretches. UI-free.
 //
-// Version: 1.2.0 - ClippedRange
-// Version: 1.1.0 - Add, RgbTotal; the model is in the core library
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHistogramModel.h"

@@ -1,14 +1,5 @@
 // Apps/UltraAIApp/UltraAILocalModelsPage.cpp
 // The settings window's "Local models" page (UltraAILocalModelsPage.h).
-// Version: 0.2.2 - the dark look: the theme's colours, followed on a theme change
-// Version: 0.2.1 - the settings window scrolls its pages, so the page no longer squeezes itself into
-//                  800 px: the usual spacing, the note on the catalogue and the search, and the
-//                  catalogue's line beside an action's
-// Version: 0.2.0 - the engine line and Acceleration follow the selected model, per engine;
-//                  catalogue sources, search and filters; Hugging Face search
-// Version: 0.1.1 - speech-to-text models: labelled, added as a whisper .bin
-// Version: 0.1.0
-// Last Modified: 2026-12-13
 // Author: UltraAI Module
 
 #include "UltraAILocalModelsPage.h"
@@ -26,6 +17,7 @@
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <functional>
 #include <thread>
 #include <utility>
@@ -174,6 +166,7 @@ void UltraAILocalModelsPage::BuildFilterRow(UltraCanvasContainer& body) {
     serviceDropdown_->AddItem(CapabilityLabel("textllm"), "textllm");
     serviceDropdown_->AddItem(CapabilityLabel("embeddings"), "embeddings");
     serviceDropdown_->AddItem(CapabilityLabel("speechtotext"), "speechtotext");
+    serviceDropdown_->AddItem(CapabilityLabel("imagegen"), "imagegen");
     serviceDropdown_->SetSelectedIndex(0, false);
     serviceDropdown_->onSelectionChanged = [this](int, const DropdownItem& item) {
         filterService_ = item.value;
@@ -350,6 +343,22 @@ void UltraAILocalModelsPage::BuildSettingsRows(UltraCanvasContainer& body) {
         body.AddChild(row);
     }
     {
+        auto row = MakeRow("uai-lm-disk-limit-row", 28);
+        auto lbl = MakeLabel("uai-lm-disk-limit-lbl", Tr("Disk limit"));
+        lbl->size.width = CSSLayout::Dimension::Px(kLabelWidth);
+        row->AddChild(lbl);
+        diskLimitDropdown_ = MakeDropdown("uai-lm-disk-limit", kDropdownWidth);
+        diskLimitDropdown_->onSelectionChanged = [this](int, const DropdownItem& item) {
+            LocalRuntime& rt = LocalRuntime::Instance();
+            LocalRuntimeSettings s = rt.GetSettings();
+            s.diskCapBytes = std::strtoull(item.value.c_str(), nullptr, 10);
+            rt.SetSettings(s);
+            RefreshDisk();
+        };
+        row->AddChild(diskLimitDropdown_);
+        body.AddChild(row);
+    }
+    {
         auto row = MakeRow("uai-lm-disk-row", 28);
         diskLabel_ = MakeLabel("uai-lm-disk", "", kNoteFontSize, NoteTextColor());
         diskLabel_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
@@ -392,6 +401,21 @@ void UltraAILocalModelsPage::Refresh() {
             if (item && std::atoi(item->value.c_str()) == s.idleMinutes) best = i;
         }
         idleDropdown_->SetSelectedIndex(best, false);
+    }
+    if (diskLimitDropdown_) {
+        // The largest models take more than the default 20 GB on their own.
+        std::set<uint64_t> limits;
+        for (uint64_t gb : {20, 50, 100, 200, 500}) limits.insert(gb << 30);
+        if (s.diskCapBytes) limits.insert(s.diskCapBytes);   // another, from the settings file
+        diskLimitDropdown_->ClearItems();
+        int selected = -1;
+        for (uint64_t limit : limits) {
+            if (limit == s.diskCapBytes) selected = diskLimitDropdown_->GetItemCount();
+            diskLimitDropdown_->AddItem(Bytes(limit), std::to_string(limit));
+        }
+        if (selected < 0) selected = diskLimitDropdown_->GetItemCount();
+        diskLimitDropdown_->AddItem(Tr("No limit"), "0");
+        diskLimitDropdown_->SetSelectedIndex(selected, false);
     }
 
     RefreshFilters();
@@ -605,8 +629,10 @@ void UltraAILocalModelsPage::ApplyFilter() {
         item.tooltip = description.empty() ? m.displayName : description;
         // The whole name too: the column is narrower than a gallery's names.
         item.SetCellTooltip(0, m.displayName + "\n" + about + (description.empty() ? "" : "\n" + description));
-        item.SetCellTooltip(2, m.sizeBytes ? Bytes(m.sizeBytes)
-                                           : Tr("Its catalogue names no size; it is asked of the host when the row is selected"));
+        item.SetCellTooltip(2, m.sharedBytes ? TrF("{0}, of which {1} are here already with another model",
+                                                   Bytes(m.sizeBytes), Bytes(m.sharedBytes))
+                               : m.sizeBytes ? Bytes(m.sizeBytes)
+                                             : Tr("Its catalogue names no size; it is asked of the host when the row is selected"));
         item.SetCellTooltip(3, FitTooltip(m.fit));
         if (m.installed) item.SetCellTooltip(4, m.installedPath);
         items.push_back(std::move(item));
@@ -986,6 +1012,7 @@ void UltraAILocalModelsPage::RestoreDefaults() {
     s.engineAccelerators.clear();
     s.catalogueSources = DefaultCatalogueSources();
     s.idleMinutes = 15;
+    s.diskCapBytes = LocalRuntimeSettings{}.diskCapBytes;
     rt.SetSettings(s);
     Refresh();
 }

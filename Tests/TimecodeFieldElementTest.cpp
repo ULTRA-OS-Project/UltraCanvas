@@ -5,8 +5,6 @@
 // wheel, Tab between segments, the maximum, a click selecting a segment, the
 // accessible value text, and the readout variant. Needs a display; skips
 // itself without one (runs under Xvfb).
-// Version: 1.0.0
-// Last Modified: 2026-10-11
 // Author: UltraCanvas Framework
 #include "DisplayTestSupport.h"
 #include "UltraCanvasApplication.h"

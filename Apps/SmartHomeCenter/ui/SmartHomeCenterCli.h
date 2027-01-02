@@ -12,7 +12,6 @@
 // Phase 1 runs the module in-process: these act on the home this process
 // starts. While the window holds a radio, a second process cannot open it;
 // the hub service (proposal §4.2, phase 3) lifts that.
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

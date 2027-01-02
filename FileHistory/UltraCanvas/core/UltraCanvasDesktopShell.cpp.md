@@ -1,0 +1,28 @@
+# UltraCanvas/core/UltraCanvasDesktopShell.cpp
+
+- **1.22.1** (2027-01-02) CaptureScreenArea with the mouse pointer (DrawPointerImage, CanCapturePointer); the microphones' and the cameras' switches
+- **1.22.0** (2026-12-29) DescribeAudioOutput: a headset or a loudspeaker, by Bluetooth or not
+- **1.21.1** the applications: names are in the order of the interface's language, accents with their letter
+- **1.21.0** MonitorSizeFromEdid, SetMonitorSize, DesktopScreenInfo::DiagonalInches and Dpi: how large a monitor is
+- **1.20.0** MonitorModelFromEdid, MonitorModelFromMakeAndModel, IsBuiltInConnection: what the backends name a monitor by
+- **1.19.1** the network's totals count each byte once (a VPN's went through its network card)
+- **1.19.0** a notice's kind ("kind": "own" / "total-of-others" in its file)
+- **1.18.0** UltraCanvasLauncherCounts: the fallback where programs publish no numbers
+- **1.17.1** a file's change time as a long long in the icon cache key: std::to_string was ambiguous with Windows' file clock
+- **1.17.0** LaunchApplication with DesktopLaunchOptions (as administrator, a Windows compatibility mode); ApplicationEntryFromFile
+- **1.16.0** macOS takes its displays and the mouse pointer from OS/MacOS/UltraCanvasMacOSScreens.cpp (ULTRACANVAS_DESKTOPSHELL_NATIVE_SCREENS)
+- **1.15.0** KillProcess by process id; FindApplicationIcon
+- **1.14.0** GetPointerPosition
+- **1.14.0** GetSystemDesktopSwitchUnavailableReason(how)
+- **1.13.0** CanCaptureScreen; macOS takes its screen capture from OS/MacOS/UltraCanvasMacOSScreenCapture.mm (ULTRACANVAS_DESKTOPSHELL_NATIVE_CAPTURE)
+- **1.12.0** OpenDisplaySettings, CanOpenDisplaySettings
+- **1.11.0** CaptureWindowImage (scaled down here); MatchApplication matches Windows' AppUserModelID first
+- **1.10.0** CaptureScreenArea, DefaultRecordingPath
+- **1.9.0** GetWindowBounds, MoveWindow, BringWindowOnScreen, KillWindowProcess; CloseWindow brings the window to the front (and onto a screen) before asking it to close
+- **1.8.0** CloseWindow shows a minimized window first, so a question it asks before closing is seen
+- **1.7.0** FindProgram finds a sibling application's bundle on macOS
+- **1.6.0** LockSession, the loudspeaker's volume, ActivateMenuItem
+- **1.5.0** GetSystemDesktopSwitchUnavailableReason
+- **1.4.0** Microsoft Store applications launch (appUserModelId), ListScreens
+- **1.3.0** DesktopReplacement::Instead, the tray host's thread, EndSession
+- **1.2.0** the platform's own application list; shortcut entries launch

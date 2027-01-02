@@ -5,69 +5,6 @@
 // implemented per-platform.
 // Save settings (SAVE SETTINGS below): what each format's writer can be
 // told, described and kept per format - see UltraCanvasFileSaveSettings.h.
-// Version: 1.33.0 - LoadInBackground: a load on a worker thread, what it is for on the UI thread
-// Version: 1.32.0 - LoadPictureAs: any file as a picture *file* of a type its receiver takes - a mail,
-//                  a website, a social network, a model: PNG or JPEG bytes, or the file itself
-// Version: 1.31.0 - any file as a picture for one place - a desktop's background - at exactly its
-//                  size: LoadPicture (bitmaps, layered images, drawings, 3D models), AddPictureLoadTypes,
-//                  GetPictureLoadExtensions, GetPictureCategory, CanLoadPicture
-// Version: 1.30.0 - a file of any kind saved as a similar type: ConvertFile, CanConvertFile,
-//                  GetConversionExtensions, AddConversionSaveTypes (a document, a page, a text, a
-//                  deck, a PDF, a workbook, an e-book, a 3D model, a picture, a drawing, a recording,
-//                  a video); SaveSpreadsheet; CanSaveWithPassword
-// Version: 1.29.0 - SaveFileDialog asks for a picture's save settings after a dialog that has no
-//                  Settings button (the platform's, the browser's); AskSaveSettings, that step alone
-// Version: 1.28.0 - FileDialogOptions::SetPicturePixels, DrawingPixels, PicturePixels: the picture itself,
-//                  so the save settings show what the file will look like; GetImageExportOptions from
-//                  settings that are not stored
-// Version: 1.27.0 - ListSystemRecentFiles: the files the platform itself lists as used lately,
-//                  in whatever program (Windows' Recent folder, the freedesktop recent-files
-//                  list, macOS' Spotlight "last used") - NotifyRecentFile's other direction
-// Version: 1.26.0 - a drawing with pages: LoadVectorPages / SaveVectorPages (XAR spreads, PDF
-//                  pages, a word-processing document laid out as it prints),
-//                  GetVectorPagesLoadExtensions, CanLoadVectorPages, GetVectorPagesSaveExtensions,
-//                  CanSaveVectorPages
-// Version: 1.25.0 - pictures read upright: SetReadImagesUpright / GetReadImagesUpright (on by
-//                  default), OrientDecodedImage - what every reader of a picture file applies
-// Version: 1.24.0 - SetMaxDecompressedSize / GetMaxDecompressedSize: the in-memory limit for
-//                  what LoadFile decompresses (and every in-memory decoder that asks), 2 GiB
-//                  unless set; a file over it fails to load instead of arriving compressed
-// Version: 1.23.0 - RepairVideoFile, CanRepairVideoFile: a damaged MP4 / MOV written again so it plays
-// Version: 1.22.0 - AddPresentationLoadTypes: the Open dialog's types for a deck (what LoadPresentation reads)
-// Version: 1.21.0 - LoadPresentation: a deck of any kind read into the deck model - .pptx and kin,
-//                  .odp and kin, and PowerPoint 97-2003 .ppt / .pps / .pot (UltraCanvasPresentationPpt.h);
-//                  LoadTextDocument and DetectOfficeDocumentKind take a .ppt; IsOfficeTemplate a .pot
-// Version: 1.20.0 - office templates: IsOfficeTemplate, IsOfficeTemplateExtension, AddOfficeTemplateSaveTypes
-//                  ("Save as template"), AddSpreadsheetSaveTypes; a template's kind is detected; the
-//                  Save types of documents and decks no longer list the templates
-// Version: 1.19.0 - DetectOfficeDocumentKind, AddOfficeDocumentLoadTypes, AddPresentationSaveTypes
-// Version: 1.18.0 - SaveTextDocument and SavePresentation write .odp / .otp / .fodp too
-// Version: 1.17.0 - SaveTextDocument writes a .pptx (the document laid out as a deck); SavePresentation
-// Version: 1.16.0 - LoadTextDocument / OpenTextDocument read an OpenDocument presentation
-//                  (.odp, .otp, .fodp) as an outline
-// Version: 1.15.0 - ConvertVideoFile, CanConvertVideoTo, GetVideoSaveExtensions,
-//                  AddVideoSaveTypes (a video saved in
-//                  another type, by the converter a module registers - VideoFX's)
-// Version: 1.14.0 - SaveAudio, ConvertAudioFile (a recording saved in any audio type this
-//                  build encodes)
-// Version: 1.13.0 - GetSpeechTranscriber
-// Version: 1.12.0 - GetImageTextRecognizer (a recognizer that wraps the one before it)
-// Version: 1.11.0 - ExtractText: the words in a document, PDF, spreadsheet, picture (text
-//                   recognition) or recording (speech to text); the two recognition hooks
-// Version: 1.10.0 - ShowSaveSettingsDialog takes the type size of the window it is opened from
-// Version: 1.9.0 - SaveFile: bytes to a local file, LoadFile's counterpart
-// Version: 1.8.0 - LoadTextDocument / OpenTextDocument read a .pptx as an outline
-// Version: 1.7.0 - RequestNewDocumentPassword; SaveTextDocument saves a
-//                  password-protected .docx
-// Version: 1.6.0 - RequestDocumentPassword; OpenTextDocument and LoadTextDocument open
-//                  password-protected .docx files
-// Version: 1.5.0 - AddLoadTypes / AddSaveTypes (the inventory as a dialog's file types),
-//                  AddTextDocumentLoadTypes, SaveTextDocument, AddTextDocumentSaveTypes
-// Version: 1.4.0 - SaveVectorDocument writes bitmap types (the page drawn at a size),
-//                  GetVectorDocumentPixelSize, CanSaveImage, AddVectorDocumentSaveTypes,
-//                  AddImageSaveTypes
-// Version: 1.3.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -348,6 +348,7 @@ stands for all UltraFiler windows.
   | red dot | a device is on, or a link is down | webcam in use, microphone recording, Bluetooth powered; Internet/LAN with no link, Wi-Fi present but not joined |
   | green dot | a link is up | Wi-Fi joined |
   | yellow dot | activity | loudspeaker playing, VPN up |
+  | struck-through symbol | switched off | all microphones, all cameras |
   | grey pill | a count or a value | Email unread (from UltraMail), chat messages unread (from ChatCube, while it runs), notifications unread (from UltraNotifications, while it runs), USB devices attached, battery percentage (green while charging, red from the first warning level down - 25 % unless changed), keyboard layout - a wide pill grows inward, so "100" stays on the screen |
 
   The battery's icon itself shows the charge, read every 2 seconds: its
@@ -438,6 +439,28 @@ stands for all UltraFiler windows.
   keyboard, webcam, microphone and battery a panel saying what is attached
   or in use with a button on to Device Explorer or the Task Manager, the
   loudspeaker its volume panel, and the last icon the Task Manager.
+- **Microphone and webcam, switched off**: their panels begin with *All
+  microphones* / *All cameras* and a *Switch off* button (*Switch on* once they
+  are off). It is for every program and every device at once, and the icon is
+  struck through for as long as it lasts. While a panel is open it follows what
+  happens: a program that starts or stops listening shows within three seconds.
+  - *Microphones* are muted in the sound server - PulseAudio or PipeWire on
+    Linux, every capture endpoint on Windows. A program that is listening goes
+    on and hears silence. What the loudspeaker plays is no microphone and is
+    left alone, so a recording of the computer's sound still has it.
+  - *Cameras* on Linux are taken from the system through the USB device's
+    `authorized` switch: gone for every program, one that is filming included,
+    until they are switched on, plugged in again or the computer restarts. The
+    switch belongs to the administrator, so the panel says that it *asks for
+    the administrator's password* (`pkexec`) unless a distribution has made it
+    writable. A camera's built-in microphone goes with it, and a camera that is
+    not connected by USB cannot be switched: the panel says so.
+  - On Windows the cameras' switch is the person's own privacy setting
+    (Settings > Privacy & security > Camera); a program that is already filming
+    may keep its picture until it is restarted. Where an administrator has
+    switched the cameras off for the whole computer, or UltraDesktop runs from
+    the Microsoft Store, the panel says why it cannot switch them.
+  - Not on macOS, where UltraDesktop is no shell.
 - **USB**: the USB panel lists the drives plugged in (USB sticks, external
   disks, memory cards - never the system's own) with their size and where
   they are mounted, each with *Safely remove*: its volumes are unmounted once
@@ -849,7 +872,8 @@ UOS-Settings is followed within a second.
   and since 1880, and a graph of every year since 1880 - `Co2History`: from ice
   cores up to 1958, measured in the air after it, the newest years from NOAA's
   daily file - or of the last ten years with and without the seasons), an
-  internet radio (the stations of a country or a language, or found by name, in
+  internet radio (the stations of a country, of a country in one language, or of a
+  language, or found by name, in
   the Radio Browser directory - radio-browser.info, open, no key - the most
   listened to first; a click plays one, with the title of what is on under its
   name; an MP3 stream, a stream's address typed in too; it goes on playing while
@@ -879,7 +903,10 @@ UOS-Settings is followed within a second.
   card after four pixels) and sized at a grip in its bottom-right corner;
   the first drag gives every card a place of its own (`position: absolute`
   in the board's padding box), a card added after that gets the first free
-  spot at its kind's `UsualHeight` and is scrolled to, and **Arrange** puts them back in the flex rows. A card follows the
+  place (`WidgetSettings::FindPlace`) at its kind's `UsualHeight` - for a list, when that is not in sight, the
+  tallest place that is, down to `LeastHeight` - and is scrolled to, and **Arrange** puts them back in the flex
+  rows. Added to a board in rows whose end is out of sight while there is room among the cards, it has the
+  others keep their places too (`MakeRoomFor`). A card follows the
   pointer and settles on a 16 px grid, the board's gap, on the release
   (Shift held then: where it was let go); the standard card is
   336 px, 21 steps, so the rows already sit on it. A card given a
@@ -1222,8 +1249,8 @@ converted, the others in `symbols`, all by their three-letter codes, and the sam
 how far back its slider goes, `week`, the default, `day` or `month`), `co2`
 (`display` `history`, the default, every year since 1880, or `recent`),
 `radio` (the `station` last played, by its stream's address, with its `stationName`
-and `stationId` in the directory; which stations are listed, by `country`, `language`
-or `search`; and the `volume`, 0 to 1),
+and `stationId` in the directory; which stations are listed, by `country`, `language`,
+both or `search`; and the `volume`, 0 to 1),
 `clock` (`display` one of the designs of the toolbar's clock, `classic` by
 default, and `seconds`), `system` (the system monitor), `memory`
 (what the memory is used for), `ultranews` (ULTRA OS News) and `air` (air
@@ -1447,6 +1474,6 @@ same.
 | Super+V | taken by Windows' own clipboard history while Explorer runs, so the clipboard panel opens from its bar button instead; free instead of Explorer |
 | Other monitors | beside Explorer, Explorer's desktop shows there; instead of Explorer, UltraDesktop's wallpaper; either way UltraDesktop's bars on the monitors that are given some |
 | RAM disc | UltraFiler's RAM disc - an ImDisk drive, or a folder in `%TEMP%` without ImDisk, which UltraFiler's dialog says |
-| Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
+| Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, switching the microphones off through their endpoints' mute and the cameras through the account's privacy setting, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |

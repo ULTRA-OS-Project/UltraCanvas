@@ -1,7 +1,6 @@
 // Tests/UltraNet/ApiStatus/ProbeUrl.cpp
 // Probes for UltraNet/UltraNetUrl.h — parsing, building, percent coding and
 // query-string composition. All pure functions, so all verifiable offline.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ApiStatus.h"

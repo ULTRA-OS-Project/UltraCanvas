@@ -2,8 +2,6 @@
 // Unit tests for UCWeakMRUList, the MRU window-focus history that drives
 // UltraCanvasApplicationBase::JumpToLastWindow(). Framework-independent:
 // builds against the header only, no display connection needed.
-// Version: 1.0.0
-// Last Modified: 2026-07-11
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFocusHistory.h"

@@ -4,7 +4,6 @@
 // which words in a display name, a subject or a host label claim to be it.
 // Internal to the engine; callers use the lookups in UltraMailSenderBrands.h.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -18,8 +18,6 @@
 // (nested and side-by-side, which outlines, rings and holes are). Subpaths
 // that cross are reported through `exact`; the result treats each as nested
 // in or apart from the others by where its first point lies.
-// Version: 1.0.0
-// Last Modified: 2026-11-20
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -15,9 +15,6 @@
 //
 // Files given on the command line are opened too and their pages listed
 // (a probe for real files; not part of the checks).
-// Version: 1.1.0 - PDF text joined into lines
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"

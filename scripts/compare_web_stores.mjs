@@ -29,7 +29,6 @@
 // Chromium); CWS_PLAYWRIGHT, the playwright package when not resolvable from
 // here; HTTPS_PROXY.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 import { createHash, X509Certificate } from 'node:crypto';
 import fs from 'node:fs';

@@ -1,17 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetViews.cpp
 // The weather's shared pieces. See the header.
-// Version: 0.10.0 - PlaceSearchLanguage
-// Version: 0.9.0 - a price of less than one with four figures
-// Version: 0.8.1 - as many decimals beside a graph's lines as tell them apart
-// Version: 0.8.0 - a picture of the Earth, with the space around a globe black (EarthImage)
-// Version: 0.7.0 - a text too long for its place is drawn smaller, not cut
-// Version: 0.6.0 - a graph over years, lines with gaps; a graph of many days answers for the day
-//                  pointed at, not for one beside it
-// Version: 0.5.0 - several lines on one graph (BuildDayGraph), the scale of a map's colours
-// Version: 0.4.0 - a stock index's month (BuildIndexGraph)
-// Version: 0.3.0 - UsageGraph draws several loads, a line each
-// Version: 0.2.0 - UsageGraph
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopWidgetViews.h"
@@ -232,7 +220,7 @@ std::shared_ptr<UltraCanvasContainer> BuildWeatherDays(const std::string& id, co
         row->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
         row->layoutItem.SetFlexShrink(0.0f);
         row->SetBackgroundColor(i == 0 ? colors.rowHighlighted : colors.row);
-        row->SetBorders(0, Colors::Transparent, 6);
+        row->SetBorders(0, Colors::Transparent, ThemeRadius::Control);
         row->SetPadding(2, 8);
         auto name = TextLabel(rowId + ".name", ForecastDayName(day.date, today), nameWidth, 20, 10.0f, colors.text);
         name->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f);
@@ -341,7 +329,7 @@ void StyleWidgetInput(UltraCanvasTextInput& input) {
     style.textColor = colors.text;
     style.placeholderColor = colors.muted;
     style.caretColor = colors.text;
-    style.borderRadius = 6;
+    style.borderRadius = static_cast<int>(ThemeRadius::Control);
     style.paddingLeft = 8;
     input.SetStyle(style);
 }

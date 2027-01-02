@@ -13,8 +13,6 @@
 // Text, markup, code, selection and table borders are each painted in a pure,
 // opaque colour so a pixel says which one it is. Runs headless under Xvfb;
 // skips when there is no display.
-// Version: 1.0.0
-// Last Modified: 2026-11-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

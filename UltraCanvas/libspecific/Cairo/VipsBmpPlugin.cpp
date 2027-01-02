@@ -1,9 +1,6 @@
 // libspecific/Cairo/VipsBmpPlugin.cpp
 // libvips foreign loader for Windows bitmaps (.bmp, .dib), read by the
 // bundled stb_image. See VipsBmpPlugin.h.
-// Version: 1.1.0 - RLE8 and RLE4 bitmaps read here too, not by ImageMagick
-// Version: 1.0.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #include "VipsBmpPlugin.h"

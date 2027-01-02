@@ -169,6 +169,10 @@ App / Module (UltraCanvas, UltraAI, IODeviceManager, ...)
   `UltraNet_ResultText(result)` (`UltraNet/UltraNetResultText.h`,
   header-only) is the failure in the person's language beside the English
   one, with the server's own refusal word for word.
+  `UltraNet_FailureText(result)` is the text for the person alone, never
+  empty - for an async request `UltraNet_FailureText(response)`, by its
+  `transferCode` -, and `UltraNet_SignInText(result)` the one for a sign-in
+  in the browser.
 * Sync **and** async variants for HTTP requests; cancellation via
   `UltraNet_CancelRequest(handle)`.
 * Protocol additions are **plugin-only** — the core binary doesn't

@@ -1,6 +1,5 @@
 // Tests/UltraMail/test_messagesort.cpp
 // The message list's order, chosen by clicking a column header.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "test_framework.h"

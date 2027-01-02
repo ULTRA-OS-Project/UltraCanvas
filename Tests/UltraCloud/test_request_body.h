@@ -3,8 +3,6 @@
 // carries, or - when it names a file (UltraNetHttpRequest::bodyFilePath, an
 // upload streamed from disk) - the range of that file, read the way UltraNet
 // reads it.
-// Version: 1.0.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 #pragma once
 

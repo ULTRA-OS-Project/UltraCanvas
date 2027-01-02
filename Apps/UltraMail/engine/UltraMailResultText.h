@@ -12,9 +12,6 @@
 // no mail server was involved. The account-specific advice (the password, the
 // server address and port on the settings page) goes with the mail server
 // only; another server gets the plain fact.
-// Version: 1.1.0 - whole sentences in the reader's language (Tr); UpperFirst, AsSentence,
-//                  WithoutFullStop, Quoted
-// Version: 1.0.0 - moved out of ui/UltraMailAlerts.cpp, with the server named
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

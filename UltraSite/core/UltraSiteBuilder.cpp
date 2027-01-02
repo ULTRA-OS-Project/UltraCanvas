@@ -4,13 +4,6 @@
 // by reading every page back through the HTMLReader, the budgets measured,
 // and the folder written - with what an earlier build left and this one did
 // not removed.
-// Version: 0.1.5 - SiteConfig::navbarMenu, NavItem::button
-// Version: 0.1.4 - SiteConfig::noindex; the link check reads "/https://host/x" as the path it is
-// Version: 0.1.3 - Route::modified in the sitemap
-// Version: 0.1.2 - the stylesheet, the modules and the search index named uc-...
-// Version: 0.1.1 - the swap navigation: data-us-nav, data-us-swap, the swap module
-// Version: 0.1.0
-// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSite/UltraSite.h"
 #include "UltraSiteInternal.h"

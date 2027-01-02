@@ -6,8 +6,6 @@
 // device last reported on its subscription - and every action goes through
 // MatterProtocol::SendCommand.
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #pragma once
 

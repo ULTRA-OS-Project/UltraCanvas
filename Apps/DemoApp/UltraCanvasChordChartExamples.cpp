@@ -1,9 +1,5 @@
 // Apps/DemoApp/UltraCanvasChordChartExamples.cpp
 // Chord diagram demonstration: relationships and flows between categories
-// Version: 1.2.0 - the shared page look (UltraCanvasDemoPageKit): page, card
-//                  and every text sized to fit; the page still fills the area
-// Version: 1.1.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 //
 // Changelog:

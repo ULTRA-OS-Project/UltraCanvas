@@ -8,7 +8,6 @@
 // Rules are data, not code: a rule set round-trips through a plain-text file
 // so a user can add their own terms without a rebuild. Parsing and
 // serialisation are pure and unit-tested.
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

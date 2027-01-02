@@ -1,7 +1,5 @@
 // Plugins/UltraIM/direct/DirectPuzzle.cpp
 // ChatCube Direct - UltraShield's puzzle (DirectPuzzle.h says what and why)
-// Version: 0.1.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "DirectPuzzle.h"

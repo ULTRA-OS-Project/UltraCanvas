@@ -7,7 +7,6 @@
 // The category picker, the card dialog and the board (UltraDesktopCardDialogs,
 // UltraDesktopCategoryBoard) use it; Tests/UltraDesktopCardContentTest.cpp
 // runs it over a clipboard of its own.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

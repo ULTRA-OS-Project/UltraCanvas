@@ -1,8 +1,6 @@
 // PixelFXMetadataDecode.cpp
 // IPTC-IIM and XMP decoding, EXIF value formatting and display names, for
 // PixelFX::Header::ReadMetadata(). See PixelFX/PixelFXMetadataDecode.h.
-// Version: 1.3.0
-// Last Modified: 2026-09-23
 // Author: UltraCanvas Framework
 
 #include "PixelFX/PixelFXMetadataDecode.h"

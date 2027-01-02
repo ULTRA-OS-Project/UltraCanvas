@@ -16,8 +16,6 @@
 // DELIMITER, which is not SQL at all: the client consumes the line and splits
 // at the new terminator. Dumps and the usual way of writing a trigger or a
 // procedure depend on it, so the splitter does the same.
-// Version: 0.2.0 - the statements as spans of the script (UltraDb_MysqlScriptStatements)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDatabaseInternal.h"

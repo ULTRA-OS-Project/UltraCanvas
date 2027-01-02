@@ -3,10 +3,6 @@
 and every other authenticator app speaks) and the recovery codes (eight
 characters, kept hashed, each good once). What an account does with them is
 two_factor.py.
-
-Version: 0.2.0 - matching_step: which time step a code is of, so that a code
-                 is taken once; the mailed code went (the portal mails links)
-Version: 0.1.0
 """
 
 from __future__ import annotations

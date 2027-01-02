@@ -1,12 +1,6 @@
 // core/UltraRTC/UltraRTCStub.cpp
 // UltraRTC - the UltraRtc_* API in a build without an engine (no OpenSSL):
 // every call answers Unsupported, so callers can offer the feature or not.
-// Version: 0.5.0 - UltraRtc_GetSilentDevices: none is in use here
-// Version: 0.4.0 - UltraRtc_SetPreferredDevices answers UltraRtcDevicesMoved (nothing is in use here)
-// Version: 0.3.0 - UltraRtc_SetPreferredDevices, UltraRtc_GetPreferredDevices: the choice kept, nothing opened
-// Version: 0.2.0 - UltraRtc_SetVideoConfig
-// Version: 0.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraRTC/UltraRTCCore.h"

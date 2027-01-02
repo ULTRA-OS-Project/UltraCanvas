@@ -57,6 +57,11 @@ Quick pointers:
   the open pull requests and recent branches already changing those files, so
   the same work is not done twice (a hook asks again at the first edit of
   each file) - see rule 4 of *Branch and pull-request rules* in `AGENTS.md`
+- What a change did to a single source file is a note:
+  `python3 scripts/file_history.py note <file>... -m "what changed"` writes
+  `FileHistory/pending/<branch>.md`. Never a `// Version:` or
+  `// Last Modified:` line in the file's head (CI refuses it) - see
+  *Versioning* in `AGENTS.md`
 - Before opening a pull request and before every push to one, run
   `python3 scripts/check_pr_overlap.py` (or with `--branches` and the open
   PRs' heads from the GitHub tools): it predicts conflicts with the other open
@@ -68,7 +73,7 @@ Quick pointers:
   rule 11 of *Branch and pull-request rules* in `AGENTS.md`
 - When `main` has overtaken a branch (GitHub says the pull request
   conflicts), run `python3 scripts/merge_main.py`: it merges `origin/main`
-  and resolves what a rule can - both sides' `// Version:` lines, the
+  and resolves what a rule can - an older branch's `// Version:` lines, the
   catalogues in every language, generated files - and lists what is left for
   a person; it never pushes - see rule 4 of *Branch and pull-request rules*
   in `AGENTS.md`. A conflict where one side moved a block of `CMakeLists.txt`

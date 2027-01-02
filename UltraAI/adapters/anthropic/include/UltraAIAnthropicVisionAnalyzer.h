@@ -12,8 +12,6 @@
 // only when it is chosen (SetDefaultProvider("visionanalyzer", "anthropic"))
 // or cloud fallback is allowed (UltraAIRouting.h).
 //
-// Version: 0.1.0
-// Last Modified: 2026-11-06
 // Author: UltraAI Module
 #pragma once
 

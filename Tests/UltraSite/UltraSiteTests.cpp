@@ -5,11 +5,6 @@
 // hash and change name only when their content does; a behaviour module
 // reaches exactly the pages that ask for it; a broken link or anchor and a
 // page over budget fail the build; what an earlier build left is removed.
-// Version: 0.3.0 - the swap navigation
-// Version: 0.2.0 - Markdown (front matter, ids, admonitions, tabs, wrapped lines, highlighting), AddDocs
-//                  (folders, categories, links, translations), the doc layout, the search index
-// Version: 0.1.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSite/UltraSite.h"
 #include "UltraSite/UltraSiteMarkdown.h"

@@ -38,11 +38,6 @@
 // A worker that copies files - which may not be on the device either - waits
 // for each one with DownloadNow, which the operation's Cancel can stop.
 //
-// Version: 1.2.0 - DownloadNow: a worker thread waits for a file to arrive (copy, move);
-//                  CloudPlaceholderPath: the stand-in's path for a file's
-// Version: 1.1.0 - ReadCloudPlaceholder, NeedsDownload, Download: iCloud files not on the device
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 

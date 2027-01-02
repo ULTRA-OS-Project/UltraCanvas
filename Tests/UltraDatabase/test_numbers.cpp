@@ -10,7 +10,6 @@
 // Every test here runs under de_DE (or another comma-decimal locale) where one
 // is installed - CI installs de_DE.UTF-8 - and says SKIP for the locale half
 // where none is.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "test_pg.h"

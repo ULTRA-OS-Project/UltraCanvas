@@ -3,7 +3,6 @@
 // full browser-simulated OAuth sign-in (Reddit's Basic-auth code flow, X's
 // PKCE flow), publishing, server-error surfacing, and token refresh —
 // including X's rotating refresh tokens. No external network.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "fake_http_server.h"
 #include "test_framework.h"

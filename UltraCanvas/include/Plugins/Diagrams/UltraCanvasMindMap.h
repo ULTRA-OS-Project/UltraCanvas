@@ -1,7 +1,5 @@
 // include/Plugins/Diagrams/UltraCanvasMindMap.h
 // Interactive mind map element
-// Version: 1.1.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 //
 // CHANGELOG 1.1.0 (radial cluster map, Phase 1):

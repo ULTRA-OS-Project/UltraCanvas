@@ -2,7 +2,6 @@
 // libresolv-backed DNS-record queries for non-A/AAAA types. Uses the modern
 // res_nquery + ns_parserr API so the resolver state can carry custom server
 // lists set via UltraNet_DnsSetServers in the future.
-// Version: 0.4.0 - per-call servers, A / AAAA, the deadline bounds the retries
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "../../core/UltraNet/UltraNetDnsImpl.h"

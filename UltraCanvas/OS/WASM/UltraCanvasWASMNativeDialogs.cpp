@@ -35,8 +35,6 @@
 //
 // All of it needs the DOM, i.e. the browser main thread, which is where the
 // framework's UI code runs under this backend.
-// Version: 1.0.0
-// Last Modified: 2026-09-07
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasNativeDialogs.h"

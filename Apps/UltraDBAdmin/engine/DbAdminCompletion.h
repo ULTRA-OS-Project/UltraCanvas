@@ -11,7 +11,6 @@
 // A name is offered as it must be written: quoted where the engine would
 // read it otherwise (PostgreSQL folds an unquoted name to lower case).
 // Nothing is offered inside a string or a comment.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

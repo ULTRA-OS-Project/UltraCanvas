@@ -1,12 +1,5 @@
 // Apps/DemoApp/UltraCanvasTimelineDiagramExamples.cpp
 // Timeline diagram examples: one tab per design preset, with live controls
-// Version: 1.2.0 - the Wave tab, and a Wave Axis control (falling, horizontal,
-//                  top-down, rising or the angle with the largest rings)
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): controls,
-//                  diagram and statistics in cards that wrap, every text sized
-//                  to fit, the about texts wrap instead of carrying line breaks
-// Version: 1.0.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

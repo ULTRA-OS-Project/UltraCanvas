@@ -9,8 +9,6 @@
 // legend, tooltips and themes are engine services. The first client is the
 // chart of a word-processing document (UltraCanvasRichDocumentChart.h).
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-18
 // Author: UltraCanvas Framework
 #pragma once
 

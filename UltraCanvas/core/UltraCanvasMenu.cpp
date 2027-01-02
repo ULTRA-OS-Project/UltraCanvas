@@ -1,47 +1,5 @@
 // UltraCanvasMenu.cpp
 // Interactive menu component with styling options and submenu support
-// Version: 1.23.1 - Super+Space, Ctrl+Space and Alt+Space do not run the entry
-// Version: 1.23.0 - the room beside the scrollbar is ScrollbarStyle::Gutter()
-// Version: 1.22.2 - a click on a row with a submenu and an action of its own runs the action: hovering it
-//                  opens the submenu, which as the topmost popup got the click and dropped it
-// Version: 1.22.1 - the scrollbar of a menu too long for the screen: the pointer over it is over no row
-//                  (it opened the submenu of the row beside it), and a press or the wheel over it
-//                  reaches it with a submenu open, which got every event as the topmost popup;
-//                  a notch of the wheel turns it by a row (its glide stopped at the first step)
-// Version: 1.22.0 - HighlightFirstItem (the menu then stays clear of what it is about), ContextMenuEventAt; the arrow keys no longer spin for ever in a
-//                  menu whose entries are all disabled
-// Version: 1.21.0 - a HeaderSwitch header: its switch drawn and measured, a click or Enter flips it, the menu stays open
-// Version: 1.20.0 - a Checkbox or Radio entry with closesMenu closes the menu after its toggle
-// Version: 1.19.0 - a menu opened at a point that fits the window moves up to fit it whole, rather
-//                  than taking a scrollbar when it fits neither below nor above the point
-// Version: 1.18.0 - a header row on a band darker than the panel (headerBackgroundColor), reaching the border
-//                  at the top; FromTheme: the header in the ink a shade lighter
-// Version: 1.17.2 - the scroll bar of a menu too long for the screen follows the theme (MenuStyle::FromTheme)
-// Version: 1.17.1 - the kept layout and width are one slot per entry, moved with the entries
-// Version: 1.17.0 - an entry's width is measured once and kept (CalculateItemWidth over MeasureItemWidth)
-// Version: 1.16.0 - the labels are shaped once and kept
-// Version: 1.15.1 - an item is measured in its own font, not the one the context was
-//                  left in (a menu bar's first label was ellipsized to "...")
-// Version: 1.15.0 - MenuStyle::FromTheme
-// Version: 1.14.0 - OpenMenuAnchored (below a widget, or above it when there is no
-//                  room below); menubar drop-downs flip above their item; symbolic
-//                  icons painted in the entry's text colour (MenuStyle::iconTint);
-//                  CloseAllSubmenus no longer walks childMenus while closing a
-//                  child erases it from them
-// Version: 1.13.0 - MenuStyle::tintIcons draws an item's icon as a mask in its
-//                  label's colour
-// Version: 1.12.0 - a current-desktop look for popups and submenus: a rounded panel
-//                  with a soft drop shadow (painted by the window), inner padding,
-//                  rounded highlights inset from the panel's edges, full-width
-//                  hairline separators; separators no longer take the hover highlight
-// Version: 1.11.0 - the opening fade takes in the whole panel (background, border,
-//                  shadow, entries): the menu steps its popup's opacity on the
-//                  window instead of painting only its entries as a group
-// Version: 1.10.0 - enableAnimations fades the entries in when a popup opens (the
-//                  progress was computed and never drawn); activating an item
-//                  without an application no longer dereferences a null one
-// Version: 1.9.0 - round Checkbox indicators, aligned check and icon columns
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include <algorithm>
@@ -224,7 +182,7 @@ namespace UltraCanvas {
 
             Rect2Di bounds = GetLocalBounds();
             const int bw = std::max(0, style.borderWidth);
-            const double radius = std::max(0, style.borderRadius);
+            const double radius = ThemeCorners(static_cast<float>(style.borderRadius));
 
             // A popup has a surface of its own, which the window blends over
             // its content: the panel's rounded corners stay transparent, and
@@ -386,12 +344,11 @@ namespace UltraCanvas {
         );
 
         activeSubmenu->SetMenuType(MenuType::SubmenuMenu);
-        activeSubmenu->SetStyle(style);
-        if (item.submenuMaxWidth > 0) {
-            MenuStyle subStyle = activeSubmenu->GetStyle();
-            subStyle.maxWidth = item.submenuMaxWidth;
-            activeSubmenu->SetStyle(subStyle);
-        }
+        MenuStyle subStyle = style;
+        // The bar's height is its own; the rows it opens are a menu's.
+        if (menuType == MenuType::Menubar) subStyle.itemHeight = 0;
+        if (item.submenuMaxWidth > 0) subStyle.maxWidth = item.submenuMaxWidth;
+        activeSubmenu->SetStyle(subStyle);
         activeSubmenu->parentMenu = std::static_pointer_cast<UltraCanvasMenu>(shared_from_this());
         activeSubmenu->parentItemIndex = itemIndex;
 
@@ -541,7 +498,7 @@ namespace UltraCanvas {
             // No surface to measure text against yet — report a usable default so
             // a menu with no explicit size still gets sane dimensions. (The block
             // path still honors an explicit size.width/height if one is set.)
-            return Size2Df(100.f, (float)style.itemHeight);
+            return Size2Df(100.f, (float)style.RowHeight());
         }
         // MeasureMenuContent returns the full content-driven size (it already
         // honors an explicit menubar width and its own style min/max). The block
@@ -556,13 +513,13 @@ namespace UltraCanvas {
         ctx->SetFontStyle(style.font);
 
         if (items.empty()) {
-            return Size2Df(100.0f, style.itemHeight);
+            return Size2Df(100.0f, style.RowHeight());
         }
 
         if (orientation == MenuOrientation::Horizontal) {
             // Horizontal (menubar) layout calculation
             int totalWidth = 0;
-            int maxHeight = style.itemHeight;
+            int maxHeight = style.RowHeight();
 
             for (const auto &item: items) {
                 if (!item.visible) continue;
@@ -692,7 +649,7 @@ namespace UltraCanvas {
                 highlight.height -= 2 * inset;
             }
             ctx->DrawFilledRectangle(highlight, bgColor, 0, Colors::Transparent,
-                                     static_cast<float>(std::max(0, style.itemCornerRadius)));
+                                     ThemeCorners(static_cast<float>(style.itemCornerRadius), highlight.width, highlight.height));
         }
 
         // Handle separator
@@ -813,7 +770,7 @@ namespace UltraCanvas {
             rect.x = currentX;
             rect.y = 0;
             rect.width = CalculateItemWidth(items[index]) + style.paddingLeft + style.paddingRight;
-            rect.height = style.itemHeight;
+            rect.height = style.RowHeight();
         } else {
             // Rows start below the border and top padding, are inset from
             // both sides of the panel, and stop short of the scrollbar.
@@ -1119,7 +1076,8 @@ namespace UltraCanvas {
                                   Colors::Transparent, outline, 1.0f);
         } else {
             Rect2Dd checkRect(position.x, position.y, size, size);
-            ctx->DrawFilledRectangle(checkRect, Colors::Transparent, 1, outline, 2.0f);
+            ctx->DrawFilledRectangle(checkRect, Colors::Transparent, 1, outline,
+                                     ThemeCorners(ThemeRadius::Mark, checkRect.width, checkRect.height));
         }
 
         if (item.checked) {
@@ -1199,7 +1157,7 @@ namespace UltraCanvas {
         shadow.color = style.shadowColor;
         shadow.blur = std::max(0, style.shadowBlur);
         shadow.offset = style.shadowOffset;
-        shadow.cornerRadius = static_cast<float>(std::max(0, style.borderRadius));
+        shadow.cornerRadius = ThemeCorners(static_cast<float>(style.borderRadius));
         return shadow;
     }
 
@@ -1752,7 +1710,7 @@ namespace UltraCanvas {
         int spaceBelow = windowHeight - menuY;
         int spaceAbove = std::max(0, aboveBottom);
 
-        const int minMenuHeight = style.itemHeight * 3;
+        const int minMenuHeight = style.RowHeight() * 3;
 
         if (fullHeight <= spaceBelow) {
             needsScrollbar = false;
@@ -1854,7 +1812,7 @@ namespace UltraCanvas {
         if (menu && menu.get() != this) return menu->HandleMouseWheel(event);
         if (!needsScrollbar || !menu) return false;
 
-        int delta = event.wheelDelta > 0 ? -style.itemHeight : style.itemHeight;
+        int delta = event.wheelDelta > 0 ? -style.RowHeight() : style.RowHeight();
         int maxScroll = std::max(0, totalContentHeight - clampedMenuHeight);
         // At the end already: the rows stay, and so does the submenu.
         if (!scrollAnim.IsAnimating() && scrollOffsetPixels == (delta < 0 ? 0 : maxScroll)) return true;

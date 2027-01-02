@@ -4,9 +4,6 @@
 // it serves, waits while it loads (and starts it, when asked to), and
 // looks for it again after a call that failed, since the user may stop it,
 // start it, or switch it to another model at any time.
-// Version: 0.1.1 - ProbeColibriServerFor: the server a config points at, found as the provider finds it
-// Version: 0.1.0
-// Last Modified: 2026-12-13
 // Author: UltraAI Module
 
 #include "UltraAIColibri.h"

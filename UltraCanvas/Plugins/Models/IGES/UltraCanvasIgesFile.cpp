@@ -1,8 +1,6 @@
 // Plugins/Models/IGES/UltraCanvasIgesFile.cpp
 // The IGES fixed-format syntax layer. Declared in UltraCanvasIgesFile.h.
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-12
 // Author: UltraCanvas Framework
 
 #include "Models/IGES/UltraCanvasIgesFile.h"

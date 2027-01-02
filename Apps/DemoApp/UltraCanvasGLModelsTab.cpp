@@ -12,10 +12,6 @@
 // For what each format actually carried - scene graph, materials, units,
 // exact solids - see the "3D Model Formats" page in the same 3D section; this
 // tab is about drawing the geometry, not about surveying the readers.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the title spans the tab
-//                  and wraps, the control panel is a column of labels and controls
-//                  sized to their text; surfaces keep their absolute placement
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

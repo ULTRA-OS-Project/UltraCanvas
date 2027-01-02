@@ -27,9 +27,6 @@
 //
 // Usage: SpreadsheetPictureTest
 // Exit code is the number of failed checks.
-// Version: 1.1.0 - an SVG picture in .xlsx: its PNG copy and the blip's SVG extension
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "IODeviceManager/UltraCanvasIODevicePrinterRasterTarget.h"

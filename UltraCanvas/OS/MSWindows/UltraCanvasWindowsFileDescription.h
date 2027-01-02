@@ -3,8 +3,6 @@
 // the language of the system where Windows has it ("Microsoft Word", "Editor").
 // Header-only, so a test that compiles one backend file needs no more of the
 // library.
-// Version: 1.0.0 - from UltraCanvasWindowsRemovableDrives.cpp, for the hardware probe too
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 

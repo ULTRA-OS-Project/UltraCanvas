@@ -1,12 +1,6 @@
 // include/UltraDatabase/UltraDatabaseQuery.h
 // The query surface. Values are always passed separately from SQL text and
 // bound by the driver, so user input never becomes part of a SQL string.
-// Version: 0.8.0 - UltraDb_RunAsync: any work in a connection's line
-// Version: 0.7.0 - UltraDb_QueryAsync, UltraDb_CancelAsync, UltraDb_WaitAsync
-// Version: 0.6.0 - UltraDb_MssqlScriptBatches
-// Version: 0.5.0 - UltraDb_MysqlScriptStatements
-// Version: 0.4.0 - statement observers: every statement reported as it ends
-// Version: 0.3.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

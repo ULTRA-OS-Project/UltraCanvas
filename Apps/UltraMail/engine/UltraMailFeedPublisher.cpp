@@ -1,8 +1,5 @@
 // Apps/UltraMail/engine/UltraMailFeedPublisher.cpp
 // See UltraMailFeedPublisher.h.
-// Version: 0.3.0 - every text goes through Tr
-// Version: 0.2.0 - Notify and the click on a notification
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailFeedPublisher.h"
 

@@ -4,8 +4,6 @@
 // alignment; one that fits is drawn whole, and GetTitle is the whole title
 // either way. Drawn without a window; no display. (The whole title as the
 // tooltip under the pointer: UltraMail/MessageListTest.cpp, which has one.)
-// Version: 1.0.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #include "UltraCanvasGroupBox.h"
 #include "UltraCanvasRenderContext.h"

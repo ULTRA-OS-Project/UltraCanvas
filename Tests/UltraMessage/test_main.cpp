@@ -3,7 +3,6 @@
 // private D-Bus session daemon so the freedesktop notification adapter (and
 // the tests that drive it) never touch the user's bus; without dbus-daemon
 // those tests skip.
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

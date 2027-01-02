@@ -1,12 +1,6 @@
 // Apps/UltraPaint/UltraPaintFilters.cpp
 // The filter catalogue (PixelFX operations with parameters) and the
 // parameter dialog with live preview.
-// Version: 1.2.0 - the parameter dialog: Enter is OK, Escape is Cancel
-// Version: 1.1.0 - the menu texts, dialog titles and parameter captions in the person's language
-// Version: 1.0.1 - Auto contrast counts with UltraCanvasHistogramModel and leaves transparent
-//                  pixels out of the stretch
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraPaintFilters.h"

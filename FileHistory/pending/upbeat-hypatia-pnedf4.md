@@ -1,0 +1,14 @@
+## Server/UltraStorePortal/ultrastore_portal/accounts/shield.py
+over: the limits of the pages and the API are counted here; remembering, again: a try a request's rollback took away is counted again; place_of: an IPv6 address is counted as its /64
+
+## Server/UltraStorePortal/ultrastore_portal/api/feedback.py
+route: what a refused request counted towards a limit stays counted (accounts/shield.py)
+
+## Server/UltraStorePortal/ultrastore_portal/identity/views.py
+a client's wrong secrets are counted in the database (accounts/shield.py)
+
+## Server/UltraStorePortal/ultrastore_portal/promote/services.py
+the burst of clicks from one address and a showing told twice are counted in the database (accounts/shield.py)
+
+## Server/UltraStorePortal/ultrastore_portal/web/utils.py
+too_many counts in the database (accounts/shield.py), not in one worker's memory

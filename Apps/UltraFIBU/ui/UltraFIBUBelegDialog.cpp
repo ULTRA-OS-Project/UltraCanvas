@@ -1,7 +1,6 @@
 // Apps/UltraFIBU/ui/UltraFIBUBelegDialog.cpp
 // The document form. See the header for why the tax dropdown is the centre of
 // it rather than one field among many.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUBelegDialog.h"
 

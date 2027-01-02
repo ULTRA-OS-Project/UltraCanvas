@@ -15,8 +15,6 @@
 # face cascades are. Anything else stops with an error rather than producing a
 # table that would silently detect nothing.
 #
-# Version: 1.0.0
-# Last Modified: 2026-10-07
 # Author: UltraCanvas Framework
 
 import argparse

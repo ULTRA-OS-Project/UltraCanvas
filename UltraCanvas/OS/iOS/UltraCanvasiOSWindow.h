@@ -8,14 +8,6 @@
 // visible one of the application's stack (UltraCanvasiOSApplication,
 // include/UltraCanvasScreenWindowStack.h), which alone presents. The other
 // desktop window-management calls are accepted no-ops.
-// Version: 1.6.0 - PresentiOSEditMenu / MoveiOSEditMenu: Apple's edit menu at the focused text
-// Version: 1.5.0 - NoteiOSPickedFolder: the folder the picker answered, for FolderAccess
-// Version: 1.4.0 - one of the application's stack of windows: presents only while it has the screen
-// Version: 1.3.0 - the content layer inside the safe area, the margin colour
-// Version: 1.2.0 - SetiOSPointerCursor
-// Version: 1.1.0 - SetiOSKeyboardWanted
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #pragma once

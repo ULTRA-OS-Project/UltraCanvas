@@ -3,8 +3,6 @@
 // rule for which entries are programs, for every platform; and the POSIX
 // launch, which Linux, the BSDs and macOS share. Windows has its own launch
 // and download mark in OS/MSWindows/UltraCanvasWindowsArchiveRun.cpp.
-// Version: 1.0.0
-// Last Modified: 2026-09-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasArchiveRun.h"

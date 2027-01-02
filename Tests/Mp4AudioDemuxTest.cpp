@@ -4,8 +4,6 @@
 // the demuxer reports the right codec, setup data, sample ranges and duration -
 // including the 64-bit-offset, uniform-sample-size and multi-chunk layouts real
 // encoders produce. Exits non-zero on any failure.
-// Version: 1.0.0
-// Last Modified: 2026-09-06
 // Author: UltraCanvas Framework
 
 #include "Mp4AudioDemux.h"

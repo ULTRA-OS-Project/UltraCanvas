@@ -4,8 +4,6 @@
 // for the screen) and reading a picture kept as a path
 // (UltraCanvasFileLoader). A target that compiles a writer without the core
 // builds UltraCanvasVectorPictureDecodeNone.cpp instead.
-// Version: 1.0.0 - DecodePicture, LoadPictureFile
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorPictures.h"

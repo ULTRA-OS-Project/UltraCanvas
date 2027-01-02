@@ -2,8 +2,6 @@
 // OAuth app registration (explicit + environment), the per-provider OAuth
 // configs, sign-in and refresh through injected hooks, token expiry handling,
 // and the service refreshing an expired token before a call.
-// Version: 0.3.0 - one renewal for several threads; no network is no refused sign-in
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

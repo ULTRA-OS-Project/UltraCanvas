@@ -30,12 +30,6 @@ them (Docs/Research/UltraAdsDesignProposal.md, phases 1 and 2).
 
 There is no record of who saw or clicked what: an advertisement is chosen
 from what is on the page (decide.py), and counted as a number.
-
-Version: 0.8.0 - CampaignReview
-Version: 0.7.0 - DirectAd; a game's advertisements in the games shop too
-Version: 0.6.0 - Keyword, PlacementBid, TermCount, PolicyVersion,
-                 PolicyAcceptance; Campaign.ended_at
-Version: 0.5.0
 """
 
 from __future__ import annotations

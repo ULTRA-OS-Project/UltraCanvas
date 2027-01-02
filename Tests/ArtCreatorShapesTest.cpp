@@ -11,12 +11,6 @@
 // inside). A swept tail bows on its outer edge to a sharp point; a flush
 // one runs straight on from a rounded body's side out of a sharp corner, or
 // leaves an oval along a line touching it. Headless.
-// Version: 1.4.0 - swept and flush tails, against two reference bubbles
-// Version: 1.3.0 - a cloud bubble; how many dots
-// Version: 1.2.0 - a bubble's curved tail and thought-bubble dots
-// Version: 1.1.0 - speech bubbles
-// Version: 1.0.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorShapes.h"

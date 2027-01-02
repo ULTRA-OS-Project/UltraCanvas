@@ -29,8 +29,6 @@
 //
 // The box holds the editor by a weak reference.
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 

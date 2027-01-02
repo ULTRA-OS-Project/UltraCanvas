@@ -14,10 +14,6 @@
 #                           headless.
 #   UltraCanvasStart        the GUI application on top of it.
 #
-# Version: 0.1.4 - the SDK downloaded again, through the core's UltraNet: nothing more linked
-# Version: 0.1.3 - no UltraNet: the SDK is downloaded in the browser
-# Version: 0.1.2 - StartBuild (the skeleton compiled, for the Build step and the tests)
-# Version: 0.1.1 - StartGuide (the pages' prose as Markdown)
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT ULTRACANVAS_LIBRARY)

@@ -3,7 +3,6 @@
 // fetching the pasted webhook, a text post and an image post through
 // ?wait=true, Discord's {"message": ...} error shape, and a URL that is not
 // a webhook refused before any request. No external network.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "fake_http_server.h"
 #include "test_framework.h"

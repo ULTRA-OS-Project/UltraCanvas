@@ -25,13 +25,6 @@
 // machine reached through it (a CONNECT tunnel, STARTTLS inside it).
 // Skips without python3, unless ULTRAIM_TEST_XMPP_REQUIRED is set; the TLS
 // part needs openssl as well.
-// Version: 0.3.3 - a caption changed while the picture goes up
-// Version: 0.3.2 - reactions (XEP-0444) from another client of Bob's: counted on both sides, taken back
-// Version: 0.3.1 - XMPP over TCP through the system's web proxy
-// Version: 0.3.0 - the XMPP ping over TCP: answered, and unanswered (a silent server)
-// Version: 0.2.0 - the TCP binding: splitter, endpoints, SRV order, STARTTLS / direct TLS end to end
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "XmppProvider.h"

@@ -1,8 +1,6 @@
 // Apps/UltraPaint/UltraPaintExtension.h
 // Where another edition of UltraPaint joins in with features of its own
 // (UltraCanvasAppExtension.h). UltraPaint itself registers none.
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 

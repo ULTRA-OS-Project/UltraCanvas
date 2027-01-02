@@ -3,7 +3,6 @@
 // the Wine tier only; UltraWinRunOptions::forceTier keeps the surface
 // stable for the Stage 2 VM tier. Windows apps appear as native windows —
 // UltraWin never shows a Windows desktop.
-// Version: 0.1.0 (Stage 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

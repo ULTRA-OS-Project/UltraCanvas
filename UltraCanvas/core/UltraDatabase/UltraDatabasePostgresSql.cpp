@@ -9,7 +9,6 @@
 // string literal, a comment or a dollar-quoted function body - corrupt a
 // statement quietly, so the tests for it must always run.
 //
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDatabaseInternal.h"

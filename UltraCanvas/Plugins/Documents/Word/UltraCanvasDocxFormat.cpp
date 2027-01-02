@@ -2,49 +2,6 @@
 // Word 2007+ (.docx, OOXML WordprocessingML) reader and writer for
 // UCRichDocument. DOCX is an OPC ZIP package: [Content_Types].xml, _rels
 // relationship parts, word/document.xml plus styles/numbering/media parts.
-// Version: 1.23.0 - an SVG picture: written with a PNG copy the blip names, which Word draws where it draws
-//                   no SVG, and the SVG in the blip's extension (asvg:svgBlip); read back as its SVG
-// Version: 1.22.0 - a table over the whole text column is written as one (w:tblW 100 %), its grid as wide as the
-//                   page's text, not 6.25 in; the header row of a table with lines of its own is as its cells say
-// Version: 1.21.0 - a regular word in a heading (notBold) is written as w:b w:val="0" and read back so
-// Version: 1.20.2 - a cell shaded in a table on the view's own grid keeps its fill (w:shd)
-// Version: 1.20.1 - a picture alone in its paragraph keeps the paragraph's indents, alignment and spacing,
-//                   read and written
-// Version: 1.20.0 - a Word template (.dotx) is written as one: its main part's template content type
-// Version: 1.19.0 - the theme and font table are kept from the file read and written back (UCRichDocument::keptParts)
-// Version: 1.18.1 - a chart part is written by UltraCanvasDrawingML (WriteDrawingMLChart) too
-// Version: 1.18.0 - a chart part and a DrawingML colour are read by UltraCanvasDrawingML (core, shared
-//                   with the PowerPoint reader)
-// Version: 1.17.0 - charts: radar, bubble and stock charts; smoothed lines (c:smooth)
-// Version: 1.16.0 - the chart's drawn shapes are made by UCRichDocument::ChartAsShapes (shared with ODT)
-// Version: 1.15.0 - a chart's data is read into RichTextFrame::chart and written back as a chart part (word/charts)
-// Version: 1.14.0 - charts: a scatter chart's points over a value axis of their own
-// Version: 1.13.1 - charts: pies, bars lying down, stacked and per-cent columns
-// Version: 1.13.0 - charts (c:chartSpace) drawn as shapes; nil paragraph borders; numbering levels without
-//                   number or bullet; a font named with its alternatives
-// Version: 1.12.1 - a cell paragraph's own line multiple read and written
-// Version: 1.12.0 - w:tblLayout (autofit or fixed) read and written
-// Version: 1.11.0 - tables nested in cells, column breaks, a cell's line height and multiple, negative w:tblInd,
-//                   a cell's lines written as paragraphs, shapes and turned pictures in the line
-// Version: 1.10.0 - theme fonts (asciiTheme / hAnsiTheme), capitals (w:caps) from a run or its paragraph's
-//                   style, a turned picture (a:xfrm rot) read and written, round2SameRect's outline
-// Version: 1.9.0 - paragraph spacing in cells read and written; w:kern as the document's kerning
-// Version: 1.8.0 - a section's own header, footer and page margins; row heights (w:trHeight) read and written, a cell's empty paragraphs kept as empty
-//                  lines, negative float offsets
-// Version: 1.7.0 - The main document part is the one the package's relationships name
-//                  (word/document2.xml, say), with its own folder and
-//                  relationships; parts that bind the OOXML namespaces to other prefixes
-//                  (ns0:p, a default namespace) read as the w:/r:/a: ones they are
-// Version: 1.6.0 - Pattern fills (a:pattFill) and picture fills (a:blipFill) read and written
-// Version: 1.5.0 - Gradient fills read and written (a:gradFill, VML v:fill); VML pictures
-//                  (v:imagedata) as pictures in the line or floating
-// Version: 1.4.0 - Drawn shapes: wps shapes (preset and custom outlines, theme colours), wpg
-//                  groups with pictures and text, VML shapes and groups; a header's own
-//                  relationships, so its pictures load
-// Version: 1.3.0 - w:spacing in w:rPr: a run's (and a character style's) letter spacing, read
-//                  and written
-// Version: 1.2.0
-// Last Modified: 2026-11-15
 // Author: UltraCanvas Framework
 
 #include "Plugins/Documents/Word/UltraCanvasWordDocumentIO.h"
@@ -224,6 +181,22 @@ bool IsWordMainDocumentPart(const UCZipPackageReader& zip, const std::string& pa
 // xml:space="preserve" Word ignores the whitespace too, so that is left alone.
 constexpr const char* kKeptSpaceMarker = "\xEE\x80\x81";   // U+E001
 
+// The markers of ProtectWhitespaceRuns as spaces again.
+void RestoreKeptSpaces(std::string& text) {
+    size_t at = text.find(kKeptSpaceMarker);
+    if (at == std::string::npos) return;
+    std::string out;
+    out.reserve(text.size());
+    size_t from = 0;
+    for (; at != std::string::npos; at = text.find(kKeptSpaceMarker, from)) {
+        out.append(text, from, at - from);
+        out += ' ';
+        from = at + 3;
+    }
+    out.append(text, from, std::string::npos);
+    text = std::move(out);
+}
+
 // The prefix (with its colon) the part's root binds to the WordprocessingML
 // namespace: "w:" as Word writes it, "ns0:" from some producers, "" when it
 // is the default namespace. This runs on the text, before the part is parsed
@@ -258,7 +231,8 @@ void ProtectWhitespaceRuns(std::string& xml) {
         const size_t nameEnd = open + openTag.size();
         const char after = nameEnd < xml.size() ? xml[nameEnd] : '\0';
         size_t close = xml.find('>', open);
-        if ((after != '>' && after != ' ') || close == std::string::npos || xml[close - 1] == '/') {
+        if (close == std::string::npos) break;
+        if ((after != '>' && after != ' ') || xml[close - 1] == '/') {
             out.append(xml, pos, nameEnd - pos);
             pos = nameEnd;
             continue;
@@ -541,7 +515,12 @@ private:
                     if (differs(footerBottom, doc_->page.footerBottomPt)) setup.footerBottomPt = footerBottom;
                 }
             }
-            if (ownFurniture || titlePage) {
+            // Each section has a copy of its own, until they take more room
+            // than any document's do; the rest then have the document's.
+            const size_t size = ownFurniture || titlePage ? WordFormatInternal::ApproximateSize(pagesNow)
+                + (titlePage ? WordFormatInternal::ApproximateSize(firstNow) : 0) : 0;
+            if ((ownFurniture || titlePage) && size <= furnitureLeft_) {
+                furnitureLeft_ -= size;
                 RichSectionFurniture own;
                 own.pages = pagesNow;
                 own.firstPageDiffers = titlePage;
@@ -560,6 +539,9 @@ private:
     // text being read is inside (ranges may cross paragraphs).
     std::map<std::string, int> commentIndexById_;
     std::vector<int> activeComments_;
+    // Every run lists the comments it is inside: past this many at once, one
+    // more is kept without its range.
+    static constexpr size_t kMaxOpenComments = 256;
 
     // The revision entry for an author and date, shared by every change
     // they made then.
@@ -610,7 +592,7 @@ private:
                 if (p != c->FirstChildElement("w:p")) text += "\n";
                 text += ElementText(p);
             }
-            for (size_t at; (at = text.find(kKeptSpaceMarker)) != std::string::npos;) text.replace(at, 3, " ");
+            RestoreKeptSpaces(text);
             comment.text = text;
         }
     }
@@ -630,6 +612,12 @@ private:
     static const char* Attr(const tinyxml2::XMLElement* e, const char* name) {
         const char* v = e->Attribute(name);
         return v ? v : "";
+    }
+
+    // A list level, 0 to 8 whatever the attribute says: the exporters indent
+    // by it, and open a list for each.
+    static int ListLevelOf(const tinyxml2::XMLElement* e, const char* name) {
+        return e ? std::clamp(std::atoi(Attr(e, name)), 0, 8) : 0;
     }
 
     // OOXML boolean toggle: element present with no/true value means on.
@@ -901,7 +889,7 @@ private:
             const size_t more = name.find(';');
             if (more != std::string::npos) name.erase(more);
             while (!name.empty() && name.back() == ' ') name.pop_back();
-            return name;
+            return WordFormatInternal::SharedText(std::move(name));
         };
         std::string family = first(Attr(fonts, "w:ascii"));
         if (!family.empty()) return family;
@@ -1034,13 +1022,13 @@ private:
             std::string abstractId = Attr(abstractNum, "w:abstractNumId");
             for (auto* lvl = abstractNum->FirstChildElement("w:lvl"); lvl;
                  lvl = lvl->NextSiblingElement("w:lvl")) {
-                int ilvl = lvl->IntAttribute("w:ilvl", 0);
+                const int ilvl = ListLevelOf(lvl, "w:ilvl");
                 auto* numFmt = lvl->FirstChildElement("w:numFmt");
                 std::string fmt = numFmt ? Attr(numFmt, "w:val") : "";
                 abstractNumOrdered_[abstractId][ilvl] = (fmt != "bullet" && !fmt.empty());
                 LevelLabel& label = abstractLabels_[abstractId][ilvl];
                 auto* lvlText = lvl->FirstChildElement("w:lvlText");
-                const std::string text = lvlText ? Attr(lvlText, "w:val") : "";
+                const std::string text = lvlText ? WordFormatInternal::SharedText(Attr(lvlText, "w:val")) : "";
                 if (fmt == "bullet") {
                     // The bullet, mapped when its font is a symbol font.
                     auto* rPr = lvl->FirstChildElement("w:rPr");
@@ -1078,7 +1066,7 @@ private:
             for (auto* lvlOverride = num->FirstChildElement("w:lvlOverride"); lvlOverride;
                  lvlOverride = lvlOverride->NextSiblingElement("w:lvlOverride")) {
                 if (auto* start = lvlOverride->FirstChildElement("w:startOverride")) {
-                    numStartOverride_[Attr(num, "w:numId")][lvlOverride->IntAttribute("w:ilvl", 0)] =
+                    numStartOverride_[Attr(num, "w:numId")][ListLevelOf(lvlOverride, "w:ilvl")] =
                         std::max(1, start->IntAttribute("w:val", 1));
                 }
             }
@@ -1270,7 +1258,7 @@ private:
         if (name == "NUMPAGES" || name == "SECTIONPAGES") return RichTextRun::Field::PageCount;
         const bool sequence = name == "SEQ", reference = name == "REF", pageReference = name == "PAGEREF";
         if ((sequence || reference || pageReference) && words.size() > 1 && words[1][0] != '\\') {
-            if (argument) *argument = words[1];
+            if (argument) *argument = WordFormatInternal::SharedText(words[1]);
             return sequence ? RichTextRun::Field::Sequence
                  : reference ? RichTextRun::Field::Reference : RichTextRun::Field::PageReference;
         }
@@ -1397,8 +1385,23 @@ private:
     // A text box: Word's wps:wsp with a wps:txbx, or a VML v:textbox
     // (w:pict). Its paragraphs become a text frame floating where the shape
     // is anchored, with the shape's fill, outline and inner margin.
+    // Tables in the cells of tables and text boxes in the text of text boxes
+    // are read by these functions calling one another: past this many levels
+    // what is inside is left out, before the stack is full (a thread's own may
+    // be 512 KB).
+    static constexpr int kMaxNesting = 40;
+    int nesting_ = 0;
+    struct NestingLevel {
+        int& depth;
+        explicit NestingLevel(int& d) : depth(d) { ++depth; }
+        ~NestingLevel() { --depth; }
+        NestingLevel(const NestingLevel&) = delete;
+        NestingLevel& operator=(const NestingLevel&) = delete;
+    };
     // A text box's paragraphs and tables (w:txbxContent).
     std::vector<RichDocBlock> ParseTextBoxContent(tinyxml2::XMLElement* content) {
+        if (nesting_ >= kMaxNesting) return {};
+        const NestingLevel level(nesting_);
         const size_t start = doc_->blocks.size();
         for (auto* elem = content->FirstChildElement(); elem; elem = elem->NextSiblingElement()) {
             const std::string tag = elem->Name() ? elem->Name() : "";
@@ -1611,7 +1614,7 @@ private:
         for (auto [tag, target] : {std::pair{"a:majorFont", &themeMajorFont_}, std::pair{"a:minorFont", &themeMinorFont_}}) {
             auto* font = FindDescendant(theme.RootElement(), tag);
             auto* latin = font ? font->FirstChildElement("a:latin") : nullptr;
-            if (latin) *target = Attr(latin, "typeface");
+            if (latin) *target = WordFormatInternal::SharedText(Attr(latin, "typeface"));
         }
         auto* scheme = FindDescendant(theme.RootElement(), "a:clrScheme");
         for (auto* entry = scheme ? scheme->FirstChildElement() : nullptr; entry; entry = entry->NextSiblingElement()) {
@@ -1757,7 +1760,16 @@ private:
                     const double hR = static_cast<double>(ParseEmu(Attr(step, "hR")));
                     constexpr double kRad = 3.14159265358979323846 / 180.0 / 60000.0;
                     double start = static_cast<double>(ParseEmu(Attr(step, "stAng"))) * kRad;
-                    const double sweep = static_cast<double>(ParseEmu(Attr(step, "swAng"))) * kRad;
+                    // Up to two turns the angle is drawn as it stands; of a
+                    // longer one, one whole turn and what is left over, which
+                    // covers the same ellipse and ends at the same place. The
+                    // file's number has no limit, and each quarter turn is a
+                    // curve: a few digits could ask for more than an int counts.
+                    constexpr long long kTurn = 360LL * 60000;
+                    long long swing = ParseEmu(Attr(step, "swAng"));
+                    if (swing > 2 * kTurn) swing = kTurn + swing % kTurn;
+                    else if (swing < -2 * kTurn) swing = -kTurn + swing % kTurn;
+                    const double sweep = static_cast<double>(swing) * kRad;
                     const double cx = curX - wR * std::cos(start), cy = curY - hR * std::sin(start);
                     const int pieces = std::max(1, static_cast<int>(std::ceil(std::abs(sweep) / (3.14159265358979323846 / 2.0))));
                     const double piece = sweep / pieces;
@@ -2720,9 +2732,7 @@ private:
                     if (run.field != RichTextRun::Field::Plain) run.fieldArgument = ctx.fieldArgument;
                 }
                 run.text = child->GetText() ? child->GetText() : "";
-                for (size_t at; (at = run.text.find(kKeptSpaceMarker)) != std::string::npos;) {
-                    run.text.replace(at, 3, " ");
-                }
+                RestoreKeptSpaces(run.text);
                 if (capitals) run.text = ToCapitals(run.text);
                 run.lineBreakBefore = ctx.pendingLineBreak;
                 ctx.pendingLineBreak = false;
@@ -2819,7 +2829,8 @@ private:
                 }
             } else if (tag == "w:commentRangeStart") {
                 const int index = CommentFor(Attr(child, "w:id"));
-                if (std::find(activeComments_.begin(), activeComments_.end(), index) == activeComments_.end()) {
+                if (activeComments_.size() < kMaxOpenComments
+                    && std::find(activeComments_.begin(), activeComments_.end(), index) == activeComments_.end()) {
                     activeComments_.push_back(index);
                 }
             } else if (tag == "w:commentRangeEnd") {
@@ -2850,7 +2861,7 @@ private:
                     std::string anchor = Attr(child, "w:anchor");
                     if (!anchor.empty()) target = "#" + anchor;
                 }
-                ParseInlineContainer(child, target, ctx);
+                ParseInlineContainer(child, WordFormatInternal::SharedText(target), ctx);
             } else if (tag == "mc:AlternateContent") {
                 // Pick exactly one representation, or content would duplicate.
                 auto* choice = child->FirstChildElement("mc:Choice");
@@ -2933,7 +2944,7 @@ private:
                     if (abstractOf != numIdToAbstract_.end()) {
                         auto labels = abstractLabels_.find(abstractOf->second);
                         if (labels != abstractLabels_.end()) {
-                            auto label = labels->second.find(ilvl ? std::atoi(Attr(ilvl, "w:val")) : 0);
+                            auto label = labels->second.find(ListLevelOf(ilvl, "w:val"));
                             silentLevel = label != labels->second.end()
                                 && label->second.format == RichNumberFormat::NoNumber
                                 && label->second.numberTemplate.empty() && label->second.bulletText.empty();
@@ -2942,7 +2953,7 @@ private:
                 }
                 if (numId && std::string(Attr(numId, "w:val")) != "0" && !silentLevel) {
                     block.type = RichBlockType::ListItem;
-                    block.listLevel = ilvl ? std::atoi(Attr(ilvl, "w:val")) : 0;
+                    block.listLevel = ListLevelOf(ilvl, "w:val");
                     block.orderedList = false;
                     const std::string numIdValue = Attr(numId, "w:val");
                     auto abstractIt = numIdToAbstract_.find(numIdValue);
@@ -3135,6 +3146,8 @@ private:
     }
 
     void ParseTable(tinyxml2::XMLElement* tbl) {
+        if (nesting_ >= kMaxNesting) return;
+        const NestingLevel nestingLevel(nesting_);
         RichDocBlock block;
         block.type = RichBlockType::Table;
 
@@ -3193,7 +3206,7 @@ private:
                 bool mergeContinue = false;
                 if (auto* tcPr = tc->FirstChildElement("w:tcPr")) {
                     if (auto* gridSpan = tcPr->FirstChildElement("w:gridSpan")) {
-                        columnSpan = std::max(1, std::atoi(Attr(gridSpan, "w:val")));
+                        columnSpan = std::clamp(std::atoi(Attr(gridSpan, "w:val")), 1, kRichTableMaxColumnSpan);
                     }
                     if (auto* vMerge = tcPr->FirstChildElement("w:vMerge")) {
                         const std::string value = Attr(vMerge, "w:val");
@@ -3529,6 +3542,7 @@ private:
     // that is only empty paragraphs (kept as no header at all), which Word
     // still makes room for.
     float emptyFurnitureHeightPt_ = 0.0f;         // set by LoadHeaderFooterPart
+    size_t furnitureLeft_ = WordFormatInternal::kMaxFurnitureBytes;   // for all sections together
     bool ReadFurnitureReferences(tinyxml2::XMLElement* sectPr, RichPageFurniture& pagesOut, RichPageFurniture& firstOut,
                                  float* emptyHeader = nullptr, float* emptyFooter = nullptr) {
         bool any = false;
@@ -3592,7 +3606,9 @@ private:
     // A header or footer part: its paragraphs and tables, read like the body.
     void LoadHeaderFooterPart(const std::string& partName, std::vector<RichDocBlock>& out) {
         std::string xml;
-        if (!zip_.ReadEntry(partName, xml)) return;
+        // Thousands of sections may name the same long part.
+        if (furnitureLeft_ == 0 || !zip_.ReadEntry(partName, xml)) return;
+        furnitureLeft_ -= std::min(furnitureLeft_, xml.size());
         ProtectWhitespaceRuns(xml);
         tinyxml2::XMLDocument part;
         if (part.Parse(xml.c_str()) != tinyxml2::XML_SUCCESS) return;
