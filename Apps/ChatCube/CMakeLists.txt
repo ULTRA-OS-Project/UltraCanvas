@@ -36,6 +36,7 @@ set(CHATCUBE_SOURCES
     ui/ChatCubeControls.cpp
     ui/ChatCubeCallDevices.cpp      # the microphone, speaker and camera chosen and tried
     ui/ChatCubeSounds.cpp           # the ring, the calling tone and the other sounds
+    ui/ChatCubeSpelling.cpp         # the message field: marked, corrected, in the language it is written in
     ui/ChatCubeProfileWindow.cpp
     ui/ChatCubeGroupWindow.cpp
     ui/ChatCubeUserWindow.cpp
