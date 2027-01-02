@@ -875,7 +875,7 @@
   "The colours of the ChatCube window:": "הצבעים של חלון ChatCube:",
   "The connection ended - sign in again.": "החיבור הסתיים - יש להתחבר שוב.",
   "The connection was lost - reconnecting…": "החיבור אבד - מתחבר מחדש…",
-  "The Copy icon in the bar over a message": "הסמל \"העתקה\" בסרגל שמעל הודעה",
+  "The Copy icon in the bar over a message always copies that message at once.": "הסמל \"העתקה\" בסרגל שמעל הודעה מעתיק תמיד את ההודעה הזו מיד.",
   "The data folder holds your ChatCube ID's key vault, your contacts and the history of your conversations, the Matrix, Telegram and Mastodon sessions, and in cache/ the pictures and files of the messages.": "תיקיית הנתונים מכילה את כספת המפתחות של ה-ChatCube ID שלך, את אנשי הקשר ואת היסטוריית השיחות שלך, את ההפעלות של Matrix, Telegram ו-Mastodon, וב-cache/ את התמונות והקבצים של ההודעות.",
   "The description is too long - at most {0} characters.": "התיאור ארוך מדי - עד {0} תווים.",
   "The devices your ChatCube ID is used on:": "המכשירים שבהם ה-ChatCube ID שלך נמצא בשימוש:",

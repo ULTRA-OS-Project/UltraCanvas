@@ -865,7 +865,7 @@
   "The colours of the ChatCube window:": "Τα χρώματα του παραθύρου του ChatCube:",
   "The connection ended - sign in again.": "Η σύνδεση τερματίστηκε - συνδεθείτε ξανά.",
   "The connection was lost - reconnecting…": "Η σύνδεση χάθηκε - επανασύνδεση…",
-  "The Copy icon in the bar over a message": "Το εικονίδιο «Αντιγραφή» στη γραμμή πάνω από ένα μήνυμα",
+  "The Copy icon in the bar over a message always copies that message at once.": "Το εικονίδιο «Αντιγραφή» στη γραμμή πάνω από ένα μήνυμα αντιγράφει πάντα αμέσως εκείνο το μήνυμα.",
   "The data folder holds your ChatCube ID's key vault, your contacts and the history of your conversations, the Matrix, Telegram and Mastodon sessions, and in cache/ the pictures and files of the messages.": "Ο φάκελος δεδομένων περιέχει την κλειδοθήκη του ChatCube ID σας, τις επαφές σας και το ιστορικό των συζητήσεών σας, τις συνεδρίες Matrix, Telegram και Mastodon και, στο cache/, τις εικόνες και τα αρχεία των μηνυμάτων.",
   "The description is too long - at most {0} characters.": "Η περιγραφή είναι πολύ μεγάλη - έως {0} χαρακτήρες.",
   "The devices your ChatCube ID is used on:": "Οι συσκευές στις οποίες χρησιμοποιείται το ChatCube ID σας:",
