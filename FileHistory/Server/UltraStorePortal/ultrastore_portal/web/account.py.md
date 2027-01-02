@@ -1,5 +1,7 @@
 # Server/UltraStorePortal/ultrastore_portal/web/account.py
 
+- **0.25.2** (2027-01-02) Changing two-factor sign-in ends a removal that was asked for
+- **0.25.1** (2027-01-02) Support for UltraAdminSupport: people, orders and reports under /v1/support/, refunds above a limit asked for, a lost second factor taken off by two operators and 72 hours
 - **0.25.0** the account's doors (accounts/shield.py): making an account, the confirmation link again and a new password are counted in the database and cost a network that asks often a puzzle (shield_ask); signing in is counted there too, and an account that has had wrong passwords costs every further try the puzzle
 - **0.24.0** and how much of it is used; leaving says that the files go too
 - **0.22.0** the profile says how much cloud storage the account has

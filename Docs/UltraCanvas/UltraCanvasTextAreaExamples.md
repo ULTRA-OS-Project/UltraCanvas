@@ -101,7 +101,9 @@ explicit UltraCanvasTextArea(const std::string& name);                     // si
 - `x`: X-coordinate position
 - `y`: Y-coordinate position
 - `width`: Width of the text area
-- `height`: Height of the text area
+- `height`: Height of the text area. Without one (0, or the name alone) it is
+  three lines of its text tall (`kRowsWithoutHeight`), whatever it holds; a
+  stretch or `SetFlexGrow` makes it taller
 
 ## Core Properties
 

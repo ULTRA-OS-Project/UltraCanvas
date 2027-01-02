@@ -1,5 +1,6 @@
 # Apps/ChatCube/ui/ChatCubeWindow.cpp
 
+- **0.3.92** (2027-01-02) the Forward window is given each chat's picture and the picture of the first message forwarded
 - **0.3.91** (2027-01-02) the hover bar's Copy copies its message at once; several are chosen from Copy text in the menu alone
 - **0.3.90** (2027-01-02) the status line has the message field's spelling at its right end: Auto-correct and the language (ChatCubeSpelling)
 - **0.3.89** (2027-01-01) the corners are the theme's

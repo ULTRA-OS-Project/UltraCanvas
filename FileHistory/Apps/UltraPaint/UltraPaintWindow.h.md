@@ -1,5 +1,7 @@
 # Apps/UltraPaint/UltraPaintWindow.h
 
+- **2.15.2** (2027-01-02) StartTimedCopies: every few minutes a copy of each image changed since its last one, written by a thread of its own
+- **2.15.1** (2027-01-02) KeepUnsavedImages / OfferKeptImages: a copy of each unsaved image when UltraPaint has to quit unasked, offered at the next start (UltraPaintRecovery.h)
 - **2.15.0** (2026-12-29) GetMenuBar, GetActiveDocument, GetHostWindow: what an extension works with (UltraPaintExtension.h)
 - **2.14.0** StyleTabStrip: the tab strip in the design of Settings > Display > Tab style
 - **2.13.0** AimMagnifier: the glass has the pointer's whole pixel at its centre

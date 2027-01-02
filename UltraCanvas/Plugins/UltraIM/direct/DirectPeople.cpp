@@ -188,9 +188,21 @@ void DirectProvider::NoteRelay(const JSONValue& login, const std::string& url) {
     relaySignsGroups_ = knows || store_.GetSetting("relay_signs") == url;
 }
 
-void DirectProvider::NoteWaitsForEmail(bool waits) {
-    if (waitsForEmail_.exchange(waits) == waits) return;
-    store_.SetSetting("waits_for_email", waits ? "1" : "");
+uint64_t DirectProvider::AskWhetherItWaits() {
+    std::lock_guard<std::mutex> lock(waitsMutex_);
+    return ++waitsAsked_;
+}
+
+void DirectProvider::NoteWaitsForEmail(bool waits) { NoteWaitsForEmail(waits, AskWhetherItWaits()); }
+
+void DirectProvider::NoteWaitsForEmail(bool waits, uint64_t asked) {
+    {
+        std::lock_guard<std::mutex> lock(waitsMutex_);
+        if (asked < waitsTold_) return;
+        waitsTold_ = asked;
+        if (waitsForEmail_.exchange(waits) == waits) return;
+        store_.SetSetting("waits_for_email", waits ? "1" : "");
+    }
     UltraIMEvent event;
     event.type = UltraIMEventType::ProfileChange;
     event.providerId = providerId_;

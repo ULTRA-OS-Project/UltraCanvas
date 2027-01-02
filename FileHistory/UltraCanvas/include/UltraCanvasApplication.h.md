@@ -1,5 +1,9 @@
 # UltraCanvas/include/UltraCanvasApplication.h
 
+- **1.26.4** (2027-01-02) RequestQuit and onQuitRequest: Quit asks every window about unsaved work before the program ends
+- **1.26.3** (2027-01-02) onApplicationExitRequest: who asks on each system, and what follows
+- **1.26.2** (2027-01-02) onDisplayLost: the last call before a program ends because its display server is gone
+- **1.26.1** (2027-01-02) RequestExitFromSignal wakes a loop that waits, and a second signal ends a program that no longer reacts
 - **1.26.0** (2026-12-31) WindowDecoratedBy: whose title bar a window is, so a modal window's is not blocked
 - **1.25.0** the views the pointer enters and leaves are drawn again (RedrawPointedViews); another shape of the theme lays the windows out again
 - **1.24.0** SetOpenFilesHandler / DeliverOpenFiles: the files another app opens with this one or shares with it (Android, iOS)

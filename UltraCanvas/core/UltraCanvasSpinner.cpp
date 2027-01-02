@@ -242,6 +242,12 @@ namespace UltraCanvas {
 // GEOMETRY (element-local coordinates; ctx is translated to our origin)
 // ===================================================================
 
+    Size2Df UltraCanvasSpinner::MeasureOwnContent(std::optional<float> /*definiteContentWidth*/,
+                                                  const CSSLayout::LayoutContext& /*ctx*/) {
+        const float frame = GetTotalPaddingVertical() + GetTotalBorderVertical();
+        return Size2Df(0.f, std::max(0.f, ThemeRowHeight(style.fontStyle.fontSize) - frame));
+    }
+
     Rect2Di UltraCanvasSpinner::GetFieldRect(const Rect2Di& b) const {
         float t = style.buttonThickness;
         if (layout == SpinnerLayout::FieldOnly) return b;

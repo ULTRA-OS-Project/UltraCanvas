@@ -1,3 +1,9 @@
+#### 2027-01-02 *0.2.5*
+- **Get help.** The account's page and the sign-in page have the button: it asks the team about the account in UltraFeedback. Who cannot sign in is led to
+  the help page in the browser, where an email address is enough.
+- **One sign-in is enough for UltraVerify too.** Signing in on this machine asks for the permission the UltraVerify application needs. Whoever is signed in
+  from before is asked to sign in once more, in UltraVerify only; every other application goes on as it is.
+
 #### 2027-01-02 *0.2.4*
 - **A lost connection, and a sign-in that the browser did not complete, are
   explained in the system's language**, no longer in the network library's

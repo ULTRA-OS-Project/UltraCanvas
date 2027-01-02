@@ -32,6 +32,9 @@
 #include <functional>
 #include <initializer_list>
 #include <utility>
+#if !defined(_WIN32)
+#include <poll.h>
+#endif
 
 namespace {
 
@@ -7093,6 +7096,215 @@ void TestWhatWaitsGoesOnceTheAddressIsConfirmed(const std::string& relayUrl, con
     for (Person* p : {&bob, &frank}) p->provider->Shutdown();
 }
 
+// The way to the relay with one request in the test's hand: the one that
+// tells it a changed profile (PUT /v1/profile). All else passes as it comes,
+// each connection on its own, so nothing waits behind it.
+class ProfileGate {
+public:
+    enum class Way { Open, Held, Lost, Refused, AnswerHeld };
+    std::string url;
+
+    ~ProfileGate() { Stop(); }
+
+    bool Start(const std::string& relayUrl) {
+        relayPort_ = std::atoi(relayUrl.c_str() + relayUrl.rfind(':') + 1);
+        listener_ = ::socket(AF_INET, SOCK_STREAM, 0);
+        sockaddr_in addr = Here(0);
+        socklen_t length = sizeof addr;
+        if (listener_ < 0 || ::bind(listener_, reinterpret_cast<sockaddr*>(&addr), sizeof addr) != 0 ||
+            ::getsockname(listener_, reinterpret_cast<sockaddr*>(&addr), &length) != 0 || ::listen(listener_, 32) != 0)
+            return false;
+        url = "http://127.0.0.1:" + std::to_string(ntohs(addr.sin_port));
+        acceptor_ = std::thread([this]() {
+            for (;;) {
+                const int client = ::accept(listener_, nullptr, nullptr);
+                if (client < 0) return;
+                std::lock_guard<std::mutex> lock(mutex_);
+                sockets_.push_back(client);
+                carriers_.emplace_back([this, client]() { Carry(client); });
+            }
+        });
+        return true;
+    }
+
+    void Stop() {
+        if (listener_ < 0) return;
+        Set(Way::Lost);
+        ::shutdown(listener_, SHUT_RDWR);
+        if (acceptor_.joinable()) acceptor_.join();
+        std::vector<std::thread> carriers;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            for (const int fd : sockets_) ::shutdown(fd, SHUT_RDWR);
+            carriers.swap(carriers_);
+        }
+        for (std::thread& t : carriers) t.join();
+        for (const int fd : sockets_) ::close(fd);
+        ::close(listener_);
+        listener_ = -1;
+    }
+
+    // From now on; a request held so far goes that way too.
+    void Set(Way way) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        way_ = way;
+        stopped_ = 0;
+        changed_.notify_all();
+    }
+
+    // How many the gate stopped since it was set.
+    int Stopped() {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return stopped_;
+    }
+
+private:
+    static sockaddr_in Here(int port) {
+        sockaddr_in addr{};
+        addr.sin_family = AF_INET;
+        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        addr.sin_port = htons(static_cast<uint16_t>(port));
+        return addr;
+    }
+
+    static bool SendAll(int fd, const std::string& bytes) {
+        for (size_t at = 0; at < bytes.size();) {
+            const ssize_t sent = ::send(fd, bytes.data() + at, bytes.size() - at, MSG_NOSIGNAL);
+            if (sent <= 0) return false;
+            at += static_cast<size_t>(sent);
+        }
+        return true;
+    }
+
+    // What `text` still lacks of a whole request, read from `client`.
+    static bool ReadRequest(int client, std::string& text) {
+        char buffer[4096];
+        for (;;) {
+            const size_t head = text.find("\r\n\r\n");
+            if (head != std::string::npos) {
+                const size_t length = text.find("Content-Length: ");
+                const size_t body = length < head ? static_cast<size_t>(std::atoi(text.c_str() + length + 16)) : 0;
+                if (text.size() >= head + 4 + body) return true;
+            }
+            const ssize_t got = ::recv(client, buffer, sizeof buffer, 0);
+            if (got <= 0) return false;
+            text.append(buffer, static_cast<size_t>(got));
+        }
+    }
+
+    Way WayFor() {
+        std::unique_lock<std::mutex> lock(mutex_);
+        if (way_ != Way::Open) ++stopped_;
+        changed_.wait(lock, [this]() { return way_ != Way::Held; });
+        return way_;
+    }
+
+    void WaitForTheAnswersWay() {
+        std::unique_lock<std::mutex> lock(mutex_);
+        changed_.wait(lock, [this]() { return way_ != Way::AnswerHeld; });
+    }
+
+    void Carry(int client) {
+        const int relay = ::socket(AF_INET, SOCK_STREAM, 0);
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            sockets_.push_back(relay);
+        }
+        sockaddr_in addr = Here(relayPort_);
+        bool open = ::connect(relay, reinterpret_cast<sockaddr*>(&addr), sizeof addr) == 0;
+        pollfd both[2] = {{client, POLLIN, 0}, {relay, POLLIN, 0}};
+        char buffer[4096];
+        while (open && ::poll(both, 2, -1) > 0) {
+            for (int i = 0; i < 2 && open; ++i) {
+                if (both[i].revents == 0) continue;
+                const ssize_t got = ::recv(both[i].fd, buffer, sizeof buffer, 0);
+                std::string bytes(buffer, got > 0 ? static_cast<size_t>(got) : 0);
+                open = got > 0;
+                if (open && i == 0 && bytes.rfind("PUT /v1/profile ", 0) == 0) {
+                    open = ReadRequest(client, bytes);
+                    const Way way = open ? WayFor() : Way::Lost;
+                    if (way == Way::Lost) open = false;
+                    if (way == Way::Refused) {
+                        const std::string why = "{\"error\":\"refused\",\"error_description\":\"Not this address\"}";
+                        open = SendAll(client, "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\n"
+                                               "Content-Length: " + std::to_string(why.size()) + "\r\n\r\n" + why);
+                        continue;
+                    }
+                    open = open && SendAll(relay, bytes);
+                    if (way == Way::AnswerHeld) WaitForTheAnswersWay();
+                    continue;
+                }
+                open = open && SendAll(both[1 - i].fd, bytes);
+            }
+        }
+        ::shutdown(client, SHUT_RDWR);      // (closed by Stop, which may still name them)
+        ::shutdown(relay, SHUT_RDWR);
+    }
+
+    int relayPort_ = 0;
+    int listener_ = -1;
+    std::thread acceptor_;
+    std::mutex mutex_;
+    std::condition_variable changed_;
+    Way way_ = Way::Open;
+    int stopped_ = 0;
+    std::vector<int> sockets_;
+    std::vector<std::thread> carriers_;
+};
+
+// The relay holds an ID back only once it knows that the address changed:
+// whatever reaches it before that goes out. So the address is told first,
+// however long that takes.
+void TestAChangedAddressGoesBeforeWhatWaits(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  a changed address is told to the relay before what was written goes to others\n");
+    ProfileGate gate;
+    CHECK(gate.Start(relayUrl));
+    Person bob, ivan;
+    CHECK(JoinWithEmail(bob, "OrderBob", "order-bob@example.org", relayUrl, base));
+    CHECK(JoinWithEmail(ivan, "OrderIvan", "order-ivan@example.org", gate.url, base) && Befriend(bob, ivan));
+    CHECK(Say(ivan, bob.id, "first") && WaitUntil([&]() { return Has(bob, ivan.id, "first"); }));
+
+    // Long on its way: what was written away from the relay waits for it.
+    StartAway(ivan, "OrderIvan", base);
+    CHECK(Say(ivan, bob.id, "written on the ship"));
+    ChangeEmail(ivan, "order-ivan-2@example.org");
+    gate.Set(ProfileGate::Way::Held);
+    CHECK(Start(ivan, "OrderIvan", base, gate.url));
+    CHECK(WaitUntil([&]() { return gate.Stopped() > 0; }));
+    Nap(2500);
+    CHECK(!Has(bob, ivan.id, "written on the ship"));
+    // Lost on its way: told again, with no new sign-in, and everything still waits.
+    gate.Set(ProfileGate::Way::Lost);
+    CHECK(WaitUntil([&]() { return gate.Stopped() > 1; }));
+    CHECK(!Has(bob, ivan.id, "written on the ship"));
+    gate.Set(ProfileGate::Way::Open);
+    CHECK(MayChatIs(ivan, false) && !Has(bob, ivan.id, "written on the ship"));
+    CHECK(ConfirmsAddress(base, "order-ivan-2@example.org", 1) && MayChatIs(ivan, true));
+    CHECK(WaitUntil([&]() { return Has(bob, ivan.id, "written on the ship"); }));
+
+    // Refused by the relay: the ID keeps the address it has, and nothing waits for another.
+    StartAway(ivan, "OrderIvan", base);
+    CHECK(Say(ivan, bob.id, "written in the harbour"));
+    ChangeEmail(ivan, "order-ivan-3@example.org");
+    gate.Set(ProfileGate::Way::Refused);
+    CHECK(Start(ivan, "OrderIvan", base, gate.url));
+    CHECK(WaitUntil([&]() { return Has(bob, ivan.id, "written in the harbour"); }) && gate.Stopped() > 0);
+
+    // Taken, and confirmed before the relay's "to be confirmed" is here: that is older, and undoes nothing.
+    StartAway(ivan, "OrderIvan", base);
+    CHECK(Say(ivan, bob.id, "written at home"));
+    ChangeEmail(ivan, "order-ivan-4@example.org");
+    gate.Set(ProfileGate::Way::AnswerHeld);
+    CHECK(Start(ivan, "OrderIvan", base, gate.url) && MayChatIs(ivan, false));
+    Nap(500);       // what the relay says at a sign-in is here: the next word is the one on the link
+    ivan.events.Clear();
+    CHECK(ConfirmsAddress(base, "order-ivan-4@example.org", 1));
+    CHECK(ivan.events.WaitFor([](const UltraIMEvent& e) { return e.type == UltraIMEventType::ProfileChange; }));
+    gate.Set(ProfileGate::Way::Open);
+    CHECK(WaitUntil([&]() { return Has(bob, ivan.id, "written at home"); }));
+    for (Person* p : {&bob, &ivan}) p->provider->Shutdown();
+}
+
 void TestALinkedDeviceKeepsTheIdsAddress(const std::string& relayUrl, const fs::path& base) {
     std::printf("  the ID's address is the same on all its devices, and each may change it\n");
     Person gina, phone, bob;
@@ -7318,6 +7530,7 @@ int main(int argc, char** argv) {
             CHECK(UltraRtc_Initialize());
             TestNobodyChatsBeforeTheAddressIsConfirmed(relay.url, base);
             TestWhatWaitsGoesOnceTheAddressIsConfirmed(relay.url, base);
+            TestAChangedAddressGoesBeforeWhatWaits(relay.url, base);
             TestALinkedDeviceKeepsTheIdsAddress(relay.url, base);
             TestAnUnconfirmedAddressRecoversItsId(relay.url, base);
             UltraRtc_Shutdown();

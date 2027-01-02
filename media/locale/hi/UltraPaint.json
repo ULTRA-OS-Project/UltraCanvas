@@ -40,6 +40,7 @@
   "Amount": "मात्रा",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "स्केल करने के बाद अनशार्प मास्क, ताकि बड़ा करने में खोई कुछ स्पष्टता वापस मिल सके",
   "Anchor:": "एंकर:",
+  "and {0} more": "और {0} और",
   "Anti-aliased": "एंटी-एलियास्ड",
   "Anti-aliased edge": "एंटी-एलियास्ड किनारा",
   "Apply or reset the adjustments first": "पहले समायोजन लागू करें या रीसेट करें",
@@ -221,6 +222,7 @@
     "one": "पहले दिए गए {n} पासवर्ड में से कोई भी इसे नहीं खोलता।",
     "other": "पहले दिए गए {n} पासवर्ड में से कोई भी इसे नहीं खोलता।"
   },
+  "Not now": "अभी नहीं",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "कुछ नहीं भरा गया: रंग पूरी तरह पारदर्शी है। क्षेत्र को पारदर्शी बनाने के लिए मोड को \"बदलें\" पर सेट करें",
   "Nothing is selected": "कुछ भी चयनित नहीं है",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "कुछ भी चयनित नहीं है: पहले किसी चयन टूल या क्रॉप टूल से कोई क्षेत्र खींचें",
@@ -236,6 +238,10 @@
   "Open in new tab": "नए टैब में खोलें",
   "Open or Merge": "खोलें या मर्ज करें",
   "Open {0}": "{0} खोलें",
+  "Open {n} unsaved image again?": {
+    "one": "{n} बिना सहेजी छवि फिर से खोलें?",
+    "other": "{n} बिना सहेजी छवियाँ फिर से खोलें?"
+  },
   "Opened {0}": "{0} खोला गया",
   "Opened {0} (password-protected)": "{0} खोला गया (पासवर्ड-सुरक्षित)",
   "Outline (foreground)": "रूपरेखा (अग्रभूमि)",
@@ -381,6 +387,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - गंभीर त्रुटि",
   "UltraPaint - Settings": "UltraPaint - सेटिंग्स",
   "UltraPaint cannot open {0}": "UltraPaint {0} नहीं खोल सकता",
+  "UltraPaint was closed before these changes were saved:": "ये बदलाव सहेजे जाने से पहले UltraPaint बंद हो गया:",
   "Undo (Ctrl+Z)": "पूर्ववत करें (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "{0} पूर्ववत करें (Ctrl+Z)",
   "Unhandled exception: {0}": "अनहैंडल्ड अपवाद: {0}",
@@ -399,6 +406,7 @@
     "other": "{0} और {n} अन्य फ़ाइलें"
   },
   "{0} could not be applied": "{0} लागू नहीं किया जा सका",
+  "{0} has been changed since, so its unsaved version opens as a new image": "{0} तब से बदल चुकी है, इसलिए उसका बिना सहेजा संस्करण नई छवि के रूप में खुलता है",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px, {2}"
 }

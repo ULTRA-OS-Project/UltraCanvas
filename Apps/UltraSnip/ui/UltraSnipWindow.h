@@ -104,6 +104,7 @@ private:
     void StopRecording();
     void OnRecordingFailed(const std::string& reason);
     void TickRecording();
+    void SwitchSound(UltraSnipRecordingBar::Sound sound, bool on);
     void ShowWindowAgain();
     void Fail(const std::string& message);
 

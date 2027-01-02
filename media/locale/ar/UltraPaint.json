@@ -44,6 +44,7 @@
   "Amount": "المقدار",
   "An unsharp mask after the scale, to win back some of the crispness an enlargement loses": "قناع غير حاد بعد التحجيم، لاستعادة بعض الحدة التي يفقدها التكبير",
   "Anchor:": "نقطة الارتكاز:",
+  "and {0} more": "و{0} أخرى",
   "Anti-aliased": "مضاد للتسنن",
   "Anti-aliased edge": "حافة مضادة للتسنن",
   "Apply or reset the adjustments first": "طبّق التعديلات أو أعد تعيينها أولاً",
@@ -229,6 +230,7 @@
     "many": "لا تفتح أيٌّ من كلمات المرور الـ {n} المُدخلة سابقًا هذا الملف.",
     "other": "لا تفتح أيٌّ من كلمات المرور الـ {n} المُدخلة سابقًا هذا الملف."
   },
+  "Not now": "ليس الآن",
   "Nothing filled: the colour is fully transparent. Set Mode to Replace to make the area transparent": "لم تتم أي تعبئة: اللون شفاف تمامًا. اضبط الوضع على \"استبدال\" لجعل المنطقة شفافة",
   "Nothing is selected": "لا يوجد تحديد",
   "Nothing is selected: drag an area with a selection tool, or with the Crop tool, first": "لا يوجد تحديد: اسحب منطقة بأداة تحديد، أو بأداة الاقتصاص، أولاً",
@@ -244,6 +246,14 @@
   "Open in new tab": "فتح في علامة تبويب جديدة",
   "Open or Merge": "فتح أو دمج",
   "Open {0}": "فتح {0}",
+  "Open {n} unsaved image again?": {
+    "zero": "هل تريد فتح {n} صورة غير محفوظة من جديد؟",
+    "one": "هل تريد فتح {n} صورة غير محفوظة من جديد؟",
+    "two": "هل تريد فتح {n} صورة غير محفوظة من جديد؟",
+    "few": "هل تريد فتح {n} صور غير محفوظة من جديد؟",
+    "many": "هل تريد فتح {n} صورة غير محفوظة من جديد؟",
+    "other": "هل تريد فتح {n} صورة غير محفوظة من جديد؟"
+  },
   "Opened {0}": "تم فتح {0}",
   "Opened {0} (password-protected)": "تم فتح {0} (محمي بكلمة مرور)",
   "Outline (foreground)": "الحد الخارجي (المقدمة)",
@@ -389,6 +399,7 @@
   "UltraPaint - Fatal Error": "UltraPaint - خطأ فادح",
   "UltraPaint - Settings": "UltraPaint - الإعدادات",
   "UltraPaint cannot open {0}": "لا يمكن لـ UltraPaint فتح {0}",
+  "UltraPaint was closed before these changes were saved:": "أُغلق UltraPaint قبل حفظ هذه التغييرات:",
   "Undo (Ctrl+Z)": "تراجع (Ctrl+Z)",
   "Undo {0} (Ctrl+Z)": "تراجع عن {0} (Ctrl+Z)",
   "Unhandled exception: {0}": "استثناء غير معالج: {0}",
@@ -411,6 +422,7 @@
     "other": "{0} و{n} ملف آخر"
   },
   "{0} could not be applied": "تعذّر تطبيق {0}",
+  "{0} has been changed since, so its unsaved version opens as a new image": "تغيّر {0} منذ ذلك الحين، لذا تُفتح نسخته غير المحفوظة كصورة جديدة",
   "{0} x {1}": "{0} x {1}",
   "{0} x {1} px, {2}": "{0} x {1} px، {2}"
 }

@@ -562,8 +562,13 @@ namespace UltraCanvas {
         // Render method
         virtual void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
 
-        // CSS layout: externally sized (explicit size or parent stretch). The engine sets
-        // finalBounds via Arrange; we flag the visible-area cache for recompute on resize.
+        // CSS layout: sized from outside (explicit size, parent stretch or grow). Given no
+        // height it is kRowsWithoutHeight lines tall, whatever it holds - it scrolls;
+        // MeasureContentHeight is for a parent that wants it as tall as its text.
+        static constexpr int kRowsWithoutHeight = 3;
+        Size2Df MeasureOwnContent(std::optional<float> definiteContentWidth,
+                                  const CSSLayout::LayoutContext& ctx) override;
+        // The engine sets finalBounds via Arrange; we flag the visible-area cache for recompute on resize.
         // (UpdateLineLayouts/CalculateVisibleArea still run lazily in Render via the flag.)
         void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override;
 
@@ -895,7 +900,11 @@ namespace UltraCanvas {
         std::string_view GetLineContentView(int lineIndex) const;
 
         // Style access
-        void SetStyle(const TextAreaStyle& newStyle) { StyleSetByHand(); style = newStyle; }
+        void SetStyle(const TextAreaStyle& newStyle) {
+            StyleSetByHand();
+            style = newStyle;
+            if (size.height.isAuto()) InvalidateLayout();   // rows of its text tall
+        }
         TextAreaStyle& GetStyle() { return style; }
         const TextAreaStyle& GetStyle() const { return style; }
 

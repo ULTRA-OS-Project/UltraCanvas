@@ -243,6 +243,19 @@ namespace UltraCanvas {
         RequestRedraw();
     }
     
+    void UltraCanvasButton::SetIconScale(float scale, float largest) {
+        scale = std::max(0.0f, scale);
+        largest = std::max(largest, scale);
+        const bool same = scale == iconScale && largest == iconScaleLargest;
+        iconScale = scale;
+        iconScaleLargest = largest;
+        // The icon's place in the button follows at once - no layout, which
+        // the scale is no part of - and in any case: a caller that animates
+        // the scale has moved the button itself (SetBounds), too.
+        CalculateLayout();
+        if (!same) RequestRedraw();
+    }
+
     void UltraCanvasButton::SetUseIconAsMask(bool useAsMask) {
         style.useIconAsMask = useAsMask;
         RequestRedraw();
@@ -584,7 +597,10 @@ namespace UltraCanvas {
             return;
         }
 
-        // Regular button layout calculation
+        // Regular button layout calculation, with the icon as large as it is
+        // drawn (SetIconScale)
+        const float iconWidth = static_cast<float>(this->iconWidth) * iconScale;
+        const float iconHeight = static_cast<float>(this->iconHeight) * iconScale;
         Rect2Df bounds = GetLocalBounds();
         float contentX = GetPaddingLeft();
         float contentY = GetPaddingTop();
@@ -886,6 +902,26 @@ namespace UltraCanvas {
         // follow the text color so the icon tracks the button state.
         Color maskColor = (style.iconMaskColor.a != 0) ? style.iconMaskColor : textColor;
 
+        // Growing or shrinking (SetIconScale): one picture, drawn at the size
+        // it has now.
+        if (iconScale != 1.0f) {
+            auto picture = icon->GetPixmap(
+                    std::max(1, static_cast<int>(std::lround(iconWidth * iconScaleLargest))),
+                    std::max(1, static_cast<int>(std::lround(iconHeight * iconScaleLargest))),
+                    ImageFitMode::Contain, ctx->GetDeviceScale());
+            if (picture) {
+                const bool disabled = GetPrimaryState() == ElementState::Disabled;
+                if (disabled) {
+                    ctx->PushState();
+                    ctx->SetAlpha(0.35f);
+                }
+                if (style.useIconAsMask) ctx->DrawMask(maskColor, *picture, iconRect, ImageFitMode::Contain);
+                else ctx->DrawPixmap(*picture, iconRect, ImageFitMode::Contain);
+                if (disabled) ctx->PopState();
+                return;
+            }
+        }
+
         const Rect2Df rect = SnapToPixelGrid(ctx, iconRect);
 
         // Dim icon when disabled
@@ -972,7 +1008,9 @@ namespace UltraCanvas {
 
         ctx->SetTextPaint(textColor);
         ctx->SetFontFace(style.fontFamily, style.fontWeight, FontSlant::Normal);
-        ctx->SetFontSize(style.fontSize);
+        // Text in place of an icon grows as the icon would (SetIconScale)
+        const float fontSize = HasIcon() ? style.fontSize : style.fontSize * iconScale;
+        ctx->SetFontSize(fontSize);
         // Underlining one character needs markup. Labels without a mnemonic stay
         // on the literal path so text containing & or < renders as typed.
         const bool useMarkup = HasMnemonic();
@@ -1010,7 +1048,7 @@ namespace UltraCanvas {
             key.text = drawnText;
             key.markup = useMarkup;
             key.font.fontFamily = style.fontFamily;
-            key.font.fontSize = style.fontSize;
+            key.font.fontSize = fontSize;
             key.font.fontWeight = style.fontWeight;
             key.wrap = TextWrap::WrapNone;
             key.align = style.textAlign;
@@ -1028,7 +1066,7 @@ namespace UltraCanvas {
         if (!useMarkup && style.textAlign == TextAlignment::Center && IsSingleCharacterText(text)) {
             FontStyle font;
             font.fontFamily = style.fontFamily;
-            font.fontSize = style.fontSize;
+            font.fontSize = fontSize;
             font.fontWeight = style.fontWeight;
             if (DrawTextCentredOnInk(ctx, shortenedLayout, text, font, rect)) return;
         }

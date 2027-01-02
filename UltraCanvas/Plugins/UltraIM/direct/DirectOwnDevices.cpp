@@ -132,6 +132,7 @@ void DirectProvider::LoginToRelay(RelayClient* relay, std::function<void(const U
             start_.Set("relay_url", relay->GetBaseUrl());
             NoteRelay(l.body, relay->GetBaseUrl());
             NoteTerms(l.body);
+            profileLostMs_ = 0;             // AfterLogin sends what the relay does not have
             SetState(UltraIMConnectionState::Connected);
             finish(UltraIMResult::Ok());
             AfterLogin();

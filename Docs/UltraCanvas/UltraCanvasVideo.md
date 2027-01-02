@@ -90,6 +90,38 @@ when the backend finds out (it opens a source asynchronously). Before
 2026-11 an empty file "loaded" too, and the caller showed a player that never
 played.
 
+**No decoder.** Whether a clip can be shown depends on the computer too: on
+Linux the decoders are GStreamer plug-ins, and a system without `gst-libav` has
+none for H.264 and AAC; Windows has H.265, VP9 and AV1 from its Store.
+`GetMissingDecoders()` lists the tracks nothing here decodes, each with its
+format and what usually adds the decoder, and `DescribeMissingVideoDecoders`
+says it in a sentence. It is known a moment after the clip was loaded. Where
+the other track still plays there is no error - a sound without its picture
+plays on, so ask for the list; where nothing is left to play, `onError` and
+`GetLastError()` carry that sentence.
+
+```cpp
+auto player = std::make_shared<UltraCanvasVideoPlayer>();
+player->LoadFromFile("clip.mp4");
+// a moment later:
+for (const MissingVideoDecoder& one : player->GetMissingDecoders()) {
+    // one.sound, one.format ("H.264"), one.broughtBy ("gstreamer1.0-libav")
+}
+const std::string why = DescribeMissingVideoDecoders(player->GetMissingDecoders());
+```
+
+On Linux the file type may be what is missing, and it has a package of its own:
+MP4, Matroska and AVI are read by GStreamer's plugins-good, `.wmv` by
+plugins-ugly, `.ts` and `.mpg` by plugins-bad (AV1 too), most formats inside
+them by libav. `broughtBy` names the one that helps, from the list in
+`libspecific/Video/GStreamerPackages.cpp`. It is empty where none is known to:
+the format is in no set, the set is installed already, or the program is a
+package that brought its own GStreamer and cannot load the system's codecs.
+
+Linux reports both tracks; Windows the picture's, where the clip has a sound
+(without one it does not open). macOS, iOS and Android name no format: a clip
+they cannot play ends in `onError` with the system's own reason.
+
 Transport: `Play / Pause / Stop / Seek(seconds)`.
 Properties: `Volume`, `Mute`, `Loop`, `PlaybackRate`.
 Frame access: `GetCurrentFrame()` (thread-safe).
@@ -311,6 +343,14 @@ shows the player in place of a frame surface of its own gives it the same
 inset and fit, and the picture stays put. `showSafeArea` draws a dashed
 title-safe guide over the picture, `safeAreaInset` (5 % by default) of its
 width and height in from each edge, in `safeAreaColor`.
+
+**No picture.** While there is none, the surface says why: "No video loaded",
+"Buffering...", or that none will come - which decoder this computer lacks and
+what usually adds it, or "This video cannot be played." with the system's
+reason. When nothing plays, the bar is greyed and does nothing, as with no
+clip. When only the sound cannot be decoded the picture plays and a line above
+it says so, shown and hidden with the bar. `GetStageMessage()` returns what the
+surface says, empty with a picture; a host needs no message of its own.
 
 **The clip's end.** The element's `onEnded` comes on the UI thread, from the
 event loop, so it may load the next clip, change a label or destroy the

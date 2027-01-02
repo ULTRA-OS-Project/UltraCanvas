@@ -64,7 +64,8 @@ int main(int argc, char* argv[]) {
 
     // A column: the label, the field, the button.
     window->SetPadding(16);
-    window->layout.SetFlexColumn().SetFlexGap(10);
+    window->layout.SetFlexColumn().SetFlexGap(10)
+                  .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);   // the field as wide as the window
 
     auto greeting = std::make_shared<UltraCanvasLabel>("Greeting", Tr("What is your name?"));
     auto name     = std::make_shared<UltraCanvasTextInput>("Name");

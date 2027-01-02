@@ -20,6 +20,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include "UltraCanvasWindowsLayeredPixels.h"
 #include <cairo/cairo.h>
 #include <cairo/cairo-win32.h>
 
@@ -103,6 +104,12 @@ namespace UltraCanvas {
         void GetWindowPosition(int& x, int& y) const override;
         void GetContentScreenOrigin(int& x, int& y) const override;
         void SetNativeWindowShape(const std::vector<Rect2Di>& physicalRects) override;
+        // A standing popup's window - a dock's, the hiding taskbar's - has an
+        // alpha channel (WS_EX_LAYERED, UltraCanvasWindowsLayeredPixels.h);
+        // every other popup is cut to an outline.
+        bool ShowsTransparency() const override { return layered; }
+        bool TakesInputRegion() const override { return layered; }
+        void SetNativeInputRegion(const std::vector<Rect2Di>& physicalRects) override;
 
         void GetScreenSize(int& width, int& height) const override;
         void GetScreenBounds(int& x, int& y, int& width, int& height) const override;
@@ -130,6 +137,8 @@ namespace UltraCanvas {
         bool CreateNativeCairoSurface();
         void DestroyNativeCairoSurface();
         void BlitSurfaceToHDC(HDC targetDC);
+        // Gives the surface to Windows with its transparency (`layered`).
+        void ShowLayeredSurface();
         void SetWindowStyle();
 
         void HandleResizeEventWindows(int w, int h);
@@ -145,6 +154,9 @@ namespace UltraCanvas {
         // Adjust a client RECT to a full window RECT honoring per-monitor DPI
         // (AdjustWindowRectExForDpi when available, else AdjustWindowRectEx).
         void AdjustWindowRectForDpi(RECT* rect, DWORD style, DWORD exStyle) const;
+
+        bool layered = false;
+        WindowsLayeredPixels layeredPixels;
     };
 
 } // namespace UltraCanvas

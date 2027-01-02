@@ -1,5 +1,8 @@
 # Server/UltraStorePortal/ultrastore_portal/settings.py
 
+- **0.30.3** (2027-01-02) Support for UltraAdminSupport: people, orders and reports under /v1/support/, refunds above a limit asked for, a lost second factor taken off by two operators and 72 hours
+- **0.30.2** (2027-01-02) Help: a question to the team as a conversation, from an application and from the help page, with its own statuses, trust and retention
+- **0.30.1** (2027-01-02) UltraVerify: VERIFY, VERIFY_URL, VERIFY_KEY, VERIFY_DB, VERIFY_VIES_URL, VERIFY_PUBLISHER_MONTHS
 - **0.30.0** what affiliates earn on the project's own products (AFFILIATE_OWN_...); the days payouts wait after new payout details (PAYOUT_DETAILS_HOLD_DAYS)
 - **0.29.0** text messages through BudgetSMS (BUDGETSMS_...), in place of TEXT_GATEWAY_...
 - **0.24.0** the object storage behind the cloud storage: STORAGE_ENDPOINT, STORAGE_BUCKET, STORAGE_REGION, STORAGE_ACCESS_KEY_ID, STORAGE_SECRET_ACCESS_KEY

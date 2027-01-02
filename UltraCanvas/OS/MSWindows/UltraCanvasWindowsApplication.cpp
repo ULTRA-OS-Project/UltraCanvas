@@ -25,6 +25,7 @@
 #include <fontconfig/fontconfig.h>
 #include "UltraCanvasDebug.h"
 #include "UltraCanvasPathUtf8.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 // Link against IME library
 #pragma comment(lib, "imm32.lib")
@@ -411,6 +412,7 @@ namespace UltraCanvas {
                 case WM_KILLFOCUS:     return "focus lost";
                 case WM_TIMER:         return "timer";
                 case WM_CLOSE:         return "window close";
+                case WM_ENDSESSION:    return "end of the session";
                 case WM_DPICHANGED:    return "DPI change";
                 case WM_SETCURSOR:     return "cursor selection";
                 default: {
@@ -471,6 +473,35 @@ namespace UltraCanvas {
         }
 
         return DefWindowProcW(hwnd, msg, wParam, lParam);
+    }
+
+// ===== END OF THE SESSION =====
+
+    void UltraCanvasWindowsApplication::AnswerSessionEnd(bool closeOnly) {
+        if (sessionEndAnswered || !onApplicationExitRequest) return;
+        sessionEndAnswered = true;
+        debugOutput << "UltraCanvas: " << (closeOnly ? "asked to close for an installer"
+                                                     : "the session ends") << std::endl;
+
+        // After five seconds Windows shows the user which programs hold it up,
+        // with this text, and waits on.
+        const std::wstring reason = Utf8ToUtf16(Tr("Saving\xE2\x80\xA6"));
+        std::vector<HWND> shown;
+        for (const auto& window : windows) {
+            HWND hwnd = window ? window->GetNativeHandle() : nullptr;
+            if (hwnd && IsWindowVisible(hwnd) && ShutdownBlockReasonCreate(hwnd, reason.c_str())) shown.push_back(hwnd);
+        }
+
+        if (closeOnly) {
+            RequestExit();
+            WakeUpEventLoop();   // the loop goes on to wait after this message
+        } else {
+            // No Exit(): Windows ends the process as soon as every window has
+            // answered, and would cut the closing off halfway.
+            onApplicationExitRequest();
+        }
+
+        for (HWND hwnd : shown) ShutdownBlockReasonDestroy(hwnd);
     }
 
 // ===== MOUSE CAPTURE =====
@@ -851,6 +882,19 @@ namespace UltraCanvas {
             case WM_CLOSE: {
                 event.type = UCEventType::WindowCloseRequest;
                 pushEventScaled(event);
+                return;
+            }
+
+            // A logout, restart or shutdown asks every program first
+            // (DefWindowProc agrees) and may still be called off: only
+            // WM_ENDSESSION with TRUE is the end.
+            case WM_QUERYENDSESSION: {
+                sessionEndAnswered = false;
+                return;
+            }
+
+            case WM_ENDSESSION: {
+                if (wParam) AnswerSessionEnd((lParam & ENDSESSION_CLOSEAPP) != 0);
                 return;
             }
 

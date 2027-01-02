@@ -24,12 +24,9 @@ using namespace UltraCanvas;
 
 namespace {
 
-UltraCanvasApplication* g_app = nullptr;
-
 #ifdef __linux__
-void OnSignal(int sig) {
-    if (g_app) g_app->RequestExit();
-    std::exit(sig == SIGTERM ? EXIT_SUCCESS : EXIT_FAILURE);
+void OnSignal(int) {
+    UltraCanvasApplicationBase::RequestExitFromSignal();
 }
 #endif
 
@@ -63,7 +60,6 @@ int main(int argc, char* argv[]) {
     if (start == UltraCanvasSingleInstance::Start::HandedOff) return EXIT_SUCCESS;
 
     UltraCanvasApplication app;
-    g_app = &app;
     try {
         if (!app.Initialize("UltraWinManager")) {
             std::cerr << "Failed to initialize UltraCanvas application\n";
@@ -87,6 +83,5 @@ int main(int argc, char* argv[]) {
         std::cerr << "Fatal: " << e.what() << "\n";
         return EXIT_FAILURE;
     }
-    g_app = nullptr;
     return EXIT_SUCCESS;
 }
