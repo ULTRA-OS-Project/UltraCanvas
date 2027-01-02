@@ -36,7 +36,7 @@ struct CapturedRequest {
 };
 
 struct ScriptedResponse {
-    int status = 200;
+    int status = 200;        // 0: no answer, the connection is closed on the request
     std::string body;
     std::string contentType = "application/json";
     // Extra response headers, e.g. {{"x-restli-id", "urn:li:share:1"}}.
@@ -121,6 +121,11 @@ private:
             request.startLine = eol == std::string::npos
                                     ? request.head : request.head.substr(0, eol);
             requests_.push_back(std::move(request));
+
+            if (response.status == 0) {
+                UltraNet_SocketClose(conn);
+                continue;
+            }
 
             std::string statusText = response.status == 200 ? "OK" : "Status";
             std::string wire = "HTTP/1.1 " + std::to_string(response.status) +

@@ -1286,7 +1286,7 @@ void UltraCanvasStartWindow::RefreshUpdateRow() {
         text = SdkDownloadAvailable() ? "not asked yet"
                                       : "this build cannot ask; the newest is named in " + SdkLatestUrl();
     } else if (!update_.ok) {
-        text = "could not ask: " + update_.error;
+        text = update_.error;   // a sentence of its own
     } else {
         // Measured against the SDK in the prefix field now, which a
         // Download, Unpack... or Find... may have changed since the check.

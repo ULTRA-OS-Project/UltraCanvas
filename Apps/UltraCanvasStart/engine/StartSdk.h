@@ -86,8 +86,9 @@ using SdkDownloadProgress = std::function<void(int64_t bytesNow, int64_t bytesTo
 // SHA-256 must be the one SHA256SUMS lists before it is renamed to the
 // archive's name. A version the server does not have, an archive the sums
 // do not list, a transfer that fails and a checksum that differs each end
-// with ok false, an error that says which, and no file left behind. `base`
-// is SdkDownloadBase(); a test points it at a server of its own.
+// with ok false, an error that says which, and no file left behind. Each
+// request is made up to three times while the server does not answer or
+// answers 5xx. `base` is SdkDownloadBase(); a test points it at a server of its own.
 SdkDownloadResult DownloadSdk(Platform platform, const std::string& version,
                               const std::string& architecture, const std::string& folder,
                               const SdkDownloadProgress& progress = {},
@@ -127,7 +128,9 @@ std::string ParsePackageVersion(const std::string& configVersionCmake);
 std::string SdkPrefixVersion(const std::string& prefix);
 
 struct SdkUpdateCheck {
-    bool ok = false;             // LATEST was read and names a version
+    // LATEST names a version, and the server answered whatever else was asked:
+    // with !ok, an empty `available` does not mean that there is no archive.
+    bool ok = false;
     std::string installed;       // the version compared against
     std::string latest;          // the version LATEST names
     bool newer = false;          // latest is newer than installed
@@ -143,7 +146,8 @@ struct SdkUpdateCheck {
 // that lists no archive for this machine, LATEST-<OS>-<arch> and the
 // SHA256SUMS of the version that names. A server without that file, and one
 // that names a version newer than LATEST (which was set back), leave
-// `available` empty. A build without the network library answers ok false
+// `available` empty. A request without an answer, or answered 5xx, is made up
+// to three times; then the check is !ok and the error says so. A build without the network library answers ok false
 // with an error that says so. `base` as for DownloadSdk.
 SdkUpdateCheck CheckSdkUpdate(Platform platform, const std::string& installed,
                               const std::string& architecture,
