@@ -255,6 +255,7 @@ void TestFixtures(const fs::path& folder) {
               std::string(fixture.name) + " says why it does not open", player.GetLastError());
         Check(player.GetLastError().find(player.GetMissingPackage()) != std::string::npos,
               std::string(fixture.name) + " names the package to install", player.GetMissingPackage());
+        Check(!player.GetMissingFormat().empty(), std::string(fixture.name) + " names the format", player.GetMissingFormat());
     }
 }
 

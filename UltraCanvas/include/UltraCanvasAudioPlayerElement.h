@@ -100,6 +100,9 @@ public:
     const std::string& GetLastError() const { return player->GetLastError(); }
     // After a failed load that reason stands in place of the controls, until
     // the next load or Unload (not in the compact style, which has no room).
+    // A bar too small for it says it in a few words, with the whole reason in
+    // the tooltip. What it says now; empty while it shows its controls.
+    std::string GetFailureText() const;
     // True while an Install button stands beside it: shown when a package
     // brings the decoder and the program that installs it is here
     // (UltraDrivers, Linux), which it opens.
@@ -187,6 +190,10 @@ private:
     void BuildChildren();
     void ApplyStyleToChildren();   // visibility + colors derived from `style`
     void ShowLoadResult(bool ok);
+    // The reason in the words this size has room for, and how they are wrapped
+    std::string PickFailureText(TextWrap& wrap) const;
+    bool FailureTextFits(const std::string& text, TextWrap wrap) const;
+    void ApplyFailureText();
     bool ShowsFailure() const { return loadFailed && !style.compact; }
     // Width-driven visibility (see Arrange): what fits beside a usable seek bar.
     bool ComputeResponsiveWants(bool& wantVol, bool& wantTime) const;

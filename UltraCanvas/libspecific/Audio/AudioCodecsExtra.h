@@ -94,8 +94,8 @@ std::shared_ptr<UCAudio> TryDecodePlatform(const std::string& path);
 // naming the codec found inside an MPEG-4 container and the library that would
 // unlock it. Empty when there is nothing specific to say, in which case the
 // caller's generic "unsupported or damaged" wording is the better message.
-// `package` is set to what a person can install for it, where that is known.
-std::string DescribeDecodeFailure(const std::string& path, std::string& package);
+// `missing` is set to the decoder, where the lack of one is the reason.
+std::string DescribeDecodeFailure(const std::string& path, MissingAudioDecoder& missing);
 
 } // namespace AudioCodecs
 } // namespace UltraCanvas

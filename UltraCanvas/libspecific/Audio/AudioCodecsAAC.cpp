@@ -531,21 +531,20 @@ std::shared_ptr<UCAudio> TryDecodePlatform(const std::string& path) {
 #endif
 }
 
-std::string DescribeDecodeFailure(const std::string& path, std::string& package) {
+std::string DescribeDecodeFailure(const std::string& path, MissingAudioDecoder& missing) {
 #ifdef ULTRACANVAS_HAS_GST_AUDIO_DECODE
     // GStreamer says exactly what it lacks - except for AAC in a build that has
     // a library for it, where the lack is not why the file did not open.
     if (*AacLibraryName() == '\0' || !(LooksLikeRawAac(path) || LooksLikeIsoBmff(path))) {
-        MissingVideoDecoder missing;
-        DecodeViaGStreamer(path, missing);
-        if (!missing.format.empty()) {
-            missing.sound = true;       // of the file itself it is not said
-            package = missing.broughtBy;
-            return DescribeMissingVideoDecoders({ missing });
+        MissingVideoDecoder lack;
+        DecodeViaGStreamer(path, lack);
+        if (!lack.format.empty()) {
+            lack.sound = true;          // of the file itself it is not said
+            missing = { lack.format, lack.broughtBy };
+            return DescribeMissingVideoDecoders({ lack });
         }
     }
 #endif
-    (void)package;
     // What brings the decoder on this system, where it is not there
 #if defined(ULTRACANVAS_HAS_GST_AUDIO_DECODE)
     const std::string installHint = " Installing the GStreamer plugin package gst-libav enables it.";
@@ -558,6 +557,7 @@ std::string DescribeDecodeFailure(const std::string& path, std::string& package)
 #endif
 
     if (LooksLikeRawAac(path)) {
+        if (!CanDecodeAac()) missing.format = "AAC";
         return CanDecodeAac()
             ? std::string("The AAC stream could not be decoded - it is damaged, "
                           "or it uses a profile the decoder does not implement.")
@@ -579,6 +579,7 @@ std::string DescribeDecodeFailure(const std::string& path, std::string& package)
 
     if (track.codec == Mp4AudioCodec::AAC) {
         if (!CanDecodeAac()) {
+            missing.format = "AAC";
             return "This file holds AAC audio, and there is no decoder for it here." +
                    installHint;
         }
@@ -591,6 +592,7 @@ std::string DescribeDecodeFailure(const std::string& path, std::string& package)
         name ? std::string(name)
              : (track.codecName.empty() ? std::string("an unrecognised codec")
                                         : "the '" + track.codecName + "' codec");
+    missing.format = name ? std::string(name) : track.codecName;
     std::string message = "This MPEG-4 file holds " + codec +
                           " audio, which this build cannot decode.";
     if (*PlatformDecoderName() != '\0') {

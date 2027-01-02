@@ -155,9 +155,11 @@ if (!player.LoadFromFile("song.ape")) {
     // "No sound: this computer has no decoder for its format (Monkey's Audio).
     //  Installing gstreamer1.0-libav usually adds it."
     const std::string& why = player.GetLastError();
+    // "Monkey's Audio"; empty when a missing decoder is not the reason
+    const std::string& format = player.GetMissingFormat();
     // "gstreamer1.0-libav"; empty when no package is known to help
     const std::string& package = player.GetMissingPackage();
-    (void)why; (void)package;
+    (void)why; (void)format; (void)package;
 }
 ```
 
@@ -516,7 +518,10 @@ When a file does not open, the reason (`GetLastError()`) stands in place of the
 controls until the next load or `Unload()` - except in the `compact` style, which
 has no room for it. If a package brings the missing decoder and UltraDrivers is
 installed (Linux), an *Install* button beside it opens that program's Audio page;
-`OffersInstall()` says whether it is there.
+`OffersInstall()` says whether it is there. A bar too small for the whole reason
+says it in a few words - "No decoder for Monkey's Audio", "This file cannot be
+played." - and has the whole in its tooltip; a tiny one cuts those short with an
+ellipsis. `GetFailureText()` is what the bar says at its present size.
 
 The row adapts to the width it is given (e.g. the UltraFiler preview pane can
 go down to ~260px): when the fixed-size controls would overflow, the volume

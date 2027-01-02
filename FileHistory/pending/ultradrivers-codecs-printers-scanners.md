@@ -62,3 +62,19 @@ The Audio page no longer lists the types ULTRA OS opens: it opens all of them
 
 ## scripts/gstreamer-plugins.sh
 WavPack, Speex and .au (wavpack, speex, auparse, mulaw, alaw)
+
+## UltraCanvas/core/UltraCanvasAudioPlayerElement.cpp
+## UltraCanvas/include/UltraCanvasAudioPlayerElement.h
+A bar too small for the reason a file does not open says it in a few words (GetFailureText), with the whole in the tooltip
+
+## UltraCanvas/core/UltraCanvasAudioPlayer.cpp
+## UltraCanvas/include/UltraCanvasAudioPlayer.h
+## UltraCanvas/include/UltraCanvasAudio.h
+## UltraCanvas/libspecific/Audio/IAudioBackend.h
+## UltraCanvas/libspecific/Audio/AudioCodecsExtra.h
+## UltraCanvas/libspecific/Audio/AudioCodecsAAC.cpp
+## UltraCanvas/libspecific/Audio/AudioBackendMiniaudio.cpp
+A failed load also names the format it lacked a decoder for (MissingAudioDecoder, GetMissingFormat)
+
+## Tests/AudioPlayerFailureTextTest.cpp
+New: what the audio player says after a failed load, by the size of the bar

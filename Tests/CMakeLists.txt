@@ -2481,6 +2481,28 @@ else()
     message(STATUS "  OpenUrlTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== AUDIO PLAYER FAILURE TEXT TEST =====
+# What the audio player says after a failed load: all of it where it fits, a few
+# words in a small bar. Needs the real framework (measuring text). Skips itself
+# without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building AudioPlayerFailureTextTest...")
+    add_executable(AudioPlayerFailureTextTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/AudioPlayerFailureTextTest.cpp
+    )
+    target_include_directories(AudioPlayerFailureTextTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(AudioPlayerFailureTextTest PRIVATE cxx_std_20)
+    target_link_libraries(AudioPlayerFailureTextTest PRIVATE UltraCanvas)
+    set_target_properties(AudioPlayerFailureTextTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME AudioPlayerFailureTextTest COMMAND AudioPlayerFailureTextTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: AudioPlayerFailureTextTest")
+else()
+    message(STATUS "  AudioPlayerFailureTextTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== VIDEO PLAYER FULL SCREEN TEST =====
 # A video player's full-screen button, double click and keys ask the host for
 # the screen and back (UltraCanvasVideoPlayerElement::onFullScreenRequested).

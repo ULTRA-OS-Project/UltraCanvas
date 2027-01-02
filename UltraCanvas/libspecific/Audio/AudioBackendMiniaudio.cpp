@@ -472,11 +472,11 @@ public:
         return decoder;
     }
 
-    std::string DescribeDecodeFailure(const std::string& path, std::string& package) override {
+    std::string DescribeDecodeFailure(const std::string& path, MissingAudioDecoder& missing) override {
         // The optional-codec layer knows what an MPEG-4 container turned out to
         // hold and which library would decode it; miniaudio itself only knows
         // that its own decoders declined.
-        return AudioCodecs::DescribeDecodeFailure(path, package);
+        return AudioCodecs::DescribeDecodeFailure(path, missing);
     }
 
     bool EncodeFile(const std::string& path, const UCAudio& audio,

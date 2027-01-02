@@ -879,5 +879,7 @@
     "other": "{n} não lidas"
   },
   "Fit to screen": "Ajustar à tela",
+  "No decoder for {0}": "Sem decodificador para {0}",
+  "This file cannot be played.": "Não é possível reproduzir este arquivo.",
   "{0} (default)": "{0} (padrão)"
 }
