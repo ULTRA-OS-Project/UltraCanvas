@@ -128,6 +128,8 @@ std::shared_ptr<UltraCanvasButton> UltraSnipRecordingBar::MakeSoundButton(Sound 
     button->SetUseIconAsMask(true);
     button->layoutItem.SetFlexShrink(0);
     button->onClick = [this, sound]() {
+        // A hint still waiting to be shown would say what was true before
+        UltraCanvasTooltipManager::HideTooltipImmediately();
         if (onSound) onSound(sound, !(sound == Sound::Microphone ? microphoneOn_ : computerOn_));
     };
     return button;

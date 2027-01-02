@@ -19,3 +19,9 @@ A source switched off and on in the middle, and one switched on for the first ti
 
 ## Distro/tests/check-distro.py
 A udev rule names a group the installer puts the user into, and is installed
+
+## UltraCanvas/OS/Linux/Wayland/UltraCanvasWaylandWindow.cpp
+Hide takes the buffer off a popup's surface: shown again it was a protocol error that ended the program (the second tooltip in one window)
+
+## Tests/DesktopShellTest.cpp
+A Wayland popup hidden and shown again
