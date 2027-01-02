@@ -381,7 +381,17 @@ void SupportWindow::ShowWaiting() {
     std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.entry->since < b.entry->since; });
     const auto lineOf = [](const Row& row) {
         std::string line = WaitingKindText(*row.group);
-        if (!row.entry->by.empty()) line += "  ·  " + row.entry->by;
+        std::string by = row.entry->by;
+        if (row.group->kind == "verify") {   // what there is to do, in words the desk knows
+            std::string said;
+            for (size_t from = 0; from < by.size();) {
+                const size_t to = std::min(by.find(", ", from), by.size());
+                said += (said.empty() ? "" : ", ") + DeskText(by.substr(from, to - from));
+                from = to + 2;
+            }
+            by = said;
+        }
+        if (!by.empty()) line += "  ·  " + by;
         return line + "  ·  " + AgeText(row.entry->since);
     };
     // It is read every minute. What is the same stays as it is, under the
@@ -390,6 +400,7 @@ void SupportWindow::ShowWaiting() {
     for (const Row& row : rows)
         for (const std::string& part : {row.entry->id, row.entry->title, row.entry->by, row.entry->target.kind, row.entry->target.id}) now += part + '\n';
     for (const std::string& notice : waiting_.notices) now += notice + '\n';
+    for (const DeskKind& kind : kinds_) now += kind.kind + '\n';   // what opens here
     now += std::to_string(total);
     if (now == waitingShown_ && cards_.size() == rows.size()) {
         for (size_t i = 0; i < rows.size(); ++i) cards_[i].second->SetSubtitle(lineOf(rows[i]));

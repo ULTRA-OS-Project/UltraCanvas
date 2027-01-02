@@ -110,7 +110,10 @@ bool SupportWindow::Create() {
         return true;
     };
     timer_ = app_.StartTimer(kTickMs, true, [this](TimerId) { RefreshWaiting(); });
-    themeHandler_ = UltraCanvasTheme::AddChangeHandler([this](const UltraCanvasTheme&) { app_.PostToUIThread([this]() { Refresh(); }); });
+    themeHandler_ = UltraCanvasTheme::AddChangeHandler([this](const UltraCanvasTheme&) { app_.PostToUIThread([this]() {
+        waitingShown_.clear();   // drawn anew: a theme gives the entries its own sizes
+        Refresh();
+    }); });
 
     UpdateAccount();
     UpdateNav();
