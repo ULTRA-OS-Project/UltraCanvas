@@ -8,8 +8,10 @@ joins. The console's People page (web/members.py) is the side a person sees.
   yes, becomes a member with the invitation's role. Nobody is made one
   without knowing it, and an invitation is good for a week and once.
 - **An invitation is worth what its sender may say today**: one sent by
-  somebody who is no owner any more, or for a publisher that is not
-  approved, opens nothing.
+  somebody who is no owner any more, or for a publisher the store has not
+  accepted (or has suspended since), opens nothing. An advertiser without
+  a shop has people like any publisher: Marketing and Billing are theirs
+  most of all.
 - **One publisher per account.** A person who works for one already does
   not join a second with the same account.
 - **Nobody changes their own role, and nobody takes themselves off.** So
@@ -46,6 +48,12 @@ class Refused(Exception):
     """What the rules do not allow; the words are for the person."""
 
 
+def open_to_people(publisher: Publisher) -> bool:
+    """Whether people join it: once the store accepted it - as a publisher
+    or as an advertiser without a shop - and while it is not suspended."""
+    return publisher.state == Publisher.APPROVED
+
+
 def _owner(publisher: Publisher, actor) -> PublisherMember:
     row = PublisherMember.objects.filter(publisher=publisher, user=actor, role=PublisherMember.OWNER).first()
     if row is None:
@@ -68,8 +76,8 @@ def members(publisher: Publisher) -> list[PublisherMember]:
 @transaction.atomic
 def invite(publisher: Publisher, email: str, role: str, actor) -> PublisherInvitation:
     _owner(publisher, actor)
-    if not publisher.approved:
-        raise Refused("People join a publisher once the store has approved it.")
+    if not open_to_people(publisher):
+        raise Refused("People join a publisher once the store has accepted it.")
     email, role = (email or "").strip().lower(), _role(role)
     if "@" not in email or len(email) > 254 or "\0" in email:
         raise Refused("That is not an email address.")
@@ -88,7 +96,7 @@ def invite(publisher: Publisher, email: str, role: str, actor) -> PublisherInvit
 
 
 def _stands(row: PublisherInvitation) -> bool:
-    return (row.invited_by_id is not None and row.publisher.approved
+    return (row.invited_by_id is not None and open_to_people(row.publisher)
             and PublisherMember.objects.filter(publisher_id=row.publisher_id, user_id=row.invited_by_id, role=PublisherMember.OWNER).exists())
 
 

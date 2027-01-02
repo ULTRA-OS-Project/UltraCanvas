@@ -17,14 +17,21 @@ from django.views.decorators.cache import never_cache
 from ..accounts import addresses
 from ..store import members
 from ..store.models import PublisherMember
-from .utils import publisher_required
+from ..store.services import membership_of
 
 
 @never_cache
-@publisher_required(roles=None)
+@login_required
 def people(request):
-    """Every member sees who the others are; an owner changes it."""
-    publisher, owner = request.publisher, request.publisher_role == PublisherMember.OWNER
+    """Every member sees who the others are; an owner changes it. Of a
+    publisher and of an advertiser without a shop alike, once the store
+    accepted it."""
+    membership = membership_of(request.user)
+    if membership is None:
+        return redirect("console:apply")
+    if not members.open_to_people(membership.publisher):
+        return redirect("console:home")
+    publisher, owner = membership.publisher, membership.role == PublisherMember.OWNER
     if request.method == "POST":
         action = request.POST.get("action", "")
         try:

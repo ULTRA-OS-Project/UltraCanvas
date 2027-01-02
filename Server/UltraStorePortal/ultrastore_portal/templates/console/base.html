@@ -23,6 +23,7 @@
             {% if verify_on and my_role == "owner" %}<a class="nav-link{% if name == 'verification' %} active{% endif %}" href="{% url 'console:verification' %}">Verification</a>{% endif %}
           {% elif my_publisher.may_advertise and promote_on %}
             <a class="nav-link{% if request.resolver_match.namespace == 'promote' %} active{% endif %}" href="{% url 'promote:home' %}">Advertising</a>
+            {% if my_publisher.state == "approved" %}<a class="nav-link{% if name == 'people' %} active{% endif %}" href="{% url 'console:people' %}">People</a>{% endif %}
             {% if my_publisher.state == "approved" %}<a class="nav-link{% if name == 'apply' %} active{% endif %}" href="{% url 'console:apply' %}">Become a publisher</a>{% endif %}
           {% endif %}
           {% if verify_on and my_role == "owner" and my_publisher.state == "applied" %}<a class="nav-link{% if name == 'verification' %} active{% endif %}" href="{% url 'console:verification' %}">Verification</a>{% endif %}

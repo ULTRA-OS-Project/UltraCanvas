@@ -199,7 +199,24 @@ class RoleTests(MembersCase):
         self.assertContains(self.post("/console/people/", {"action": "remove", "member": self.member.pk}, follow=True), "Who works for a publisher is its owner")
         self.assertEqual(PublisherMember.objects.filter(publisher=self.acme, role="owner").count(), 1)
 
-    def test_a_publisher_that_is_not_approved_invites_nobody(self):
+    def test_a_publisher_the_store_has_not_accepted_invites_nobody(self):
         waiting = self.make_publisher("new@example.org", "newco", approve=False)
         with self.assertRaises(members.Refused):
             members.invite(waiting, "pat2@example.org", "developer", User.objects.get(email="new@example.org"))
+        theirs = self.browser("new@example.org")
+        self.assertRedirects(theirs.get("/console/people/"), "/console/", fetch_redirect_response=False)
+        # Suspended since, an invitation that was sent opens nothing.
+        self.person("sam@example.org", "Sam")
+        self.invite("sam@example.org")
+        link = self.link()
+        type(self.acme).objects.filter(pk=self.acme.pk).update(state="suspended")
+        self.assertEqual(self.browser("sam@example.org").get(link).status_code, 404)
+
+    def test_an_advertiser_without_a_shop_has_people_too(self):
+        type(self.acme).objects.filter(pk=self.acme.pk).update(advertiser_only=True)
+        page = self.client.get("/console/people/")
+        self.assertContains(page, "Invite somebody")
+        self.person("sam@example.org", "Sam")
+        self.invite("sam@example.org", "billing")
+        self.browser("sam@example.org").post(self.link())
+        self.assertEqual(self.role_of("sam@example.org"), "billing")
