@@ -86,6 +86,13 @@ namespace UltraCanvas {
         bool closeByEscapeKey = true;
         bool closeByClickOutside = true;
         std::weak_ptr<UltraCanvasUIElement> popupOwner;
+        // Not a menu but a part of its window that stays open and lies over
+        // the other programs' windows: a desktop's dock. It is closed by
+        // ClosePopup alone - no Escape, no click elsewhere - and takes no
+        // keys and no pointer events but those over it, so the window and
+        // its menus work beside it as if it were not open. Its own window is
+        // a dock's (WindowConfig::standing).
+        bool standing = false;
     };
 
     // A soft drop shadow under a popup (see UltraCanvasUIElement::

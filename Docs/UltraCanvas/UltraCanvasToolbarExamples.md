@@ -22,6 +22,7 @@
   - [ToolbarOverflowMode](#toolbaroverflowmode)
   - [ToolbarIconSize](#toolbariconsize)
 - [ToolbarAppearance Structure](#toolbarappearance-structure)
+- [Items that grow under the pointer](#items-that-grow-under-the-pointer)
 - [Items are widgets](#items-are-widgets)
 - [Events and Callbacks](#events-and-callbacks)
 - [Builder Pattern](#builder-pattern)
@@ -436,6 +437,49 @@ look.itemSpacing = 2.0f;    // the buttons close together
 look.groupSpacing = 14.0f;  // 7 px from a group's last button to the line, 7 px on
 iconBar->SetAppearance(look);
 ```
+
+## Items that grow under the pointer
+
+`enableMagnification` makes a toolbar a dock: the item under the pointer grows
+to `magnificationScale` times its size and the ones beside it less, up to
+`magnificationRadius` px away. The point under the pointer stays where it is
+and the other items move aside, so none lies over the next. Each item stands
+on the edge of the bar that `SetToolbarPosition` names and grows away from it,
+past the bar's own box - give the toolbar room there, or the container around
+it cuts the grown items off. `enableAnimations` and `animationDuration` say
+how it gets there; the system's *reduce motion* has it change at once. A
+toolbar that scrolls keeps its items at their size while there is something to
+scroll to. `ToolbarPresets::CreateDockStyleToolbar` has it on.
+
+```cpp
+auto dock = ToolbarPresets::CreateDockStyleToolbar("Dock");
+ToolbarAppearance look = dock->GetAppearance();
+look.magnificationScale = 2.0f;     // the one pointed at: twice its size
+look.magnificationRadius = 110.0f;
+dock->SetAppearance(look);
+dock->SetToolbarPosition(ToolbarPosition::Bottom);   // they grow upwards
+```
+
+Several toolbars that are one dock to the person - with grounds or separators
+of the host's between them - have to grow as one. The host then leaves
+`enableMagnification` off, keeps one `ItemMagnification`
+(`UltraCanvasItemMagnification.h`) for the whole row and gives each toolbar its
+part. `Place` says where a point of the row at rest is now, for the toolbar's
+own ends and everything else in the row:
+
+```cpp
+void PlaceGroup(UltraCanvasToolbar& group, const Rect2Df& rest, const ItemMagnification& row) {
+    const float from = row.Place(rest.x), to = row.Place(rest.x + rest.width);
+    group.SetBounds(Rect2Df(from, rest.y, to - from, rest.height));
+    ItemMagnification part = row;
+    part.pointer -= rest.x;                  // along this group
+    group.Magnify(part, /*hostMovesBar=*/true);
+}
+```
+
+`GetItemRestBounds(item)` is where an item is without it, `IsMagnified()`
+whether any is grown now. A button's icon is drawn at the button's size
+through `UltraCanvasButton::SetIconScale`.
 
 ## Items are widgets
 

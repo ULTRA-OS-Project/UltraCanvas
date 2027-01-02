@@ -110,7 +110,10 @@ the virtual desktops and the tools, and the info panel at the bottom. The
 tools sort themselves: the ones you use most move to the top (section 5,
 *Tool order*).
 
-Maximised windows stop beside the bars instead of covering them.
+Maximised windows stop beside the bars instead of covering them. The taskbar
+can also hide and leave them its place: right-click it and choose **Hide when
+a window needs the space** or **Hide until the pointer is at the edge**
+(section 5).
 
 This is the **Taskbar and toolbar** layout, the one UltraDesktop starts
 with. There are two more, with the same buttons in other places:
@@ -118,7 +121,13 @@ with. There are two more, with the same buttons in other places:
 - **Top strip and dock**: the ULTRA OS settings, the desktops, the tools,
   the service icons and the clock on a strip along the top; **Applications**,
   the running applications and your pins on a dock at the foot of the
-  screen, which grows and shrinks with what is running.
+  screen, which grows and shrinks with what is running. Its icons are small
+  and grow as the pointer comes to them, with the program's name over the
+  one you point at. When a window comes down to the dock, the dock lies down
+  on the screen's edge; it floats again when the window is gone. With many
+  programs its icons get smaller, so that all of them fit. Right-click
+  it and choose **Dock** for larger icons, icons that keep their size, no
+  names, or a dock that hides (section 5).
 - **One panel with labels**: everything in one panel on the left, with
   words - each running application as a row with its window's title, and
   Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their
@@ -526,9 +535,13 @@ Right-click the **wallpaper** for the desktop's menu:
   pictures - follow it.
 - **Desktop layout**: **Taskbar and toolbar**, **Top strip and dock** or
   **One panel with labels** (section 3).
-- **Taskbar position**: on the left, at the top, at the bottom or on the
-  right (with the taskbar and toolbar layout). With several screens, this
-  and the layout are the choice of the screen you right-clicked.
+- **Dock** (with the top strip and dock layout): when the dock is seen, the
+  size of its icons, how far they grow under the pointer, and the names over
+  them (section 5). Also on the dock's own right-click menu.
+- **Taskbar** (with the taskbar and toolbar layout): on the left, at the top,
+  at the bottom or on the right, and whether it is always visible or hides
+  (section 5). With several screens, the edge and the layout are the choice of
+  the screen you right-clicked; hiding is the same on all.
 - **Drop files**: where files you drag onto the wallpaper go.
   - **Drop on sticker board** (the default): they join the Sticker board's
     **Unsorted** category, which is added when the board has none, and the
@@ -570,8 +583,8 @@ Right-click the **wallpaper** for the desktop's menu:
 
 Right-click the **taskbar or the right bar** where a button has no menu of
 its own - between the buttons, on the Applications button, a virtual
-desktop or a service icon - to move the taskbar to another edge or change
-the theme. The ⚙ button's menu has **Taskbar position** and **Theme** too.
+desktop or a service icon - to move the taskbar to another edge, have it hide,
+or change the theme. The ⚙ button's menu has **Taskbar** and **Theme** too.
 
 ### 4.14 The weather and the widget board
 
@@ -888,10 +901,23 @@ its picture.
 
 | Setting | What it does |
 |---|---|
+| **Visibility** | For the layout **Taskbar and toolbar**, the same on every screen. **Always visible** (the default): windows end at the taskbar. **Hide when a window needs the space**: the taskbar goes out of the way of a window that would lie under it. **Hide until the pointer is at the edge**: it comes when you move the pointer to the edge of the screen it is on. With the last two, windows have the whole screen but for the toolbar. Also on the taskbar's right-click menu. |
 | **App order** | **Automatic**, the program used last first, or **Manual**, the order you drag the buttons into. |
 | **Horizontal bar**, **Vertical bar** | Where the one used last goes under **Automatic**: on the right or the left of a horizontal bar, on top or at the bottom of a vertical one. |
 | **Apps shown** | **All apps** on every taskbar, or on each **Only apps on the same screen**. |
 | **Tool applications** | *Only on the tool group* (the default): UltraClipboard, UltraSnip and UltraToDo keep their windows off the taskbar and show only on their buttons under the desktop numbers. *On the taskbar too*: their windows are listed on the taskbar as well. Also on the wallpaper's right-click menu. |
+
+**Desktop > Dock**
+
+For the dock of the layout **Top strip and dock**, on every screen that has
+one. The desktop takes a choice over at once.
+
+| Setting | What it does |
+|---|---|
+| **Visibility** | **Always visible** (the default): windows end above the dock. **Hide when a window needs the space**: the dock goes out of the way of a window that would lie under it. **Hide until the pointer is at the edge**: it comes when you move the pointer to the foot of the screen, where the dock is. With the last two, windows have the whole height. |
+| **Icon size** | **Small icons** (the default), **Medium icons** or **Large icons**. The small dock takes 44 pixels of the screen's height, the medium one 56, the large one 80. |
+| **Icons under the pointer** | They grow to twice their size (the default) or to one and a half times, the ones beside them a little less, or keep their size. |
+| **Names** | The program's name over the icon you point at (the default), or none - its tooltip says it then, a moment later. |
 
 **Desktop > Toolbar**
 
