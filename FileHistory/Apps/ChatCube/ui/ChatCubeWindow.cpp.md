@@ -1,5 +1,7 @@
 # Apps/ChatCube/ui/ChatCubeWindow.cpp
 
+- **0.3.90** (2027-01-02) the status line has the message field's spelling at its right end: Auto-correct and the language (ChatCubeSpelling)
+- **0.3.89** (2027-01-01) the corners are the theme's
 - **0.3.88** (2026-12-31) a device that asks this one for the earlier chats later than at linking: the owner is asked here first (ShowHistoryAsks, AskAboutHistory), and the device that asked says that it waits
 - **0.3.87** an ID whose e-mail address is not confirmed cannot chat yet: said over the chats, with Send again and Edit profile (UpdateBanner, WhyNoChat); the notice about an ID that is not here comes first
 - **0.3.86** a recovery by phone number, which takes about a day, goes on with its window closed: the notice above the chats says when the ID arrives, and Cancel the recovery is a button of its own

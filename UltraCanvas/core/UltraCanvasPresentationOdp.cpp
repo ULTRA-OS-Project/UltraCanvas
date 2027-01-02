@@ -401,7 +401,7 @@ std::string PresetOfOdfType(const std::string& type) {
 
 bool IsKnownPreset(const std::string& preset) {
     RichShape probe;
-    return probe.ApplyPreset(preset);
+    return IsDrawingMLPreset(preset) || probe.ApplyPreset(preset);
 }
 
 // Splits a path or point list into its commands (letters) and numbers.
@@ -483,6 +483,7 @@ bool ParseEnhancedPath(const std::string& d, RawPath& out) {
                 case 'N': continue;
                 case 'F': out.noFill = true; continue;
                 case 'S': continue;
+                case 'H': case 'I': case 'J': case 'K': continue;   // darker or lighter: drawn as the fill
                 case 'M': case 'L': case 'C': case 'Q': continue;
                 default: return false;   // arcs, angle ellipses, quadrant lines
             }
@@ -1325,6 +1326,17 @@ private:
             if (preset == "non-primitive") preset.clear();
             if (!preset.empty() && IsKnownPreset(preset)) {
                 shape.geometry = preset == "rect" ? std::string() : preset;
+                // LibreOffice's Office preset keeps its adjust values as
+                // draw:modifiers, in the preset's order and units.
+                if (type.rfind("ooxml-", 0) == 0 && !shape.geometry.empty()) {
+                    std::vector<DrawingMLAdjustValue> adjust = DrawingMLPresetAdjustDefaults(preset);
+                    const std::vector<std::string> modifiers = PathTokens(Attr(geometry, "modifiers", "draw"));
+                    size_t stated = 0;
+                    for (; stated < modifiers.size() && stated < adjust.size(); ++stated)
+                        if (!TryParseFloat(modifiers[stated], adjust[stated].value)) break;
+                    adjust.resize(stated);
+                    shape.adjustValues = std::move(adjust);
+                }
             } else {
                 RawPath path;
                 double box[4] = {0, 0, 0, 0};

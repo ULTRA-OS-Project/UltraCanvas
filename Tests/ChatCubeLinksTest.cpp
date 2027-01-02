@@ -13,6 +13,8 @@
 //   - the offsets are bytes into the UTF-8 text, past letters of any script.
 // And the word a double-click selects (WordAt): letters and digits of any
 // script, '_' and an apostrophe inside a word; a mark alone; a space nothing.
+// And what of a message no spell check looks at (PartsNotSpelled): code,
+// addresses, @names, #tags, :smileys: and a command at the start.
 // Opens no window.
 // Author: UltraCanvas Framework
 
@@ -116,6 +118,30 @@ int main() {
     expectWord("an emoji alone", "hi \xF0\x9F\x98\x80 there", 3, "\xF0\x9F\x98\x80");
     expectWord("a no-break space selects nothing", "a\xC2\xA0" "b", 1, "");
     expectWord("an address's parts", "see https://example.org/path now", 6, "https");
+
+    // PartsNotSpelled: what a spell check leaves alone, one after another.
+    auto expectParts = [](const std::string& name, const std::string& text, const std::string& expected) {
+        std::string got;
+        for (const WordSpan& part : PartsNotSpelled(text)) {
+            if (!got.empty()) got += " | ";
+            got += text.substr(part.begin, part.end - part.begin);
+        }
+        if (got != expected) std::cerr << "      got \"" << got << "\", expected \"" << expected << "\"" << std::endl;
+        TEST(name, got == expected);
+    };
+    expectParts("none in plain words", "Hello, how are you: fine? 50/50 at 12:30", "");
+    expectParts("an address", "see https://x.org/abc now", "https://x.org/abc");
+    expectParts("code in a line", "run `make all` and `ctest`", "`make all` | `ctest`");
+    expectParts("a lone backquote is no code", "it` s\nfine` ok", "");
+    expectParts("a fenced block over lines", "so:\n```\nint mian\n```\nok", "```\nint mian\n```");
+    expectParts("a fenced block not closed yet", "so ```int mian", "```int mian");
+    expectParts("names", "@Serge and @anna.m-k:matrix.org, hi", "@Serge | @anna.m-k:matrix.org");
+    expectParts("an e-mail address is no name", "me@home", "");
+    expectParts("a tag", "done #standup", "#standup");
+    expectParts("a sign alone", "a # b @ c", "");
+    expectParts("a smiley by its name", "great :thumbs_up: ok", ":thumbs_up:");
+    expectParts("a command, at the start alone", "/join and/or /me", "/join");
+    expectParts("umlauts in a name", "@J\xC3\xBCrgen hallo", "@J\xC3\xBCrgen");
 
     std::cerr << "   " << (testCount - failCount) << "/" << testCount << " passed" << std::endl;
     return failCount ? 1 : 0;

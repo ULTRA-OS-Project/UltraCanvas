@@ -10,6 +10,7 @@
 #include "UltraNet/UltraNetHttp.h"
 #include "UltraNet/UltraNetMime.h"
 #include "UltraNet/UltraNetUrl.h"
+#include "UltraNet/UltraNetResultText.h"
 
 #include <algorithm>
 #include <cctype>
@@ -191,14 +192,14 @@ HTML::FetchResult PageAnswer(const UltraNetResponse& response, const std::string
     result.contentDisposition = response.headers.Get("Content-Disposition");
     if (response.statusCode == 0) {
         result.error = TrF("Could not load {0}: {1}", url,
-                           response.statusMessage.empty() ? Tr("no answer") : response.statusMessage);
+                           UltraNet_FailureText(response));
     } else if (response.exceededReceiveLimit) {
         // A file to download, perhaps: the loader decides, and the
         // window fetches it again, streaming, to disk.
         result.tooLarge = true;
         result.error = TrF("{0} is larger than {1}.", url, UltraLocalisation::FormatFileSize(kMaxPageBytes));
     } else if (!response.IsComplete()) {
-        result.error = TrF("Could not load {0}: {1}", url, response.transferError);
+        result.error = TrF("Could not load {0}: {1}", url, UltraNet_FailureText(response));
     } else {
         result.ok = true;
         result.body = response.body;
@@ -267,11 +268,11 @@ HTML::PageLoaderServices MakePageServices(std::function<void(std::function<void(
             result.contentType = response.contentType;
             if (response.statusCode == 0) {
                 result.error = TrF("Could not send the form to {0}: {1}", url,
-                                   response.statusMessage.empty() ? Tr("no answer") : response.statusMessage);
+                                   UltraNet_FailureText(response));
             } else if (response.exceededReceiveLimit) {
                 result.error = TrF("{0} answered with more than {1}.", url, UltraLocalisation::FormatFileSize(kMaxPageBytes));
             } else if (!response.IsComplete()) {
-                result.error = TrF("Could not send the form to {0}: {1}", url, response.transferError);
+                result.error = TrF("Could not send the form to {0}: {1}", url, UltraNet_FailureText(response));
             } else {
                 result.ok = true;
                 result.body = response.body;

@@ -1,5 +1,6 @@
 # UltraCanvas/include/UltraCanvasModalDialog.h
 
+- **3.17.1** (2027-01-01) cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
 - **3.17.0** (2026-12-22) FileDialogConfig::picturePixels: the Settings of a picture type show what the file will look like
 - **3.16.2** AutoSizeToContent: the widened width sticks and maxWidth caps it.
 - **3.16.1** The file dialog has a minimize button too.

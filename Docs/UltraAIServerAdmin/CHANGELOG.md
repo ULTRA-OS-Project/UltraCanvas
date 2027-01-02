@@ -1,3 +1,13 @@
+#### 2027-01-02 *0.1.6*
+- **A lost connection is explained in the system's language** when a model
+  server does not answer, no longer in the network library's English.
+
+#### 2027-01-01 *0.1.5*
+- **The corners are the framework's, and the person's choice.** Buttons, fields,
+  lists and menus have the corners of every other application, 4, 8 and 3 px,
+  and follow *Corners* (UOS-Settings > Appearance > Look): *Square*, *Soft* or
+  *Round*.
+
 #### 2026-12-12 *0.1.4*
 - **A dark look.** Under a dark desktop, or with Connection > Display > Theme
   set to Dark, the server admin kept its white cards and black sidebar icons

@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasApplication.cpp
 
+- **1.32.4** (2027-01-02) The UI thread goes first in the text engine; the font set changes under TextEngineLock
 - **1.32.3** (2026-12-31) a modal window's own title bar is not blocked (WindowDecoratedBy): where title bars are windows of their own, a modal dialog could not be closed by its close button or moved
 - **1.32.2** the bundled fonts of the start count as a change of the fonts (GetFontSetGeneration)
 - **1.32.1** an application that never ran its main loop stops watching the settings folder before its platform part goes: a change reported while it was destroyed ended the program with "pure virtual method called"

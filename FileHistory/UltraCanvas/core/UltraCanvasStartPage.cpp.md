@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasStartPage.cpp
 
+- **1.7.3** (2027-01-01) the corners are the theme's
 - **1.7.2** the title set smaller for its column: a quarter point less until it fits
 - **1.7.1** a caption, a heading and a title too long for their line go on to more lines; the hint, the notes and the status line break inside a word wider than their column
 - **1.7.0** the page keeps its parts and lays them out again: every text at the theme's size, every part as tall as its text needs; onHeightChanged; AddTiles' texts whole

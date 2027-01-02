@@ -428,8 +428,9 @@ VideoFXResult VideoFX_GenerateTestClip(const std::string& outputPath, double sec
 //
 // One recorder is used from one thread at a time (the capture thread); the
 // calls block for as long as the encoder takes, a few milliseconds a frame
-// with the default preset. No sound: the capture of the microphone or the
-// loudspeaker is the application's, and a later version joins it here.
+// with the default preset. With settings.audioSampleRate set the file has a
+// sound track too: the capture of the microphone or the loudspeaker is the
+// application's, which hands the samples to PushAudio on that same thread.
 class VideoFXFrameRecorder {
 public:
     VideoFXFrameRecorder();
@@ -450,14 +451,25 @@ public:
                             VideoFXPixelLayout layout = VideoFXPixelLayout::RGBA);
     // The same for an RGBA VideoFXFrame, at its `timestamp`.
     VideoFXResult PushFrame(const VideoFXFrame& frame);
+    // Sound: `frames` samples a channel, interleaved float in [-1, 1], at the
+    // settings' audioSampleRate and audioChannels; `seconds` is the first
+    // one's time on the clock PushFrame uses. Blocks that follow each other
+    // are joined without a seam; a gap of more than a fiftieth of a second
+    // is filled with silence, and samples for a time already written are
+    // left out, so sound and picture stay together. InvalidArgument when
+    // the recording was opened without sound.
+    VideoFXResult PushAudio(const float* interleaved, size_t frames, double seconds);
     // Flushes the encoder and finishes the file; the recorder can be opened
     // again. Ok when nothing was open. A recording with no frame at all is
     // closed as an empty file - the application deletes what it does not want.
+    // A sound track that ends before the picture is filled up with silence.
     VideoFXResult Close();
 
     bool IsOpen() const;
     int64_t GetFrameCount() const;           // frames written (duplicates not counted)
     double GetDuration() const;              // seconds of video written so far
+    bool HasAudio() const;                   // open, with a sound track
+    double GetAudioDuration() const;         // seconds of sound taken so far
     int GetWidth() const;                    // the file's size; 0 until known
     int GetHeight() const;
     std::string GetEncoderName() const;      // "libx264", "h264_vaapi", ...; "" until open

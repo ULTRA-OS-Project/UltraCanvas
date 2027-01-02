@@ -23,12 +23,16 @@
 //     document saved as .odp; a password refused;
 //   * the .odp reader's look: Tests/fixtures/pptx-features.odp, LibreOffice's
 //     conversion of the fixture (make-odp-fixtures.py), read field by field
-//     against the .pptx reader and drawn as the .pptx is.
+//     against the .pptx reader and drawn as the .pptx is;
+//   * preset geometry (UltraCanvasDrawingMLPresets): presets worked out, a
+//     shape's adjust values drawn (a corner, a shaft, a tail, a can's lighter
+//     top) and kept through the .pptx and .odp writers and readers.
 // UC_PPTX_TEST_DUMP=<dir> writes the drawn slides there as .ppm, and the
 // written decks as .pptx, to look at (or open in PowerPoint / LibreOffice).
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPptxSlideRender.h"
+#include "UltraCanvasDrawingMLPresets.h"
 #include "UltraCanvasPresentationPptx.h"
 #include "UltraCanvasPresentationOdp.h"
 #include "UltraCanvasRichDocumentChart.h"   // IsRichChartEngineKind: is there a chart engine
@@ -810,9 +814,11 @@ void TestOdpWriter() {
         Check(ReadOdpPresentationFromMemory(bytes, drawn, error, "", true) && drawn.pictures.size() == 1,
               "read back withPictures: the picture's bytes");
         const PptxShape* star = Named(back.slides[1], "5-Point Star 2");
-        Check(star && std::abs(star->rotationDeg - 30.0) < 0.01 && !star->customPath.empty() &&
-                  star->gradientStops.size() == 2 && star->line == "202020" && star->dash == RichShape::Dash::Dashed,
-              "the star: turned, its mirrored outline, its gradient and dashed outline");
+        Check(star && std::abs(star->rotationDeg - 30.0) < 0.01 && star->customPath.empty() && star->geometry == "star5" &&
+                  star->flipH && !star->flipV && star->gradientStops.size() == 2 && star->line == "202020" &&
+                  star->dash == RichShape::Dash::Dashed,
+              "the star: turned, its preset kept and mirrored (ooxml-star5, draw:mirror-horizontal), its gradient and "
+              "dashed outline");
         const PptxShape* box2 = Named(back.slides[0], "TextBox 2");
         Check(box2 && box2->paragraphs.size() == 4 && box2->paragraphs[0].runs.size() == 6 &&
                   box2->paragraphs[0].runs[0].font == "DejaVu Serif" && box2->paragraphs[0].runs[1].strike &&
@@ -848,9 +854,10 @@ void TestOdpWriter() {
         if (before != after) std::cout << "--- before\n" << before << "\n--- after\n" << after << "\n";
     }
 
-    // A mirrored shape: mirrored in its own outline (and its gradient), as
-    // PowerPoint mirrors it before turning it - not with ODF's mirror, which
-    // comes after the turn and leaves the fill alone.
+    // A mirrored preset: written as LibreOffice writes one - its own outline
+    // with ODF's mirror, the turn the other way round (ODF mirrors after the
+    // turn) - and its gradient mirrored by the writer, as ODF's mirror leaves
+    // the fill alone.
     {
         PptxPresentation flipped;
         PptxSlide slide;
@@ -870,11 +877,18 @@ void TestOdpWriter() {
         UCZipPackageReader package;
         Check(WriteOdpPresentationToMemory(flipped, bytes, error) && package.OpenFromMemory(bytes) &&
                   package.ReadEntry("content.xml", content) && package.ReadEntry("styles.xml", common) &&
-                  !Contains(content, "draw:mirror-horizontal") &&
-                  Contains(content, "draw:enhanced-path=\"M 21600 5400") && Contains(common, "draw:angle=\"240deg\"") &&
-                  Contains(content, "draw:transform=\"rotate (-0.523599)"),
-              "a mirrored arrow: its outline mirrored, its gradient turned the other way and with the shape, "
-              "then the shape turned");
+                  Contains(content, "draw:type=\"ooxml-rightArrow\"") && Contains(content, "draw:mirror-horizontal=\"true\"") &&
+                  Contains(content, "draw:enhanced-path=\"M 0 5400") && Contains(common, "draw:angle=\"240deg\"") &&
+                  Contains(content, "draw:transform=\"rotate (-5.759587)"),
+              "a mirrored arrow: its preset mirrored by ODF, turned the other way, its gradient turned the other way "
+              "and with the shape");
+        PptxPresentation read;
+        const PptxShape* back = ReadOdpPresentationFromMemory(bytes, read, error) && !read.slides.empty() &&
+                                        !read.slides[0].shapes.empty() ? &read.slides[0].shapes[0] : nullptr;
+        Check(back && back->geometry == "rightArrow" && back->flipH && !back->flipV &&
+                  std::abs(back->rotationDeg - 30.0) < 0.01 && std::llabs(back->x - arrow.x) < 400 &&
+                  std::llabs(back->y - arrow.y) < 400,
+              "the mirrored arrow read back: mirrored, turned 30 degrees, in its place");
     }
 
     // Flat, and a template.
@@ -1011,6 +1025,124 @@ void TestOdpLook() {
     }
 }
 
+// A shape's preset worked out as ECMA-376 defines it (UltraCanvasDrawingMLPresets):
+// every preset evaluates, a shape's own adjust values move its features (a
+// corner, an arrow's shaft, a callout's tail), a can's top is lighter, and
+// the values survive the .pptx and .odp writers and readers.
+void TestPresetGeometry() {
+    std::cout << "\n=== Preset geometry and adjust values ===\n";
+    // The evaluator itself.
+    const char* names[] = {"roundRect", "hexagon", "star5", "cloud", "wedgeRectCallout", "circularArrow", "gear9",
+                           "bentConnector3", "actionButtonHelp", "leftRightRibbon", "swooshArrow", "can"};
+    for (const char* name : names) {
+        DrawingMLPresetGeometry g;
+        bool sane = EvaluateDrawingMLPreset(name, 300, 200, {}, g) && !g.paths.empty();
+        for (const DrawingMLPresetPath& path : g.paths)
+            for (const RichShape::PathPoint& point : path.points)
+                sane = sane && std::isfinite(point.x) && std::isfinite(point.y) && point.x > -1.0f && point.x < 2.0f &&
+                       point.y > -1.0f && point.y < 2.0f;
+        Check(sane, std::string("the preset ") + name + " worked out, inside reach of its box");
+    }
+    DrawingMLPresetGeometry unknown;
+    Check(!IsDrawingMLPreset("notAPreset") && !EvaluateDrawingMLPreset("notAPreset", 10, 10, {}, unknown),
+          "a name that is no preset is refused");
+    const std::vector<DrawingMLAdjustValue> arrowDefaults = DrawingMLPresetAdjustDefaults("rightArrow");
+    Check(arrowDefaults.size() == 2 && arrowDefaults[0].name == "adj1" && arrowDefaults[0].value == 50000 &&
+              arrowDefaults[1].name == "adj2",
+          "the right arrow's adjust values and their defaults, in order");
+    DrawingMLPresetGeometry round;
+    Check(EvaluateDrawingMLPreset("roundRect", 200, 100, {{"adj", 50000}}, round) && !round.paths.empty() &&
+              std::abs(round.paths[0].points[0].x) < 0.001f && std::abs(round.paths[0].points[0].y - 0.5f) < 0.001f,
+          "a rounded rectangle at adj 50000: its corners half the shorter side");
+    DrawingMLPresetGeometry hexagon;
+    Check(EvaluateDrawingMLPreset("hexagon", 200, 100, {}, hexagon) && std::abs(hexagon.textLeft - 0.125) < 0.001 &&
+              std::abs(hexagon.textBottom - 0.875) < 0.001,
+          "a hexagon's text rectangle");
+
+    // A deck: 1000 px wide at 12192 EMU a pixel.
+    const int64_t px = 12192;
+    PptxPresentation deck;
+    deck.slideWidth = 12192000;
+    deck.slideHeight = 6858000;
+    PptxSlide slide;
+    slide.number = 1;
+    auto add = [&](const char* name, const char* preset, int x, int y, int w, int h,
+                   std::vector<DrawingMLAdjustValue> adjust) {
+        PptxShape shape;
+        shape.name = name;
+        shape.geometry = preset;
+        shape.adjustValues = std::move(adjust);
+        shape.x = x * px;
+        shape.y = y * px;
+        shape.width = w * px;
+        shape.height = h * px;
+        shape.fill = "4472C4";
+        slide.shapes.push_back(shape);
+    };
+    add("Square", "roundRect", 100, 100, 200, 100, {{"adj", 0}});
+    add("Round", "roundRect", 350, 100, 200, 100, {{"adj", 50000}});
+    add("Thin arrow", "rightArrow", 100, 250, 200, 100, {{"adj1", 20000}});
+    add("Can", "can", 350, 250, 100, 200, {});
+    add("Callout", "wedgeRectCallout", 600, 100, 200, 100, {});
+    deck.slides.push_back(slide);
+
+    auto look = [&](const PptxPresentation& d, const std::string& which) {
+        const auto pixmap = RenderPptxSlide(d, 0, 1000);
+        if (!pixmap) {
+            Check(false, which + ": drawn");
+            return;
+        }
+        Dump(*pixmap, "presets-" + which);
+        auto blue = [&](int x, int y) { return Near(PixelAt(*pixmap, x, y), 0x44, 0x72, 0xC4, 30); };
+        auto white = [&](int x, int y) { return Near(PixelAt(*pixmap, x, y), 255, 255, 255, 10); };
+        Check(blue(102, 102), which + ": adj 0 gives the rounded rectangle square corners");
+        Check(white(353, 103) && blue(450, 150), which + ": adj 50000 rounds them off to the middle of its sides");
+        Check(white(120, 275) && blue(120, 300), which + ": the arrow's shaft a fifth of its height (adj1 20000)");
+        const Rgb top = PixelAt(*pixmap, 400, 262), body = PixelAt(*pixmap, 400, 350);
+        Check(blue(400, 350) && top.r > body.r + 30 && top.g > body.g + 30,
+              which + ": the can's top filled lighter than its body");
+        Check(blue(660, 205), which + ": the callout's tail reaches below its box, to where its adjust values put it");
+    };
+    look(deck, "drawn");
+
+    std::vector<uint8_t> package;
+    std::string error;
+    PptxPresentation pptx;
+    Check(WritePptxPresentationToPackage(deck, package, error, "pptx") && ReadPptxPresentationFromPackage(package, pptx, error, true) &&
+              pptx.slides.size() == 1,
+          "written as .pptx and read back (" + error + ")");
+    if (pptx.slides.size() == 1) {
+        const PptxShape* square = Named(pptx.slides[0], "Square");
+        const PptxShape* arrow = Named(pptx.slides[0], "Thin arrow");
+        const PptxShape* can = Named(pptx.slides[0], "Can");
+        Check(square && square->adjustValues.size() == 1 && square->adjustValues[0].name == "adj" &&
+                  square->adjustValues[0].value == 0,
+              ".pptx: the corner's adjust value kept (a:avLst)");
+        Check(arrow && arrow->adjustValues.size() == 1 && arrow->adjustValues[0].name == "adj1" &&
+                  arrow->adjustValues[0].value == 20000,
+              ".pptx: the arrow's shaft kept");
+        Check(can && can->geometry == "can" && can->adjustValues.empty(), ".pptx: a preset with none stated keeps none");
+        look(pptx, "pptx");
+    }
+    std::vector<uint8_t> bytes;
+    PptxPresentation odp;
+    Check(WriteOdpPresentationToMemory(deck, bytes, error) && ReadOdpPresentationFromMemory(bytes, odp, error) &&
+              odp.slides.size() == 1,
+          "written as .odp and read back (" + error + ")");
+    DumpDeck(bytes, "presets.odp");
+    if (odp.slides.size() == 1) {
+        const PptxShape* square = Named(odp.slides[0], "Square");
+        const PptxShape* arrow = Named(odp.slides[0], "Thin arrow");
+        Check(square && square->geometry == "roundRect" && square->adjustValues.size() == 1 &&
+                  square->adjustValues[0].value == 0,
+              ".odp: the preset and its corner kept (ooxml-roundRect, draw:modifiers)");
+        Check(arrow && arrow->geometry == "rightArrow" && arrow->adjustValues.size() == 2 &&
+                  arrow->adjustValues[0].value == 20000 && arrow->adjustValues[1].value == 50000,
+              ".odp: the arrow's values, the default one written out beside the stated one");
+        look(odp, "odp");
+    }
+}
+
 int main() {
     TestNumberLabels();
     TestFixture();
@@ -1021,6 +1153,7 @@ int main() {
     TestDocumentAsDeck();
     TestOdpWriter();
     TestOdpLook();
+    TestPresetGeometry();
     std::cout << "\n" << (g_failures == 0 ? "All checks passed" : "FAILURES: " + std::to_string(g_failures)) << "\n";
     return g_failures == 0 ? 0 : 1;
 }

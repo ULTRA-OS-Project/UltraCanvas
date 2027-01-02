@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasListView.cpp
 
+- **1.14.2** (2027-01-01) SetOpenedLook, a row's highlight with corners (rowCornerRadius)
 - **1.14.1** (2026-12-30) Super+Space, Ctrl+Space and Alt+Space do not activate the row
 - **1.14.0** the room beside a scrollbar is ScrollbarStyle::Gutter(); the corner between two bars stays empty
 - **1.13.1** the second of two quick clicks on a column heading counts, as a click and as a border's drag

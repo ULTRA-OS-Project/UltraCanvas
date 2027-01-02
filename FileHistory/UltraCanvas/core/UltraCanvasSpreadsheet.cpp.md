@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasSpreadsheet.cpp
 
+- **1.20.1** (2027-01-01) the function names' list has the one row height; the sort button's corners are the theme's
 - **1.20.0** (2026-12-30) the grid's colours from the theme (SpreadsheetStyle::FromTheme): the page, headers, bars, tabs, scrollbars (the theme's own, ScrollbarPainter) and editor; a cell's own colours fitted to a dark page and kept readable
 - **1.19.0** pictures: drawn above the cells and under the charts, handled after them; Copy, Cut and Paste of a selected picture (an image on the clipboard)
 - **1.18.0** an entry's words go to the spell checker for correction; F7, the context-menu key and Shift+F10 open the cell's menu

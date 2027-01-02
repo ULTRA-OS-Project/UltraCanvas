@@ -24,6 +24,9 @@ from typing import Any, Iterable
 
 CAPABILITIES = ("textllm", "embeddings", "speechtotext", "texttospeech", "imagegen")
 ROLES = ("super", "editor")
+# What a file beside the model itself is for, of a picture model that comes in
+# parts ("" = the model itself).
+FILE_ROLES = ("", "textencoder", "vae")
 STATUSES = ("draft", "published", "withdrawn")
 PLATFORMS = ("linux-x64", "linux-arm64", "macos-x64", "macos-arm64", "win-x64", "win-arm64")
 
@@ -96,6 +99,13 @@ def check_sha(value: str) -> str:
     return value
 
 
+def check_role(value: Any) -> str:
+    value = value or ""
+    if value not in FILE_ROLES:
+        raise StoreError("invalid_request", "a file's role is \"textencoder\", \"vae\" or empty")
+    return value
+
+
 class Store:
     def __init__(self, path: str) -> None:
         self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
@@ -130,6 +140,7 @@ class Store:
                 name TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0,
                 url TEXT NOT NULL DEFAULT '', blob TEXT NOT NULL DEFAULT '',
                 sha256 TEXT NOT NULL DEFAULT '', size INTEGER NOT NULL DEFAULT 0,
+                role TEXT NOT NULL DEFAULT '',
                 PRIMARY KEY (model_id, name));
             CREATE TABLE IF NOT EXISTS blobs (
                 sha256 TEXT PRIMARY KEY, size INTEGER NOT NULL, uploaded_at TEXT NOT NULL,
@@ -146,6 +157,9 @@ class Store:
                 seq INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, admin TEXT NOT NULL,
                 action TEXT NOT NULL, target TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '');
         """)
+        # A database made before files had roles.
+        if "role" not in {c["name"] for c in self._db.execute("PRAGMA table_info(model_files)")}:
+            self._db.execute("ALTER TABLE model_files ADD COLUMN role TEXT NOT NULL DEFAULT ''")
 
     def close(self) -> None:
         self._db.close()
@@ -338,6 +352,8 @@ class Store:
                 fj["url"] = f["url"]
                 if f["sha256"]:
                     fj["sha256"] = f["sha256"]
+            if f["role"]:
+                fj["role"] = f["role"]
             if f["size"]:
                 fj["size"] = f["size"]
             files.append(fj)
@@ -413,7 +429,7 @@ class Store:
                 if not isinstance(f, dict):
                     raise StoreError("invalid_request", "a file is an object")
                 file_rows.append((model_id, check_file_name(f.get("name")), pos, check_url(f.get("url"), "a file's url"),
-                                  check_sha(f.get("sha256") or ""), _uint(f.get("size"), "size")))
+                                  check_sha(f.get("sha256") or ""), _uint(f.get("size"), "size"), check_role(f.get("role"))))
         stamp = now_iso()
         with self._tx() as db:
             existing = db.execute("SELECT status FROM models WHERE id = ?", (model_id,)).fetchone()
@@ -434,7 +450,7 @@ class Store:
                 db.execute("UPDATE models SET published_at = ? WHERE id = ?", (stamp, model_id))
             if file_rows is not None:
                 db.execute("DELETE FROM model_files WHERE model_id = ?", (model_id,))
-                db.executemany("INSERT INTO model_files (model_id, name, position, url, sha256, size) VALUES (?, ?, ?, ?, ?, ?)", file_rows)
+                db.executemany("INSERT INTO model_files (model_id, name, position, url, sha256, size, role) VALUES (?, ?, ?, ?, ?, ?, ?)", file_rows)
             if new_status == "published" or (existing and existing["status"] == "published"):
                 self._touch_published(db)
         if audit:
@@ -496,8 +512,12 @@ class Store:
             raise StoreError("not_found", f"no model \"{model_id}\"", 404)
         return row["status"]
 
-    def put_file(self, model_id: str, name: str, by: str, *, url: str = "", sha256: str = "", size: int = 0, blob: str = "") -> None:
+    def put_file(self, model_id: str, name: str, by: str, *, url: str = "", sha256: str = "", size: int = 0, blob: str = "",
+                 role: str | None = None) -> None:
+        """`role` None leaves what the file had."""
         check_file_name(name)
+        if role is not None:
+            role = check_role(role)
         if blob:
             url, sha256 = "", blob
         else:
@@ -512,6 +532,8 @@ class Store:
                           ON CONFLICT(model_id, name) DO UPDATE SET url = excluded.url, blob = excluded.blob,
                               sha256 = excluded.sha256, size = excluded.size""",
                        (model_id, name, pos, url, blob, sha256, size))
+            if role is not None:
+                db.execute("UPDATE model_files SET role = ? WHERE model_id = ? AND name = ?", (role, model_id, name))
             db.execute("UPDATE models SET updated_at = ? WHERE id = ?", (now_iso(), model_id))
             if status == "published":
                 self._touch_published(db)

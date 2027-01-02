@@ -11,6 +11,7 @@
 
 #include <UltraNet/UltraNetCore.h>       // UltraNetResult, UltraNet init
 #include <UltraNet/UltraNetHttp.h>       // UltraNet_HttpRequest, request/response
+#include <UltraNet/UltraNetResultText.h>
 
 #include <algorithm>
 #include <cctype>
@@ -292,12 +293,14 @@ UltraAI::TextLLMConfig ToTextLLMConfig(const Endpoint& e) {
 
 ModelInfoFetch FetchModelInfo(const std::string& baseUrl,
                               const std::string& apiKey, int timeoutMs) {
+    using UltraCanvas::Tr;
+    using UltraCanvas::TrF;
     ModelInfoFetch out;
 
     std::string base = baseUrl;
     while (!base.empty() && base.back() == '/') base.pop_back();
     if (base.empty()) {
-        out.error = "Set a Base URL first (e.g. https://ai.ultraos.eu).";
+        out.error = Tr("Set a Base URL first (e.g. https://ai.ultraos.eu).");
         return out;
     }
 
@@ -314,26 +317,25 @@ ModelInfoFetch FetchModelInfo(const std::string& baseUrl,
     // A completed HTTP exchange (even a 4xx/5xx) returns true or HttpError; a
     // real transport failure (DNS, TLS, timeout) is anything else.
     if (!result && result.code != UltraNetResultCode::HttpError) {
-        out.error = result.message.empty()
-            ? "Could not reach " + req.url : result.message;
+        out.error = TrF("Could not reach {0}: {1}", req.url, UltraNet_FailureText(result));
         return out;
     }
     if (resp.statusCode >= 400) {
         const bool auth = resp.statusCode == 401 || resp.statusCode == 403;
-        out.error = "Server returned HTTP " + std::to_string(resp.statusCode) +
-                    (auth ? " — check the API key." : ".");
+        out.error = auth ? TrF("The server answered with HTTP {0} — check the API key.", resp.statusCode)
+                         : TrF("The server answered with HTTP {0}.", resp.statusCode);
         return out;
     }
 
     UltraCanvas::JSONParseResult pr;
     JSONValue root = JSON::Parse(resp.GetBodyAsString(), &pr);
     if (!pr.success) {
-        out.error = "Could not parse the server response.";
+        out.error = Tr("Could not read the server's answer.");
         return out;
     }
     const JSONValue& data = root.Get("data");
     if (!data.IsArray()) {
-        out.error = "Unexpected response (no \"data\" array).";
+        out.error = Tr("The server's answer holds no list of models.");
         return out;
     }
 

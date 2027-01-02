@@ -2385,9 +2385,18 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildChatView() {
     body->AddChild(BuildConversationPane());
     chatView_->AddChild(body);
 
+    // The line at the bottom: what was done last and where the networks
+    // stand, and at its right end the message field's spelling.
+    statusRow_ = MakeRow("cc-status-row", 12);
+    statusRow_->SetPadding(3, 14, 5, 14);
     status_ = MakeLabel("cc-status", "", 9.0f, &Look::inkMuted);
-    status_->SetMargin(3, 14, 5, 14);
-    chatView_->AddChild(status_);
+    status_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    statusRow_->AddChild(status_);      // cut with "...", never the spelling pushed out
+    if (!kMobileDevice) {
+        spelling_ = std::make_unique<ComposerSpelling>(settings_.spelling, [this]() { settings_.Save(); });
+        statusRow_->AddChild(spelling_->BuildControls(*window_));
+    }
+    chatView_->AddChild(statusRow_);
     return chatView_;
 }
 
@@ -2420,6 +2429,8 @@ void ChatCubeWindow::ShowChatView() {
     if (connectingPage_) connectingPage_->SetVisible(false);
     if (chatView_) chatView_->SetVisible(true);
     if (window_) window_->RequestRedraw();
+    // Once the chats are up: it loads a dictionary. Again it does nothing.
+    OnUI([this]() { if (spelling_) spelling_->Start(input_); });
 }
 
 bool ChatCubeWindow::HasOtherMessengers() const {
@@ -2976,13 +2987,16 @@ void ChatCubeWindow::RenderStatus() {
     if (!status_) return;
     UpdateBanner();
     // A phone: the networks' states are the banner's and the Messengers
-    // page's; the line under the chat says what was done last, while there is that.
+    // page's; the line under the chat says what was done last, while there is
+    // that. (A narrow window on a computer keeps it for the spelling.)
     if (compact_) {
         status_->SetText(actionStatus_);
-        if (status_->IsVisible() == actionStatus_.empty()) status_->SetVisible(!actionStatus_.empty());
+        status_->SetTooltip(actionStatus_);
+        const bool shown = !actionStatus_.empty() || spelling_;
+        if (statusRow_->IsVisible() != shown) statusRow_->SetVisible(shown);
         return;
     }
-    if (!status_->IsVisible()) status_->SetVisible(true);
+    if (!statusRow_->IsVisible()) statusRow_->SetVisible(true);
     std::string line = actionStatus_;
     // The networks in a fixed order, each under the name the sidebar uses.
     for (const auto& network : Networks()) {
@@ -2992,6 +3006,7 @@ void ChatCubeWindow::RenderStatus() {
         line += TrF("{0}: {1}", network.second, it->second);
     }
     status_->SetText(line);
+    status_->SetTooltip(line);          // whole, where the line is cut
 }
 
 void ChatCubeWindow::SetSignInStatus(const std::string& text) {

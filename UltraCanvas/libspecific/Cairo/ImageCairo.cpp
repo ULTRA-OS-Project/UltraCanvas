@@ -12,6 +12,7 @@
 #include "UltraCanvasFileStamp.h"
 #include "UltraCanvasThumbnailDiskCache.h"          // GetPixmap: large fitted pixmaps kept on disk
 #include "QoiPixmapCodec.h"
+#include "TextEngineLock.h"
 #include "UltraCanvasVectorPreview.h"              // LoadVectorPreviewDocument, RenderVectorDocumentPixmap
 #include "DataFormats/UltraCanvasVectorStorage.h"  // VectorDocument::Size, GetBoundingBox
 // The bundled QOI file-format codec (always compiled) - see
@@ -45,6 +46,7 @@
 #include <thread>
 #include <memory>
 #include <iostream>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 #ifdef _WIN32
@@ -1324,6 +1326,11 @@ namespace UltraCanvas {
             // Fall through to the generic vips path on failure.
         }
 #endif
+        // An SVG the parsed documents above do not cover (.svgz, one in
+        // memory): libvips draws it through librsvg, and its text through the
+        // text engine, while this thread waits for the pixels.
+        std::optional<TextEngineLock> textEngine;
+        if (imgDataPtr ? LooksLikeSvg(imgDataPtr, imgDataSize) : IsSvgFileName(fileName)) textEngine.emplace();
         try {
             // Rasterize at backing-pixel resolution. For SVG (libvips uses
             // librsvg under the hood) this yields sharp edges at the target

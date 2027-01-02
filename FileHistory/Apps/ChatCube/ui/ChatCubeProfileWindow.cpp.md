@@ -1,5 +1,6 @@
 # Apps/ChatCube/ui/ChatCubeProfileWindow.cpp
 
+- **0.1.12** (2027-01-01) the corners are the theme's
 - **0.1.11** (2026-12-27) a phone number is confirmed only with a paid plan (relay 1.19): the pass of the owner's ULTRA OS Cloud account is shown to the relay when the window opens (ShowPlan), the row under the number says when a plan is what is missing, and Getting this ID back says that the number does it too
 - **0.1.10** an e-mail with the address's link, or an SMS with the phone number's code, that could not be sent is said: under the field, in place of what to do with it (UpdateVerification), after Save profile and after Send again
 - **0.1.9** opens over the main window, centred on it and on its monitor (its parent), not at a place worked out by hand

@@ -11,6 +11,7 @@
 #include "UltraNet/UltraNetCore.h"
 #include "UltraNet/UltraNetHttp.h"
 #include "UltraNet/UltraNetOAuth2.h"
+#include "UltraNet/UltraNetResultText.h"
 
 #include <cctype>
 #include <chrono>
@@ -188,8 +189,8 @@ HttpCall UltraNetCall() {
         const UltraNetResult r = UltraNet_HttpRequest(request, response);
         out.status = response.statusCode;
         out.body = response.GetBodyAsString();
-        if (!r && r.code != UltraNetResultCode::HttpError) out.error = r.message.empty() ? "no answer" : r.message;
-        if (!response.IsComplete()) out.error = response.transferError;
+        if (!r && r.code != UltraNetResultCode::HttpError) out.error = UltraNet_FailureText(r);
+        if (!response.IsComplete()) out.error = UltraNet_FailureText(response);
         return out;
     };
 }
@@ -371,7 +372,7 @@ Result<Session> Client::SignIn(const std::function<void(const std::string& url)>
         if (flow.message.find("access_denied") != std::string::npos) {
             return R::Fail(Error{"denied", Tr("The sign-in was declined in the browser"), 0});
         }
-        return R::Fail(Error{"sign_in_failed", TrF("The sign-in did not work: {0}", flow.message), flow.httpStatus});
+        return R::Fail(Error{"sign_in_failed", TrF("The sign-in did not work: {0}", UltraNet_SignInText(flow)), flow.httpStatus});
     }
     if (!token.IsValid()) return R::Fail(ParseError());
 

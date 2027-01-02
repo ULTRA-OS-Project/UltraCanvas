@@ -102,11 +102,11 @@ void UltraCanvasVideoPlayerElement::ShowOpenDialog() {
     opts.SetTitle(Tr("Open Video File"))
         .AddFilter(Tr("Video files"),
                    std::vector<std::string>{"mp4", "m4v", "mov", "mkv", "webm", "avi"})
-        .AddFilter(TrF("MP4 video ({0})", "*.mp4"), "mp4")
-        .AddFilter("Matroska (*.mkv)", "mkv")
-        .AddFilter("WebM (*.webm)", "webm")
-        .AddFilter("QuickTime (*.mov)", "mov")
-        .AddFilter(TrF("All files ({0})", "*.*"), "*")
+        .AddFilter(TrF("{0} Video", "MP4"), "mp4")
+        .AddFilter(TrF("{0} Video", "Matroska"), "mkv")
+        .AddFilter(TrF("{0} Video", "WebM"), "webm")
+        .AddFilter(TrF("{0} Video", "QuickTime"), "mov")
+        .AddFilter(Tr("All files"), "*")
         .SetParentWindow(GetWindow());
 
     auto self = this;

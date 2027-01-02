@@ -1,3 +1,7 @@
+#### 2027-01-02 *0.1.6*
+- **A lost connection is explained in the system's language** when a font
+  mirror cannot be reached, no longer in the network library's English.
+
 #### 2026-12-31 *0.1.5*
 - The font cards fill the width beside the scrollbar, however wide it is.
 

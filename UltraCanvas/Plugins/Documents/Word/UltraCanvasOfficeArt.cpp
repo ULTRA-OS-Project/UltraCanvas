@@ -147,10 +147,15 @@ void ReadProperties(const std::vector<uint8_t>& data, size_t from, size_t to, si
             case 0x0141: shape.geoTop = static_cast<int32_t>(value); break;
             case 0x0142: shape.geoRight = static_cast<int32_t>(value); break;
             case 0x0143: shape.geoBottom = static_cast<int32_t>(value); break;
-            case 0x0147: shape.adjust = static_cast<int32_t>(value); shape.adjustValues[0] = shape.adjust; break;
+            case 0x0147:
+                shape.adjust = static_cast<int32_t>(value);
+                shape.adjustValues[0] = shape.adjust;
+                shape.adjustStated |= 1;
+                break;
             case 0x0148: case 0x0149: case 0x014A: case 0x014B: case 0x014C:                    // adjust2Value ..
             case 0x014D: case 0x014E: case 0x014F: case 0x0150:                                 // adjust10Value
                 shape.adjustValues[id - 0x0147] = static_cast<int32_t>(value);
+                shape.adjustStated |= static_cast<uint16_t>(1u << (id - 0x0147));
                 break;
             case 0x0180: shape.fillType = static_cast<int>(value); break;                      // fillType
             case 0x0181: shape.fillColor = value; break;                                        // fillColor

@@ -1,5 +1,6 @@
 # UltraCanvas/include/UltraCanvasDesktopShellBackend.h
 
+- **1.18.1** (2027-01-02) CaptureScreenArea's withPointer, CanCapturePointer, DrawPointerImage; the microphones' and the cameras' switches
 - **1.18.0** (2026-12-29) AudioOutputHints, DescribeAudioOutput: a headset or a loudspeaker, by Bluetooth or not
 - **1.17.0** MonitorSizeFromEdid, SetMonitorSize
 - **1.16.0** MonitorModelFromEdid, MonitorModelFromMakeAndModel, IsBuiltInConnection

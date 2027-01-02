@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasFilerWidget.cpp
 
+- **1.80.2** (2027-01-01) the tiles', notices' and buttons' corners are the theme's
 - **1.80.1** (2026-12-31) a drawing's thumbnail takes the shared turn (LockVectorDrawing)
 - **1.80.0** the scrollbars are UltraCanvasScrollbarPainter's (LayoutScrollbars), the files end six pixels before the bar whatever its width
 - **1.79.0** a thumbnail or text page of a file iCloud has not put on the device downloads it first on the thumbnail worker, up to SetPreviewDownloadLimit (iOS)

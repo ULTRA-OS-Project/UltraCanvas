@@ -1,5 +1,6 @@
 # Apps/UltraMail/ui/UltraMailApp.h
 
+- **0.20.1** (2027-01-02) VaultOpened: what removed accounts left behind goes before mail is checked
 - **0.20.0** (2026-12-28) RunMailboxAction and RunMessagesAction take the whole failure sentence
 - **0.19.0** AskFolderDownload: once an account just added is connected, whether its other folders are downloaded in the background too (ContinueFolders); StopDownloads for the program's end
 - **0.18.0** PrefetchBodies: the messages around the one being read are downloaded before they are opened; ContinueHistory: a folder's older mail in the background, beside the checks for new mail

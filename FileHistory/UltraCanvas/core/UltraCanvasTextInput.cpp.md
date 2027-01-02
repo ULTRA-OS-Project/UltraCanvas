@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasTextInput.cpp
 
+- **1.17.2** (2027-01-01) the field's corners are drawn, the theme's (TextInputStyle::borderRadius was never read), and the focus is the one focus line (UltraCanvasControlFrame.h)
 - **1.17.1** (2026-12-31) a key with Super, Ctrl or Alt held types nothing (Super+Space typed a space)
 - **1.17.0** spell checking (UltraCanvasTextInput_SpellCheck.cpp): its marks, the completed word, the menu and its key, an undone correction
 - **1.16.0** GetTextPositionBounds

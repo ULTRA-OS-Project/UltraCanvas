@@ -18,6 +18,8 @@
 //     chain), with and without the Current User stream; encrypted, refused;
 //   * damaged files - every truncation of the built deck's stream, cut and
 //     bit-flipped fixtures - read without a crash or a hang;
+//   * Tests/fixtures/ppt-adjusted-shapes.ppt: shape types with their adjust
+//     values moved, read as DrawingML presets with DrawingML's values;
 //   * UltraCanvasFileLoader: the kind a .ppt is (also renamed), LoadPresentation,
 //     the outline; the slides drawn; the deck written as .pptx and read back.
 // UC_PPT_TEST_DUMP=<dir> writes the drawn slides there as .ppm.
@@ -804,6 +806,43 @@ void TestLibreOfficeShapes() {
     }
 }
 
+// ODF's own shapes with their adjust values moved, as LibreOffice writes
+// them - shape types with adjustValue / adjust2Value, as PowerPoint writes
+// its shapes: read as DrawingML presets with DrawingML's adjust values (the
+// values LibreOffice itself gives them when it saves the .ppt as .pptx).
+void TestAdjustedShapes() {
+    std::cout << "\n-- ppt-adjusted-shapes.ppt --\n";
+    PptxPresentation deck;
+    std::string error;
+    const bool read = ReadPptPresentation(Fixture("ppt-adjusted-shapes.ppt"), deck, error, true);
+    Check(read && deck.slides.size() == 1, "read, one slide (" + error + ")");
+    if (!read || deck.slides.empty()) return;
+    auto named = [&](const std::string& text) -> const PptxShape* {
+        for (const PptxShape& shape : deck.slides[0].shapes)
+            if (!shape.paragraphs.empty() && shape.paragraphs[0].Text() == text) return &shape;
+        return nullptr;
+    };
+    auto value = [](const PptxShape* shape, const char* name) {
+        if (shape)
+            for (const DrawingMLAdjustValue& v : shape->adjustValues)
+                if (v.name == name) return v.value;
+        return -1e9;
+    };
+    auto within = [](double a, double b) { return std::abs(a - b) <= 2; };
+    const PptxShape* arrow = named("Arrow");
+    Check(arrow && arrow->geometry == "rightArrow" && within(value(arrow, "adj1"), 35185) && within(value(arrow, "adj2"), 88889),
+          "the right arrow: its shaft (adj1 35185) and its head (adj2 88889) - " +
+              std::to_string(value(arrow, "adj1")) + ", " + std::to_string(value(arrow, "adj2")));
+    const PptxShape* hexagon = named("Hexagon");
+    Check(hexagon && hexagon->geometry == "hexagon" && within(value(hexagon, "adj"), 18519),
+          "the hexagon: its corners in (adj 18519) - " + std::to_string(value(hexagon, "adj")));
+    const PptxShape* callout = named("Callout");
+    Check(callout && callout->geometry == "wedgeRectCallout" && within(value(callout, "adj1"), -40741) &&
+              within(value(callout, "adj2"), 88889),
+          "the callout's tip (adj1 -40741, adj2 88889) - " + std::to_string(value(callout, "adj1")) + ", " +
+              std::to_string(value(callout, "adj2")));
+}
+
 int main() {
     std::cout << "PresentationPptTest\n";
     TestFeatures();
@@ -811,6 +850,7 @@ int main() {
     TestBuiltDeck();
     TestDamagedFixtures();
     TestLibreOfficeShapes();
+    TestAdjustedShapes();
     TestFileLoader();
     std::cout << "\n" << (g_failures == 0 ? "ALL PASSED" : std::to_string(g_failures) + " FAILED") << "\n";
     return g_failures == 0 ? 0 : 1;

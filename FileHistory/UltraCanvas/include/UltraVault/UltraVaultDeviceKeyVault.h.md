@@ -1,5 +1,6 @@
 # UltraCanvas/include/UltraVault/UltraVaultDeviceKeyVault.h
 
+- **0.6.1** (2027-01-02) ListNames: the name of every entry under the vault's prefix
 - **0.6.0** Holds: whether an account has a secret, without opening the file (and deriving its key) every time it is asked
 - **0.5.0** UseWithPassphrase: Use() for a vault behind a Primary Password
 - **0.4.0** ChangePassphrase, NeedsPassphrase, ForgetDeviceKey: a Primary Password

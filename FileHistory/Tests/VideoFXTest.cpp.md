@@ -1,5 +1,6 @@
 # Tests/VideoFXTest.cpp
 
+- **0.19.1** (2027-01-02) VideoFXFrameRecorder's sound track: samples land at their time, a gap is silent, an overlap is left out, the track is as long as the picture
 - **0.19.0** (2026-11-03) VideoFX_Rewrap: a file rewrapped, one cut short after its index repaired, one without refused
 - **0.18.0** a text overlay's formatting in project files, a host's text renderer (VideoFX_SetTextRenderer / VideoFX_DrawTextOverlays), a program's file around the project
 - **0.17.0** VideoFXFrameRecorder: frames pushed with their time land on the file's ticks, BGRA as RGBA, an odd size made even, duplicates dropped

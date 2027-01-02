@@ -20,6 +20,7 @@
 #include "UltraCanvasVectorPreview.h"       // the document seam: LoadVectorPreviewDocument
 #include "DataFormats/UltraCanvasVectorEdit.h"       // PaintBounds, ParentToDocument
 #include "DataFormats/UltraCanvasVectorRenderer.h"
+#include "../libspecific/Cairo/TextEngineLock.h"
 
 #ifdef HAS_LIBVIPS
 #include "PixelFX/PixelFX.h"
@@ -30,6 +31,7 @@
 #include <fstream>
 #include <cmath>
 #include <filesystem>
+#include <optional>
 
 namespace fs = std::filesystem;
 
@@ -496,6 +498,10 @@ std::shared_ptr<UCRasterLayer> RasterizeVectorFile(const std::string& path,
     const PipelineKind kind = PipelineKindOf(LowerExt(path));
     const int page = std::max(0, std::min(options.page, std::max(0, info.pageCount - 1)));
     if (info.pageCount > 1) name += " page " + std::to_string(page + 1);
+    // libvips draws an SVG's text through the text engine, and only when the
+    // pixels are read: FromPixelFX below.
+    std::optional<TextEngineLock> textEngine;
+    if (kind == PipelineKind::Svg) textEngine.emplace();
     try {
         PixelFX::PFXImage img = LoadAtSize(path, kind, page, info.naturalWidth, info.naturalHeight, w, h,
                                            options.password);

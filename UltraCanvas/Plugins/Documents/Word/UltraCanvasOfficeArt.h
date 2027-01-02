@@ -101,6 +101,7 @@ struct ShapeProperties {
     bool arrowStart = false, arrowEnd = false;
     int32_t adjust = -1;                    // adjustValue: a rounded rectangle's corner, of 21600
     int32_t adjustValues[10] = {};          // adjustValue .. adjust10Value, for the formulas (0 unless stated)
+    uint16_t adjustStated = 0;              // bit i: adjustValues[i] is stated
     // The shape's formulas (pGuides, SG): an operation and three operands,
     // each a number or, as its flag says, a value referred to.
     struct Guide {

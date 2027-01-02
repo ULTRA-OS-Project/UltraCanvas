@@ -1,5 +1,7 @@
 # Apps/UltraSnip/ui/UltraSnipWindow.cpp
 
+- **0.12.4** (2027-01-02) a recording with the computer's sound, the microphone and the mouse pointer, as the settings say; the status line says what of the sound is missing
+- **0.12.3** (2027-01-01) the corners are the theme's
 - **0.12.2** Save as: its Settings show a preview of the file
 - **0.12.1** the Print Screen key brings the bar up with Full screen as the shape too (it took the screen at once: with several monitors the chooser over the dimmed screen, no bar); the bar is raised above the dimmed screen again once it has settled
 - **0.12.0** the selection's hint centred under the bar (SetHintCentre), on its monitor, not across two; the settings page says when another program holds Print Screen

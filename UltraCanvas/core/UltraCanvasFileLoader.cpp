@@ -52,6 +52,7 @@
 
 #ifdef ULTRACANVAS_HAS_NET
 #include "UltraNet/UltraNetHttp.h"
+#include "UltraNet/UltraNetResultText.h"
 #endif
 
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
@@ -177,7 +178,7 @@ namespace UltraCanvas {
             if (r) {
                 out.success = true;
             } else {
-                out.error = r.message.empty() ? "HTTP request failed" : r.message;
+                out.error = UltraNet_FailureText(r);
             }
             MaybeDecompress(out, autoDecompress);
             return out;
@@ -539,7 +540,7 @@ namespace UltraCanvas {
             std::function<void(const FileLoadResult&, std::shared_ptr<UCAudio>)> onResult) {
 
         FileDialogOptions effective = opts;
-        if (effective.title.empty()) effective.title = "Open Audio File";
+        if (effective.title.empty()) effective.title = Tr("Open Audio File");
         if (effective.filters.empty()) {
             // Filters follow the runtime supported-format inventory, so the
             // dialog only offers what this build can actually decode.
@@ -550,14 +551,14 @@ namespace UltraCanvas {
                 loadable.push_back(f.extension);
                 loadable.insert(loadable.end(), f.aliases.begin(), f.aliases.end());
             }
-            if (!loadable.empty()) effective.AddFilter("Audio files", loadable);
+            if (!loadable.empty()) effective.AddFilter(Tr("Audio files"), loadable);
             for (const auto& f : formats) {
                 if (!f.canLoad) continue;
                 std::vector<std::string> exts{ f.extension };
                 exts.insert(exts.end(), f.aliases.begin(), f.aliases.end());
-                effective.AddFilter(f.description + " (*." + f.extension + ")", exts);
+                effective.AddFilter(f.description, exts);
             }
-            effective.AddFilter("All files (*.*)", "*");
+            effective.AddFilter(Tr("All files"), "*");
         }
 
         OpenFileDialog(effective, [onResult](DialogResult r, const std::string& path) {
@@ -1333,7 +1334,7 @@ namespace UltraCanvas {
         for (const MediaFormatInfo& format : formats)
             for (const std::string& ext : ExtensionsOf(format)) all.push_back(ext);
         if (all.empty()) return;
-        opts.AddFilter("Documents", all);
+        opts.AddFilter(Tr("Documents"), all);
         for (const MediaFormatInfo& format : formats) opts.AddFilter(format.description, ExtensionsOf(format));
     }
 
@@ -1545,10 +1546,10 @@ namespace UltraCanvas {
             std::function<void(const FileLoadResult&, std::shared_ptr<UCRichDocument>)> onResult) {
 
         FileDialogOptions effective = opts;
-        if (effective.title.empty()) effective.title = "Open Document";
+        if (effective.title.empty()) effective.title = Tr("Open Document");
         if (effective.filters.empty()) {
             AddTextDocumentLoadTypes(effective);
-            effective.AddFilter("All files (*.*)", "*");
+            effective.AddFilter(Tr("All files"), "*");
         }
 
         UltraCanvasWindowBase* parent = effective.parentWindow;

@@ -13,6 +13,7 @@
 
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -91,7 +92,23 @@ public:
     // Which of the account's folders are downloaded without being opened.
     // Succeeds without effect for an unknown account id.
     UltraDbResult SetAccountFolderDownload(const std::string& accountId, FolderDownload choice);
+    // The account with its folders, messages and verdicts - and remembers it as
+    // removed (UltraMailAccountRemoval.h). Adding it again forgets that.
     UltraDbResult RemoveAccount(const std::string& accountId);
+    // The accounts removed, and not added again since, of which something may
+    // still be on this computer.
+    UltraDbResult ListRemovedAccounts(std::vector<std::string>& out) const;
+    UltraDbResult ForgetRemovedAccount(const std::string& accountId);
+    // Versions before schema 15 did not remember whom they removed, and left
+    // things behind. True for a database that comes from one, until what they
+    // left has been looked for (FinishAccountRemovals) - never for a new one:
+    // there, an account that is missing says nothing about a removal.
+    bool HasUnknownRemovals() const;
+    // Remembers those found as removed. `complete`: every place was looked in,
+    // so the question is answered.
+    UltraDbResult NoteUnknownRemovals(const std::set<std::string>& accountIds, bool complete);
+    // Adds every account id that folders, messages or verdicts are filed under.
+    UltraDbResult AddMailOwners(std::set<std::string>& accountIds) const;
 
     // ---- Folders -----------------------------------------------------------
     // Insert a folder, or update its role, selectable flag and separator. An

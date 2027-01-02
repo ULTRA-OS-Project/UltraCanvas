@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraVault/UltraVaultDeviceKeyVault.cpp
 
+- **0.5.1** (2027-01-02) ListNames: the name of every entry under the vault's prefix
 - **0.5.0** Holds: what a vault's file holds is remembered (yes or no) until the file changes, instead of deriving its key for every question
 - **0.4.1** a device.key.next is closed before it is renamed (Windows renames no open file, so the key stayed behind as .next)
 - **0.4.0** ChangePassphrase, NeedsPassphrase, ForgetDeviceKey: a Primary Password

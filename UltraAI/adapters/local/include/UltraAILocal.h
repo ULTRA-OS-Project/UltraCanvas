@@ -1,9 +1,10 @@
 // UltraAI/adapters/local/include/UltraAILocal.h
-// The `local` provider: chat, embeddings and speech to text on a model the
-// local runtime (UltraAILocalRuntime.h) downloads, starts and supervises on
+// The `local` provider: chat, embeddings, speech to text and pictures on a
+// model the local runtime (UltraAILocalRuntime.h) downloads, starts and supervises on
 // this machine — nothing for the user to install. The wire protocol is the
 // OpenAI adapter's (the engines are llama.cpp's server, and whisper.cpp's
-// server answering on the OpenAI audio API's path); what lives here is
+// server answering on the OpenAI audio API's path), for pictures the
+// stable-diffusion.cpp adapter's; what lives here is
 // asking the runtime for the engine's endpoint on first use, and
 // reporting the catalogue's models, installed or not, as capabilities.
 //
@@ -31,6 +32,12 @@
 // minutes: an hour of sound takes minutes on the CPU. whisper-server is
 // built for Linux, macOS (Metal on Apple silicon) and Windows, x64 and ARM.
 //
+// Pictures (CreateLocalImageGen): the topic is "images" unless one is set;
+// what a request may ask for is in UltraAIStableDiffusionCpp.h. A picture
+// takes seconds on a graphics card and minutes on a processor, so a program
+// uses GenerateJob, on a thread of its own: the first request also starts
+// the engine.
+//
 // Construction never performs I/O; the engine is started on first use.
 // When nothing is installed and downloads are not allowed, calls fail
 // with ErrorCode::ModelNotFound and providerCode "needs-install", which
@@ -42,6 +49,7 @@
 #pragma once
 
 #include "UltraAIEmbeddings.h"
+#include "UltraAIImageGen.h"
 #include "UltraAISpeechToText.h"
 #include "UltraAITextLLM.h"
 #include "UltraAITransport.h"
@@ -70,6 +78,14 @@ std::unique_ptr<IEmbeddings> CreateLocalEmbeddings(
 // Create a `local` ISpeechToText on the same terms.
 std::unique_ptr<ISpeechToText> CreateLocalSpeechToText(
     const SpeechToTextConfig& config,
+    Error* outError = nullptr,
+    LocalRuntime* runtime = nullptr,
+    std::shared_ptr<ITransport> transport = nullptr);
+
+// Create a `local` IImageGen on the same terms. Null, with
+// UnsupportedFormat, in a build without the stable-diffusion.cpp adapter.
+std::unique_ptr<IImageGen> CreateLocalImageGen(
+    const ImageGenConfig& config,
     Error* outError = nullptr,
     LocalRuntime* runtime = nullptr,
     std::shared_ptr<ITransport> transport = nullptr);

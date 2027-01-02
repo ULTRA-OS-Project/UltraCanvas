@@ -9,6 +9,7 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraNet/UltraNetCore.h"
 #include "UltraNet/UltraNetHttp.h"
+#include "UltraNet/UltraNetResultText.h"
 
 #include <algorithm>
 #include <chrono>
@@ -99,11 +100,11 @@ Fetcher UltraNetFetcher() {
         out.status = response.statusCode;
         out.etag = response.headers.Get("ETag");
         if (!r && r.code != UltraNetResultCode::HttpError) {
-            out.error = r.message.empty() ? "no answer" : r.message;
+            out.error = UltraNet_FailureText(r);
             return out;
         }
         if (!response.IsComplete()) {
-            out.error = response.transferError;
+            out.error = UltraNet_FailureText(response);
             return out;
         }
         out.body = response.GetBodyAsString();

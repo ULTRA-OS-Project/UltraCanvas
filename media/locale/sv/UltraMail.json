@@ -457,6 +457,7 @@
   "Its copy in {0} is deleted too.": "Kopian i {0} tas också bort.",
   "Its drafts kept on this computer are deleted as well.": "Kontots utkast som sparats på den här datorn tas också bort.",
   "Its list shows only the messages the filter lets through. Keep the filter, or show all of them again?": "Listan visar bara de meddelanden som filtret släpper igenom. Behålla filtret eller visa alla igen?",
+  "Its messages waiting in the outbox are deleted as well and will not be sent.": "Kontots meddelanden som väntar i utkorgen tas också bort och skickas inte.",
   "its terms (\"{0}\")": "villkoren (”{0}”)",
   "Junk and suspicious mail never load pictures by themselves; \"Show images\" above it still can, for that one message.": "Skräppost och misstänkta mejl läser aldrig in bilder av sig själva; ”Visa bilder” ovanför kan ändå göra det, för just det meddelandet.",
   "Keep filter": "Behåll filter",

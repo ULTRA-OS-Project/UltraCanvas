@@ -1,5 +1,6 @@
 # Apps/UltraMail/ui/UltraMailTheme.h
 
+- **0.12.1** (2027-01-01) the corners are the theme's
 - **0.12.0** (2026-12-28) every language fits: FitCaptions (the captions of a form as wide as the widest), FitWrapped and FitDialogHeader (a text as tall as its lines, and by how much its dialog grows); a dialog's title wraps
 - **0.11.0** Done / OnDone and DoneButton: the green a copy button flashes once it has copied (UltraFiler's icon menu green, the theme's "filer.icon-menu-done")
 - **0.10.0** ToolButtonOn and RestyleButton: a tool button switched on (the filter funnel)

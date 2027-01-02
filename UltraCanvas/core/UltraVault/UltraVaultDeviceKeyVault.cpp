@@ -655,6 +655,15 @@ bool DeviceKeyVault::RemoveOAuthTokens(const std::string& account) {
     return had;
 }
 
+bool DeviceKeyVault::ListNames(std::vector<std::string>& names) const {
+    Turn turn(Turns());
+    names.clear();
+    if (!HoldTheStore()) return false;
+    for (const std::string& key : List(profile_.keyPrefix))
+        if (key.size() > profile_.keyPrefix.size()) names.push_back(key.substr(profile_.keyPrefix.size()));
+    return true;
+}
+
 SignInMethod DeviceKeyVault::MethodFor(const std::string& account) const {
     Turn turn(Turns());
     if (HasOAuthTokens(account)) return SignInMethod::OAuth2;

@@ -4,6 +4,7 @@
 
 #include "../UltraSocialComposer.h"
 #include "../UltraSocialWebUtil.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <UltraNet/UltraNetOAuth2.h>
 
@@ -11,6 +12,9 @@
 #include <thread>
 
 using UltraCanvas::JSONValue;
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
 
 namespace UltraSocial {
 
@@ -87,8 +91,7 @@ UltraNetResult RedditConnector::Authenticate(const AuthInput& input,
     outCredentialJson.clear();
     if (input.clientId.empty()) {
         return UltraNetResult::Error(UltraNetResultCode::InvalidState,
-            "Reddit sign-in needs your app's client id (register an "
-            "'installed app' with redirect http://127.0.0.1:17995/callback)");
+            TrF("{0} needs the client ID of your own app.", "Reddit"));
     }
     if (!input.onOpenUrl) {
         return UltraNetResult::Error(UltraNetResultCode::InvalidState,
@@ -123,14 +126,14 @@ UltraNetResult RedditConnector::Authenticate(const AuthInput& input,
                                                 UltraNetOAuth2Pkce{},   // no PKCE
                                                 state));
     waiter.join();
-    if (!waitResult) return waitResult;
+    if (!waitResult) return SignInFailed(waitResult);
     if (!callback.error.empty()) {
-        return UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
-                                     "authorization denied: " + callback.error);
+        return SignInFailed(UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
+                                                  "authorization denied: " + callback.error));
     }
     if (callback.state != state) {
         return UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
-            "state mismatch in authorization redirect (possible CSRF)");
+            Tr("The answer of the browser belongs to another sign-in. Try again."));
     }
 
     UltraNetOAuth2Token token;
@@ -149,8 +152,7 @@ UltraNetResult RedditConnector::Authenticate(const AuthInput& input,
     if (!whoami) return whoami;
     const std::string username = me["name"].GetString();
     if (username.empty()) {
-        return UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
-                                     "/api/v1/me returned no user name");
+        return UnexpectedAnswer(SocialNetwork::Reddit, "/api/v1/me returned no user name");
     }
 
     std::string subreddit = NormalizeSubreddit(input.identifier);
@@ -193,8 +195,7 @@ UltraNetResult RedditConnector::PublishPost(const Account& account,
     const std::string refresh   = credentials["refresh_token"].GetString();
     const std::string subreddit = credentials["subreddit"].GetString();
     if (accessToken.empty() || subreddit.empty()) {
-        return UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
-                                     "account has no stored session");
+        return NoStoredSignIn();
     }
 
     std::string title, body;

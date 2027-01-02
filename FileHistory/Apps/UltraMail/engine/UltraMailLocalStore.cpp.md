@@ -1,5 +1,7 @@
 # Apps/UltraMail/engine/UltraMailLocalStore.cpp
 
+- **0.8.2** (2027-01-02) what accounts removed by a version before schema 15 left behind is looked for once after the update (HasUnknownRemovals, NoteUnknownRemovals, AddMailOwners)
+- **0.8.1** (2027-01-02) schema 15 (removed_accounts); RemoveAccount reports a failed delete
 - **0.8.0** schema 14 (folder_download): SetAccountFolderDownload
 - **0.7.1** the INBOX folder row always has the inbox role: SetFolderUidState no longer re-creates it without one (after ClearAccountMail), and Open repairs a store where it lost it (the account bar counted 0 unread, 0 today, 0 waiting for that account)
 - **0.7.0** schema 13 (security_method, security_sign, security_encrypt, pgp_key): SetAccountSecurity

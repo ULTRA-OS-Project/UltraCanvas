@@ -22,6 +22,7 @@
 //                                  not on 11" report needs.
 //   InstallWindowsCrashReporter()  turns a silent crash into a logged
 //                                  exception code, address and faulting module,
+//                                  the thread it was and where the others were,
 //                                  a minidump the message box names, plus the
 //                                  message box.
 //   ReportWindowsStartupFailure()  reports a fatal init failure to the log and
@@ -86,19 +87,22 @@ namespace UltraCanvas {
     // again is fine. On a crash it writes a minidump
     // (every thread's stack, the module list, the memory the stacks refer to)
     // to %LOCALAPPDATA%\UltraCanvas\CrashDumps\<app>-<date>-<time>-<pid>.dmp,
-    // appends one line to the ULTRACANVAS_DEBUG_LOG file naming the exception
+    // writes a report to the ULTRACANVAS_DEBUG_LOG file and to <the dump's
+    // name>.txt, and shows a message box with the essence of it: the exception
     // code, the faulting address, the module that address belongs to, the
     // offset into it and the function (the nearest name in the module's export
     // table or, nearer, in the COFF symbol table of its file - which names an
-    // application's .exe and code with internal linkage too), then - on x64 -
-    // the call stack, one module+offset and function per caller, and shows a
-    // message box with the same text, the memory the program and the system had
-    // in use, and the dump's path. The log write goes straight to the file with the Win32 API -- no
-    // allocation, no C++ stream, no lock -- because the process is already in
-    // an undefined state and the normal sink may be mid-write; the dump writer
-    // is resolved here, while the process is healthy, for the same reason.
+    // application's .exe and code with internal linkage too); whether the
+    // interface's thread crashed or another; on x64 its call stack, one
+    // module+offset and function per caller; where every other thread was at
+    // that moment; the memory the program and the system had in use; and the
+    // dump's path. The files are written straight with the Win32 API -- no C++
+    // stream, no lock -- because the process is already in an undefined state
+    // and the normal sink may be mid-write; the dump writer, and a thread that
+    // waits to look at the others, are prepared here, while the process is
+    // healthy, for the same reason.
     // ULTRACANVAS_CRASH_DUMP_DIR names another folder for the dump;
-    // ULTRACANVAS_NO_CRASH_DUMP=1 writes none. The folder's rule is
+    // ULTRACANVAS_NO_CRASH_DUMP=1 writes neither file. The folder's rule is
     // UltraCanvasCrashDumpFolder() (UltraCanvasCrashDumpFolder.h), which a
     // tool reads to show the user where the dumps are.
     void InstallWindowsCrashReporter(const std::string& appName);

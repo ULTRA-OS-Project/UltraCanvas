@@ -3,6 +3,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFontCoverage.h"
+#include "../libspecific/Cairo/TextEngineLock.h"
 #include "UltraCanvasApplication.h"   // GetSystemFontStyle, GetInstalledFontFamilies
 
 #include <pango/pangocairo.h>
@@ -97,6 +98,8 @@ namespace UltraCanvas {
 
     int CountCharactersWithoutFont(const std::string& text, const std::string& fontFamily) {
         if (text.empty()) return 0;
+        TextEngineLock textEngine;
+        textEngine.KeepThreadFontMap();
         PangoLayout* layout = CoverageLayout(text, fontFamily);
         if (!layout) return -1;
         // A glyph Pango found no font for carries PANGO_GLYPH_UNKNOWN_FLAG;
@@ -109,6 +112,8 @@ namespace UltraCanvas {
     std::vector<MissingScriptFont> FindScriptsWithoutFont(const std::string& text, const std::string& fontFamily) {
         std::vector<MissingScriptFont> scripts;
         if (text.empty()) return scripts;
+        TextEngineLock textEngine;
+        textEngine.KeepThreadFontMap();
         PangoLayout* layout = CoverageLayout(text, fontFamily);
         if (!layout) return scripts;
         if (pango_layout_get_unknown_glyphs_count(layout) > 0) {

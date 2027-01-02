@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasDropdown.cpp
 
+- **1.7.2** (2027-01-01) the button's corners and one focus line (UltraCanvasControlFrame.h); the open list as a menu's panel (ListView::SetOpenedLook) with rows of the theme's height
 - **1.7.1** (2026-12-30) Super+Space, Ctrl+Space and Alt+Space open nothing and tick nothing
 - **1.7.0** the button's text ends in "…" where it does not fit
 - **1.6.0** ForgetDestroyedWindow reaches its popup list, which SetWindow reaches too

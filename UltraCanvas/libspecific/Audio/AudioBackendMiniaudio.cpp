@@ -225,9 +225,24 @@ public:
         }
         holdsSession = true;
 #endif
-        ma_device_config dc = ma_device_config_init(
-            direction == AudioStreamDirection::Output ?
-                ma_device_type_playback : ma_device_type_capture);
+        ma_device_type type = direction == AudioStreamDirection::Output ? ma_device_type_playback
+                                                                        : ma_device_type_capture;
+        if (config.systemOutput && direction == AudioStreamDirection::Input) {
+            // WASAPI listens to an output itself; with PulseAudio every
+            // output has a source that carries what it plays, and the
+            // server knows the default one's by this name.
+            if (ctx->backend == ma_backend_wasapi) {
+                type = ma_device_type_loopback;
+            } else if (ctx->backend == ma_backend_pulseaudio) {
+                static constexpr char kMonitor[] = "@DEFAULT_MONITOR@";
+                static_assert(sizeof(kMonitor) <= sizeof(deviceId.pulse));
+                std::memcpy(deviceId.pulse, kMonitor, sizeof(kMonitor));
+                hasDeviceId = true;
+            } else {
+                return false;
+            }
+        }
+        ma_device_config dc = ma_device_config_init(type);
 
         if (direction == AudioStreamDirection::Output) {
             dc.playback.format = ToMiniaudioFormat(config.sampleType);
@@ -402,6 +417,11 @@ public:
 #endif
     }
 
+    bool CanCaptureSystemOutput() override {
+        return Initialize() &&
+               (context.backend == ma_backend_wasapi || context.backend == ma_backend_pulseaudio);
+    }
+
     std::unique_ptr<IAudioStream> OpenOutputStream(const AudioStreamConfig& cfg) override {
         return OpenStream(cfg, AudioStreamDirection::Output);
     }
@@ -494,7 +514,7 @@ private:
     std::unique_ptr<IAudioStream> OpenStream(const AudioStreamConfig& cfg, AudioStreamDirection direction) {
         if (!Initialize()) return nullptr;
         ma_device_id chosen{};
-        const bool named = !cfg.deviceId.empty();
+        const bool named = !cfg.deviceId.empty() && !cfg.systemOutput;
         if (named && !FindDevice(cfg.deviceId, direction == AudioStreamDirection::Input, chosen)) return nullptr;
         auto s = std::make_unique<MiniaudioStream>(cfg, direction);
         if (!s->Init(&context, named ? &chosen : nullptr)) return nullptr;

@@ -17,6 +17,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -51,6 +52,8 @@ public:
     UltraDbResult Remove(int64_t id);
     // Every draft of an account that is removed from UltraMail.
     UltraDbResult RemoveAccount(const std::string& accountId);
+    // Adds every account id a draft is filed under.
+    UltraDbResult AddOwners(std::set<std::string>& accountIds) const;
 
 private:
     std::string connection_;
