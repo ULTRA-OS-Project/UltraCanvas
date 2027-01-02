@@ -1,3 +1,8 @@
+#### 2027-01-02 *1.0.22*
+- **UltraViewer quits in the usual order when the system tells it to (Linux),** at a
+  logout for example. It left from inside the signal's handler, where a program
+  can crash or hang.
+
 #### 2026-12-16 *1.0.21*
 - **A program that starts UltraViewer with a picture can ask whether it is
   on show.** `UltraViewerWindow::ShownImageSize` says whether the viewer
