@@ -15,6 +15,10 @@ or hybrid flow, no password grant, no request objects.
     forget           a person takes one service's access back
     password_changed every grant and every other sign-in ends
 
+What UltraVerify confirmed (age_18 and its like) is told by verify/told.py:
+looked up each time at userinfo, only while the person's yes to it stands, and
+in no token.
+
 What is refused, and how:
 
     Refused         the client or where to send the person back is not known:
@@ -39,6 +43,7 @@ from urllib.parse import unquote_plus
 from django.conf import settings
 from django.utils import timezone
 
+from ..verify import told
 from . import hosts, keys
 from .models import Client, Code, Consent, Grant, SignIn, Token, digest, new_secret
 
@@ -107,7 +112,7 @@ def read_request(params) -> AuthRequest:
     asked = params.get("scope", "").split()
     if "openid" not in asked:
         raise request.fail("invalid_scope", "The scope must name openid.")
-    allowed = client.allowed_scopes()
+    allowed = told.available(client.allowed_scopes())
     request.scope = [scope for scope in dict.fromkeys(asked) if scope in allowed]   # what it may not have is left out
 
     challenge = params.get("code_challenge", "")
@@ -252,7 +257,7 @@ def id_token(grant: Grant, access_token: str = "", scope: str | None = None, wit
     if access_token:
         half = hashlib.sha256(access_token.encode()).digest()[:16]
         claims["at_hash"] = keys.b64(half)
-    claims.update(claims_for(grant.user, scopes))
+    claims.update(claims_for(grant.user, scopes))   # nothing of UltraVerify's: a service keeps this token
     return keys.sign(claims)
 
 
@@ -311,7 +316,8 @@ def userinfo(access_token: str) -> dict:
     row = find_token(access_token, Token.ACCESS)
     if row is None or not row.live or not row.grant.user.is_active or "openid" not in row.scope.split():
         raise OAuthError("invalid_token", "The access token is wrong, ran out, or was taken back.", 401)
-    return {"sub": subject(row.grant.user, row.grant.client), **claims_for(row.grant.user, row.scope.split())}
+    user, client, scopes = row.grant.user, row.grant.client, row.scope.split()
+    return {"sub": subject(user, client), **told.verified_claims(user, client, scopes), **claims_for(user, scopes)}
 
 
 def person_of(access_token: str):
@@ -368,6 +374,7 @@ def forget(user, client: Client) -> None:
     """The person takes a service's access back: the consent and every
     grant, with all their tokens."""
     client.consents.filter(user=user).delete()
+    told.service_forgotten(user, client.client_id)
     Grant.objects.filter(user=user, client=client, revoked__isnull=True).update(revoked=timezone.now())
 
 

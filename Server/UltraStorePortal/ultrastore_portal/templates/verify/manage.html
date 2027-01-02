@@ -1,0 +1,40 @@
+{% extends "verify/base_verify.html" %}
+{% block title %}{{ organisation.name }} - UltraVerify{% endblock %}
+{% block content %}
+<div class="narrow-lg">
+<p class="mb-1"><a href="{% url 'verify:home' %}">Your checks</a></p>
+<h1>{{ organisation.name }}</h1>
+{% if confirmed %}<p class="text-secondary">{{ organisation.kind_of.mark }}, checked until {{ confirmed.valid_until|date:"j F Y" }}. <a href="{% url 'verify:organisation' organisation.public_id %}">Its public page</a></p>
+{% else %}<p class="text-secondary">Not confirmed yet.</p>{% endif %}
+
+<section class="card mb-4" id="domain"><div class="card-body">
+  <h2 class="h5">Website</h2>
+  {% if domain %}<p><b>{{ domain_shown }}</b> is proven. We look at the file again before {{ domain.valid_until|date:"j F Y" }}: leave it there.</p>
+  {% elif organisation.domain %}
+    <p>Put a text file on your website, at exactly this address, with exactly this line:</p>
+    <p class="mb-1 text-break"><code>https://{{ domain_shown }}{{ domain_path }}</code></p>
+    <pre class="border rounded p-2 bg-body-tertiary"><code>{{ domain_line }}</code></pre>
+    <form method="post" class="mb-3">{% csrf_token %}<input type="hidden" name="action" value="check_domain"><button class="btn btn-primary">Check it now</button></form>
+  {% else %}<p class="text-secondary">Name the organisation's domain, and prove that it is its own. It is then on the public page.</p>{% endif %}
+  <details{% if not organisation.domain or forms.domain.errors %} open{% endif %}><summary class="small">{% if organisation.domain %}Another domain{% else %}Name the domain{% endif %}</summary>
+    <form method="post" class="mt-2">{% csrf_token %}<input type="hidden" name="action" value="domain">{% include "_form.html" with form=forms.domain %}<button class="btn btn-outline-secondary btn-sm">Save</button></form></details>
+</div></section>
+
+{% if confirmed %}
+<section class="card mb-4" id="people"><div class="card-body">
+  <h2 class="h5">Who acts for it</h2>
+  <ul class="list-group list-group-flush mb-3">
+    {% for person in people %}<li class="list-group-item d-flex flex-wrap align-items-center gap-2 px-0">
+      <div class="me-auto"><b>{{ person.name }}</b>{% if person.me %} (you){% endif %}<div class="small text-secondary">{{ person.row.get_basis_display }}, since {{ person.row.created|date:"j F Y" }}</div></div>
+      {% if person.me or may_manage %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="end"><input type="hidden" name="end-account" value="{{ person.row.account }}"><button class="btn btn-outline-danger btn-sm">{% if person.me %}Step down{% else %}Take off{% endif %}</button></form>{% endif %}</li>{% endfor %}
+    {% for row in invited %}<li class="list-group-item d-flex flex-wrap align-items-center gap-2 px-0"><div class="me-auto"><b>{{ row.email }}</b><div class="small text-secondary">asked on {{ row.created|date:"j F Y" }}</div></div>
+      {% if may_manage %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="uninvite"><input type="hidden" name="uninvite-invitation" value="{{ row.pk }}"><button class="btn btn-outline-danger btn-sm">Take back</button></form>{% endif %}</li>{% endfor %}
+  </ul>
+  {% if may_manage %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="invite">{% include "_form.html" with form=forms.invite %}<button class="btn btn-outline-secondary">Ask somebody to act for it as well</button></form>{% endif %}
+</div></section>
+{% if may_manage %}<details><summary>End the confirmation</summary>
+  <p class="mt-2">The mark and the public page say at once that it is over, and nobody acts for it here any more.</p>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="leave"><button class="btn btn-outline-danger btn-sm">End the confirmation</button></form></details>{% endif %}
+{% endif %}
+</div>
+{% endblock %}

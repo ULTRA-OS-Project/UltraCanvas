@@ -604,7 +604,7 @@ bundled file of code and one of data (the last row).
 > when only `libmariadb.a` is there (`THIRD_PARTY_LICENSES.md`). DuckDB is no
 > build dependency at all: the driver declares the C functions it calls itself
 > (`UltraDatabaseDuckdbApi.h`) and looks for the library when the first
-> connection opens. No package brings it - it is about 70 MB; CI fetches it
+> connection opens. No package brings it - it is 60 to 135 MB; CI fetches it
 > for the tests (`scripts/ci-fetch-duckdb.sh`).
 
 ### UltraIM module

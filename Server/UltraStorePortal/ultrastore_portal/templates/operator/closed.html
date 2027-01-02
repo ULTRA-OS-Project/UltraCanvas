@@ -1,0 +1,10 @@
+{% extends "operator/base.html" %}
+{% block title %}Not open to you - Operator{% endblock %}
+{% block content %}
+<div class="page-head"><h1>This page is not open to you</h1></div>
+<div class="card"><div class="card-body" data-closed>
+  {% if user.role %}<p>Your role, {{ user.role }}, does not open this part. An admin can give you another role on the Staff page.</p>
+  <a class="btn btn-outline-secondary" href="{% url 'operator:home' %}">What waits</a>
+  {% else %}<p class="mb-0">You are an operator without a role. An admin gives you one on the Staff page.</p>{% endif %}
+</div></div>
+{% endblock %}

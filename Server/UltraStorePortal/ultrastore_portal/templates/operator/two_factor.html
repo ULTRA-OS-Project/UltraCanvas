@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Two-factor sign-in - Operator{% endblock %}
+{% block content %}
+<div class="narrow" data-factor-missing>
+  <h1>Turn on two-factor sign-in first</h1>
+  <p>Every operator needs it: what you can open here belongs to other people. The {{ user.second_factor_due|date:"j F Y" }} was the last day without it.</p>
+  <p class="text-secondary">It takes an authenticator app on your phone - UltraAuthenticator or any other - and a minute. Your pages open again at once.</p>
+  <a class="btn btn-primary" href="{{ address }}">Set it up</a>
+</div>
+{% endblock %}

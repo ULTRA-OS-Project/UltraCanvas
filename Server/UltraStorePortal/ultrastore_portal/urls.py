@@ -1,6 +1,7 @@
 """Every address of the store, all under the one root - and the account's,
 which are here too while the account has no host of its own, and in
-urls_account.py when it has (identity/hosts.py).
+urls_account.py when it has (identity/hosts.py). UltraVerify's are in
+verify/urls.py, and in urls_verify.py for a host of its own.
 """
 
 from django.conf import settings
@@ -13,6 +14,7 @@ from django.views.static import serve
 from .api import affiliates as referrals
 from .api import chatcube as chatcube_api
 from .api import billing as buying
+from .accounts.operators import factor_missing
 from .api import feedback, operators
 from .api import news as news_api
 from .api import parcels as parcels_api
@@ -20,12 +22,14 @@ from .api import promote as ads
 from .api import purchases as purchases_api
 from .api import recovery as recovery_keys
 from .api import storage as storage_api
-from .api import storage_admin
+from .api import storage_admin, support
 from .api import views as api
 from .identity import sso
 from .identity import views as oidc
 from .identity.hosts import account_page, on_account_host
-from .web import account, affiliates, console, direct_ads, news, operator, pay, promote, reviews, shops, shops_console, storage, storage_accounts, storefront
+from .verify.urls import operator_verify_patterns, verify_api_patterns, verify_patterns
+from .web import help as help_page
+from .web import account, affiliates, console, direct_ads, news, operator, operator_staff, pay, promote, reviews, shops, shops_console, storage, storage_accounts, storefront, verification
 
 
 class AppId:
@@ -60,6 +64,9 @@ store_patterns = ([
     path("apps/<appid:app_id>/review/", reviews.write, name="review_write"),
     path("reports/<str:public_id>/", storefront.report_outcome, name="report_outcome"),
     path("publisher/<slug:slug>/", storefront.publisher_page, name="publisher"),
+    path("help/", help_page.page, name="help"),
+    path("help/write/<str:token>/", help_page.write, name="help_write"),
+    path("help/<str:public_id>/", help_page.conversation, name="help_conversation"),
     path("terms/", storefront.terms, name="terms"),
     path("robots.txt", storefront.robots, name="robots"),
     path("sitemap.xml", storefront.sitemap, name="sitemap"),
@@ -74,6 +81,7 @@ account_patterns = ([
     path("signin/code/", account_page(account.signin_code), name="signin_code"),
     path("choose/", account_page(account.choose), name="choose"),
     path("two-factor/", account_page(account.two_factor_page), name="two_factor"),
+    path("factor-removal/<str:token>/", account_page(account.factor_not_me), name="factor_removal"),
     path("signout/", account_page(account.SignOut.as_view(), on_store=sso.signout), name="signout"),
     path("password/reset/", account_page(account.PasswordReset.as_view()), name="password_reset"),
     path("password/reset/sent/", account_page(account.auth_views.PasswordResetDoneView.as_view(template_name="account/reset_sent.html")), name="password_reset_done"),
@@ -156,6 +164,7 @@ console_patterns = ([
     path("publisher/", console.publisher_profile, name="publisher"),
     path("terms/accept/", console.accept_terms, name="accept_terms"),
     path("apps/new/", console.app_new, name="app_new"),
+    path("verification/", verification.page, name="verification"),
     path("products/", shops_console.products, name="products"),
     path("products/new/", shops_console.product_new, name="product_new"),
     path("products/<appid:app_id>/", shops_console.product_edit, name="product"),
@@ -215,11 +224,16 @@ operator_patterns = ([
     path("storage/accounts/<int:pk>/", storage_accounts.operator_account, name="storage_account"),
     path("storage/shared/", storage.operator_shared, name="storage_shared"),
     path("audit/", operator.audit, name="audit"),
+    path("staff/", operator_staff.operators, name="staff"),
+    path("staff/<int:pk>/", operator_staff.operator, name="staff_member"),
+    path("me/", operator_staff.me, name="me"),
+    path("join/<str:token>/", operator_staff.join, name="join"),
     path("news/", news.operator_news, name="news"),
     path("news/new/", news.operator_news_edit, name="news_new"),
     path("news/<int:pk>/", news.operator_news_edit, name="news_edit"),
     path("news/<int:pk>/picture/<slug:action>/", news.operator_news_picture, name="news_picture"),
     path("news/<int:pk>/<slug:action>/", news.operator_news_action, name="news_action"),
+    *operator_verify_patterns,
 ], "operator")
 
 api_patterns = ([
@@ -303,6 +317,7 @@ feedback_patterns = ([
     path("v1/kinds", feedback.route(GET=feedback.kinds), name="kinds"),
     path("v1/roadmap", feedback.route(GET=feedback.roadmap), name="roadmap"),
     path("v1/items", feedback.route(GET=feedback.list_items, POST=feedback.add_item), name="items"),
+    path("v1/help/answers", feedback.route(POST=feedback.help_answers), name="help_answers"),
     path("v1/items/similar", feedback.route(GET=feedback.similar), name="similar"),
     path("v1/items/<int:item_id>", feedback.route(GET=feedback.get_item), name="item"),
     path("v1/items/<int:item_id>/comments", feedback.route(POST=feedback.add_comment), name="comments"),
@@ -319,6 +334,8 @@ feedback_patterns = ([
     path("v1/admin/items", feedback.route(GET=feedback.admin_items), name="admin_items"),
     path("v1/admin/items/<int:item_id>", feedback.route(GET=feedback.admin_item, PUT=feedback.admin_update), name="admin_item"),
     path("v1/admin/items/<int:item_id>/comments", feedback.route(POST=feedback.admin_comment), name="admin_comments"),
+    path("v1/admin/items/<int:item_id>/open", feedback.route(POST=feedback.admin_open), name="admin_open"),
+    path("v1/admin/conversations", feedback.route(POST=feedback.admin_begin), name="admin_begin"),
     path("v1/admin/items/<int:item_id>/forward", feedback.route(POST=feedback.admin_forward), name="admin_forward"),
     path("v1/admin/items/<int:item_id>/merge", feedback.route(POST=feedback.admin_merge), name="admin_merge"),
     path("v1/admin/replies", feedback.route(GET=feedback.admin_replies), name="admin_replies"),
@@ -392,6 +409,31 @@ news_patterns = ([
 ], "news")
 
 # The team's applications signing an operator in (api/operators.py).
+# Helping people: what UltraAdminSupport asks (api/support.py). tests/test_staff.py walks over every one.
+support_patterns = ([
+    path("search", support.route(POST=support.search), name="search"),
+    path("people/open", support.route(POST=support.person_open), name="person_open"),
+    path("people/<int:pk>/sign-out", support.route(POST=support.person_sign_out), name="person_sign_out"),
+    path("people/<int:pk>/storage", support.route(POST=support.person_storage), name="person_storage"),
+    path("people/<int:pk>/factor", support.route(POST=support.person_factor), name="person_factor"),
+    path("factors", support.route(GET=support.factors), name="factors"),
+    path("factors/<int:pk>/confirm", support.route(POST=support.factor_confirm), name="factor_confirm"),
+    path("factors/<int:pk>/stop", support.route(POST=support.factor_stop), name="factor_stop"),
+    path("orders", support.route(GET=support.orders), name="orders"),
+    path("orders/<str:public_id>", support.route(GET=support.order), name="order"),
+    path("orders/<str:public_id>/refund", support.route(POST=support.order_refund), name="order_refund"),
+    path("orders/<str:public_id>/end-recurring", support.route(POST=support.order_end_recurring), name="order_end_recurring"),
+    path("refunds", support.route(GET=support.refund_requests), name="refunds"),
+    path("refunds/<int:pk>/decide", support.route(POST=support.refund_decide), name="refund_decide"),
+    path("refunds/<int:pk>/withdraw", support.route(POST=support.refund_withdraw), name="refund_withdraw"),
+    path("reports", support.route(GET=support.reports), name="reports"),
+    path("reports/<int:pk>", support.route(GET=support.report), name="report"),
+    path("reports/<int:pk>/decide", support.route(POST=support.report_decide), name="report_decide"),
+    path("apps/<appid:app_id>/<slug:action>", support.route(POST=support.app_action), name="app_action"),
+    path("reviews/<int:pk>/<slug:action>", support.route(POST=support.review_action), name="review_action"),
+    path("shared/<slug:action>", support.route(POST=support.shared_action), name="shared_action"),
+], "support")
+
 operators_patterns = ([
     path("signin", operators.route(POST=operators.signin), name="signin"),
     path("signout", operators.route(POST=operators.signout), name="signout"),
@@ -405,7 +447,8 @@ def admin_signin(request):
     if not request.user.is_authenticated:
         return redirect_to_login(target)
     if request.user.is_staff:
-        return redirect("admin:index")
+        # An operator whose second factor is missing sets it up first: that page says so.
+        return redirect("operator:home" if factor_missing(request.user) else "admin:index")
     # Signed in, and not an operator: another of their accounts may be one.
     # They pick it, or add it, on the chooser; nothing goes on by itself, so
     # a wrong pick comes back here once and does not go round.
@@ -432,9 +475,12 @@ urlpatterns = [
     path("console/", include(console_patterns)),
     path("promote/", include(promote_patterns)),
     path("operator/", include(operator_patterns)),
+    path("verify/", include(verify_patterns)),
     path("v1/", include(account_api_patterns)),
+    path("v1/", include(verify_api_patterns)),
     path("v1/", include(api_patterns)),
     path("v1/operators/", include(operators_patterns)),
+    path("v1/support/", include(support_patterns)),
     path("feedback/", include(feedback_patterns)),
     path("news/", include(news_patterns)),
     path("healthz", api.healthz, name="healthz"),

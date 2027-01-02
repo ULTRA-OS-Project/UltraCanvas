@@ -1,0 +1,15 @@
+{% extends "verify/base_verify.html" %}
+{% block title %}Get an organisation confirmed - UltraVerify{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Get an organisation confirmed</h1>
+  <p class="text-secondary">Tell us where to find it. We look up its official entry, send a letter with a code to the address in that entry, and meet you in a video call. It usually takes two weeks, most of it the post.</p>
+  <form method="post" class="mt-4" data-depends="{{ form.depends_json }}">
+    {% csrf_token %}{% include "_form.html" %}
+    <div class="alert alert-secondary small">We do not ask for a postal address: the letter goes to the one in the register. If that one is out of date, have it corrected there first.</div>
+    <button class="btn btn-primary btn-lg">Ask for the check</button>
+    <a class="btn btn-outline-secondary btn-lg ms-2" href="{% url 'verify:home' %}">Cancel</a>
+  </form>
+  <datalist id="countries">{% for code, name in countries %}<option value="{{ code }}">{{ name }}</option>{% endfor %}</datalist>
+</div>
+{% endblock %}

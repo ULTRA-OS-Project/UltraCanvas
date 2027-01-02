@@ -1,0 +1,22 @@
+{% extends "verify/base_verify.html" %}
+{% block title %}{{ shown.name }}: {{ shown.mark|lower }} - UltraVerify{% endblock %}
+{% block description %}{{ shown.name }}, {{ shown.country_name }}: what UltraVerify checked, and when.{% endblock %}
+{% block content %}
+<div class="narrow-lg">
+  <p class="mb-2"><span class="verify-mark">&#10003; {{ shown.mark }}</span></p>
+  <h1 class="mb-3">{{ shown.name }}</h1>
+  <section class="card mb-4"><div class="card-body">
+    <dl class="row mb-0">
+      <dt class="col-sm-4">Kind</dt><dd class="col-sm-8">{{ shown.kind_name }}</dd>
+      <dt class="col-sm-4">Country</dt><dd class="col-sm-8">{{ shown.country_name }}</dd>
+      {% if shown.register %}<dt class="col-sm-4">Register</dt><dd class="col-sm-8">{{ shown.register }}{% if shown.number %}, {{ shown.number }}{% endif %}</dd>{% endif %}
+      {% if shown.domain %}<dt class="col-sm-4">Website</dt><dd class="col-sm-8"><a href="https://{{ shown.domain }}/" rel="noopener nofollow">{{ shown.domain }}</a></dd>{% endif %}
+      <dt class="col-sm-4">Confirmed since</dt><dd class="col-sm-8">{{ since|date:"j F Y" }}</dd>
+      <dt class="col-sm-4">Checked until</dt><dd class="col-sm-8 mb-0">{{ until|date:"j F Y" }}</dd>
+    </dl>
+  </div></section>
+  <h2 class="h5">What we checked</h2>
+  <ul>{% for line in shown.checked %}<li>{{ line }}</li>{% endfor %}</ul>
+  <p class="text-secondary small">Confirmed means: it exists, it is them, and whoever speaks for it here may do so. It says nothing about how good they are, and that somebody is not confirmed says nothing about them. This page is at <b>{{ shown.url }}</b> - look at the address: a mark that leads elsewhere is not ours.</p>
+</div>
+{% endblock %}

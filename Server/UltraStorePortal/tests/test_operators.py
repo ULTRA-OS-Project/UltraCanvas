@@ -17,7 +17,7 @@ from django.utils import timezone
 
 from ultrastore_portal.accounts import closure, operators, totp, two_factor
 from ultrastore_portal.accounts.models import OperatorSession, TwoFactor
-from ultrastore_portal.accounts.roles import PERMISSIONS, ROLES, allowed
+from ultrastore_portal.accounts.roles import CHANGES, PERMISSIONS, ROLES, allowed, permissions_of, reading
 from ultrastore_portal.store import services
 from ultrastore_portal.store.models import AuditEntry, Publisher, TermsVersion
 
@@ -38,9 +38,9 @@ class OperatorsCase(TestCase):
         self.addCleanup(override.disable)
         cache.clear()
         self.alex = User.objects.create_superuser("alex@example.org", PASSWORD, name="Alex")
-        self.rita = User.objects.create_user("rita@example.org", PASSWORD, name="Rita", email_verified=True, is_staff=True, operator_role="reviewer")
-        self.sam = User.objects.create_user("sam@example.org", PASSWORD, name="Sam", email_verified=True, is_staff=True, operator_role="support")
-        self.ada = User.objects.create_user("ada@example.org", PASSWORD, name="Ada", email_verified=True, is_staff=True, operator_role="auditor")
+        self.rita = User.objects.create_user("rita@example.org", PASSWORD, name="Rita", email_verified=True, is_staff=True, operator_roles=["reviewer"])
+        self.sam = User.objects.create_user("sam@example.org", PASSWORD, name="Sam", email_verified=True, is_staff=True, operator_roles=["support"])
+        self.ada = User.objects.create_user("ada@example.org", PASSWORD, name="Ada", email_verified=True, is_staff=True, operator_roles=["auditor"])
         self.dana = User.objects.create_user("dana@example.org", PASSWORD, name="Dana", email_verified=True)
         TermsVersion.objects.create(version=1, text="Be good.")
 
@@ -64,23 +64,32 @@ class OperatorsCase(TestCase):
 
     # -- the roles ---------------------------------------------------------
     def test_the_roles_and_what_each_may_change(self):
-        self.assertEqual(ROLES, ("admin", "reviewer", "support", "auditor"))
-        self.assertEqual(PERMISSIONS["auditor"], frozenset())
-        self.assertTrue(all(PERMISSIONS[role] <= PERMISSIONS["admin"] for role in ROLES))
+        self.assertEqual(ROLES, ("admin", "support", "moderator", "reviewer", "programmes", "finance", "analyst", "verifier", "auditor"))
+        self.assertTrue(all(PERMISSIONS[role] <= PERMISSIONS["admin"] for role in ROLES if role != "verifier"))
+        # An auditor and an analyst change nothing; whoever changes something reads the area it is in.
+        self.assertEqual({role for role in ROLES if not PERMISSIONS[role] & set(CHANGES)}, {"auditor", "analyst"})
+        for role in ROLES:
+            for change in PERMISSIONS[role] & set(CHANGES):
+                self.assertTrue(any(reading(area) in PERMISSIONS[role] for area in CHANGES[change]), (role, change))
+        # UltraVerify's checks are the verifier's and nobody else's, an admin's neither (tests/test_verify.py, SealedTests).
+        self.assertEqual([role for role in ROLES if allowed(role, "verify.decide")], ["verifier"])
+        self.assertEqual(PERMISSIONS["verifier"], frozenset({"verify.decide"}))
         self.assertTrue(allowed("reviewer", "review.decide") and not allowed("support", "review.decide"))
         self.assertTrue(allowed("support", "reports.handle") and not allowed("reviewer", "reports.handle"))
-        self.assertFalse(allowed("nobody", "publish") or allowed("", "publish"))
-        # An operator with no role named is an admin, as all were; somebody who is no operator has none.
-        self.assertEqual((self.alex.role, self.rita.role, self.dana.role), ("admin", "reviewer", ""))
-        self.dana.operator_role = "admin"
-        self.assertEqual(self.dana.role, "", "the role says nothing without is_staff")
+        self.assertFalse(allowed("nobody", "publish") or allowed("", "publish") or allowed([], "publish"))
+        # Several roles are what each of them is, and nothing more.
+        self.assertEqual(permissions_of(["reviewer", "finance"]), PERMISSIONS["reviewer"] | PERMISSIONS["finance"])
+        # An operator with no role named opens nothing; somebody who is no operator has none.
+        self.assertEqual((self.alex.roles, self.rita.roles, self.dana.roles), (["admin"], ["reviewer"], []))
+        self.dana.operator_roles = ["admin"]
+        self.assertEqual((self.dana.role, self.dana.permissions), ("", frozenset()), "a role says nothing without is_staff")
         self.rita.is_active = False
         self.assertEqual(self.rita.role, "")
 
     def test_the_operators_pages_hold_to_the_role(self):
         publisher = services.apply_for_publisher(self.dana, Publisher(slug="acme", name="Acme", support_email="dana@example.org"))
         page = "/operator/publishers/acme/"
-        # Everybody of the staff reads; an auditor and support change nothing here.
+        # An auditor and support read the store; neither changes anything there.
         for email in ("ada@example.org", "sam@example.org"):
             self.assertTrue(self.client.login(email=email, password=PASSWORD))
             self.assertContains(self.client.get(page), "Acme")
@@ -91,14 +100,14 @@ class OperatorsCase(TestCase):
             self.assertEqual(self.client.post("/operator/publish/").status_code, 302)
         self.assertFalse(AuditEntry.objects.filter(action="publisher.approve").exists())
         self.assertFalse(AuditEntry.objects.filter(action__startswith="catalog").exists())
-        # The reviewer decides, and does not touch money.
+        # The reviewer decides, and does not open the money.
         self.assertTrue(self.client.login(email="rita@example.org", password=PASSWORD))
         with self.captureOnCommitCallbacks(execute=True):
             self.client.post(page, {"action": "approve", "message": "Welcome."})
         publisher.refresh_from_db()
         self.assertEqual(publisher.state, Publisher.APPROVED)
-        answer = self.client.post("/operator/payouts/", {"until": "2026-12-01"}, follow=True)
-        self.assertContains(answer, "Your role, reviewer, reads this")
+        answer = self.client.post("/operator/payouts/", {"until": "2026-12-01"})
+        self.assertContains(answer, "Your role, reviewer, does not open this part", status_code=403)
         # Somebody who is not staff is not let in at all.
         self.assertTrue(self.client.login(email="dana@example.org", password=PASSWORD))
         self.assertEqual(self.client.get("/operator/").status_code, 403)
@@ -118,10 +127,15 @@ class OperatorsCase(TestCase):
             "/operator/tax/": {"alex"},                         # enter a rate
             "/operator/promote/": {"alex"},                     # advertising: the settings
         }
+        closed = {("rita", "/operator/payouts/"), ("rita", "/operator/tax/"), ("rita", "/operator/promote/"),
+                  ("sam", "/operator/payouts/"), ("sam", "/operator/tax/"), ("sam", "/operator/promote/")}
         for name in ("alex", "rita", "sam", "ada"):
             self.assertTrue(self.client.login(email=name + "@example.org", password=PASSWORD))
             for page, changing in pages.items():
                 answer = self.client.get(page)
+                if (name, page) in closed:
+                    self.assertEqual(answer.status_code, 403, (name, page))
+                    continue
                 self.assertEqual(answer.status_code, 200, (name, page))
                 self.assertEqual(bool(self.controls(page)), name in changing, (name, page))
                 if page != "/operator/promote/":
@@ -158,15 +172,17 @@ class OperatorsCase(TestCase):
         self.assertEqual(self.client.get("/v1/operators/signin").status_code, 405)
         answer = self.signin("Rita@Example.org").json()
         self.assertEqual(answer["hours"], 12)
-        self.assertEqual(answer["operator"], {"id": str(self.rita.pk), "email": "rita@example.org", "name": "Rita", "role": "reviewer",
-                                              "permissions": sorted(PERMISSIONS["reviewer"]), "two_factor": False})
+        self.assertEqual(answer["operator"], {"id": str(self.rita.pk), "email": "rita@example.org", "name": "Rita", "shown_name": "Rita",
+                                              "role": "reviewer", "roles": ["reviewer"], "permissions": sorted(PERMISSIONS["reviewer"]),
+                                              "areas": ["feedback", "reports", "store", "news"], "two_factor": False,
+                                              "two_factor_due": (timezone.localdate() + dt.timedelta(days=14)).isoformat()})
         rita = {"Authorization": "Bearer " + answer["token"]}
         self.assertEqual(self.client.get("/v1/operators/me", headers=rita).json()["role"], "reviewer")
         self.assertEqual(self.client.get("/v1/operators/me").status_code, 401)
         self.assertEqual(self.client.get("/v1/operators/me", headers={"Authorization": "Bearer nothing"}).status_code, 401)
         # The token is not kept, its hash is; the role is the account's, now.
         self.assertFalse(OperatorSession.objects.filter(token_hash=answer["token"]).exists())
-        User.objects.filter(pk=self.rita.pk).update(operator_role="auditor")
+        User.objects.filter(pk=self.rita.pk).update(operator_roles=["auditor"])
         self.assertEqual(self.client.get("/v1/operators/me", headers=rita).json()["role"], "auditor")
         # Signing out ends that session and no other.
         again = self.bearer("rita@example.org")

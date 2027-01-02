@@ -1,0 +1,9 @@
+{% autoescape off %}Hello{% if name %} {{ name }}{% endif %},
+
+{{ text }}
+{% if url %}
+{{ url }}
+{% endif %}
+UltraVerify
+{{ support }}
+{% endautoescape %}

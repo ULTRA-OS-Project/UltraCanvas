@@ -1,0 +1,17 @@
+/* A letter of UltraVerify (templates/operator/verify_letter.html): A4, the
+   address where a window envelope (DIN 5008, form B) shows it. */
+@page { size: A4; margin: 0; }
+body { margin: 0; font: 11pt/1.45 Arial, Helvetica, sans-serif; color: #000; background: #fff; }
+.hint { margin: 0; padding: 10px 25mm; background: #fff3cd; font-size: 10pt; }
+article { position: relative; width: 210mm; min-height: 290mm; box-sizing: border-box; padding: 105mm 20mm 15mm 25mm; margin: 0 auto; }
+.back { position: absolute; top: 45mm; left: 25mm; width: 80mm; font-size: 7pt; white-space: nowrap; overflow: hidden; }
+address { position: absolute; top: 55mm; left: 25mm; width: 80mm; max-height: 34mm; overflow: hidden; font-style: normal; }
+.date { position: absolute; top: 90mm; right: 20mm; margin: 0; }
+h1 { font-size: 13pt; margin: 0 0 5mm; }
+p { margin: 0 0 3.5mm; }
+.code { font: bold 22pt/1.2 "Courier New", monospace; letter-spacing: 1px; margin: 6mm 0; }
+.small { font-size: 9pt; }
+hr { border: 0; border-top: 1px solid #999; margin: 5mm 0; }
+.where { display: flex; align-items: center; gap: 5mm; font-size: 9pt; word-break: break-all; margin: 5mm 0; }
+.where svg { width: 26mm; height: 26mm; flex: none; }
+@media print { .hint { display: none; } }

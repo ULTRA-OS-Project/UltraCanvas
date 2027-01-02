@@ -4,19 +4,15 @@
 
 #include "FeedbackFiles.h"
 
-#include "DataFormats/UltraCanvasJSON.h"
 #include "UltraCanvasAppLookChoice.h"
 #include "UltraCanvasNotificationActivation.h"
-#include "UltraCanvasUtils.h"
-#ifdef ULTRAFEEDBACK_HAVE_ULTRAMESSAGE
-#include "UltraMessage/UltraMessage.h"
-#include "UltraMessage/UltraMessageEndpoint.h"
-#endif
 
 #include <cstdlib>
 #include <ctime>
 
 #include "UltraCanvasDesktopShell.h"
+#include "UltraCanvasModalDialog.h"
+#include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #ifndef ULTRAFEEDBACK_VERSION
@@ -75,12 +71,12 @@ std::string ValueOf(const std::shared_ptr<UltraCanvasDropdown>& filter) {
 } // namespace
 
 FeedbackWindow::FeedbackWindow(UltraCanvasApplication& app, std::string serviceUrl)
-    : app_(app), client_(std::move(serviceUrl)), async_(app) {}
+    : app_(app), client_(std::move(serviceUrl)),
+      notices_(app, {kAppId, "UltraFeedback", "UltraFeedback", "x-ultraos.feedback"},
+               [this](const std::string& item) { PresentItem(std::atoll(item.c_str())); }),
+      async_(app) {}
 
 FeedbackWindow::~FeedbackWindow() {
-#ifdef ULTRAFEEDBACK_HAVE_ULTRAMESSAGE
-    if (endpoint_ != 0) UltraMsg_Disconnect(static_cast<UltraMsgHandle>(endpoint_));
-#endif
     if (timer_) app_.StopTimer(timer_);
     if (themeHandler_ >= 0) UltraCanvasTheme::RemoveChangeHandler(themeHandler_);
 }
@@ -202,6 +198,15 @@ std::shared_ptr<UltraCanvasContainer> FeedbackWindow::BuildTopBar() {
     add->onClick = [this]() { OpenForm(NewItemPreset{}); };
     bar->AddChild(add);
 
+    auto help = Ui::MakePill("fbHelp", Tr("Get help"), 90);
+    help->SetTooltip(Tr("Ask the team something about your account, a purchase or your storage: only you and the team read it"));
+    help->onClick = [this]() {
+        NewItemPreset preset;
+        preset.kind = kHelp;
+        OpenForm(preset);
+    };
+    bar->AddChild(help);
+
     // UltraFeedback has no settings window: its own look - System, Light or
     // Dark, whatever the desktop shows - is behind this button.
     auto look = Ui::MakePill("fbTheme", AppLookCaption(), 80);
@@ -210,11 +215,7 @@ std::shared_ptr<UltraCanvasContainer> FeedbackWindow::BuildTopBar() {
     bar->AddChild(look);
 
     account_ = Ui::MakePill("fbAccount", Tr("Sign in"), 110);
-    account_->onClick = [this]() {
-        std::string error;
-        if (!UltraCanvasDesktopShell::LaunchProgram("UltraAccount", {}, &error))
-            SetNotice(Tr("UltraAccount could not be started: sign in there, then come back here."));
-    };
+    account_->onClick = [this]() { OpenAccount(); };
     bar->AddChild(account_);
     return bar;
 }
@@ -348,7 +349,7 @@ std::shared_ptr<UltraCanvasCard> FeedbackWindow::MakeItemCard(const std::string&
         auto news = CreateBadge(id + ".unread", 0, 0, TrN("{n} new", "{n} new", item.unread), BadgeVariant::Primary);
         Ui::SetCardBadge(card, news);
     } else if (withStatus) {
-        Ui::SetCardBadge(card, CreateBadge(id + ".status", 0, 0, StatusLabel(item.status), StatusVariant(item.status)));
+        Ui::SetCardBadge(card, CreateBadge(id + ".status", 0, 0, StatusLabel(item), StatusVariant(item.status)));
     }
     return card;
 }
@@ -504,6 +505,7 @@ void FeedbackWindow::SelectItem(int64_t id) {
 void FeedbackWindow::ShowEmptyDetail(const std::string& text) {
     detail_ = Item{};
     comment_.reset();
+    commentSend_.reset();
     detailPane_->ClearChildren();
     if (!text.empty()) detailPane_->AddChild(Ui::MakeWrapped("fbDetailEmpty", text, Ui::SizeBody(), LabelVariant::Muted));
 }
@@ -511,6 +513,7 @@ void FeedbackWindow::ShowEmptyDetail(const std::string& text) {
 void FeedbackWindow::ShowDetail(const Item& item) {
     detail_ = item;
     comment_.reset();
+    commentSend_.reset();
     detailPane_->ClearChildren();
     auto& pane = *detailPane_;
 
@@ -519,7 +522,7 @@ void FeedbackWindow::ShowDetail(const Item& item) {
     // ----- what it is, where it stands -----
     auto marks = Ui::MakeRow("fbdMarks", 24);
     marks->AddChild(CreateBadge("fbdKind", 0, 0, KindLabel(item.kind), BadgeVariant::Neutral));
-    marks->AddChild(CreateBadge("fbdStatus", 0, 0, StatusLabel(item.status), StatusVariant(item.status)));
+    marks->AddChild(CreateBadge("fbdStatus", 0, 0, StatusLabel(item), StatusVariant(item.status)));
     if (!item.releaseTarget.empty()) marks->AddChild(CreateBadge("fbdTarget", 0, 0, item.releaseTarget, BadgeVariant::Neutral));
     if (item.isPrivate) marks->AddChild(CreateBadge("fbdPrivate", 0, 0, Tr("Only you and the team"), BadgeVariant::Warning));
     marks->AddStretchSpacer(1);
@@ -528,6 +531,7 @@ void FeedbackWindow::ShowDetail(const Item& item) {
     std::string origin = TrF("{0}, {1}", item.authorName, DayText(item.createdAt));
     const std::string product = ProductText(products_, item);
     if (!product.empty()) origin = product + "  ·  " + origin;
+    if (const std::string about = item.help ? AboutText(*item.help) : std::string(); !about.empty()) origin = about + "  ·  " + origin;
     pane.AddChild(Ui::MakeWrapped("fbdOrigin", origin, Ui::SizeSmall(), LabelVariant::Muted));
 
     // ----- vote, follow -----
@@ -590,7 +594,8 @@ void FeedbackWindow::ShowDetail(const Item& item) {
     for (const Entry& entry : item.entries) {
         const std::string id = "fbdEntry" + std::to_string(entry.id);
         if (entry.kind == "status") {
-            pane.AddChild(Ui::MakeWrapped(id, TrF("{0}: the status is now \"{1}\"", DayText(entry.createdAt), StatusLabel(entry.body)),
+            pane.AddChild(Ui::MakeWrapped(id, TrF("{0}: the status is now \"{1}\"", DayText(entry.createdAt),
+                                                   item.kind == kHelp ? HelpStatusLabel(entry.body, false) : StatusLabel(entry.body)),
                                           Ui::SizeSmall(), LabelVariant::Muted));
             continue;
         }
@@ -625,9 +630,9 @@ void FeedbackWindow::ShowDetail(const Item& item) {
     pane.AddChild(comment_);
     auto foot = Ui::MakeRow("fbdFoot");
     foot->AddStretchSpacer(1);
-    auto send = Ui::MakePill("fbdSend", Tr("Send"), 100, ButtonVariant::Primary);
-    send->onClick = [this]() { SendComment(); };
-    foot->AddChild(send);
+    commentSend_ = Ui::MakePill("fbdSend", Tr("Send"), 100, ButtonVariant::Primary);
+    commentSend_->onClick = [this]() { SendComment(); };
+    foot->AddChild(commentSend_);
     pane.AddChild(foot);
 }
 
@@ -637,6 +642,48 @@ void FeedbackWindow::ShowDetail(const Item& item) {
 void FeedbackWindow::AskToSignIn() {
     SetNotice(Tr("This takes an UltraAccount. \"Sign in\" at the top right opens UltraAccount, where you sign in or create an "
                  "account; this window follows."));
+}
+
+void FeedbackWindow::AskHowToGetHelp(const std::string& about) {
+    DialogConfig config;
+    config.title = Tr("Get help");
+    config.width = 480;
+    config.height = 230;
+    config.dialogType = DialogType::Custom;
+    config.buttons = DialogButtons::NoButtons;
+    config.showIcon = false;
+    auto dialog = UltraCanvasDialogManager::CreateDialog(config);
+    auto* dlg = dialog.get();
+    dialog->layout.SetFlexColumn().SetFlexGap(Ui::kGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    dialog->SetPadding(18);
+    auto text = Ui::MakeWrapped("fbhText", Tr("Sign in with your UltraAccount, and the answer comes here. If you cannot sign in, or have no account, ask "
+                                              "in your browser: your email address is enough there."), Ui::SizeBody());
+    text->layoutItem.SetFlexGrow(1);
+    dialog->AddChild(text);
+    auto buttons = Ui::MakeRow("fbhButtons", Ui::kControlHeight + 4);
+    buttons->AddStretchSpacer(1);
+    auto cancel = Ui::MakePill("fbhCancel", Tr("Cancel"), 90);
+    cancel->onClick = [dlg]() { dlg->CloseDialog(DialogResult::Cancel); };
+    auto browser = Ui::MakePill("fbhBrowser", Tr("Ask in the browser"), 130);
+    browser->onClick = [dlg]() { dlg->CloseDialog(DialogResult::No); };
+    auto signIn = Ui::MakePill("fbhSignIn", Tr("Sign in"), 100, ButtonVariant::Primary);
+    signIn->onClick = [dlg]() { dlg->CloseDialog(DialogResult::Yes); };
+    for (const auto& button : {cancel, browser, signIn}) buttons->AddChild(button);
+    dialog->AddChild(buttons);
+    dialog->SetFollowTheme(true);
+    UltraCanvasDialogManager::ShowDialog(
+        dialog,
+        [this, page = HelpPageUrl(client_.Url(), about)](DialogResult result) {
+            if (result == DialogResult::No) OpenURL(page);
+            else if (result == DialogResult::Yes) OpenAccount();
+        },
+        window_.get());
+}
+
+void FeedbackWindow::OpenAccount() {
+    std::string error;
+    if (!UltraCanvasDesktopShell::LaunchProgram("UltraAccount", {}, &error))
+        SetNotice(Tr("UltraAccount could not be started: sign in there, then come back here."));
 }
 
 void FeedbackWindow::FollowSession() {
@@ -738,64 +785,10 @@ void FeedbackWindow::NotifyAnswers(const std::vector<Item>& mine) {
     toldKnown_ = true;
 }
 
-bool FeedbackWindow::PostDesktopNotification(const Item& item) {
-#ifdef ULTRAFEEDBACK_HAVE_ULTRAMESSAGE
-    if (busFailed_) return false;
-    if (endpoint_ == 0 || !UltraMsg_IsConnected(static_cast<UltraMsgHandle>(endpoint_))) {
-        endpoint_ = 0;
-        UltraMsgConnectOptions options;
-        options.appId = kAppId;
-        options.displayName = "UltraFeedback";
-        options.deliverOnUIThread = false;   // its one subscription runs on the bus thread
-        UltraMsgResult error;
-        const UltraMsgHandle handle = UltraMsg_Connect(options, &error);
-        if (handle == UltraMsgInvalidHandle) {
-            busFailed_ = true;   // no bus in this session: the count beside "My items" has to do
-            return false;
-        }
-        endpoint_ = static_cast<uint64_t>(handle);
-        UltraMsgSubscribeOptions subscribe;
-        subscribe.onWorkerThread = true;
-        UltraMsg_Subscribe(handle, UltraMsgTopics::SystemNotificationAction,
-                           [this](const UltraMsgMessage& m) {
-                               const JSONValue* id = m.body.Find("notificationId");
-                               if (!id || !id->IsString()) return;
-                               int64_t itemId = 0;
-                               {
-                                   std::lock_guard<std::mutex> lock(postedMutex_);
-                                   const auto it = posted_.find(id->GetString());
-                                   if (it == posted_.end()) return;
-                                   itemId = it->second;
-                               }
-                               app_.PostToUIThread([this, itemId]() { PresentItem(itemId); });
-                           },
-                           subscribe);
-    }
-    UltraMessage::SystemNotification n;
-    n.appId = kAppId;
-    n.appName = "UltraFeedback";
-    n.category = "x-ultraos.feedback";
-    n.summary = Tr("The ULTRA OS team answered your feedback");
-    n.body = TrF("{0} - now \"{1}\"", item.title, StatusLabel(item.status));
-    n.icon = NormalizePath(GetResourcesDir() + "media/appicon/UltraFeedback.png");
-    n.actions = {{"default", Tr("Open")}};
-    n.launch = EncodeNotificationQuery({{"item", std::to_string(item.id)}});
-    JSONValue body = UltraMessage::MakeSystemNotification(n);
-    body.Set("desktopEntry", "UltraFeedback");
-    std::string messageId;
-    const UltraMsgResult r = UltraMsg_Post(static_cast<UltraMsgHandle>(endpoint_), UltraMsgTopics::SystemNotification, body, {}, &messageId);
-    if (!r) {
-        UltraMsg_Disconnect(static_cast<UltraMsgHandle>(endpoint_));
-        endpoint_ = 0;
-        return false;
-    }
-    std::lock_guard<std::mutex> lock(postedMutex_);
-    posted_[messageId] = item.id;
-    return true;
-#else
-    (void)item;
-    return false;
-#endif
+void FeedbackWindow::PostDesktopNotification(const Item& item) {
+    const std::string id = std::to_string(item.id);
+    notices_.Post(id, Tr("The ULTRA OS team answered your feedback"), TrF("{0} - now \"{1}\"", item.title, StatusLabel(item)),
+                  EncodeNotificationQuery({{"item", id}}));
 }
 
 void FeedbackWindow::PresentItem(int64_t id) {
@@ -820,7 +813,8 @@ void FeedbackWindow::Tick() {
 
 void FeedbackWindow::OpenForm(const NewItemPreset& preset) {
     if (!SignedIn()) {
-        AskToSignIn();
+        if (preset.kind == kHelp) AskHowToGetHelp(preset.about);
+        else AskToSignIn();
         return;
     }
     SetNotice("");
@@ -899,12 +893,28 @@ void FeedbackWindow::AttachFiles() {
 }
 
 void FeedbackWindow::SendComment() {
-    if (!comment_) return;
+    if (!comment_ || commentSend_->IsDisabled()) return;
     const std::string text = Trimmed(comment_->GetText());
     if (text.empty()) return;
     const int64_t id = detail_.id;
+    // On its way it is neither sent twice nor changed.
+    comment_->SetReadOnly(true);
+    commentSend_->SetDisabled(true);
     async_.Run([client = client_, token = session_.token, id, text]() { return client.AddComment(token, id, text); },
-               [this, id](const Result<Entry>& entry) {
+               [this, id, text, item = detail_, area = comment_, send = commentSend_](const Result<Entry>& entry) {
+                   area->SetReadOnly(static_cast<bool>(entry));   // it stays closed once it is sent: the thread is read anew
+                   send->SetDisabled(static_cast<bool>(entry));
+                   if (!entry && entry.error.code == "solved_long_ago") {
+                       // Solved a while ago: what was typed becomes a new question that names this one.
+                       NewItemPreset preset;
+                       preset.kind = kHelp;
+                       preset.about = item.help ? item.help->About() : std::string();
+                       preset.continues = id;
+                       preset.title = item.title;
+                       preset.body = text;
+                       OpenForm(preset);
+                       return;
+                   }
                    if (!entry) {
                        SetNotice(entry.error.message);
                        return;

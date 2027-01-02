@@ -494,7 +494,7 @@ def policy(request):
 
 # ---------------------------------------------------------------- the operator's
 
-@operator_required(to="programmes.manage")
+@operator_required("programmes", to="programmes.manage")
 def operator_policy(request):
     """The advertising policy, written and put in force. The first time the
     form holds the text prepared for this store (promote/policy_text.py),
@@ -532,7 +532,7 @@ def placement_groups() -> list[dict]:
     return groups
 
 
-@operator_required(to="programmes.manage")
+@operator_required("programmes", to="programmes.manage")
 def operator_home(request):
     if request.method == "POST":
         try:

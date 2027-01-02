@@ -117,7 +117,7 @@ class ServiceTests(PlanCase):
 
     def ask(self, method: str, path: str, status: int = 200, role: str = "admin", **body) -> dict:
         user = User.objects.filter(email=role + "@team.example").first() or User.objects.create_user(role + "@team.example", PASSWORD, email_verified=True,
-                                                                                                    is_staff=True, operator_role=role)
+                                                                                                    is_staff=True, operator_roles=[role])
         token, _ = operators.sign_in(None, user.email, PASSWORD)
         answer = getattr(self.client, method.lower())(self.ROOT + path, headers={"Authorization": "Bearer " + token},
                                                       **({"data": body, "content_type": "application/json"} if method != "GET" else {}))
@@ -127,7 +127,9 @@ class ServiceTests(PlanCase):
     def test_who_manages_the_money_changes_them(self):
         plan = self.plan()
         self.assertEqual(self.client.get(self.ROOT + "plans").status_code, 401)
-        for role in ("auditor", "support", "reviewer"):
+        for role in ("support", "reviewer", "moderator", "verifier"):
+            self.assertEqual(self.ask("GET", "plans", 403, role)["error"], "forbidden")
+        for role in ("auditor", "analyst"):
             self.assertEqual(len(self.ask("GET", "plans", role=role)["plans"]), 1)
             for method, path in (("POST", "plans"), ("PUT", f"plans/{plan.pk}"), ("DELETE", f"plans/{plan.pk}"), ("PUT", "settings")):
                 self.assertEqual(self.ask(method, path, 403, role)["error"], "forbidden")
@@ -153,7 +155,9 @@ class ServiceTests(PlanCase):
         card = self.ask("GET", "plans")["plans"][0]
         self.assertEqual((card["subscribers"], card["bought"]), (1, True))
         self.assertIn("stays in the books", self.ask("DELETE", f"plans/{plan.pk}", 400)["error_description"])
-        services.end_renewals(type(order).objects.filter(pk=order.pk), "a test")
+        services.end_renewals(type(order).objects.filter(pk=order.pk), "a test", by=type(order).BY_REPLACED)
+        order.refresh_from_db()
+        self.assertEqual((order.cancelled_by, order.cancelled_at is not None), ("replaced", True))
         card = self.ask("GET", "plans")["plans"][0]
         self.assertEqual((card["subscribers"], card["bought"]), (0, True))
 

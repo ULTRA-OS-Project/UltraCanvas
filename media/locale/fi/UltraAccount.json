@@ -7,6 +7,7 @@
   "Continue in your browser": "Jatka selaimessa",
   "Create an account": "Luo tili",
   "Created the account, but this window did not go on? Choose Sign in with the browser.": "Loitko tilin, mutta tämä ikkuna ei jatkanut? Valitse Kirjaudu selaimella.",
+  "Get help": "Pyydä apua",
   "No account service is set": "Tilipalvelua ei ole asetettu",
   "No account yet?": "Ei vielä tiliä?",
   "No application has left a recovery key with this account.": "Mikään sovellus ei ole jättänyt palautusavainta tälle tilille.",
@@ -41,9 +42,11 @@
   "The sign-in was declined in the browser": "Kirjautuminen hylättiin selaimessa",
   "The sign-in was not finished in the browser in time": "Kirjautumista ei saatu ajoissa valmiiksi selaimessa",
   "This machine": "Tämä kone",
+  "UltraFeedback could not be started.": "UltraFeedbackia ei voitu käynnistää.",
   "verified": "vahvistettu",
   "Waiting for the sign-in in your browser…": "Odotetaan kirjautumista selaimessasi…",
   "You are signed out of your UltraAccount: sign in again": "Sinut on kirjattu ulos UltraAccountistasi: kirjaudu uudelleen",
+  "You cannot sign in?": "Etkö pääse kirjautumaan?",
   "You sign in on the account's own page, in your browser. The password is typed there, never into an application.": "Kirjaudut tilin omalla sivulla selaimessasi. Salasana kirjoitetaan sinne, ei koskaan sovellukseen.",
   "Your UltraAccount": "UltraAccountisi"
 }

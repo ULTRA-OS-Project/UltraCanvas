@@ -11,25 +11,31 @@
 #   echo "ULTRADATABASE_DUCKDB_LIBRARY=$library" >> "$GITHUB_ENV"
 #
 # Usage:
-#   scripts/ci-fetch-duckdb.sh [--oldest] FOLDER
+#   scripts/ci-fetch-duckdb.sh [--previous | --oldest] FOLDER
 #
+#   --previous the release line before the current pin, which the driver treats
+#              in its own way in places (DuckdbCursor); Linux only
 #   --oldest   the oldest DuckDB the driver takes (kOldestMajor / kOldestMinor
-#              in UltraDatabaseDuckdbApi.h) instead of the current pin; Linux
-#              only
+#              in UltraDatabaseDuckdbApi.h); Linux only
 #
 # To move the pin: the new version and the checksums of its five archives,
-# below. Nothing is written into the checkout or installed.
+# below (https://duckdb.org/install shows them). Nothing is written into the
+# checkout or installed.
 # Author: UltraCanvas Framework / ULTRA OS
 
 set -euo pipefail
 
-current=1.5.6
+current=2.0.1
+previous=1.5.6
 oldest=1.4.4
 
 version=$current
-if [ "${1:-}" = "--oldest" ]; then version=$oldest; shift; fi
+case "${1:-}" in
+    --previous) version=$previous; shift ;;
+    --oldest)   version=$oldest; shift ;;
+esac
 if [ $# -ne 1 ]; then
-    echo "usage: ci-fetch-duckdb.sh [--oldest] FOLDER" >&2
+    echo "usage: ci-fetch-duckdb.sh [--previous | --oldest] FOLDER" >&2
     exit 2
 fi
 folder="$1"
@@ -49,31 +55,45 @@ case "$(uname -s)-$(uname -m)" in
 esac
 
 case "$version-$build" in
+    2.0.1-linux-amd64)   sha256=e25502612fed533a243b61f23a2a574daad030e7e88906222a5f0ab30d06769e ;;
+    2.0.1-linux-arm64)   sha256=811e8b4d0226f5e531f583aadc798070ffb33b350e3823be563a2ebeb2c68593 ;;
+    2.0.1-osx-universal) sha256=9a4be5a2a31ad5bb8c92bf37f18d59b9c10a79b392d7848cabd6eb2e05837449 ;;
+    2.0.1-windows-amd64) sha256=d51f23831423b82418ee1d5bae324484f9fbe4a2c2424fa5b6be3392453c62ce ;;
+    2.0.1-windows-arm64) sha256=8b5a2b23f78f96bcf8b22204629f02f6b49e08383717338c6b5f951874d1f09e ;;
     1.5.6-linux-amd64)   sha256=b845005f5132a7d8180057c35e14a7626632258782f871a90861b19c1c03841b ;;
     1.5.6-linux-arm64)   sha256=b72ed9f05003f5e9d2015f7ceada6416b377d9dd33169cdde3c9e33897856eee ;;
-    1.5.6-osx-universal) sha256=e0bc007d9b0094c0970ac1847a8601d10aad07cbd2910ce586ec810f77b638d6 ;;
-    1.5.6-windows-amd64) sha256=44cf59583f9951d2cb09b1bf115a63ecb2d8901e363903029d86c7d8683fe96a ;;
-    1.5.6-windows-arm64) sha256=c63285647e94c46d309b60d5dd1ff3cb2cdf9ca03e415a818ff7d8dbf838e0e8 ;;
     1.4.4-linux-amd64)   sha256=09cc288295964d897b47665d1898e16e8ef176cae9ea615797fc136eae15bd5d ;;
     1.4.4-linux-arm64)   sha256=768f66e0b40838d567a5524ae3901daa4823f4829fd1e6f3615d75ae55562b52 ;;
     *) echo "ci-fetch-duckdb: no checksum for DuckDB $version ($build)" >&2; exit 1 ;;
 esac
 
+# DuckDB 2 names and packs its releases otherwise than 1.x did.
+case "$version" in
+    1.*) archive="libduckdb-$build.zip" ;;
+    *)   archive="duckdb-shared-libs-$build.tar.gz" ;;
+esac
+
 mkdir -p "$folder"
-curl -fsSL --retry 5 --retry-all-errors -o "$folder/download.zip" \
-    "https://github.com/duckdb/duckdb/releases/download/v$version/libduckdb-$build.zip"
+curl -fsSL --retry 5 --retry-all-errors -o "$folder/$archive" \
+    "https://github.com/duckdb/duckdb/releases/download/v$version/$archive"
 
 # Python, which every runner has: MSYS2 brings no unzip, macOS no sha256sum.
-python3 -I - "$folder" "$sha256" "$library" <<'PY'
-import hashlib, pathlib, sys, zipfile
-folder, wanted, library = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
-archive = folder / "download.zip"
+python3 -I - "$folder" "$archive" "$sha256" "$library" <<'PY'
+import hashlib, pathlib, sys, tarfile, zipfile
+folder, name, wanted, library = pathlib.Path(sys.argv[1]), *sys.argv[2:5]
+archive = folder / name
 found = hashlib.sha256(archive.read_bytes()).hexdigest()
 if found != wanted:
     sys.exit(f"ci-fetch-duckdb: the download's SHA-256 is {found}, not {wanted}")
-with zipfile.ZipFile(archive) as z:
-    for name in (library, "duckdb.h"):
-        (folder / name).write_bytes(z.read(name))
+# The two files, by name and as bytes: nothing else an archive holds is written.
+if name.endswith(".zip"):
+    with zipfile.ZipFile(archive) as z:
+        files = {member: z.read(member) for member in (library, "duckdb.h")}
+else:
+    with tarfile.open(archive, "r:gz") as t:
+        files = {member: t.extractfile(member).read() for member in (library, "duckdb.h")}
+for member, content in files.items():
+    (folder / member).write_bytes(content)
 archive.unlink()
 PY
 

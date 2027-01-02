@@ -79,6 +79,7 @@ private:
     void FinishSignIn(const std::shared_ptr<SignInRun>& run, const Result<Session>& signedIn);
     void StopSignInThread();
     void OpenAccountPage();
+    void GetHelp();
     void Refresh();
     void SignOut();
     void RemoveRecoveryKey();

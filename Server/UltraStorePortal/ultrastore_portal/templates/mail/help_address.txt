@@ -1,0 +1,13 @@
+{% autoescape off %}Hello,
+
+somebody - you, we hope - wants to write to the ULTRA OS team and gave this
+address. Write your question here:
+
+   {{ link }}
+
+The link is good for one day. Our answer comes to this address.
+
+We never ask for your password or for a code. If you did not want to write
+to us, there is nothing to do.
+
+ULTRA OS{% endautoescape %}

@@ -1,0 +1,11 @@
+{% extends "verify/base_verify.html" %}
+{% block title %}Act for {{ organisation.name }} - UltraVerify{% endblock %}
+{% block content %}
+<div class="narrow">
+  <h1>Act for {{ organisation.name }}</h1>
+  <p>You are asked to act for {{ organisation.name }} at ULTRA OS, with this account: <b>{{ user.email }}</b>.</p>
+  {% if identified %}<p class="text-secondary">Your identity is checked already: you can act for it at once.</p>
+  {% else %}<p class="text-secondary">We check your identity first, in a video call with your passport, identity card or residence permit. You have to be 18 or older.</p>{% endif %}
+  <form method="post">{% csrf_token %}<button class="btn btn-primary btn-lg">Accept</button> <a class="btn btn-outline-secondary btn-lg ms-2" href="{% url 'verify:home' %}">Not now</a></form>
+</div>
+{% endblock %}

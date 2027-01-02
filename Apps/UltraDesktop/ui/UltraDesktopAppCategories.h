@@ -71,7 +71,7 @@ const std::vector<std::string>& UltraOSSuite();
 // suite. Its name or its program's file name (without ".exe", any case:
 // "ultrastore", "UltraAIApp", "Texter" for UltraTexter) is matched; an
 // action of one ("Snip an area") is none, and neither is another program
-// whose name merely begins the same (UltraFeedback Admin).
+// whose name merely begins the same (UltraStoreAdmin).
 int UltraOSSuiteIndex(const UltraCanvas::UCDesktopEntry& entry);
 
 // Where `entry` belongs. `subcategory` is a heading for people ("Web
