@@ -1,11 +1,12 @@
 // Tests/UltraAdminPortalClientTests.cpp
 // The client of the calls for the team (Apps/UltraAdminShared/core): what it
 // asks the portal and makes of its answers - who is signed in, what waits, a
-// person's page, orders and refunds, reports - and that nothing it asks for
-// stands in an address: a search or an account is in the body.
+// person's page, orders and refunds, reports, the desk's lists and pages -
+// and that nothing of a person stands in an address: a search or an account
+// is in the body.
 //
-// The answers below are the portal's own, as /v1/operators and /v1/support
-// (Server/UltraStorePortal) gave them.
+// The answers below are the portal's own, as /v1/operators, /v1/support and
+// /v1/desk (Server/UltraStorePortal) gave them.
 //
 // Self-contained: no test framework, no window.
 //
@@ -398,6 +399,123 @@ static void TestTheFeedbackService() {
     Check(portal.Asked("GET", "/feedback/v1/admin/stats"), "and without it when it is not asked for");
 }
 
+// ----- the desk: what the portal describes, as /v1/desk gave it -----
+static const char* kDeskList = R"({"kind": "release", "area": "store", "name": "App releases", "filters": [{"id": "submitted", "label": "In review"}, {"id": "", "label": "All releases"}],
+ "filter": "submitted", "searches": true, "rows": [{"id": "7", "title": {"text": "Nord Notes 2.1"}, "line": [{"text": "Nordlicht"}, {"at": "2027-01-01T09:00:00Z"}],
+ "badges": [{"label": "In review", "tone": "wait"}]}], "total": 3, "blocks": [{"type": "table", "title": {"label": "VAT rates"}, "columns": ["Country", "Today"],
+ "rows": [[{"text": "Germany DE"}, {"text": "19 %"}], [{"label": "Total"}, {"amount": "12.50", "currency": "EUR"}]], "empty": "", "more": 4}],
+ "acts": [{"do": "rate", "name": "Enter a VAT rate", "intro": "", "tone": "main", "code": false, "fields": [{"name": "percent", "label": "Percent", "kind": "amount",
+ "required": true, "value": "", "hint": "", "options": []}, {"name": "why", "label": "Why", "kind": "choice", "required": false, "value": "b", "hint": "",
+ "options": [{"id": "a", "label": "No reason"}, {"id": "b", "text": "As written"}]}]}]})";
+
+static const char* kDeskSheet = R"({"kind": "verify", "id": "v-1", "area": "verify", "title": {"text": "Nordlicht GmbH"}, "about": {"text": "Company"}, "badges": [{"label": "Open", "tone": ""}],
+ "version": "17", "page": "https://store.ultraos.example/p/nordlicht/", "blocks": [
+ {"type": "facts", "title": {"text": ""}, "rows": [{"name": "Publisher", "text": "Nordlicht", "open": {"kind": "publisher", "id": "nordlicht"}},
+   {"name": "Website", "link": "https://nordlicht.example"}, {"name": "Called", "parts": [{"label": "Not yet"}, {"at": "2027-01-02"}]}]},
+ {"type": "notes", "title": {"label": "Before you decide"}, "lines": [{"label": "The letter is not back yet."}], "tone": "bad"},
+ {"type": "pictures", "title": {"label": "The ad"}, "pictures": [{"url": "https://store.ultraos.example/media/a.png", "text": "Nord"}]},
+ {"type": "files", "title": {"label": "Papers"}, "files": [{"name": "paper-3.pdf", "title": "Register extract", "size": "120 kB", "path": "verify/v-1/files/3", "logged": true},
+   {"name": "", "title": "Register extract", "size": "9 kB", "path": "", "logged": true}]},
+ {"type": "history", "title": {"label": "What was done"}, "rows": [{"at": "2027-01-02T10:00:00Z", "by": "Sue", "action": "verify.letter", "detail": {"letter": 4}}]}],
+ "acts": [{"do": "letter", "name": "Make a letter", "intro": "It is shown once.", "tone": "danger", "code": true, "fields": []}]})";
+
+static void TestTheDesk() {
+    FakePortal portal;
+    Portal store = portal.Make(R"({"kinds": [{"kind": "release", "area": "store", "name": "App releases", "lists": true}, {"kind": "audit", "area": "audit", "name": "Audit log", "lists": true}]})");
+    const auto kinds = store.DeskKinds();
+    Check(portal.Asked("GET", "/v1/desk/kinds") && kinds && kinds.Value().size() == 2 && kinds.Value()[0].kind == "release" && kinds.Value()[0].area == "store" && kinds.Value()[0].lists,
+          "what the roles open of the desk");
+    portal.reply = {404, R"({"error": "not_found"})", ""};
+    Check(store.DeskKinds() && store.DeskKinds().Value().empty(), "a portal without a desk has nothing on it");
+    portal.reply = {401, R"({"error": "unauthorized", "error_description": "The session is over: sign in again"})", ""};
+    Check(!store.DeskKinds() && store.DeskKinds().error.status == 401, "a session that is over is no empty desk");
+
+    portal.reply = {200, kDeskList, ""};
+    const auto list = store.GetDeskList("release");
+    Check(portal.Asked("GET", "/v1/desk/release?offset=0&limit=50"), "a list without a choice opens with its first");
+    if (!list) return Check(false, "the list is read");
+    Check(list.Value().filters.size() == 2 && list.Value().filters[1].first.empty() && list.Value().filters[1].second.label == "All releases" && list.Value().filter == "submitted", "its filters");
+    Check(list.Value().searches && list.Value().total == 3 && list.Value().rows.size() == 1 && list.Value().rows[0].id == "7" && list.Value().rows[0].title.text == "Nord Notes 2.1", "its entries");
+    Check(list.Value().rows[0].line.size() == 2 && list.Value().rows[0].line[1].at == "2027-01-01T09:00:00Z" && list.Value().rows[0].badges[0].tone == "wait", "what stands under one, and its badge");
+    const DeskBlock& table = list.Value().blocks.at(0);
+    Check(table.type == "table" && table.title.label == "VAT rates" && table.columns.size() == 2 && table.rows.size() == 2 && table.rows[1][0].label == "Total" && table.more == 4, "a table over them");
+    Check(table.rows[1][1].amount == "12.50" && table.rows[1][1].currency == "EUR" && table.facts.empty() && table.history.empty(), "with an amount in it");
+    const DeskAct& rate = list.Value().acts.at(0);
+    Check(rate.act == "rate" && rate.tone == "main" && !rate.code && rate.fields.size() == 2 && rate.fields[0].required && rate.fields[0].kind == "amount", "what may be done there");
+    Check(rate.fields[1].value == "b" && rate.fields[1].options.size() == 2 && rate.fields[1].options[0].second.label == "No reason" && rate.fields[1].options[1].second.text == "As written", "and what is to choose");
+    store.GetDeskList("release", std::string(), "Nord & Süd", 50, 25);
+    Check(portal.Asked("GET", "/v1/desk/release?offset=50&limit=25&state=&q=Nord%20%26%20S%C3%BCd"), "all of them, looked through for words, further down");
+
+    portal.reply = {200, kDeskSheet, ""};
+    const auto sheet = store.GetDeskSheet("verify", "v-1");
+    Check(portal.Asked("GET", "/v1/desk/verify/v-1"), "one of them");
+    if (!sheet || sheet.Value().blocks.size() != 5) return Check(false, "the page is read");
+    const DeskSheet& page = sheet.Value();
+    Check(page.version == "17" && page.title.text == "Nordlicht GmbH" && page.badges[0].label == "Open" && Has(page.page, "/p/nordlicht/"), "what it is");
+    const DeskBlock& facts = page.blocks[0];
+    Check(facts.facts.size() == 3 && facts.facts[0].first == "Publisher" && facts.facts[0].second.open.kind == "publisher" && facts.facts[0].second.open.id == "nordlicht", "a fact that has a page of its own");
+    Check(facts.facts[1].second.link == "https://nordlicht.example" && facts.facts[2].second.parts.size() == 2 && !facts.facts[2].second.Empty() && facts.rows.empty(), "a link, and one in two parts");
+    Check(page.blocks[1].tone == "bad" && page.blocks[1].lines.size() == 1 && page.blocks[2].pictures.at(0).first == "https://store.ultraos.example/media/a.png", "what speaks against it, and a picture");
+    Check(page.blocks[4].history.size() == 1 && page.blocks[4].history[0].detail.at(0).second == "4", "and what was done");
+    Check(page.acts[0].code && page.acts[0].tone == "danger" && page.acts[0].intro == "It is shown once.", "an act that asks for the second factor");
+
+    // A paper whose opening is written down is asked for as something that is done.
+    portal.reply = {200, std::string("%PDF\0x", 6), ""};
+    const auto paper = store.GetDeskFile(page.blocks[3].files[0]);
+    Check(portal.Asked("POST", "/v1/desk/verify/v-1/files/3", "{}") && paper && paper.Value().size() == 6 && portal.Last().largest > 0, "a paper, whole");
+    DeskFile build{"nord.tar.gz", "Linux", "9 MB", "release/7/files/2", false};
+    store.GetDeskFile(build);
+    Check(portal.Asked("GET", "/v1/desk/release/7/files/2"), "a build is only read");
+    const size_t before = portal.asked.size();
+    Check(!store.GetDeskFile(page.blocks[3].files[1]) && portal.asked.size() == before, "one that is closed is not asked for");
+    portal.reply = {200, "half", "the connection was lost"};
+    Check(!store.GetDeskFile(build), "half a file is none");
+
+    // A picture is everybody's: the session stays here.
+    portal.reply = {200, "PNG", ""};
+    const auto picture = store.GetPicture("https://cdn.ultraos.example/a.png");
+    Check(picture && picture.Value().size() == 3 && portal.Last().authorization.empty() && portal.Last().url == "https://cdn.ultraos.example/a.png", "a picture, asked for without the session");
+    const size_t asked = portal.asked.size();
+    Check(!store.GetPicture("http://cdn.ultraos.example/a.png") && !store.GetPicture("file:///etc/passwd") && portal.asked.size() == asked, "and over https alone");
+
+    portal.reply = {200, R"({"said": {"label": "Print the letter now: the code is not shown again."}, "shown": [{"type": "facts", "title": {"label": "Opened this one time"}, "rows": [{"name": "Name", "text": "Ada"}]}],
+        "letter": {"language": "de", "sender": "ULTRA OS", "sender_address": "Weg 1", "address": "Nordlicht GmbH\nKai 2", "date": "02.01.2027", "title": "Ihr Code", "before": ["Guten Tag,"], "code": "ABCD-2345",
+        "after": [{"lead": "Wenn ja:", "text": "Eingeben."}], "small": {"lead": "In English:", "text": "Enter it."}, "url": "https://verify.ultraos.example/c/1", "modules": ["101", "010", "101"], "signed": "UltraVerify"}})", ""};
+    const auto done = store.DoAtDesk("verify", "v-1", "letter", {{"note", "x"}, {"seen", "1"}}, "17", "123456");
+    Check(portal.Asked("POST", "/v1/desk/verify/v-1", R"({"do":"letter","fields":{"note":"x","seen":"1"},"version":"17","code":"123456"})"), "something done, on what was looked at");
+    if (!done || !done.Value().letter) return Check(false, "what came of it is read");
+    const DeskLetter& letter = *done.Value().letter;
+    Check(letter.code == "ABCD-2345" && letter.address == "Nordlicht GmbH\nKai 2" && letter.after.at(0).first == "Wenn ja:" && letter.small.second == "Enter it." && letter.modules.size() == 3 && letter.signature == "UltraVerify",
+          "a letter, with its code");
+    Check(done.Value().shown.at(0).facts.at(0).second.text == "Ada" && Has(done.Value().said.label, "Print the letter"), "and what is shown this one time");
+    portal.reply = {200, R"({"said": {"label": "The rate is saved."}, "shown": [], "letter": null})", ""};
+    const auto saved = store.DoAtDesk("tax", "", "rate", {});
+    Check(portal.Asked("POST", "/v1/desk/tax", R"({"do":"rate","fields":{}})") && saved && !saved.Value().letter && saved.Value().shown.empty(), "something done from the list");
+    portal.reply = {409, R"({"error": "not_offered", "error_description": "This cannot be done here now."})", ""};
+    const auto refused = store.DoAtDesk("tax", "", "rate", {});
+    Check(!refused && refused.error.code == "not_offered" && refused.error.status == 409, "and refused, where somebody was quicker");
+}
+
+// What the store's mailboxes bring in.
+static void TestTheMailboxes() {
+    FakePortal portal;
+    UltraFeedback::AdminClient talk(kPortal + "/feedback", "secret", portal.Call());
+    portal.reply = {200, R"({"name": "Sue", "mailboxes": [{"name": "abuse", "address": "abuse@ultraos.example", "read_at": "2027-01-02T10:00:00Z", "trouble": ""}]})", ""};
+    const auto boxes = talk.Mailboxes();
+    Check(portal.Asked("GET", "/feedback/v1/admin/me") && boxes && boxes.Value().size() == 1 && boxes.Value()[0].address == "abuse@ultraos.example", "the mailboxes that are read");
+    portal.reply = {200, R"({"name": "Sue"})", ""};
+    Check(talk.Mailboxes() && talk.Mailboxes().Value().empty(), "none at a service that has none");
+    portal.reply = {200, R"({"items": [{"id": 4, "kind": "support", "title": "A copy of my film", "help": {"channel": "mail", "mailbox": "abuse", "trust": "nothing"}}], "total": 1})", ""};
+    UltraFeedback::AdminListing asked;
+    asked.help = true;
+    asked.mailbox = "abuse";
+    const auto items = talk.Items(asked);
+    Check(Has(portal.Last().url, "mailbox=abuse") && items && items.Value().items.at(0).help && items.Value().items.at(0).help->mailbox == "abuse", "what came into one of them");
+    asked.mailbox.clear();
+    talk.Items(asked);
+    Check(!Has(portal.Last().url, "mailbox"), "and everything when none was chosen");
+}
+
 int main() {
     TestWhoHasIt();
     TestWhereASignInGoes();
@@ -408,6 +526,8 @@ int main() {
     TestTheConversations();
     TestAskingTheTeam();
     TestTheFeedbackService();
+    TestTheDesk();
+    TestTheMailboxes();
     std::printf("%d checks, %d failed\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

@@ -2,10 +2,12 @@
 // What the team's applications ask the UltraStore portal
 // (Server/UltraStorePortal): who the signed-in operator is and which parts
 // their roles open (GET /v1/operators/me), what waits for a decision
-// (/v1/operators/waiting), and the calls for helping people (/v1/support/...,
+// (/v1/operators/waiting), the calls for helping people (/v1/support/...,
 // api/support.py there): a person's page, orders and refunds, a lost second
-// factor, reports. The conversations are the feedback service's and its
-// client's (UltraFeedback::AdminClient).
+// factor, reports - and the desk (/v1/desk/..., api/desk.py there): the
+// publishers, releases, ads, payouts and checks the team decides about, whose
+// pages the portal describes and an application draws. The conversations are
+// the feedback service's and its client's (UltraFeedback::AdminClient).
 //
 // The server decides what somebody may do. What is kept here of roles and
 // permissions decides only which buttons are shown.
@@ -233,6 +235,105 @@ struct OrderPage : Page<OrderRow> {
     std::vector<std::pair<std::string, std::string>> states;   // id and name, for the filter
 };
 
+// ----- the desk -----
+// One thing of a page, with what it is: words of the portal's own (`label`,
+// which the application has in its reader's language), words as they were
+// written (`text`), a moment or a day (`at`), an amount, an address of the
+// web (`link`, with its label or text or alone) - or several to be read one
+// after the other (`parts`). `open`: it has a page of its own.
+struct DeskCell {
+    std::string label, text, at, amount, currency, link;
+    std::vector<DeskCell> parts;
+    Target open;
+    bool Empty() const { return label.empty() && text.empty() && at.empty() && amount.empty() && link.empty() && parts.empty(); }
+};
+
+struct DeskBadge {
+    std::string label, tone;                   // "good", "bad", "wait", "info" or nothing
+};
+
+// A file the portal hands to this operator alone.
+struct DeskFile {
+    std::string name, title, size;             // what it is saved as; what it is; "120 kB"
+    std::string path;                          // below /v1/desk/; empty: not to be opened by whoever asks, or not now
+    bool logged = false;                       // opening it is written to the audit log
+};
+
+// A part of a page. What `type` it is says which of the rest there is:
+// "facts" (rows of a name and a cell), "text", "notes" (lines), "table"
+// (columns and rows), "pictures", "files", "history".
+struct DeskBlock {
+    std::string type, text, tone;
+    DeskCell title;
+    std::vector<std::pair<std::string, DeskCell>> facts;      // a label of the portal's, and what there is
+    std::vector<DeskCell> lines;
+    std::vector<std::string> columns;                         // labels of the portal's
+    std::vector<std::vector<DeskCell>> rows;
+    std::string empty;                                        // a label: what to say of a table without rows
+    int more = 0;                                             // how many rows there are beyond those sent
+    std::vector<std::pair<std::string, DeskCell>> pictures;   // an address, and what it shows
+    std::vector<DeskFile> files;
+    std::vector<HistoryLine> history;
+};
+
+struct DeskField {
+    std::string name, label, kind, value, hint;               // kind: line, lines, amount, choice, tick, day, time
+    bool required = false;
+    std::vector<std::pair<std::string, DeskCell>> options;    // of a choice
+};
+
+// Something that may be done there by whoever asked.
+struct DeskAct {
+    std::string act, name, intro, tone;                       // tone: "main", "danger" or nothing
+    bool code = false;                                        // asks for the operator's second factor once more
+    std::vector<DeskField> fields;
+};
+
+struct DeskKind {
+    std::string kind, area, name;
+    bool lists = false;                                       // has a list; else it is opened from somewhere
+};
+
+struct DeskRow {
+    std::string id;
+    DeskCell title;
+    std::vector<DeskCell> line;
+    std::vector<DeskBadge> badges;
+};
+
+struct DeskList {
+    std::string kind, area, name, filter;
+    std::vector<std::pair<std::string, DeskCell>> filters;
+    bool searches = false;
+    std::vector<DeskRow> rows;
+    int total = 0;
+    std::vector<DeskBlock> blocks;
+    std::vector<DeskAct> acts;
+};
+
+struct DeskSheet {
+    std::string kind, id, area, version, page;                // version: of what was looked at; page: where people see it
+    DeskCell title, about;
+    std::vector<DeskBadge> badges;
+    std::vector<DeskBlock> blocks;
+    std::vector<DeskAct> acts;
+};
+
+// A letter to print, with a code that is shown this one time.
+struct DeskLetter {
+    std::string language, sender, senderAddress, address, date, title, code, url, signature;
+    std::vector<std::string> before;                          // paragraphs before the code
+    std::vector<std::pair<std::string, std::string>> after;   // and after it: what stands out, and the rest
+    std::pair<std::string, std::string> small;                // a line in another language, or nothing
+    std::vector<std::string> modules;                         // the address as a QR code, a row each: "1" is dark
+};
+
+struct DeskDone {
+    DeskCell said;
+    std::vector<DeskBlock> shown;                             // for this one time, and in no sheet
+    std::optional<DeskLetter> letter;
+};
+
 class Portal {
 public:
     Portal(std::string portalUrl, std::string token, HttpCall call = UltraAccount::UltraNetCall());
@@ -275,8 +376,24 @@ public:
     // `link`: a shared file's address, or the word at its end.
     Result<Done> SetSharedStopped(const std::string& link, bool on, const std::string& because) const;
 
+    // ----- the desk -----
+    // What the operator's roles open; nothing from a portal that has no desk yet.
+    Result<std::vector<DeskKind>> DeskKinds() const;
+    // `filter`: none is the list's first one; "" may be one of them.
+    Result<DeskList> GetDeskList(const std::string& kind, const std::optional<std::string>& filter = {}, const std::string& words = {}, int offset = 0,
+                                 int limit = 50) const;
+    Result<DeskSheet> GetDeskSheet(const std::string& kind, const std::string& id) const;
+    // `id` empty: something done from the list. `fields` by their names: a
+    // tick "1" or "", an amount with a point, a day "2027-03-02", a moment
+    // with its zone. `version` is the sheet's.
+    Result<DeskDone> DoAtDesk(const std::string& kind, const std::string& id, const std::string& act, const std::map<std::string, std::string>& fields,
+                              const std::string& version = {}, const std::string& code = {}) const;
+    Result<std::vector<uint8_t>> GetDeskFile(const DeskFile& file) const;
+    // A picture of the store's, which everybody may fetch: the session is not sent along.
+    Result<std::vector<uint8_t>> GetPicture(const std::string& url) const;
+
 private:
-    Result<std::string> Ask(const std::string& method, const std::string& path, const std::string& jsonBody = {}) const;
+    Result<std::string> Ask(const std::string& method, const std::string& path, const std::string& jsonBody = {}, int64_t largest = 0) const;
 
     std::string url_, token_;
     HttpCall call_;

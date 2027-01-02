@@ -161,6 +161,7 @@ Result<std::vector<uint8_t>> Fetched(const FileReply& reply) {
 Help HelpOf(const JSONValue& v) {
     Help help;
     help.channel = v.Get("channel").GetString();
+    help.mailbox = v.Get("mailbox").GetString();
     help.aboutKind = v.Get("about").Get("kind").GetString();
     help.aboutId = v.Get("about").Get("id").GetString();
     help.aboutTitle = v.Get("about").Get("title").GetString();
@@ -567,6 +568,7 @@ Result<ItemPage> AdminClient::Items(const AdminListing& asked) const {
         if (asked.orNobody) AddQuery(path, "or_nobody", "1");
     }
     if (asked.help) AddQuery(path, "help", "1");
+    AddQuery(path, "mailbox", asked.mailbox);
     if (listing.offset > 0) AddQuery(path, "offset", std::to_string(listing.offset));
     AddQuery(path, "limit", std::to_string(listing.limit));
     return Map<ItemPage>(Ask("GET", path), PageOf);
@@ -629,6 +631,16 @@ Result<Item> AdminClient::Forward(int64_t id, const std::string& to, const std::
     body.Set("to", JSONValue(to));
     body.Set("note", JSONValue(note));
     return Map<Item>(Ask("POST", "/v1/admin/items/" + std::to_string(id) + "/forward", Serialize(body)), ItemOf);
+}
+
+Result<std::vector<Mailbox>> AdminClient::Mailboxes() const {
+    return Map<std::vector<Mailbox>>(Ask("GET", "/v1/admin/me"), [](const JSONValue& v) {
+        std::vector<Mailbox> out;
+        if (v.Get("mailboxes").IsArray())
+            for (const JSONValue& m : v.Get("mailboxes").GetElements())
+                out.push_back({m.Get("name").GetString(), m.Get("address").GetString(), m.Get("read_at").GetString(), m.Get("trouble").GetString()});
+        return out;
+    });
 }
 
 Result<std::vector<Product>> AdminClient::Products() const {

@@ -2,10 +2,10 @@
 // UltraAdminSupport's window - everything somebody of the team decides about
 // a person's question, in one place. At the left the parts the operator's
 // roles open; in the middle what is in one: what waits, the conversations by
-// kind, the reports, the orders, the lost second factors; at the right what
-// is open - a conversation with what it is about beside it, a person, an
-// order, a report. What the portal decides on its own pages only is listed
-// too and opens in the browser.
+// kind, the reports, the orders, the lost second factors, and the desk: the
+// publishers, releases, ads, payouts and checks the team decides about; at
+// the right what is open - a conversation with what it is about beside it, a
+// person, an order, a report, a page of the desk, which the portal describes.
 //
 // The parts and the buttons follow the roles the portal answers
 // (/v1/operators/me); what somebody may do is decided there.
@@ -15,6 +15,7 @@
 #ifndef ULTRAADMINSUPPORT_SUPPORTWINDOW_H
 #define ULTRAADMINSUPPORT_SUPPORTWINDOW_H
 
+#include "DeskPage.h"
 #include "SupportUi.h"
 
 #include "../../UltraAdminShared/ui/ActionDialog.h"
@@ -33,6 +34,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -49,24 +51,26 @@ public:
     void Show();
 
 private:
-    enum class View { Waiting, New, Mine, Help, Errors, Wishes, Inquiries, Everything, Reports, People, Orders, Found, Replies, Products, Numbers };
+    enum class View { Waiting, New, Mine, Help, Errors, Wishes, Inquiries, Everything, Reports, People, Orders, Desk, Found, Replies, Products, Numbers };
     // A page over the whole width: it has no list, and nothing opens beside it.
     static bool IsPage(View view) { return view == View::Replies || view == View::Products || view == View::Numbers; }
 
     // What is open at the right, and where it was opened from: a person's
     // page keeps it, and so does what is done there.
     struct Opened {
-        enum class Kind { Nothing, Conversation, Person, Order, Report, Factor, Elsewhere };
+        enum class Kind { Nothing, Conversation, Person, Order, Report, Factor, Desk, Elsewhere };
         Kind kind = Kind::Nothing;
-        std::string id;
+        std::string id;                  // of the desk, empty: what stands over its list, the figures of all of them
         Source from;
-        bool operator==(const Opened& other) const { return kind == other.kind && id == other.id; }
+        std::string desk;                // of the desk: "publisher", "payout", ...
+        bool operator==(const Opened& other) const { return kind == other.kind && id == other.id && desk == other.desk; }
     };
 
     // ----- the frame (SupportWindow.cpp) -----
     Container BuildTopBar();
     Container BuildSidebar();
-    void AddNav(const Container& side, View view, const std::string& text);
+    void AddNav(View view, const std::string& text, const std::string& desk = {}, bool inside = false);
+    void AddDeskNavs(const std::map<std::string, int>& waiting);
     void UpdateAccount();
     void UpdateNav();
     void SetNotice(const std::string& text);
@@ -84,12 +88,13 @@ private:
     // something that asks for its code, that is read again.
     void WithFactor(std::function<void()> then);
     void Refresh();
+    void LoadMailboxes();
     void RefreshWaiting();
     void NotifyNew(const Waiting& waiting);
     void Search(const std::string& text);
 
     // ----- the lists (SupportLists.cpp) -----
-    void ShowView(View view);
+    void ShowView(View view, const std::string& desk = {});
     void Reload();
     void FillFilter();
     void FillEverythingFilter();         // the kinds, the apps, the states and the order, and words to look for
@@ -115,6 +120,7 @@ private:
     // ----- what is open -----
     void Open(const Opened& what, bool again = false);
     void OpenFrom(const Opened& what);   // from what is open now: "Back" leads there
+    std::optional<Opened> Here(const Target& target) const;   // the page of it in this window, if the roles open it
     void ShowNothing(const std::string& text);
     UltraCanvas::UltraCanvasContainer& StartDetail(bool withAbout = false);
     std::string NameOf(const Opened& what) const;
@@ -158,6 +164,19 @@ private:
     void EditReply(const UltraFeedback::StandardReply& reply, bool isNew);
     void EditProduct(const UltraFeedback::Product& product, bool isNew);
 
+    // (SupportDesk.cpp: what the portal describes, whatever it is)
+    bool HasDesk(const std::string& kind) const;
+    std::string AreaOf(const std::string& kind) const;
+    void ShowDeskList(const DeskList& list);
+    void FillDeskHead();
+    void LoadDeskSheet(const Opened& what);
+    void ShowDeskSheet(const DeskSheet& sheet);
+    void ShowDeskOverview();
+    std::vector<Act> DeskActs(const std::vector<DeskAct>& acts, const Opened& at, const std::string& version);
+    void DoDeskAct(const DeskAct& act, const Opened& at, const std::string& version);
+    void DidDeskAct(const DeskAct& act, const Opened& at, const DeskDone& done);
+    DeskView OfDesk();
+
     // (SupportReports.cpp)
     void LoadReport(int64_t id);
     void ShowReport(const Report& report);
@@ -171,11 +190,21 @@ private:
     Operator me_;
     std::vector<UltraFeedback::Product> products_;
     std::vector<UltraFeedback::StandardReply> replies_;
+    std::vector<UltraFeedback::Mailbox> mailboxes_;
+    std::vector<DeskKind> kinds_;                // of the desk: what the roles open
 
     View view_ = View::Waiting;
     std::string found_;                          // what was searched for
     std::map<View, std::string> chosen_;         // the filter of each list
     UltraFeedback::Listing everything_;          // and the one over all conversations
+    std::string mailbox_;                        // of the questions: only those that came into this one
+    std::string desk_;                           // which list of the desk is shown
+    DeskList deskList_;                          // as it was read last
+    std::string deskHead_;                       // what stands over it, to know when that is another
+    std::map<std::string, std::string> deskFilter_;   // what was chosen over each
+    std::string deskWords_;
+    Opened shownSheet_;                          // the page of the desk that was drawn last
+    bool deskEntered_ = false;                   // it was just chosen: what stands over the list is shown with it
     int new_ = 0;                                // how many nobody has looked at
     bool about_ = false;                         // whether what is open has something beside it
     std::vector<std::pair<std::string, std::string>> orderStates_;
@@ -205,7 +234,13 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> search_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> account_;
     Container side_;
-    std::vector<std::pair<View, std::shared_ptr<UltraCanvas::UltraCanvasButton>>> navs_;
+    struct Nav {
+        View view;
+        std::string desk;
+        std::shared_ptr<UltraCanvas::UltraCanvasButton> button;
+    };
+    std::vector<Nav> navs_;
+    std::string navArea_;                        // the part of the desk that stands unfolded there
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> notice_, listInfo_;
     Container listSide_, listHead_, list_, detailPane_, aboutPane_, page_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> filter_;

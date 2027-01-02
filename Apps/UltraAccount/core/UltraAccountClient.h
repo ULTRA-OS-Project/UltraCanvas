@@ -67,6 +67,10 @@ struct HttpRequest {
     std::string authorization;   // the whole header value, or empty
     std::string body;            // sent with a POST
     std::string contentType;     // of the body: application/json, or a form
+    // A file is fetched: an answer of this many bytes at most, which takes as
+    // long as it needs while bytes come. 0: an answer of a megabyte at most,
+    // in the usual time.
+    int64_t largest = 0;
 };
 struct HttpReply {
     int status = 0;

@@ -15,6 +15,9 @@ namespace UltraAdmin {
 
 namespace {
 
+constexpr int64_t kLargestFile = int64_t(1) << 30;       // a build to try; the store takes half of that
+constexpr int64_t kLargestPicture = int64_t(32) << 20;
+
 bool Has(const std::vector<std::string>& list, const std::string& value) { return std::find(list.begin(), list.end(), value) != list.end(); }
 
 std::string TrimSlash(std::string s) {
@@ -274,6 +277,95 @@ Report ReportOf(const JSONValue& v) {
     return r;
 }
 
+// ----- the desk -----
+DeskCell CellOf(const JSONValue& v) {
+    DeskCell cell;
+    cell.label = v.Get("label").GetString();
+    cell.text = v.Get("text").GetString();
+    cell.at = v.Get("at").GetString();
+    cell.amount = v.Get("amount").GetString();
+    cell.currency = v.Get("currency").GetString();
+    cell.link = v.Get("link").GetString();
+    cell.parts = ListOf<DeskCell>(v.Get("parts"), CellOf);
+    cell.open = Target{v.Get("open").Get("kind").GetString(), v.Get("open").Get("id").GetString()};
+    return cell;
+}
+
+// A name and a cell, both of one object.
+std::vector<std::pair<std::string, DeskCell>> NamedCells(const JSONValue& list, const char* name) {
+    return ListOf<std::pair<std::string, DeskCell>>(list, [name](const JSONValue& v) { return std::make_pair(v.Get(name).GetString(), CellOf(v)); });
+}
+
+std::vector<DeskBadge> BadgesOf(const JSONValue& list) {
+    return ListOf<DeskBadge>(list, [](const JSONValue& v) { return DeskBadge{v.Get("label").GetString(), v.Get("tone").GetString()}; });
+}
+
+DeskBlock BlockOf(const JSONValue& v) {
+    DeskBlock block;
+    block.type = v.Get("type").GetString();
+    block.title = CellOf(v.Get("title"));
+    block.text = v.Get("text").GetString();
+    block.tone = v.Get("tone").GetString();
+    block.lines = ListOf<DeskCell>(v.Get("lines"), CellOf);
+    block.columns = TextsOf(v.Get("columns"));
+    block.empty = v.Get("empty").GetString();
+    block.more = static_cast<int>(v.Get("more").GetInteger(0));
+    block.pictures = NamedCells(v.Get("pictures"), "url");
+    block.files = ListOf<DeskFile>(v.Get("files"), [](const JSONValue& f) {
+        return DeskFile{f.Get("name").GetString(), f.Get("title").GetString(), f.Get("size").GetString(), f.Get("path").GetString(), f.Get("logged").GetBoolean(false)};
+    });
+    // The rows of three types, each its own.
+    const JSONValue& rows = v.Get("rows");
+    if (block.type == "facts") block.facts = NamedCells(rows, "name");
+    else if (block.type == "history") block.history = ListOf<HistoryLine>(rows, HistoryOf);
+    else block.rows = ListOf<std::vector<DeskCell>>(rows, [](const JSONValue& row) { return ListOf<DeskCell>(row, CellOf); });
+    return block;
+}
+
+DeskAct ActOf(const JSONValue& v) {
+    DeskAct act;
+    act.act = v.Get("do").GetString();
+    act.name = v.Get("name").GetString();
+    act.intro = v.Get("intro").GetString();
+    act.tone = v.Get("tone").GetString();
+    act.code = v.Get("code").GetBoolean(false);
+    act.fields = ListOf<DeskField>(v.Get("fields"), [](const JSONValue& f) {
+        DeskField field;
+        field.name = f.Get("name").GetString();
+        field.label = f.Get("label").GetString();
+        field.kind = f.Get("kind").GetString();
+        field.value = f.Get("value").GetString();
+        field.hint = f.Get("hint").GetString();
+        field.required = f.Get("required").GetBoolean(false);
+        field.options = NamedCells(f.Get("options"), "id");
+        return field;
+    });
+    return act;
+}
+
+DeskLetter LetterOf(const JSONValue& v) {
+    DeskLetter letter;
+    letter.language = v.Get("language").GetString();
+    letter.sender = v.Get("sender").GetString();
+    letter.senderAddress = v.Get("sender_address").GetString();
+    letter.address = v.Get("address").GetString();
+    letter.date = v.Get("date").GetString();
+    letter.title = v.Get("title").GetString();
+    letter.code = v.Get("code").GetString();
+    letter.url = v.Get("url").GetString();
+    letter.signature = v.Get("signed").GetString();
+    letter.before = TextsOf(v.Get("before"));
+    const auto led = [](const JSONValue& part) { return std::make_pair(part.Get("lead").GetString(), part.Get("text").GetString()); };
+    letter.after = ListOf<std::pair<std::string, std::string>>(v.Get("after"), led);
+    letter.small = led(v.Get("small"));
+    letter.modules = TextsOf(v.Get("modules"));
+    return letter;
+}
+
+std::string DeskPath(const std::string& kind, const std::string& id = {}) {
+    return "/v1/desk/" + Escaped(kind) + (id.empty() ? std::string() : "/" + Escaped(id));
+}
+
 std::string Listed(const std::string& path, const std::string& state, int offset, int limit) {
     return path + "?state=" + Escaped(state) + "&offset=" + std::to_string(offset) + "&limit=" + std::to_string(limit);
 }
@@ -296,12 +388,14 @@ Portal::Portal(std::string portalUrl, std::string token, HttpCall call)
 
 std::string Portal::FeedbackUrl(const std::string& portalUrl) { return TrimSlash(portalUrl) + "/feedback"; }
 
-Result<std::string> Portal::Ask(const std::string& method, const std::string& path, const std::string& jsonBody) const {
+Result<std::string> Portal::Ask(const std::string& method, const std::string& path, const std::string& jsonBody, int64_t largest) const {
     using R = Result<std::string>;
     if (token_.empty()) return R::Fail(Error{"unauthorized", Tr("Sign in with your operator account first"), 401});
     if (const auto refused = UltraFeedback::RefuseAddress(url_)) return R::Fail(*refused);
-    const HttpReply reply = call_({method, url_ + path, "Bearer " + token_, jsonBody, {}});
+    const HttpReply reply = call_({method, url_ + path, "Bearer " + token_, jsonBody, {}, largest});
     if (!reply.error.empty() && reply.status == 0) return R::Fail(Error{"network", Tr("The store could not be reached"), 0});
+    // Of a file a part is no file.
+    if (largest > 0 && !reply.error.empty()) return R::Fail(Error{"incomplete", reply.error, 0});
     if (reply.status >= 200 && reply.status < 300) return R::Succeed(reply.body);
     Error error{"error", {}, reply.status};
     if (const std::optional<JSONValue> v = ParseObject(reply.body)) {
@@ -466,6 +560,90 @@ Result<Done> Portal::SetSharedStopped(const std::string& link, bool on, const st
     while (!word.empty() && word.back() == '/') word.pop_back();
     word = word.substr(word.rfind('/') + 1);   // npos + 1: the word alone
     return Nothing(Ask("POST", on ? "/v1/support/shared/stop" : "/v1/support/shared/allow", Body().Set("word", word).Set("because", because).Text()));
+}
+
+// ----- the desk -----
+Result<std::vector<DeskKind>> Portal::DeskKinds() const {
+    const Result<std::string> answer = Ask("GET", "/v1/desk/kinds");
+    if (!answer && answer.error.status == 404) return Result<std::vector<DeskKind>>::Succeed({});
+    return Map<std::vector<DeskKind>>(answer, [](const JSONValue& v) {
+        return ListOf<DeskKind>(v.Get("kinds"), [](const JSONValue& k) {
+            return DeskKind{k.Get("kind").GetString(), k.Get("area").GetString(), k.Get("name").GetString(), k.Get("lists").GetBoolean(false)};
+        });
+    });
+}
+
+Result<DeskList> Portal::GetDeskList(const std::string& kind, const std::optional<std::string>& filter, const std::string& words, int offset, int limit) const {
+    std::string path = DeskPath(kind) + "?offset=" + std::to_string(offset) + "&limit=" + std::to_string(limit);
+    if (filter) path += "&state=" + Escaped(*filter);
+    if (!words.empty()) path += "&q=" + Escaped(words);
+    return Map<DeskList>(Ask("GET", path), [](const JSONValue& v) {
+        DeskList list;
+        list.kind = v.Get("kind").GetString();
+        list.area = v.Get("area").GetString();
+        list.name = v.Get("name").GetString();
+        list.filter = v.Get("filter").GetString();
+        list.filters = NamedCells(v.Get("filters"), "id");
+        list.searches = v.Get("searches").GetBoolean(false);
+        list.rows = ListOf<DeskRow>(v.Get("rows"), [](const JSONValue& r) {
+            return DeskRow{r.Get("id").GetString(), CellOf(r.Get("title")), ListOf<DeskCell>(r.Get("line"), CellOf), BadgesOf(r.Get("badges"))};
+        });
+        list.total = static_cast<int>(v.Get("total").GetInteger(0));
+        list.blocks = ListOf<DeskBlock>(v.Get("blocks"), BlockOf);
+        list.acts = ListOf<DeskAct>(v.Get("acts"), ActOf);
+        return list;
+    });
+}
+
+Result<DeskSheet> Portal::GetDeskSheet(const std::string& kind, const std::string& id) const {
+    return Map<DeskSheet>(Ask("GET", DeskPath(kind, id)), [](const JSONValue& v) {
+        DeskSheet sheet;
+        sheet.kind = v.Get("kind").GetString();
+        sheet.id = v.Get("id").GetString();
+        sheet.area = v.Get("area").GetString();
+        sheet.version = v.Get("version").GetString();
+        sheet.page = v.Get("page").GetString();
+        sheet.title = CellOf(v.Get("title"));
+        sheet.about = CellOf(v.Get("about"));
+        sheet.badges = BadgesOf(v.Get("badges"));
+        sheet.blocks = ListOf<DeskBlock>(v.Get("blocks"), BlockOf);
+        sheet.acts = ListOf<DeskAct>(v.Get("acts"), ActOf);
+        return sheet;
+    });
+}
+
+Result<DeskDone> Portal::DoAtDesk(const std::string& kind, const std::string& id, const std::string& act, const std::map<std::string, std::string>& fields,
+                                  const std::string& version, const std::string& code) const {
+    JSONValue given = JSONValue::MakeObject();
+    for (const auto& field : fields) given.Set(field.first, JSONValue(field.second));
+    Body body;
+    body.Set("do", act);
+    body.v.Set("fields", std::move(given));
+    if (!version.empty()) body.Set("version", version);
+    if (!code.empty()) body.Set("code", code);
+    return Map<DeskDone>(Ask("POST", DeskPath(kind, id), body.Text()), [](const JSONValue& v) {
+        DeskDone done;
+        done.said = CellOf(v.Get("said"));
+        done.shown = ListOf<DeskBlock>(v.Get("shown"), BlockOf);
+        if (v.Get("letter").IsObject()) done.letter = LetterOf(v.Get("letter"));
+        return done;
+    });
+}
+
+Result<std::vector<uint8_t>> Portal::GetDeskFile(const DeskFile& file) const {
+    using R = Result<std::vector<uint8_t>>;
+    if (file.path.empty()) return R::Fail(Error{"no_such_file", Tr("This file cannot be opened"), 0});
+    const Result<std::string> got = file.logged ? Ask("POST", "/v1/desk/" + file.path, "{}", kLargestFile) : Ask("GET", "/v1/desk/" + file.path, {}, kLargestFile);
+    if (!got) return R::Fail(got.error);
+    return R::Succeed(std::vector<uint8_t>(got.Value().begin(), got.Value().end()));
+}
+
+Result<std::vector<uint8_t>> Portal::GetPicture(const std::string& url) const {
+    using R = Result<std::vector<uint8_t>>;
+    if (const auto refused = UltraFeedback::RefuseAddress(url)) return R::Fail(*refused);
+    const HttpReply reply = call_({"GET", url, {}, {}, {}, kLargestPicture});
+    if (!reply.error.empty() || reply.status != 200) return R::Fail(Error{"picture", Tr("The picture could not be fetched"), reply.status});
+    return R::Succeed(std::vector<uint8_t>(reply.body.begin(), reply.body.end()));
 }
 
 } // namespace UltraAdmin

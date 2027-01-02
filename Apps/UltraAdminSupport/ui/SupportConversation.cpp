@@ -94,6 +94,9 @@ void SupportWindow::ShowAbout(const Item& item) {
     const Help help = item.help.value_or(Help{});
     auto& pane = *aboutPane_;
     const Source here = Source::Conversation(item.id);
+    std::string box = help.mailbox;
+    for (const UltraFeedback::Mailbox& known : mailboxes_)
+        if (known.name == help.mailbox) box = known.address;
 
     auto who = MakeBox("suWho", Tr("Who is writing"));
     AddText(who, "suTrust", TrustText(help.trust), help.trust == "nothing" ? LabelVariant::Body : LabelVariant::Muted);
@@ -102,10 +105,11 @@ void SupportWindow::ShowAbout(const Item& item) {
     AddFact(facts, "suWhoSince", Tr("Waits since"), help.waitingSince.empty() ? std::string() : MomentText(help.waitingSince));
     AddFact(facts, "suWhoWay", Tr("Came from"),
             help.channel == "page" ? Tr("The help page")
-            : help.channel == "mail" ? Tr("A mail")
+            : help.channel == "mail" ? (box.empty() ? Tr("A mail") : TrF("A mail to {0}", box))
             : help.channel == "team" ? Tr("The team wrote first")
                                      : std::string("UltraFeedback"));
     who->AddChild(facts);
+    if (help.channel == "mail") AddText(who, "suWhoMail", Tr("Your answer goes to them as a mail from that address."), LabelVariant::Muted);
     if (me_.Opens("people") && help.trust != "nothing" && !help.trust.empty())
         AddActs(who, "suWhoActs", {{"suWhoOpen", Tr("Open the account"), [this, here]() { OpenFrom({Opened::Kind::Person, {}, here}); }}});
     pane.AddChild(who);

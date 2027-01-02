@@ -84,6 +84,7 @@ struct Attachment {
 // What is beside a question to the team (an item of the kind kHelp).
 struct Help {
     std::string channel;                       // "app", "page", "mail", "team": where it was asked, or that the team wrote first
+    std::string mailbox;                       // of a mail: which one it came to, "support", "abuse", ...
     std::string aboutKind, aboutId, aboutTitle;   // "order", its number, "UltraPaint, 2027-01-02"; each may be empty
     // As it is asked for: "order:k3...", "storage", "".
     std::string About() const { return aboutId.empty() ? aboutKind : aboutKind + ":" + aboutId; }
@@ -239,6 +240,13 @@ struct AdminListing {
     std::string assignee;
     bool orNobody = false;     // with `byAssignee`: nobody's too
     bool help = false;         // the questions to the team too, which the service names only to who asks
+    std::string mailbox;       // only what came by mail into this one
+};
+
+// An address of the store's whose mails become conversations.
+struct Mailbox {
+    std::string name, address;      // "abuse", "abuse@ultraos.eu"
+    std::string readAt, trouble;    // when it was read last, and what is wrong with it, or nothing
 };
 
 // What to change on an item; a field left unset stays.
@@ -338,6 +346,8 @@ public:
     // becomes "forwarded". The error's code is "no_mail" where the service
     // has no mail server.
     Result<Item> Forward(int64_t id, const std::string& to, const std::string& note) const;
+    // The mailboxes that are read; none where the service has none.
+    Result<std::vector<Mailbox>> Mailboxes() const;
     // Every product, the internal and the retired ones too.
     Result<std::vector<Product>> Products() const;
     Result<Product> PutProduct(const Product& product) const;

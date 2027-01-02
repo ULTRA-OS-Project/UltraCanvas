@@ -9,11 +9,13 @@
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasTextArea.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasTimePicker.h"
 #include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cstdio>
+#include <ctime>
 
 using namespace UltraCanvas;
 namespace Ui = UltraFeedback::Ui;
@@ -39,9 +41,45 @@ Field CodeField() {
 namespace {
 
 constexpr int kWidth = 560;
+constexpr int kTallest = 720;           // more fields than that have room for scroll
+constexpr size_t kLongCaption = 30;     // a caption beyond that stands over its field: beside it there would be no room for one
 
 // How tall a text is in the dialog, in lines: about, for the dialog's height.
 int LinesOf(const std::string& text) { return text.empty() ? 0 : 1 + static_cast<int>(text.size()) / 72; }
+
+std::string DayOf(const UCDate& day) {
+    if (!day.IsValid()) return {};
+    char text[16];
+    std::snprintf(text, sizeof text, "%04d-%02d-%02d", day.year, day.month, day.day);
+    return text;
+}
+
+UCDate DayFrom(const std::string& text) {
+    UCDate day;
+    if (std::sscanf(text.c_str(), "%d-%d-%d", &day.year, &day.month, &day.day) != 3) return UCDate{};
+    return day;
+}
+
+// A day and a time where this machine is, as a moment everybody reads the same.
+std::string MomentOf(const UCDate& day, const UCTime& time) {
+    std::tm local{};
+    local.tm_year = day.year - 1900;
+    local.tm_mon = day.month - 1;
+    local.tm_mday = day.day;
+    local.tm_hour = time.hour;
+    local.tm_min = time.minute;
+    local.tm_isdst = -1;
+    const std::time_t when = std::mktime(&local);
+    if (when == static_cast<std::time_t>(-1)) return {};
+    std::tm world{};
+#ifdef _WIN32
+    if (gmtime_s(&world, &when) != 0) return {};
+#else
+    if (!gmtime_r(&when, &world)) return {};
+#endif
+    char text[32];
+    return std::strftime(text, sizeof text, "%Y-%m-%dT%H:%M:%SZ", &world) ? std::string(text) : std::string();
+}
 
 // The fields as they stand in the dialog, each with the way to read it.
 struct Filled {
@@ -156,9 +194,14 @@ void DialogFoot::Show(UltraCanvasWindowBase* parent, UltraCanvasUIElement* first
 // A dialog of fields
 // ===========================================================================
 void Ask(UltraCanvasWindowBase* parent, Async& async, const Action& action, std::function<Error(const Values&)> work, std::function<void()> done) {
-    int height = 128 + LinesOf(action.intro) * 20;
-    for (const Field& field : action.fields) height += field.kind == FieldKind::Area ? 104 : 38;
-    auto dialog = MakeDialog(action.title, kWidth, height + 44);   // two lines for a refusal
+    const auto over = [](const Field& field) { return field.caption.size() > kLongCaption; };
+    int fieldsHeight = 0;
+    for (const Field& field : action.fields)
+        fieldsHeight += field.kind == FieldKind::Area ? 104 : field.kind == FieldKind::Check ? 18 + 20 * std::max(1, LinesOf(field.hint)) : 38;
+    fieldsHeight += 26 * static_cast<int>(std::count_if(action.fields.begin(), action.fields.end(), over));
+    const int rest = 128 + LinesOf(action.intro) * 20 + 44;   // two lines for a refusal
+    const bool scrolls = rest + fieldsHeight > kTallest;
+    auto dialog = MakeDialog(action.title, kWidth, scrolls ? kTallest : rest + fieldsHeight);
     const std::string id = action.id;
     if (!action.intro.empty()) dialog->AddChild(Ui::MakeWrapped(id + "Intro", action.intro, Ui::SizeBody(), LabelVariant::Muted));
 
@@ -197,17 +240,26 @@ void Ask(UltraCanvasWindowBase* parent, Async& async, const Action& action, std:
                 return item ? item->value : std::string();
             };
             element = choice;
-        } else if (field.kind == FieldKind::Day) {
+        } else if (field.kind == FieldKind::Day || field.kind == FieldKind::Moment) {
             auto day = CreateDatePicker(name, 0, 0, 180, Ui::kControlHeight);
             day->SetPlaceholder(field.hint);
-            read = [in = day.get()]() {
-                const auto chosen = in->GetSelectedDate();
-                if (!chosen.IsValid()) return std::string();
-                char text[16];
-                std::snprintf(text, sizeof text, "%04d-%02d-%02d", chosen.year, chosen.month, chosen.day);
-                return std::string(text);
-            };
+            if (const UCDate start = DayFrom(field.text); start.IsValid()) day->SetSelectedDate(start);
+            read = [in = day.get()]() { return DayOf(in->GetSelectedDate()); };
             element = day;
+            if (field.kind == FieldKind::Moment) {
+                auto time = std::make_shared<UltraCanvasTimePicker>(name + "Time", 0, 0, 130, Ui::kControlHeight);
+                time->SetFollowTheme(true);
+                auto row = Ui::MakeRow(name + "Both");
+                row->AddChild(day);
+                row->AddChild(time);
+                row->AddChild(Ui::MakeLine(name + "Where", Tr("in this machine's time"), Ui::SizeSmall(), LabelVariant::Muted));
+                read = [in = day.get(), at = time.get()]() {
+                    const UCDate chosen = in->GetSelectedDate();
+                    const UCTime hour = at->GetTime();
+                    return chosen.IsValid() && hour.IsValid() ? MomentOf(chosen, hour) : std::string();
+                };
+                element = row;
+            }
         } else {
             auto line = CreateTextInput(name, 0, 0, 0, Ui::kControlHeight);
             if (field.kind == FieldKind::Email) line->SetInputType(TextInputType::Email);
@@ -223,12 +275,20 @@ void Ask(UltraCanvasWindowBase* parent, Async& async, const Action& action, std:
             element = line;
         }
         // The cursor starts in the first field there is something to type into.
-        if (!first && field.text.empty() && field.kind != FieldKind::Check && field.kind != FieldKind::Choice && field.kind != FieldKind::Day) first = element.get();
-        if (field.caption.empty()) AddFormWideRow(grid, element);
+        const bool typed = field.kind == FieldKind::Line || field.kind == FieldKind::Email || field.kind == FieldKind::Password || field.kind == FieldKind::Area;
+        if (!first && field.text.empty() && typed) first = element.get();
+        if (over(field)) AddFormWideRow(grid, Ui::MakeWrapped(name + "Over", field.caption, Ui::SizeBody()));
+        if (field.caption.empty() || over(field)) AddFormWideRow(grid, element);
         else AddFormRow(grid, name + "Row", field.caption, element);
         fields->push_back({field.name, field.missing, std::move(read)});
     }
-    if (!action.fields.empty()) dialog->AddChild(grid);
+    if (scrolls) {
+        auto pane = Ui::MakeScrollColumn(id + "Scroll");
+        pane->AddChild(grid);
+        dialog->AddChild(pane);
+    } else if (!action.fields.empty()) {
+        dialog->AddChild(grid);
+    }
 
     auto foot = std::make_shared<DialogFoot>(dialog, async, id);
     if (!action.helpUrl.empty()) foot->AddLink(id + "Help", action.helpText, action.helpUrl);

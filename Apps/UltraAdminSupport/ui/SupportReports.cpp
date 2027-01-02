@@ -44,6 +44,7 @@ void SupportWindow::ShowReport(const Report& report) {
         AddText(box, "suRpPublisher", app.publisher, LabelVariant::Muted);
         if (app.suspended) AddText(box, "suRpSuspended", TrF("Suspended: {0}", app.suspendReason));
         std::vector<Act> acts = {{"suRpOpen", Tr("Open its page"), [url = app.url]() { OpenURL(url); }}};
+        if (HasDesk("app")) acts.push_back({"suRpDesk", Tr("All about the app"), [this, id = app.id]() { OpenFrom({Opened::Kind::Desk, id, {}, "app"}); }});
         if (app.mayChange && !app.suspended)
             acts.push_back({"suRpSuspend", Tr("Suspend the app..."), [this, report, id = app.id, name = app.name]() {
                                 ChangeReported(report, TrF("Suspend {0}", name),
@@ -82,6 +83,8 @@ void SupportWindow::ShowReport(const Report& report) {
     if (!report.publisher.empty()) {
         auto box = MakeBox("suReportPublisher", report.publisher);
         AddText(box, "suRpState", report.publisherState, LabelVariant::Muted);
+        if (HasDesk("publisher"))
+            AddActs(box, "suRpMore", {{"suRpAll", Tr("All about the publisher"), [this, slug = report.target]() { OpenFrom({Opened::Kind::Desk, slug, {}, "publisher"}); }}});
         pane.AddChild(box);
     }
 

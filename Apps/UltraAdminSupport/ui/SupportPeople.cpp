@@ -139,8 +139,13 @@ void SupportWindow::ShowPerson(const Person& person) {
     }
     if (person.showsPublishers && !person.publishers.empty()) {
         auto box = MakeBox("suPePublishers", Tr("Publishes as"));
-        for (const PublisherRow& row : person.publishers)
-            AddText(box, "suPePublisher" + std::to_string(n++), row.name + "  ·  " + row.state + "  ·  " + row.role);
+        for (const PublisherRow& row : person.publishers) {
+            const std::string id = "suPePublisher" + std::to_string(n++);
+            if (HasDesk("publisher"))
+                box->AddChild(MakeEntry(id, row.name, row.state + "  ·  " + row.role,
+                                        [this, slug = row.slug]() { OpenFrom({Opened::Kind::Desk, slug, {}, "publisher"}); }));
+            else AddText(box, id, row.name + "  ·  " + row.state + "  ·  " + row.role);
+        }
         pane.AddChild(box);
     }
     AddHistory(pane, "suPeHistory", person.history);

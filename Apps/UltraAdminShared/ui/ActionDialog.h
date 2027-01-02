@@ -31,18 +31,20 @@ using UltraFeedback::Result;
 
 std::string Trimmed(const std::string& text);
 
-enum class FieldKind { Line, Email, Password, Area, Check, Choice, Day };
+enum class FieldKind { Line, Email, Password, Area, Check, Choice, Day, Moment };
 
 struct Field {
     std::string name, caption;
     FieldKind kind = FieldKind::Line;
-    std::string text;                                          // what it starts with; "1" for a check that is set
+    std::string text;                                          // what it starts with, written as it is read; "1" for a check that is set
     std::string hint;                                          // in the empty field; for a check, its own words
     std::string missing;                                       // what to say when it is left empty; empty: it may be
     std::vector<std::pair<std::string, std::string>> choices;  // value and text
 };
 
-// What was filled in, by the fields' names, without blanks around it; a check is "1" or "", a day "2027-03-02" or "".
+// What was filled in, by the fields' names, without blanks around it; a
+// check is "1" or "", a day "2027-03-02" or "", a moment - a day and a time
+// where this machine is - "2027-03-02T09:30:00Z" or "".
 using Values = std::map<std::string, std::string>;
 
 struct Action {

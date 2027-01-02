@@ -1,6 +1,7 @@
 // Apps/UltraAdminSupport/ui/SupportLists.cpp
 // The list in the middle: what waits, the conversations by kind and all of
 // them, the reports, the orders, the lost second factors, and what was found.
+// The lists of the desk are in SupportDesk.cpp.
 // Author: UltraCanvas Framework / ULTRA OS
 #include "SupportWindow.h"
 
@@ -46,16 +47,22 @@ Result<P> Pages(int pages, int size, Ask ask) {
 // ===========================================================================
 // Which list
 // ===========================================================================
-void SupportWindow::ShowView(View view) {
+void SupportWindow::ShowView(View view, const std::string& desk) {
     if (!SignedIn()) {
         OpenSignIn();
         return;
     }
+    if (view == View::Desk && !HasDesk(desk)) view = View::Waiting;   // the roles do not open it any more
     view_ = view;
+    desk_ = view_ == View::Desk ? desk : std::string();
+    deskWords_.clear();
+    deskEntered_ = view_ == View::Desk;
     newList_ = true;
     pages_ = 1;
     SetNotice("");
-    for (const auto& nav : navs_) nav.second->SetThemeVariant(nav.first == view_ ? ButtonVariant::Selected : ButtonVariant::Ghost);
+    if (navArea_ != AreaOf(desk_)) UpdateNav();   // another part of the desk unfolds
+    else
+        for (const Nav& nav : navs_) nav.button->SetThemeVariant(nav.view == view_ && nav.desk == desk_ ? ButtonVariant::Selected : ButtonVariant::Ghost);
     // What is open stays open behind a page.
     const bool page = IsPage(view_);
     listSide_->SetVisible(!page);
@@ -70,6 +77,7 @@ void SupportWindow::ShowView(View view) {
 void SupportWindow::FillFilter() {
     listHead_->ClearChildren();
     filter_.reset();
+    deskHead_.clear();   // filled when the list is there: the portal says what belongs over it
     std::vector<std::pair<std::string, std::string>> choices;
     switch (view_) {
         case View::Help:
@@ -114,6 +122,26 @@ void SupportWindow::FillFilter() {
         };
         auto row = Ui::MakeRow("suFilterRow");
         row->AddChild(filter_);
+        listHead_->AddChild(row);
+    }
+    // Questions come in by mail too: those of one mailbox alone.
+    if (view_ == View::Help && !mailboxes_.empty()) {
+        auto boxes = MakeFilter("suMailbox");
+        boxes->AddItem(Tr("However they came in"), "");
+        int index = 0;
+        for (const UltraFeedback::Mailbox& box : mailboxes_) {
+            if (box.name == mailbox_) index = boxes->GetItemCount();
+            boxes->AddItem(TrF("Mails to {0}", box.address), box.name);
+        }
+        boxes->SetSelectedIndex(index, false);
+        boxes->onSelectionChanged = [this](int, const DropdownItem& item) {
+            mailbox_ = item.value;
+            newList_ = true;
+            pages_ = 1;
+            Reload();
+        };
+        auto row = Ui::MakeRow("suMailboxRow");
+        row->AddChild(boxes);
         listHead_->AddChild(row);
     }
     // A file somebody shared is reported by its link: it has no page here.
@@ -241,6 +269,20 @@ void SupportWindow::Reload() {
                            else ListFailed(factors.error);
                        });
             return;
+        case View::Desk: {
+            listInfo_->SetText(Tr("Loading…"));
+            std::optional<std::string> filter;
+            if (const auto chosen = deskFilter_.find(desk_); chosen != deskFilter_.end()) filter = chosen->second;
+            async_.Run([store = Store(), kind = desk_, filter, words = deskWords_, pages = pages_]() {
+                           return Pages<DeskList>(pages, kPage, [&](int offset) { return store.GetDeskList(kind, filter, words, offset, kPage); });
+                       },
+                       [this, turn](const Result<DeskList>& list) {
+                           if (turn != listTurn_) return;
+                           if (list) ShowDeskList(list.Value());
+                           else ListFailed(list.error);
+                       });
+            return;
+        }
         case View::Found:
             listInfo_->SetText(Tr("Looking…"));
             async_.Run([store = Store(), text = found_]() { return store.Search(text); },
@@ -356,13 +398,7 @@ void SupportWindow::ShowWaiting() {
     ClearList("");
     waitingShown_ = now;
     for (const Row& row : rows) {
-        const Target& target = row.entry->target;
-        Opened what{Opened::Kind::Elsewhere, row.entry->id, {}};
-        if (target.kind == "conversation" && me_.Opens("feedback")) what = {Opened::Kind::Conversation, target.id, {}};
-        else if (target.kind == "refund") what = {Opened::Kind::Order, target.id, {}};
-        else if (target.kind == "report") what = {Opened::Kind::Report, target.id, {}};
-        else if (target.kind == "factor") what = {Opened::Kind::Factor, target.id, {}};
-        AddRow(what, row.entry->title, lineOf(row));
+        AddRow(Here(row.entry->target).value_or(Opened{Opened::Kind::Elsewhere, row.entry->id, {}, {}}), row.entry->title, lineOf(row));
     }
     for (size_t i = 0; i < waiting_.notices.size(); ++i)
         list_->AddChild(Ui::MakeWrapped("suWaitNote" + std::to_string(i), waiting_.notices[i], Ui::SizeSmall(), LabelVariant::Muted));
@@ -395,6 +431,7 @@ void SupportWindow::LoadConversations() {
     asked.byAssignee = view_ == View::Mine || chosen == "ours";
     asked.assignee = asked.byAssignee ? me_.AssigneeName() : std::string();
     asked.orNobody = chosen == "ours";
+    if (view_ == View::Help) asked.mailbox = mailbox_;
     if (view_ == View::Everything) {
         asked.listing = everything_;
         asked.listing.limit = kPage;
@@ -552,9 +589,10 @@ void SupportWindow::Open(const Opened& what, bool again) {
                            ShowNothing(Tr("This was decided meanwhile."));
                        });
             return;
+        case Opened::Kind::Desk: LoadDeskSheet(what); return;
         case Opened::Kind::Elsewhere: break;
     }
-    // Decided on the portal's own page.
+    // Something of a newer portal's, or of one that has no desk yet: decided on its own page.
     for (const WaitingGroup& group : waiting_.groups)
         for (const WaitingEntry& entry : group.entries) {
             if (entry.id != what.id) continue;
@@ -563,7 +601,7 @@ void SupportWindow::Open(const Opened& what, bool again) {
             pane.AddChild(Ui::MakeWrapped("suElseLine", WaitingKindText(group) + (entry.by.empty() ? "" : "  ·  " + entry.by) + "  ·  " + AgeText(entry.since),
                                           Ui::SizeSmall(), LabelVariant::Muted));
             auto box = MakeBox("suElseBox", Tr("Decided in the browser"));
-            AddText(box, "suElseText", Tr("This kind of work is done on the store's operator pages for now. Sign in there with the same account."), LabelVariant::Muted);
+            AddText(box, "suElseText", Tr("This is done on the store's operator pages. Sign in there with the same account."), LabelVariant::Muted);
             AddActs(box, "suElseActs", {{"suElseOpen", Tr("Open in the browser"), [url = entry.url]() { OpenURL(url); }, ButtonVariant::Primary}});
             pane.AddChild(box);
             return;
@@ -574,6 +612,15 @@ void SupportWindow::Open(const Opened& what, bool again) {
 void SupportWindow::OpenFrom(const Opened& what) {
     trail_.push_back(open_);
     Open(what);
+}
+
+std::optional<SupportWindow::Opened> SupportWindow::Here(const Target& target) const {
+    if (target.kind == "conversation" && me_.Opens("feedback")) return Opened{Opened::Kind::Conversation, target.id, {}, {}};
+    if ((target.kind == "refund" || target.kind == "order") && me_.Opens("orders")) return Opened{Opened::Kind::Order, target.id, {}, {}};
+    if (target.kind == "report" && me_.Opens("reports")) return Opened{Opened::Kind::Report, target.id, {}, {}};
+    if (target.kind == "factor" && me_.Opens("people")) return Opened{Opened::Kind::Factor, target.id, {}, {}};
+    if (HasDesk(target.kind)) return Opened{Opened::Kind::Desk, target.id, {}, target.kind};
+    return std::nullopt;
 }
 
 std::string SupportWindow::NameOf(const Opened& what) const {
@@ -592,6 +639,7 @@ UltraCanvasContainer& SupportWindow::StartDetail(bool withAbout) {
     triage_.Clear();
     answer_.Clear();
     item_ = Item{};
+    shownSheet_ = Opened{};
     detailPane_->ClearChildren();
     aboutPane_->ClearChildren();
     about_ = withAbout;

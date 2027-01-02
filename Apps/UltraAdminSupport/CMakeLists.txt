@@ -1,14 +1,19 @@
 # Apps/UltraAdminSupport/CMakeLists.txt
 # UltraAdminSupport - where the team helps people: what waits for a decision,
-# the conversations, a person's page, orders and refunds, reports, and what
-# the feedback service offers: the standard replies, the apps and libraries,
-# its numbers. On UltraAdminShared (Apps/UltraAdminShared: the calls, the
+# the conversations, a person's page, orders and refunds, reports, the desk -
+# publishers, releases, ads, affiliates, payouts, tax, checks, the audit log -
+# and what the feedback service offers: the standard replies, the apps and
+# libraries, its numbers. On UltraAdminShared (Apps/UltraAdminShared: the calls, the
 # sign-in, the conversation and its triage).
 # Author: UltraCanvas Framework / ULTRA OS
 
 add_executable(UltraAdminSupport
     main.cpp
+    ui/DeskLetter.cpp
+    ui/DeskPage.cpp
+    ui/DeskTexts.cpp
     ui/SupportConversation.cpp
+    ui/SupportDesk.cpp
     ui/SupportDialogs.cpp
     ui/SupportLists.cpp
     ui/SupportOrders.cpp

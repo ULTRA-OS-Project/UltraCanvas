@@ -116,6 +116,8 @@ void SupportWindow::ShowOrder(const UltraAdmin::Order& order) {
     std::vector<Act> acts = OrderActs(order, {});
     if (me_.Opens("people"))
         acts.push_back({"suOrPerson", Tr("Open the buyer's account"), [this, id = order.id]() { OpenFrom({Opened::Kind::Person, {}, Source::Order(id)}); }});
+    if (!order.publisherSlug.empty() && HasDesk("publisher"))
+        acts.push_back({"suOrPublisher", Tr("All about the publisher"), [this, slug = order.publisherSlug]() { OpenFrom({Opened::Kind::Desk, slug, {}, "publisher"}); }});
     AddActs(box, "suOrderActs", acts);
     pane.AddChild(box);
 

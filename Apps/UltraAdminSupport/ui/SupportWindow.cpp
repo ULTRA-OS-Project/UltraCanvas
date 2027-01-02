@@ -168,15 +168,72 @@ Container SupportWindow::BuildSidebar() {
     return side;
 }
 
-void SupportWindow::AddNav(const Container& side, View view, const std::string& text) {
-    auto button = CreateButton("suNav" + std::to_string(static_cast<int>(view)), 0, 0, 0, Ui::kControlHeight + 4, text);
+// `inside`: one of the lists of the part over it.
+void SupportWindow::AddNav(View view, const std::string& text, const std::string& desk, bool inside) {
+    const std::string id = "suNav" + std::to_string(static_cast<int>(view)) + desk;
+    auto button = CreateButton(id, 0, 0, 0, Ui::kControlHeight + (inside ? 0 : 4), text);
     button->layoutItem.SetFlexShrink(0);
     button->SetTextAlign(TextAlignment::Left);
+    button->SetTooltip(text);   // a long name in a long language is cut off at the side's width
     button->SetFollowTheme(true);
-    button->SetThemeVariant(view == view_ ? ButtonVariant::Selected : ButtonVariant::Ghost);
-    button->onClick = [this, view]() { app_.PostToUIThread([this, view]() { ShowView(view); }); };
-    navs_.emplace_back(view, button);
-    side->AddChild(button);
+    button->SetThemeVariant(view == view_ && desk == desk_ ? ButtonVariant::Selected : ButtonVariant::Ghost);
+    button->onClick = [this, view, desk]() { app_.PostToUIThread([this, view, desk]() { ShowView(view, desk); }); };
+    navs_.push_back({view, desk, button});
+    if (!inside) {
+        side_->AddChild(button);
+        return;
+    }
+    auto row = Ui::MakeRow(id + "Row", Ui::kControlHeight);
+    auto before = CreateContainer(id + "Before", 0, 0, 10, 0);
+    before->layoutItem.SetFlexShrink(0);
+    row->AddChild(before);
+    button->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    row->AddChild(button);
+    side_->AddChild(row);
+}
+
+// The parts of the desk; the one that is worked in stands unfolded, with its
+// lists under it. What waits is counted at the list and at its part.
+void SupportWindow::AddDeskNavs(const std::map<std::string, int>& waiting) {
+    static const std::map<std::string, std::string> waitsAs = {{"ad", "ads"}, {"release", "apps"}, {"product", "products"}, {"publisher", "publishers"},
+                                                               {"affiliate", "affiliates"}, {"verify", "verify"}};
+    const auto count = [&waiting](const DeskKind& kind) {
+        const auto as = waitsAs.find(kind.kind);
+        const auto at = as == waitsAs.end() ? waiting.end() : waiting.find(as->second);
+        return at == waiting.end() ? 0 : at->second;
+    };
+    const auto counted = [](const std::string& text, int n) { return n > 0 ? TrF("{0} ({1})", text, n) : text; };
+    const std::pair<const char*, std::string> parts[] = {{"store", Tr("Store")}, {"programmes", Tr("Ads and affiliates")}, {"money", Tr("Money")},
+                                                         {"verify", Tr("Verification")}, {"audit", Tr("Audit log")}};
+    navArea_ = view_ == View::Desk ? AreaOf(desk_) : std::string();
+    for (const auto& part : parts) {
+        std::vector<const DeskKind*> lists;
+        int all = 0;
+        const DeskKind* first = nullptr;   // where something waits, else the first
+        for (const DeskKind& kind : kinds_) {
+            if (kind.area != part.first || !kind.lists) continue;
+            lists.push_back(&kind);
+            if (!first || (count(*first) == 0 && count(kind) > 0)) first = &kind;
+            all += count(kind);
+        }
+        if (!first) continue;
+        if (lists.size() == 1) {
+            AddNav(View::Desk, counted(part.second, all), first->kind);
+            continue;
+        }
+        const bool unfolded = navArea_ == part.first;
+        auto button = CreateButton("suNavPart" + std::string(part.first), 0, 0, 0, Ui::kControlHeight + 4, counted(part.second, all));
+        button->layoutItem.SetFlexShrink(0);
+        button->SetTextAlign(TextAlignment::Left);
+        button->SetFollowTheme(true);
+        button->SetThemeVariant(ButtonVariant::Ghost);
+        button->onClick = [this, kind = first->kind, unfolded]() {
+            if (!unfolded) app_.PostToUIThread([this, kind]() { ShowView(View::Desk, kind); });
+        };
+        side_->AddChild(button);
+        if (!unfolded) continue;
+        for (const DeskKind* kind : lists) AddNav(View::Desk, counted(DeskText(kind->name), count(*kind)), kind->kind, true);
+    }
 }
 
 // ===========================================================================
@@ -201,6 +258,10 @@ void SupportWindow::UpdateAccount() {
 // The parts the roles open, with what waits in them.
 void SupportWindow::UpdateNav() {
     const int place = side_->GetVerticalScrollPosition();
+    // The keyboard stays on the entry it was on.
+    std::optional<std::pair<View, std::string>> focused;
+    for (const Nav& nav : navs_)
+        if (nav.button->IsFocused()) focused.emplace(nav.view, nav.desk);
     side_->ClearChildren();
     navs_.clear();
     if (!SignedIn() || me_.id.empty()) return;
@@ -220,26 +281,27 @@ void SupportWindow::UpdateNav() {
         head->SetPadding(8, 0, 0, 0);   // it belongs to what is under it
         side_->AddChild(head);
     };
-    AddNav(side_, View::Waiting, all > 0 ? TrF("{0} ({1})", Tr("Waiting"), all) : Tr("Waiting"));
+    AddNav(View::Waiting, all > 0 ? TrF("{0} ({1})", Tr("Waiting"), all) : Tr("Waiting"));
     if (me_.Opens("feedback")) {
-        AddNav(side_, View::Mine, Tr("Assigned to me"));
+        AddNav(View::Mine, Tr("Assigned to me"));
         heading("suTalkHead", Tr("Conversations"));
-        AddNav(side_, View::New, new_ > 0 ? TrF("{0} ({1})", TrC("conversations nobody has looked at", "New"), new_) : TrC("conversations nobody has looked at", "New"));
-        AddNav(side_, View::Help, counted(UltraFeedback::KindPlural(UltraFeedback::kHelp), "help"));
-        AddNav(side_, View::Errors, UltraFeedback::KindPlural("error"));
-        AddNav(side_, View::Wishes, Tr("Wishes and proposals"));
-        AddNav(side_, View::Inquiries, UltraFeedback::KindPlural("inquiry"));
-        AddNav(side_, View::Everything, Tr("Everything"));
+        AddNav(View::New, new_ > 0 ? TrF("{0} ({1})", TrC("conversations nobody has looked at", "New"), new_) : TrC("conversations nobody has looked at", "New"));
+        AddNav(View::Help, counted(UltraFeedback::KindPlural(UltraFeedback::kHelp), "help"));
+        AddNav(View::Errors, UltraFeedback::KindPlural("error"));
+        AddNav(View::Wishes, Tr("Wishes and proposals"));
+        AddNav(View::Inquiries, UltraFeedback::KindPlural("inquiry"));
+        AddNav(View::Everything, Tr("Everything"));
     }
-    if (me_.Opens("reports") || me_.Opens("people") || me_.Opens("orders")) heading("suAreaHead", Tr("Look up and decide"));
-    if (me_.Opens("reports")) AddNav(side_, View::Reports, counted(Tr("Reports"), "reports"));
-    if (me_.Opens("people")) AddNav(side_, View::People, counted(Tr("People"), "factors"));
-    if (me_.Opens("orders")) AddNav(side_, View::Orders, counted(Tr("Orders"), "refunds"));
+    if (me_.Opens("reports") || me_.Opens("people") || me_.Opens("orders") || !kinds_.empty()) heading("suAreaHead", Tr("Look up and decide"));
+    if (me_.Opens("reports")) AddNav(View::Reports, counted(Tr("Reports"), "reports"));
+    if (me_.Opens("people")) AddNav(View::People, counted(Tr("People"), "factors"));
+    if (me_.Opens("orders")) AddNav(View::Orders, counted(Tr("Orders"), "refunds"));
+    AddDeskNavs(counts);
     if (me_.Opens("feedback")) {
         heading("suServiceHead", Tr("The feedback service"));
-        AddNav(side_, View::Replies, Tr("Standard replies"));
-        AddNav(side_, View::Products, Tr("Apps and libraries"));
-        AddNav(side_, View::Numbers, Tr("Numbers"));
+        AddNav(View::Replies, Tr("Standard replies"));
+        AddNav(View::Products, Tr("Apps and libraries"));
+        AddNav(View::Numbers, Tr("Numbers"));
     }
     side_->AddStretchSpacer(1);
     auto portal = CreateButton("suPortal", 0, 0, 0, Ui::kControlHeight + 4, Tr("Operator pages..."));
@@ -247,10 +309,13 @@ void SupportWindow::UpdateNav() {
     portal->layoutItem.SetFlexShrink(0);
     portal->SetFollowTheme(true);
     portal->SetThemeVariant(ButtonVariant::Ghost);
-    portal->SetTooltip(Tr("What is decided on the store's own pages - apps, ads, affiliates, payouts - opens in the browser"));
+    portal->SetTooltip(Tr("The store's own pages for the team, in the browser: who has which role, the news, the figures"));
     portal->onClick = [this]() { OpenURL(waiting_.url.empty() ? settings_.signInUrl : waiting_.url); };
     side_->AddChild(portal);
     if (place > 0) side_->ScrollToVertical(place);
+    if (focused)
+        for (const Nav& nav : navs_)
+            if (nav.view == focused->first && nav.desk == focused->second) window_->SetFocusedElement(nav.button.get());
 }
 
 // ===========================================================================
@@ -293,6 +358,14 @@ void SupportWindow::Forget() {
     everything_.sort = "new";
     new_ = 0;
     replies_.clear();
+    mailboxes_.clear();
+    mailbox_.clear();
+    kinds_.clear();
+    desk_.clear();
+    deskList_ = DeskList{};
+    deskHead_.clear();
+    deskFilter_.clear();
+    deskWords_.clear();
     trail_.clear();
     pages_ = 1;
     ++listTurn_;
@@ -335,14 +408,19 @@ void SupportWindow::SignOut() {
 }
 
 void SupportWindow::ReadMe(std::function<void()> then) {
-    async_.Run([store = Store()]() { return store.Me(); },
-               [this, token = settings_.token, then = std::move(then)](const Result<Operator>& me) {
+    async_.Run([store = Store()]() {
+                   Result<Operator> me = store.Me();
+                   return std::make_pair(me, me ? store.DeskKinds() : Result<std::vector<DeskKind>>::Fail(me.error));
+               },
+               [this, token = settings_.token, then = std::move(then)](const std::pair<Result<Operator>, Result<std::vector<DeskKind>>>& got) {
+                   const Result<Operator>& me = got.first;
                    if (token != settings_.token) return;   // somebody else's answer by now
                    if (!me) {
                        Failed(me.error);
                        return;
                    }
                    me_ = me.Value();
+                   if (got.second) kinds_ = got.second.Value();
                    UpdateAccount();
                    UpdateNav();
                    if (then) then();
@@ -359,8 +437,11 @@ void SupportWindow::Connect() {
         // After a session that was over the same person goes on where they were; to another one nothing of it is shown.
         drafts_.Of(me_.id);
         const Opened before = std::exchange(afterSignIn_, Opened{});
-        if (me_.Opens("feedback")) LoadReplies();
-        ShowView(view_);
+        if (me_.Opens("feedback")) {
+            LoadReplies();
+            LoadMailboxes();
+        }
+        ShowView(view_, desk_);
         if (!me_.twoFactor && !me_.twoFactorDue.empty())
             SetNotice(TrF("Every operator needs two-factor sign-in. Set it up on your account's page in the browser until {0}: after that day your roles are closed.",
                           DayText(me_.twoFactorDue)));
@@ -371,6 +452,16 @@ void SupportWindow::Connect() {
                    if (token != settings_.token || !products || products.Value().empty()) return;
                    products_ = products.Value();
                    if (view_ == View::Everything) FillFilter();
+               });
+}
+
+// Where mail comes in and becomes a conversation: what the questions can be narrowed to.
+void SupportWindow::LoadMailboxes() {
+    async_.Run([talk = Talk()]() { return talk.Mailboxes(); },
+               [this, token = settings_.token](const Result<std::vector<UltraFeedback::Mailbox>>& mailboxes) {
+                   if (token != settings_.token || !mailboxes) return;
+                   mailboxes_ = mailboxes.Value();
+                   if (view_ == View::Help) FillFilter();
                });
 }
 

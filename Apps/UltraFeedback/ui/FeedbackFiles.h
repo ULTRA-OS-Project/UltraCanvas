@@ -1,7 +1,7 @@
 // Apps/UltraFeedback/ui/FeedbackFiles.h
 // The files of an item - a screenshot, a log - as both applications handle
 // them: picked with the file dialog and read, listed with their sizes, shown
-// (a picture, a text) and saved. Every file goes through
+// (a picture, a text, a PDF) and saved. Every file goes through
 // UltraCanvasFileLoader.
 //
 // Author: UltraCanvas Framework / ULTRA OS
@@ -44,9 +44,21 @@ std::string Names(const std::vector<PickedFile>& files);
 
 // Whether Show has something to show for a file of that name.
 bool Showable(const std::string& name);
+// A picture, a text or a PDF, in a dialog. Nothing of the file runs: a
+// picture is decoded, a text shown as text, a PDF drawn page by page.
+void Show(UltraCanvas::UltraCanvasWindowBase* parent, const std::string& name, const std::vector<uint8_t>& bytes);
+void ShowPicture(UltraCanvas::UltraCanvasWindowBase* parent, const std::string& title, const std::vector<uint8_t>& bytes);
 
 // Fetches a file; runs on a worker thread.
 using Fetch = std::function<Result<std::vector<uint8_t>>(const Attachment&)>;
+using FetchOne = std::function<Result<std::vector<uint8_t>>()>;
+
+// One file: what is read of it ("shot.png (120 KB)"), and with `fetch`
+// "Open", where there is something to show for its `name`, and "Save" under
+// that name. `note` is read over the two buttons: what opening it does.
+std::shared_ptr<UltraCanvas::UltraCanvasContainer>
+MakeFileRow(const std::string& id, UltraCanvas::UltraCanvasWindowBase* parent, Async& async, const std::string& text, const std::string& name, FetchOne fetch,
+            std::function<void(const std::string&)> notice, const std::string& note = {});
 
 // An item's files, a row each: the name, the size, and for whoever may fetch
 // it "Open" (a picture or a text, shown in a dialog) and "Save". `notice`

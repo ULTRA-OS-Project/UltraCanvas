@@ -178,7 +178,11 @@ HttpCall UltraNetCall() {
         request.method = asked.method == "POST" ? UltraNetHttpMethod::Post : asked.method == "PUT" ? UltraNetHttpMethod::Put
                        : asked.method == "DELETE" ? UltraNetHttpMethod::Delete : UltraNetHttpMethod::Get;
         request.options.httpsOnlyRedirects = true;
-        request.options.maxReceiveSize = int64_t(1) << 20;
+        request.options.maxReceiveSize = asked.largest > 0 ? asked.largest : int64_t(1) << 20;
+        if (asked.largest > 0) {
+            request.options.timeoutMs = -1;
+            request.options.stallTimeoutMs = 30000;
+        }
         request.headers.Set("Accept", kJson);
         if (!asked.authorization.empty()) request.headers.Set("Authorization", asked.authorization);
         if (asked.method == "POST" || asked.method == "PUT") {

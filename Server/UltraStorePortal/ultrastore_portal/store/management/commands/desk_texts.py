@@ -24,7 +24,9 @@ HEAD = """// Apps/UltraAdminSupport/ui/DeskTexts.cpp
 // portal newer than this application - is shown as it came.
 // Author: UltraCanvas Framework / ULTRA OS
 
-#include "SupportUi.h"
+#include "DeskPage.h"
+
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <map>
 
