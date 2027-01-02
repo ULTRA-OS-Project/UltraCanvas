@@ -33,9 +33,12 @@
   #include <dlfcn.h>
   #if defined(__APPLE__)
     #include <mach-o/dyld.h>
+    #include <pthread.h>
   #endif
   #if defined(__linux__)
     #include <sys/auxv.h>
+    #include <sys/syscall.h>
+    #include <unistd.h>
   #endif
 #endif
 
@@ -214,9 +217,11 @@ std::string Resolve(Module module, Api& api) {
 // Before the program's statics and libduckdb's own are torn down: see
 // DuckdbCloseAtExit. On a thread of its own: the ending one's
 // per-thread objects are destroyed already, DuckDB's among them, and
-// closing a database there can crash.
+// closing a database there can crash. Called twice where the main thread is
+// watched, and then the first call does it all.
 void AtExit() {
     Loaded& library = Library();
+    if (library.exiting.load()) return;
     if (!ThreadsAreGone()) {
         try {
             std::thread([&library] {
@@ -230,6 +235,41 @@ void AtExit() {
     }
     library.exiting.store(true);
 }
+
+#if defined(__linux__) || defined(__APPLE__)
+
+// An exit handler alone comes too late there. What was registered last runs
+// first, and a function's static object is registered as it is built: DuckDB 2
+// builds many of its own only as a statement first needs them (the format of a
+// result, its keywords, what an INSERT counts distinct values with), long after
+// the handler. So they went first, and a query still running used them: it
+// crashed about one time in fifty. But before any handler or static, exit()
+// destroys the thread-local objects of the thread that calls it. So the main
+// thread, which ends nearly every program, has one that closes DuckDB.
+// Nothing like it on Windows: there DuckDB's statics go with its DLL, last.
+bool OnMainThread() {
+  #if defined(__APPLE__)
+    return pthread_main_np() != 0;
+  #else
+    return static_cast<pid_t>(syscall(SYS_gettid)) == getpid();
+  #endif
+}
+
+struct MainThreadEnd {
+    // With no DuckDB loaded, nothing to do - and if another thread loads it
+    // still, its exit handler is there.
+    ~MainThreadEnd() { if (Library().ready.load()) AtExit(); }
+};
+
+// As this library is loaded, since the main thread may never use DuckDB itself.
+[[maybe_unused]] const bool kMainThreadIsWatched = [] {
+    if (!OnMainThread()) return false;
+    thread_local MainThreadEnd end;
+    (void)end;
+    return true;
+}();
+
+#endif
 
 // Loads `path` and takes it into use; `why` says what is wrong with it. A
 // library that turned out unusable stays loaded: unloading one that has
