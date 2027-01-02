@@ -16068,6 +16068,34 @@ Callbacks: `onRecordingStateChanged`, `onLevelChanged(peak, rms)`,
 `onLiveFrame(frame)`, `onSilenceDetected`, `onClipping`,
 `onMaxDurationReached`, `onError`, `onPermissionChanged`.
 
+#### The computer's own sound
+
+`AudioCaptureConfig::source` says what is recorded: a microphone
+(`AudioCaptureSource::Microphone`, the default) or what the computer plays
+(`AudioCaptureSource::SystemOutput`), every program together, as the default
+output plays it - a screen recording's sound:
+
+```cpp
+if (UltraCanvasAudioDevices::CanCaptureSystemOutput()) {
+    AudioCaptureConfig cfg;
+    cfg.source = AudioCaptureSource::SystemOutput;
+    cfg.sampleRate = 48000;
+    cfg.channels = 2;
+    cfg.mode = AudioCaptureMode::Live;
+    auto r = CreateAudioRecorderWithConfig(cfg);
+    r->onLiveFrame = [](const AudioLiveFrame& f) { /* mix, encode */ };
+    r->Open();
+    r->Start();
+}
+```
+
+`CanCaptureSystemOutput()` is true on Windows (WASAPI loopback) and on Linux
+with PulseAudio or PipeWire's PulseAudio service (the default output's monitor),
+false on macOS and where no sound server runs. `deviceId` is not read, and the
+microphone permission is not asked for. Nothing may arrive while nothing plays
+(Windows), so a program that needs a continuous track fills in the silence
+itself, as UltraSnip's `SoundMixer` does.
+
 #### Live frames and live capture mode
 
 `onLiveFrame` delivers every captured frame as it arrives, in either mode —
@@ -30834,7 +30862,8 @@ never to "every desktop".
 | `CaptureScreenImage(image, &error)` | The whole screen as pixels in memory, in a `DesktopScreenImage`: `width`, `height`, `stride` and `pixels`, four bytes a pixel in memory order B, G, R, unused — cairo's RGB24, the QR scanner's `BGRA32` — so a row goes to either without a copy; `x`, `y` where its top-left corner lies on the screen, and `scale`, its pixels per unit of `ListScreens` (1 except on macOS, the captured display's backing scale there) - `x / scale`, `y / scale`, `width / scale`, `height / scale` is the picture's place in the units a window is placed in. Nothing is written anywhere; for a caller that must not leave a file behind (UltraAuthenticator reads an enrolment QR code off the screen this way, and a PNG of it would be the seed in the clear). False with the reason, and `image` empty. |
 | `CaptureWindowImage(id, maxWidth, maxHeight, image, &error)` | A small picture of one window of `ListWindows`, for a taskbar's previews: no larger than `maxWidth` x `maxHeight` (the window's proportions kept, never enlarged, shrunk by averaging so text thins out rather than breaking up), in the same `DesktopScreenImage` layout. On Windows the window draws itself into the picture (`PrintWindow` with `PW_RENDERFULLCONTENT`), so a window that others cover shows its own content; on Wayland the compositor copies the window (`ext-image-copy-capture-v1` of the window's `ext-foreign-toplevel-image-capture-source`, the window found on `ext-foreign-toplevel-list-v1` by its app id and title; wlroots 0.19 and later - sway 1.11, labwc, river - niri and others offer it, and elsewhere the answer is false with the reason), with the same result; on X11 it is the window's rectangle of the screen, which shows whatever lies on top of it; macOS has none yet. A minimized window has no picture. False with the reason, and `image` empty. Any thread: UltraDesktop takes its previews on a worker. |
 | `ShowWindowThumbnail(destination, source, x, y, width, height)` / `HideWindowThumbnail(handle)` | A live picture of window `source`, drawn by the compositor into `destination` (a window of this program's) inside that rectangle of its client area, in physical pixels, the source's proportions kept and centred, and kept up to date. Unlike `CaptureWindowImage` it shows a minimized window as it last looked - also one minimized before the program started. Windows only (DWM's `DwmRegisterThumbnail`, what Explorer's taskbar thumbnails are); 0 elsewhere or on failure, and the caller captures instead. The handle ends with `HideWindowThumbnail` or with the destination window. UI thread. |
-| `CaptureScreenArea(x, y, width, height, image, &error)` | One rectangle of the screen - `x`, `y`, `width`, `height` in the pixels of `ListScreens` (macOS: in a display's own pixels, as `CaptureScreenImage` counts them - a monitor of `ListScreens` times its `scale`, not its points; where displays of different scales make a rectangle fit two of them, the display captured whole last is taken) - as pixels in memory, in the same `DesktopScreenImage` layout; the rectangle is clipped to the screen, and `image.x` / `image.y` say where the pixels came from (`CaptureScreenImage` sets them too: 0,0 on X11, the virtual screen's origin on Windows, which is negative when a monitor lies left of or above the primary). Cheaper than the whole screen and a crop - `XGetImage` of that much, a `BitBlt` of that much, on macOS a stream of that much once the same rectangle is asked for again within a second - which is what a screen recorder taking twenty frames a second of one window needs. False with the reason (a rectangle wholly off the screen among them), and `image` empty. |
+| `CaptureScreenArea(x, y, width, height, image, &error, withPointer = false)` | One rectangle of the screen - `x`, `y`, `width`, `height` in the pixels of `ListScreens` (macOS: in a display's own pixels, as `CaptureScreenImage` counts them - a monitor of `ListScreens` times its `scale`, not its points; where displays of different scales make a rectangle fit two of them, the display captured whole last is taken) - as pixels in memory, in the same `DesktopScreenImage` layout; the rectangle is clipped to the screen, and `image.x` / `image.y` say where the pixels came from (`CaptureScreenImage` sets them too: 0,0 on X11, the virtual screen's origin on Windows, which is negative when a monitor lies left of or above the primary). Cheaper than the whole screen and a crop - `XGetImage` of that much, a `BitBlt` of that much, on macOS a stream of that much once the same rectangle is asked for again within a second - which is what a screen recorder taking twenty frames a second of one window needs. False with the reason (a rectangle wholly off the screen among them), and `image` empty. `withPointer` draws the mouse pointer into the picture where it is, in the shape it has, as a recording shows it; where `CanCapturePointer()` is false the picture comes without it. |
+| `CanCapturePointer()` | Whether `CaptureScreenArea` can draw the mouse pointer: Windows, macOS, X11 with the XFixes extension, and a Wayland compositor with `wlr-screencopy` (labwc, Sway, Hyprland) whose monitors it can copy - not GNOME or KDE on Wayland. It asks the window system: once for a settings page or the start of a recording, not for every frame. |
 | `DefaultScreenshotPath()` | `<Pictures>/Screenshots/Screenshot 2026-09-29 14.05.31.png` — the user's Pictures folder from `GetWellKnownUserFolders`, the home directory when there is none. Dots in the time, since a colon is not a file-name character on Windows. |
 | `DefaultRecordingPath()` | `<Videos>/Screen Recordings/Screen recording 2026-09-29 14.05.31.mp4` — the user's Videos folder, the home directory when there is none. Only names the file; the recorder (UltraSnip) creates the directory. |
 
@@ -31178,6 +31207,40 @@ the sound card behind the endpoint. Both stay false where the system does not
 say and the name does not give it away: a Windows driver that plays the jack
 under the loudspeaker's own endpoint cannot be told from the loudspeaker.
 
+### The microphones and the cameras
+
+Every microphone together, and every camera together, switched off and on for
+all programs - a desktop's privacy switch, not one program's own mute button:
+
+```cpp
+DesktopAudioInput microphones = UltraCanvasDesktopShell::ReadAudioInput();
+std::string error;
+if (microphones.available && !microphones.muted)
+    UltraCanvasDesktopShell::SetAudioInputsMuted(true, &error);
+
+DesktopCameras cameras = UltraCanvasDesktopShell::ReadCameras();
+if (cameras.switchable && !cameras.off) {
+    // May wait while the system asks for a password: not on the UI thread.
+    std::thread([] {
+        std::string reason;
+        UltraCanvasDesktopShell::SetCamerasOff(true, &reason);
+    }).detach();
+}
+```
+
+| Call | Meaning |
+|---|---|
+| `ReadAudioInput()` | A `DesktopAudioInput { available, muted, count, device, error }`: whether there is a microphone, whether every one of them is switched off, how many there are (-1 where nothing could say) and the default one's name. What a loudspeaker plays (PulseAudio's monitor sources) is no microphone and is not counted. `available` is false with `error` saying why when there is none or no sound server answers. |
+| `SetAudioInputsMuted(muted, &error)` | Mute or unmute every microphone in the sound server: a program that is listening goes on, and hears silence. |
+| `ReadCameras()` | A `DesktopCameras { count, off, switchable, asksForPassword, device, error }`: how many cameras there are, the switched-off ones included, whether every one of them is off, whether `SetCamerasOff` can switch them and whether the system will ask for an administrator's password first. `error` says why they cannot be switched, or that there is none. |
+| `SetCamerasOff(off, &error)` | Switch every camera off or on. Takes as long as a person needs for the password. |
+
+| Platform | Microphones | Cameras |
+|---|---|---|
+| Linux (X11 and Wayland) | every source of PulseAudio, or of PipeWire's PulseAudio service, that is no monitor | the USB device's `authorized` switch in sysfs: the camera is gone for every program, one that is filming included, until it is switched on, plugged in again or the computer restarts, and its built-in microphone with it. Written directly where the file is writable (a distribution's udev rule), else through `pkexec`, which asks for the password (`asksForPassword`). A camera that is not connected by USB cannot be switched |
+| Windows | the mute of every active capture endpoint | the account's own privacy setting (Settings > Privacy & security > Camera) in the consent store. A program that is already filming may keep its picture. Not where an administrator has switched the cameras off for the whole computer, and not in a copy from the Microsoft Store, whose registry writes stay its own |
+| macOS, Android, WebAssembly | none: `available` false with the reason | none: `switchable` false with the reason |
+
 ### Notices
 
 A count an application publishes for the desktop to show: UltraMail publishes
@@ -31307,12 +31370,12 @@ the shell they are free.
 
 | Platform | Backend |
 |---|---|
-| Linux, BSD | `x11`: the EWMH root-window properties every window manager on ULTRA OS and the Linux desktops maintains (`_NET_CLIENT_LIST_STACKING`, `_NET_ACTIVE_WINDOW`, `_NET_WM_DESKTOP`, `_NET_CURRENT_DESKTOP`, …); actions as the client messages the specification prescribes, so the manager decides how a window is raised or closed; the screenshot through `XGetImage` on the root window into a BGRx buffer, which `CaptureScreenImage` hands over as is and `CaptureScreen` writes with cairo's PNG writer; the monitors from RandR (`XRRGetMonitors`); the monitor on its own connection with `PropertyChangeMask` on the root, sleeping in `poll()` on it and a wake pipe; a global shortcut as a passive `XGrabKey` on the root window (with the Caps Lock and Num Lock variants), on a connection and thread of its own the same way, and `BadAccess` reported as "another program holds it"; the Super tap through XInput2's raw key events on that connection. The queries open a connection of their own, so they run from any thread and without an UltraCanvas window (the headless `UltraDesktop --windows`). The end of the session and the lock through logind on the system bus (`OS/Linux/UltraCanvasLinuxDesktopShellSession.cpp`), the loudspeaker through libpulse loaded at run time (`UltraCanvasLinuxDesktopShellAudio.cpp`), the notification area (`UltraCanvasLinuxTrayHost.cpp`) as a StatusNotifierWatcher and host on the D-Bus session bus through GDBus, on a private connection and a `GMainContext` of its own: items' properties over `org.freedesktop.DBus.Properties`, pixmaps written through cairo as PNG files in the disk cache's `desktop-icons` folder (`$XDG_CACHE_HOME/UltraCanvas`, named after their pixels and swept by its rule), theme names through the item's `IconThemePath` and `FindDesktopIconFile`, dbusmenu menus (`com.canonical.dbusmenu`) as data, clicks as `Activate` / `SecondaryActivate` / `ContextMenu` at the pointer read from the query connection; refused while another watcher owns the name. No switch at sign-in: the session owns that. |
-| Linux on Wayland (`-DULTRACANVAS_WAYLAND=ON`) | `wayland` (`OS/Linux/Wayland/UltraCanvasWaylandDesktopShell.cpp`), phases 1 and 2 of `WaylandDesktopShellProposal.md`: the monitors from the compositor's `wl_output`s (position, mode and scale; the first announced is the primary, Wayland naming none), the devices from the same procfs and sysfs probes as X11, the keyboard layout from the seat's xkb keymap; the session's end and lock, the loudspeaker and the notification area are the shared Linux files above, a tray click reported at the last pointer position in the shell's own window (a Wayland client knows no screen position). The window list and its monitor are `wlr-foreign-toplevel-management`, the virtual desktops `ext-workspace-v1` (labwc 0.8.3 or later; it ties no window to a desktop, so a window's desktop is unknown and `MoveWindowToVirtualDesktop` answers false), `ReserveScreenEdges` the layer-shell zones of the program's own desktop window; checked on Debian 13 in the ULTRA OS session. The screenshot and the global shortcuts go through the desktop portals; `xdg-desktop-portal-wlr` has no GlobalShortcuts, so there the shortcuts answer false with the reason and the compositor's key bindings run `UltraDesktop --command` instead. `GetWindowBounds`, `MoveWindowTo` and `GetPointerPosition` answer false: no protocol tells a client those. `CaptureWindowImage` is the compositor's copy of the window through `ext-image-copy-capture-v1` (with `ext-image-capture-source-v1` and `ext-foreign-toplevel-list-v1`, the three XML files carried under `OS/Linux/Wayland/protocols/`), into a `wl_shm` buffer, each step given a second and a half. |
-| Windows | `win32` (`OS/MSWindows/UltraCanvasWindowsDesktopShell.cpp` and `UltraCanvasWindowsTrayHost.cpp`), with Explorer running beside UltraDesktop or with UltraDesktop as the shell: the window list from `EnumWindows`, filtered as Explorer's taskbar filters (visible; `WS_EX_APPWINDOW`, or unowned and no tool window), cloaked windows on the current desktop left out, the shell's own windows listed with `skipTaskbar`; titles through `InternalGetWindowText`, which sends nothing, so a hung program cannot block the list; actions asynchronous (`ShowWindowAsync`, a posted `SC_CLOSE`), and activation through `SetForegroundWindow`; virtual desktops as described above; the screenshot through `BitBlt` of the whole virtual screen into a 32-bit DIB, already the BGRx layout; the edges as appbars or the work area; the devices from the consent store, Core Audio, the power status and the keyboard layout; the monitor through WinEvent hooks and a registry notification, pumping its own thread's messages in `MsgWaitForMultipleObjectsEx`; a global shortcut through `RegisterHotKey`, an exclusive one (`StartExclusive`) and the Win key's tap through a `WH_KEYBOARD_LL` hook; the monitors from `EnumDisplayMonitors`; the application list from the Start menu and the shell's *Applications* folder, Store applications started through `IApplicationActivationManager`; the switch at sign-in through the `Run` key or the account's shell setting and UltraCanvasShellGuard; the notification area as a `Shell_TrayWnd` of its own, reading the `WM_COPYDATA` `Shell_NotifyIcon` sends — `NOTIFYICONDATAW` in its 32-bit layout behind a two-word header, the layout every replacement shell reads; the end of the session through `ExitWindowsEx`. Executable, shortcut and tray icons are extracted into PNG files in the disk cache's `desktop-icons` folder (`%LOCALAPPDATA%\UltraCanvas`) and swept by its rule. |
-| macOS, Android, WebAssembly | `null` (on Android in desktop mode the embedded host below answers the windows, the screen and the applications): `IsAvailable()` false, every window and desktop query empty (the screens and the pointer too, except on macOS, below), `CaptureScreen`, `CaptureScreenImage` (except on macOS, below), `UltraCanvasGlobalShortcut::Start`, `UltraCanvasTrayHost::Start`, `EndSession`, `LockSession` and the loudspeaker calls fail with a reason (`ReadAudioOutput` answers `available` false); the application list, launcher and notices still work. |
+| Linux, BSD | `x11`: the EWMH root-window properties every window manager on ULTRA OS and the Linux desktops maintains (`_NET_CLIENT_LIST_STACKING`, `_NET_ACTIVE_WINDOW`, `_NET_WM_DESKTOP`, `_NET_CURRENT_DESKTOP`, …); actions as the client messages the specification prescribes, so the manager decides how a window is raised or closed; the screenshot through `XGetImage` on the root window into a BGRx buffer, which `CaptureScreenImage` hands over as is and `CaptureScreen` writes with cairo's PNG writer; the pointer in a `CaptureScreenArea` through XFixes (`XFixesGetCursorImage`, drawn over the picture); the monitors from RandR (`XRRGetMonitors`); the monitor on its own connection with `PropertyChangeMask` on the root, sleeping in `poll()` on it and a wake pipe; a global shortcut as a passive `XGrabKey` on the root window (with the Caps Lock and Num Lock variants), on a connection and thread of its own the same way, and `BadAccess` reported as "another program holds it"; the Super tap through XInput2's raw key events on that connection. The queries open a connection of their own, so they run from any thread and without an UltraCanvas window (the headless `UltraDesktop --windows`). The end of the session and the lock through logind on the system bus (`OS/Linux/UltraCanvasLinuxDesktopShellSession.cpp`), the loudspeaker through libpulse loaded at run time (`UltraCanvasLinuxDesktopShellAudio.cpp`), the notification area (`UltraCanvasLinuxTrayHost.cpp`) as a StatusNotifierWatcher and host on the D-Bus session bus through GDBus, on a private connection and a `GMainContext` of its own: items' properties over `org.freedesktop.DBus.Properties`, pixmaps written through cairo as PNG files in the disk cache's `desktop-icons` folder (`$XDG_CACHE_HOME/UltraCanvas`, named after their pixels and swept by its rule), theme names through the item's `IconThemePath` and `FindDesktopIconFile`, dbusmenu menus (`com.canonical.dbusmenu`) as data, clicks as `Activate` / `SecondaryActivate` / `ContextMenu` at the pointer read from the query connection; refused while another watcher owns the name. No switch at sign-in: the session owns that. |
+| Linux on Wayland (`-DULTRACANVAS_WAYLAND=ON`) | `wayland` (`OS/Linux/Wayland/UltraCanvasWaylandDesktopShell.cpp`), phases 1 and 2 of `WaylandDesktopShellProposal.md`: the monitors from the compositor's `wl_output`s (position, mode and scale; the first announced is the primary, Wayland naming none), the devices from the same procfs and sysfs probes as X11, the keyboard layout from the seat's xkb keymap; the session's end and lock, the loudspeaker and the notification area are the shared Linux files above, a tray click reported at the last pointer position in the shell's own window (a Wayland client knows no screen position). The window list and its monitor are `wlr-foreign-toplevel-management`, the virtual desktops `ext-workspace-v1` (labwc 0.8.3 or later; it ties no window to a desktop, so a window's desktop is unknown and `MoveWindowToVirtualDesktop` answers false), `ReserveScreenEdges` the layer-shell zones of the program's own desktop window; checked on Debian 13 in the ULTRA OS session. The screenshot and the global shortcuts go through the desktop portals; `xdg-desktop-portal-wlr` has no GlobalShortcuts, so there the shortcuts answer false with the reason and the compositor's key bindings run `UltraDesktop --command` instead. `GetWindowBounds`, `MoveWindowTo` and `GetPointerPosition` answer false: no protocol tells a client those. `CaptureWindowImage` is the compositor's copy of the window through `ext-image-copy-capture-v1` (with `ext-image-capture-source-v1` and `ext-foreign-toplevel-list-v1`, the three XML files carried under `OS/Linux/Wayland/protocols/`), into a `wl_shm` buffer, each step given a second and a half. `CaptureScreenArea` is the compositor's copy of the monitor through `wlr-screencopy-unstable-v1` where it offers that, with the pointer where asked, and the screenshot portal elsewhere, which has no pointer. |
+| Windows | `win32` (`OS/MSWindows/UltraCanvasWindowsDesktopShell.cpp` and `UltraCanvasWindowsTrayHost.cpp`), with Explorer running beside UltraDesktop or with UltraDesktop as the shell: the window list from `EnumWindows`, filtered as Explorer's taskbar filters (visible; `WS_EX_APPWINDOW`, or unowned and no tool window), cloaked windows on the current desktop left out, the shell's own windows listed with `skipTaskbar`; titles through `InternalGetWindowText`, which sends nothing, so a hung program cannot block the list; actions asynchronous (`ShowWindowAsync`, a posted `SC_CLOSE`), and activation through `SetForegroundWindow`; virtual desktops as described above; the screenshot through `BitBlt` of the whole virtual screen into a 32-bit DIB, already the BGRx layout; the pointer in a `CaptureScreenArea` drawn into it with `GetCursorInfo` and `DrawIconEx`; the edges as appbars or the work area; the devices from the consent store, Core Audio, the power status and the keyboard layout; the monitor through WinEvent hooks and a registry notification, pumping its own thread's messages in `MsgWaitForMultipleObjectsEx`; a global shortcut through `RegisterHotKey`, an exclusive one (`StartExclusive`) and the Win key's tap through a `WH_KEYBOARD_LL` hook; the monitors from `EnumDisplayMonitors`; the application list from the Start menu and the shell's *Applications* folder, Store applications started through `IApplicationActivationManager`; the switch at sign-in through the `Run` key or the account's shell setting and UltraCanvasShellGuard; the notification area as a `Shell_TrayWnd` of its own, reading the `WM_COPYDATA` `Shell_NotifyIcon` sends — `NOTIFYICONDATAW` in its 32-bit layout behind a two-word header, the layout every replacement shell reads; the end of the session through `ExitWindowsEx`. Executable, shortcut and tray icons are extracted into PNG files in the disk cache's `desktop-icons` folder (`%LOCALAPPDATA%\UltraCanvas`) and swept by its rule. |
+| macOS, Android, WebAssembly | `null` (on Android in desktop mode the embedded host below answers the windows, the screen and the applications): `IsAvailable()` false, every window and desktop query empty (the screens and the pointer too, except on macOS, below), `CaptureScreen`, `CaptureScreenImage` (except on macOS, below), `UltraCanvasGlobalShortcut::Start`, `UltraCanvasTrayHost::Start`, `EndSession`, `LockSession` and the loudspeaker's, the microphones' and the cameras' calls fail with a reason (`ReadAudioOutput` answers `available` false); the application list, launcher and notices still work. |
 | macOS: the applications | `OS/MacOS/UltraCanvasMacOSApplications.mm` (`ULTRACANVAS_DESKTOPSHELL_NATIVE_APPLICATIONS`): the application list from the bundles and their `Info.plist`, icons drawn from `NSWorkspace iconForFile:` into PNG files in the disk cache's `desktop-icons` folder (`~/Library/Caches/UltraCanvas`, swept by its rule), launch through `NSWorkspace`; on any thread. The rest of the backend is the `null` one above. |
-| macOS: the screen capture | `OS/MacOS/UltraCanvasMacOSScreenCapture.mm` (`ULTRACANVAS_DESKTOPSHELL_NATIVE_CAPTURE`): `CaptureScreen`, `CaptureScreenImage` and `CaptureScreenArea` through ScreenCaptureKit's `SCScreenshotManager` (macOS 14; `CGDisplayCreateImage` is obsolete from the macOS 15 SDK on). One display, whole, at its own pixels (a Retina display at twice its points), without the pointer: for `CaptureScreen` and `CaptureScreenImage` the display the mouse pointer is on (`CGGetDisplaysWithPoint`; the main one, with the menu bar, where that cannot be told), for `CaptureScreenArea` the display the rectangle lies on. The picture's `x`, `y` are the display's place in points times its backing scale (0,0 for the main display) and `scale` is that scale. A display at a time, as the system's own selection takes it: every display has pixels of its own, and with *Displays have separate Spaces* a window - the picker's - cannot span two. macOS asks the person once for *Screen & System Audio Recording* (Privacy & Security): until it is allowed the capture fails with that reason, the first try opens the system's request, and the program needs starting again once it is granted. The call waits for ScreenCaptureKit (ten seconds at most), so it may be made from the UI thread. A recording asks `CaptureScreenArea` for one rectangle many times a second: the second such call within a second opens an `SCStream` of that rectangle alone (the display with a source rectangle, B G R A in sRGB, at most thirty frames a second, without the pointer), and the calls after it return the stream's newest frame without waiting - a copy of the area's rows instead of a screenshot of the whole display converted and cropped. While the screen does not change the stream sends no new picture and the newest one stays the answer. A single call, the calls until the stream's first frame, and every call after a stream that could not be opened or delivered another size than asked for (not tried again for thirty seconds) take the screenshot as before. The stream closes itself two seconds after the last call, and when another rectangle is asked for. Its frames are CoreMedia sample buffers of CoreVideo pixel buffers, so the library links both frameworks beside ScreenCaptureKit. |
+| macOS: the screen capture | `OS/MacOS/UltraCanvasMacOSScreenCapture.mm` (`ULTRACANVAS_DESKTOPSHELL_NATIVE_CAPTURE`): `CaptureScreen`, `CaptureScreenImage` and `CaptureScreenArea` through ScreenCaptureKit's `SCScreenshotManager` (macOS 14; `CGDisplayCreateImage` is obsolete from the macOS 15 SDK on). One display, whole, at its own pixels (a Retina display at twice its points), without the pointer unless `CaptureScreenArea` is asked for it (ScreenCaptureKit's `showsCursor`): for `CaptureScreen` and `CaptureScreenImage` the display the mouse pointer is on (`CGGetDisplaysWithPoint`; the main one, with the menu bar, where that cannot be told), for `CaptureScreenArea` the display the rectangle lies on. The picture's `x`, `y` are the display's place in points times its backing scale (0,0 for the main display) and `scale` is that scale. A display at a time, as the system's own selection takes it: every display has pixels of its own, and with *Displays have separate Spaces* a window - the picker's - cannot span two. macOS asks the person once for *Screen & System Audio Recording* (Privacy & Security): until it is allowed the capture fails with that reason, the first try opens the system's request, and the program needs starting again once it is granted. The call waits for ScreenCaptureKit (ten seconds at most), so it may be made from the UI thread. A recording asks `CaptureScreenArea` for one rectangle many times a second: the second such call within a second opens an `SCStream` of that rectangle alone (the display with a source rectangle, B G R A in sRGB, at most thirty frames a second, with the pointer where `withPointer` asks for it), and the calls after it return the stream's newest frame without waiting - a copy of the area's rows instead of a screenshot of the whole display converted and cropped. While the screen does not change the stream sends no new picture and the newest one stays the answer. A single call, the calls until the stream's first frame, and every call after a stream that could not be opened or delivered another size than asked for (not tried again for thirty seconds) take the screenshot as before. The stream closes itself two seconds after the last call, and when another rectangle is asked for. Its frames are CoreMedia sample buffers of CoreVideo pixel buffers, so the library links both frameworks beside ScreenCaptureKit. |
 | macOS: the displays and the pointer | `OS/MacOS/UltraCanvasMacOSScreens.cpp` (`ULTRACANVAS_DESKTOPSHELL_NATIVE_SCREENS`): `GetScreenSize`, `ListScreens` and `GetPointerPosition` through Quartz Display Services (`CGGetActiveDisplayList`, `CGDisplayBounds`, `CGMainDisplayID`) and `CGEventGetLocation`, in points of the global display space, y down from the main display's top-left corner - the units `UltraCanvasMacOSWindow` places a window in; each display's `scale` is its backing scale, the current mode's pixels across over its points across. On any thread; no permission is asked. |
 
 The split is `ULTRACANVAS_DESKTOPSHELL_NATIVE`, decided in
@@ -85397,7 +85460,11 @@ stays marked, for the user to choose. The correction must be
 The capitals of the word are kept: `Teh` becomes `The`. Words the options skip
 (`shouldSkipRange` included), added or ignored words are never corrected, nor is
 any while most of the text is flagged: it is in another language than the
-dictionary. `GetAutoCorrection(word)` tells what a word would become.
+dictionary. With automatic language detection on, a word that another installed
+dictionary knows is not corrected either while the text has no more than
+`minimumWords` words: *danke* is not made *dance* at the start of a German text
+that is still checked against English. `GetAutoCorrection(word)` tells what a
+word would become.
 
 ```cpp
 SpellAutoCorrectOptions correcting = spell.GetAutoCorrectOptions();
@@ -85765,7 +85832,9 @@ textArea->onSpellLanguageSuggested = [](const std::string& languageCode) {
 ```
 
 A detection is not repeated at every keystroke: per element, its finding is
-remembered until the text has grown by half or the language changes. Switch
+remembered until the text has grown by half or the language changes. One that
+found no language while the last word was still being typed is repeated as soon
+as that word is whole, because half a word is in no dictionary. Switch
 only for the element the user is working in - two open documents in two
 languages would otherwise take turns switching the shared dictionary back and
 forth. UltraTexter acts only on the active tab.
@@ -130040,7 +130109,7 @@ vault.Lock();                                       // wipes the derived key
 | Taking turns | `Use(function)`, `UseWithPassphrase(passphrase, function)` - opens this vault's file, runs the function, closes it again, under the lock every `DeviceKeyVault` in the process shares. The process has **one** open UltraVault store, so two vaults in one program (two messenger providers, say) take turns in it; a vault unlocked directly keeps working too - it re-opens its own file before each read or write when another vault took the store meanwhile (see below) |
 | Unlocking | `TryAutoUnlock()`, `Unlock(passphrase) -> UnlockStatus`, `GetLastUnlockStatus()` (why the last attempt left it closed), `DescribeUnlockStatus(status)` (that, in English words, for a log), `UnlockStatusText(status)` from `UltraVaultText.h` (in the person's language, for a window), `PersistDeviceKey(passphrase)`, `IsUnlocked()`, `Lock()`, `Exists()`, `VaultPath()` |
 | A Primary Password | `NeedsPassphrase()` (a vault without a device key: it opens only with its passphrase), `ChangePassphrase(current, new, keepAsDeviceKey)`, `NewDeviceKey()`, `ForgetDeviceKey()` - see below |
-| Secrets | `Store(account, secret)`, `Retrieve(account, out)`, `Has(account)`, `Holds(account)` (whether there is one, without opening the file each time - see below), `Remove(account)`, `KeyFor(account)` |
+| Secrets | `Store(account, secret)`, `Retrieve(account, out)`, `Has(account)`, `Holds(account)` (whether there is one, without opening the file each time - see below), `Remove(account)`, `KeyFor(account)`, `ListNames(names)` (the name of every entry under this vault's prefix, without it - to find the secrets of accounts the application no longer has; no secret is read) |
 | OAuth2 token sets | `StoreOAuthTokens`, `RetrieveOAuthTokens`, `HasOAuthTokens`, `RemoveOAuthTokens`, `MethodFor(account) -> SignInMethod` |
 
 `UnlockStatus` tells a wrong master password (`WrongPassphrase` — also what a
@@ -132133,8 +132202,8 @@ An export reads files; a recording takes frames as they happen. A screen
 recorder, a window capture or a camera hands `VideoFXFrameRecorder` one
 frame at a time with the moment it was taken, and the recorder encodes it
 into the file at once - the file grows while the recording runs and is
-complete after `Close()`. No sound: the microphone and loudspeaker capture
-stay the application's for now.
+complete after `Close()`. Sound is recorded the same way, from samples the
+program hands over.
 
 ```cpp
 VideoFXFrameRecorder recorder;
@@ -132165,6 +132234,30 @@ short - the program killed, the machine off - still plays up to its last
 keyframe. `GetFrameCount`, `GetDuration`, `GetWidth` / `GetHeight` and
 `GetEncoderName` describe the recording so far. UltraSnip (`Apps/UltraSnip`)
 records the screen with it.
+
+**Sound.** Set `audioSampleRate` and the file gets a sound track; the
+microphone or the loudspeaker is captured by the program (UltraCanvas's
+`UltraCanvasAudioRecorder` in live mode does both), and the samples go to
+`PushAudio` with the time of the first one:
+
+```cpp
+settings.audioSampleRate = 48000;          // 48000 suits every container
+settings.audioChannels = 2;                // interleaved float samples
+recorder.Open("recording.mp4", settings);
+// on the thread that pushes the frames
+recorder.PushAudio(samples, framesInBlock, secondsOfTheFirst);
+```
+
+Time works as it does for the picture. Blocks that follow each other are
+joined without a seam, and a difference of up to a fiftieth of a second is the
+capture's jitter and is ignored; a longer gap is filled with silence, and
+samples for a time already written are left out. `Close` fills a track that
+ends before the picture with silence. The codec is the container's usual one
+(AAC for MP4, MOV and MKV, Opus for WebM, MP3 for AVI) unless `audioCodec`
+names another; `audioBitRate` 0 is the codec's usual rate. One recorder is
+used from one thread at a time, so sound captured on a device's own thread is
+queued and pushed from the recording's. `HasAudio` and `GetAudioDuration`
+describe the track.
 
 ## One-line helpers
 
@@ -134072,14 +134165,6 @@ UltraAuthenticator (the printed recovery code keeps working meanwhile).
   browser has, here too.
 
 ==============================================================================
-FILE: Docs/UltraAccount/changelog.d/network-error-languages.md
-==============================================================================
-
-- **A lost connection, and a sign-in that the browser did not complete, are
-  explained in the system's language**, no longer in the network library's
-  English.
-
-==============================================================================
 FILE: Docs/UltraAffiliates/README.md
 ==============================================================================
 
@@ -134367,13 +134452,6 @@ UltraFeedback target, so building one of them alone builds it too.
 Drafts kept while offline, and a notification while UltraFeedback is not
 running (the email covers that). The team's side is
 [UltraFeedback Admin](../UltraFeedbackAdmin/README.md).
-
-==============================================================================
-FILE: Docs/UltraFeedback/changelog.d/network-error-languages.md
-==============================================================================
-
-- **A lost connection is explained in the system's language** when a report
-  cannot be sent, no longer in the network library's English.
 
 ==============================================================================
 FILE: Docs/UltraFeedbackAdmin/README.md
@@ -135678,9 +135756,32 @@ with *Save as* (a copy under another name) and *Open folder*. The file is
 written as it goes, so a recording cut short by a crash or a power cut still
 plays up to its last seconds.
 
-Not yet: sound (the microphone, the loudspeaker), the pointer in the
-recording, and a recording on a build whose VideoFX has no FFmpeg - *Start*
-says so then, and pictures still work.
+*Settings > Videos > Recording* says what is in the recording besides the
+picture, each with a tick of its own:
+
+- **Computer's sound** - what the loudspeaker plays, every program together.
+  On at first. Windows (WASAPI loopback) and Linux (PulseAudio, or PipeWire
+  through its PulseAudio service). macOS has no such source, so the tick is
+  grey there, as it is on a computer without a sound server.
+- **Microphone** - the system's default one. Off at first, because a recording
+  that listens without being asked to would be a surprise. With it on, a
+  recording does not start while no microphone is connected or the microphone
+  is switched off (UltraDesktop's microphone icon), and the message says which
+  it is and where to switch it off: an explanation recorded without its voice
+  would be noticed only afterwards.
+- **Mouse pointer** - drawn where it is, in the shape it has. On at first.
+  Windows, macOS, X11 with the XFixes extension, and Wayland compositors with
+  `wlr-screencopy` (labwc, Sway, Hyprland - ULTRA OS's own session is labwc).
+  GNOME and KDE on Wayland do not offer it, so the tick is grey there.
+
+Both sounds are mixed into one track (48 kHz stereo; AAC in MP4 and Matroska,
+Opus in WebM), and a pause is left out of the sound as it is of the picture.
+When the computer's sound cannot be opened the recording is made without it,
+and when the microphone goes away in the middle the picture goes on; the status
+line says so after *Stop*. With both ticks off the file has no sound track.
+
+Not yet: a recording on a build whose VideoFX has no FFmpeg - *Start* says so
+then, and pictures still work.
 
 ## Settings
 
@@ -135693,7 +135794,7 @@ is saved.
 |---|---|
 | Pictures > File type | The type a picture is written as. The useful ones come first - PNG, JPEG XL, AVIF, HEIC, WebP, JPEG - each greyed when this build cannot write it, and *Another type* lists every other picture type this build writes. *Settings for .type* opens the type's own quality and compression settings, the same ones the framework's Save dialog keeps for every application. The clipboard always gets a PNG. A type the build cannot write falls back to PNG and says so. |
 | Pictures > Saving | Whether every picture is written as it is taken, whether it goes to the clipboard, and the folder it is written to (*Choose folder*, or back to Pictures/Screenshots). |
-| Videos > Recording | The recording's container - MP4 with H.264, Matroska with H.264, WebM with VP9, each greyed when the build's FFmpeg lacks the encoder - the frame rate (5 to 60 a second) and the folder. |
+| Videos > Recording | The recording's container - MP4 with H.264, Matroska with H.264, WebM with VP9, each greyed when the build's FFmpeg lacks the encoder - the frame rate (5 to 60 a second), what is in the recording besides the picture (*Computer's sound*, *Microphone*, *Mouse pointer*; see *Videos*) and the folder. |
 | Display > Mouse pointer magnification glass | The glass that shows the pixels around the pointer enlarged while you choose an area (see *The magnification glass*): whether it shows, how much it enlarges - 2x, 3x, 4x, 5x or 6x; 4x unless you change it - and how large it is (100 to 400 pixels, 180 at first). |
 | Behaviour > After a snip | Whether the UltraSnip window appears with the result after a snip started from the desktop's button, the shortcut or the command line, or stays out of the way: the picture is saved and copied and nothing appears (a recording still shows its bar). A snip taken from the window always returns to it. |
 
@@ -135719,14 +135820,28 @@ change is kept in the settings folder and shows at the next start.
 |---|---|
 | `ui/UltraSnipTypes.h` | The request: shape, kind, delay, as JSON between starts |
 | `ui/UltraSnipCapture.*` | No UI: the monitors a whole-screen capture shows and their pictures made small (`ScreensInShot`, `ShrinkToFit`), where the recording bar goes, files written and copied; the rectangle from a drag, the crop of a capture into RGBA and the topmost window under a point are the framework's `ScreenArea` (`UltraCanvasScreenAreaPicker.h`), named here as before |
-| `ui/UltraSnipSettings.*` | The settings file, through `UltraCanvasAppSettings`: the picture and video types and folders, the frame rate, the after-snip behaviour, the magnification glass; the paths of a new snip |
+| `ui/UltraSnipSettings.*` | The settings file, through `UltraCanvasAppSettings`: the picture and video types and folders, the frame rate, the sound and the pointer of a recording, the after-snip behaviour, the magnification glass; the paths of a new snip |
 | `ui/UltraSnipSettingsDialog.*` | The settings window: `UltraCanvasTreeView` of pages on the left, a page of `UltraCanvasRadio` / `UltraCanvasCheckbox` / `UltraCanvasSlider` / `UltraCanvasDropdown` controls on the right, the notes block at the foot - UltraFiler's settings window's skeleton |
 | *(framework)* `UltraCanvasScreenAreaPicker` | The selection: a borderless window the size of the screen showing the frozen capture (`UltraCanvasImageElement`) under the marquee element (the dimming, the rectangle and its size, the crosshair, the outlined window, the hint). It was `ui/UltraSnipOverlay.*`; it moved to the framework so ChatCube's screenshot button uses the same one - `Docs/UltraCanvas/UltraCanvasScreenAreaPicker.md` |
-| `ui/UltraSnipRecorder.*` | The recording thread: `CaptureScreenArea` at the frame rate into `VideoFXFrameRecorder`; the clock that leaves pauses out |
+| `ui/UltraSnipRecorder.*` | The recording thread: `CaptureScreenArea` at the frame rate, with the pointer where asked, into `VideoFXFrameRecorder`; the clock that leaves pauses out |
+| `ui/UltraSnipSound.*` | The recording's sound: `SoundMixer` lays what each source delivers on the recording's clock, fills in silence where nothing plays and mixes them (no device in it, so `Tests/UltraSnipSoundTest.cpp` runs it); `UltraSnipSound` opens the computer's sound and the microphone through `UltraCanvasAudioRecorder` in live mode |
 | `ui/UltraSnipScreenChooser.*` | Which monitor a whole-screen snip takes: a window kept above the dimmed screen with an `UltraCanvasButton` a monitor (its part of the capture as the icon, its number as the text) and *All*; the monitors and their pictures come from `ScreensInShot` and `ShrinkToFit` in `ui/UltraSnipCapture.*` |
 | `ui/UltraSnipRecordingBar.*` | The floating bar: a notification-type window (above everything, never taking the keyboard) with the time, Pause / Resume and Stop |
 | `ui/UltraSnipWindow.*` | The window: the bar (`UltraCanvasButton`, two `UltraCanvasSegmentedControl`s, an `UltraCanvasDropdown`), the result (`UltraCanvasImageElement` / `UltraCanvasMediaViewer`), the actions and the Settings button, and the capture step by step |
 | `main.cpp` | The command line and the single instance |
+
+==============================================================================
+FILE: Docs/UltraSnip/changelog.d/recording-sound-and-pointer.md
+==============================================================================
+
+- **Recordings have sound.** What the loudspeaker plays is recorded with the
+  picture (Windows and Linux), and the microphone too once *Settings > Videos >
+  Recording > Microphone* is ticked. Both are mixed into one track, and a pause
+  is left out of it. A recording that is to have the microphone does not start
+  while none is connected or it is switched off, and says so.
+- **The mouse pointer is in the recording**, in the shape it has: Windows, macOS,
+  X11 and ULTRA OS's Wayland session. *Settings > Videos > Recording > Mouse
+  pointer* switches it off. GNOME and KDE on Wayland do not offer it.
 
 ==============================================================================
 FILE: Docs/FontFinder/README.md
@@ -135927,13 +136042,6 @@ installer, the filters and the settings. `Tests/FontFinderTests.cpp` (with
 `BUILD_TESTS`) checks them against a small signed mirror built in the test.
 It covers the refused lists, a folder mirror and an HTTP one with its 304,
 and installing and removing on Linux into a temporary `XDG_DATA_HOME`.
-
-==============================================================================
-FILE: Docs/FontFinder/changelog.d/network-error-languages.md
-==============================================================================
-
-- **A lost connection is explained in the system's language** when a font
-  mirror cannot be reached, no longer in the network library's English.
 
 ==============================================================================
 FILE: Docs/UltraCharMap/README.md
@@ -137560,6 +137668,7 @@ Webcam, Microphone, Loudspeaker, Battery and Task Manager.
 |---|---|---|
 | red dot | a device is on, or a link is down | the webcam is in use, the microphone is recording, Bluetooth is on; no network link; Wi-Fi present but not joined |
 | yellow dot | activity | the loudspeaker is playing, the VPN is up |
+| struck-through symbol | switched off | the microphones or the cameras are switched off for every program |
 | grey pill | a count or a value | unread mail, attached USB devices, the battery level (green while charging, red at 15 % and below), the keyboard layout |
 
 The tooltips say it in words, such as "Wi-Fi: HomeNet" or
@@ -137571,9 +137680,23 @@ A click opens the program for that icon:
 |---|---|
 | Email | UltraMail |
 | Internet/LAN, VPN, Wi-Fi | UltraNetMonitor |
-| USB, Keyboard, Webcam | DeviceExplorer |
+| USB, Keyboard | DeviceExplorer |
+| Webcam, Microphone | a panel that says what is connected and in use, with a switch (below) |
 | Loudspeaker | the volume panel (section 4.9) |
-| Bluetooth, Microphone, Battery, Task Manager | the Task Manager |
+| Bluetooth, Battery, Task Manager | the Task Manager |
+
+**Switching the microphone or the camera off.** Click the icon; the panel
+begins with *All microphones* or *All cameras* and the button *Switch off*.
+The icon is then struck through, and the same button switches them on again.
+
+- With the microphones off, every program hears silence. A call goes on, but
+  nobody hears you.
+- With the cameras off, no program can use one. On Linux the camera disappears
+  from the system until you switch it on again, and the system asks for the
+  administrator's password first; a camera's built-in microphone goes with it.
+  Only cameras connected by USB can be switched, which most built-in ones are.
+  On Windows a program that is already filming may keep its picture until you
+  close it.
 
 When there are many virtual desktops on a small screen, the panel scrolls: a
 chevron marks where more icons are, and a click on it or the mouse wheel
@@ -138774,6 +138897,7 @@ stands for all UltraFiler windows.
   | red dot | a device is on, or a link is down | webcam in use, microphone recording, Bluetooth powered; Internet/LAN with no link, Wi-Fi present but not joined |
   | green dot | a link is up | Wi-Fi joined |
   | yellow dot | activity | loudspeaker playing, VPN up |
+  | struck-through symbol | switched off | all microphones, all cameras |
   | grey pill | a count or a value | Email unread (from UltraMail), chat messages unread (from ChatCube, while it runs), notifications unread (from UltraNotifications, while it runs), USB devices attached, battery percentage (green while charging, red from the first warning level down - 25 % unless changed), keyboard layout - a wide pill grows inward, so "100" stays on the screen |
 
   The battery's icon itself shows the charge, read every 2 seconds: its
@@ -138864,6 +138988,28 @@ stands for all UltraFiler windows.
   keyboard, webcam, microphone and battery a panel saying what is attached
   or in use with a button on to Device Explorer or the Task Manager, the
   loudspeaker its volume panel, and the last icon the Task Manager.
+- **Microphone and webcam, switched off**: their panels begin with *All
+  microphones* / *All cameras* and a *Switch off* button (*Switch on* once they
+  are off). It is for every program and every device at once, and the icon is
+  struck through for as long as it lasts. While a panel is open it follows what
+  happens: a program that starts or stops listening shows within three seconds.
+  - *Microphones* are muted in the sound server - PulseAudio or PipeWire on
+    Linux, every capture endpoint on Windows. A program that is listening goes
+    on and hears silence. What the loudspeaker plays is no microphone and is
+    left alone, so a recording of the computer's sound still has it.
+  - *Cameras* on Linux are taken from the system through the USB device's
+    `authorized` switch: gone for every program, one that is filming included,
+    until they are switched on, plugged in again or the computer restarts. The
+    switch belongs to the administrator, so the panel says that it *asks for
+    the administrator's password* (`pkexec`) unless a distribution has made it
+    writable. A camera's built-in microphone goes with it, and a camera that is
+    not connected by USB cannot be switched: the panel says so.
+  - On Windows the cameras' switch is the person's own privacy setting
+    (Settings > Privacy & security > Camera); a program that is already filming
+    may keep its picture until it is restarted. Where an administrator has
+    switched the cameras off for the whole computer, or UltraDesktop runs from
+    the Microsoft Store, the panel says why it cannot switch them.
+  - Not on macOS, where UltraDesktop is no shell.
 - **USB**: the USB panel lists the drives plugged in (USB sticks, external
   disks, memory cards - never the system's own) with their size and where
   they are mounted, each with *Safely remove*: its volumes are unmounted once
@@ -139877,16 +140023,23 @@ same.
 | Super+V | taken by Windows' own clipboard history while Explorer runs, so the clipboard panel opens from its bar button instead; free instead of Explorer |
 | Other monitors | beside Explorer, Explorer's desktop shows there; instead of Explorer, UltraDesktop's wallpaper; either way UltraDesktop's bars on the monitors that are given some |
 | RAM disc | UltraFiler's RAM disc - an ImDisk drive, or a folder in `%TEMP%` without ImDisk, which UltraFiler's dialog says |
-| Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
+| Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, switching the microphones off through their endpoints' mute and the cameras through the account's privacy setting, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
 
 ==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/network-error-languages.md
+FILE: Docs/UltraDesktop/changelog.d/microphone-and-camera-switch.md
 ==============================================================================
 
-- **A lost connection is explained in the system's language** in the radio and
-  in the widgets that read a feed, no longer in the network library's English.
+- **The microphone and the camera can be switched off from the bar.** The
+  microphone's and the webcam's panel begin with a *Switch off* button for all of
+  them at once, for every program; the icon is struck through until they are
+  switched on again. Linux and Windows. On Linux the camera's switch asks for the
+  administrator's password, reaches cameras connected by USB and takes the
+  camera's built-in microphone with it; on Windows a program that is already
+  filming may keep its picture.
+- The microphone's and the webcam's panels follow what happens while they are
+  open.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
@@ -142129,11 +142282,12 @@ folder.
 | Tests | `Tests/UltraMail/test_senderidentity.cpp`, `test_threatscan.cpp`, `test_contacts.cpp`, `test_localstore.cpp`, `test_preferences.cpp`, `test_messagefilter.cpp`; `AccountBarClickTest.cpp` and `FolderTreeTest.cpp` (the counters as filters, in a window) |
 
 ==============================================================================
-FILE: Docs/UltraMail/changelog.d/network-error-languages.md
+FILE: Docs/UltraMail/changelog.d/account-removal.md
 ==============================================================================
 
-- **A sign-in in the browser that fails says why in the system's language**
-  (called off, declined, no answer in time, no connection).
+- **Removing an account deletes everything kept for it on this computer.** Its S/MIME certificate and private key stayed in the vault, and the messages waiting in its outbox stayed in the queue, where UltraMail kept trying to send them. Both now go with the account, and a message of it that is queued behind one being sent does not go out any more. *Remove account* says so beforehand when messages are waiting.
+  - What a mail check that was still running writes back after the removal, and the password of an account removed while the vault was locked, is deleted at the next start. Until now it stayed for good.
+  - What an account removed with an earlier version left behind - messages in the outbox, its S/MIME certificate and key, a password - is found and deleted once, at the first start after the update. Those messages are not sent.
 
 ==============================================================================
 FILE: Docs/UltraVideo/README.md
@@ -142982,13 +143136,6 @@ and its reference from the shadow, the newsletter's e-mail mode of the
 emitter, the Markdown block, and
 everything of the server tier (Phase 2): forms and newsletter sign-ups on a
 static site need a form service until then.
-
-==============================================================================
-FILE: Docs/UltraPress/changelog.d/network-error-languages.md
-==============================================================================
-
-- **A lost connection is explained in the system's language** when publishing
-  to a server or a cloud fails, no longer in the network library's English.
 
 ==============================================================================
 FILE: Docs/Legal/Privacy/ChatCube.de.md
@@ -144039,8 +144186,8 @@ every statement in it is true of both.
 
 | File | Product | Status |
 |---|---|---|
-| `UltraMail.md` | UltraMail, English | draft 1.4, needs the bracketed items and legal review |
-| `UltraMail.de.md` | UltraMail, German (the version a German consumer can rely on) | draft 1.4, same |
+| `UltraMail.md` | UltraMail, English | draft 1.5, no open items; needs legal review (what to confirm is in its review note) |
+| `UltraMail.de.md` | UltraMail, German (the version a German consumer can rely on) | draft 1.5, same |
 | `ChatCube.md` | ChatCube and its relay, English | draft 0.2, needs the bracketed items and legal review; the open questions are in [`../Terms/README.md`](../Terms/README.md) |
 | `ChatCube.de.md` | ChatCube and its relay, German | draft 0.2, same |
 | `UltraPress.md` | UltraPress, English - the program of 0.8, which contacts the web host the user configures and nothing else | draft 0.5, needs the bracketed items and legal review; the German version and the server-tier sections follow with the features |
@@ -144080,7 +144227,8 @@ checks both.
 The website shows the current text; the repository keeps the history. Convert
 with `pandoc Docs/Legal/Privacy/UltraMail.md -o UltraMail.html` or paste the
 Markdown into the site's editor. Fill the bracketed items first; a published
-declaration with `[…]` in it is worse than none.
+declaration with `[…]` in it is worse than none. The *Review status* note at
+the top is for us and stays out of the published page.
 
 Store listings (Microsoft Store, Mac App Store, Google Play, Flathub) and the
 Google OAuth consent screen each ask for a privacy-policy URL: give them the
@@ -144162,7 +144310,7 @@ FILE: Docs/Legal/Privacy/UltraMail.de.md
 
 # Datenschutzerklärung — UltraMail
 
-**Version 1.4 (Entwurf zur rechtlichen Prüfung) · 23. Dezember 2026**
+**Version 1.5 (Entwurf zur rechtlichen Prüfung) · 1. Januar 2027**
 
 Diese Erklärung beschreibt, welche personenbezogenen Daten die Anwendung
 **UltraMail** verarbeitet, wo diese Verarbeitung stattfindet, welche Dritten
@@ -144170,27 +144318,25 @@ sie zu welchem Zweck kontaktiert und welche Rechte Sie nach der
 Datenschutz-Grundverordnung (DSGVO) haben. Sie wird unter www.ultraos.eu
 veröffentlicht und gilt für UltraMail unter Linux, Windows, macOS und
 ULTRA OS. Sie gilt nicht für die Website selbst, für andere
-ULTRA-OS-Anwendungen oder für Online-Dienste von ULTRA OS; diese haben jeweils
-eine eigene Erklärung.
+ULTRA-OS-Anwendungen oder für Online-Dienste von ULTRA OS wie den UltraStore,
+das ULTRA-OS-Konto und die ULTRA OS Cloud.
 
 > **Prüfstatus.** Dieser Text wurde aus dem Quellcode und der Dokumentation
-> von UltraMail erstellt. Die Angaben in eckigen Klammern (`[…]`) sind
-> auszufüllen, und der gesamte Text ist vor der Veröffentlichung anwaltlich zu
-> prüfen.
+> von UltraMail 0.10.119 erstellt. Er hat keine offenen Angaben mehr, ist aber
+> noch nicht anwaltlich geprüft. In der Prüfung zu bestätigen: dass kein
+> Datenschutzbeauftragter zu benennen ist (§ 38 BDSG; andernfalls nennt
+> Abschnitt 1 die Kontaktdaten); wer den Anmeldedienst hostet und ob Abschnitt
+> 5.2 dieses Unternehmen nennen muss; und der Speicheranbieter hinter der
+> ULTRA OS Cloud (Abschnitt 5.6), bevor dieser Dienst öffnet.
 
 ## 1. Verantwortlicher
 
-ULTRA OS Development GmbH
-An den Klippen 23
-57462 Olpe
+ULTRA OS Development GmbH  
+An den Klippen 23  
+57462 Olpe  
 Deutschland
 
-E-Mail: [privacy@ultraos.eu]
-Geschäftsführung: […]
-Handelsregister: […]
-
-Ein Datenschutzbeauftragter ist nicht bestellt, da keine Pflicht zur
-Bestellung besteht [in der rechtlichen Prüfung bestätigen].
+E-Mail: [info@ultraos.eu](mailto:info@ultraos.eu)
 
 ## 2. Das Wichtigste in Kürze
 
@@ -144203,9 +144349,12 @@ Bestellung besteht [in der rechtlichen Prüfung bestätigen].
   Nutzungsstatistiken, Absturzberichte oder Telemetrie**, enthält **keine
   Werbung** und führt **keine Update-Prüfung** durch, die unsere Server
   kontaktieren würde. Die ULTRA OS Development GmbH erhält, speichert oder
-  sieht über UltraMail keine Ihrer Daten - mit einer Ausnahme: Die Anmeldung
-  im Browser bei Gmail, Outlook oder Yahoo läuft über unseren Anmeldedienst,
-  der nichts aufbewahrt (Abschnitt 5.2).
+  sieht weder Ihre Post noch Ihre Kontakte oder Ihre Passwörter. Zwei
+  Funktionen nutzen einen Server von uns: Die Anmeldung im Browser bei Gmail,
+  Outlook oder Yahoo läuft über unseren Anmeldedienst, der keine Adresse und
+  kein Token speichert (Abschnitt 5.2), und eine Datei wird bei uns
+  gespeichert, wenn Sie sie selbst in ein Konto bei der ULTRA OS Cloud
+  hochladen (Abschnitt 5.6).
 - UltraMail kontaktiert für bestimmte Funktionen eine kleine Zahl **anderer
   Server** (Ermittlung der Servereinstellungen Ihres Anbieters, Anmeldung bei
   Gmail, Outlook oder Yahoo, Herunterladen von Absender-Symbolen, Laden von
@@ -144231,12 +144380,12 @@ neuen Ort.
 | Kontoeinstellungen | Ihr Name, Ihre E-Mail-Adresse, Servernamen, Ports und Verschlüsselungseinstellungen Ihres Anbieters, Ihre Signatur, das Abrufintervall | `mail.db`, verschlüsselt (siehe 3.1) |
 | Zugangsdaten | Ihr Kontopasswort, App-Passwort oder die OAuth2-Token aus der Anmeldung im Browser; das S/MIME-Zertifikat mit privatem Schlüssel, falls Sie eines für signierte und verschlüsselte Post importieren (siehe 5.11) | `vault/ultramail.vault`, verschlüsselt (siehe 3.1) |
 | Nachrichten | Die Kopfzeilen der Nachrichten in Ihren Ordnern (der Index) und der vollständige Inhalt (Text, HTML, Anhänge) der von UltraMail abgerufenen Nachrichten, eine Datei je Nachricht | `mail.db`, `mail/<Konto>/`, verschlüsselt (siehe 3.1) |
-| Anhänge | Ein Anhang, den Sie öffnen, wird als unverschlüsselte Kopie für die Anzeige ausgepackt; diese Kopien werden bei jedem Start entfernt | `attachments/` |
+| Anhänge | Ein Anhang, den Sie öffnen, wird als unverschlüsselte Kopie für die Anzeige ausgepackt; diese Kopien werden bei jedem Start entfernt | `cache/attachments/` |
 | Postausgang | Von Ihnen geschriebene und gesendete Nachrichten, bis der Server sie angenommen hat | `outbox.db`, verschlüsselt (siehe 3.1) |
 | Entwürfe | Nachrichten, die Sie ohne Senden geschlossen und behalten haben („Diese E-Mail im Entwürfe-Ordner speichern?“), mit ihren Anhängen, bis Sie sie senden oder löschen. An Ihren Mailserver werden sie nicht übertragen | `drafts.db`, verschlüsselt (siehe 3.1) |
-| Kontakte | Ihr Adressbuch: Namen, E-Mail-Adressen, Telefonnummern, Organisationen und Notizen, die Sie eingeben, sowie die aus Ihrer eigenen Post abgeleiteten Angaben „wartet auf Antwort“ und „angeschrieben“. Zwei Arten von Kontakten legt UltraMail selbst an: die Personen, denen Sie schreiben, und bekannte Dienste (ein Shop, ein Paketdienst), deren Post Ihr Mailserver als echt bestätigt hat. Andere Absender werden nicht aufgenommen | `contacts.db`, verschlüsselt (siehe 3.1) |
+| Kontakte | Ihr Adressbuch: Namen, E-Mail-Adressen, Telefonnummern, Organisationen und Notizen, die Sie eingeben, sowie die aus Ihrer eigenen Post abgeleiteten Angaben „wartet auf Antwort“ und „angeschrieben“. Zwei Arten von Kontakten legt UltraMail selbst an: die Personen, denen Sie schreiben, und bekannte Dienste (ein Shop, ein Paketdienst), deren Post Ihr Mailserver als echt bestätigt hat. Andere Absender werden nicht aufgenommen. Die Adresse eines Kontakts, den Sie löschen, merkt sich UltraMail, damit eingehende Post ihn nicht wieder anlegt | `contacts.db`, verschlüsselt (siehe 3.1) |
 | Absender-Symbole | Symbole der Dienste und Websites, die Ihnen schreiben (siehe 5.4) | `cache/sender-icons/` |
-| Einstellungen | Ihre Einstellungen, darunter welche Absender Bilder aus dem Netz laden dürfen und welchen Websites Sie vertrauen | `preferences.ini` |
+| Einstellungen | Ihre Einstellungen, darunter die Adressen der Absender, denen Sie vertrauen oder die Sie blockieren, welche Absender Bilder aus dem Netz laden dürfen und welchen Websites Sie vertrauen | `preferences.ini` |
 | Eigenes Wörterbuch | Die Wörter, die Sie beim Schreiben dem Wörterbuch hinzufügen. Die Rechtschreibung wird auf Ihrem Rechner geprüft, von der Prüfung von Windows oder macOS oder mit den unter Linux installierten Wörterbüchern; UltraMail überträgt dafür keinen Text. Die Datei teilen sich die UltraCanvas-Anwendungen | `UltraCanvas/UserDictionary.txt` neben dem UltraMail-Ordner |
 | Ersetzungsliste | Die Abkürzungen, die Sie selbst eintragen, und der Text, der sie bei der Eingabe ersetzt („mfg“ → „Mit freundlichen Grüßen“), unverschlüsselt gespeichert. Die Datei teilen sich die UltraCanvas-Anwendungen | `UltraCanvas/ReplacementList.txt` neben dem UltraMail-Ordner |
 | Cloud-Speicherkonten | Die Cloud-Speicherkonten, die Sie für „Cloud-Link anhängen“ hinzufügen (siehe 5.6) | `cloud.db`, verschlüsselt (siehe 3.1) |
@@ -144244,6 +144393,9 @@ neuen Ort.
 | Zeitprotokoll | Ein Protokoll, was UltraMail gerade tut und wie lange jeder Schritt dauert, zur Leistungsdiagnose. Es nennt Konten, Ordner und Zeiten, keine Nachrichteninhalte. Es wird bei jedem Start geleert und verlässt Ihr Gerät nie. `ULTRAMAIL_TRACE=0` schaltet es ab | `trace.log` |
 | Letzte Verbindung | Der Zeitpunkt, zu dem UltraMail zuletzt einen Mailserver erreicht hat | `last-connected` |
 | Absturzabbild (nur Windows) | Stürzt UltraMail ab: das Speicherabbild des Programms in diesem Moment, das Windows zur Diagnose schreibt. Es kann Teile der gerade geöffneten Nachrichten enthalten. Es bleibt auf Ihrem Gerät, solange Sie es nicht selbst weitergeben | `%LOCALAPPDATA%\UltraCanvas\CrashDumps\` |
+
+Was die Tabelle nicht als verschlüsselt bezeichnet, ist eine einfache Datei,
+die Ihr Benutzerkonto auf dem Rechner lesen kann.
 
 Eigene OpenPGP-Schlüssel bewahrt UltraMail nicht auf: Für OpenPGP verwendet
 es die Schlüssel im GnuPG-Schlüsselbund auf Ihrem Rechner (siehe 5.11).
@@ -144258,7 +144410,7 @@ Tresor wird auf eine von zwei Arten entsperrt:
 - mit einer **Geräteschlüsseldatei** daneben, die nur Ihr Benutzerkonto auf
   dem Rechner lesen kann (die Voreinstellung; UltraMail startet dann ohne
   Nachfrage); oder
-- mit einem **Hauptpasswort** (Primary Password), das Sie unter
+- mit einem **Hauptpasswort**, das Sie unter
   *Einstellungen → Datenschutz → Hauptpasswort* festlegen. Es wird nie
   gespeichert, der Geräteschlüssel wird entfernt, und UltraMail fragt bei
   jedem Start danach, bevor es etwas liest. Wenn Sie es vergessen, kann
@@ -144281,8 +144433,17 @@ nichts auf dem Rechner ohne dieses. Ein Datenordner aus einer Version vor
 Nur Sie und jeder, der Zugriff auf Ihr Benutzerkonto auf dem Rechner oder auf
 eine Sicherung des gesamten Datenordners hat; mit einem Hauptpasswort nur,
 wer auch dieses kennt. UltraMail lädt den Datenordner nirgendwohin hoch,
-synchronisiert oder kopiert ihn nicht. Das Entfernen eines Kontos in UltraMail
-löscht dessen Nachrichten und Zugangsdaten; das Löschen des Datenordners
+synchronisiert oder kopiert ihn nicht.
+
+Das Entfernen eines Kontos in UltraMail löscht alles, was UltraMail für dieses
+Konto auf Ihrem Rechner aufbewahrt: seine Nachrichten, seine Entwürfe und die
+im Postausgang wartenden Nachrichten, seine Einstellungen und seine
+Zugangsdaten - das Passwort, die Anmelde-Token und das S/MIME-Zertifikat mit
+privatem Schlüssel. Was in diesem Moment nicht gelöscht werden kann, weil der
+Tresor gesperrt ist oder gerade Post abgerufen wird, wird beim nächsten Start
+von UltraMail oder beim nächsten Öffnen des Tresors gelöscht. Das Adressbuch
+gehört allen Ihren Konten gemeinsam und bleibt erhalten. Die Post auf dem
+Server Ihres Anbieters ist nicht betroffen. Das Löschen des Datenordners
 entfernt alles, was UltraMail kennt.
 
 ### 3.3 Unsere Rolle
@@ -144374,33 +144535,51 @@ höchstens zehn Minuten im Arbeitsspeicher und speichert nichts - kein Token,
 keine Adresse - auf der Festplatte; sein Webserver protokolliert die üblichen
 Verbindungsdaten (Ihre IP-Adresse, Zeitpunkt, Pfad), löscht das Protokoll
 nach 14 Tagen und hält den Autorisierungscode daraus heraus. Ist die Anmeldung so
-eingerichtet, dass sie direkt mit einem eigenen OAuth-Client läuft (Abschnitt
-3 von `Docs/UltraMail/AccountSetup.md`), wird der Dienst nicht kontaktiert.
+eingerichtet, dass sie direkt mit einem eigenen OAuth-Client läuft (wie das
+geht, beschreibt die Dokumentation des Projekts), wird der Dienst nicht
+kontaktiert.
 
 **Übermittelte Daten:** die von Ihnen eingegebene E-Mail-Adresse (als
 Anmeldehinweis) und alles, was Sie auf der Seite des Anbieters eingeben, an
 den Anbieter; der Name des Anbieters, diese Adresse, der einmalige Code und
 die Tokens im Durchlauf sowie Ihre IP-Adresse an den Anmeldedienst.
-**Empfänger:** Google LLC, Microsoft Corporation oder Yahoo (Oath Holdings
-Inc.) als eigene Verantwortliche nach ihren eigenen Datenschutzerklärungen;
-und die ULTRA OS Development GmbH als Betreiberin des Anmeldedienstes
-(Abschnitt 1).
+**Empfänger:** Google, Microsoft oder Yahoo als eigener Verantwortlicher
+(welches Unternehmen der Gruppe in Ihrem Land verantwortlich ist, nennt die
+Datenschutzerklärung des Anbieters); und die ULTRA OS Development GmbH als
+Betreiberin des Anmeldedienstes (Abschnitt 1).
 **Rechtsgrundlage:** Art. 6 Abs. 1 lit. b DSGVO; der Anbieter verlangt
 dieses Verfahren, und der Dienst ist der Weg, auf dem UltraMail es
-durchführt. **Einstellung:** Wo der Anbieter ein App-Passwort anbietet,
-können Sie stattdessen dieses verwenden; dann sind weder die Anmeldung im
-Browser noch der Dienst beteiligt.
+durchführt. Für das Verbindungsprotokoll: Art. 6 Abs. 1 lit. f DSGVO, unser
+Interesse am sicheren Betrieb des Dienstes. **Einstellung:** Wo der Anbieter
+ein App-Passwort anbietet, können Sie stattdessen dieses verwenden; dann sind
+weder die Anmeldung im Browser noch der Dienst beteiligt. Den Zugriff von
+UltraMail können Sie jederzeit in den Einstellungen Ihres Kontos beim
+Anbieter widerrufen.
 
 **Google-Nutzerdaten.** Bei einem so angemeldeten Gmail-Konto erhält
 UltraMail Ihre Gmail-Nachrichten und sendet in Ihrem Namen Post über die
 Server von Google. Es verwendet diese Daten nur, um Ihre Post auf Ihrem Gerät
 anzuzeigen, zu durchsuchen, zu ordnen und zu senden, wie in dieser Erklärung
-beschrieben: Sie werden nur auf Ihrem Gerät gespeichert, nicht an uns oder
-andere übertragen, nicht für Werbung verwendet und von niemandem bei der
-ULTRA OS Development GmbH gelesen. Die Verwendung der von Google-APIs
+beschrieben. Ihre Post wird nur auf Ihrem Gerät gespeichert, nicht an uns
+übertragen, nicht verkauft oder an andere weitergegeben, nicht für Werbung
+verwendet und von niemandem bei der ULTRA OS Development GmbH gelesen. Die
+Tokens laufen wie oben beschrieben durch den Anmeldedienst und werden dort
+nicht gespeichert. Die Verwendung der von Google-APIs
 erhaltenen Informationen durch UltraMail entspricht der
 [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy),
 einschließlich der Anforderungen zur eingeschränkten Nutzung (Limited Use).
+
+**Yahoo-Nutzerdaten.** Bei einem Yahoo-Konto erhält UltraMail Ihre Nachrichten
+aus Yahoo Mail von den Servern von Yahoo und sendet in Ihrem Namen Post über
+sie. Es verwendet diese Daten nur, um Ihre Post auf Ihrem Gerät anzuzeigen, zu
+durchsuchen, zu ordnen und zu senden, und für die Funktionen auf Ihrem Gerät,
+die Abschnitt 5.5 beschreibt. Auf die Yahoo-Kontakte und den Yahoo-Kalender
+greift es nicht zu. Ihre Post wird nur auf Ihrem Gerät gespeichert, nicht an
+uns übertragen, nicht verkauft oder an andere weitergegeben, nicht für
+Werbung, für Nutzerprofile oder Zielgruppen oder auf andere Weise zum
+Geldverdienen verwendet und von niemandem bei der ULTRA OS Development GmbH
+gelesen. Die Tokens der Anmeldung im Browser laufen wie oben beschrieben durch
+den Anmeldedienst und werden dort nicht gespeichert.
 
 ### 5.3 Bilder in HTML-Mails („externe Bilder“)
 
@@ -144409,7 +144588,7 @@ liegen. Das Laden eines solchen Bildes verrät diesem Server, dass und wann die
 Nachricht geöffnet wurde, und Ihre IP-Adresse; Werbe-Mails nutzen das, um
 Öffnungen nachzuverfolgen. UltraMail lädt externe Bilder von unbekannten
 Absendern deshalb **standardmäßig nicht**. Die Voreinstellung
-(*Settings → Privacy → Images*, Einstellungen → Datenschutz → Bilder) ist *nur vertrauenswürdige
+(*Einstellungen → Datenschutz → Bilder*) ist *nur vertrauenswürdige
 Absender*: Bilder laden automatisch nur von Personen in Ihrem Adressbuch, von
 Absendern, die Sie mit „Immer von …“ erlaubt haben, und von Websites, die Sie
 als vertrauenswürdig eingetragen haben. Bei allen anderen fragt eine Leiste im
@@ -144420,7 +144599,7 @@ Lesebereich jedes Mal nach. Sie können die Einstellung auf *nie* oder *immer*
 Server, der das Bild bereitstellt, in dem Moment, in dem Sie (oder die
 Einstellung) es laden. **Empfänger:** der Absender oder dessen
 Hosting-Anbieter. **Rechtsgrundlage:** Ihre Entscheidung (Art. 6 Abs. 1
-lit. a DSGVO). **Einstellung:** *Settings → Privacy → Images*.
+lit. a DSGVO). **Einstellung:** *Einstellungen → Datenschutz → Bilder*.
 
 ### 5.4 Absender-Symbole
 
@@ -144447,20 +144626,19 @@ alle anderen ein Monogramm. Dabei kommen zwei optionale Downloads vor:
 
 Beide Downloads sind **standardmäßig ausgeschaltet**: Eine neue
 Installation kontaktiert niemanden außer Ihrem E-Mail-Anbieter, bis Sie sie
-unter *Settings → Privacy → Sender icons* (Einstellungen → Datenschutz →
-Absender-Symbole) getrennt einschalten (*Download the icons of known
-senders* — Symbole bekannter Absender herunterladen; *Show other senders'
-website icons* — Website-Symbole anderer Absender anzeigen). Ist der erste
-Schalter aus, wird für Abzeichen gar nichts heruntergeladen. Bereits heruntergeladene Symbole werden weiter angezeigt, bis
+unter *Einstellungen → Datenschutz → Absendersymbole* getrennt einschalten
+(*Die Symbole bekannter Absender herunterladen*; *Website-Symbole anderer
+Absender anzeigen*). Ist der erste Schalter aus, wird für Abzeichen gar nichts
+heruntergeladen. Bereits heruntergeladene Symbole werden weiter angezeigt, bis
 Sie den Cache-Ordner löschen.
 
 **Übermittelte Daten:** Ihre IP-Adresse und eine Anfrage nach dem Symbol oder
 der Startseite. **Empfänger:** die Betreiber der jeweiligen Websites.
 **Rechtsgrundlage:** Ihre Einwilligung, erteilt durch Einschalten des
-Schalters und widerrufen durch Ausschalten (Art. 6 Abs. 1 lit. a DSGVO). **Einstellung:** *Settings → Privacy →
-Sender icons*.
+Schalters und widerrufen durch Ausschalten (Art. 6 Abs. 1 lit. a DSGVO).
+**Einstellung:** *Einstellungen → Datenschutz → Absendersymbole*.
 
-### 5.5 Spam- und Phishing-Prüfung
+### 5.5 Spam- und Phishing-Prüfung und andere Funktionen, die Ihre Post lesen
 
 UltraMail bewertet jede eingehende Nachricht auf Anzeichen von Spam und
 Phishing (gefälschte Absenderdomains, Aufforderungen zur Eingabe von
@@ -144469,17 +144647,30 @@ DKIM-/SPF-/DMARC-Prüfungen und andere) und zeigt ein Warnabzeichen. **Diese
 Prüfung läuft vollständig auf Ihrem Gerät.** Kein Nachrichteninhalt, keine
 Adresse und kein Link wird an uns oder an einen Reputationsdienst gesendet.
 
+Auch die anderen Funktionen, die Ihre Nachrichten lesen, arbeiten nur auf
+Ihrem Gerät: die Suche, der Zähler „Wartet auf Antwort“, die Kontakte, die
+UltraMail selbst anlegt (Abschnitt 3), die Schaltfläche, die einen Einmalcode
+aus einer Nachricht kopiert, und das Erkennen von Mailinglisten, die Sie
+abbestellen können (Abschnitt 5.10).
+
 ### 5.6 Einen Cloud-Link anhängen
 
-„Cloud-Link anhängen…“ im Editor lädt eine Datei in ein Cloud-Speicherkonto
-von Ihnen hoch (Nextcloud / ownCloud, ein WebDAV-, FTP- oder SFTP-Server,
-Dropbox, OneDrive oder Google Drive) und fügt den Freigabelink in die
-Nachricht ein. Das
-geschieht nur, wenn Sie die Funktion verwenden. Die Datei und Ihre
-Zugangsdaten für diesen Dienst gehen an den von Ihnen gewählten Dienst nach
-dessen eigener Datenschutzerklärung. Dropbox, OneDrive und Google Drive melden
-sich wie in 5.2 beschrieben über den Browser und den ULTRA OS Anmeldedienst
-an; dessen Empfänger und Rechtsgrundlage gelten.
+*Cloud-Link…* im Fenster zum Schreiben lädt eine Datei in ein
+Cloud-Speicherkonto von Ihnen hoch oder wählt eine dort vorhandene aus und
+fügt ihren Freigabelink in die Nachricht ein. Hinzufügen können Sie Konten bei
+Nextcloud / ownCloud, Dropbox, OneDrive, Google Drive, der ULTRA OS Cloud,
+Cloudflare R2 (ein eigener Bucket) oder auf einem WebDAV-, FTP- oder
+SFTP-Server. UltraMail kontaktiert einen solchen Dienst nur, wenn Sie die
+Funktion verwenden. Die Datei und Ihre Zugangsdaten für diesen Dienst gehen an
+den von Ihnen gewählten Dienst nach dessen eigener Datenschutzerklärung.
+Dropbox, OneDrive und Google Drive melden sich wie in 5.2 beschrieben über den
+Browser und den ULTRA OS Anmeldedienst an; dessen Empfänger und
+Rechtsgrundlage gelten.
+
+Die **ULTRA OS Cloud** ist ein Dienst der ULTRA OS Development GmbH. Wenn Sie
+ein solches Konto hinzufügen, melden Sie sich unter `account.ultraos.eu` an,
+und die Dateien, die Sie hochladen, werden bei uns gespeichert. Von selbst legt
+UltraMail dort nie etwas ab. **Rechtsgrundlage:** Art. 6 Abs. 1 lit. b DSGVO.
 
 ### 5.7 Links, die Sie anklicken
 
@@ -144555,6 +144746,12 @@ Betriebssystems. Vom Store erhalten wir die Statistiken, die er jedem
 Herausgeber bereitstellt (zum Beispiel Zahlen der Downloads und der Fehler);
 identifizieren können wir Sie daraus nicht.
 
+Unser eigener UltraStore und die Downloads auf ultraos.eu sind Dienste von
+uns. Wenn Sie UltraMail dort holen, erhalten deren Webserver die
+Verbindungsdaten, die jede Website erhält (Ihre IP-Adresse, Zeitpunkt, Datei).
+Das geschieht im Store oder in Ihrem Browser; UltraMail selbst kontaktiert sie
+nicht.
+
 ## 6. Was wir nicht tun
 
 UltraMail
@@ -144565,27 +144762,28 @@ UltraMail
   Diagnosedaten an uns oder andere;
 - prüft nicht auf Updates, indem es unsere Server kontaktiert;
 - zeigt keine Werbung und enthält keine Werbe- oder Tracking-SDKs Dritter;
-- liest Ihre Nachrichten zu keinem anderen Zweck als sie Ihnen anzuzeigen,
-  sie für die Suche und die lokale Spam-Prüfung zu indizieren und für die
-  lokale Funktion „wartet auf Antwort“;
-- gibt Ihre Daten nicht weiter, verkauft sie nicht und legt sie nicht
-  anderweitig offen.
+- liest Ihre Nachrichten zu keinem anderen Zweck als sie Ihnen anzuzeigen und
+  für die Funktionen auf Ihrem Gerät, die Abschnitt 5.5 beschreibt;
+- verkauft Ihre Daten nicht und legt sie niemandem offen, über die in den
+  Abschnitten 4 und 5 beschriebenen Verbindungen hinaus.
 
-Abgesehen vom Verbindungsprotokoll des Anmeldedienstes, das nach 14 Tagen
-gelöscht wird (Abschnitt 5.2), kommen keine Daten bei uns an: Wir speichern
-keine personenbezogenen Daten über Nutzer von UltraMail und können Sie anhand
-Ihrer Nutzung der Anwendung nicht identifizieren.
+UltraMail sendet nur in zwei Fällen Daten an uns: über den Anmeldedienst,
+dessen Verbindungsprotokoll nach 14 Tagen gelöscht wird (Abschnitt 5.2), und
+wenn Sie selbst eine Datei in einem Konto der ULTRA OS Cloud speichern
+(Abschnitt 5.6).
 
 ## 7. Ihre Rechte
 
 Nach der DSGVO haben Sie das Recht auf Auskunft (Art. 15), Berichtigung
 (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18),
-Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21) sowie das Recht auf
+Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21), das Recht, eine
+Einwilligung jederzeit mit Wirkung für die Zukunft zu widerrufen (Art. 7
+Abs. 3; es genügt, die Einstellung auszuschalten), sowie das Recht auf
 Beschwerde bei einer Aufsichtsbehörde (Art. 77). Die für uns zuständige
 Behörde ist die Landesbeauftragte für Datenschutz und Informationsfreiheit
 Nordrhein-Westfalen, Kavalleriestraße 2–4, 40213 Düsseldorf.
 
-Da UltraMail Ihre Daten nur auf Ihrem eigenen Gerät speichert, üben Sie diese
+Da UltraMail Ihre Daten auf Ihrem eigenen Gerät speichert, üben Sie diese
 Rechte unmittelbar in der Anwendung aus: Sie können alles selbst lesen,
 berichtigen und löschen, und die Post eines IMAP- oder JMAP-Kontos bleibt auf
 dem Server Ihres Anbieters, wo jedes andere E-Mail-Programm sie abrufen kann.
@@ -144594,12 +144792,14 @@ Mozilla oder die Betreiber der in Abschnitt 5 genannten Websites halten,
 wenden Sie sich bitte an diese; sie sind für diese Verarbeitung die
 Verantwortlichen.
 
-Bei Fragen zu dieser Erklärung schreiben Sie an [privacy@ultraos.eu].
+Wegen der Daten, die unser Anmeldedienst verarbeitet, und bei Fragen zu dieser
+Erklärung schreiben Sie an [info@ultraos.eu](mailto:info@ultraos.eu).
 
 ## 8. Kinder
 
 UltraMail ist ein allgemeines E-Mail-Programm und richtet sich nicht an
-Kinder. Da es keine Daten für uns erhebt, findet keine Altersprüfung statt.
+Kinder. Es erhebt für uns keine Daten über seine Nutzer, und eine
+Altersprüfung findet nicht statt.
 
 ## 9. Änderungen dieser Erklärung
 
@@ -144614,33 +144814,32 @@ FILE: Docs/Legal/Privacy/UltraMail.md
 
 # Privacy declaration — UltraMail
 
-**Version 1.4 (draft for legal review) · 23 December 2026**
+**Version 1.5 (draft for legal review) · 1 January 2027**
 
 This declaration explains what personal data the **UltraMail** application
 processes, where that processing happens, which third parties it contacts and
 why, and what rights you have under the General Data Protection Regulation
-(GDPR). It is published at www.ultraos.eu and covers UltraMail on Linux,
-Windows, macOS and ULTRA OS. It does not cover the website itself, other
-ULTRA OS applications, or any ULTRA OS online service; each of those has a
-declaration of its own.
+(GDPR). It is published at <https://ultraos.eu/ultramail-privacy/> and covers
+UltraMail on Linux, Windows, macOS and ULTRA OS. It does not cover the website
+itself, other ULTRA OS applications, or ULTRA OS online services such as the
+UltraStore, the ULTRA OS account and the ULTRA OS Cloud.
 
-> **Review status.** This text was drafted from UltraMail's source code and
-> documentation. The items in square brackets (`[…]`) must be filled in, and
-> the whole text must be reviewed by a lawyer before it is published.
+> **Review status.** This text was drafted from the source code and
+> documentation of UltraMail 0.10.119. It has no open fields, but no lawyer
+> has reviewed it yet. To confirm in that review: that no data protection
+> officer has to be appointed (§ 38 BDSG; if one is, section 1 names the
+> contact); who hosts the sign-in service, and whether section 5.2 has to
+> name that company; and the storage provider behind the ULTRA OS Cloud
+> (section 5.6) before that service opens.
 
 ## 1. Who is responsible
 
-ULTRA OS Development GmbH
-An den Klippen 23
-57462 Olpe
+ULTRA OS Development GmbH  
+An den Klippen 23  
+57462 Olpe  
 Germany
 
-E-mail: [privacy@ultraos.eu]
-Managing director(s): […]
-Commercial register: […]
-
-The company has not appointed a data protection officer, because it is not
-required to [confirm with legal review].
+E-mail: [info@ultraos.eu](mailto:info@ultraos.eu)
 
 ## 2. The short version
 
@@ -144652,9 +144851,11 @@ required to [confirm with legal review].
 - UltraMail has **no account with us**, sends us **no usage statistics, crash
   reports or telemetry**, contains **no advertising** and performs **no update
   check** that would contact our servers. ULTRA OS Development GmbH does not
-  receive, store or see any of your data through UltraMail - with one
-  exception: the browser sign-in to Gmail, Outlook or Yahoo passes through
-  our sign-in service, which keeps nothing (section 5.2).
+  receive, store or see your mail, your contacts or your passwords. Two
+  functions do use a server of ours: the browser sign-in to Gmail, Outlook or
+  Yahoo passes through our sign-in service, which stores no address and no
+  token (section 5.2), and a file is stored with us if you choose to put it
+  into an ULTRA OS Cloud account of yours (section 5.6).
 - UltraMail contacts a small number of **other servers** for specific features
   (finding your provider's server settings, signing in to Gmail, Outlook or
   Yahoo, downloading sender icons, loading pictures in HTML mail, attaching a
@@ -144677,12 +144878,12 @@ the first start of a later version moves it, whole, to the new place.
 | Account settings | Your name, e-mail address, the server names, ports and encryption settings of your provider, your signature, the sync interval | `mail.db`, encrypted (see 3.1) |
 | Credentials | Your account password, app password or the OAuth2 tokens obtained when you sign in through the browser; the S/MIME certificate and private key, if you import one for signed and encrypted mail (see 5.11) | `vault/ultramail.vault`, encrypted (see 3.1) |
 | Messages | The headers of the messages in your folders (the index), and the full content (text, HTML, attachments) of those UltraMail has fetched, one file per message | `mail.db`, `mail/<account>/`, encrypted (see 3.1) |
-| Attachments | An attachment you open is extracted as a plain copy for the viewer; these copies are removed at every start | `attachments/` |
+| Attachments | An attachment you open is extracted as a plain copy for the viewer; these copies are removed at every start | `cache/attachments/` |
 | Outbox | Messages you have written and sent, until the server has accepted them | `outbox.db`, encrypted (see 3.1) |
 | Drafts | Messages you closed without sending and chose to keep ("Save this email into the Draft folder?"), with their attachments, until you send or delete them. They are not sent to your mail server | `drafts.db`, encrypted (see 3.1) |
-| Contacts | Your address book: names, e-mail addresses, phone numbers, organisations and notes you enter, plus the "needs an answer" and "written to" information derived from your own mail. UltraMail adds two kinds of contact by itself: the people you write to, and well-known services (a shop, a parcel carrier) whose mail your mail server verified. Other senders are not added | `contacts.db`, encrypted (see 3.1) |
+| Contacts | Your address book: names, e-mail addresses, phone numbers, organisations and notes you enter, plus the "needs an answer" and "written to" information derived from your own mail. UltraMail adds two kinds of contact by itself: the people you write to, and well-known services (a shop, a parcel carrier) whose mail your mail server verified. Other senders are not added. The address of a contact you delete is remembered, so that it is not added again from incoming mail | `contacts.db`, encrypted (see 3.1) |
 | Sender icons | Icons of the services and websites that write to you (see 5.4) | `cache/sender-icons/` |
-| Preferences | Your settings, including which senders may load remote pictures and which websites you trust | `preferences.ini` |
+| Preferences | Your settings, including the addresses of the senders you trust or block, which senders may load remote pictures and which websites you trust | `preferences.ini` |
 | Personal dictionary | The words you add with *Add to Dictionary* while writing. The spelling is checked on your computer, by the checker of Windows or macOS or with the dictionaries installed on Linux; UltraMail sends no text away for it. The file is shared with the other UltraCanvas applications | `UltraCanvas/UserDictionary.txt`, beside the UltraMail folder |
 | Replacement list | The abbreviations you enter yourself and the text that replaces them as you type ("mfg" → "Mit freundlichen Grüßen"), saved unencrypted. The file is shared with the other UltraCanvas applications | `UltraCanvas/ReplacementList.txt`, beside the UltraMail folder |
 | Cloud storage accounts | The cloud storage accounts you add for "Attach cloud link" (see 5.6) | `cloud.db`, encrypted (see 3.1) |
@@ -144690,6 +144891,9 @@ the first start of a later version moves it, whole, to the new place.
 | Timing trace | A log of what UltraMail is doing and how long each step takes, for performance diagnosis. It names accounts and folders and timings, not message contents. It is emptied at every start and never leaves your device. `ULTRAMAIL_TRACE=0` turns it off | `trace.log` |
 | Last connection | The time UltraMail last reached a mail server | `last-connected` |
 | Crash dump (Windows only) | If UltraMail crashes, Windows' memory image of the program at that moment, for diagnosis. It can contain parts of the messages that were open. It stays on your device unless you send it to someone yourself | `%LOCALAPPDATA%\UltraCanvas\CrashDumps\` |
+
+What the table does not call encrypted is a plain file that your user account
+on the computer can read.
 
 UltraMail keeps no OpenPGP keys of its own: for OpenPGP it uses the keys in
 the GnuPG keyring on your computer (see 5.11).
@@ -144723,8 +144927,16 @@ first start of a later one.
 Only you, and anyone who has access to your user account on the computer or to
 a backup of the whole data folder; with a Primary Password, only someone who
 also knows it. UltraMail does not upload, synchronise or copy the data folder
-anywhere. Deleting an account in UltraMail deletes its messages and
-credentials; deleting the data folder removes everything UltraMail knows.
+anywhere.
+
+Deleting an account in UltraMail deletes everything it keeps for that account
+on your computer: its messages, its drafts and the messages waiting in its
+outbox, its settings, and its credentials - the password, the sign-in tokens
+and the S/MIME certificate with its private key. Anything that cannot be
+deleted at that moment, because the vault is locked or mail is being fetched,
+is deleted the next time UltraMail starts or the vault is opened. The address
+book is shared by all your accounts and stays. Mail on your provider's server
+is not affected. Deleting the data folder removes everything UltraMail knows.
 
 ### 3.3 Our role
 
@@ -144805,29 +145017,45 @@ token, through the service. The service keeps a sign-in in memory for at most
 ten minutes and stores nothing - no token, no address - on disk; its web
 server logs the usual connection data (your IP address, time, path), deletes
 the log after 14 days, and keeps the authorization code out of it. Where the sign-in
-is configured to run directly with an OAuth client of your own (section 3 of
-`Docs/UltraMail/AccountSetup.md`), the service is not contacted.
+is configured to run directly with an OAuth client of your own (the project's
+documentation describes how), the service is not contacted.
 
 **Data transmitted:** the e-mail address you typed (as a sign-in hint), and
 whatever you enter on the provider's page, to the provider; the provider's
 name, that address, the one-time code and the tokens in transit, and your IP
-address, to the sign-in service. **Recipients:** Google LLC, Microsoft
-Corporation or Yahoo (Oath Holdings Inc.), as their own controllers under
-their own privacy policies; and ULTRA OS Development GmbH, as the operator
-of the sign-in service (section 1). **Legal basis:** Art. 6(1)(b) GDPR; the provider requires this
-method, and the service is how UltraMail performs it. **Setting:** you can
-use an app password instead where the provider offers one; then neither the
-browser sign-in nor the service is involved.
+address, to the sign-in service. **Recipients:** Google, Microsoft or Yahoo, as its
+own controller (the provider's privacy policy names the company of the group
+that is responsible in your country); and ULTRA OS Development GmbH, as the
+operator of the sign-in service (section 1). **Legal basis:** Art. 6(1)(b)
+GDPR; the provider requires this method, and the service is how UltraMail
+performs it. For the connection log: Art. 6(1)(f) GDPR, our interest in
+running the service securely. **Setting:** you can use an app password instead
+where the provider offers one; then neither the browser sign-in nor the
+service is involved. You can withdraw UltraMail's access at any time in the
+settings of your account with the provider.
 
 **Google user data.** With a Gmail account signed in this way, UltraMail
 receives your Gmail messages and sends mail in your name through Google's
 servers. It uses this data only to show, search, organise and send your mail
-on your device, as described in this declaration: it is stored on your device
-only, and it is not transferred to us or to anyone else, not used for
-advertising, and not read by any person at ULTRA OS Development GmbH.
+on your device, as described in this declaration. Your mail is stored on your
+device only, and it is not transferred to us, not sold or passed on to anyone
+else, not used for advertising, and not read by any person at ULTRA OS
+Development GmbH. The tokens pass through the sign-in service as described
+above and are not stored there.
 UltraMail's use of information received from Google APIs adheres to the
 [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy),
 including the Limited Use requirements.
+
+**Yahoo user data.** With a Yahoo account, UltraMail receives your Yahoo Mail
+messages from Yahoo's servers and sends mail in your name through them. It
+uses this data only to show, search, organise and send your mail on your
+device, and for the functions on your device that section 5.5 describes. It
+does not access Yahoo Contacts or Yahoo Calendar. Your mail is stored on your
+device only, and it is not transferred to us, not sold or passed on to anyone
+else, not used for advertising, for user profiles or target groups, or to earn
+money in any other way, and not read by any person at ULTRA OS Development
+GmbH. The tokens of the browser sign-in pass through the sign-in service as
+described above and are not stored there.
 
 ### 5.3 Pictures in HTML mail ("remote images")
 
@@ -144878,7 +145106,7 @@ page. **Recipients:** the operators of the respective websites.
 **Legal basis:** your consent, given by turning the switch on and withdrawn
 by turning it off (Art. 6(1)(a) GDPR). **Setting:** *Settings → Privacy → Sender icons*.
 
-### 5.5 Spam and phishing scan
+### 5.5 Spam and phishing scan, and other functions that read your mail
 
 UltraMail scores every incoming message for spam and phishing signs (forged
 sender domains, requests for credentials, failed DKIM / SPF / DMARC results
@@ -144886,15 +145114,27 @@ reported by your own mail server, and others) and shows a warning badge.
 **This scan runs entirely on your device.** No message content, address or
 link is sent to us or to any reputation service.
 
+The other functions that read your messages also work on your device alone:
+the search, the "waiting for reply" counter, the contacts UltraMail adds by
+itself (section 3), the button that copies a one-time code from a message, and
+the recognition of mailing lists you can unsubscribe from (section 5.10).
+
 ### 5.6 Attaching a cloud link
 
-The composer's "Attach cloud link…" uploads a file to a cloud storage account
-of yours (Nextcloud / ownCloud, a WebDAV, FTP or SFTP server, Dropbox,
-OneDrive or Google Drive) and inserts the share link into the message. This happens only when you
+*Cloud link…* in the compose window uploads a file to a cloud storage account
+of yours, or picks one that is already there, and puts its share link into the
+message. You can add accounts with Nextcloud / ownCloud, Dropbox, OneDrive,
+Google Drive, the ULTRA OS Cloud, Cloudflare R2 (a bucket of your own), or a
+WebDAV, FTP or SFTP server. UltraMail contacts such a service only when you
 use the feature. The file and your credentials for that service go to the
 service you chose, under its own privacy policy. Dropbox, OneDrive and Google
 Drive sign in through the browser and the ULTRA OS sign-in service as
 described in 5.2; the service's recipients and legal basis apply.
+
+The **ULTRA OS Cloud** is a service of ULTRA OS Development GmbH. If you add
+such an account, you sign in to it at `account.ultraos.eu`, and the files you
+upload are stored with us. UltraMail never puts anything there by itself.
+**Legal basis:** Art. 6(1)(b) GDPR.
 
 ### 5.7 Links you click
 
@@ -144962,6 +145202,11 @@ according to your operating system's diagnostic settings. From the store we
 receive the statistics it gives every publisher (numbers of downloads and of
 failures, for example); we cannot identify you from them.
 
+Our own UltraStore and the downloads on ultraos.eu are services of ours. When
+you fetch UltraMail there, their web servers receive the connection data every
+website receives (your IP address, the time, the file). That happens in the
+store or your browser; UltraMail itself does not contact them.
+
 ## 6. What we do not do
 
 UltraMail does not:
@@ -144971,25 +145216,26 @@ UltraMail does not:
   anyone else;
 - check for updates by contacting our servers;
 - show advertising or contain third-party advertising or tracking SDKs;
-- read your messages for any purpose other than showing them to you,
-  indexing them for search and the local spam scan, and the local "needs an
-  answer" feature;
-- share, sell or otherwise disclose any of your data.
+- read your messages for any purpose other than showing them to you and the
+  functions on your device that section 5.5 describes;
+- sell your data, or disclose it to anyone beyond the connections that
+  sections 4 and 5 describe.
 
-Apart from the sign-in service's connection log, which is deleted after 14
-days (section 5.2), no data reaches us: we hold no personal data about
-UltraMail users and cannot identify you from your use of the application.
+UltraMail sends data to us in two cases only: through the sign-in service,
+whose connection log is deleted after 14 days (section 5.2), and when you
+yourself store a file in an ULTRA OS Cloud account (section 5.6).
 
 ## 7. Your rights
 
 Under the GDPR you have the rights of access (Art. 15), rectification
 (Art. 16), erasure (Art. 17), restriction of processing (Art. 18), data
-portability (Art. 20) and objection (Art. 21), and the right to lodge a
-complaint with a supervisory authority (Art. 77). The authority responsible
+portability (Art. 20) and objection (Art. 21), the right to withdraw a consent
+at any time for the future (Art. 7(3); turning the setting off is enough), and
+the right to lodge a complaint with a supervisory authority (Art. 77). The authority responsible
 for us is the Landesbeauftragte für Datenschutz und Informationsfreiheit
 Nordrhein-Westfalen, Kavalleriestraße 2–4, 40213 Düsseldorf, Germany.
 
-Because UltraMail stores your data only on your own device, you exercise these
+Because UltraMail stores your data on your own device, you exercise these
 rights directly in the application: you can read, correct and delete
 everything yourself, and the mail of an IMAP or JMAP account stays on your
 provider's server, where any other mail program can fetch it. For data
@@ -144997,12 +145243,14 @@ held by your e-mail provider, Google, Microsoft, Yahoo, Mozilla or the
 operators of the websites named in section 5, please contact them; they are
 the controllers for that processing.
 
-For any question about this declaration, write to [privacy@ultraos.eu].
+For the data our sign-in service processes, and for any question about this
+declaration, write to [info@ultraos.eu](mailto:info@ultraos.eu).
 
 ## 8. Children
 
 UltraMail is a general-purpose mail program and is not directed at children.
-Since it collects no data for us, no age verification takes place.
+It collects no data about its users for us, and no age verification takes
+place.
 
 ## 9. Changes to this declaration
 
