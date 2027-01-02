@@ -1855,10 +1855,10 @@ jobs:
             -DULTRACANVAS_BUILD_VECTOR_FORMAT_TESTS=ON \
             -DULTRACANVAS_BUILD_JXL_TESTS=ON \
             -DULTRACANVAS_BUILD_HEIF_TESTS=ON \
+            -DULTRACANVAS_BUILD_OPEN_FILES_TESTS=ON \
             -DULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS=ON \
             -DULTRACANVAS_BUILD_STARTPAGE_TESTS=ON \
             -DULTRACANVAS_BUILD_DEVICE_TLS_TESTS=ON \
-            -DULTRACANVAS_BUILD_OPEN_FILES_TESTS=ON \
             -DBUILD_TESTS=${{ runner.os == 'Linux' && 'ON' || 'OFF' }} \
             ${{ needs.gate.outputs.app_cmake }} 2>&1 | tee configure.log
 
